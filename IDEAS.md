@@ -35,3 +35,9 @@ Things that would be fun (or useful) to add later. Nothing here is implemented y
 - Live halos (particles instead of rigid spheres) for a more realistic merger remnant.
 - Run the Local Group backwards to its past (needs care: dynamical friction is not time-reversible).
 
+## Satellite swarm
+- Continuous time instead of snapshots, so passes and link durations are measured instead of assumed (10 min per pass).
+- Multi-hop clusters and gateway satellites (excluded in the thesis), contact-graph routing (DTN/CGR) as a comparison.
+- A realistic link budget (transmit power, antenna, data rate falling with distance) instead of a hard range.
+- Current constellations from live TLEs (e.g. today's CubeSats or a Starlink shell) and federated-learning style workloads.
+
