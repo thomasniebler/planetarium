@@ -8,6 +8,7 @@ export default defineConfig({
         main: resolve(import.meta.dirname, 'index.html'),
         galaxy: resolve(import.meta.dirname, 'galaxy.html'),
         localgroup: resolve(import.meta.dirname, 'localgroup.html'),
+        swarm: resolve(import.meta.dirname, 'swarm.html'),
       },
     },
   },

@@ -5,6 +5,7 @@ Interactive gravity simulations in the browser (three.js), in three scenes you c
 - **Solar system** (`index.html`): an N-body simulation of the Sun, planets and moons.
 - **Milky Way** (`galaxy.html`): ~100k stars orbiting in a barred spiral galaxy.
 - **Local Group** (`localgroup.html`): the Milky Way, Andromeda, Triangulum and the Magellanic Clouds over billions of years, including the Milky Way–Andromeda collision.
+- **Satellite swarm** (`swarm.html`): clustering algorithms for networks of pico-/nanosatellites, re-implemented from a 2011 diploma thesis and compared with newer ideas.
 
 ## Solar system
 
@@ -52,5 +53,70 @@ URL options: `?speed=1` (log10 Myr/s), `?focus=sun`, `?view=top|edge`, `?n=0.5` 
   have sunk together, and the disk orientations of M33 and the LMC are approximate.
 
 URL options: `?speed=2` (log10 Myr/s), `?t=4500` (jump ahead, Myr), `?focus=Milky Way`, `?vt=57` (Andromeda's sideways speed), `?dist=400`, `?n=0.5`, `?paused`.
+
+## Satellite swarm
+
+A re-implementation of the experiments in T. Niebler, *Clusteralgorithmen für Multisatellitensysteme*, diploma thesis,
+Universität Würzburg (Lehrstuhl für Robotik und Telematik), 2011
+([publications](https://www.informatik.uni-wuerzburg.de/datascience/staff/former-staff/niebler/publications/)).
+The thesis asked how a swarm of small satellites can organise itself into clusters, so that only cluster heads talk to
+expensive ground stations and everything else goes over cheap inter-satellite links. The original used AGI STK and a Java
+framework. This version runs in the browser.
+
+**Taken from the thesis**
+- Four scenarios:
+  1. 13 real CubeSats on three similar orbits (UWE-1, UWE-2, SwissCube, BEESAT…).
+  2. 7 satellites from one launch.
+  3. 50 QB50-like satellites right after deployment.
+  4. The same 50 strung out along the orbit.
+
+  The TLEs are taken from the appendix, the random orbits follow tables 4.1/4.2.
+- 12 ground stations in Europe, the USA and East Asia.
+- Two test periods: 1 day every 8 minutes, and 2 months every 8 hours.
+- Orbits: SGP4 for the TLEs, Kepler elements with J2 perturbation for the random ones (the two propagators the thesis used in STK).
+- Algorithms with the thesis' adaptations:
+  - WCA (weighted)
+  - BC (randomised heads with a dynamic cluster size)
+  - PMW (power/mobility weights, tolerant maintenance, energy model)
+  - NH, the thesis' own "nearest heuristic" with a cap on cluster size
+- Comparison criteria from section 4.4:
+  - cluster size and its spread
+  - gap to the ideal number of cluster heads over each ground-station group
+  - reclusterings and reassignments
+  - throughput estimate, eq. 4.7–4.11
+
+**New**
+- *KP*, a contact-plan aware algorithm. Orbits are predictable, so heads are chosen by their ground passes in the next 96 minutes,
+  and members by how long their link to the head will last. This is the idea from the thesis' outlook.
+- A no-clustering baseline.
+- Two link models. The thesis does not state a range: STK chains with default settings only need line of sight, which
+  allows links of several thousand kilometres. The page shows that model next to a limited range (default 1000 km).
+- A store-and-forward data model. Every satellite produces data and members hand it to their head whenever the link exists.
+  Heads downlink at 1200 bit/s, up to 10 minutes per snapshot. The page counts the data delivered and the ground sessions used.
+  This model is only meaningful for the 1-day period: with one snapshot every 8 hours most passes are not sampled.
+
+**Results with the default settings (seed 2011)**
+- The thesis' findings hold up:
+  - In scenario 3, WCA and PMW form a single cluster.
+  - PMW often leaves many satellites without a cluster: its head of 49 members runs out of energy after about four rounds.
+  - WCA reclusters most often in the long runs.
+  - NH gives the highest thesis throughput right after deployment.
+- The ground-contact question: in scenario 3 (1 day, line of sight) every algorithm except PMW delivers all data.
+  - Without clustering this takes 1,740 ground sessions.
+  - NH needs 244 sessions, the new KP 176.
+  - In scenario 4 with a 1000 km range, KP also needs the fewest sessions of the algorithms that deliver all data (572, against 676 for NH).
+- With a realistic range, the real 2011 satellites of scenarios 1 and 2 are almost never close enough to link. Clustering then
+  collapses to "every satellite on its own". The line-of-sight assumption mattered a lot for those scenarios.
+- The thesis' throughput estimate rewards many parallel downlinks, so "no clustering" scores highest on it. It measures
+  snapshot capacity, not the cost of ground contact.
+
+**Interpretations where the thesis is ambiguous**
+- WCA distances are measured in units of 1000 km. Read literally ("kilometres"), the penalty of 100 for "no ground
+  station" would be smaller than any real station distance, contradicting the stated intent.
+- BC's P = max(8, N/2) uses N = number of satellites in the network.
+- NH's target cluster count n is a parameter (default 5). This reproduces the cluster counts reported in the thesis.
+
+URL options: `?scenario=1..4`, `?period=long`, `?range=1000` (start with the limited-range model), `?algo=NH|BC|WCA|PMW|KP|NONE`,
+`?metric=sessions|delivered|tpCum|recl|…`, `?k=40` (snapshot), `?tab=table`, `?paused`.
 
 See [IDEAS.md](IDEAS.md) for what might come next.
