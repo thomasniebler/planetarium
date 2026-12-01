@@ -101,10 +101,13 @@ framework. This version runs in the browser.
   - PMW often leaves many satellites without a cluster: its head of 49 members runs out of energy after about four rounds.
   - WCA reclusters most often in the long runs.
   - NH gives the highest thesis throughput right after deployment.
-- The ground-contact question: in scenario 3 (1 day, line of sight) every algorithm except PMW delivers all data.
-  - Without clustering this takes 1,740 ground sessions.
-  - NH needs 244 sessions, the new KP 176.
-  - In scenario 4 with a 1000 km range, KP also needs the fewest sessions of the algorithms that deliver all data (572, against 676 for NH).
+- The ground-contact question: in scenario 3 (1 day, line of sight) NH, KP, BC and the baseline deliver 97–98 % of the
+  generated data, WCA 92 %, PMW 20 %.
+  - Without clustering this takes 1,740 ground sessions; NH needs 244, the new KP 176, BC 71 and WCA 35.
+  - Few large clusters need the fewest sessions, but then one head serves up to 49 members: exactly the overload the
+    thesis tried to avoid. No single number captures both, so the page shows sessions next to the cluster sizes.
+  - In scenario 4 with a 1000 km range, KP needs the fewest sessions of all algorithms that deliver nearly all data
+    (572, against 676 for NH and 742 for WCA).
 - With a realistic range, the real 2011 satellites of scenarios 1 and 2 are almost never close enough to link. Clustering then
   collapses to "every satellite on its own". The line-of-sight assumption mattered a lot for those scenarios.
 - The thesis' throughput estimate rewards many parallel downlinks, so "no clustering" scores highest on it. It measures
