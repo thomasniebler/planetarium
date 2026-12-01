@@ -214,11 +214,14 @@ export class PMW extends Base {
     }
     // energy bookkeeping for this round
     this.Eprev.set(this.E);
+    const cost = Array.from({ length: n }, (_, i) => (this.head[i] === i ? 0.15 + 0.05 * this.members(i).length : 0.05));
     for (let i = 0; i < n; i++) {
       if (!this.alive(i)) continue;
-      this.E[i] -= this.head[i] === i ? 0.15 + 0.05 * this.members(i).length : 0.05;
+      this.E[i] -= cost[i];
       if (this.E[i] <= 0) { this.E[i] = 0; this.head[i] = -1; }
     }
+    // members of a head that just died are without a cluster from now on (they look for a new head next round)
+    for (let i = 0; i < n; i++) { const h = this.head[i]; if (h >= 0 && this.head[h] !== h) this.head[i] = -1; }
     this.prevDist = snap.dist.slice();
     return { reclustered: ctx.k > 0 && re, ownRecluster: true };
   }
