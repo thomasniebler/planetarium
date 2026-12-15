@@ -1,0 +1,50 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: node --test tests/
+
+      - run: npm run build
+
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          # Pinned host key of thomas-niebler.de (Uberspace howell)
+          echo 'thomas-niebler.de ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOxv5bR43aqnYp+ThlG4dXn/QM4JtP9c2IfrO83iG+Et' > ~/.ssh/known_hosts
+
+      - name: Upload dist/ to planetarium.thomas-niebler.de
+        run: |
+          # Uberspace 7 serves a domain from a directory named after it, if present.
+          rsync -az --delete \
+            --rsync-path="mkdir -p $DEPLOY_PATH && rsync" \
+            -e "ssh -i ~/.ssh/id_deploy -o IdentitiesOnly=yes" \
+            dist/ "drthoni@thomas-niebler.de:$DEPLOY_PATH/"
+        env:
+          DEPLOY_PATH: /var/www/virtual/drthoni/planetarium.thomas-niebler.de
