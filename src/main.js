@@ -49,7 +49,7 @@ const glName = (() => {
 const LOW = query.has('quality') ? query.get('quality') === 'low' : /llvmpipe|swiftshader|softpipe|software|basic render/i.test(glName);
 const MAX_PR = LOW ? 1 : Math.min(devicePixelRatio, 2), MIN_PR = LOW ? 0.4 : 1;
 let pixelRatio = MAX_PR;
-const renderer = new THREE.WebGLRenderer({ antialias: !LOW, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: !LOW, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(pixelRatio);
 renderer.setSize(innerWidth, innerHeight);
 document.body.prepend(renderer.domElement);

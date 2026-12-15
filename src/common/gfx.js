@@ -16,7 +16,7 @@ export const LOW = query.has('quality')
   : /llvmpipe|swiftshader|softpipe|software|basic render/i.test(glName);
 
 export function createRenderer() {
-  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(LOW ? 1 : Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight);
   document.body.prepend(renderer.domElement);

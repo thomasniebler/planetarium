@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Explore meteor streams, follow Earth and see the shower radiant from your own observing location." />
+  <title>Meteor showers · Planetarium</title>
+  <link rel="stylesheet" href="./src/common/sky.css" />
+  <link rel="stylesheet" href="./src/meteors/meteors.css" />
+</head>
+<body data-sky="meteor-orbit">
+  <canvas id="meteor-canvas" tabindex="0" aria-label="Meteor stream visualization. Arrow keys rotate the orbit view. Plus and minus zoom." aria-describedby="canvas-help"></canvas>
+  <header class="masthead">
+    <nav aria-label="Scenes" class="scenes">
+      <a href="./index.html">Solar system</a><a href="./galaxy.html">Milky Way</a><a href="./localgroup.html">Local Group</a><a href="./swarm.html">Satellite swarm</a><a href="./meteors.html" aria-current="page">Meteor showers</a>
+    </nav>
+    <p class="eyebrow">Planetarium / Meteor showers</p>
+    <h1 id="shower-name">Geminids</h1>
+    <p id="shower-meta"></p>
+    <p class="source-credit">Source: International Meteor Organization (IMO) – <a href="https://www.imo.net/" target="_blank" rel="noopener">www.imo.net</a> · 2026 edition</p>
+  </header>
+  <main class="panel" aria-label="Simulation controls">
+    <div class="modes" role="group" aria-label="View">
+      <button type="button" data-mode="orbit" aria-pressed="true">Solar system</button>
+      <button type="button" data-mode="earth" aria-pressed="false">Follow Earth</button>
+      <button type="button" data-mode="sky" aria-pressed="false">Watch from Earth</button>
+    </div>
+    <label for="shower">Meteor shower</label>
+    <select id="shower"></select>
+    <form id="lookup">
+      <label for="iau">Find by IAU number</label>
+      <div class="pair"><input id="iau" inputmode="numeric" pattern="[0-9]{1,5}" placeholder="e.g. 007" required><button>Find</button></div>
+      <output id="lookup-status" aria-live="polite"></output>
+      <a id="unknown-iau" target="_blank" rel="noopener" hidden>Open this number in the CAMS viewer ↗</a>
+    </form>
+    <div id="observer" hidden>
+      <fieldset><legend>Observer position</legend>
+        <div class="pair"><label>Latitude <input id="latitude" type="number" step="any" min="-90" max="90" value="49.7878"></label><label>Longitude <input id="longitude" type="number" step="any" min="-180" max="180" value="9.9361"></label></div>
+        <label>Time (UTC; preset uses 2026) <input id="observer-time" type="datetime-local"></label>
+      </fieldset>
+    </div>
+    <div class="timeline" id="timeline">
+      <label for="day-offset">Days from 2026 reference <output id="offset-value">0 d</output></label>
+      <input id="day-offset" type="range" min="-30" max="30" step="0.05" value="0">
+    </div>
+    <div class="actions" id="zoom-controls" role="group" aria-label="Camera zoom">
+      <button id="zoom-in" type="button">Zoom in</button><button id="zoom-out" type="button">Zoom out</button>
+    </div>
+    <div class="actions"><button id="play" type="button">Play</button><button id="reset" type="button">Reset view</button></div>
+    <p id="scene-status" role="status"></p>
+    <details>
+      <summary>About the model and data</summary>
+      <p>Illustrative stream inferred from nominal radiant and velocity in the <a href="https://www.imo.net/files/meteor-shower/cal2026.pdf#page=25" target="_blank" rel="noopener">IMO 2026 calendar</a>. Dots and streaks are simulated, and do not predict meteor counts or sky conditions. Distances are compressed on screen; outer stream portions are clipped for readability.</p>
+      <p>For individual measured meteoroid orbits, see <a id="cams-link" href="https://www.meteorshowers.org/view/iau-4" target="_blank" rel="noopener">Ian Webster’s CAMS viewer ↗</a>.</p>
+    </details>
+  </main>
+  <p id="canvas-help">Drag or use arrow keys to orbit · scroll or ± to zoom</p>
+  <script type="module" src="./src/meteors/main.mjs"></script>
+</body>
+</html>
