@@ -38,7 +38,9 @@ export function particleMaterial(styleGLSL, { dust = false, types = 8 } = {}) {
         float d2 = dot(c, c) * 4.0;
         if (d2 > 1.0) discard;
         float g = exp(-d2 * 4.0) * (1.0 - d2);
-        gl_FragColor = vec4(vCol * min(vA * g, ${dust ? '0.95' : '64.0'}), 1.0);
+        vec3 lit = vCol * min(vA * g, ${dust ? '0.95' : '64.0'});
+        // alpha is only used by dust: how much of what is behind the (transparent) canvas it hides
+        gl_FragColor = vec4(lit, max(lit.r, max(lit.g, lit.b)));
       }`,
     transparent: true,
     depthWrite: false,
@@ -47,6 +49,10 @@ export function particleMaterial(styleGLSL, { dust = false, types = 8 } = {}) {
     blendEquation: THREE.AddEquation,
     blendSrc: dust ? THREE.ZeroFactor : THREE.OneFactor,
     blendDst: dust ? THREE.OneMinusSrcColorFactor : THREE.OneFactor,
+    // The canvas is transparent over a CSS backdrop (premultiplied alpha). Stars leave alpha untouched so
+    // their light adds to the backdrop; dust raises it (a += src.a * (1 - a)) so the backdrop is dimmed too.
+    blendSrcAlpha: dust ? THREE.OneMinusDstAlphaFactor : THREE.ZeroFactor,
+    blendDstAlpha: THREE.OneFactor,
   });
 }
 

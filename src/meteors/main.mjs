@@ -205,7 +205,9 @@ $('lookup').addEventListener('submit',event=>{
 });
 for(const button of modeButtons) button.addEventListener('click',()=>setMode(button.dataset.mode));
 $('day-offset').addEventListener('input',event=>{offset=+event.target.value;playing=false;syncUI();invalidate();});
-for(const id of ['latitude','longitude','observer-time']) $(id).addEventListener('input',()=>{
+// Moving the observer keeps the elapsed observation time; only a new start time restarts it.
+for(const id of ['latitude','longitude']) $(id).addEventListener('input',()=>{syncUI();invalidate();});
+$('observer-time').addEventListener('input',()=>{
   const t=Date.parse($('observer-time').value+'Z');
   if(Number.isFinite(t)) observerUTC=t;
   clock=0; syncUI();invalidate();
