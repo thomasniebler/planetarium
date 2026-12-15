@@ -9,6 +9,7 @@ export default defineConfig({
         galaxy: resolve(import.meta.dirname, 'galaxy.html'),
         localgroup: resolve(import.meta.dirname, 'localgroup.html'),
         swarm: resolve(import.meta.dirname, 'swarm.html'),
+        meteors: resolve(import.meta.dirname, 'meteors.html'),
       },
     },
   },
