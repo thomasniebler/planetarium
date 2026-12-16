@@ -11,14 +11,16 @@
   <div id="top" class="hud">
     <h1>Planetarium</h1>
     <nav class="scenes" aria-label="Scenes"><a href="index.html">Solar system</a><a href="galaxy.html">Milky Way</a><a href="localgroup.html" aria-current="page">Local Group</a></nav>
+    <nav class="scenes" id="modes" aria-label="Viewpoint"><button data-mode="space" aria-pressed="true">Fly through space</button><button data-mode="earth" aria-pressed="false">View from Earth</button></nav>
     <div class="date" id="date"></div>
     <div class="sub" id="speed"></div>
     <div class="sub" id="event" role="status"></div>
   </div>
   <div id="dock">
     <div id="facts" class="facts"></div>
+    <details id="credits" class="card"><summary>Real sky: data and image credits</summary><div></div></details>
   </div>
-  <div id="help" class="hud">drag: rotate · wheel: zoom · right-drag: pan · click a label: fly there · space: pause · , / . : slower / faster</div>
+  <div id="help" class="hud">drag: rotate · wheel: zoom · right-drag: pan · click a name: fly there · E: view from Earth · space: run / pause time · , / . : slower / faster</div>
   <div id="loading">Loading…</div>
   <script type="module" src="/src/galaxy/localgroup.js"></script>
 </body>

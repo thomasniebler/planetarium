@@ -7,7 +7,9 @@ import { GALAXIES, Halos, initialHalos, buildStars, m31Velocity } from './lgmode
 import { KMS } from './units.js';
 import { Pool, sliceArrays } from './pool.js';
 import { particleMaterial, pointScale } from './points.js';
-import { createSky } from '../common/sky.js';
+import { createRealSky } from './realsky.js';
+import { createEarthView } from './earthview.js';
+import { SUN_SCENE, PC_LY, sceneToEq, eqToScene } from './skymath.js';
 
 const QUALITY = Number(query.get('n') ?? (LOW ? 0.35 : 1));
 const NG = GALAXIES.length;
@@ -18,23 +20,38 @@ const KPC_MLY = 3261.56 / 1e6; // million light-years per kpc
 const params = {
   friction: true, mwMass: 1, m31Mass: 1,
   m31Tangential: Number(query.get('vt') ?? Math.round(M31V.tangential)),
-  speedExp: Number(query.get('speed') ?? 2), paused: query.has('paused'),
-  focus: query.get('focus') ?? 'Local Group',
+  // The page opens on today, standing still, because that is the one moment the real sky is known for.
+  speedExp: Number(query.get('speed') ?? 2), paused: query.has('paused') || !(query.has('run') || query.has('t') || query.has('speed')),
+  focus: 'Local Group', goto: '–', constellation: '–',
   brightness: 0.7, paths: true, labels: true,
+  constellations: true, photos: true, milkyway: true,
   restart: () => start(),
 };
-const FOCI = ['Local Group', ...GALAXIES.map((g) => g.name)];
+// "View from Earth": shared with earthview.js
+const sight = {
+  on: false, horizon: query.has('horizon'),
+  lat: Number(query.get('lat') ?? 49.7878), lon: Number(query.get('lon') ?? 9.9361), // Würzburg, as in the meteor sky chart
+  ms: query.has('time') && !Number.isNaN(Date.parse(query.get('time'))) ? Date.parse(query.get('time')) : Date.now(), rate: 1,
+};
+const FOCI = ['–', 'Local Group', ...GALAXIES.map((g) => g.name)];
+// A selection of the real objects for the "Go to" menu; every label in the scene can be clicked as well.
+const GOTO = ['–', 'Sun', 'Alpha Centauri', 'Proxima Centauri', "Barnard's Star", 'Sirius', 'Procyon', 'Vega', 'Altair', 'Arcturus', 'Capella',
+  'Aldebaran', 'Betelgeuse', 'Rigel', 'Antares', 'Polaris', 'Deneb', 'Canopus',
+  'Pleiades (M45)', 'Hyades', 'Orion Nebula (M42)', 'Horsehead Nebula', 'Pillars of Creation', 'Eagle Nebula (M16)', 'Lagoon Nebula (M8)',
+  'Trifid Nebula (M20)', 'Omega Nebula (M17)', 'Carina Nebula', 'Crab Nebula (M1)', 'Helix Nebula', 'Ring Nebula (M57)',
+  'Butterfly Nebula (NGC 6302)', 'Bubble Nebula (NGC 7635)', 'Westerlund 2', 'Cygnus X-1 (black hole)', 'Sagittarius A* (Galactic centre)',
+  'Omega Centauri', '47 Tucanae', 'M13 (Hercules Cluster)', 'Tarantula Nebula (30 Doradus)', 'Sagittarius Dwarf', 'Fornax Dwarf',
+  "Barnard's Galaxy (NGC 6822)", 'M32', 'IC 10', 'M81', 'Centaurus A (NGC 5128)'];
 const FLY = { 'Local Group': 1100, 'Milky Way': 110, 'Andromeda (M31)': 160, 'Triangulum (M33)': 45, 'Large Magellanic Cloud': 35, 'Small Magellanic Cloud': 25 };
 
 // --- renderer --------------------------------------------------------------------------------
 const renderer = createRenderer();
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 1e7);
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 1e8);
 camera.position.set(-500, 650, 1050);
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true; controls.dampingFactor = 0.08; controls.zoomSpeed = 1.4;
-controls.minDistance = 1; controls.maxDistance = 8000;
-const sky = createSky(scene, { stars: 3500, starSize: 1.3, dim: 0.5, band: 0, tint: [0.12, 0.26, 0.34], radius: 2e6, seed: 99, nebula: !LOW });
+controls.enableDamping = true; controls.dampingFactor = 0.08; controls.zoomSpeed = 2;
+controls.minDistance = 2e-5; controls.maxDistance = 2e4; // a fiftieth of a parsec … 20 Mpc
 
 // aType = galaxy * 3 + (0 disk, 1 bulge, 2 stellar halo)
 const STYLE = /* glsl */ `
@@ -170,35 +187,132 @@ function watchEvents() {
   } else if (!watch.lmcDone) watch.lmcSince = null;
 }
 
+// --- the real sky (catalogues, today) and the view from Earth -----------------------------------------
+const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const SUNV = new THREE.Vector3(...SUN_SCENE), sunWorld = new THREE.Vector3(...SUN_SCENE);
+let sky = null, realFocus = null, flyDir = null, earthInfo = null;
+const earth = createEarthView({ camera, dom: renderer.domElement, scene, state: sight });
+const skyReady = createRealSky({ scene, camera, labelRoot, low: LOW, onPick: (it) => setFocus(it.name) })
+  .then((s) => { sky = s; fillCredits(); })
+  .catch((e) => { console.error('real sky failed to load', e); });
+
+// The real sky is known for today only: before showing it, go back to today and hold time.
+function ensureToday() {
+  params.paused = true;
+  if (halo && halo.t > 0.02 && ready) start();
+}
+const lookFov = (it) => (it.photo ? Math.max(0.1, (it.photo.fov[1] / 60) * 1.6) : it.kind === 'con' ? 55 : it.kind === 'dso' ? Math.max(1, (it.angular / 60) * 3)
+  : it.kind === 'glob' ? 2 : it.kind === 'gal' ? 6 : Math.min(earth.view.fov, 40));
+const unitOf = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
+
+function setEarth(on) {
+  if (on === sight.on) return;
+  if (on) {
+    if (!sky) { skyReady.then(() => sky && setEarth(true)); return; }
+    ensureToday();
+    const d = realFocus && !realFocus.isSun ? unitOf(realFocus.local)
+      : sceneToEq(tmpA.subVectors(controls.target, camera.position).normalize().toArray());
+    sight.on = true; controls.enabled = false; flyTo = null; flyDir = null;
+    earth.reset(); earth.lookAt(d, realFocus && !realFocus.isSun ? lookFov(realFocus) : 60, true);
+  } else {
+    // back into space: 4 parsecs behind the Sun, still looking the same way
+    const d = tmpA.fromArray(eqToScene(earth.direction())).normalize();
+    sight.on = false; earth.leave(); controls.enabled = true;
+    camera.fov = 45; camera.up.set(0, 1, 0);
+    realFocus = sky.find('Sun'); params.goto = 'Sun'; params.focus = '–';
+    controls.target.copy(sunWorld); camera.position.copy(sunWorld).addScaledVector(d, -0.004);
+    lastFocus.copy(sunWorld); flyTo = null; flyDir = null;
+  }
+  document.body.classList.toggle('earth', sight.on);
+  modeBtns.forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.mode === 'earth') === sight.on)));
+  helpEl.textContent = sight.on ? HELP_EARTH : HELP_SPACE;
+  refreshGui();
+}
+
 // --- camera focus --------------------------------------------------------------------------------
 let flyTo = null;
-const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), lastFocus = new THREE.Vector3();
+const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Vector3(), lastFocus = new THREE.Vector3();
 function focusPoint(v) {
+  if (realFocus) return sky.world(sky.flight(realFocus).target, v);
   const k = GALAXIES.findIndex((g) => g.name === params.focus);
   // 'Local Group': halfway between the two big galaxies (the barycentre sits much closer to Andromeda)
   return k >= 0 ? v.copy(gal[k].pos) : v.addVectors(gal[iMW].pos, gal[iM31].pos).multiplyScalar(0.5);
 }
 function setFocus(name) {
-  params.focus = name;
-  flyTo = FLY[name] ?? 200;
-  gal.forEach((b) => b.el.classList.toggle('focus', b.def.name === name));
-  gui.controllersRecursive().forEach((c) => c.updateDisplay());
+  if (name === '–') return;
+  const k = GALAXIES.findIndex((g) => g.name === name);
+  if (k < 0 && name !== 'Local Group') { // a real object from the catalogues
+    const it = sky?.find(name);
+    if (!it) { if (!sky) skyReady.then(() => sky && setFocus(name)); return; }
+    ensureToday();
+    realFocus = it; params.focus = '–';
+    params.goto = GOTO.includes(it.name) ? it.name : '–';
+    params.constellation = it.kind === 'con' ? it.name : '–';
+    if (sight.on) earth.lookAt(unitOf(it.isSun ? earth.direction() : it.local), lookFov(it));
+    else {
+      const fl = sky.flight(it);
+      flyTo = fl.dist; flyDir = fl.dir ? new THREE.Vector3(...eqToScene(fl.dir)) : null;
+    }
+  } else if (sight.on && k > 0) { // one of the simulated galaxies, seen from Earth
+    earth.lookAt(sceneToEq(tmpA.subVectors(gal[k].pos, sunWorld).normalize().toArray()), 25);
+    params.focus = name; realFocus = null; params.goto = '–'; params.constellation = '–';
+  } else {
+    if (sight.on) setEarth(false);
+    realFocus = null; flyDir = null; params.focus = name; params.goto = '–'; params.constellation = '–';
+    flyTo = FLY[name] ?? 200;
+  }
+  gal.forEach((b) => b.el.classList.toggle('focus', b.def.name === params.focus));
+  refreshGui();
 }
-controls.addEventListener('start', () => { flyTo = null; });
+controls.addEventListener('start', () => { flyTo = null; flyDir = null; });
+// names lie on top of the canvas: pass the wheel through, so zooming works with the pointer on one
+labelRoot.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  renderer.domElement.dispatchEvent(new WheelEvent('wheel', { deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode, clientX: e.clientX, clientY: e.clientY, ctrlKey: e.ctrlKey, bubbles: true, cancelable: true }));
+}, { passive: false });
 
 // --- GUI -----------------------------------------------------------------------------------------
 const gui = new GUI({ title: 'Local Group' });
+const refreshGui = () => gui.controllersRecursive().forEach((c) => c.updateDisplay());
+// a menu keeps the keyboard after a choice, which would swallow space, E and Esc
+gui.onChange(() => { if (document.activeElement?.tagName === 'SELECT') document.activeElement.blur(); });
 const push = () => pool?.broadcast({ cmd: 'params', friction: params.friction, massMult: GALAXIES.map((g, i) => (i === iMW ? params.mwMass : i === iM31 ? params.m31Mass : 1)) });
-const fPhys = gui.addFolder('Physics');
+const fSky = gui.addFolder('Real sky (today)');
+fSky.add(params, 'goto', GOTO).name('Go to').onChange(setFocus);
+fSky.add(sight, 'on').name('View from Earth').onChange((v) => { sight.on = !v; setEarth(v); });
+const conCtl = fSky.add(params, 'constellation', ['–']).name('Constellation').onChange(setFocus);
+skyReady.then(() => { // the 88 names arrive with the catalogue; fill the menu in place
+  if (!sky) return;
+  conCtl._values = conCtl._names = ['–', ...sky.constellations];
+  conCtl.$select.replaceChildren(...conCtl._names.map((n) => Object.assign(document.createElement('option'), { textContent: n })));
+  conCtl.updateDisplay();
+});
+fSky.add(params, 'constellations').name('Constellation figures');
+fSky.add(params, 'photos').name('Photographs');
+fSky.add(params, 'milkyway').name('Milky Way band');
+const fHor = fSky.addFolder('Horizon: place and time').close();
+const fmtUTC = (ms) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ');
+const clock = { text: fmtUTC(sight.ms), now: () => { sight.ms = Date.now(); clock.text = fmtUTC(sight.ms); refreshGui(); } };
+fHor.add(sight, 'horizon').name('Horizon').onChange((v) => { if (v && !sight.on) setEarth(true); earth.setHorizon(); });
+fHor.add(sight, 'lat', -90, 90, 0.01).name('Latitude °N');
+fHor.add(sight, 'lon', -180, 180, 0.01).name('Longitude °E');
+const clockCtl = fHor.add(clock, 'text').name('Date, time (UTC)').onFinishChange((v) => {
+  const ms = Date.parse(`${String(v).trim().replace(' ', 'T')}Z`);
+  if (!Number.isNaN(ms)) sight.ms = ms;
+  clock.text = fmtUTC(sight.ms); clockCtl.updateDisplay();
+});
+fHor.add(sight, 'rate', { 'stopped': 0, 'real time': 1, '1 minute per second': 60, '10 minutes per second': 600, '1 hour per second': 3600 }).name('Clock');
+fHor.add(clock, 'now').name('Now');
+const fPhys = gui.addFolder('Physics').close();
 fPhys.add(params, 'friction').name('Dynamical friction').onChange(push);
 fPhys.add(params, 'mwMass', 0.3, 3, 0.01).name('Milky Way mass ×').onChange(push);
 fPhys.add(params, 'm31Mass', 0.3, 3, 0.01).name('Andromeda mass ×').onChange(push);
-const fStart = gui.addFolder('Starting conditions (restart)');
+const fStart = gui.addFolder('Starting conditions (restart)').close();
 fStart.add(params, 'm31Tangential', 0, 200, 1).name('M31 sideways speed km/s').onFinishChange(() => start());
 fStart.add(params, 'restart').name('Restart from today');
-const fTime = gui.addFolder('Time');
+const fTime = gui.addFolder('Time (the future)');
 fTime.add(params, 'speedExp', 0, 3, 0.01).name('Speed: 10^x Myr/s');
-fTime.add(params, 'paused').name('Paused');
+fTime.add(params, 'paused').name('Paused').onChange((v) => { if (!v && sight.on) setEarth(false); });
 const fView = gui.addFolder('View');
 fView.add(params, 'focus', FOCI).name('Focus').onChange(setFocus);
 fView.add(params, 'brightness', 0.2, 5, 0.01).name('Brightness');
@@ -208,11 +322,13 @@ fView.add(params, 'labels').name('Labels').onChange((v) => { labelRoot.style.dis
 if (innerWidth < 700) gui.close();
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-  if (e.code === 'Space') { params.paused = !params.paused; e.preventDefault(); }
+  if (e.code === 'Space') { e.preventDefault(); if (sight.on) setEarth(false); params.paused = !params.paused; }
+  else if (e.key === 'e' || e.key === 'E') setEarth(!sight.on);
+  else if (e.key === 'Escape' && sight.on) setEarth(false);
   else if (e.key === ',') params.speedExp = Math.max(0, params.speedExp - 0.15);
   else if (e.key === '.') params.speedExp = Math.min(3, params.speedExp + 0.15);
   else return;
-  gui.controllersRecursive().forEach((c) => c.updateDisplay());
+  refreshGui();
 });
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -221,21 +337,67 @@ addEventListener('resize', () => {
 
 // --- HUD -----------------------------------------------------------------------------------------
 const timeEl = document.getElementById('date'), speedEl = document.getElementById('speed'), infoEl = document.getElementById('facts');
+const eventEl = document.getElementById('event'), helpEl = document.getElementById('help'), creditsEl = document.getElementById('credits');
+const HELP_SPACE = helpEl.textContent;
+const modeBtns = [...document.querySelectorAll('#modes button')];
+modeBtns.forEach((b) => b.addEventListener('click', () => setEarth(b.dataset.mode === 'earth')));
+const HELP_EARTH = 'drag: look around · wheel: zoom in · click a name: turn to it · E or Esc: back into space';
 const meter = fpsMeter();
 let effSpeed = 0, lastPoolT = 0, hudTick = 0;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const rows = (list) => `<table>${list.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table>`;
+const hms = (deg) => { const h = deg / 15; return `${Math.floor(h)}h ${String(Math.floor((h % 1) * 60)).padStart(2, '0')}m`; };
+const sgn = (x, d = 1) => `${x < 0 ? '−' : '+'}${Math.abs(x).toFixed(d)}°`;
+function fillCredits() {
+  const c = sky.counts;
+  creditsEl.querySelector('div').innerHTML = `
+    <p>${c.stars.toLocaleString('en')} stars (${c.withDistance.toLocaleString('en')} with a measured distance): <a href="https://www.astronexus.com/projects/hyg" target="_blank" rel="noopener">HYG database 4.1</a> by David Nash (Hipparcos, Yale Bright Star and Gliese catalogues), CC BY-SA 4.0.</p>
+    <p>${c.constellations} constellations: figures from <a href="https://github.com/ofrohn/d3-celestial" target="_blank" rel="noopener">d3-celestial</a> by Olaf Frohn (BSD), names as defined by the IAU.</p>
+    <p>${c.globulars} globular clusters and ${c.galaxies} galaxies: <a href="https://github.com/apace7/local_volume_database" target="_blank" rel="noopener">Local Volume Database</a> (Pace 2025), CC0.</p>
+    <p>Milky Way band: NASA/Goddard Space Flight Center Scientific Visualization Studio, <a href="https://svs.gsfc.nasa.gov/4851" target="_blank" rel="noopener">Deep Star Maps 2020</a>.</p>
+    <p>Photographs (CC BY 4.0): ${sky.photoCredits.map((p) => `<a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.name)}</a> – ${esc(p.credit)}`).join('; ')}.</p>
+    <p class="note">The five large galaxies are a simulation. Everything else here is measured, and shown for today only.</p>`;
+}
 function updateHud() {
   if (!halo) return;
-  timeEl.textContent = halo.t < 0.5 ? 'Today' : `Today + ${fmtT(halo.t)}`;
+  const today = halo.t < 0.02;
+  timeEl.textContent = sight.on ? (sight.horizon ? `${fmtUTC(sight.ms)} UTC` : 'The sky from Earth') : today ? 'Today' : `Today + ${fmtT(halo.t)}`;
   const want = Math.pow(10, params.speedExp);
   const lag = !params.paused && effSpeed < 0.8 * want ? ` (running at ${effSpeed.toFixed(0)} – CPU limit)` : '';
-  speedEl.textContent = `${params.paused ? 'paused' : `${want.toFixed(0)} million years per second${lag}`}`
-    + ` · ${(S?.n ?? 0).toLocaleString('en')} stars on ${pool?.workers.length ?? 0} threads · ${meter.fps.toFixed(0)} fps`;
-  const d = sep(iMW, iM31);
-  infoEl.innerHTML = `<table>
-    <tr><td>Milky Way – Andromeda</td><td>${d > 30 ? `${(d * KPC_MLY).toFixed(2)} million` : `${(d * KPC_MLY * 1000).toFixed(0)} thousand`} light-years (${d.toFixed(0)} kpc)</td></tr>
-    <tr><td>Relative speed</td><td>${relSpeed(iMW, iM31).toFixed(0)} km/s</td></tr>
-    <tr><td>Andromeda's sideways speed today</td><td>${params.m31Tangential} km/s</td></tr>
-  </table>${events.length ? `<ul class="events">${events.map((e) => `<li>${e}</li>`).join('')}</ul>` : ''}`;
+  speedEl.textContent = (sight.on
+    ? `${sight.horizon ? `${Math.abs(sight.lat).toFixed(2)}° ${sight.lat < 0 ? 'S' : 'N'}, ${Math.abs(sight.lon).toFixed(2)}° ${sight.lon < 0 ? 'W' : 'E'} · ` : ''}field of view ${earth.view.fov >= 1 ? earth.view.fov.toFixed(0) : earth.view.fov.toFixed(2)}°`
+    : `${params.paused ? 'time stands still' : `${want.toFixed(0)} million years per second${lag}`} · ${(S?.n ?? 0).toLocaleString('en')} simulated stars on ${pool?.workers.length ?? 0} threads`)
+    + ` · ${meter.fps.toFixed(0)} fps`;
+  eventEl.textContent = sight.on
+    ? (sight.horizon && earthInfo?.sunAlt > -6 ? 'The Sun is up at this place and time: in reality the sky would be too bright for stars.' : '')
+    : today && params.paused ? 'The real sky as measured today: pick a destination under “Go to”, click a name, or look at the sky from Earth. Space lets the future run.'
+      : !today && halo.t < 150 ? 'The real sky is only known for today; it fades as the simulation runs on. “Restart from today” brings it back.' : '';
+  if (clockCtl.$input !== document.activeElement && sight.horizon) { clock.text = fmtUTC(sight.ms); clockCtl.updateDisplay(); }
+
+  let html = '';
+  if (sight.on && earthInfo) {
+    const list = [['Looking at', `RA ${hms(earthInfo.ra)}, Dec ${sgn(earthInfo.dec)}`]];
+    if (sight.horizon) list.push(['Compass, height', `${earthInfo.az.toFixed(0)}° (${['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(earthInfo.az / 45) % 8]}), ${sgn(earthInfo.alt, 0)}`]);
+    html += rows(list);
+  }
+  if (realFocus && sky) {
+    const d = sky.describe(realFocus);
+    html += `<h2>${esc(d.name)}</h2>${rows([['', d.kind], ...d.rows].filter((r) => r[1]))}`
+      + (d.note ? `<div class="note">${esc(d.note)}</div>` : '')
+      + (d.credit ? `<div class="note">Photograph: ${esc(d.credit.text)} (CC BY 4.0)</div>` : '');
+  } else if (!sight.on) {
+    const d = sep(iMW, iM31);
+    html += rows([
+      ['Milky Way – Andromeda', `${d > 30 ? `${(d * KPC_MLY).toFixed(2)} million` : `${(d * KPC_MLY * 1000).toFixed(0)} thousand`} light-years (${d.toFixed(0)} kpc)`],
+      ['Relative speed', `${relSpeed(iMW, iM31).toFixed(0)} km/s`],
+      ["Andromeda's sideways speed today", `${params.m31Tangential} km/s`],
+    ]);
+  }
+  if (!sight.on && sky && today) {
+    const dl = camera.position.distanceTo(sunWorld) * 1000 * PC_LY;
+    html += rows([['Camera – Sun', dl >= 1e6 ? `${(dl / 1e6).toFixed(2)} million light-years` : dl >= 1e4 ? `${Math.round(dl / 1000).toLocaleString('en')} thousand light-years` : `${dl < 100 ? dl.toFixed(1) : Math.round(dl).toLocaleString('en')} light-years`]]);
+  }
+  infoEl.innerHTML = html + (events.length && !sight.on ? `<ul class="events">${events.map((e) => `<li>${e}</li>`).join('')}</ul>` : '');
 }
 
 // --- main loop -----------------------------------------------------------------------------------
@@ -245,7 +407,7 @@ function frame(now) {
   const raw = now - last; last = now;
   meter.tick(raw);
   const dtReal = Math.min(raw / 1000, 0.1);
-  if (ready && !params.paused) {
+  if (ready && !params.paused && !sight.on) {
     const speed = Math.pow(10, params.speedExp);
     wanted = Math.min(wanted + dtReal * speed, Math.max(speed * 0.15, 2));
     realAcc += dtReal;
@@ -253,31 +415,54 @@ function frame(now) {
     if (realAcc > 0.5) { effSpeed = (pool.t - lastPoolT) / realAcc; lastPoolT = pool.t; realAcc = 0; }
   } else if (ready) { lastPoolT = pool.t; realAcc = 0; }
 
-  // follow the focus: while flying, glide towards it; afterwards only carry along its motion, so a
-  // user's pan offset (right-drag) is kept
-  focusPoint(tmpA);
-  if (flyTo !== null) tmpB.subVectors(tmpA, controls.target).multiplyScalar(1 - Math.exp(-4 * dtReal));
-  else tmpB.subVectors(tmpA, lastFocus);
-  lastFocus.copy(tmpA);
-  controls.target.add(tmpB); camera.position.add(tmpB);
-  if (flyTo !== null) {
-    const off = tmpB.subVectors(camera.position, controls.target), dd = off.length();
-    const nd = dd * Math.pow(flyTo / dd, 1 - Math.exp(-2.5 * dtReal));
-    off.setLength(nd); camera.position.copy(controls.target).add(off);
-    if (Math.abs(Math.log(nd / flyTo)) < 0.01 && tmpA.distanceTo(controls.target) < 0.01 * flyTo) flyTo = null;
-  }
-  controls.update();
+  // the Sun rides along with the Milky Way; the real sky fades once the simulation has left today
+  sunWorld.copy(gal[iMW].pos).add(SUNV);
+  const t = halo?.t ?? 0, fadeNear = 1 - smooth(0.02, 0.25, t), fadeFar = 1 - smooth(20, 120, t);
+  if (sight.on && fadeNear < 0.5) setEarth(false);
 
-  const scale = pointScale(renderer, camera);
-  starMat.uniforms.uScale.value = scale; starMat.uniforms.uBright.value = params.brightness;
-  starMat.uniforms.uMinPx.value = LOW ? 1.2 : 1.5 * renderer.getPixelRatio();
-  const h = innerHeight;
+  let orbit = 1;
+  if (sight.on) earthInfo = earth.update(dtReal, sunWorld);
+  else {
+    // follow the focus: while flying, glide towards it; afterwards only carry along its motion, so a
+    // user's pan offset (right-drag) is kept
+    focusPoint(tmpA);
+    const fast = realFocus ? 6 : 4, zoom = realFocus ? 2 : 2.5;
+    if (flyTo !== null) tmpB.subVectors(tmpA, controls.target).multiplyScalar(1 - Math.exp(-fast * dtReal));
+    else tmpB.subVectors(tmpA, lastFocus);
+    lastFocus.copy(tmpA);
+    controls.target.add(tmpB); camera.position.add(tmpB);
+    if (flyTo !== null) {
+      const off = tmpB.subVectors(camera.position, controls.target), dd = off.length();
+      let turned = true;
+      if (flyDir) { // swing round to the side the Sun is on, so the thing looks the way it does from Earth
+        off.normalize().lerp(flyDir, 1 - Math.exp(-3 * dtReal));
+        if (off.lengthSq() < 1e-6) off.set(flyDir.z, flyDir.x, flyDir.y);
+        turned = off.normalize().dot(flyDir) > 0.9999;
+      }
+      const nd = dd * Math.pow(flyTo / dd, 1 - Math.exp(-zoom * dtReal));
+      off.setLength(nd); camera.position.copy(controls.target).add(off);
+      if (turned && Math.abs(Math.log(nd / flyTo)) < 0.01 && tmpA.distanceTo(controls.target) < 0.01 * flyTo) { flyTo = null; flyDir = null; }
+    }
+    controls.update();
+    orbit = camera.position.distanceTo(controls.target);
+    camera.near = Math.max(1e-9, orbit * 1e-3); camera.far = 1e8;
+    camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  }
+
+  // Simulated particles stand in for a whole galaxy. Close to the Sun, where real stars are known, they step aside.
+  const dSunKpc = camera.position.distanceTo(sunWorld);
+  const simFade = sight.on ? 0 : 1 - fadeNear * (1 - Math.max(smooth(0.3, 3, orbit), smooth(2, 6, dSunKpc)));
+  const scale = pointScale(renderer, camera), pr = renderer.getPixelRatio();
+  starMat.uniforms.uScale.value = scale; starMat.uniforms.uBright.value = params.brightness * simFade;
+  starMat.uniforms.uMinPx.value = LOW ? 1.2 : 1.5 * pr;
+  if (points) points.visible = simFade > 0.002;
+  const h = innerHeight, occupied = [];
   gal.forEach((b) => {
     // a soft glow keeps distant galaxies findable; it fades once the galaxy itself is big on screen
-    const dist = camera.position.distanceTo(b.pos), px = (25 * scale) / dist / renderer.getPixelRatio();
+    const dist = camera.position.distanceTo(b.pos), px = (25 * scale) / dist / pr;
     b.glow.position.copy(b.pos);
     b.glow.scale.setScalar(dist * 0.05 * b.lum);
-    b.glow.material.opacity = 0.45 * params.brightness * Math.max(0, Math.min(1, 1.6 - px / 60));
+    b.glow.material.opacity = 0.45 * params.brightness * simFade * Math.max(0, Math.min(1, 1.6 - px / 60));
     const arr = b.path.geometry.attributes.position.array;
     arr.set([b.pos.x, b.pos.y, b.pos.z], 0);
     for (let q = 0; q < b.count; q++) {
@@ -286,28 +471,35 @@ function frame(now) {
     }
     b.path.geometry.setDrawRange(0, b.count + 1);
     b.path.geometry.attributes.position.needsUpdate = true;
-    b.path.visible = params.paths;
-  });
-  sky.follow(camera);
-  renderer.render(scene, camera);
+    b.path.visible = params.paths && !sight.on;
 
-  if (params.labels) {
-    const shown = [];
-    gal.forEach((b) => {
-      tmpB.copy(b.pos).applyMatrix4(camera.matrixWorldInverse);
-      tmpA.copy(b.pos).project(camera);
-      const x = (tmpA.x * 0.5 + 0.5) * innerWidth, y = (-tmpA.y * 0.5 + 0.5) * h;
-      // hide a label sitting on top of a bigger galaxy's label (e.g. the LMC next to the Milky Way from afar)
-      let show = tmpB.z < 0 && Math.abs(tmpA.x) < 1.1 && Math.abs(tmpA.y) < 1.1;
-      if (show && shown.some((s) => Math.hypot(s[0] - x, s[1] - y) < 16)) show = false;
-      if (show) shown.push([x, y]);
-      b.el.style.display = show ? '' : 'none';
-      if (show) b.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
-    });
-  }
+    // labels of the simulated galaxies; hide one sitting on top of a bigger galaxy's label (e.g. the LMC next to
+    // the Milky Way from afar), and the Milky Way's own when we are inside it
+    tmpB.copy(b.pos).applyMatrix4(camera.matrixWorldInverse);
+    tmpC.copy(b.pos).project(camera);
+    const x = (tmpC.x * 0.5 + 0.5) * innerWidth, y = (-tmpC.y * 0.5 + 0.5) * h;
+    let show = params.labels && tmpB.z < 0 && Math.abs(tmpC.x) < 1.1 && Math.abs(tmpC.y) < 1.1;
+    if (show && b.i === iMW && (sight.on || (fadeNear > 0.5 && dist < 4))) show = false;
+    if (show && sight.on && sight.horizon && tmpA.subVectors(b.pos, sunWorld).dot(tmpC.fromArray(eqToScene(earth.frame.up))) < 0) show = false;
+    if (show && occupied.some((s) => Math.hypot(s[0] - x, s[1] + 8 - y) < 16)) show = false;
+    if (show) occupied.push([x - 4, y - 8, b.def.name.length * 6.6 + 16]);
+    b.el.style.display = show ? '' : 'none';
+    if (show) b.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+  });
+  sky?.update({ sunWorld, fadeNear, fadeFar, earth: sight.on, fov: camera.fov, brightness: params.brightness, pxScale: scale, pixelRatio: pr,
+    show: { constellations: params.constellations, photos: params.photos, milkyway: params.milkyway, labels: params.labels },
+    horizonUp: sight.on ? earthInfo.horizonUp : null, extra: sight.on && params.labels ? earthInfo.extra : null, occupied, focusItem: realFocus });
+  renderer.render(scene, camera);
   if (hudTick-- <= 0) { updateHud(); hudTick = 10; }
 }
 
-window.__stats = () => ({ fps: meter.fps, n: S?.n, workers: pool?.workers.length, t: halo?.t, effSpeed, events });
-start().then(() => { if (params.focus !== 'Local Group') setFocus(params.focus); });
+window.__stats = () => ({ fps: meter.fps, n: S?.n, workers: pool?.workers.length, t: halo?.t, effSpeed, events,
+  sky: sky && { ...sky.state, sunWorld: undefined, counts: sky.counts }, focus: realFocus?.name ?? params.focus, flying: flyTo !== null,
+  earth: sight.on ? { ...earthInfo, extra: earthInfo?.extra.map((e) => e.name) } : null, camSunPc: camera.position.distanceTo(sunWorld) * 1000 });
+start().then(() => skyReady).then(() => {
+  const f = query.get('focus'), look = query.get('look');
+  if (query.has('earth') || look || sight.horizon) setEarth(true);
+  if (query.has('fov') && sight.on) earth.view.fov = Number(query.get('fov'));
+  if (look ?? f) setFocus(look ?? f);
+});
 requestAnimationFrame(frame);
