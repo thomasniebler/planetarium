@@ -17,7 +17,8 @@ import { createCosmos } from './cosmos.js';
 import { ageGyr, temperatureK, epoch, blackBodyRGB } from './cosmology.js';
 import { createBlackHole, SGR_A, hoverDilation, shadowAngle } from './blackhole.js';
 import { lookback, brightnessWords } from './timetravel.js';
-import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView } from './skymath.js';
+import { createSound, PULSARS } from './sound.js';
+import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView, eqDir } from './skymath.js';
 
 const QUALITY = Number(query.get('n') ?? (LOW ? 0.35 : 1));
 const NG = GALAXIES.length;
@@ -31,7 +32,7 @@ const params = {
   // The page opens on today, standing still, because that is the one moment the real sky is known for.
   speedExp: Number(query.get('speed') ?? 2), paused: query.has('paused') || !(query.has('run') || query.has('t') || query.has('speed')),
   focus: 'Local Group', goto: '–', constellation: '–',
-  brightness: 0.7, paths: true, labels: true,
+  brightness: 0.7, paths: true, labels: true, sound: false,
   constellations: true, photos: true, milkyway: true, exo: true, web: true,
   rewind: 0, // 0 = today … 1 = the Big Bang (log scale in redshift)
   lightTime: query.get('light') !== '0', novaExp: -1.6, disk: query.get('disk') !== '0',
@@ -51,7 +52,7 @@ const FOCI = ['–', 'Local Group', ...GALAXIES.map((g) => g.name)];
 // A selection of the real objects for the "Go to" menu; every label in the scene can be clicked as well.
 const GOTO = ['–', 'Sun', 'Alpha Centauri', 'Proxima Centauri', "Barnard's Star", 'Sirius', 'Procyon', 'Vega', 'Altair', 'Arcturus', 'Capella',
   'Aldebaran', 'Betelgeuse', 'Rigel', 'Antares', 'Polaris', 'Deneb', 'Canopus',
-  'TRAPPIST-1', 'Kepler-186', 'Kepler-452', 'TOI-700', 'Kepler-90',
+  'Crab Pulsar', 'Vela Pulsar', 'PSR B1919+21 (the first pulsar)', 'TRAPPIST-1', 'Kepler-186', 'Kepler-452', 'TOI-700', 'Kepler-90',
   'Pleiades (M45)', 'Hyades', 'Orion Nebula (M42)', 'Horsehead Nebula', 'Pillars of Creation', 'Eagle Nebula (M16)', 'Lagoon Nebula (M8)',
   'Trifid Nebula (M20)', 'Omega Nebula (M17)', 'Carina Nebula', 'Crab Nebula (M1)', 'Helix Nebula', 'Ring Nebula (M57)',
   'Butterfly Nebula (NGC 6302)', 'Bubble Nebula (NGC 7635)', 'Westerlund 2', 'Cygnus X-1 (black hole)', 'Sagittarius A* (Galactic centre)',
@@ -213,12 +214,18 @@ const REWIND_MAX = 3.7; // log10(1 + z) at the end of the slider: z = 5,000, wel
 const redshift = () => Math.pow(10, REWIND_MAX * params.rewind) - 1;
 let sky = null, realFocus = null, flyDir = null, earthInfo = null, boom = null, sgr = null, holeInfo = null, fellAt = 0;
 const hole = createBlackHole({ scene, rel, low: LOW }), holeWorld = new THREE.Vector3();
+const sound = createSound();
+let pulsars = [];
+function setSound(on) { params.sound = on; sound.set(on); refreshGui(); if (on) toast('Sound on. Space itself is silent: you hear the ship’s engine, and pulsars as a radio telescope plays them.', 7); }
 const SGR_NAME = 'Sagittarius A* (Galactic centre)', RS = SGR_A.rsKpc;
 const earth = createEarthView({ camera, dom: renderer.domElement, scene, state: sight });
 const ship = createShip({ camera, dom: renderer.domElement, state: craft });
 const skyReady = createRealSky({ scene, camera, labelRoot, low: LOW, rel, onPick: (it) => setFocus(it.name) })
   .then((s) => { sky = s; boom = createSupernova({ group: s.group, rel }); sgr = s.find(SGR_NAME); fillCredits();
     cosmos = createCosmos({ scene, sky: s, rel, low: LOW });
+    pulsars = PULSARS.map(([name, ra, dec, pc, period, note], k) => ({ kind: 'dso', name, local: eqDir(ra, dec).map((x) => x * pc), distPc: pc, prio: 30 + k, type: 'Pulsar (a spinning neutron star)',
+      note: `${note} Switch on the sound (M) to hear it turn.`, period, col: [0.7, 1.0, 0.9] }));
+    s.addItems(pulsars, ' (pulsar)');
     // the planets belong to the catalogue: wait for them, so that their names can be found from the first moment
     return createExoplanets({ scene, sky: s, rel }).then((x) => { exo = x; fillCredits(); }).catch((e) => console.error('exoplanets failed to load', e)); })
   .catch((e) => { console.error('real sky failed to load', e); });
@@ -476,6 +483,7 @@ fView.add(params, 'brightness', 0.2, 5, 0.01).name('Brightness');
 fView.add(params, 'paths').name('Galaxy paths');
 fView.add(params, 'labels').name('Labels').onChange((v) => { labelRoot.style.display = v ? '' : 'none'; });
 
+gui.add(params, 'sound').name('Sound (M)').onChange((v) => setSound(v));
 if (innerWidth < 700) gui.close();
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
@@ -487,12 +495,14 @@ addEventListener('keydown', (e) => {
     else if (e.key === '.') craft.lapseExp = Math.min(7, craft.lapseExp + 0.25);
     else if (e.key === 'Escape') setShip(false);
     else if (e.code === 'KeyB') explode();
+    else if (e.code === 'KeyM') setSound(!params.sound);
     else return;
   } else if (e.code === 'Space') { e.preventDefault(); if (sight.on) setEarth(false); params.rewind = 0; rewinding = 0; params.paused = !params.paused; }
   else if (e.key === 'e' || e.key === 'E') setEarth(!sight.on);
   else if (e.code === 'KeyF') setShip(true);
   else if (e.code === 'KeyB') explode();
   else if (e.code === 'KeyL') standHere();
+  else if (e.code === 'KeyM') setSound(!params.sound);
   else if (e.key === 'Escape' && sight.on) setEarth(false);
   else if (e.key === ',') params.speedExp = Math.max(0, params.speedExp - 0.15);
   else if (e.key === '.') params.speedExp = Math.min(3, params.speedExp + 0.15);
@@ -779,6 +789,21 @@ function frame(now) {
   const T = temperatureK(z), glow = 0.38 * smooth(650, 3000, T) * (0.25 + 0.75 * smooth(2000, 9000, T));   // held back, so the text stays readable
   document.body.classList.toggle('glow', glow > 0.05);
   if (glow > 0) { const c = blackBodyRGB(T); renderer.setClearColor(new THREE.Color(c[0] * glow, c[1] * glow, c[2] * glow)); } else renderer.setClearColor(0x000000);
+  if (params.sound && sky) {
+    const cam = sky.state.camLocal, fwd = camera.getWorldDirection(tmpB);
+    sound.update({
+      ship: craft.on && shipInfo ? { on: true, phi: shipInfo.phi, thrust: shipInfo.thrust, warp: shipInfo.warp ? 1 : 0 } : null,
+      pulsars: sight.on || z > 0.005 ? [] : pulsars.map((it) => {
+        const d = Math.hypot(it.local[0] - cam[0], it.local[1] - cam[1], it.local[2] - cam[2]);     // parsecs
+        let rate = 1;
+        if (craft.on && shipInfo && !shipInfo.warp && shipInfo.beta > 0) { // flying towards it the ticks come faster, away slower (Doppler)
+          const cos = sky.world(it, tmpC).sub(camera.position).normalize().dot(fwd);
+          rate = 1 / (shipInfo.gamma * (1 - shipInfo.beta * cos));
+        }
+        return { name: it.name, period: it.period, rate, volume: Math.max(it === realFocus ? 0.45 : 0, 1 / (1 + (d / 25) ** 2)) };
+      }),
+    });
+  }
   planetLabels = exo && sky ? exo.update({ focus: realFocus, camLocal: sky.state.camLocal, sunWorld, fade: fadeNear, show: params.exo, pixelRatio: pr, dt: dtReal, limit: sky.state.limit ?? 6.5 }) : [];
   sky?.update({ away: sight.on ? sight.home : null, standIn: holeInfo?.near ?? 0, sunWorld, fadeNear, fadeFar, earth: sight.on, fov: camera.fov, brightness: params.brightness, pxScale: scale, pixelRatio: pr,
     show: { constellations: params.constellations, photos: params.photos, milkyway: params.milkyway, labels: params.labels && !nearHole, exo: params.exo },
