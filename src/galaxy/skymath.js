@@ -126,3 +126,8 @@ export function aberrateView(v, beta) {
   v.x = (x / l) * r; v.y = (y / l) * r; v.z = (z / l) * r;
   return v;
 }
+
+// The relativistic rocket: an engine pushing with a constant acceleration as felt on board (a, in light-years per
+// year²) for `years` of Earth time. sinh(rapidity) grows linearly in Earth time; returns the new rapidity.
+export const G_LY = 1.0323; // one g: 9.80665 m/s² · (1 yr)² / (1 ly)
+export const rocketPhi = (phi, a, years) => Math.asinh(Math.sinh(phi) + a * years);

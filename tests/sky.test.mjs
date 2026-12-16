@@ -1,9 +1,10 @@
 import { test } from 'node:test';
+import { lookback, supernovaMag, brightnessWords } from '../src/galaxy/timetravel.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { GALAXIES } from '../src/galaxy/lgmodel.js';
 import { eqDir, eqPcToPhysics, eqToScene, sceneToEq, siderealDeg, skyFrame, frameDir, frameAzAlt, solarSystemSky, dirToRaDec,
-  temperatureFromBV, apparentMag, gammaOf, dopplerFactor, aberratedCos, dopplerMag, aberrateView, BETA_MAX } from '../src/galaxy/skymath.js';
+  temperatureFromBV, apparentMag, gammaOf, dopplerFactor, aberratedCos, dopplerMag, aberrateView, BETA_MAX, G_LY, rocketPhi } from '../src/galaxy/skymath.js';
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 const sep = (a, b) => Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])) * 180 / Math.PI;
@@ -95,4 +96,31 @@ test('the built catalogue holds the sky people look for', () => {
   assert.ok(sep(eqDir(pillars.ra, pillars.dec), eqDir(eagle.ra, eagle.dec)) < 0.3);
   for (const o of meta.dsos) if (o.photo) assert.ok(meta.photos.some((p) => p.key === o.photo), o.name);
   assert.ok(meta.galaxies.length > 300 && meta.globulars.length > 150);
+});
+
+test('the relativistic rocket: one g of thrust', () => {
+  near(G_LY, 9.80665 * 3.15576e7 / 299792458, 1e-3);
+  // fly 10 Earth years at 1 g in small steps, the way the ship does, and compare with the textbook closed forms
+  let phi = 0, ship = 0, ly = 0;
+  const dt = 1e-3;
+  for (let k = 0; k < 10000; k++) { phi = rocketPhi(phi, G_LY, dt); ship += dt / Math.cosh(phi); ly += Math.tanh(phi) * dt; }
+  near(Math.cosh(phi), Math.hypot(1, G_LY * 10), 1e-6);        // Lorentz factor 10.37
+  near(ship, Math.asinh(G_LY * 10) / G_LY, 2e-3);              // 2.94 years on board
+  near(ly, (Math.hypot(1, G_LY * 10) - 1) / G_LY, 2e-3);       // 9.08 light-years
+  near(rocketPhi(rocketPhi(0, G_LY, 3), -G_LY, 3), 0, 1e-9);   // braking as long as pushing brings it to rest
+});
+
+test('light travel time: looking back, and a supernova light curve', () => {
+  assert.equal(lookback(57, 2026).when, 'the year 1969');
+  assert.match(lookback(57, 2026).what, /Moon/);
+  assert.equal(lookback(2600, 2026).when, '575 BC');
+  assert.match(lookback(6.6e7).what, /dinosaurs/);
+  assert.match(lookback(2.5e6).when, /2\.5 million years ago/);
+  assert.equal(supernovaMag(-1), Infinity);                       // nothing before the flash
+  near(supernovaMag(20), -17.4, 0.2);                             // plateau of a type II-P
+  near(supernovaMag(225) - supernovaMag(125), 0.98, 1e-9);        // cobalt-56: 0.98 mag per 100 days
+  // Betelgeuse (168 pc) on the plateau: about magnitude −11, between Venus and the full Moon
+  const m = supernovaMag(20) + 5 * Math.log10(168 / 10);
+  near(m, -11.3, 0.3);
+  assert.match(brightnessWords(m), /Venus/);
 });

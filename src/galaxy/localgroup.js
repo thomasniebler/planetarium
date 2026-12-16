@@ -11,6 +11,8 @@ import { createRealSky } from './realsky.js';
 import { createEarthView } from './earthview.js';
 import { createShip } from './spaceship.js';
 import { relUniforms } from './relativity.js';
+import { createSupernova } from './supernova.js';
+import { lookback, brightnessWords } from './timetravel.js';
 import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView } from './skymath.js';
 
 const QUALITY = Number(query.get('n') ?? (LOW ? 0.35 : 1));
@@ -27,6 +29,7 @@ const params = {
   focus: 'Local Group', goto: '–', constellation: '–',
   brightness: 0.7, paths: true, labels: true,
   constellations: true, photos: true, milkyway: true,
+  lightTime: query.get('light') !== '0', novaExp: -1.6,
   restart: () => start(),
 };
 // "View from Earth": shared with earthview.js
@@ -36,7 +39,8 @@ const sight = {
   ms: query.has('time') && !Number.isNaN(Date.parse(query.get('time'))) ? Date.parse(query.get('time')) : Date.now(), rate: 1,
 };
 // Spaceship: shared with spaceship.js. Time-lapse in Earth years per second of watching (10^x).
-const craft = { on: false, drive: 'sublight', lapseExp: 0, relativity: true };
+const craft = { on: false, drive: 'sublight', lapseExp: 0, relativity: true, thrustG: 1 };
+const LAPSE_MIN = -9; // 10^-7.5 years per second is real time; below that, slow motion (for the black hole)
 const FOCI = ['–', 'Local Group', ...GALAXIES.map((g) => g.name)];
 // A selection of the real objects for the "Go to" menu; every label in the scene can be clicked as well.
 const GOTO = ['–', 'Sun', 'Alpha Centauri', 'Proxima Centauri', "Barnard's Star", 'Sirius', 'Procyon', 'Vega', 'Altair', 'Arcturus', 'Capella',
@@ -195,11 +199,11 @@ function watchEvents() {
 // --- the real sky (catalogues, today) and the view from Earth -----------------------------------------
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const SUNV = new THREE.Vector3(...SUN_SCENE), sunWorld = new THREE.Vector3(...SUN_SCENE);
-let sky = null, realFocus = null, flyDir = null, earthInfo = null;
+let sky = null, realFocus = null, flyDir = null, earthInfo = null, boom = null;
 const earth = createEarthView({ camera, dom: renderer.domElement, scene, state: sight });
 const ship = createShip({ camera, dom: renderer.domElement, state: craft });
 const skyReady = createRealSky({ scene, camera, labelRoot, low: LOW, rel, onPick: (it) => setFocus(it.name) })
-  .then((s) => { sky = s; fillCredits(); })
+  .then((s) => { sky = s; boom = createSupernova({ group: s.group, rel }); fillCredits(); })
   .catch((e) => { console.error('real sky failed to load', e); });
 
 // The real sky is known for today only: before showing it, go back to today and hold time.
@@ -261,8 +265,22 @@ function setShip(on) {
   showMode();
 }
 
+// --- supernova on demand ---------------------------------------------------------------------------
+function explode() {
+  if (!boom || !realFocus || realFocus.kind !== 'star') { toast('Select a star first: click its name or pick one under “Go to”.'); return; }
+  unexplode();
+  boom.ignite(realFocus);
+}
+function unexplode() {
+  if (boom?.nova.item) sky.setStarMag(boom.nova.item, null);
+  boom?.reset(); flashEl.style.opacity = 0;
+}
+let toastUntil = 0, toastText = '';
+function toast(text, seconds = 5) { toastText = text; toastUntil = performance.now() + seconds * 1000; }
+
 // --- camera focus --------------------------------------------------------------------------------
 let flyTo = null;
+const tmpV2 = new THREE.Vector2();
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Vector3(), lastFocus = new THREE.Vector3();
 function focusPoint(v) {
   if (realFocus) return sky.world(sky.flight(realFocus).target, v);
@@ -347,10 +365,16 @@ fHor.add(sight, 'rate', { 'stopped': 0, 'real time': 1, '1 minute per second': 6
 fHor.add(clock, 'now').name('Now');
 const fShip = gui.addFolder('Spaceship');
 fShip.add(craft, 'on').name('Fly the spaceship').onChange((v) => { craft.on = !v; setShip(v); });
-fShip.add(craft, 'drive', { 'Sublight, up to 0.9999 c': 'sublight', 'Warp (not physics)': 'warp' }).name('Drive').onChange((v) => ship.setDrive(v));
-fShip.add(craft, 'lapseExp', -2, 7, 0.01).name('Time-lapse: 10^x years/s');
+fShip.add(craft, 'drive', { 'Throttle, up to 0.9999 c': 'sublight', 'Engine with constant thrust': 'engine', 'Warp (not physics)': 'warp' }).name('Drive').onChange((v) => ship.setDrive(v));
+fShip.add(craft, 'thrustG', 0.1, 100, 0.1).name('Engine thrust (g)');
+fShip.add(craft, 'lapseExp', LAPSE_MIN, 7, 0.01).name('Time-lapse: 10^x years/s');
 fShip.add(craft, 'relativity').name('Relativistic view');
 fShip.add({ stop: () => ship.stop() }, 'stop').name('Full stop');
+const fLight = gui.addFolder('Light and time');
+fLight.add(params, 'lightTime').name('Light travel time');
+fLight.add({ go: () => explode() }, 'go').name('Blow up the selected star (B)');
+fLight.add(params, 'novaExp', -4, 4, 0.01).name('Supernova clock: 10^x years/s');
+fLight.add({ undo: () => unexplode() }, 'undo').name('Undo the supernova');
 const fPhys = gui.addFolder('Physics').close();
 fPhys.add(params, 'friction').name('Dynamical friction').onChange(push);
 fPhys.add(params, 'mwMass', 0.3, 3, 0.01).name('Milky Way mass ×').onChange(push);
@@ -372,15 +396,17 @@ addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
   if (craft.on) { // on board: space or X stops, G changes the drive, , and . set the time-lapse (W/S/Q/E and arrows: spaceship.js)
     if (e.code === 'Space' || e.code === 'KeyX') { e.preventDefault(); ship.stop(); }
-    else if (e.code === 'KeyG') ship.setDrive(craft.drive === 'warp' ? 'sublight' : 'warp');
+    else if (e.code === 'KeyG') ship.setDrive({ sublight: 'engine', engine: 'warp', warp: 'sublight' }[craft.drive]);
     else if (e.code === 'KeyR') craft.relativity = !craft.relativity;
-    else if (e.key === ',') craft.lapseExp = Math.max(-2, craft.lapseExp - 0.25);
+    else if (e.key === ',') craft.lapseExp = Math.max(LAPSE_MIN, craft.lapseExp - 0.25);
     else if (e.key === '.') craft.lapseExp = Math.min(7, craft.lapseExp + 0.25);
     else if (e.key === 'Escape') setShip(false);
+    else if (e.code === 'KeyB') explode();
     else return;
   } else if (e.code === 'Space') { e.preventDefault(); if (sight.on) setEarth(false); params.paused = !params.paused; }
   else if (e.key === 'e' || e.key === 'E') setEarth(!sight.on);
   else if (e.code === 'KeyF') setShip(true);
+  else if (e.code === 'KeyB') explode();
   else if (e.key === 'Escape' && sight.on) setEarth(false);
   else if (e.key === ',') params.speedExp = Math.max(0, params.speedExp - 0.15);
   else if (e.key === '.') params.speedExp = Math.min(3, params.speedExp + 0.15);
@@ -394,17 +420,19 @@ addEventListener('resize', () => {
 
 // --- HUD -----------------------------------------------------------------------------------------
 const timeEl = document.getElementById('date'), speedEl = document.getElementById('speed'), infoEl = document.getElementById('facts');
+const flashEl = document.getElementById('flash');
 const eventEl = document.getElementById('event'), helpEl = document.getElementById('help'), creditsEl = document.getElementById('credits');
 const HELP_SPACE = helpEl.textContent;
 const modeBtns = [...document.querySelectorAll('#modes button')];
 modeBtns.forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 const HELP_EARTH = 'drag: look around · wheel: zoom in · click a name: turn to it · E or Esc: back into space';
-const HELP_SHIP = 'W / S or wheel: faster / slower · drag or arrows: steer · Q / E: roll · click a name: turn towards it · space: stop · G: warp · , / . : time-lapse · R: relativistic view · Esc: leave the ship';
+const HELP_SHIP = 'W / S or wheel: faster / slower · drag or arrows: steer · Q / E: roll · click a name: turn towards it · space: stop · G: next drive · , / . : time-lapse · R: relativistic view · Esc: leave the ship';
 let shipInfo = null;
-const fmtYears = (y) => (y < 1 / 365.25 ? `${(y * 8766).toFixed(1)} hours` : y < 1 ? `${(y * 365.25).toFixed(1)} days` : y < 1e4 ? `${y.toFixed(y < 100 ? 2 : 0)} years`
+const fmtYears = (y) => (y < 60 / 3.15576e7 ? `${(y * 3.15576e7).toPrecision(2)} seconds` : y < 3600 / 3.15576e7 ? `${(y * 525960).toFixed(1)} minutes` : y < 1 / 365.25 ? `${(y * 8766).toFixed(1)} hours` : y < 1 ? `${(y * 365.25).toFixed(1)} days` : y < 1e4 ? `${y.toFixed(y < 100 ? 2 : 0)} years`
   : y < 1e6 ? `${(y / 1e3).toFixed(1)} thousand years` : y < 1e9 ? `${(y / 1e6).toFixed(2)} million years` : `${(y / 1e9).toFixed(2)} billion years`);
-const fmtLy = (l) => (l < 0.1 ? `${(l * 63241).toFixed(0)} AU` : l < 1e3 ? `${l.toFixed(l < 100 ? 2 : 0)} light-years` : l < 1e6 ? `${(l / 1e3).toFixed(1)} thousand light-years` : `${(l / 1e6).toFixed(2)} million light-years`);
-const fmtSpeed = (i) => (i.warp ? `${i.c < 100 ? i.c.toFixed(1) : i.c < 1e6 ? Math.round(i.c).toLocaleString('en') : i.c.toExponential(1)} c` : `${i.beta < 0.99 ? i.beta.toFixed(3) : i.beta.toFixed(5)} c`);
+const fmtLy = (l) => (l < 1e-9 ? `${Math.round(l * 9.4607e12).toLocaleString('en')} km` : l < 1.58e-6 ? `${(l * 9.4607e6).toPrecision(3)} million km` : l < 0.1 ? `${l * 63241 < 100 ? (l * 63241).toPrecision(3) : (l * 63241).toFixed(0)} AU` : l < 1e3 ? `${l.toFixed(l < 100 ? 2 : 0)} light-years` : l < 1e6 ? `${(l / 1e3).toFixed(1)} thousand light-years` : `${(l / 1e6).toFixed(2)} million light-years`);
+const nines = (b) => { const n = Math.floor(-Math.log10(1 - b)); return n > 14 ? '1 − 10⁻¹⁵' : b.toFixed(Math.max(3, n + 2)); };
+const fmtSpeed = (i) => (i.warp ? `${i.c < 100 ? i.c.toFixed(1) : i.c < 1e6 ? Math.round(i.c).toLocaleString('en') : i.c.toExponential(1)} c` : `${i.beta < 0.99 ? i.beta.toFixed(3) : i.gamma > 1e5 ? `(1 − ${(0.5 / (i.gamma * i.gamma)).toExponential(1)})` : nines(i.beta)} c`);
 const meter = fpsMeter();
 let effSpeed = 0, lastPoolT = 0, hudTick = 0;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -461,21 +489,50 @@ function updateHud() {
     const dl = camera.position.distanceTo(sunWorld) * 1000 * PC_LY;
     html += rows([['Camera – Sun', dl >= 1e6 ? `${(dl / 1e6).toFixed(2)} million light-years` : dl >= 1e4 ? `${Math.round(dl / 1000).toLocaleString('en')} thousand light-years` : `${dl < 100 ? dl.toFixed(1) : Math.round(dl).toLocaleString('en')} light-years`]]);
   }
+  html += lightFacts();
+  if (performance.now() < toastUntil) eventEl.textContent = toastText;
   infoEl.innerHTML = html + (events.length && !sight.on ? `<ul class="events">${events.map((e) => `<li>${e}</li>`).join('')}</ul>` : '');
+}
+
+// What light travel time means here: how old the picture of the selected thing is, what somebody here would see
+// of Earth, and how far the news of the supernova has come.
+function lightFacts() {
+  if (!sky || (halo?.t ?? 0) > 0.02) return '';
+  const list = [], camLy = sight.on ? 0 : camera.position.distanceTo(sunWorld) / LY_KPC;
+  if (params.lightTime) {
+    if (realFocus && !(realFocus.isSun && sight.on) && realFocus.kind !== 'con') {
+      const d = sky.world(realFocus, tmpA).distanceTo(sight.on ? sunWorld : camera.position) / LY_KPC;
+      if (d > 0.5) list.push([`Light from ${realFocus.name}`, `left ${fmtYears(d)} ago: you see it as it was ${d < 12000 ? 'in ' : ''}${lookback(d).when}`]);
+    }
+    if (camLy > 0.5) { const l = lookback(camLy); list.push(['Earth, seen from here', `${l.when}: ${l.what}`]); }
+  }
+  let html = list.length ? rows(list) : '';
+  const n = boom?.nova;
+  if (n?.item) {
+    const toEarth = (n.item.distPc ?? 0) * PC_LY, lum = Math.pow(10, (4.83 - n.item.absMag) / 2.5);
+    const r = [['At the star', `${fmtYears(n.t)} since the explosion`]];
+    if (n.seen < 0) r.push(['Seen from here', `nothing yet. The star looks untouched; the flash arrives in ${fmtYears(-n.seen)}`]);
+    else r.push(['Seen from here', `${n.seen * 365.25 < 1000 ? `day ${Math.floor(n.seen * 365.25) + 1}` : fmtYears(n.seen)} after the flash${n.mag < 6.5 ? `, magnitude ${n.mag.toFixed(1)} (${brightnessWords(n.mag)})` : ', faded from sight'}`],
+      ['Shell of gas', `${fmtLy(0.04 * n.seen)} across, growing at 6,000 km/s`]);
+    if (params.lightTime && toEarth > 0) r.push(['Flash at Earth', n.t < toEarth ? `in ${fmtYears(toEarth - n.t)}` : `passed ${fmtYears(n.t - toEarth)} ago`]);
+    html += `<h2>Supernova: ${esc(n.item.name)}</h2>${rows(r)}`
+      + (lum < 3000 ? `<div class="note">In reality ${esc(n.item.name)} could not do this: only stars of more than about eight solar masses end in such an explosion. You asked for it anyway.</div>` : '');
+  }
+  return html;
 }
 
 function updateShipHud() {
   const i = shipInfo, s = ship.ship, lapse = Math.pow(10, craft.lapseExp);
   timeEl.textContent = `${i.warp ? 'Warp' : 'Spaceship'} · ${fmtSpeed(i)}`;
-  speedEl.textContent = `${i.warp ? 'warp drive – not physics' : `Lorentz factor ${i.gamma < 10 ? i.gamma.toFixed(3) : i.gamma.toFixed(1)}`} · time-lapse ${fmtYears(lapse)} per second · ${meter.fps.toFixed(0)} fps`;
-  eventEl.textContent = i.c === 0 ? 'Engines off. W or the mouse wheel accelerates; the ship flies where its nose points.'
+  speedEl.textContent = `${i.warp ? 'warp drive – not physics' : `Lorentz factor ${i.gamma < 10 ? i.gamma.toFixed(3) : i.gamma < 1000 ? i.gamma.toFixed(1) : Math.round(i.gamma).toLocaleString('en')}${craft.drive === 'engine' ? ` · engine ${i.thrust > 0 ? `pushing with ${craft.thrustG} g` : i.thrust < 0 ? `braking with ${craft.thrustG} g` : 'off, coasting'}` : ''}`} · time-lapse ${fmtYears(lapse)} per second · ${meter.fps.toFixed(0)} fps`;
+  eventEl.textContent = i.c === 0 ? (craft.drive === 'engine' ? 'Engine off. Hold W to push, S to brake. Raise the time-lapse (.) or you will wait a real year to get near light speed.' : 'Engines off. W or the mouse wheel accelerates; the ship flies where its nose points.')
     : i.warp || !craft.relativity ? ''
     : i.beta > 0.99 ? 'Aberration has swept almost the whole sky into a patch ahead. Hot stars there are shifted past blue into the ultraviolet and fade, cool ones light up; behind, everything has gone infrared and dark.'
     : i.beta > 0.5 ? 'The sky crowds together ahead and turns blue and bright; behind, it thins out, reddens and fades.' : '';
   const list = [
     ['Speed', i.warp ? `${fmtSpeed(i)} (${fmtLy(i.lyPerSecond)} per second watched)` : `${fmtSpeed(i)} = ${Math.round(i.beta * 299792.458).toLocaleString('en')} km/s`],
     ['Earth clock, journey', `+ ${fmtYears(s.earthYears)}`],
-    ['Ship clock, journey', `+ ${fmtYears(s.shipYears)}${i.warp ? '' : ` (runs ${i.gamma < 1.0005 ? 'at the same rate' : `${i.gamma.toFixed(i.gamma < 10 ? 2 : 0)} × slower`})`}`],
+    ['Ship clock, journey', `+ ${fmtYears(s.shipYears)}${i.warp ? '' : ` (runs ${i.gamma < 1.0005 ? 'at the same rate' : `${i.gamma < 10 ? i.gamma.toFixed(2) : Math.round(i.gamma).toLocaleString('en')} × slower`})`}`],
     ['Flown', fmtLy(s.travelled)],
     ['Distance from the Sun', fmtLy(camera.position.distanceTo(sunWorld) / LY_KPC)],
   ];
@@ -483,7 +540,8 @@ function updateShipHud() {
     const d = ship.aiming(tmpA).distanceTo(camera.position) / LY_KPC;
     list.push([`To ${realFocus?.name ?? params.focus}`, `${fmtLy(d)}${i.lyPerSecond > 0 ? ` · ${d / i.lyPerSecond < 600 ? `${(d / i.lyPerSecond).toFixed(0)} s` : 'far too long'} at this speed and time-lapse` : ''}`]);
   }
-  infoEl.innerHTML = rows(list);
+  infoEl.innerHTML = rows(list) + lightFacts();
+  if (performance.now() < toastUntil) eventEl.textContent = toastText;
 }
 
 // --- main loop -----------------------------------------------------------------------------------
@@ -580,6 +638,17 @@ function frame(now) {
   sky?.update({ sunWorld, fadeNear, fadeFar, earth: sight.on, fov: camera.fov, brightness: params.brightness, pxScale: scale, pixelRatio: pr,
     show: { constellations: params.constellations, photos: params.photos, milkyway: params.milkyway, labels: params.labels },
     beta: rel.uBeta.value, horizonUp: sight.on ? earthInfo.horizonUp : null, extra: sight.on && params.labels ? earthInfo.extra : null, occupied, focusItem: realFocus });
+  if (boom?.nova.item && sky) {
+    // time at the star runs with the ship's time-lapse on board, otherwise with the supernova clock. While the
+    // flash is still on its way to the camera, that clock hurries, so the wait is seconds instead of centuries.
+    const wait = -boom.nova.seen;
+    const rate = craft.on ? Math.pow(10, craft.lapseExp) : Math.max(Math.pow(10, params.novaExp), boom.nova.t > 0 && wait > 0 ? Math.max(wait / 2, 0.15) : 0);
+    const n = boom.update({ dYears: rate * dtReal, camLocal: sky.state.camLocal, lightTime: params.lightTime,
+      fade: fadeNear, viewport: renderer.getDrawingBufferSize(tmpV2), pixelRatio: pr, brightness: params.brightness });
+    sky.setStarMag(n.item, n.seen >= 0 ? 99 : null);
+    // under Earth's air a supernova this close lights up the whole sky
+    flashEl.style.opacity = sight.on && n.seen >= 0 && n.mag < -5 ? Math.min(0.5, (-5 - n.mag) * 0.04).toFixed(3) : 0;
+  }
   renderer.render(scene, camera);
   if (hudTick-- <= 0) { updateHud(); hudTick = 10; }
 }
@@ -593,5 +662,6 @@ start().then(() => skyReady).then(() => {
   else if (query.has('ship')) setTimeout(() => setShip(true), f ? 9000 : 0); // after the flight to ?focus=…
   if (query.has('fov') && sight.on) earth.view.fov = Number(query.get('fov'));
   if (look ?? f) setFocus(look ?? f);
+  if (query.has('boom')) { const id = setInterval(() => { if (flyTo === null) { clearInterval(id); explode(); } }, 300); } // once the camera has arrived
 });
 requestAnimationFrame(frame);

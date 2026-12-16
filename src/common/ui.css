@@ -140,3 +140,6 @@ body.ship #credits { display: none; }
   #sky-card { right: 8px; bottom: auto; top: 150px; width: 190px; }
   #sky-card canvas { width: 170px; height: 170px; }
 }
+
+/* daylight from a nearby supernova, in the view from Earth */
+#flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: linear-gradient(#5f8fd8, #9db9e6); mix-blend-mode: screen; transition: opacity 0.4s; }

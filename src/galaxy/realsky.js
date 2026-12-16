@@ -164,12 +164,12 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
   // --- labelled things ---------------------------------------------------------------------------------------
   // item: { kind, name, local (pc), prio (lower wins), plus what the kind needs }
   const items = [];
-  const sun = { kind: 'star', name: 'Sun', local: [0, 0, 0], absMag: 4.83, prio: 5, isSun: true, sub: 'our star' };
+  const sun = { kind: 'star', name: 'Sun', local: [0, 0, 0], absMag: 4.83, prio: 5, isSun: true, sub: 'our star', index: near.geometry.attributes.position.count - 1 };
   items.push(sun);
   for (const [i, name, bayer] of meta.names) {
     if (i >= NK) continue;
     const local = starLocal(i);
-    items.push({ kind: 'star', name, local, absMag: sMag[i] / 100, bayer, distPc: Math.hypot(...local), prio: 100 });
+    items.push({ kind: 'star', name, local, absMag: sMag[i] / 100, bayer, distPc: Math.hypot(...local), prio: 100, index: i });
   }
   for (const c of meta.constellations) {
     const d = [];
@@ -284,7 +284,7 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
     sunWorld.x + PC * (E[0][0] * local[0] + E[0][1] * local[1] + E[0][2] * local[2]),
     sunWorld.y + PC * (E[1][0] * local[0] + E[1][1] * local[1] + E[1][2] * local[2]),
     sunWorld.z + PC * (E[2][0] * local[0] + E[2][1] * local[1] + E[2][2] * local[2]));
-  const state = { dSunPc: 0, sunWorld: new THREE.Vector3(), shown: 0 };
+  const state = { dSunPc: 0, sunWorld: new THREE.Vector3(), shown: 0, camLocal };
 
   function update(ctx) {
     const { sunWorld, fadeNear, fadeFar, earth, show, pxScale, pixelRatio } = ctx;
@@ -467,6 +467,13 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
     constellations: meta.constellations.map((c) => c.name).sort(),
     counts: { stars: N, withDistance: NK, constellations: meta.constellations.length, nebulae: dsos.length, globulars: globs.length, galaxies: gals.length, photos: photos.length },
     photoCredits: photos.map((p) => ({ name: p.owner.name, credit: p.credit, page: p.page })),
+    // overrides the absolute magnitude of one catalogue star (null: back to the catalogue value), e.g. once it has blown up
+    setStarMag(it, mag) {
+      const a = near.geometry.attributes.aMag;
+      if (it.index === undefined || it.index >= a.count) return;
+      const v = mag ?? it.absMag;
+      if (a.array[it.index] !== v) { a.array[it.index] = v; a.needsUpdate = true; }
+    },
     hideLabels() { for (const el of pool) el.style.display = 'none'; },
   };
 }
