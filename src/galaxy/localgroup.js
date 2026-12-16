@@ -504,7 +504,7 @@ function frame(now) {
   // the Sun rides along with the Milky Way; the real sky fades once the simulation has left today
   sunWorld.copy(gal[iMW].pos).add(SUNV);
   const t = halo?.t ?? 0, fadeNear = 1 - smooth(0.02, 0.25, t), fadeFar = 1 - smooth(20, 120, t);
-  if (sight.on && fadeNear < 0.5) setEarth(false);
+  if (ready && sight.on && fadeNear < 0.5) setEarth(false);
 
   let orbit = 1;
   if (sight.on) earthInfo = earth.update(dtReal, sunWorld);
