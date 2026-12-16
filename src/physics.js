@@ -79,8 +79,9 @@ export class Sim {
     pos.fill(0); vel.fill(0);
     baseMass.set(this.mass0); this.parent.set(this.parent0); this.isMoon.set(this.isMoon0);
     this.alive.fill(1); this.mergedInto.fill(-1); this.events.length = 0; this.sweep = 0;
+    defs.forEach((d, i) => { if (d.guest) { this.alive[i] = 0; pos[3 * i] = 1e6; } });   // guests sleep far away until summoned
     defs.forEach((d, i) => {
-      if (i === 0) return;
+      if (i === 0 || d.guest) return;
       const p = this.parent[i];
       const mu = G0 * (baseMass[p] + baseMass[i]);
       let r, v;
@@ -101,11 +102,19 @@ export class Sim {
     // barycentric frame
     let M = 0; const cp = [0, 0, 0], cv = [0, 0, 0];
     for (let i = 0; i < n; i++) {
+      if (!this.alive[i]) continue;
       M += baseMass[i];
       for (let k = 0; k < 3; k++) { cp[k] += baseMass[i] * pos[3 * i + k]; cv[k] += baseMass[i] * vel[3 * i + k]; }
     }
-    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { pos[3 * i + k] -= cp[k] / M; vel[3 * i + k] -= cv[k] / M; }
+    for (let i = 0; i < n; i++) if (this.alive[i]) for (let k = 0; k < 3; k++) { pos[3 * i + k] -= cp[k] / M; vel[3 * i + k] -= cv[k] / M; }
     this.t = epochDays;
+    this.updateMasses();
+  }
+
+  // Wake a guest body (bodies.js: guest) at a position and velocity given relative to the Sun (AU, AU/day).
+  summon(i, r, v) {
+    for (let k = 0; k < 3; k++) { this.pos[3 * i + k] = this.pos[k] + r[k]; this.vel[3 * i + k] = this.vel[k] + v[k]; }
+    this.alive[i] = 1; this.mergedInto[i] = -1; this.baseMass[i] = this.mass0[i];
     this.updateMasses();
   }
 
@@ -192,7 +201,7 @@ export class Sim {
       }
       for (let k = 0; k < m; k++) vel[k] += acc[k] * h;
       // a swallowed body rides along inside the one that swallowed it
-      for (let i = 0; i < this.n; i++) if (!alive[i]) {
+      for (let i = 0; i < this.n; i++) if (!alive[i] && this.mergedInto[i] >= 0) {
         let o = this.mergedInto[i]; while (!alive[o]) o = this.mergedInto[o];
         for (let k = 0; k < 3; k++) { pos[3 * i + k] = pos[3 * o + k]; vel[3 * i + k] = vel[3 * o + k]; }
       }

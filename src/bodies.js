@@ -68,4 +68,7 @@ export const BODIES = [
     color: '#5b82f0', oblate: 0.983, atmo: { color: [0.35, 0.5, 1.0], strength: 0.6, power: 3.0 } },
   { name: 'Triton', parent: 'Neptune', tex: 'triton', seed: 27.5, massKg: 2.14e22, radiusKm: 1353.4, aKm: 354760,
     retrograde: true, phase: 3.3, color: '#d6c4bd', bump: 0.012 },
+
+  // Not part of the real Solar system: a passing star that sleeps until it is called (see Sim.summon).
+  { name: 'Second Sun', tex: 'sun', mass: 1, radiusKm: 695700, rotH: 609.1, tilt: 0, color: '#ffb36b', guest: true },
 ];

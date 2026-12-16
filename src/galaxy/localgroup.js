@@ -26,7 +26,7 @@ const M31V = m31Velocity(GALAXIES);
 const KPC_MLY = 3261.56 / 1e6; // million light-years per kpc
 
 const params = {
-  friction: true, mwMass: 1, m31Mass: 1,
+  friction: true, mwMass: 1, m31Mass: 1, gravity: 1, thrown: null,
   m31Tangential: Number(query.get('vt') ?? Math.round(M31V.tangential)),
   // The page opens on today, standing still, because that is the one moment the real sky is known for.
   speedExp: Number(query.get('speed') ?? 2), paused: query.has('paused') || !(query.has('run') || query.has('t') || query.has('speed')),
@@ -35,7 +35,7 @@ const params = {
   constellations: true, photos: true, milkyway: true, exo: true, web: true,
   rewind: 0, // 0 = today … 1 = the Big Bang (log scale in redshift)
   lightTime: query.get('light') !== '0', novaExp: -1.6, disk: query.get('disk') !== '0',
-  restart: () => start(),
+  restart: () => { params.thrown = null; start(); },
 };
 // "View from Earth": shared with earthview.js
 const sight = {
@@ -124,7 +124,7 @@ async function start() {
   await new Promise((r) => setTimeout(r, 30));
   const H = new Halos(GALAXIES, { friction: params.friction });
   H.setMassMult(iMW, params.mwMass); H.setMassMult(iM31, params.m31Mass);
-  initialHalos(H, GALAXIES, { m31Tangential: params.m31Tangential });
+  initialHalos(H, GALAXIES, { m31Tangential: params.m31Tangential, m31Radial: params.thrown });
   S = buildStars(H, GALAXIES, QUALITY);
   halo = { pos: H.pos.slice(), vel: H.vel.slice(), t: 0 };
   posArr = new Float32Array(3 * S.n); valArr = new Float32Array(S.n);
@@ -153,6 +153,7 @@ async function start() {
     halos: { pos: H.pos, vel: H.vel },
     slice: sliceArrays({ pos: S.pos, vel: S.vel, val: S.val }, a, b, { pos: 3, vel: 3 }),
   }]);
+  if (params.gravity !== 1) push();
   ready = true;
   loadingEl.classList.add('done');
   if (query.has('t') && !start.jumped) { start.jumped = true; pool.step(Number(query.get('t')), onSlice, onAll); } // ?t=4500: jump ahead (Myr)
@@ -397,7 +398,7 @@ const gui = new GUI({ title: 'Local Group' });
 const refreshGui = () => gui.controllersRecursive().forEach((c) => c.updateDisplay());
 // a menu keeps the keyboard after a choice, which would swallow space, E and Esc
 gui.onChange(() => { if (document.activeElement?.tagName === 'SELECT') document.activeElement.blur(); });
-const push = () => pool?.broadcast({ cmd: 'params', friction: params.friction, massMult: GALAXIES.map((g, i) => (i === iMW ? params.mwMass : i === iM31 ? params.m31Mass : 1)) });
+const push = () => pool?.broadcast({ cmd: 'params', friction: params.friction, massMult: GALAXIES.map((g, i) => params.gravity * (i === iMW ? params.mwMass : i === iM31 ? params.m31Mass : 1)) });
 const fSky = gui.addFolder('Real sky (today)');
 fSky.add(params, 'goto', GOTO).name('Go to').onChange(setFocus);
 fSky.add(sight, 'on').name('View from Earth').onChange((v) => { sight.on = !v; setEarth(v); });
@@ -452,6 +453,17 @@ const fPhys = gui.addFolder('Physics').close();
 fPhys.add(params, 'friction').name('Dynamical friction').onChange(push);
 fPhys.add(params, 'mwMass', 0.3, 3, 0.01).name('Milky Way mass ×').onChange(push);
 fPhys.add(params, 'm31Mass', 0.3, 3, 0.01).name('Andromeda mass ×').onChange(push);
+fPhys.add(params, 'gravity', 0, 5, 0.01).name('Gravity ×').onChange(push);
+// Not how it will happen, but how it could look: Andromeda thrown straight at us at five times its real speed.
+async function throwAndromeda() {
+  setEarth(false); setShip(false); params.rewind = 0; rewinding = 0;
+  params.thrown = -500; params.speedExp = 1.85; params.paused = true;
+  setFocus('Local Group');
+  await start();
+  params.paused = false; refreshGui();
+  toast('Andromeda is on its way: head-on at 500 km/s, five times its real speed. They meet in about 1.4 billion years. “Restart from today” puts it back.', 9);
+}
+fPhys.add({ go: throwAndromeda }, 'go').name('Throw Andromeda at the Milky Way');
 const fStart = gui.addFolder('Starting conditions (restart)').close();
 fStart.add(params, 'm31Tangential', 0, 200, 1).name('M31 sideways speed km/s').onFinishChange(() => start());
 fStart.add(params, 'restart').name('Restart from today');
@@ -800,5 +812,6 @@ start().then(() => skyReady).then(() => {
   if (query.has('rewind')) setRewind(Number(query.get('rewind')) || 0.5);
   if (query.has('hole')) visitHole(Number(query.get('hole')) || 30); // ?hole=3: start 3 Schwarzschild radii out
   if (query.has('boom')) { const id = setInterval(() => { if (flyTo === null) { clearInterval(id); explode(); } }, 300); } // once the camera has arrived
+  if (query.has('throw')) throwAndromeda();
 });
 requestAnimationFrame(frame);
