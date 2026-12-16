@@ -15,6 +15,9 @@ Interactive gravity simulations in the browser (three.js), in three scenes you c
 - Tweak the physics live: Sun gravity, gravitational constant, mass of any body, time speed and direction
 - Bodies that touch merge (momentum is conserved). Push the Sun's gravity "over 9000" and the inner planets fall in;
   when the Earth arrives, the Sun explodes. That last part is not physics.
+- **Throw in a second Sun** (control panel → Physics): a star of one solar mass comes in from 40 AU at 30 km/s and passes
+  the Sun a few AU away. The planets are flung onto new orbits or out of the system. (A real star comes that close
+  perhaps once in the Sun's lifetime.)
 - **Meteor showers** (control panel → Meteor showers): the 37 showers of the IMO 2026 visual list as streams through
   the point of Earth's orbit where they peak – one at a time or all at once – plus a sky chart of the radiants for an
   observer on Earth. Details and sources: [src/meteors/README.md](src/meteors/README.md).
@@ -29,7 +32,7 @@ npm run dev
 ```
 
 URL options: `?focus=Saturn`, `?tex=0.5` (texture scale), `?quality=low|high`, `?speed=1` (log10 days/s), `?paused`,
-`?meteors=one|all`, `?iau=7`, `?sky`, `?lat=…&lon=…`, `?swarm` (with `?scenario=1…4`, `?period=long`, `?algo=NH`, `?metric=…`).
+`?sun2` (second Sun), `?meteors=one|all`, `?iau=7`, `?sky`, `?lat=…&lon=…`, `?swarm` (with `?scenario=1…4`, `?period=long`, `?algo=NH`, `?metric=…`).
 
 Sizes are magnified by default ("Body size ×"); set it to 1 for true scale.
 
@@ -74,9 +77,66 @@ clicked.
   the Milky Way and Andromeda, the rest of the Local Group, and the neighbouring groups (M81, Centaurus A, Sculptor,
   IC 342/Maffei).
 - The **Milky Way band** seen from the Sun is NASA's Deep Star Maps 2020 (built from Gaia data).
+- **Gaia stars**: the 29,034 stars within 50 parsecs (163 light-years) that the naked-eye catalogue lacks, mostly red
+  dwarfs, and the members of 17 star clusters (Pleiades, Hyades, Beehive, Alpha Persei, Coma, IC 2602, M7, the Orion
+  Nebula Cluster, the Double Cluster, Jewel Box, Wild Duck, Omega Centauri, 47 Tucanae, M4, M13, M22): about 26,000
+  stars picked by their shared motion across the sky. Fly to Omega Centauri and it is a ball of single stars.
+- **6,477 exoplanets around 4,840 stars** (NASA Exoplanet Archive). Stars with planets carry a green marker. Fly to
+  one (TRAPPIST-1, Kepler-90 …) and its planets orbit to scale, with the habitable zone as a green ring and a table of
+  sizes, orbits and years. The Sun has its own eight planets where they are today.
+- **The sky from any star** (L, or *Sky from the selected star*): stand at Sirius or TRAPPIST-1 and look around. The
+  constellations are bent out of shape, and the Sun is one more star.
+
+### Light and time
+
+- **Light travel time** (HUD, on by default): for whatever is selected, when the light you see left it, and what the
+  Earth looked like when the light that reaches the camera left home ("the year 1189: cathedrals are being built").
+- **Supernova on demand** (B, or *Blow up the selected star*): the star explodes as a type II supernova. The flash
+  spreads as a sphere at the speed of light, so a camera 50 light-years away sees nothing for 50 years. Then the
+  light curve of a real supernova plays (peak, three-month plateau, radioactive tail), followed by the growing shell
+  of the remnant. The HUD counts down until the flash reaches the camera and the Earth. The supernova clock runs fast
+  while you wait. Any star can be blown up; in reality only those above eight solar masses do this.
+
+### The black hole
+
+*Fly there in the spaceship* (or `?hole`) takes the ship to Sagittarius A*, 4.3 million solar masses. Every pixel is a
+light ray traced through the Schwarzschild metric: the shadow is 2.6 Schwarzschild radii wide, the sky behind it is
+bent into an Einstein ring, and the gas disc shows its far side folded over the top. The side of the disc turning
+towards you is brighter and bluer (Doppler), the inner edge redder (gravity). The HUD shows how much slower your
+clock runs. Cross the horizon and the screen goes black for good; the ship is handed back after a moment.
+What is not real: the bright thin disc (the real Sgr A* is surrounded by faint, hot, puffy gas), and the background,
+which is the Milky Way panorama as seen from the Sun, not from the Galactic centre. The hole does not rotate here.
+
+### The universe
+
+- **The cosmic web** (*Zoom out: the cosmic web*): 600,000 galaxies and 80,000 quasars of the 1.6 million with a
+  redshift from the Sloan Digital Sky Survey, at the distances where they are today. Clusters, walls and voids are
+  named. The survey covers a third of the sky: the dark wedges are unsurveyed, not empty, and the spikes pointing at
+  us are an artefact of measuring distance by speed.
+- **All we can see** (*Zoom out: all we can see*): the cosmic microwave background (WMAP) as the wall around the
+  observable universe, 46 billion light-years away.
+- **Rewind to the Big Bang** (*Turn back time*): the galaxies crowd together, the first of them have not formed
+  before about 500 million years, then come the dark ages, and from 3,000 K on the whole sky glows. The HUD gives
+  age, redshift and temperature from a flat ΛCDM model (H0 = 67.7, Ωm = 0.31). The rewind ends 200,000 years after
+  the Big Bang, behind the wall no light gets through. The picture rides along with the expansion; galaxies are
+  drawn where they are today, moved together, not where they really were.
+
+### Sound and VR
+
+- **Sound** (M, off by default). Space is silent, so this is a translation: the ship's engine, rising with the
+  rapidity, and five pulsars (Crab, Vela, Geminga, J0437−4715, B1919+21) ticking at their true rates, as a radio
+  telescope plays them. Select one or fly within about 100 light-years. Flying towards one makes it tick faster.
+- **VR** (*View → Enter VR*, shown when a headset is found; experimental and untested on real hardware). The headset
+  looks around from the page's camera; the thing in focus floats 1.5 m away, with the stars in depth around it.
+  The right thumbstick turns and zooms. Names, menus and the black hole are not shown in the headset.
 
 What is *not* real: the five large galaxies (Milky Way, Andromeda, Triangulum, the two Magellanic Clouds) are particle
 models. Near the Sun, where real stars are known, the simulated particles are hidden. Limits of the real data:
+- For cluster stars beyond a few hundred light-years no single star's depth can be measured: the error is larger
+  than the cluster. Each gets the most probable distance from its own parallax and the cluster's size; for the
+  globular clusters that is a random draw. The bright Pleiades in the naked-eye catalogue are moved to the cluster too.
+- Exoplanet orbits: sizes, periods and eccentricities are measured, the orientation in space and the planet's place
+  on its orbit today mostly are not, and are assumed.
 - The star catalogue is complete only to about magnitude 7–9, and parallaxes get unreliable beyond roughly 1,500
   light-years. From outside, the catalogue looks like a ball of stars around the Sun. That is the edge of the data,
   not a star cluster. Around the Pillars of Creation (5,700 light-years away) there are no catalogue stars at all.
@@ -87,7 +147,9 @@ models. Near the Sun, where real stars are known, the simulated particles are hi
 - Planets and the Sun in the Earth view come from Kepler ellipses (good to about a degree). The Moon, precession
   since 2000, refraction and the brightness of the daytime sky are left out.
 
-The assets in `public/sky/` are built by `node tools/sky/build.mjs` (needs curl, ImageMagick and ffmpeg).
+The assets in `public/sky/` are built by `node tools/sky/build.mjs` (needs curl, ImageMagick and ffmpeg),
+`node tools/sky/build-exo.mjs` (planets), `python3 tools/sky/build-gaia.py` (Gaia stars; needs numpy) and
+`python3 tools/sky/build-cosmos.py` (galaxy survey and microwave background; needs numpy, Pillow, healpy).
 `tools/sky/register.py` checks every photograph's position against the Digitized Sky Survey; the archive's own
 coordinates were right to 4 arcseconds for the Hubble frames, but off by 22 to 581 arcseconds for all eight ESO frames, which now carry measured centres.
 
@@ -102,6 +164,10 @@ Data and image credits:
   Creation, Horsehead, Bubble), NASA, ESA and Allison Loll/Jeff Hester (Crab), NASA, ESA and C. R. O'Dell (Ring),
   NASA, ESA and the Hubble SM4 ERO Team (Butterfly), NASA, ESA, Hubble Heritage Team, A. Nota and the Westerlund 2
   Science Team (Westerlund 2). Sources and distances are listed in `tools/sky/objects.mjs`.
+- Faint stars and cluster members: ESA [Gaia](https://www.cosmos.esa.int/gaia) Data Release 3, via NASA/IPAC IRSA.
+- Planets: [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/) (Caltech/IPAC).
+- Galaxies and quasars: [Sloan Digital Sky Survey](https://www.sdss.org/) Data Release 17. Microwave background:
+  NASA / WMAP Science Team, nine-year map. Pulsar periods: ATNF Pulsar Catalogue.
 - Sky survey used for checking positions: Digitized Sky Survey (STScI/NASA), served by CDS Strasbourg.
 
 ### Spaceship
@@ -117,10 +183,13 @@ arrow keys steer, Q/E roll, clicking a name turns the nose towards it, Space or 
   flight, the Doppler factor `D = γ(1 + β cos θ)` shifts each star's black-body temperature to `D·T`, and its visual brightness
   changes by `B_V(D·T)/B_V(T)/D²`. Ahead, cool stars brighten and turn blue-white while hot ones drift into the ultraviolet;
   behind, everything goes infrared and dark. Labels follow the aberrated positions.
-- **Warp drive (G, not physics).** Up to a billion times the speed of light, both clocks run alike, no relativistic optics.
+- **Engine with constant thrust (G).** W pushes, S brakes, with the thrust set under *Engine thrust (g)*. The ship
+  follows the relativistic rocket equation: at 1 g it is close to the speed of light after a year, and reaches
+  Andromeda in 28 years of ship time (pushing half the way, braking the other half) while 2.5 million years pass at home.
+- **Warp drive (G again, not physics).** Up to a billion times the speed of light, both clocks run alike, no relativistic optics.
   Labelled as fiction in the HUD.
 - Simplifications: the engine is as strong as needed (no g-limit, no fuel), the ship flies where its nose points, the world stays
-  at today (no light-travel-time effects, the galaxies do not move while you fly), photographs and the Milky Way map are treated
+  at today (the galaxies do not move while you fly, and stars are drawn where they are now, not where their old light shows them), photographs and the Milky Way map are treated
   as 5,200 K surfaces for the colour shift (brightening capped at 4×), and there is no interstellar gas hitting the hull at Lorentz factor 70.
 
 ### The simulation (the future)
@@ -134,12 +203,16 @@ arrow keys steer, Q/E roll, clicking a name turns the nose towards it, Space or 
   other after ~4.7 Gyr and merge after ~5.8 Gyr (published estimates: first passage ~3.9–4.5 Gyr, merger ~6 Gyr).
 - Andromeda's sideways (tangential) velocity is poorly known (17 km/s in 2012, ~57 km/s with Gaia). Change it under "Starting
   conditions" to see whether the collision still happens.
+- **God mode** (control panel → Physics): *Gravity ×* turns gravity up or down for everything while it runs (at 0 the
+  galaxies fly apart), and *Throw Andromeda at the Milky Way* restarts with Andromeda coming head-on at 500 km/s,
+  five times its real speed.
 - Caveats: the halos stay rigid (in reality they are deformed and stripped), the dynamical-friction rate is capped once two centres
   have sunk together, and the disk orientations of M33 and the LMC are approximate.
 
 URL options: `?focus=Pillars of Creation` (any name in the scene, or a galaxy), `?earth`, `?look=Orion` (Earth view turned to it),
 `?fov=20`, `?horizon`, `?lat=…&lon=…`, `?time=2026-12-24T20:00Z`, `?run` (start with time running), `?speed=2` (log10 Myr/s),
-`?ship` (start in the spaceship), `?t=4500` (jump ahead, Myr), `?vt=57` (Andromeda's sideways speed), `?dist=400`, `?n=0.5`, `?paused`.
+`?ship` (start in the spaceship), `?boom` (blow up the focused star), `?light=0`, `?hole` or `?hole=6` (at the black hole, distance in
+Schwarzschild radii), `?disk=0`, `?from=Sirius` (the sky from that star), `?web` (cosmic web), `?rewind=0.8`, `?throw`, `?t=4500` (jump ahead, Myr), `?vt=57` (Andromeda's sideways speed), `?dist=400`, `?n=0.5`, `?paused`.
 
 ## Satellite swarm
 
