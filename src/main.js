@@ -4,6 +4,9 @@ import GUI from 'three/addons/libs/lil-gui.module.min.js';
 import { BODIES, AU_KM } from './bodies.js';
 import { Sim } from './physics.js';
 import { createBaker, NOISE_GLSL } from './textures.js';
+import { createSky } from './common/sky.js';
+import { createEffects } from './solar/effects.js';
+import { createMeteorLayer } from './solar/meteors.js';
 
 // ---------------------------------------------------------------------------------------------
 // Conventions
@@ -19,6 +22,8 @@ const query = new URLSearchParams(location.search);
 const sim = new Sim(BODIES);
 const epochNow = () => (Date.now() - J2000_MS) / 86400000;
 sim.reset(epochNow());
+const EARTH = sim.index.get('Earth');
+const dateMs = () => J2000_MS + sim.t * 86400000;
 
 const params = {
   sunGravity: 1,
@@ -32,6 +37,8 @@ const params = {
   trails: true,
   labels: true,
   focus: 'Sun',
+  swarm: query.has('swarm'),
+  over9000: () => { sim.massMult[0] = 9001; applySunMass(); },
   resetSim: () => resetSim(),
   resetParams: () => resetParams(),
 };
@@ -49,7 +56,7 @@ const glName = (() => {
 const LOW = query.has('quality') ? query.get('quality') === 'low' : /llvmpipe|swiftshader|softpipe|software|basic render/i.test(glName);
 const MAX_PR = LOW ? 1 : Math.min(devicePixelRatio, 2), MIN_PR = LOW ? 0.4 : 1;
 let pixelRatio = MAX_PR;
-const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: !LOW, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: !LOW, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(pixelRatio);
 renderer.setSize(innerWidth, innerHeight);
 document.body.prepend(renderer.domElement);
@@ -70,31 +77,8 @@ scene.add(sunLight, new THREE.AmbientLight(0xffffff, 0.035));
 const LOG_V = '#include <common>\n#include <logdepthbuf_pars_vertex>\n';
 const LOG_F = '#include <logdepthbuf_pars_fragment>\n';
 
-// --- stars -----------------------------------------------------------------------------------
-const stars = (() => {
-  const count = 9000, pos = new Float32Array(count * 3), col = new Float32Array(count * 3);
-  const pole = new THREE.Vector3(0.45, 0.5, 0.74).normalize(), v = new THREE.Vector3();
-  let seed = 12345;
-  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-  for (let i = 0; i < count; i++) {
-    do {
-      v.set(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1);
-    } while (v.lengthSq() > 1 || v.lengthSq() < 0.01);
-    v.normalize();
-    if (i % 2 && Math.abs(v.dot(pole)) > 0.25 * rnd()) { i--; continue; } // half the stars hug a "milky way" band
-    v.multiplyScalar(2e9);
-    pos.set([v.x, v.y, v.z], i * 3);
-    const b = 0.25 + 0.75 * Math.pow(rnd(), 3), t = rnd();
-    col.set([b * (0.8 + 0.2 * t), b * 0.9, b * (1.0 - 0.25 * t)], i * 3);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, depthWrite: false }));
-  pts.frustumCulled = false;
-  scene.add(pts);
-  return pts;
-})();
+// --- sky: lives in the scene, so it turns with the camera ----------------------------------------
+const sky = createSky(scene, { radius: 2e9, nebula: !LOW });
 
 // --- body visuals ----------------------------------------------------------------------------
 const sphereGeo = LOW ? new THREE.SphereGeometry(1, 64, 32) : new THREE.SphereGeometry(1, 128, 64);
@@ -289,6 +273,38 @@ bodies.forEach((b) => {
   b.label = el; b.sx = 0; b.sy = 0; b.onScreen = false;
 });
 
+// --- collisions --------------------------------------------------------------------------------
+const effects = createEffects({ scene, U, LOG_V, LOG_F, LOW });
+const eventEl = document.getElementById('event');
+let eventTimer = 0, sunMultBeforeBoom = null;
+function say(text, seconds = 7) { eventEl.textContent = text; eventTimer = seconds; }
+function handleCollisions() {
+  if (!sim.events.length) return;
+  for (const { dead, into } of sim.events) {
+    const a = BODIES[dead].name, b = BODIES[into].name;
+    effects.flash(into, Math.max(radiusOf(dead), radiusOf(into) * 0.25));
+    bodies[dead].label.style.display = 'none';
+    if (dead === EARTH && into === 0) {
+      effects.explode();
+      sunMultBeforeBoom = sim.massMult[0];
+      sim.massMult[0] = 0; sim.updateMasses();   // nothing holds the planets any more
+      params.sunGravity = 0; if (focus === 0) params.focusMassExp = -2;
+      refreshGui();
+      say('Earth fell into the Sun – and the Sun exploded. Press R to put everything back.', 20);
+    } else if (!effects.exploded) say(into === 0 ? `${a} fell into the Sun.` : `${a} crashed into ${b}.`);
+    if (focus === dead) setFocus(into);
+  }
+  sim.events.length = 0;
+  clearTrails();
+}
+function applySunMass() {
+  if (effects.exploded) { sim.massMult[0] = 0; say('There is no Sun left to make heavier. Press R to put everything back.'); }
+  sim.updateMasses();
+  params.sunGravity = Math.min(10, sim.massMult[0]);
+  if (focus === 0) params.focusMassExp = Math.log10(Math.max(sim.massMult[0], 0.01));
+  gui.controllersRecursive().forEach((c) => c.updateDisplay());
+}
+
 // --- display state ---------------------------------------------------------------------------
 const disp = new Float64Array(3 * N);   // scene-space positions (doubles, not yet re-centred)
 const origin = [0, 0, 0];
@@ -315,6 +331,7 @@ function computeDisplay() {
 }
 
 function setFocus(i, instant = false) {
+  while (!sim.alive[i]) i = sim.mergedInto[i];
   if (i !== focus) {
     for (let k = 0; k < 3; k++) pan[k] = origin[k] - disp[3 * i + k];
     bodies[focus].label.classList.remove('focus');
@@ -388,16 +405,13 @@ const clearTrails = () => bodies.forEach((b) => { b.trail.count = 0; b.trail.hea
 // --- GUI -------------------------------------------------------------------------------------
 const gui = new GUI({ title: 'Simulation' });
 const fPhys = gui.addFolder('Physics');
-fPhys.add(params, 'sunGravity', 0, 5, 0.01).name('Sun gravity ×').onChange((v) => {
-  sim.massMult[0] = v; sim.updateMasses();
-  if (focus === 0) { params.focusMassExp = Math.log10(Math.max(v, 0.01)); massCtrl.updateDisplay(); }
-});
+fPhys.add(params, 'sunGravity', 0, 10, 0.01).name('Sun gravity ×').onChange((v) => { sim.massMult[0] = v; applySunMass(); });
+fPhys.add(params, 'over9000').name('Sun gravity: over 9000!');
 fPhys.add(params, 'G', 0, 5, 0.01).name('Gravitational constant ×').onChange((v) => { sim.gMult = v; sim.computeAcc(); });
-const massCtrl = fPhys.add(params, 'focusMassExp', -2, 3.5, 0.01).name('Focused body mass × 10^').onChange((v) => {
-  sim.massMult[focus] = Math.pow(10, v); sim.updateMasses();
-  if (focus === 0) { params.sunGravity = Math.min(5, sim.massMult[0]); sunCtrl.updateDisplay(); }
+fPhys.add(params, 'focusMassExp', -2, 4, 0.01).name('Focused body mass × 10^').onChange((v) => {
+  sim.massMult[focus] = Math.pow(10, v);
+  if (focus === 0) applySunMass(); else sim.updateMasses();
 });
-const sunCtrl = fPhys.controllers[0];
 const fTime = gui.addFolder('Time');
 fTime.add(params, 'speedExp', -2, 3.3, 0.01).name('Speed: 10^x days/s');
 fTime.add(params, 'reverse').name('Run backwards');
@@ -410,20 +424,64 @@ fView.add(params, 'magnification', 1, 1000, 1).name('Body size ×').onChange(() 
 fView.add(params, 'orbits').name('Orbit lines');
 fView.add(params, 'trails').name('Trails');
 fView.add(params, 'labels').name('Labels').onChange((v) => { labelRoot.style.display = v ? '' : 'none'; });
+const refreshGui = () => gui.controllersRecursive().forEach((c) => c.updateDisplay());
+
+// Jump to a date: the real solar system at that moment (collisions are undone, parameters are kept).
+function setDate(ms) {
+  // after an explosion the Sun comes back with normal gravity, or the Earth would fall straight back in
+  if (sunMultBeforeBoom !== null) { sim.massMult[0] = 1; sunMultBeforeBoom = null; params.sunGravity = 1; if (focus === 0) params.focusMassExp = 0; refreshGui(); }
+  effects.reset();
+  sim.reset((ms - J2000_MS) / 86400000);
+  clearTrails();
+  bodies.forEach((b) => { b.label.style.display = ''; });
+}
+
+// --- layers: meteor showers and the satellite swarm ----------------------------------------------
+const meteors = createMeteorLayer({ scene, gui, labelRoot, U, LOW, query, getDateMs: dateMs, setDateMs: setDate, refreshGui });
+const fSwarm = gui.addFolder('Satellite swarm');
+let swarm = null; // loaded on first use
+const swarmHost = {
+  scene, folder: fSwarm, labelRoot, query, refreshGui,
+  getDateMs: dateMs, setDateMs: setDate,
+  setSpeedExp: (v) => { params.speedExp = v; params.reverse = false; },
+  setPaused: (v) => { params.paused = v; },
+  status: (text) => { busyText = text; infoTick = 0; },
+  saveTime: () => ({ ms: dateMs(), speedExp: params.speedExp, focus }),
+  restoreTime: (t) => { if (!t) return; setDate(Date.now()); params.speedExp = t.speedExp; setFocus(t.focus); refreshGui(); },
+  // fly to the Earth and look from `radii` Earth radii away
+  lookAtEarth: (radii) => { setFocus(EARTH); flyDist = radiusOf(EARTH) * radii; flying = recentering = true; },
+};
+let busyText = '';
+async function toggleSwarm(on) {
+  if (on && !swarm) {
+    busyText = 'Loading the satellite swarm…';
+    const mod = await import('./solar/swarm.js');
+    swarm = mod.createSwarmLayer(swarmHost);
+  }
+  if (on) await swarm.enable(); else swarm?.disable();
+  document.getElementById('info').hidden = on;
+  refreshGui();
+}
+fSwarm.add(params, 'swarm').name('Show the swarm').onChange(toggleSwarm);
+if (!params.swarm) fSwarm.close();
+
 gui.add(params, 'resetSim').name('Reset to today (keep parameters)');
 gui.add(params, 'resetParams').name('Reset everything');
+if (innerWidth < 700) gui.close();
 
-function resetSim() { sim.reset(epochNow()); clearTrails(); }
+function resetSim() { setDate(Date.now()); }
 function resetParams() {
-  sim.massMult.fill(1); sim.gMult = 1;
+  sim.massMult.fill(1); sim.gMult = 1; sunMultBeforeBoom = null;
   Object.assign(params, { sunGravity: 1, G: 1, focusMassExp: 0, speedExp: 0.7, reverse: false, paused: false });
   resetSim();
-  gui.controllersRecursive().forEach((c) => c.updateDisplay());
+  refreshGui();
 }
 
 addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT') return;
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
   if (e.code === 'Space') { params.paused = !params.paused; e.preventDefault(); }
+  else if (swarm?.active && e.key === 'ArrowRight') swarm.stepSnapshot(1);
+  else if (swarm?.active && e.key === 'ArrowLeft') swarm.stepSnapshot(-1);
   else if (e.key === ',') params.speedExp = Math.max(-2, params.speedExp - 0.15);
   else if (e.key === '.') params.speedExp = Math.min(3.3, params.speedExp + 0.15);
   else if (e.key === 'r' || e.key === 'R') resetSim();
@@ -442,12 +500,15 @@ const fmt = (x, d = 3) => (Math.abs(x) >= 1e5 || (Math.abs(x) < 1e-3 && x !== 0)
 const fmtDays = (d) => (d > 800 ? `${fmt(d / 365.25, 2)} yr` : d > 2 ? `${fmt(d, 1)} d` : `${fmt(d * 24, 1)} h`);
 function updateHud() {
   const ms = J2000_MS + sim.t * 86400000;
-  dateEl.textContent = Math.abs(ms) < 8e15 ? new Date(ms).toISOString().slice(0, 10) : `year ${fmt(2000 + sim.t / 365.25, 0)}`;
+  const slow = params.speedExp < -0.5; // slow enough for the time of day to matter
+  dateEl.textContent = Math.abs(ms) < 8e15 ? (slow ? `${new Date(ms).toISOString().slice(0, 16).replace('T', ' ')} UTC` : new Date(ms).toISOString().slice(0, 10))
+    : `year ${fmt(2000 + sim.t / 365.25, 0)}`;
   const sp = Math.pow(10, params.speedExp);
   const lag = !params.paused && lagging ? `  (running at ${fmtDays(Math.abs(effSpeed))}/s – integrator limit)` : '';
   const paint = bakeQueue.length ? ` · painting textures ${bakeTotal - bakeQueue.length}/${bakeTotal}` : '';
   const perf = ` · ${fps.toFixed(0)} fps${LOW ? ` (CPU rendering, ${Math.round(pixelRatio * 100)}% res)` : ''}`;
-  speedEl.textContent = (params.paused ? 'paused' : `${params.reverse ? '−' : ''}${fmtDays(sp)} per second${lag}`) + perf + paint;
+  speedEl.textContent = (params.paused ? 'paused' : `${params.reverse ? '−' : ''}${fmtDays(sp)} per second${lag}`) + perf + paint
+    + meteors.hud() + (swarm ? swarm.hud() : '') + (busyText ? ` · ${busyText}` : '');
   const d = BODIES[focus], rows = [];
   const mult = sim.massMult[focus];
   rows.push(['Radius', `${d.radiusKm.toLocaleString('en')} km`]);
@@ -464,7 +525,7 @@ function updateHud() {
 }
 
 // --- main loop -------------------------------------------------------------------------------
-const tmp = new THREE.Vector3(), sunPos = new THREE.Vector3();
+const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), sunPos = new THREE.Vector3();
 let last = performance.now(), frameAdvance = 0, fps = 0, frameMs = 0, prCooldown = 0;
 
 function frame(now) {
@@ -489,6 +550,9 @@ function frame(now) {
   let advanced = 0;
   if (!params.paused) advanced = sim.advance(dtReal * Math.pow(10, params.speedExp) * (params.reverse ? -1 : 1));
   frameAdvance = advanced;
+  handleCollisions();
+  if (eventTimer > 0 && (eventTimer -= dtReal) <= 0) eventEl.textContent = '';
+  const swarmReady = swarm ? swarm.step() : false; // may jump the date, so it runs before the layout
   if (dtReal > 0 && !params.paused) {
     lagging = Math.abs(advanced) < 0.9 * dtReal * Math.pow(10, params.speedExp);
     effSpeed += (advanced / dtReal - effSpeed) * 0.1;
@@ -501,7 +565,8 @@ function frame(now) {
 
   // camera: fold any panning into the double-precision origin, keep OrbitControls' target at 0
   computeDisplay();
-  controls.minDistance = radiusOf(focus) * 1.15;
+  const lookOffset = focus === EARTH && swarm ? swarm.followOffset(radiusOf(EARTH), tmp2) : null;
+  controls.minDistance = radiusOf(focus) * (lookOffset ? 0.02 : 1.15);
   controls.update();
   const tg = controls.target;
   if (tg.lengthSq() > 0) {
@@ -520,16 +585,21 @@ function frame(now) {
     camera.position.setLength(nd);
     if (Math.abs(Math.log(nd / flyDist)) < 0.01) flying = false;
   }
-  for (let k = 0; k < 3; k++) origin[k] = disp[3 * focus + k] + pan[k];
+  for (let k = 0; k < 3; k++) origin[k] = disp[3 * focus + k] + pan[k] + (lookOffset ? lookOffset.getComponent(k) : 0);
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld();
 
   // place everything relative to the origin
   sunPos.set(disp[0] - origin[0], disp[1] - origin[1], disp[2] - origin[2]);
   sunLight.position.copy(sunPos);
-  stars.position.copy(camera.position);
+  sky.follow(camera);
+  const sunLeft = effects.sunLeft, swarmOn = !!swarm?.active;
   bodies.forEach((b) => {
     const i = b.i, R = radiusOf(i);
+    b.group.visible = !!sim.alive[i];
+    if (!sim.alive[i]) { if (b.orbit) b.orbit.visible = false; b.trail.line.visible = false; if (b.glow) b.glow.visible = false; return; }
+    if (i === 0) b.mesh.visible = sunLeft > 0;
+    if (i === EARTH) { b.mesh.visible = !swarmOn; if (b.clouds) b.clouds.visible = !swarmOn; }
     b.group.position.set(disp[3 * i] - origin[0], disp[3 * i + 1] - origin[1], disp[3 * i + 2] - origin[2]);
     b.group.scale.setScalar(R);
     b.mesh.rotation.y = b.spin;
@@ -541,11 +611,18 @@ function frame(now) {
     }
     if (b.glow) {
       b.glow.position.copy(b.group.position);
-      b.glow.scale.setScalar(Math.max(R * 9, camera.position.distanceTo(b.group.position) * 0.07));
+      b.glow.scale.setScalar(Math.max(R * 9, camera.position.distanceTo(b.group.position) * 0.07) * (0.12 + 0.88 * sunLeft));
     }
     if (b.orbit) updateOrbit(b);
     updateTrail(b);
   });
+
+  // layers and effects, placed relative to the same origin
+  const e3 = 3 * EARTH;
+  const sunLon = Math.atan2(sim.pos[1] - sim.pos[e3 + 1], sim.pos[0] - sim.pos[e3]) * 180 / Math.PI; // Sun seen from Earth
+  meteors.update({ sunRel: sunPos, simDays: sim.t, real: timeUniform.value, dateMs: dateMs(), sunLon, camera, labels: params.labels });
+  if (swarm) swarm.place(bodies[EARTH].group.position, radiusOf(EARTH), camera, params.labels, swarmReady);
+  effects.update(params.paused ? 0 : dtReal, (i) => bodies[i].group.position, radiusOf(0));
 
   renderer.render(scene, camera);
   if (bakeQueue.length) { paintNext(); frameMs = 0; prCooldown = 2500; } // don't let paint stalls trigger a resolution drop
@@ -561,7 +638,7 @@ function frame(now) {
       b.onScreen = front && b.sx > -50 && b.sx < w + 50 && b.sy > -20 && b.sy < h + 20;
     });
     bodies.forEach((b) => {
-      let show = b.onScreen;
+      let show = b.onScreen && !!sim.alive[b.i];
       const j = sim.parent[b.i];
       if (show && j >= 0 && b.i !== focus) {
         const pb = bodies[j];
@@ -582,3 +659,4 @@ window.__stats = () => ({ fps, pixelRatio, LOW, glName, left: bakeQueue.length }
 if (query.has('dist')) camera.position.setLength(Number(query.get('dist')) * U);
 document.getElementById('loading').classList.add('done');
 requestAnimationFrame(frame);
+if (params.swarm) toggleSwarm(true);

@@ -2,15 +2,21 @@
 
 Interactive gravity simulations in the browser (three.js), in three scenes you can switch between at the top left:
 
-- **Solar system** (`index.html`): an N-body simulation of the Sun, planets and moons.
+- **Solar system** (`index.html`): an N-body simulation of the Sun, planets and moons, with two optional layers:
+  meteor showers, and a satellite swarm around the Earth.
 - **Milky Way** (`galaxy.html`): ~100k stars orbiting in a barred spiral galaxy.
 - **Local Group** (`localgroup.html`): the Milky Way, Andromeda, Triangulum and the Magellanic Clouds over billions of years, including the Milky Way–Andromeda collision.
-- **Satellite swarm** (`swarm.html`): clustering algorithms for networks of pico-/nanosatellites, re-implemented from a 2011 diploma thesis and compared with newer ideas.
 
 ## Solar system
 
 - Real gravity between the Sun, 8 planets and 12 moons, starting from today's planet positions
 - Tweak the physics live: Sun gravity, gravitational constant, mass of any body, time speed and direction
+- Bodies that touch merge (momentum is conserved). Push the Sun's gravity "over 9000" and the inner planets fall in;
+  when the Earth arrives, the Sun explodes. That last part is not physics.
+- **Meteor showers** (control panel → Meteor showers): the 37 showers of the IMO 2026 visual list as streams through
+  the point of Earth's orbit where they peak – one at a time or all at once – plus a sky chart of the radiants for an
+  observer on Earth. Details and sources: [src/meteors/README.md](src/meteors/README.md).
+- **Satellite swarm** (control panel → Satellite swarm): see below.
 - Fly to any body, zoom from the whole system down to a single moon
 - Planet textures are generated procedurally on startup (no image assets)
 - Works without a GPU: detects CPU rendering and lowers texture size and resolution automatically
@@ -20,7 +26,8 @@ npm install
 npm run dev
 ```
 
-URL options: `?focus=Saturn`, `?tex=0.5` (texture scale), `?quality=low|high`, `?speed=1` (log10 days/s), `?paused`.
+URL options: `?focus=Saturn`, `?tex=0.5` (texture scale), `?quality=low|high`, `?speed=1` (log10 days/s), `?paused`,
+`?meteors=one|all`, `?iau=7`, `?sky`, `?lat=…&lon=…`, `?swarm` (with `?scenario=1…4`, `?period=long`, `?algo=NH`, `?metric=…`).
 
 Sizes are magnified by default ("Body size ×"); set it to 1 for true scale.
 
@@ -55,6 +62,10 @@ URL options: `?speed=1` (log10 Myr/s), `?focus=sun`, `?view=top|edge`, `?n=0.5` 
 URL options: `?speed=2` (log10 Myr/s), `?t=4500` (jump ahead, Myr), `?focus=Milky Way`, `?vt=57` (Andromeda's sideways speed), `?dist=400`, `?n=0.5`, `?paused`.
 
 ## Satellite swarm
+
+A layer of the solar-system scene: open *Satellite swarm* in the control panel and tick *Show the swarm* (or load
+`index.html?swarm`). The Earth then becomes a schematic globe with real coastlines, and the date runs through the
+thesis' test period in January 2011. `swarm.html` redirects there.
 
 A re-implementation of the experiments in T. Niebler, *Clusteralgorithmen für Multisatellitensysteme*, diploma thesis,
 Universität Würzburg (Lehrstuhl für Robotik und Telematik), 2011
@@ -119,7 +130,7 @@ framework. This version runs in the browser.
 - BC's P = max(8, N/2) uses N = number of satellites in the network.
 - NH's target cluster count n is a parameter (default 5). This reproduces the cluster counts reported in the thesis.
 
-URL options: `?scenario=1..4`, `?period=long`, `?range=1000` (start with the limited-range model), `?algo=NH|BC|WCA|PMW|KP|NONE`,
+URL options (together with `?swarm`): `?scenario=1..4`, `?period=long`, `?range=1000` (start with the limited-range model), `?algo=NH|BC|WCA|PMW|KP|NONE`,
 `?metric=sessions|delivered|tpCum|recl|…`, `?k=40` (snapshot), `?tab=table`, `?paused`.
 
 See [IDEAS.md](IDEAS.md) for what might come next.

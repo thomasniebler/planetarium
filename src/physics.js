@@ -47,6 +47,11 @@ export class Sim {
     this.pole = [];
     this.gMult = 1;
     this.t = 0;                               // days since J2000
+    this.radius = Float64Array.from(defs, (d) => d.radiusKm / AU_KM); // AU, for collisions
+    this.alive = new Uint8Array(n).fill(1);
+    this.mergedInto = new Int32Array(n).fill(-1);
+    this.events = [];                         // collisions since the caller last drained this: { dead, into, t }
+    this.sweep = 0;                           // how far two bodies can approach each other in the current step (AU)
     this.index = new Map(defs.map((d, i) => [d.name, i]));
     defs.forEach((d, i) => {
       this.baseMass[i] = d.mass ?? d.massKg / MSUN_KG;
@@ -55,6 +60,9 @@ export class Sim {
       const eps = (d.tilt || 0) * D, lon = (d.poleLon ?? 90) * D;
       this.pole[i] = [Math.sin(eps) * Math.cos(lon), Math.sin(eps) * Math.sin(lon), Math.cos(eps)];
     });
+    this.mass0 = Float64Array.from(this.baseMass);
+    this.parent0 = Int32Array.from(this.parent);
+    this.isMoon0 = Uint8Array.from(this.isMoon);
     // moons: spin axis = orbit normal
     defs.forEach((d, i) => {
       if (!d.parent) return;
@@ -69,6 +77,8 @@ export class Sim {
   reset(epochDays) {
     const { defs, pos, vel, baseMass, n } = this;
     pos.fill(0); vel.fill(0);
+    baseMass.set(this.mass0); this.parent.set(this.parent0); this.isMoon.set(this.isMoon0);
+    this.alive.fill(1); this.mergedInto.fill(-1); this.events.length = 0; this.sweep = 0;
     defs.forEach((d, i) => {
       if (i === 0) return;
       const p = this.parent[i];
@@ -100,21 +110,26 @@ export class Sim {
   }
 
   updateMasses() {
-    for (let i = 0; i < this.n; i++) this.mass[i] = this.baseMass[i] * this.massMult[i];
+    for (let i = 0; i < this.n; i++) this.mass[i] = this.alive[i] ? this.baseMass[i] * this.massMult[i] : 0;
     this.computeAcc();
   }
 
   computeAcc() {
-    const { n, pos, acc, mass } = this;
+    const { n, pos, acc, mass, alive, radius, sweep } = this;
     const G = G0 * this.gMult;
     acc.fill(0);
+    let hits = null;
     for (let i = 0; i < n; i++) {
-      const ix = 3 * i, xi = pos[ix], yi = pos[ix + 1], zi = pos[ix + 2], mi = mass[i];
+      if (!alive[i]) continue;
+      const ix = 3 * i, xi = pos[ix], yi = pos[ix + 1], zi = pos[ix + 2], mi = mass[i], ri = radius[i] + sweep;
       let ax = 0, ay = 0, az = 0;
       for (let j = i + 1; j < n; j++) {
+        if (!alive[j]) continue;
         const jx = 3 * j;
         const dx = pos[jx] - xi, dy = pos[jx + 1] - yi, dz = pos[jx + 2] - zi;
         const r2 = dx * dx + dy * dy + dz * dz + EPS2;
+        const reach = ri + radius[j];
+        if (r2 < reach * reach) (hits ??= []).push(i, j); // close enough to have touched during this step
         const inv = G / (r2 * Math.sqrt(r2));
         const sj = inv * mass[j], si = inv * mi;
         ax += dx * sj; ay += dy * sj; az += dz * sj;
@@ -122,6 +137,34 @@ export class Sim {
       }
       acc[ix] += ax; acc[ix + 1] += ay; acc[ix + 2] += az;
     }
+    return hits;
+  }
+
+  // Did i and j touch during the last step of length dt? Tests the straight path they just flew (closest approach).
+  touched(i, j, dt) {
+    const { pos, vel, radius } = this, R = radius[i] + radius[j];
+    const d = [0, 1, 2].map((k) => pos[3 * j + k] - pos[3 * i + k]), w = [0, 1, 2].map((k) => (vel[3 * j + k] - vel[3 * i + k]) * dt);
+    const ww = dot(w, w), back = ww > 0 ? Math.min(1, Math.max(0, dot(d, w) / ww)) : 0; // fraction of the step to rewind
+    return Math.hypot(d[0] - w[0] * back, d[1] - w[1] * back, d[2] - w[2] * back) < R;
+  }
+
+  // The lighter body merges into the heavier one (momentum is conserved); its moons are handed over.
+  merge(i, j) {
+    const { pos, vel, mass, baseMass, massMult, radius, alive } = this;
+    const heavy = mass[i] !== mass[j] ? mass[i] > mass[j] : radius[i] >= radius[j];
+    const into = heavy ? i : j, dead = heavy ? j : i, M = mass[into] + mass[dead];
+    if (M > 0) for (let k = 0; k < 3; k++) {
+      pos[3 * into + k] = (mass[into] * pos[3 * into + k] + mass[dead] * pos[3 * dead + k]) / M;
+      vel[3 * into + k] = (mass[into] * vel[3 * into + k] + mass[dead] * vel[3 * dead + k]) / M;
+    }
+    if (massMult[into] > 0) baseMass[into] += mass[dead] / massMult[into];
+    alive[dead] = 0; this.mergedInto[dead] = into;
+    for (let m = 0; m < this.n; m++) if (this.parent[m] === dead) {
+      this.parent[m] = into;
+      if (this.parent[into] < 0) this.isMoon[m] = 0; // swallowed by the Sun: the moons become planets
+    }
+    if (this.parent[into] === dead) { this.parent[into] = this.parent[dead]; this.isMoon[into] = this.isMoon[dead]; }
+    this.events.push({ dead, into, t: this.t });
   }
 
   // Advance by simDt days (may be negative). Returns the time actually advanced.
@@ -130,20 +173,36 @@ export class Sim {
     let steps = Math.min(MAX_STEPS, Math.ceil(Math.abs(simDt) / MAX_DT));
     let dt = simDt / steps;
     if (Math.abs(dt) > HARD_DT) dt = Math.sign(dt) * HARD_DT; // too fast for this frame: fall behind rather than blow up
-    const { pos, vel, acc } = this, m = pos.length, h = dt / 2;
+    const { pos, vel, acc, alive } = this, m = pos.length, h = dt / 2;
     for (let s = 0; s < steps; s++) {
-      for (let k = 0; k < m; k++) { vel[k] += acc[k] * h; pos[k] += vel[k] * dt; }
-      this.computeAcc();
+      let vmax = 0;
+      for (let k = 0; k < m; k++) { vel[k] += acc[k] * h; pos[k] += vel[k] * dt; const a = Math.abs(vel[k]); if (a > vmax) vmax = a; }
+      this.sweep = 3.5 * vmax * Math.abs(dt); // two bodies at up to sqrt(3)·vmax each
+      const hits = this.computeAcc();
+      this.sweep = 0;
+      this.t += dt;
+      if (hits) {
+        let merged = false;
+        for (let q = 0; q < hits.length; q += 2) {
+          const i = hits[q], j = hits[q + 1];
+          if (alive[i] && alive[j] && this.touched(i, j, dt)) { this.merge(i, j); merged = true; }
+        }
+        if (merged) this.updateMasses();
+      }
       for (let k = 0; k < m; k++) vel[k] += acc[k] * h;
+      // a swallowed body rides along inside the one that swallowed it
+      for (let i = 0; i < this.n; i++) if (!alive[i]) {
+        let o = this.mergedInto[i]; while (!alive[o]) o = this.mergedInto[o];
+        for (let k = 0; k < 3; k++) { pos[3 * i + k] = pos[3 * o + k]; vel[3 * i + k] = vel[3 * o + k]; }
+      }
     }
-    this.t += dt * steps;
     return dt * steps;
   }
 
   // Osculating (instantaneous two-body) orbit of body i around its reference body.
   osculating(i) {
     const j = this.parent[i];
-    if (j < 0) return null;
+    if (j < 0 || !this.alive[i]) return null;
     const { pos, vel } = this;
     const mu = G0 * this.gMult * (this.mass[i] + this.mass[j]);
     const r = [0, 1, 2].map((k) => pos[3 * i + k] - pos[3 * j + k]);

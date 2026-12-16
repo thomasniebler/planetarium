@@ -61,24 +61,3 @@ export function pointScale(renderer, camera) {
   const h = renderer.getDrawingBufferSize(new THREE.Vector2()).y;
   return h / (2 * Math.tan((camera.fov * Math.PI) / 360));
 }
-
-// Sparse, very faint background "sky" of distant galaxies/stars so empty space is not pure black.
-export function backdrop(scene, count = 2500, radius = 1e5, seed = 99) {
-  let s = seed;
-  const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-  const pos = new Float32Array(count * 3), col = new Float32Array(count * 3), v = new THREE.Vector3();
-  for (let i = 0; i < count; i++) {
-    do v.set(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1); while (v.lengthSq() > 1 || v.lengthSq() < 0.01);
-    v.setLength(radius);
-    pos.set([v.x, v.y, v.z], i * 3);
-    const b = 0.12 + 0.35 * Math.pow(rnd(), 4), t = rnd();
-    col.set([b * (0.85 + 0.15 * t), b * 0.88, b * (1.0 - 0.2 * t)], i * 3);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const p = new THREE.Points(g, new THREE.PointsMaterial({ size: 1.3, sizeAttenuation: false, vertexColors: true, depthWrite: false }));
-  p.frustumCulled = false;
-  scene.add(p);
-  return p;
-}

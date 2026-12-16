@@ -6,7 +6,8 @@ import { query, LOW, createRenderer, WORKERS, fpsMeter } from '../common/gfx.js'
 import { GALAXIES, Halos, initialHalos, buildStars, m31Velocity } from './lgmodel.js';
 import { KMS } from './units.js';
 import { Pool, sliceArrays } from './pool.js';
-import { particleMaterial, pointScale, backdrop } from './points.js';
+import { particleMaterial, pointScale } from './points.js';
+import { createSky } from '../common/sky.js';
 
 const QUALITY = Number(query.get('n') ?? (LOW ? 0.35 : 1));
 const NG = GALAXIES.length;
@@ -33,7 +34,7 @@ camera.position.set(-500, 650, 1050);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.dampingFactor = 0.08; controls.zoomSpeed = 1.4;
 controls.minDistance = 1; controls.maxDistance = 8000;
-backdrop(scene, 3500, 2e6);
+const sky = createSky(scene, { stars: 3500, starSize: 1.3, dim: 0.5, band: 0, tint: [0.12, 0.26, 0.34], radius: 2e6, seed: 99, nebula: !LOW });
 
 // aType = galaxy * 3 + (0 disk, 1 bulge, 2 stellar halo)
 const STYLE = /* glsl */ `
@@ -204,8 +205,9 @@ fView.add(params, 'brightness', 0.2, 5, 0.01).name('Brightness');
 fView.add(params, 'paths').name('Galaxy paths');
 fView.add(params, 'labels').name('Labels').onChange((v) => { labelRoot.style.display = v ? '' : 'none'; });
 
+if (innerWidth < 700) gui.close();
 addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT') return;
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
   if (e.code === 'Space') { params.paused = !params.paused; e.preventDefault(); }
   else if (e.key === ',') params.speedExp = Math.max(0, params.speedExp - 0.15);
   else if (e.key === '.') params.speedExp = Math.min(3, params.speedExp + 0.15);
@@ -286,6 +288,7 @@ function frame(now) {
     b.path.geometry.attributes.position.needsUpdate = true;
     b.path.visible = params.paths;
   });
+  sky.follow(camera);
   renderer.render(scene, camera);
 
   if (params.labels) {

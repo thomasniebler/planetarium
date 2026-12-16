@@ -3,19 +3,22 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Milky Way</title>
-  <link rel="stylesheet" href="/src/common/galaxy.css" />
-  <link rel="stylesheet" href="/src/common/sky.css" />
+  <title>Milky Way · Planetarium</title>
+  <link rel="stylesheet" href="/src/common/ui.css" />
 </head>
-<body data-sky="galaxy">
+<body>
   <div id="labels"></div>
   <div id="top" class="hud">
-    <h1>Milky Way</h1>
-    <nav class="scenes"><a href="index.html">Solar system</a><a href="galaxy.html" aria-current="page">Milky Way</a><a href="localgroup.html">Local Group</a><a href="swarm.html">Satellite swarm</a><a href="meteors.html">Meteor showers</a></nav>
+    <h1>Planetarium</h1>
+    <nav class="scenes" aria-label="Scenes"><a href="index.html">Solar system</a><a href="galaxy.html" aria-current="page">Milky Way</a><a href="localgroup.html">Local Group</a></nav>
     <div class="date" id="date"></div>
     <div class="sub" id="speed"></div>
+    <div class="sub" id="event" role="status"></div>
   </div>
-  <div id="info" class="hud"><div id="facts"></div><div id="curve"></div></div>
+  <div id="dock">
+    <div id="facts" class="facts"></div>
+    <div id="curve" class="card"></div>
+  </div>
   <div id="help" class="hud">drag: rotate · wheel: zoom · right-drag: pan · click a label: fly there · space: pause · , / . : slower / faster</div>
   <div id="loading">Loading…</div>
   <script type="module" src="/src/galaxy/milkyway.js"></script>

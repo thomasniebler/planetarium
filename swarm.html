@@ -3,31 +3,15 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Satellite Swarm</title>
-  <link rel="stylesheet" href="/src/common/galaxy.css" />
-  <link rel="stylesheet" href="/src/swarm/swarm.css" />
-  <link rel="stylesheet" href="/src/common/sky.css" />
+  <title>Planetarium</title>
+  <script>
+    // The satellite swarm moved into the solar system scene; keep old links and their parameters working.
+    (function () {
+      var q = new URLSearchParams(location.search);
+      q.set('swarm', '1');
+      location.replace('index.html?' + q.toString());
+    })();
+  </script>
 </head>
-<body data-sky="swarm">
-  <div id="labels"></div>
-  <div id="top" class="hud">
-    <h1>Satellite swarm</h1>
-    <nav class="scenes"><a href="index.html">Solar system</a><a href="galaxy.html">Milky Way</a><a href="localgroup.html">Local Group</a><a href="swarm.html" aria-current="page">Satellite swarm</a><a href="meteors.html">Meteor showers</a></nav>
-    <div class="date" id="date"></div>
-    <div class="sub" id="speed"></div>
-    <div id="facts" class="facts"></div>
-  </div>
-  <section id="results" aria-label="Results">
-    <div class="tabs" role="tablist">
-      <button id="tab-chart" role="tab" type="button">Chart</button>
-      <button id="tab-table" role="tab" type="button">Table</button>
-      <span class="cite">Clustering algorithms from T. Niebler, <em>Clusteralgorithmen für Multisatellitensysteme</em>, Würzburg 2011</span>
-    </div>
-    <div id="chart-wrap"><div id="chart-title" class="ch-title"></div><div id="chart"></div></div>
-    <div id="table" hidden></div>
-  </section>
-  <div id="help" class="hud">drag: rotate · wheel: zoom · space: play/pause · ← →: step through snapshots · click the chart to jump</div>
-  <div id="loading">Loading…</div>
-  <script type="module" src="/src/swarm/swarm.js"></script>
-</body>
+<body><p>The satellite swarm now lives in the <a href="index.html?swarm=1">solar system scene</a>.</p></body>
 </html>
