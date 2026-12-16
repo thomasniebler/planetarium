@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { bend, hoverDilation, shadowAngle, SGR_A } from '../src/galaxy/blackhole.js';
 import { lookback, supernovaMag, brightnessWords } from '../src/galaxy/timetravel.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -123,4 +124,18 @@ test('light travel time: looking back, and a supernova light curve', () => {
   const m = supernovaMag(20) + 5 * Math.log10(168 / 10);
   near(m, -11.3, 0.3);
   assert.match(brightnessWords(m), /Venus/);
+});
+
+test('black hole: light bending, shadow and clocks', () => {
+  near(SGR_A.rsKm, 1.27e7, 1e5);                                   // 12.7 million km for 4.3 million solar masses
+  // far from the hole light is bent by 4GM/(c² b) = 2 r_s / b (Einstein 1915), slightly more closer in
+  near(bend(300) * 300 / 2, 1, 0.02);
+  near(bend(50) * 50 / 2, 1.03, 0.03);
+  // light aimed closer than (3√3/2) r_s = 2.598 r_s is caught: that is the edge of the shadow
+  assert.equal(bend(2.55, 0.01), null);
+  assert.notEqual(bend(2.65, 0.01), null);                         // just outside it swings round the hole and escapes
+  near(shadowAngle(1000) * 1000, 2.598, 0.005);                    // seen from afar: 2.6 r_s in radius
+  near(shadowAngle(1.5), Math.PI / 2, 1e-9);                       // at the photon sphere: exactly half the sky
+  assert.ok(shadowAngle(1.05) > 2.5);                              // just above the horizon: almost all of it
+  near(hoverDilation(4 / 3), 2, 1e-9);                             // hovering at 4/3 r_s, clocks run at half speed
 });

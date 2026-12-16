@@ -346,7 +346,8 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
     if (om) { const a = globPts.geometry.attributes.aAlpha; a.array[globs.indexOf(om)] = om.alpha * (1 - om.photo.opacity); a.needsUpdate = true; }
 
     // the map resolves about 5 arcminutes; magnified beyond that it is only blur, so it bows out when zooming in
-    const domeOp = fadeNear * (earth ? smooth(1.5, 9, ctx.fov) : 1 - smooth(150, 600, dSun)) * (show.milkyway ? 1 : 0);
+    // (near the black hole the same map stands in for the unknown sky of the Galactic centre: ctx.standIn)
+    const domeOp = fadeNear * Math.max((earth ? smooth(1.5, 9, ctx.fov) : 1 - smooth(150, 600, dSun)) * (show.milkyway ? 1 : 0), ctx.standIn ?? 0);
     dome.visible = domeOp > 0.002 && !!dome.material.uniforms.map.value;
     if (dome.visible) {
       const r = camera.near * 50;
@@ -462,6 +463,7 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
 
   return {
     group, items, state, update, flight, describe,
+    get domeMap() { return dome.material.uniforms.map.value; },
     find: (name) => byName.get(String(name).toLowerCase()),
     world: (it, out) => toWorld(it.local, state.sunWorld, out),
     constellations: meta.constellations.map((c) => c.name).sort(),

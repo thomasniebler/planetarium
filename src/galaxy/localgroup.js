@@ -12,6 +12,7 @@ import { createEarthView } from './earthview.js';
 import { createShip } from './spaceship.js';
 import { relUniforms } from './relativity.js';
 import { createSupernova } from './supernova.js';
+import { createBlackHole, SGR_A, hoverDilation, shadowAngle } from './blackhole.js';
 import { lookback, brightnessWords } from './timetravel.js';
 import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView } from './skymath.js';
 
@@ -29,7 +30,7 @@ const params = {
   focus: 'Local Group', goto: '–', constellation: '–',
   brightness: 0.7, paths: true, labels: true,
   constellations: true, photos: true, milkyway: true,
-  lightTime: query.get('light') !== '0', novaExp: -1.6,
+  lightTime: query.get('light') !== '0', novaExp: -1.6, disk: query.get('disk') !== '0',
   restart: () => start(),
 };
 // "View from Earth": shared with earthview.js
@@ -199,11 +200,13 @@ function watchEvents() {
 // --- the real sky (catalogues, today) and the view from Earth -----------------------------------------
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const SUNV = new THREE.Vector3(...SUN_SCENE), sunWorld = new THREE.Vector3(...SUN_SCENE);
-let sky = null, realFocus = null, flyDir = null, earthInfo = null, boom = null;
+let sky = null, realFocus = null, flyDir = null, earthInfo = null, boom = null, sgr = null, holeInfo = null, fellAt = 0;
+const hole = createBlackHole({ scene, rel, low: LOW }), holeWorld = new THREE.Vector3();
+const SGR_NAME = 'Sagittarius A* (Galactic centre)', RS = SGR_A.rsKpc;
 const earth = createEarthView({ camera, dom: renderer.domElement, scene, state: sight });
 const ship = createShip({ camera, dom: renderer.domElement, state: craft });
 const skyReady = createRealSky({ scene, camera, labelRoot, low: LOW, rel, onPick: (it) => setFocus(it.name) })
-  .then((s) => { sky = s; boom = createSupernova({ group: s.group, rel }); fillCredits(); })
+  .then((s) => { sky = s; boom = createSupernova({ group: s.group, rel }); sgr = s.find(SGR_NAME); fillCredits(); })
   .catch((e) => { console.error('real sky failed to load', e); });
 
 // The real sky is known for today only: before showing it, go back to today and hold time.
@@ -265,6 +268,23 @@ function setShip(on) {
   showMode();
 }
 
+// --- the black hole in the Galactic centre ---------------------------------------------------------
+// Puts the ship 30 Schwarzschild radii from Sagittarius A*, a little above the plane of its disc, in slow motion:
+// at the usual time-lapse the whole hole would be crossed in a millionth of a second.
+function visitHole(radii = 30) {
+  if (!sky || !sgr) return;
+  setShip(true);
+  sky.world(sgr, holeWorld);
+  const N = hole.mesh.material.uniforms.uDiskN.value, side = tmpA.set(0, 0, 1).cross(N).normalize();
+  const dir = tmpB.copy(side).multiplyScalar(Math.cos(0.14)).addScaledVector(N, Math.sin(0.14));
+  const pos = tmpC.copy(holeWorld).addScaledVector(dir, radii * RS);
+  const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos, holeWorld, N));
+  ship.enter(pos, q); ship.setDrive('sublight');
+  craft.lapseExp = Math.log10(SGR_A.rsLightSeconds / 3.15576e7 / 0.8); // light crosses one Schwarzschild radius in 0.8 s of watching
+  realFocus = sgr; params.goto = SGR_NAME; fellAt = 0;
+  refreshGui();
+}
+
 // --- supernova on demand ---------------------------------------------------------------------------
 function explode() {
   if (!boom || !realFocus || realFocus.kind !== 'star') { toast('Select a star first: click its name or pick one under “Go to”.'); return; }
@@ -311,7 +331,7 @@ function setFocus(name) {
     if (sight.on) earth.lookAt(unitOf(it.isSun ? earth.direction() : it.local), lookFov(it));
     else {
       const fl = sky.flight(it);
-      flyTo = fl.dist; flyDir = fl.dir ? new THREE.Vector3(...eqToScene(fl.dir)) : null;
+      flyTo = it === sgr ? 30 * RS : fl.dist; flyDir = fl.dir ? new THREE.Vector3(...eqToScene(fl.dir)) : null;
     }
   } else if (sight.on && k > 0) { // one of the simulated galaxies, seen from Earth
     earth.lookAt(sceneToEq(tmpA.subVectors(gal[k].pos, sunWorld).normalize().toArray()), 25);
@@ -375,6 +395,9 @@ fLight.add(params, 'lightTime').name('Light travel time');
 fLight.add({ go: () => explode() }, 'go').name('Blow up the selected star (B)');
 fLight.add(params, 'novaExp', -4, 4, 0.01).name('Supernova clock: 10^x years/s');
 fLight.add({ undo: () => unexplode() }, 'undo').name('Undo the supernova');
+const fHole = gui.addFolder('Black hole (Sagittarius A*)');
+fHole.add({ go: () => visitHole() }, 'go').name('Fly there in the spaceship');
+fHole.add(params, 'disk').name('Glowing disc of gas');
 const fPhys = gui.addFolder('Physics').close();
 fPhys.add(params, 'friction').name('Dynamical friction').onChange(push);
 fPhys.add(params, 'mwMass', 0.3, 3, 0.01).name('Milky Way mass ×').onChange(push);
@@ -507,6 +530,14 @@ function lightFacts() {
     if (camLy > 0.5) { const l = lookback(camLy); list.push(['Earth, seen from here', `${l.when}: ${l.what}`]); }
   }
   let html = list.length ? rows(list) : '';
+  if (holeInfo && holeInfo.r < 3e4 && !sight.on) {
+    const r = Math.max(holeInfo.r, 1.0005), km = holeInfo.r * SGR_A.rsKm;
+    html += `<h2>Sagittarius A*</h2>${rows([
+      ['Distance from its centre', `${holeInfo.r < 100 ? holeInfo.r.toFixed(2) : Math.round(holeInfo.r).toLocaleString('en')} Schwarzschild radii = ${km < 1e9 ? `${(km / 1e6).toFixed(1)} million km` : `${(km / 1.495979e8).toFixed(1)} AU`}`],
+      ['Black disc in the sky', `${(2 * shadowAngle(r) * 180 / Math.PI).toPrecision(3)}° across`],
+      ['A clock hovering here', holeInfo.r < 1 ? 'cannot exist' : `runs ${hoverDilation(r) < 1.001 ? 'like one far away' : `${hoverDilation(r).toFixed(3)} × slower than one far away`}`],
+    ])}<div class="note">The bending of light is computed. The star background is the Milky Way as seen from the Sun, standing in for a sky nobody has photographed${params.disk ? '; the bright disc is what a feeding black hole has, the real Sgr A* is nearly starving' : ''}.</div>`;
+  }
   const n = boom?.nova;
   if (n?.item) {
     const toEarth = (n.item.distPc ?? 0) * PC_LY, lum = Math.pow(10, (4.83 - n.item.absMag) / 2.5);
@@ -541,6 +572,9 @@ function updateShipHud() {
     list.push([`To ${realFocus?.name ?? params.focus}`, `${fmtLy(d)}${i.lyPerSecond > 0 ? ` · ${d / i.lyPerSecond < 600 ? `${(d / i.lyPerSecond).toFixed(0)} s` : 'far too long'} at this speed and time-lapse` : ''}`]);
   }
   infoEl.innerHTML = rows(list) + lightFacts();
+  if (fellAt) eventEl.textContent = 'You have crossed the event horizon. From here every direction leads to the centre, and no picture of what happens can ever be sent out. In free fall the end would come within 66 seconds of ship time. A new ship is on its way.';
+  else if (holeInfo && holeInfo.r < 1.5 && i.c === 0) eventEl.textContent = 'Inside the photon sphere: more than half of your sky is black. Turn round (arrow keys): the whole universe is squeezed into a bright, blue circle behind you.';
+  else if (holeInfo && holeInfo.r < 4 && i.c === 0) eventEl.textContent = 'Hovering here takes an engine: the ship is not in orbit. The hole fills much of the sky; behind you the stars crowd together and turn blue.';
   if (performance.now() < toastUntil) eventEl.textContent = toastText;
 }
 
@@ -604,7 +638,8 @@ function frame(now) {
   starMat.uniforms.uScale.value = scale; starMat.uniforms.uBright.value = params.brightness * simFade;
   starMat.uniforms.uMinPx.value = LOW ? 1.2 : 1.5 * pr;
   if (points) points.visible = simFade > 0.002;
-  const h = innerHeight, occupied = [];
+  const h = innerHeight, occupied = [], nearHole = (holeInfo?.r ?? Infinity) < 2000; // names would sit at their unbent places
+
   gal.forEach((b) => {
     // a soft glow keeps distant galaxies findable; it fades once the galaxy itself is big on screen
     const dist = camera.position.distanceTo(b.pos), px = (25 * scale) / dist / pr;
@@ -627,7 +662,7 @@ function frame(now) {
     if (rel.uBeta.value > 0) aberrateView(tmpB, rel.uBeta.value);
     tmpC.copy(tmpB).applyMatrix4(camera.projectionMatrix);
     const x = (tmpC.x * 0.5 + 0.5) * innerWidth, y = (-tmpC.y * 0.5 + 0.5) * h;
-    let show = params.labels && tmpB.z < 0 && Math.abs(tmpC.x) < 1.1 && Math.abs(tmpC.y) < 1.1;
+    let show = params.labels && !nearHole && tmpB.z < 0 && Math.abs(tmpC.x) < 1.1 && Math.abs(tmpC.y) < 1.1;
     if (show && b.i === iMW && (sight.on || (fadeNear > 0.5 && dist < 4))) show = false;
     if (show && sight.on && sight.horizon && tmpA.subVectors(b.pos, sunWorld).dot(tmpC.fromArray(eqToScene(earth.frame.up))) < 0) show = false;
     if (show && occupied.some((s) => Math.hypot(s[0] - x, s[1] + 8 - y) < 16)) show = false;
@@ -635,8 +670,20 @@ function frame(now) {
     b.el.style.display = show ? '' : 'none';
     if (show) b.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
   });
-  sky?.update({ sunWorld, fadeNear, fadeFar, earth: sight.on, fov: camera.fov, brightness: params.brightness, pxScale: scale, pixelRatio: pr,
-    show: { constellations: params.constellations, photos: params.photos, milkyway: params.milkyway, labels: params.labels },
+  if (sky && sgr) {
+    sky.world(sgr, holeWorld);
+    controls.minDistance = realFocus === sgr ? 1.6 * RS : 2e-5;
+    holeInfo = hole.update({ camera, holeWorld, fade: fadeNear, disk: params.disk, brightness: params.brightness,
+      dSeconds: craft.on ? Math.pow(10, craft.lapseExp) * 3.15576e7 * dtReal : 8 * SGR_A.rsLightSeconds * dtReal });
+    if (!hole.mesh.material.uniforms.map.value && sky.domeMap) hole.setMap(sky.domeMap);
+    if (craft.on && holeInfo.inside && !fellAt) { fellAt = now; ship.stop(); }
+    if (fellAt) { // behind the horizon: no picture, no way back. After a moment the ship is handed back outside.
+      flashEl.style.background = '#000'; flashEl.style.mixBlendMode = 'normal'; flashEl.style.opacity = 1;
+      if (now - fellAt > 9000 || !craft.on) { flashEl.style.opacity = 0; flashEl.style.background = ''; flashEl.style.mixBlendMode = ''; const back = craft.on; fellAt = 0; if (back) visitHole(); }
+    }
+  }
+  sky?.update({ standIn: holeInfo?.near ?? 0, sunWorld, fadeNear, fadeFar, earth: sight.on, fov: camera.fov, brightness: params.brightness, pxScale: scale, pixelRatio: pr,
+    show: { constellations: params.constellations, photos: params.photos, milkyway: params.milkyway, labels: params.labels && !nearHole },
     beta: rel.uBeta.value, horizonUp: sight.on ? earthInfo.horizonUp : null, extra: sight.on && params.labels ? earthInfo.extra : null, occupied, focusItem: realFocus });
   if (boom?.nova.item && sky) {
     // time at the star runs with the ship's time-lapse on board, otherwise with the supernova clock. While the
@@ -662,6 +709,7 @@ start().then(() => skyReady).then(() => {
   else if (query.has('ship')) setTimeout(() => setShip(true), f ? 9000 : 0); // after the flight to ?focus=…
   if (query.has('fov') && sight.on) earth.view.fov = Number(query.get('fov'));
   if (look ?? f) setFocus(look ?? f);
+  if (query.has('hole')) visitHole(Number(query.get('hole')) || 30); // ?hole=3: start 3 Schwarzschild radii out
   if (query.has('boom')) { const id = setInterval(() => { if (flyTo === null) { clearInterval(id); explode(); } }, 300); } // once the camera has arrived
 });
 requestAnimationFrame(frame);
