@@ -13,6 +13,8 @@ import { createShip } from './spaceship.js';
 import { relUniforms } from './relativity.js';
 import { createSupernova } from './supernova.js';
 import { createExoplanets } from './exoplanets.js';
+import { createCosmos } from './cosmos.js';
+import { ageGyr, temperatureK, epoch, blackBodyRGB } from './cosmology.js';
 import { createBlackHole, SGR_A, hoverDilation, shadowAngle } from './blackhole.js';
 import { lookback, brightnessWords } from './timetravel.js';
 import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView } from './skymath.js';
@@ -30,7 +32,8 @@ const params = {
   speedExp: Number(query.get('speed') ?? 2), paused: query.has('paused') || !(query.has('run') || query.has('t') || query.has('speed')),
   focus: 'Local Group', goto: '–', constellation: '–',
   brightness: 0.7, paths: true, labels: true,
-  constellations: true, photos: true, milkyway: true, exo: true,
+  constellations: true, photos: true, milkyway: true, exo: true, web: true,
+  rewind: 0, // 0 = today … 1 = the Big Bang (log scale in redshift)
   lightTime: query.get('light') !== '0', novaExp: -1.6, disk: query.get('disk') !== '0',
   restart: () => start(),
 };
@@ -53,7 +56,8 @@ const GOTO = ['–', 'Sun', 'Alpha Centauri', 'Proxima Centauri', "Barnard's Sta
   'Trifid Nebula (M20)', 'Omega Nebula (M17)', 'Carina Nebula', 'Crab Nebula (M1)', 'Helix Nebula', 'Ring Nebula (M57)',
   'Butterfly Nebula (NGC 6302)', 'Bubble Nebula (NGC 7635)', 'Westerlund 2', 'Cygnus X-1 (black hole)', 'Sagittarius A* (Galactic centre)',
   'Omega Centauri', '47 Tucanae', 'M13 (Hercules Cluster)', 'Tarantula Nebula (30 Doradus)', 'Sagittarius Dwarf', 'Fornax Dwarf',
-  "Barnard's Galaxy (NGC 6822)", 'M32', 'IC 10', 'M81', 'Centaurus A (NGC 5128)'];
+  "Barnard's Galaxy (NGC 6822)", 'M32', 'IC 10', 'M81', 'Centaurus A (NGC 5128)',
+  'Virgo Cluster', 'Coma Cluster', 'Perseus Cluster', 'Boötes Void', 'Sloan Great Wall'];
 const FLY = { 'Local Group': 1100, 'Milky Way': 110, 'Andromeda (M31)': 160, 'Triangulum (M33)': 45, 'Large Magellanic Cloud': 35, 'Small Magellanic Cloud': 25 };
 
 // --- renderer --------------------------------------------------------------------------------
@@ -63,7 +67,7 @@ const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 1
 camera.position.set(-500, 650, 1050);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.dampingFactor = 0.08; controls.zoomSpeed = 2;
-controls.minDistance = 2e-5; controls.maxDistance = 2e4; // a fiftieth of a parsec … 20 Mpc
+controls.minDistance = 2e-5; controls.maxDistance = 4.5e7; // a fiftieth of a parsec … 45 Gpc, three times the observable universe
 
 // aType = galaxy * 3 + (0 disk, 1 bulge, 2 stellar halo)
 const STYLE = /* glsl */ `
@@ -203,7 +207,9 @@ function watchEvents() {
 // --- the real sky (catalogues, today) and the view from Earth -----------------------------------------
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const SUNV = new THREE.Vector3(...SUN_SCENE), sunWorld = new THREE.Vector3(...SUN_SCENE);
-let exo = null, planetLabels = [];
+let exo = null, planetLabels = [], cosmos = null, rewinding = 0;
+const REWIND_MAX = 3.7; // log10(1 + z) at the end of the slider: z = 5,000, well behind the microwave background
+const redshift = () => Math.pow(10, REWIND_MAX * params.rewind) - 1;
 let sky = null, realFocus = null, flyDir = null, earthInfo = null, boom = null, sgr = null, holeInfo = null, fellAt = 0;
 const hole = createBlackHole({ scene, rel, low: LOW }), holeWorld = new THREE.Vector3();
 const SGR_NAME = 'Sagittarius A* (Galactic centre)', RS = SGR_A.rsKpc;
@@ -211,13 +217,14 @@ const earth = createEarthView({ camera, dom: renderer.domElement, scene, state: 
 const ship = createShip({ camera, dom: renderer.domElement, state: craft });
 const skyReady = createRealSky({ scene, camera, labelRoot, low: LOW, rel, onPick: (it) => setFocus(it.name) })
   .then((s) => { sky = s; boom = createSupernova({ group: s.group, rel }); sgr = s.find(SGR_NAME); fillCredits();
+    cosmos = createCosmos({ scene, sky: s, rel, low: LOW });
     // the planets belong to the catalogue: wait for them, so that their names can be found from the first moment
     return createExoplanets({ scene, sky: s, rel }).then((x) => { exo = x; fillCredits(); }).catch((e) => console.error('exoplanets failed to load', e)); })
   .catch((e) => { console.error('real sky failed to load', e); });
 
 // The real sky is known for today only: before showing it, go back to today and hold time.
 function ensureToday() {
-  params.paused = true;
+  params.paused = true; params.rewind = 0; rewinding = 0;
   if (halo && halo.t > 0.02 && ready) start();
 }
 const lookFov = (it) => (it.photo ? Math.max(0.1, (it.photo.fov[1] / 60) * 1.6) : it.kind === 'con' ? 55 : it.kind === 'dso' ? Math.max(1, (it.angular / 60) * 3)
@@ -301,6 +308,21 @@ function visitHole(radii = 30) {
   ship.enter(pos, q); ship.setDrive('sublight');
   craft.lapseExp = Math.log10(SGR_A.rsLightSeconds / 3.15576e7 / 0.8); // light crosses one Schwarzschild radius in 0.8 s of watching
   realFocus = sgr; params.goto = SGR_NAME; fellAt = 0;
+  refreshGui();
+}
+
+// --- the universe at large, and its past ---------------------------------------------------------------
+// Flies out until `kpc` lie between the camera and the Sun, which is the centre of everything we have surveyed.
+function zoomOut(kpc) {
+  setEarth(false); setShip(false);
+  cosmos?.ensure();
+  setFocus('Milky Way'); // at these scales the Sun and the Milky Way are one point
+  flyTo = kpc; flyDir = null;
+}
+function setRewind(v, play = 0) {
+  if (v > 0 || play) { setEarth(false); setShip(false); params.paused = true; if (halo && halo.t > 0.02 && ready) start(); cosmos?.ensure(); }
+  params.rewind = Math.max(0, Math.min(1, v)); rewinding = play;
+  if (play && camera.position.distanceTo(sunWorld) < 3e5) { setFocus('Milky Way'); flyTo = 1.2e6; flyDir = null; params.rewind = v; rewinding = play; } // step back to see it
   refreshGui();
 }
 
@@ -419,6 +441,13 @@ fLight.add({ undo: () => unexplode() }, 'undo').name('Undo the supernova');
 const fHole = gui.addFolder('Black hole (Sagittarius A*)');
 fHole.add({ go: () => visitHole() }, 'go').name('Fly there in the spaceship');
 fHole.add(params, 'disk').name('Glowing disc of gas');
+const fUni = gui.addFolder('The universe');
+fUni.add(params, 'web').name('Galaxy surveys');
+fUni.add({ go: () => zoomOut(4e5) }, 'go').name('Zoom out: the cosmic web');
+fUni.add({ go: () => zoomOut(3.6e7) }, 'go').name('Zoom out: all we can see');
+fUni.add(params, 'rewind', 0, 1, 0.001).name('Turn back time').onChange((v) => setRewind(v));
+fUni.add({ go: () => setRewind(params.rewind, -1) }, 'go').name('Rewind to the Big Bang');
+fUni.add({ go: () => setRewind(0) }, 'go').name('Back to today');
 const fPhys = gui.addFolder('Physics').close();
 fPhys.add(params, 'friction').name('Dynamical friction').onChange(push);
 fPhys.add(params, 'mwMass', 0.3, 3, 0.01).name('Milky Way mass ×').onChange(push);
@@ -428,7 +457,7 @@ fStart.add(params, 'm31Tangential', 0, 200, 1).name('M31 sideways speed km/s').o
 fStart.add(params, 'restart').name('Restart from today');
 const fTime = gui.addFolder('Time (the future)');
 fTime.add(params, 'speedExp', 0, 3, 0.01).name('Speed: 10^x Myr/s');
-fTime.add(params, 'paused').name('Paused').onChange((v) => { if (!v) { setEarth(false); setShip(false); } });
+fTime.add(params, 'paused').name('Paused').onChange((v) => { if (!v) { setEarth(false); setShip(false); params.rewind = 0; rewinding = 0; } });
 const fView = gui.addFolder('View');
 fView.add(params, 'focus', FOCI).name('Focus').onChange(setFocus);
 fView.add(params, 'brightness', 0.2, 5, 0.01).name('Brightness');
@@ -447,7 +476,7 @@ addEventListener('keydown', (e) => {
     else if (e.key === 'Escape') setShip(false);
     else if (e.code === 'KeyB') explode();
     else return;
-  } else if (e.code === 'Space') { e.preventDefault(); if (sight.on) setEarth(false); params.paused = !params.paused; }
+  } else if (e.code === 'Space') { e.preventDefault(); if (sight.on) setEarth(false); params.rewind = 0; rewinding = 0; params.paused = !params.paused; }
   else if (e.key === 'e' || e.key === 'E') setEarth(!sight.on);
   else if (e.code === 'KeyF') setShip(true);
   else if (e.code === 'KeyB') explode();
@@ -491,6 +520,7 @@ function fillCredits() {
     <p>${c.constellations} constellations: figures from <a href="https://github.com/ofrohn/d3-celestial" target="_blank" rel="noopener">d3-celestial</a> by Olaf Frohn (BSD), names as defined by the IAU.</p>
     <p>${c.globulars} globular clusters and ${c.galaxies} galaxies: <a href="https://github.com/apace7/local_volume_database" target="_blank" rel="noopener">Local Volume Database</a> (Pace 2025), CC0.</p>
     ${exo ? `<p>${exo.counts.planets.toLocaleString('en')} planets of ${exo.counts.systems.toLocaleString('en')} other stars: <a href="https://exoplanetarchive.ipac.caltech.edu/" target="_blank" rel="noopener">NASA Exoplanet Archive</a> (Caltech/IPAC, under contract with NASA).</p>` : ''}
+    <p>Galaxies and quasars beyond the neighbourhood: <a href="https://www.sdss.org/" target="_blank" rel="noopener">Sloan Digital Sky Survey</a>, Data Release 17. Microwave background: NASA / WMAP Science Team (nine-year map).</p>
     <p>Milky Way band: NASA/Goddard Space Flight Center Scientific Visualization Studio, <a href="https://svs.gsfc.nasa.gov/4851" target="_blank" rel="noopener">Deep Star Maps 2020</a>.</p>
     <p>Photographs (CC BY 4.0): ${sky.photoCredits.map((p) => `<a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.name)}</a> – ${esc(p.credit)}`).join('; ')}.</p>
     <p class="note">The five large galaxies are a simulation. Everything else here is measured, and shown for today only.</p>`;
@@ -499,6 +529,15 @@ function updateHud() {
   if (!halo) return;
   const today = halo.t < 0.02;
   if (craft.on && shipInfo) return updateShipHud();
+  const z = redshift();
+  if (z > 0.005) { // the clock has been turned back
+    const age = ageGyr(1 / (1 + z));
+    timeEl.textContent = `${age >= 1 ? `${age.toFixed(2)} billion years` : age >= 0.001 ? `${(age * 1000).toFixed(age < 0.01 ? 1 : 0)} million years` : `${Math.round(age * 1e6).toLocaleString('en')} thousand years`} after the Big Bang`;
+    speedEl.textContent = `redshift ${z < 10 ? z.toFixed(2) : Math.round(z).toLocaleString('en')} · everything ${z < 9 ? (1 + z).toFixed(2) : Math.round(1 + z).toLocaleString('en')} × closer together · afterglow ${temperatureK(z) < 100 ? temperatureK(z).toFixed(1) : Math.round(temperatureK(z)).toLocaleString('en')} K · ${meter.fps.toFixed(0)} fps`;
+    eventEl.textContent = epoch(z);
+    infoEl.innerHTML = cosmos?.state.loaded ? `<div class="note">The dots are galaxies whose distances were measured by the Sloan survey. Going back they crowd together; before about half a billion years there were none. The picture rides along with the expansion, so the frame stays the same while everything in it grows denser.</div>` : '';
+    return;
+  }
   timeEl.textContent = sight.on ? (sight.home ? `The sky from ${sight.home.name}` : sight.horizon ? `${fmtUTC(sight.ms)} UTC` : 'The sky from Earth') : today ? 'Today' : `Today + ${fmtT(halo.t)}`;
   const want = Math.pow(10, params.speedExp);
   const lag = !params.paused && effSpeed < 0.8 * want ? ` (running at ${effSpeed.toFixed(0)} – CPU limit)` : '';
@@ -533,9 +572,13 @@ function updateHud() {
       ["Andromeda's sideways speed today", `${params.m31Tangential} km/s`],
     ]);
   }
+  if (!sight.on && cosmos?.state.loaded && camera.position.distanceTo(sunWorld) > 8000 && params.web) {
+    const c = cosmos.state.counts, d = camera.position.distanceTo(sunWorld);
+    html += `<div class="note">${c.galaxies.toLocaleString('en')} galaxies (yellowish) and ${c.quasars.toLocaleString('en')} quasars (blue) of the ${(c.inSurvey.galaxies + c.inSurvey.quasars).toLocaleString('en')} with distances measured by the Sloan Digital Sky Survey. It covers a third of the sky: the dark wedges are unsurveyed, not empty.${d > 2e6 ? ' The patterned shell is the microwave background, 46 billion light-years away: the edge of what can be seen.' : ''}</div>`;
+  }
   if (!sight.on && sky && today) {
     const dl = camera.position.distanceTo(sunWorld) * 1000 * PC_LY;
-    html += rows([['Camera – Sun', dl >= 1e6 ? `${(dl / 1e6).toFixed(2)} million light-years` : dl >= 1e4 ? `${Math.round(dl / 1000).toLocaleString('en')} thousand light-years` : `${dl < 100 ? dl.toFixed(1) : Math.round(dl).toLocaleString('en')} light-years`]]);
+    html += rows([['Camera – Sun', dl >= 1e9 ? `${(dl / 1e9).toFixed(2)} billion light-years` : dl >= 1e6 ? `${(dl / 1e6).toFixed(dl >= 1e8 ? 0 : 2)} million light-years` : dl >= 1e4 ? `${Math.round(dl / 1000).toLocaleString('en')} thousand light-years` : `${dl < 100 ? dl.toFixed(1) : Math.round(dl).toLocaleString('en')} light-years`]]);
   }
   html += lightFacts();
   if (performance.now() < toastUntil) eventEl.textContent = toastText;
@@ -628,7 +671,10 @@ function frame(now) {
 
   // the Sun rides along with the Milky Way; the real sky fades once the simulation has left today
   sunWorld.copy(gal[iMW].pos).add(SUNV);
-  const t = halo?.t ?? 0, fadeNear = 1 - smooth(0.02, 0.25, t), fadeFar = 1 - smooth(20, 120, t);
+  // turning back time: the slider runs on its own while "rewinding", about 25 seconds from today to the Big Bang
+  if (rewinding) { params.rewind = Math.max(0, Math.min(1, params.rewind - rewinding * dtReal / 25)); if (params.rewind >= 1 || params.rewind <= 0) rewinding = 0; refreshGui(); }
+  const z = redshift(), past = 1 - smooth(0.005, 0.06, z); // what we know of stars and nearby galaxies holds for today only
+  const t = halo?.t ?? 0, fadeNear = (1 - smooth(0.02, 0.25, t)) * past, fadeFar = (1 - smooth(20, 120, t)) * past;
   if (ready && sight.on && fadeNear < 0.5) setEarth(false);
 
   let orbit = 1;
@@ -666,7 +712,7 @@ function frame(now) {
 
   // Simulated particles stand in for a whole galaxy. Close to the Sun, where real stars are known, they step aside.
   const dSunKpc = camera.position.distanceTo(sunWorld);
-  const simFade = sight.on ? 0 : 1 - fadeNear * (1 - Math.max(smooth(0.3, 3, orbit), smooth(2, 6, dSunKpc)));
+  const simFade = sight.on ? 0 : past * (1 - fadeNear * (1 - Math.max(smooth(0.3, 3, orbit), smooth(2, 6, dSunKpc))));
   const scale = pointScale(renderer, camera), pr = renderer.getPixelRatio();
   starMat.uniforms.uScale.value = scale; starMat.uniforms.uBright.value = params.brightness * simFade;
   starMat.uniforms.uMinPx.value = LOW ? 1.2 : 1.5 * pr;
@@ -687,7 +733,7 @@ function frame(now) {
     }
     b.path.geometry.setDrawRange(0, b.count + 1);
     b.path.geometry.attributes.position.needsUpdate = true;
-    b.path.visible = params.paths && !sight.on && !craft.on;
+    b.path.visible = params.paths && !sight.on && !craft.on && z < 0.005;
 
     // labels of the simulated galaxies; hide one sitting on top of a bigger galaxy's label (e.g. the LMC next to
     // the Milky Way from afar), and the Milky Way's own when we are inside it
@@ -715,6 +761,11 @@ function frame(now) {
       if (now - fellAt > 9000 || !craft.on) { flashEl.style.opacity = 0; flashEl.style.background = ''; flashEl.style.mixBlendMode = ''; const back = craft.on; fellAt = 0; if (back) visitHole(); }
     }
   }
+  cosmos?.update({ sunWorld, camera, fade: 1 - smooth(20, 120, t), show: params.web && !sight.on, pxScale: scale, pixelRatio: pr, brightness: params.brightness, z });
+  // the afterglow of the Big Bang: invisible (microwaves) today, visible light once the universe is hotter than a stove
+  const T = temperatureK(z), glow = 0.38 * smooth(650, 3000, T) * (0.25 + 0.75 * smooth(2000, 9000, T));   // held back, so the text stays readable
+  document.body.classList.toggle('glow', glow > 0.05);
+  if (glow > 0) { const c = blackBodyRGB(T); renderer.setClearColor(new THREE.Color(c[0] * glow, c[1] * glow, c[2] * glow)); } else renderer.setClearColor(0x000000);
   planetLabels = exo && sky ? exo.update({ focus: realFocus, camLocal: sky.state.camLocal, sunWorld, fade: fadeNear, show: params.exo, pixelRatio: pr, dt: dtReal, limit: sky.state.limit ?? 6.5 }) : [];
   sky?.update({ away: sight.on ? sight.home : null, standIn: holeInfo?.near ?? 0, sunWorld, fadeNear, fadeFar, earth: sight.on, fov: camera.fov, brightness: params.brightness, pxScale: scale, pixelRatio: pr,
     show: { constellations: params.constellations, photos: params.photos, milkyway: params.milkyway, labels: params.labels && !nearHole, exo: params.exo },
@@ -744,6 +795,8 @@ start().then(() => skyReady).then(() => {
   else if (query.has('ship')) setTimeout(() => setShip(true), f ? 9000 : 0); // after the flight to ?focus=…
   if (query.has('fov') && sight.on) earth.view.fov = Number(query.get('fov'));
   if (look ?? f) setFocus(look ?? f);
+  if (query.has('web')) zoomOut(Number(query.get('web')) || 4e5); // ?web: out to the cosmic web (optional distance in kpc)
+  if (query.has('rewind')) setRewind(Number(query.get('rewind')) || 0.5);
   if (query.has('hole')) visitHole(Number(query.get('hole')) || 30); // ?hole=3: start 3 Schwarzschild radii out
   if (query.has('boom')) { const id = setInterval(() => { if (flyTo === null) { clearInterval(id); explode(); } }, 300); } // once the camera has arrived
 });

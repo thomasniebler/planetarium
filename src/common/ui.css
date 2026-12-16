@@ -149,3 +149,6 @@ body.ship #credits { display: none; }
 .facts table.planets td { padding-right: 14px; white-space: nowrap; }
 .facts table.planets td span { opacity: .55; font-size: .9em; }
 .facts table.planets tr.hz td:first-child { color: #7fe0a0; }
+
+/* the sky itself glows (rewind to the Big Bang): keep the text readable */
+body.glow .hud, body.glow .facts { text-shadow: 0 0 3px #000, 0 0 8px #000; }

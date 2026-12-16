@@ -1,3 +1,4 @@
+import { ageGyr, comovingMpc, temperatureK } from '../src/galaxy/cosmology.js';
 import { test } from 'node:test';
 import { bend, hoverDilation, shadowAngle, SGR_A } from '../src/galaxy/blackhole.js';
 import { planetClass, habitableZone, ellipsePoint } from '../src/galaxy/planetmath.js';
@@ -158,4 +159,13 @@ test('planets: orbits, habitable zone, kinds', () => {
   near(Math.hypot(...earth.pos), 0.984, 0.003);                        // mid-December: close to perihelion
   for (const p of sol) assert.ok(Math.abs(Math.hypot(...p.orbit[0]) - Math.hypot(...p.orbit[95])) < 0.2 * p.a);
   assert.equal(sol.length, 8);
+});
+
+test('cosmology: age, distances and temperature of the expanding universe', () => {
+  near(ageGyr(1), 13.79, 0.1);                                         // today
+  near(ageGyr(1 / 1091) * 1e6, 372, 15);                               // the microwave background: about 370,000 years
+  near(comovingMpc(1090), 13890, 150);                                 // … which is 45 billion light-years away by now
+  near(comovingMpc(0.1), 432, 6);
+  near(temperatureK(1090), 2974, 5);                                   // as hot as a glowing ember
+  assert.ok(ageGyr(0.5) < ageGyr(0.9));
 });

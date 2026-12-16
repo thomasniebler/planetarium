@@ -276,7 +276,7 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
     }
     return pool[k];
   }
-  const DOT = { star: null, dso: null, glob: '#ffdc9e', gal: '#cfe0ff', planet: null, mark: null };
+  const DOT = { star: null, dso: null, glob: '#ffdc9e', gal: '#cfe0ff', planet: null, mark: null, web: '#bfd0ff' };
 
   // --- per-frame update --------------------------------------------------------------------------------------
   const tmp = new THREE.Vector3(), camLocal = [0, 0, 0];
@@ -372,7 +372,7 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
       const galLimit = earth ? 9.5 + 3 * Math.log10(60 / ctx.fov) : 14.5;
       const up = ctx.horizonUp;
       for (const it of items) {
-        if (it.kind !== 'gal' && it.kind !== 'glob' && fadeNear < 0.5) continue;
+        if (it.kind !== 'gal' && it.kind !== 'glob' && it.kind !== 'web' && fadeNear < 0.5) continue;
         if (it === sun && earth && !away) continue;
         if (it === ctx.away) continue;
         const dc = distTo(it.local);
@@ -392,6 +392,8 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
           if (earth ? ctx.fov > (it.famous ? 70 : 12) : dc > (it.famous ? 6e4 : 1500)) continue;
         } else if (it.kind === 'gal') {
           if (apparentMag(it.mv ?? -6, dc) > galLimit) continue;
+        } else if (it.kind === 'web') { // clusters and walls of galaxies: named once the camera is out among them
+          if (earth || dSun < 4e6) continue;
         } else if (it.kind === 'exo') { // a star known for its planets: named once it is near, or when zoomed in on it
           if (show.exo === false || (earth ? ctx.fov > 3 : dc > 12)) continue;
           prio = 250 + dc;
@@ -460,7 +462,7 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
       if (Number.isFinite(it.absMag)) out.rows.push(['Luminosity (visible light)', `${fmtLum(Math.pow(10, (4.83 - it.absMag) / 2.5))} × the Sun`]);
     } else if (it.kind === 'con') { out.kind = 'Constellation'; } else {
       out.kind = it.type;
-      out.rows.push(['Distance from the Sun', ly >= 1e6 ? `${(ly / 1e6).toFixed(2)} million light-years` : `${Math.round(ly).toLocaleString('en')} light-years`]);
+      out.rows.push(['Distance from the Sun', ly >= 1e9 ? `${(ly / 1e9).toFixed(2)} billion light-years` : ly >= 1e6 ? `${(ly / 1e6).toFixed(ly >= 1e8 ? 0 : 2)} million light-years` : `${Math.round(ly).toLocaleString('en')} light-years`]);
       if (it.angular) out.rows.push(['Size', `${fmtSize(it.sizePc * PC_LY)} light-years across`]);
       if (it.mv !== null && it.mv !== undefined) out.rows.push(['Luminosity', `${fmtLum(Math.pow(10, (4.83 - it.mv) / 2.5))} × the Sun`]);
       if (it.note) out.note = it.note;
