@@ -43,3 +43,16 @@ test('reset brings every body back', () => {
   assert.equal(sim.isMoon[sim.index.get('Moon')], 1);
   assert.equal(sim.events.length, 0);
 });
+
+test('a moon that outweighs and swallows its planet takes the planet\'s place', () => {
+  const sim = new Sim(BODIES);
+  sim.reset(9000);
+  const earth = sim.index.get('Earth'), moon = sim.index.get('Moon');
+  sim.massMult[moon] = 10000; sim.updateMasses();
+  run(sim, 3, 0.02);
+  assert.equal(sim.alive[earth], 0, 'Earth should have fallen onto the heavy Moon');
+  assert.equal(sim.mergedInto[earth], moon);
+  assert.equal(sim.parent[moon], 0);
+  assert.equal(sim.isMoon[moon], 0);
+  assert.ok(sim.osculating(moon).dist > 0.5);
+});

@@ -159,11 +159,12 @@ export class Sim {
     }
     if (massMult[into] > 0) baseMass[into] += mass[dead] / massMult[into];
     alive[dead] = 0; this.mergedInto[dead] = into;
-    for (let m = 0; m < this.n; m++) if (this.parent[m] === dead) {
+    // a moon that swallows its own planet takes the planet's place
+    if (this.parent[into] === dead) { this.parent[into] = this.parent[dead]; this.isMoon[into] = this.isMoon[dead]; }
+    for (let m = 0; m < this.n; m++) if (m !== into && this.parent[m] === dead) {
       this.parent[m] = into;
       if (this.parent[into] < 0) this.isMoon[m] = 0; // swallowed by the Sun: the moons become planets
     }
-    if (this.parent[into] === dead) { this.parent[into] = this.parent[dead]; this.isMoon[into] = this.isMoon[dead]; }
     this.events.push({ dead, into, t: this.t });
   }
 

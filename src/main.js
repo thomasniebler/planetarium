@@ -452,17 +452,25 @@ const swarmHost = {
   lookAtEarth: (radii) => { setFocus(EARTH); flyDist = radiusOf(EARTH) * radii; flying = recentering = true; },
 };
 let busyText = '';
-async function toggleSwarm(on) {
-  if (on && !swarm) {
-    busyText = 'Loading the satellite swarm…';
-    const mod = await import('./solar/swarm.js');
-    swarm = mod.createSwarmLayer(swarmHost);
-  }
-  if (on) await swarm.enable(); else swarm?.disable();
-  document.getElementById('info').hidden = on;
+// Loading and switching on take a moment; if the box is toggled again meanwhile, the latest choice wins.
+let swarmSwitching = false;
+async function toggleSwarm() {
+  if (swarmSwitching) return;
+  swarmSwitching = true;
+  try {
+    while (!!swarm?.active !== params.swarm) {
+      if (params.swarm && !swarm) {
+        busyText = 'Loading the satellite swarm…';
+        swarm = (await import('./solar/swarm.js')).createSwarmLayer(swarmHost);
+        busyText = '';
+      } else if (params.swarm) await swarm.enable();
+      else swarm.disable();
+    }
+  } finally { swarmSwitching = false; }
+  document.getElementById('info').hidden = params.swarm;
   refreshGui();
 }
-fSwarm.add(params, 'swarm').name('Show the swarm').onChange(toggleSwarm);
+fSwarm.add(params, 'swarm').name('Show the swarm').onChange(() => toggleSwarm());
 if (!params.swarm) fSwarm.close();
 
 gui.add(params, 'resetSim').name('Reset to today (keep parameters)');
@@ -659,4 +667,4 @@ window.__stats = () => ({ fps, pixelRatio, LOW, glName, left: bakeQueue.length }
 if (query.has('dist')) camera.position.setLength(Number(query.get('dist')) * U);
 document.getElementById('loading').classList.add('done');
 requestAnimationFrame(frame);
-if (params.swarm) toggleSwarm(true);
+if (params.swarm) toggleSwarm();
