@@ -67,7 +67,7 @@ export function lookback(years, nowYear = new Date().getUTCFullYear()) {
   const when = years < 0.5 ? 'today'
     : years < 12000 ? (yr >= 1 ? `the year ${Math.round(yr)}` : `${Math.round(1 - yr).toLocaleString('en')} BC`)
       : years < 1e6 ? `${Math.round(years / 1000).toLocaleString('en')} thousand years ago`
-        : years < 1e9 ? `${(years / 1e6).toPrecision(3).replace(/\.?0+$/, '')} million years ago` : `${(years / 1e9).toFixed(2)} billion years ago`;
+        : years < 1e9 ? `${Number((years / 1e6).toPrecision(3))} million years ago` : `${(years / 1e9).toFixed(2)} billion years ago`;
   return { when, what };
 }
 

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { GALAXIES } from '../src/galaxy/lgmodel.js';
 import { eqDir, eqPcToPhysics, eqToScene, sceneToEq, siderealDeg, skyFrame, frameDir, frameAzAlt, solarSystemSky, dirToRaDec,
-  temperatureFromBV, apparentMag, gammaOf, dopplerFactor, aberratedCos, dopplerMag, aberrateView, BETA_MAX, G_LY, rocketPhi, solarSystemOrbits } from '../src/galaxy/skymath.js';
+  temperatureFromBV, apparentMag, gammaOf, dopplerFactor, aberratedCos, dopplerMag, aberrateView, BETA_MAX, G_LY, rocketPhi, rocketStep, solarSystemOrbits } from '../src/galaxy/skymath.js';
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 const sep = (a, b) => Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])) * 180 / Math.PI;
@@ -181,4 +181,29 @@ test('VR: the eyes sit in the scene where the headset says, scaled', async () =>
   near(m.determinant(), 1, 1e-9);                                       // rigid: no scaling sneaks into the view
   const mono = new THREE.Vector3().setFromMatrixPosition(eyeMatrix(new THREE.Matrix4(), camPos, camQuat, eye, 0));
   near(mono.distanceTo(camPos), 0, 1e-12);                              // scale 0: both eyes in one place, only turning is left
+});
+
+test('rocket step: distance and clocks are exact however long the step', () => {
+  // one 100-year step at 1 g from rest: 5.16 years pass on board (not the 0.97 the final speed alone would give)
+  const big = rocketStep(0, G_LY, 100);
+  near(big.shipYears, Math.asinh(100 * G_LY) / G_LY, 1e-9); near(big.shipYears, 5.16, 0.01);
+  near(big.ly, (Math.sqrt(1 + (100 * G_LY) ** 2) - 1) / G_LY, 1e-9);
+  // the same journey in a thousand small steps arrives at the same numbers
+  let phi = 0, ly = 0, ship = 0;
+  for (let k = 0; k < 1000; k++) { const s = rocketStep(phi, G_LY, 0.1); phi = s.phi; ly += s.ly; ship += s.shipYears; }
+  near(phi, big.phi, 1e-9); near(ly, big.ly, 1e-6); near(ship, big.shipYears, 1e-9);
+  // braking for longer than it takes: the ship stops, and the clocks stop with it
+  const stop = rocketStep(big.phi, -G_LY, 500);
+  assert.equal(stop.phi, 0); near(stop.earthYears, 100, 1e-9); near(stop.ly, big.ly, 1e-9); near(stop.shipYears, big.shipYears, 1e-9);
+  // at the engine's limit it coasts
+  const capped = rocketStep(0, G_LY, 10, 1);
+  assert.equal(capped.phi, 1); near(capped.earthYears, 10, 1e-12);
+  near(capped.ly, (Math.cosh(1) - 1) / G_LY + Math.tanh(1) * (10 - Math.sinh(1) / G_LY), 1e-9);
+});
+
+test('lookback: round millions keep their zeros', () => {
+  assert.equal(lookback(100e6).when, '100 million years ago');
+  assert.equal(lookback(200e6).when, '200 million years ago');
+  assert.equal(lookback(2.5e6).when, '2.5 million years ago');
+  assert.equal(lookback(65.04e6).when, '65 million years ago');
 });

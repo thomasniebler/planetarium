@@ -8,7 +8,7 @@
 // Even at light speed the stars are years apart, so a time-lapse (Earth years per second of watching) compresses
 // the trip. The world itself stays as it is today.
 import * as THREE from 'three';
-import { BETA_MAX, LY_KPC, G_LY, rocketPhi } from './skymath.js';
+import { BETA_MAX, LY_KPC, G_LY, rocketStep } from './skymath.js';
 
 const PHI_MAX = Math.atanh(BETA_MAX), PHI_ENGINE = 17, WARP_MAX = 9;
 // // warp: up to a billion times the speed of light
@@ -71,12 +71,14 @@ export function createShip({ camera, dom, state }) {
         if (t) { turn(t[0] * rate, t[1] * rate, t[2] * rate * 1.3); if (t[0] || t[1]) aim = null; }
       }
       const years = Math.pow(10, state.lapseExp) * dt;
+      let step = null;   // under thrust: distance and clocks integrated over the changing speed
       if (state.drive === 'engine') {
         // constant proper acceleration: dφ = a dτ / c, with dτ = dt / γ. Integrated exactly over the step:
         // sinh φ grows linearly in Earth time (the textbook "relativistic rocket").
         ship.thrust = keys.has('KeyW') ? 1 : keys.has('KeyS') ? -1 : ship.wheelThrust;
         if (ship.thrust) {
-          ship.phi = Math.max(0, Math.min(PHI_ENGINE, rocketPhi(ship.phi, ship.thrust * (state.thrustG ?? 1) * G_LY, years)));
+          step = rocketStep(ship.phi, ship.thrust * (state.thrustG ?? 1) * G_LY, years, PHI_ENGINE);
+          ship.phi = step.phi;
           if (ship.phi === 0 && ship.thrust < 0) ship.wheelThrust = 0;
         }
       } else {
@@ -92,11 +94,12 @@ export function createShip({ camera, dom, state }) {
         }
       }
       const warp = state.drive === 'warp', beta = warp ? 0 : Math.tanh(Math.min(ship.phi, 19)), gamma = warp ? 1 : Math.cosh(ship.phi);
-      const c = speed(), ly = c * years;
+      const c = speed(), ly = step ? step.ly : c * years;
       fwd.set(0, 0, -1).applyQuaternion(quat);
       pos.addScaledVector(fwd, ly * LY_KPC);
       // the clocks time the journey: they only run while the ship is under way
-      if (c > 0) { ship.earthYears += years; ship.shipYears += years / gamma; ship.travelled += ly; }
+      if (step) { ship.earthYears += step.earthYears; ship.shipYears += step.shipYears; ship.travelled += ly; }
+      else if (c > 0) { ship.earthYears += years; ship.shipYears += years / gamma; ship.travelled += ly; }
       camera.position.copy(pos); camera.quaternion.copy(quat);
       camera.fov = 60; camera.near = 1e-9; camera.far = 1e8;
       camera.updateProjectionMatrix(); camera.updateMatrixWorld();
