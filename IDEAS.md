@@ -30,7 +30,8 @@ Things that would be fun (or useful) to add later. Nothing here is implemented y
 
 ## Galaxies
 - Live (self-gravitating) N-body disk with a Barnes–Hut tree or on the GPU, so bars and spirals form on their own.
-- Seamless zoom from the solar system out to the Milky Way and the Local Group.
+- Seamless zoom from the solar system out to the real stars (the Local Group scene already goes from the Sun to the Local Group).
+- Deeper real stars from Gaia (millions, level-of-detail tiles), open clusters and exoplanet hosts; the Moon and precession in the Earth view.
 - Dwarf galaxies (M32, NGC 205, Sagittarius dSph, Fornax…) as small satellites; the Magellanic Stream.
 - Live halos (particles instead of rigid spheres) for a more realistic merger remnant.
 - Run the Local Group backwards to its past (needs care: dynamical friction is not time-reversible).

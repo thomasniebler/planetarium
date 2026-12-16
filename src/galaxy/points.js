@@ -6,22 +6,29 @@
 //                                     out float size, out float cap)
 // `dust` materials darken what is behind them (dst *= 1 - col) instead of adding light.
 import * as THREE from 'three';
+import { REL_GLSL, relUniforms } from './relativity.js';
 
-export function particleMaterial(styleGLSL, { dust = false, types = 8 } = {}) {
+// `rel`: shared relativity uniforms (see relativity.js); without them the particles are seen at rest.
+export function particleMaterial(styleGLSL, { dust = false, types = 8, rel = relUniforms() } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: {
       uScale: { value: 1000 }, uBright: { value: 1 }, uMinPx: { value: 1.5 },
       uShow: { value: new Array(types).fill(1) },
+      ...rel,
     },
     vertexShader: /* glsl */ `
       attribute float aType; attribute float aSeed; attribute float aVal;
       uniform float uScale; uniform float uBright; uniform float uMinPx; uniform float uShow[${types}];
       varying vec3 vCol; varying float vA;
+      ${REL_GLSL}
       ${styleGLSL}
       void main(){
         vec3 col; float inten, size, cap;
         style(aType, aSeed, aVal, col, inten, size, cap);
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        float doppler;
+        mv.xyz = aberrate(mv.xyz, doppler);
+        ${dust ? '' : 'col *= dopplerTint(doppler, 0.0);'}
         gl_Position = projectionMatrix * mv;
         float px = size * uScale / max(-mv.z, 1e-4);
         float ps = clamp(px, uMinPx, max(cap, uMinPx));

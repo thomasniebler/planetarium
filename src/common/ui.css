@@ -50,6 +50,34 @@ nav.scenes a[aria-current] { color: #000; background: var(--ink); border-color: 
 .label.meteor { font-size: 11px; color: #c8c2f2; }
 .label.meteor.active { color: var(--ink-strong); font-weight: 600; }
 
+/* real sky (Local Group scene) */
+nav.scenes button { font: inherit; font-size: 12px; color: var(--ink-2); padding: 2px 8px; border: 1px solid rgba(255,255,255,.18);
+  border-radius: 10px; background: rgba(0,0,0,.35); cursor: pointer; }
+nav.scenes button:hover { color: var(--ink-strong); border-color: rgba(255,255,255,.45); }
+nav.scenes button[aria-pressed="true"] { color: #000; background: var(--accent); border-color: var(--accent); }
+.label.sky { font-size: 11px; }
+.label.sky.star { color: #dfe6f2; }
+.label.sky.star i, .label.sky.planet i { border: 0; width: 5px; height: 5px; }
+.label.sky.dso { color: #ffc4d0; }
+.label.sky.glob { color: #e8d2a2; }
+.label.sky.gal { color: #b7c8e8; }
+.label.sky.planet { color: #ffe9b0; font-size: 12px; }
+.label.sky.planet i { width: 7px; height: 7px; }
+/* centred on their point: a zero-width flex box lets the text overflow evenly to both sides */
+.label.sky.con, .label.sky.mark { width: 0; padding: 0; margin: -9px 0 0; justify-content: center; }
+.label.sky.con { color: #7fa0d8; font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; }
+.label.sky.mark { color: #a9c6e6; font-size: 13px; font-weight: 600; }
+.label.sky.focus { color: var(--ink-strong); font-weight: 600; }
+.facts .note { color: var(--ink-2); max-width: 420px; margin-top: 3px; }
+#crosshair { display: none; position: fixed; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; pointer-events: none;
+  border: 1px solid rgba(166,217,252,.55); border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.4); }
+body.ship #crosshair { display: block; }
+body.ship #credits { display: none; }
+#credits { max-width: 460px; }
+#credits summary { cursor: pointer; color: var(--ink-2); }
+#credits[open] { max-height: 46vh; overflow: auto; }
+#credits p { margin: 6px 0 0; }
+
 #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #02030a; color: var(--ink-2);
   font-size: 15px; letter-spacing: .08em; transition: opacity .6s; z-index: 5; }
 #loading.done { opacity: 0; pointer-events: none; }
@@ -104,7 +132,7 @@ nav.scenes a[aria-current] { color: #000; background: var(--ink); border-color: 
 
 @media (max-width: 700px) {
   #top { top: 36px; }
-  #help, .facts, #curve { display: none; }
+  #help, .facts, #curve, #credits { display: none; }
   #dock { left: 8px; right: 8px; bottom: 8px; max-width: none; align-items: stretch; }
   #results, #meteor-card { width: auto; }
   .tabs .cite { display: none; }

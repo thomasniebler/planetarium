@@ -5,7 +5,9 @@ Interactive gravity simulations in the browser (three.js), in three scenes you c
 - **Solar system** (`index.html`): an N-body simulation of the Sun, planets and moons, with two optional layers:
   meteor showers, and a satellite swarm around the Earth.
 - **Milky Way** (`galaxy.html`): ~100k stars orbiting in a barred spiral galaxy.
-- **Local Group** (`localgroup.html`): the Milky Way, Andromeda, Triangulum and the Magellanic Clouds over billions of years, including the Milky Way–Andromeda collision.
+- **Local Group** (`localgroup.html`): the real sky from catalogues and photographs – 120,000 stars, all constellations, nebulae,
+  clusters and 400 galaxies, from Alpha Centauri out to the neighbouring galaxy groups, also as seen from Earth – and a simulation of the
+  Milky Way, Andromeda, Triangulum and the Magellanic Clouds over billions of years, including the Milky Way–Andromeda collision.
 
 ## Solar system
 
@@ -47,6 +49,82 @@ URL options: `?speed=1` (log10 Myr/s), `?focus=sun`, `?view=top|edge`, `?n=0.5` 
 
 ## Local Group
 
+Two things live in this scene: a **simulation** of the five large galaxies over billions of years, and the **real sky
+as measured today**, from catalogues and photographs. The page opens on today with time standing still. Press space to
+let the future run.
+
+### The real sky (today)
+
+Zoom from the whole Local Group down to a single star without a cut, or pick a destination under *Real sky → Go to*
+(Alpha Centauri, the Pillars of Creation, Orion Nebula, Sagittarius A*, Omega Centauri …). Every name in the scene can be
+clicked.
+
+- **119,625 real stars** from the HYG catalogue (Hipparcos, Yale Bright Star, Gliese). The 109,400 with a measured
+  parallax sit at their true 3D positions; each star's size on screen follows the brightness it would really have from
+  wherever the camera is. Fly to Alpha Centauri and the Sun becomes a first-magnitude star in Cassiopeia.
+- **All 88 constellations**, drawn as lines between the real stars, with their Latin (IAU) names. From Earth they look
+  familiar. Fly a few dozen light-years away and they fall apart, because their stars are at very different distances
+  (the lines fade out beyond about 500 light-years, where they only form a tangle).
+- **View from Earth** (button at the top, or `E`): look around the whole celestial sphere and zoom in to a twentieth of
+  a degree. *Horizon: place and time* adds the horizon and compass for a place (default Würzburg) and time, the Sun
+  and the planets, and lets the sky turn.
+- **32 nebulae and star clusters** at their measured distances, 15 of them with **photographs** from ESO and Hubble,
+  placed at their true position, size and orientation. From afar they are small glowing markers.
+- **155 globular clusters and 405 galaxies** out to 5 Mpc from the Local Volume Database: the dwarf galaxies around
+  the Milky Way and Andromeda, the rest of the Local Group, and the neighbouring groups (M81, Centaurus A, Sculptor,
+  IC 342/Maffei).
+- The **Milky Way band** seen from the Sun is NASA's Deep Star Maps 2020 (built from Gaia data).
+
+What is *not* real: the five large galaxies (Milky Way, Andromeda, Triangulum, the two Magellanic Clouds) are particle
+models. Near the Sun, where real stars are known, the simulated particles are hidden. Limits of the real data:
+- The star catalogue is complete only to about magnitude 7–9, and parallaxes get unreliable beyond roughly 1,500
+  light-years. From outside, the catalogue looks like a ball of stars around the Sun. That is the edge of the data,
+  not a star cluster. Around the Pillars of Creation (5,700 light-years away) there are no catalogue stars at all.
+- The Milky Way band is a view from the Sun; it fades out when the camera is more than ~1,000 light-years away.
+- A photograph is a flat picture facing the Sun. It is right when seen from our side and has no depth.
+- Everything real is valid for today. Stars move, so when the simulation runs, the real sky fades out within the
+  first 250,000 years (dwarf galaxies and globular clusters within 120 million years). *Restart from today* brings it back.
+- Planets and the Sun in the Earth view come from Kepler ellipses (good to about a degree). The Moon, precession
+  since 2000, refraction and the brightness of the daytime sky are left out.
+
+The assets in `public/sky/` are built by `node tools/sky/build.mjs` (needs curl, ImageMagick and ffmpeg).
+`tools/sky/register.py` checks every photograph's position against the Digitized Sky Survey; the archive's own
+coordinates were right to 4 arcseconds for the Hubble frames, but off by 22 to 581 arcseconds for all eight ESO frames, which now carry measured centres.
+
+Data and image credits:
+- Stars: [HYG database 4.1](https://www.astronexus.com/projects/hyg) by David Nash, CC BY-SA 4.0.
+- Constellation figures: [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn, BSD 3-Clause.
+- Globular clusters and galaxies: [Local Volume Database](https://github.com/apace7/local_volume_database)
+  (Pace 2025, Open Journal of Astrophysics 8), CC0. Large neighbouring galaxies: Karachentsev et al. 2013.
+- Milky Way: NASA/Goddard Space Flight Center Scientific Visualization Studio, [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851).
+- Photographs, all CC BY 4.0: ESO (Eagle, Omega, Trifid and Helix nebulae, Omega Centauri), ESO/Igor Chekalin (Orion
+  Nebula), ESO/VPHAS+ (Lagoon and Carina nebulae), NASA, ESA/Hubble and the Hubble Heritage Team (Pillars of
+  Creation, Horsehead, Bubble), NASA, ESA and Allison Loll/Jeff Hester (Crab), NASA, ESA and C. R. O'Dell (Ring),
+  NASA, ESA and the Hubble SM4 ERO Team (Butterfly), NASA, ESA, Hubble Heritage Team, A. Nota and the Westerlund 2
+  Science Team (Westerlund 2). Sources and distances are listed in `tools/sky/objects.mjs`.
+- Sky survey used for checking positions: Digitized Sky Survey (STScI/NASA), served by CDS Strasbourg.
+
+### Spaceship
+
+Press F (or the "Spaceship" button) to take the controls where the camera is. W/S or the mouse wheel is the throttle, drag or the
+arrow keys steer, Q/E roll, clicking a name turns the nose towards it, Space or X is a full stop, Esc leaves the ship.
+
+- **Sublight drive (physics).** The throttle sets the rapidity, so the speed `tanh(φ)` creeps towards the speed of light and stops
+  at 0.9999 c (Lorentz factor 70.7). The HUD shows speed, Lorentz factor and two journey clocks: Earth's, and the ship's, which
+  runs slower by the Lorentz factor. Even at 0.9999 c, Alpha Centauri takes 4.3 Earth years, so the **time-lapse** (`,` / `.`,
+  0.01 to 10 million years per second) decides how long you actually wait. It changes how fast you watch, not the physics.
+- **Relativistic view** (R, on by default): aberration `cos θ' = (cos θ + β)/(1 + β cos θ)` crowds the sky towards the direction of
+  flight, the Doppler factor `D = γ(1 + β cos θ)` shifts each star's black-body temperature to `D·T`, and its visual brightness
+  changes by `B_V(D·T)/B_V(T)/D²`. Ahead, cool stars brighten and turn blue-white while hot ones drift into the ultraviolet;
+  behind, everything goes infrared and dark. Labels follow the aberrated positions.
+- **Warp drive (G, not physics).** Up to a billion times the speed of light, both clocks run alike, no relativistic optics.
+  Labelled as fiction in the HUD.
+- Simplifications: the engine is as strong as needed (no g-limit, no fuel), the ship flies where its nose points, the world stays
+  at today (no light-travel-time effects, the galaxies do not move while you fly), photographs and the Milky Way map are treated
+  as 5,200 K surfaces for the colour shift (brightening capped at 4×), and there is no interstellar gas hitting the hull at Lorentz factor 70.
+
+### The simulation (the future)
+
 - Each galaxy is a rigid, spherical mass distribution (bulge + disk + dark halo). The galaxy centres attract each other, and
   Chandrasekhar dynamical friction makes them lose orbital energy, so they can merge. Stars are test particles feeling every galaxy
   ("restricted N-body", as in Toomre & Toomre 1972). Tidal tails, bridges and the final elliptical remnant all emerge from that.
@@ -59,7 +137,9 @@ URL options: `?speed=1` (log10 Myr/s), `?focus=sun`, `?view=top|edge`, `?n=0.5` 
 - Caveats: the halos stay rigid (in reality they are deformed and stripped), the dynamical-friction rate is capped once two centres
   have sunk together, and the disk orientations of M33 and the LMC are approximate.
 
-URL options: `?speed=2` (log10 Myr/s), `?t=4500` (jump ahead, Myr), `?focus=Milky Way`, `?vt=57` (Andromeda's sideways speed), `?dist=400`, `?n=0.5`, `?paused`.
+URL options: `?focus=Pillars of Creation` (any name in the scene, or a galaxy), `?earth`, `?look=Orion` (Earth view turned to it),
+`?fov=20`, `?horizon`, `?lat=…&lon=…`, `?time=2026-12-24T20:00Z`, `?run` (start with time running), `?speed=2` (log10 Myr/s),
+`?ship` (start in the spaceship), `?t=4500` (jump ahead, Myr), `?vt=57` (Andromeda's sideways speed), `?dist=400`, `?n=0.5`, `?paused`.
 
 ## Satellite swarm
 
