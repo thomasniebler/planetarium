@@ -44,3 +44,35 @@ export function horizontal(ra, dec, latitude, longitude, ms) {
   return {alt:Math.asin(Math.max(-1,Math.min(1,sinAlt)))/DEG, az:wrap(Math.atan2(east,north)/DEG,360)};
 }
 export const referenceUTC = (s, year = 2026) => Date.UTC(year, s.month-1, s.day, 0);
+
+// --- helpers for the 3D solar-system layer ---------------------------------------------------------
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+// "Dec 28–Jan 12" -> [[12,28],[1,12]]
+export function activityWindow(shower) {
+  return shower.activity.split('–').map(part => {
+    const [mon, day] = part.trim().split(' ');
+    return [MONTHS.indexOf(mon) + 1, Number(day)];
+  });
+}
+// Is the calendar date of `ms` (UTC) inside the shower's activity window? Windows may wrap over New Year.
+export function isActive(shower, ms) {
+  const d = new Date(ms), now = (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
+  const [[m0, d0], [m1, d1]] = activityWindow(shower), a = m0 * 100 + d0, b = m1 * 100 + d1;
+  return a <= b ? now >= a && now <= b : now >= a || now <= b;
+}
+// Earth's distance from the Sun (AU) at heliocentric ecliptic longitude lonDeg (J2000 ellipse). The nominal
+// conic assumes a circular 1 AU orbit; scaling it by this makes it pass through the real Earth.
+export function earthDistance(lonDeg) {
+  const a = 1.00000261, e = 0.01671123, perihelion = 102.93768193;
+  return a * (1 - e * e) / (1 + e * Math.cos((lonDeg - perihelion) * DEG));
+}
+// Equatorial coordinates (degrees) of the Sun when its ecliptic longitude is lonDeg.
+export function sunEquatorial(lonDeg) {
+  const l = lonDeg * DEG, tilt = 23.43928 * DEG;
+  return { ra: wrap(Math.atan2(Math.cos(tilt) * Math.sin(l), Math.cos(l)) / DEG, 360), dec: Math.asin(Math.sin(tilt) * Math.sin(l)) / DEG };
+}
+// The next nominal peak (UTC ms) on or after `ms`.
+export function nextPeak(shower, ms) {
+  const year = new Date(ms).getUTCFullYear(), peak = referenceUTC(shower, year);
+  return peak >= ms - DAY ? peak : referenceUTC(shower, year + 1);
+}

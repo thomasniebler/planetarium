@@ -7,7 +7,8 @@ import { MWPotential, R_SUN, Z_SUN, V_SUN } from './mwpotential.js';
 import { buildPopulations, TYPE } from './mwmodel.js';
 import { KMS } from './units.js';
 import { Pool, sliceArrays } from './pool.js';
-import { particleMaterial, pointScale, backdrop } from './points.js';
+import { particleMaterial, pointScale } from './points.js';
+import { createSky } from '../common/sky.js';
 import { rotationCurve } from './rotcurve.js';
 
 // physics: Galactocentric kpc, z = north Galactic pole.  scene: (x, y, z) -> (x, z, -y), y up
@@ -31,7 +32,7 @@ camera.position.set(0, 26, 34);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.dampingFactor = 0.08; controls.zoomSpeed = 1.4;
 controls.minDistance = 0.3; controls.maxDistance = 400;
-backdrop(scene, 3000, 5e4);
+const sky = createSky(scene, { stars: 3000, starSize: 1.3, dim: 0.5, band: 0, tint: [0.22, 0.2, 0.42], radius: 5e4, nebula: !LOW });
 
 const STYLE = /* glsl */ `
   void style(float type, float seed, float val, out vec3 col, out float inten, out float size, out float cap){
@@ -229,6 +230,7 @@ fView.add(params, 'dust').name('Dust').onChange(updateShow);
 fView.add(params, 'sunOrbit').name("Sun's path");
 fView.add(params, 'labels').name('Labels').onChange((v) => { labelRoot.style.display = v ? '' : 'none'; });
 gui.add(params, 'reset').name('Restart (today, keep parameters)');
+if (innerWidth < 700) gui.close();
 function updateShow() {
   const o = params.old ? 1 : 0;
   starMat.uniforms.uShow.value = [o, o, o, o, params.young ? 1 : 0, params.gas ? 1 : 0, 0];
@@ -242,7 +244,7 @@ async function restart() {
 }
 
 addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT') return;
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
   if (e.code === 'Space') { params.paused = !params.paused; e.preventDefault(); }
   else if (e.key === ',') params.speedExp = Math.max(-1, params.speedExp - 0.15);
   else if (e.key === '.') params.speedExp = Math.min(2.7, params.speedExp + 0.15);
@@ -321,6 +323,7 @@ function frame(now) {
   updateTrail();
   sunDot.position.set(sun.pos[0], sun.pos[2], -sun.pos[1]);
   sunDot.scale.setScalar(camera.position.distanceTo(sunDot.position) * 0.004);
+  sky.follow(camera);
   renderer.render(scene, camera);
 
   if (params.labels) {
