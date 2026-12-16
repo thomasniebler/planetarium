@@ -12,6 +12,7 @@ import { createEarthView } from './earthview.js';
 import { createShip } from './spaceship.js';
 import { relUniforms } from './relativity.js';
 import { createSupernova } from './supernova.js';
+import { createExoplanets } from './exoplanets.js';
 import { createBlackHole, SGR_A, hoverDilation, shadowAngle } from './blackhole.js';
 import { lookback, brightnessWords } from './timetravel.js';
 import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView } from './skymath.js';
@@ -29,13 +30,14 @@ const params = {
   speedExp: Number(query.get('speed') ?? 2), paused: query.has('paused') || !(query.has('run') || query.has('t') || query.has('speed')),
   focus: 'Local Group', goto: '–', constellation: '–',
   brightness: 0.7, paths: true, labels: true,
-  constellations: true, photos: true, milkyway: true,
+  constellations: true, photos: true, milkyway: true, exo: true,
   lightTime: query.get('light') !== '0', novaExp: -1.6, disk: query.get('disk') !== '0',
   restart: () => start(),
 };
 // "View from Earth": shared with earthview.js
 const sight = {
-  on: false, horizon: query.has('horizon'),
+  on: false, home: null, // home: the star whose sky is shown instead of Earth's
+  horizon: query.has('horizon'),
   lat: Number(query.get('lat') ?? 49.7878), lon: Number(query.get('lon') ?? 9.9361), // Würzburg, as in the meteor sky chart
   ms: query.has('time') && !Number.isNaN(Date.parse(query.get('time'))) ? Date.parse(query.get('time')) : Date.now(), rate: 1,
 };
@@ -46,6 +48,7 @@ const FOCI = ['–', 'Local Group', ...GALAXIES.map((g) => g.name)];
 // A selection of the real objects for the "Go to" menu; every label in the scene can be clicked as well.
 const GOTO = ['–', 'Sun', 'Alpha Centauri', 'Proxima Centauri', "Barnard's Star", 'Sirius', 'Procyon', 'Vega', 'Altair', 'Arcturus', 'Capella',
   'Aldebaran', 'Betelgeuse', 'Rigel', 'Antares', 'Polaris', 'Deneb', 'Canopus',
+  'TRAPPIST-1', 'Kepler-186', 'Kepler-452', 'TOI-700', 'Kepler-90',
   'Pleiades (M45)', 'Hyades', 'Orion Nebula (M42)', 'Horsehead Nebula', 'Pillars of Creation', 'Eagle Nebula (M16)', 'Lagoon Nebula (M8)',
   'Trifid Nebula (M20)', 'Omega Nebula (M17)', 'Carina Nebula', 'Crab Nebula (M1)', 'Helix Nebula', 'Ring Nebula (M57)',
   'Butterfly Nebula (NGC 6302)', 'Bubble Nebula (NGC 7635)', 'Westerlund 2', 'Cygnus X-1 (black hole)', 'Sagittarius A* (Galactic centre)',
@@ -200,13 +203,16 @@ function watchEvents() {
 // --- the real sky (catalogues, today) and the view from Earth -----------------------------------------
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const SUNV = new THREE.Vector3(...SUN_SCENE), sunWorld = new THREE.Vector3(...SUN_SCENE);
+let exo = null, planetLabels = [];
 let sky = null, realFocus = null, flyDir = null, earthInfo = null, boom = null, sgr = null, holeInfo = null, fellAt = 0;
 const hole = createBlackHole({ scene, rel, low: LOW }), holeWorld = new THREE.Vector3();
 const SGR_NAME = 'Sagittarius A* (Galactic centre)', RS = SGR_A.rsKpc;
 const earth = createEarthView({ camera, dom: renderer.domElement, scene, state: sight });
 const ship = createShip({ camera, dom: renderer.domElement, state: craft });
 const skyReady = createRealSky({ scene, camera, labelRoot, low: LOW, rel, onPick: (it) => setFocus(it.name) })
-  .then((s) => { sky = s; boom = createSupernova({ group: s.group, rel }); sgr = s.find(SGR_NAME); fillCredits(); })
+  .then((s) => { sky = s; boom = createSupernova({ group: s.group, rel }); sgr = s.find(SGR_NAME); fillCredits();
+    // the planets belong to the catalogue: wait for them, so that their names can be found from the first moment
+    return createExoplanets({ scene, sky: s, rel }).then((x) => { exo = x; fillCredits(); }).catch((e) => console.error('exoplanets failed to load', e)); })
   .catch((e) => { console.error('real sky failed to load', e); });
 
 // The real sky is known for today only: before showing it, go back to today and hold time.
@@ -218,26 +224,39 @@ const lookFov = (it) => (it.photo ? Math.max(0.1, (it.photo.fov[1] / 60) * 1.6) 
   : it.kind === 'glob' ? 2 : it.kind === 'gal' ? 6 : Math.min(earth.view.fov, 40));
 const unitOf = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
 
-function setEarth(on) {
-  if (on === sight.on) return;
+// home: a star to stand at instead of the Sun ("the sky from Vega"); only its place matters
+function setEarth(on, home = null) {
+  if (on === sight.on && home === sight.home) return;
   if (on) {
-    if (!sky) { skyReady.then(() => sky && setEarth(true)); return; }
+    if (!sky) { skyReady.then(() => sky && setEarth(true, home)); return; }
     if (craft.on) setShip(false);
+    if (sight.on) setEarth(false);
     ensureToday();
-    const d = realFocus && !realFocus.isSun ? unitOf(realFocus.local)
-      : sceneToEq(tmpA.subVectors(controls.target, camera.position).normalize().toArray());
-    sight.on = true; controls.enabled = false; flyTo = null; flyDir = null;
-    earth.reset(); earth.lookAt(d, realFocus && !realFocus.isSun ? lookFov(realFocus) : 60, true);
+    const from = home ? home.local : [0, 0, 0], target = realFocus && realFocus !== home && !(realFocus.isSun && !home) ? realFocus : null;
+    const d = target ? unitOf(target.local.map((x, k) => x - from[k]))
+      : home ? unitOf(home.local.map((x) => -x)) // from another star: start by looking back at the Sun
+        : sceneToEq(tmpA.subVectors(controls.target, camera.position).normalize().toArray());
+    sight.on = true; sight.home = home; controls.enabled = false; flyTo = null; flyDir = null;
+    if (home) { realFocus = sky.find('Sun'); sky.setStarMag(home, 99); } // the star underfoot is not part of its own sky
+    earth.reset(); earth.lookAt(d, target ? lookFov(target) : 60, true);
   } else {
-    // back into space: 4 parsecs behind the Sun, still looking the same way
-    const d = tmpA.fromArray(eqToScene(earth.direction())).normalize();
-    sight.on = false; earth.leave(); controls.enabled = true;
+    // back into space: behind the Sun (or the star we stood at), still looking the same way
+    const d = tmpA.fromArray(eqToScene(earth.direction())).normalize(), home0 = sight.home;
+    if (home0) sky.setStarMag(home0, null);
+    sight.on = false; sight.home = null; earth.leave(); controls.enabled = true;
     camera.fov = 45; camera.up.set(0, 1, 0);
-    realFocus = sky.find('Sun'); params.goto = 'Sun'; params.focus = '–';
-    controls.target.copy(sunWorld); camera.position.copy(sunWorld).addScaledVector(d, -0.004);
-    lastFocus.copy(sunWorld); flyTo = null; flyDir = null;
+    realFocus = home0 ?? sky.find('Sun'); params.goto = GOTO.includes(realFocus.name) ? realFocus.name : '–'; params.focus = '–';
+    sky.world(realFocus, tmpB);
+    controls.target.copy(tmpB); camera.position.copy(tmpB).addScaledVector(d, -(home0 ? sky.flight(home0).dist : 0.004));
+    lastFocus.copy(tmpB); flyTo = null; flyDir = null;
   }
   showMode();
+}
+// "Stand here": the sky as seen from the selected star
+function standHere() {
+  const it = realFocus;
+  if (!it || (it.kind !== 'star' && it.kind !== 'exo') || it.isSun) { toast('Select a star first (click its name), then stand there to see its sky.'); return; }
+  setEarth(true, it);
 }
 function showMode() {
   const mode = sight.on ? 'earth' : craft.on ? 'ship' : 'space';
@@ -328,13 +347,13 @@ function setFocus(name) {
     realFocus = it; params.focus = '–';
     params.goto = GOTO.includes(it.name) ? it.name : '–';
     params.constellation = it.kind === 'con' ? it.name : '–';
-    if (sight.on) earth.lookAt(unitOf(it.isSun ? earth.direction() : it.local), lookFov(it));
+    if (sight.on) earth.lookAt(unitOf(sight.home ? it.local.map((x, j) => x - sight.home.local[j]) : it.isSun ? earth.direction() : it.local), lookFov(it));
     else {
       const fl = sky.flight(it);
       flyTo = it === sgr ? 30 * RS : fl.dist; flyDir = fl.dir ? new THREE.Vector3(...eqToScene(fl.dir)) : null;
     }
   } else if (sight.on && k > 0) { // one of the simulated galaxies, seen from Earth
-    earth.lookAt(sceneToEq(tmpA.subVectors(gal[k].pos, sunWorld).normalize().toArray()), 25);
+    earth.lookAt(sceneToEq(tmpA.subVectors(gal[k].pos, sight.home ? sky.world(sight.home, tmpB) : sunWorld).normalize().toArray()), 25);
     params.focus = name; realFocus = null; params.goto = '–'; params.constellation = '–';
   } else {
     if (sight.on) setEarth(false);
@@ -367,7 +386,9 @@ skyReady.then(() => { // the 88 names arrive with the catalogue; fill the menu i
   conCtl.$select.replaceChildren(...conCtl._names.map((n) => Object.assign(document.createElement('option'), { textContent: n })));
   conCtl.updateDisplay();
 });
+fSky.add({ go: () => standHere() }, 'go').name('Sky from the selected star (L)');
 fSky.add(params, 'constellations').name('Constellation figures');
+fSky.add(params, 'exo').name('Stars with planets');
 fSky.add(params, 'photos').name('Photographs');
 fSky.add(params, 'milkyway').name('Milky Way band');
 const fHor = fSky.addFolder('Horizon: place and time').close();
@@ -430,6 +451,7 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'e' || e.key === 'E') setEarth(!sight.on);
   else if (e.code === 'KeyF') setShip(true);
   else if (e.code === 'KeyB') explode();
+  else if (e.code === 'KeyL') standHere();
   else if (e.key === 'Escape' && sight.on) setEarth(false);
   else if (e.key === ',') params.speedExp = Math.max(0, params.speedExp - 0.15);
   else if (e.key === '.') params.speedExp = Math.min(3, params.speedExp + 0.15);
@@ -468,6 +490,7 @@ function fillCredits() {
     <p>${c.stars.toLocaleString('en')} stars (${c.withDistance.toLocaleString('en')} with a measured distance): <a href="https://www.astronexus.com/projects/hyg" target="_blank" rel="noopener">HYG database 4.1</a> by David Nash (Hipparcos, Yale Bright Star and Gliese catalogues), CC BY-SA 4.0.</p>
     <p>${c.constellations} constellations: figures from <a href="https://github.com/ofrohn/d3-celestial" target="_blank" rel="noopener">d3-celestial</a> by Olaf Frohn (BSD), names as defined by the IAU.</p>
     <p>${c.globulars} globular clusters and ${c.galaxies} galaxies: <a href="https://github.com/apace7/local_volume_database" target="_blank" rel="noopener">Local Volume Database</a> (Pace 2025), CC0.</p>
+    ${exo ? `<p>${exo.counts.planets.toLocaleString('en')} planets of ${exo.counts.systems.toLocaleString('en')} other stars: <a href="https://exoplanetarchive.ipac.caltech.edu/" target="_blank" rel="noopener">NASA Exoplanet Archive</a> (Caltech/IPAC, under contract with NASA).</p>` : ''}
     <p>Milky Way band: NASA/Goddard Space Flight Center Scientific Visualization Studio, <a href="https://svs.gsfc.nasa.gov/4851" target="_blank" rel="noopener">Deep Star Maps 2020</a>.</p>
     <p>Photographs (CC BY 4.0): ${sky.photoCredits.map((p) => `<a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.name)}</a> – ${esc(p.credit)}`).join('; ')}.</p>
     <p class="note">The five large galaxies are a simulation. Everything else here is measured, and shown for today only.</p>`;
@@ -476,15 +499,16 @@ function updateHud() {
   if (!halo) return;
   const today = halo.t < 0.02;
   if (craft.on && shipInfo) return updateShipHud();
-  timeEl.textContent = sight.on ? (sight.horizon ? `${fmtUTC(sight.ms)} UTC` : 'The sky from Earth') : today ? 'Today' : `Today + ${fmtT(halo.t)}`;
+  timeEl.textContent = sight.on ? (sight.home ? `The sky from ${sight.home.name}` : sight.horizon ? `${fmtUTC(sight.ms)} UTC` : 'The sky from Earth') : today ? 'Today' : `Today + ${fmtT(halo.t)}`;
   const want = Math.pow(10, params.speedExp);
   const lag = !params.paused && effSpeed < 0.8 * want ? ` (running at ${effSpeed.toFixed(0)} – CPU limit)` : '';
   speedEl.textContent = (sight.on
-    ? `${sight.horizon ? `${Math.abs(sight.lat).toFixed(2)}° ${sight.lat < 0 ? 'S' : 'N'}, ${Math.abs(sight.lon).toFixed(2)}° ${sight.lon < 0 ? 'W' : 'E'} · ` : ''}field of view ${earth.view.fov >= 1 ? earth.view.fov.toFixed(0) : earth.view.fov.toFixed(2)}°`
+    ? `${sight.horizon && !sight.home ? `${Math.abs(sight.lat).toFixed(2)}° ${sight.lat < 0 ? 'S' : 'N'}, ${Math.abs(sight.lon).toFixed(2)}° ${sight.lon < 0 ? 'W' : 'E'} · ` : ''}field of view ${earth.view.fov >= 1 ? earth.view.fov.toFixed(0) : earth.view.fov.toFixed(2)}°`
     : `${params.paused ? 'time stands still' : `${want.toFixed(0)} million years per second${lag}`} · ${(S?.n ?? 0).toLocaleString('en')} simulated stars on ${pool?.workers.length ?? 0} threads`)
     + ` · ${meter.fps.toFixed(0)} fps`;
   eventEl.textContent = sight.on
-    ? (sight.horizon && earthInfo?.sunAlt > -6 ? 'The Sun is up at this place and time: in reality the sky would be too bright for stars.' : '')
+    ? (sight.home ? `Standing at ${sight.home.name}, ${fmtLy((sight.home.distPc ?? 0) * PC_LY)} from home. The constellation figures still join the same stars: see how they have shifted. The Sun is marked.`
+      : sight.horizon && earthInfo?.sunAlt > -6 ? 'The Sun is up at this place and time: in reality the sky would be too bright for stars.' : '')
     : today && params.paused ? 'The real sky as measured today: pick a destination under “Go to”, click a name, or look at the sky from Earth. Space lets the future run.'
       : !today && halo.t < 150 ? 'The real sky is only known for today; it fades as the simulation runs on. “Restart from today” brings it back.' : '';
   if (clockCtl.$input !== document.activeElement && sight.horizon) { clock.text = fmtUTC(sight.ms); clockCtl.updateDisplay(); }
@@ -498,6 +522,7 @@ function updateHud() {
   if (realFocus && sky) {
     const d = sky.describe(realFocus);
     html += `<h2>${esc(d.name)}</h2>${rows([['', d.kind], ...d.rows].filter((r) => r[1]))}`
+      + (d.system && exo ? planetFacts(d.system) : '')
       + (d.note ? `<div class="note">${esc(d.note)}</div>` : '')
       + (d.credit ? `<div class="note">Photograph: ${esc(d.credit.text)} (CC BY 4.0)</div>` : '');
   } else if (!sight.on) {
@@ -515,6 +540,14 @@ function updateHud() {
   html += lightFacts();
   if (performance.now() < toastUntil) eventEl.textContent = toastText;
   infoEl.innerHTML = html + (events.length && !sight.on ? `<ul class="events">${events.map((e) => `<li>${e}</li>`).join('')}</ul>` : '');
+}
+
+function planetFacts(sys) {
+  const t = exo.table(sys), shown = t.slice(0, 9);
+  return `<table class="planets"><tr><th>${t.length} known planet${t.length === 1 ? '' : 's'}</th><th>size</th><th>orbit</th><th>year</th></tr>${shown.map((p) =>
+    `<tr${p.inHz ? ' class="hz"' : ''}><td>${esc(p.name)}${p.kind ? ` <span>${esc(p.kind)}</span>` : ''}</td><td>${esc(p.size)}</td><td>${esc(p.orbit)}</td><td>${esc(p.year)}</td></tr>`).join('')}</table>`
+    + `<div class="note">${t.some((p) => p.inHz) ? 'Green: inside the habitable zone, where water could be liquid. ' : ''}${sys.real ? 'Zoom in to see the orbits, with the planets where they are today.'
+      : `Zoom in to see the system to scale. Sizes of the orbits and lengths of the years are measured; ${sys.transit ? 'the orbits are edge-on as seen from the Sun (the planets pass in front of their star)' : 'how the orbits are tilted is not known and is drawn at an arbitrary angle'}. Where each planet is today is not known either.`}</div>`;
 }
 
 // What light travel time means here: how old the picture of the selected thing is, what somebody here would see
@@ -599,7 +632,7 @@ function frame(now) {
   if (ready && sight.on && fadeNear < 0.5) setEarth(false);
 
   let orbit = 1;
-  if (sight.on) earthInfo = earth.update(dtReal, sunWorld);
+  if (sight.on) earthInfo = earth.update(dtReal, sight.home ? sky.world(sight.home, tmpC) : sunWorld, !!sight.home);
   else if (craft.on) {
     shipInfo = ship.update(dtReal);
     rel.uBeta.value = shipInfo.viewBeta; // the ship flies along its nose, which is -z in view space (the uniform's default)
@@ -672,7 +705,7 @@ function frame(now) {
   });
   if (sky && sgr) {
     sky.world(sgr, holeWorld);
-    controls.minDistance = realFocus === sgr ? 1.6 * RS : 2e-5;
+    controls.minDistance = realFocus === sgr ? 1.6 * RS : realFocus?.system ? 2e-11 : 2e-5;
     holeInfo = hole.update({ camera, holeWorld, fade: fadeNear, disk: params.disk, brightness: params.brightness,
       dSeconds: craft.on ? Math.pow(10, craft.lapseExp) * 3.15576e7 * dtReal : 8 * SGR_A.rsLightSeconds * dtReal });
     if (!hole.mesh.material.uniforms.map.value && sky.domeMap) hole.setMap(sky.domeMap);
@@ -682,9 +715,10 @@ function frame(now) {
       if (now - fellAt > 9000 || !craft.on) { flashEl.style.opacity = 0; flashEl.style.background = ''; flashEl.style.mixBlendMode = ''; const back = craft.on; fellAt = 0; if (back) visitHole(); }
     }
   }
-  sky?.update({ standIn: holeInfo?.near ?? 0, sunWorld, fadeNear, fadeFar, earth: sight.on, fov: camera.fov, brightness: params.brightness, pxScale: scale, pixelRatio: pr,
-    show: { constellations: params.constellations, photos: params.photos, milkyway: params.milkyway, labels: params.labels && !nearHole },
-    beta: rel.uBeta.value, horizonUp: sight.on ? earthInfo.horizonUp : null, extra: sight.on && params.labels ? earthInfo.extra : null, occupied, focusItem: realFocus });
+  planetLabels = exo && sky ? exo.update({ focus: realFocus, camLocal: sky.state.camLocal, sunWorld, fade: fadeNear, show: params.exo, pixelRatio: pr, dt: dtReal, limit: sky.state.limit ?? 6.5 }) : [];
+  sky?.update({ away: sight.on ? sight.home : null, standIn: holeInfo?.near ?? 0, sunWorld, fadeNear, fadeFar, earth: sight.on, fov: camera.fov, brightness: params.brightness, pxScale: scale, pixelRatio: pr,
+    show: { constellations: params.constellations, photos: params.photos, milkyway: params.milkyway, labels: params.labels && !nearHole, exo: params.exo },
+    beta: rel.uBeta.value, horizonUp: sight.on ? earthInfo.horizonUp : null, extra: params.labels ? [...(sight.on ? earthInfo.extra : []), ...planetLabels] : null, occupied, focusItem: realFocus });
   if (boom?.nova.item && sky) {
     // time at the star runs with the ship's time-lapse on board, otherwise with the supernova clock. While the
     // flash is still on its way to the camera, that clock hurries, so the wait is seconds instead of centuries.
@@ -705,7 +739,8 @@ window.__stats = () => ({ fps: meter.fps, n: S?.n, workers: pool?.workers.length
   earth: sight.on ? { ...earthInfo, extra: earthInfo?.extra.map((e) => e.name) } : null, ship: craft.on ? { ...shipInfo, ...ship.ship, lapseExp: craft.lapseExp } : null, camSunPc: camera.position.distanceTo(sunWorld) * 1000 });
 start().then(() => skyReady).then(() => {
   const f = query.get('focus'), look = query.get('look');
-  if (query.has('earth') || look || sight.horizon) setEarth(true);
+  if (query.has('from')) { const h = sky.find(query.get('from')); if (h) { realFocus = null; setEarth(true, h); } } // ?from=Vega: that star's sky
+  else if (query.has('earth') || look || sight.horizon) setEarth(true);
   else if (query.has('ship')) setTimeout(() => setShip(true), f ? 9000 : 0); // after the flight to ?focus=…
   if (query.has('fov') && sight.on) earth.view.fov = Number(query.get('fov'));
   if (look ?? f) setFocus(look ?? f);

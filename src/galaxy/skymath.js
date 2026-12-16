@@ -95,6 +95,17 @@ export function solarSystemSky(ms) {
   return out.map(({ name, color, v }) => ({ name, color, dir: unit(toEq(v)), dist: Math.hypot(...v) }));
 }
 
+// The planets round the Sun for drawing: where each is on that day and its whole orbit, heliocentric, equatorial, AU.
+export function solarSystemOrbits(ms, samples = 96) {
+  const d = daysSinceJ2000(ms);
+  const toEq = ([x, y, z]) => [x, Math.cos(OBLIQUITY) * y - Math.sin(OBLIQUITY) * z, Math.sin(OBLIQUITY) * y + Math.cos(OBLIQUITY) * z];
+  return BODIES.filter((b) => b.el).map((b) => {
+    const days = 365.256898 * Math.pow(b.el[0], 1.5), orbit = [];
+    for (let k = 0; k < samples; k++) orbit.push(toEq(heliocentric(b.el, d + (days * k) / samples)));
+    return { name: b.name, color: b.color, a: b.el[0], e: b.el[1], days, radiusKm: b.radiusKm, pos: orbit[0], orbit };
+  });
+}
+
 // --- star colours ---------------------------------------------------------------------------------------
 // B-V colour index -> surface temperature in kelvin (Ballesteros 2012); stars without a colour count as sun-like
 export function temperatureFromBV(bv) {

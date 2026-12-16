@@ -14,7 +14,7 @@ const additive = { transparent: true, depthWrite: false, depthTest: false, blend
   blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 
 // Stars: a point whose size and brightness follow the apparent magnitude at the camera's own position.
-function starMaterial(rel) {
+export function starMaterial(rel) {
   return new THREE.ShaderMaterial({
     uniforms: { uLimit: { value: 6.5 }, uPx: { value: 1 }, uFade: { value: 1 }, ...rel },
     vertexShader: /* glsl */ `
@@ -35,7 +35,8 @@ function starMaterial(rel) {
         vCore = clamp(dm * 0.22, 0.0, 1.0);
         vCol = mix(vec3(1.0), bbColor(aTemp * doppler), uBeta > 0.0 ? 0.8 : 0.55); // eyes see star colours as pale tints
         gl_PointSize = clamp(1.7 + 0.95 * dm, 1.7, 26.0) * uPx;
-        if (vA < 0.004 || d < 1e-5 || mv.z > 0.0) { gl_PointSize = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }
+        // a star the camera sits on: 32-bit positions cannot place it better than a millionth of its distance from the Sun
+        if (vA < 0.004 || d < 1e-6 * length(position) + 1e-10 || mv.z > 0.0) { gl_PointSize = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }
       }`,
     fragmentShader: /* glsl */ `
       varying vec3 vCol; varying float vA; varying float vCore;
@@ -53,7 +54,7 @@ function starMaterial(rel) {
 
 // Markers for things that are not single stars: a soft disc of a physical size that never gets smaller than a
 // few pixels, so a distant cluster or dwarf galaxy can still be found.
-function markerMaterial(rel) {
+export function markerMaterial(rel) {
   return new THREE.ShaderMaterial({
     uniforms: { uScale: { value: 1000 }, uPx: { value: 1 }, uFade: { value: 1 }, ...rel },
     vertexShader: /* glsl */ `
@@ -84,7 +85,7 @@ function markerMaterial(rel) {
     ...additive,
   });
 }
-function markerPoints(items, mat) {
+export function markerPoints(items, mat) {
   const n = items.length, g = new THREE.BufferGeometry();
   const pos = new Float32Array(3 * n), size = new Float32Array(n), minPx = new Float32Array(n), alpha = new Float32Array(n), col = new Float32Array(3 * n);
   items.forEach((it, i) => { pos.set(it.local, 3 * i); size[i] = it.sizePc; minPx[i] = it.minPx; alpha[i] = it.alpha; col.set(it.col, 3 * i); });
@@ -299,7 +300,8 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
 
     tmp.subVectors(camera.position, sunWorld);
     for (let k = 0; k < 3; k++) camLocal[k] = (E[0][k] * tmp.x + E[1][k] * tmp.y + E[2][k] * tmp.z) / PC;
-    const dSun = earth ? 0 : Math.hypot(...camLocal);
+    const away = !!ctx.away; // the sky from another star: an "Earth view" that is not at the Sun
+    const dSun = earth && !away ? 0 : Math.hypot(...camLocal);
     state.dSunPc = dSun;
     const fromSun = 1 - smooth(3, 15, dSun); // things that only have a direction are right from the Sun alone
 
@@ -309,10 +311,12 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
       const u = p.material.uniforms; u.uLimit.value = limit; u.uPx.value = pixelRatio; u.uFade.value = f;
     }
     // the Sun's own point would sit on the camera in the Earth view
-    near.geometry.setDrawRange(0, near.geometry.attributes.position.count - (earth ? 1 : 0));
+    near.geometry.setDrawRange(0, near.geometry.attributes.position.count - (earth && !away ? 1 : 0));
+    state.limit = limit;
 
     const cl = show.constellations ? fadeNear : 0;
-    linesNear.material.opacity = (earth ? 0.55 : 0.34) * cl * (1 - smooth(25, 160, dSun)); linesNear.visible = linesNear.material.opacity > 0.004;
+    // (from another star the figures are kept, so one can see how they fall apart)
+    linesNear.material.opacity = (earth ? 0.55 : 0.34) * cl * (away ? 1 : 1 - smooth(25, 160, dSun)); linesNear.visible = linesNear.material.opacity > 0.004;
     linesFar.material.opacity = 0.55 * cl * fromSun; linesFar.visible = linesFar.material.opacity > 0.004;
 
     // photographs fade in when they are big enough on screen to be worth it; the marker of the same object fades out
@@ -347,7 +351,7 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
 
     // the map resolves about 5 arcminutes; magnified beyond that it is only blur, so it bows out when zooming in
     // (near the black hole the same map stands in for the unknown sky of the Galactic centre: ctx.standIn)
-    const domeOp = fadeNear * Math.max((earth ? smooth(1.5, 9, ctx.fov) : 1 - smooth(150, 600, dSun)) * (show.milkyway ? 1 : 0), ctx.standIn ?? 0);
+    const domeOp = fadeNear * Math.max((earth && !away ? smooth(1.5, 9, ctx.fov) : (1 - smooth(150, 600, dSun)) * (away ? smooth(1.5, 9, ctx.fov) : 1)) * (show.milkyway ? 1 : 0), ctx.standIn ?? 0);
     dome.visible = domeOp > 0.002 && !!dome.material.uniforms.map.value;
     if (dome.visible) {
       const r = camera.near * 50;
@@ -369,7 +373,8 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
       const up = ctx.horizonUp;
       for (const it of items) {
         if (it.kind !== 'gal' && it.kind !== 'glob' && fadeNear < 0.5) continue;
-        if (it === sun && earth) continue;
+        if (it === sun && earth && !away) continue;
+        if (it === ctx.away) continue;
         const dc = distTo(it.local);
         let prio = it.prio;
         if (it === ctx.focusItem) prio = 0;
@@ -387,6 +392,9 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
           if (earth ? ctx.fov > (it.famous ? 70 : 12) : dc > (it.famous ? 6e4 : 1500)) continue;
         } else if (it.kind === 'gal') {
           if (apparentMag(it.mv ?? -6, dc) > galLimit) continue;
+        } else if (it.kind === 'exo') { // a star known for its planets: named once it is near, or when zoomed in on it
+          if (show.exo === false || (earth ? ctx.fov > 3 : dc > 12)) continue;
+          prio = 250 + dc;
         }
         if (up && it.local[0] * up[0] + it.local[1] * up[1] + it.local[2] * up[2] < 0) continue;
         cand.push([prio, it]);
@@ -428,7 +436,8 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
   function flight(it) {
     const d = it.distPc ?? 0, dir = d > 0 ? it.local.map((x) => -x / d) : null;
     let pc;
-    if (it.isSun) pc = 4;
+    if (it.flightPc && !it.isSun) pc = it.flightPc;
+    else if (it.isSun) pc = it.flightPc ?? 4;
     else if (it.kind === 'star') pc = Math.max(0.3, Math.min(15, 0.5 * d));
     else if (it.photo) pc = it.photo.heightPc * 1.9;
     else if (it.kind === 'dso') pc = it.angular ? Math.max(3, it.sizePc * 2.2) : 30;
@@ -436,18 +445,19 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
     else if (it.kind === 'gal') pc = Math.max(it.host === 'beyond' ? 60000 : 4000, it.sizePc * 3);
     else pc = 3; // a constellation: stay at the Sun, with the constellation behind it
     if (it.kind === 'con') { const l = Math.hypot(...it.local); return { target: sun, dist: pc * PC, dir: it.local.map((x) => -x / l) }; }
-    return { target: it, dist: pc * PC, dir };
+    return { target: it, dist: pc * PC, dir: it.flightDir ?? dir };
   }
 
   // Facts about an item for the panel in the corner (plain data; the page formats it).
   function describe(it) {
     const ly = (it.distPc ?? 0) * PC_LY;
     const out = { name: it.name, rows: [] };
-    if (it.kind === 'star') {
-      out.kind = it.isSun ? 'Our star' : `Star${it.bayer ? ` · ${it.bayer}` : ''}`;
+    if (it.system) out.system = it.system;
+    if (it.kind === 'star' || it.kind === 'exo') {
+      out.kind = it.isSun ? 'Our star' : it.kind === 'exo' ? 'Star with planets' : `Star${it.bayer ? ` · ${it.bayer}` : ''}`;
       if (!it.isSun) out.rows.push(['Distance from the Sun', `${ly < 100 ? ly.toFixed(2) : Math.round(ly).toLocaleString('en')} light-years`],
-        ['Brightness seen from Earth', `magnitude ${apparentMag(it.absMag, it.distPc).toFixed(2)}`]);
-      out.rows.push(['Luminosity', `${fmtLum(Math.pow(10, (4.83 - it.absMag) / 2.5))} × the Sun`]);
+        ['Brightness seen from Earth', Number.isFinite(it.absMag) ? `magnitude ${apparentMag(it.absMag, it.distPc).toFixed(2)}` : '']);
+      if (Number.isFinite(it.absMag)) out.rows.push(['Luminosity (visible light)', `${fmtLum(Math.pow(10, (4.83 - it.absMag) / 2.5))} × the Sun`]);
     } else if (it.kind === 'con') { out.kind = 'Constellation'; } else {
       out.kind = it.type;
       out.rows.push(['Distance from the Sun', ly >= 1e6 ? `${(ly / 1e6).toFixed(2)} million light-years` : `${Math.round(ly).toLocaleString('en')} light-years`]);
@@ -465,6 +475,16 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
     group, items, state, update, flight, describe,
     get domeMap() { return dome.material.uniforms.map.value; },
     find: (name) => byName.get(String(name).toLowerCase()),
+    // more things to name and fly to (e.g. the stars with planets); a name already taken gets a suffix
+    addItems(list, suffix) {
+      for (const it of list) {
+        if (byName.has(it.name.toLowerCase())) it.name += suffix;
+        if (byName.has(it.name.toLowerCase())) continue;
+        byName.set(it.name.toLowerCase(), it); items.push(it);
+      }
+    },
+    starItem: (index) => items.find((it) => it.kind === 'star' && it.index === index),
+    PC,
     world: (it, out) => toWorld(it.local, state.sunWorld, out),
     constellations: meta.constellations.map((c) => c.name).sort(),
     counts: { stars: N, withDistance: NK, constellations: meta.constellations.length, nebulae: dsos.length, globulars: globs.length, galaxies: gals.length, photos: photos.length },

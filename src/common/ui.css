@@ -143,3 +143,9 @@ body.ship #credits { display: none; }
 
 /* daylight from a nearby supernova, in the view from Earth */
 #flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: linear-gradient(#5f8fd8, #9db9e6); mix-blend-mode: screen; transition: opacity 0.4s; }
+
+.facts table.planets { margin-top: 6px; border-collapse: collapse; }
+.facts table.planets th { text-align: left; font-weight: 500; opacity: .6; padding-right: 14px; }
+.facts table.planets td { padding-right: 14px; white-space: nowrap; }
+.facts table.planets td span { opacity: .55; font-size: .9em; }
+.facts table.planets tr.hz td:first-child { color: #7fe0a0; }

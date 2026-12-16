@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import { bend, hoverDilation, shadowAngle, SGR_A } from '../src/galaxy/blackhole.js';
+import { planetClass, habitableZone, ellipsePoint } from '../src/galaxy/planetmath.js';
 import { lookback, supernovaMag, brightnessWords } from '../src/galaxy/timetravel.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { GALAXIES } from '../src/galaxy/lgmodel.js';
 import { eqDir, eqPcToPhysics, eqToScene, sceneToEq, siderealDeg, skyFrame, frameDir, frameAzAlt, solarSystemSky, dirToRaDec,
-  temperatureFromBV, apparentMag, gammaOf, dopplerFactor, aberratedCos, dopplerMag, aberrateView, BETA_MAX, G_LY, rocketPhi } from '../src/galaxy/skymath.js';
+  temperatureFromBV, apparentMag, gammaOf, dopplerFactor, aberratedCos, dopplerMag, aberrateView, BETA_MAX, G_LY, rocketPhi, solarSystemOrbits } from '../src/galaxy/skymath.js';
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 const sep = (a, b) => Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])) * 180 / Math.PI;
@@ -138,4 +139,23 @@ test('black hole: light bending, shadow and clocks', () => {
   near(shadowAngle(1.5), Math.PI / 2, 1e-9);                       // at the photon sphere: exactly half the sky
   assert.ok(shadowAngle(1.05) > 2.5);                              // just above the horizon: almost all of it
   near(hoverDilation(4 / 3), 2, 1e-9);                             // hovering at 4/3 r_s, clocks run at half speed
+});
+
+test('planets: orbits, habitable zone, kinds', () => {
+  const hz = habitableZone(1);
+  assert.ok(hz[0] < 1 && hz[1] > 1 && hz[0] > 0.72 && hz[1] < 1.52);   // Earth inside; Venus and Mars outside
+  const trappist = habitableZone(0.000553);                            // TRAPPIST-1: planet e (0.029 AU) is inside
+  assert.ok(trappist[0] < 0.029 && trappist[1] > 0.029 && trappist[0] > 0.016);
+  assert.equal(planetClass(1, null).label, 'rocky planet');
+  assert.equal(planetClass(11.2, null).label, 'gas giant');
+  assert.equal(planetClass(null, 318).label, 'gas giant');             // Jupiter by mass
+  // a Kepler ellipse: nearest and farthest point, and the star in the focus
+  const peri = ellipsePoint(2, 0.5, 0), apo = ellipsePoint(2, 0.5, Math.PI);
+  near(peri[0], 1, 1e-9); near(apo[0], -3, 1e-9);
+  // the Sun's planets today: Earth one AU out, and every orbit closes on itself
+  const sol = solarSystemOrbits(Date.UTC(2026, 11, 16));
+  const earth = sol.find((p) => p.name === 'Earth');
+  near(Math.hypot(...earth.pos), 0.984, 0.003);                        // mid-December: close to perihelion
+  for (const p of sol) assert.ok(Math.abs(Math.hypot(...p.orbit[0]) - Math.hypot(...p.orbit[95])) < 0.2 * p.a);
+  assert.equal(sol.length, 8);
 });
