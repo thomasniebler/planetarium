@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { GALAXIES } from '../src/galaxy/lgmodel.js';
 import { eqDir, eqPcToPhysics, eqToScene, sceneToEq, siderealDeg, skyFrame, frameDir, frameAzAlt, solarSystemSky, dirToRaDec,
-  colourFromBV, apparentMag } from '../src/galaxy/skymath.js';
+  temperatureFromBV, apparentMag, gammaOf, dopplerFactor, aberratedCos, dopplerMag, aberrateView, BETA_MAX } from '../src/galaxy/skymath.js';
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 const sep = (a, b) => Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])) * 180 / Math.PI;
@@ -49,11 +49,32 @@ test('Sun and planets from Earth', () => {
   assert.ok(sep(jup.dir, eqDir(112.0, 22.0)) < 1.5, `Jupiter off by ${sep(jup.dir, eqDir(112.0, 22.0))}°`);
 });
 
-test('star colours and magnitudes', () => {
-  const blue = colourFromBV(-0.2), red = colourFromBV(1.6);
-  assert.ok(blue[2] > blue[0] && red[0] > red[2]);
+test('star temperatures and magnitudes', () => {
+  near(temperatureFromBV(0.656), 5780, 150, 'the Sun');
+  assert.ok(temperatureFromBV(-0.2) > 12000 && temperatureFromBV(1.6) < 3900);
   near(apparentMag(4.83, 10), 4.83, 1e-12);
   near(apparentMag(1.454, 2.6371), -1.44, 0.01, 'Sirius');
+});
+
+test('special relativity of the spaceship view', () => {
+  near(gammaOf(BETA_MAX), 70.71, 0.01, 'Lorentz factor at 0.9999 c');
+  // straight ahead and straight behind: the classic Doppler factors, and no change of direction
+  near(dopplerFactor(0.6, 1), 2, 1e-12); near(dopplerFactor(0.6, -1), 0.5, 1e-12);
+  near(aberratedCos(0.6, 1), 1, 1e-12); near(aberratedCos(0.6, -1), -1, 1e-12);
+  // light arriving from the side at rest is seen from cos = beta ahead; half the sky fits into that cone
+  near(aberratedCos(0.9, 0), 0.9, 1e-12);
+  // the view-space helper agrees with the scalar formula and keeps the distance
+  const v = aberrateView({ x: 3, y: 0, z: 4 }, 0.5); // a star behind and to the side (flying along -z)
+  near(Math.hypot(v.x, v.y, v.z), 5, 1e-12);
+  near(-v.z / 5, aberratedCos(0.5, -0.8), 1e-12);
+  // at rest nothing changes; a sun-like star ahead brightens at moderate speed and fades again when its light has been
+  // shifted beyond the visible; behind the ship it only gets fainter
+  near(dopplerMag(1, 5800), 0, 1e-9);
+  assert.ok(dopplerMag(dopplerFactor(0.3, 1), 5800) < -0.3);
+  // at 0.9999c a Sun-like star ahead is shifted far into the X-rays: V band sits on the
+  // Rayleigh-Jeans tail, 2784x more surface brightness but a 20000x smaller solid angle
+  near(dopplerMag(dopplerFactor(BETA_MAX, 1), 5800), 2.14, 0.02);
+  assert.ok(dopplerMag(dopplerFactor(0.5, -1), 5800) > 2);
 });
 
 test('the built catalogue holds the sky people look for', () => {

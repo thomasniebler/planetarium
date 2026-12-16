@@ -96,15 +96,33 @@ export function solarSystemSky(ms) {
 }
 
 // --- star colours ---------------------------------------------------------------------------------------
-// B-V colour index -> linear-ish RGB (Ballesteros 2012 temperature, then a black-body fit), brightest channel = 1
-export function colourFromBV(bv) {
-  if (!Number.isFinite(bv)) return [1, 1, 1];
+// B-V colour index -> surface temperature in kelvin (Ballesteros 2012); stars without a colour count as sun-like
+export function temperatureFromBV(bv) {
+  if (!Number.isFinite(bv)) return 5800;
   const b = Math.max(-0.4, Math.min(2.0, bv));
-  const T = 4600 * (1 / (0.92 * b + 1.7) + 1 / (0.92 * b + 0.62)), t = T / 100;
-  let r, g, bl;
-  if (t <= 66) { r = 255; g = 99.4708025861 * Math.log(t) - 161.1195681661; bl = t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307; }
-  else { r = 329.698727446 * Math.pow(t - 60, -0.1332047592); g = 288.1221695283 * Math.pow(t - 60, -0.0755148492); bl = 255; }
-  const c = [r, g, bl].map((x) => Math.max(0, Math.min(255, x)) / 255), m = Math.max(...c);
-  return c.map((x) => x / m);
+  return 4600 * (1 / (0.92 * b + 1.7) + 1 / (0.92 * b + 0.62));
 }
 export const apparentMag = (absMag, distPc) => absMag + 5 * Math.log10(Math.max(distPc, 1e-9) / 10);
+
+// --- special relativity (the same formulas as the shaders in relativity.js) ------------------------------------
+export const LY_KPC = 1 / 3261.563777;      // one light-year in kpc
+export const BETA_MAX = 0.9999;
+export const gammaOf = (beta) => 1 / Math.sqrt(1 - beta * beta);
+// Doppler factor of light coming from an angle (cosine c, measured at rest) off the direction of flight
+export const dopplerFactor = (beta, c) => gammaOf(beta) * (1 + beta * c);
+// cosine of the angle at which that light is seen from the ship
+export const aberratedCos = (beta, c) => (c + beta) / (1 + beta * c);
+// change in visual magnitude of a star of temperature T seen with Doppler factor D
+export function dopplerMag(D, T) {
+  const x = 26160 / T, L = (a) => (a > 20 ? a : Math.log(Math.expm1(a)));
+  return -1.0857362 * (L(x) - L(x / D) - 2 * Math.log(D));
+}
+// A view-space position (three.js Vector3-like, flying along -z) moved to where it is seen. Mutates and returns v.
+export function aberrateView(v, beta) {
+  const r = Math.hypot(v.x, v.y, v.z);
+  if (!(r > 0) || beta <= 0) return v;
+  const c = -v.z / r, g = gammaOf(beta), k = 1 / (1 + beta * c);
+  const x = (v.x / r / g) * k, y = (v.y / r / g) * k, z = -(c + beta) * k, l = Math.hypot(x, y, z);
+  v.x = (x / l) * r; v.y = (y / l) * r; v.z = (z / l) * r;
+  return v;
+}

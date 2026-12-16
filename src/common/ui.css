@@ -69,6 +69,10 @@ nav.scenes button[aria-pressed="true"] { color: #000; background: var(--accent);
 .label.sky.mark { color: #a9c6e6; font-size: 13px; font-weight: 600; }
 .label.sky.focus { color: var(--ink-strong); font-weight: 600; }
 .facts .note { color: var(--ink-2); max-width: 420px; margin-top: 3px; }
+#crosshair { display: none; position: fixed; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; pointer-events: none;
+  border: 1px solid rgba(166,217,252,.55); border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.4); }
+body.ship #crosshair { display: block; }
+body.ship #credits { display: none; }
 #credits { max-width: 460px; }
 #credits summary { cursor: pointer; color: var(--ink-2); }
 #credits[open] { max-height: 46vh; overflow: auto; }

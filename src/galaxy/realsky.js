@@ -4,7 +4,8 @@
 // parsecs relative to the Sun and drawn in a group that sits at the Sun's place in the Milky Way model, so the
 // camera can travel from one star to the next and out to the neighbouring galaxy groups without a cut.
 import * as THREE from 'three';
-import { EQ2SCENE, eqDir, colourFromBV, apparentMag, PC_LY, RAD } from './skymath.js';
+import { EQ2SCENE, eqDir, temperatureFromBV, apparentMag, aberrateView, PC_LY, RAD } from './skymath.js';
+import { REL_GLSL, relUniforms } from './relativity.js';
 
 const PC = 1e-3; // one parsec in scene units (kpc)
 const ASSETS = `${import.meta.env.BASE_URL}sky/`;
@@ -13,22 +14,26 @@ const additive = { transparent: true, depthWrite: false, depthTest: false, blend
   blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 
 // Stars: a point whose size and brightness follow the apparent magnitude at the camera's own position.
-function starMaterial() {
+function starMaterial(rel) {
   return new THREE.ShaderMaterial({
-    uniforms: { uLimit: { value: 6.5 }, uPx: { value: 1 }, uFade: { value: 1 } },
+    uniforms: { uLimit: { value: 6.5 }, uPx: { value: 1 }, uFade: { value: 1 }, ...rel },
     vertexShader: /* glsl */ `
-      attribute float aMag; attribute vec3 aCol;
+      attribute float aMag; attribute float aTemp;
       uniform float uLimit; uniform float uPx; uniform float uFade;
       varying vec3 vCol; varying float vA; varying float vCore;
+      ${REL_GLSL}
       void main(){
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        float doppler;
+        mv.xyz = aberrate(mv.xyz, doppler);
         gl_Position = projectionMatrix * mv;
         float d = length(mv.xyz) * 1000.0;                       // parsecs
         float m = aMag + 5.0 * log2(max(d, 1e-7) / 10.0) * 0.30103;
+        if (uBeta > 0.0) m += dopplerMag(doppler, aTemp);
         float dm = uLimit - m;
         vA = clamp(0.2 + 0.8 * dm, 0.0, 1.0) * uFade;
         vCore = clamp(dm * 0.22, 0.0, 1.0);
-        vCol = aCol;
+        vCol = mix(vec3(1.0), bbColor(aTemp * doppler), uBeta > 0.0 ? 0.8 : 0.55); // eyes see star colours as pale tints
         gl_PointSize = clamp(1.7 + 0.95 * dm, 1.7, 26.0) * uPx;
         if (vA < 0.004 || d < 1e-5 || mv.z > 0.0) { gl_PointSize = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }
       }`,
@@ -48,20 +53,23 @@ function starMaterial() {
 
 // Markers for things that are not single stars: a soft disc of a physical size that never gets smaller than a
 // few pixels, so a distant cluster or dwarf galaxy can still be found.
-function markerMaterial() {
+function markerMaterial(rel) {
   return new THREE.ShaderMaterial({
-    uniforms: { uScale: { value: 1000 }, uPx: { value: 1 }, uFade: { value: 1 } },
+    uniforms: { uScale: { value: 1000 }, uPx: { value: 1 }, uFade: { value: 1 }, ...rel },
     vertexShader: /* glsl */ `
       attribute float aSize; attribute float aMinPx; attribute float aAlpha; attribute vec3 aCol;
       uniform float uScale; uniform float uPx; uniform float uFade;
       varying vec3 vCol; varying float vA;
+      ${REL_GLSL}
       void main(){
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        float doppler;
+        mv.xyz = aberrate(mv.xyz, doppler);
         gl_Position = projectionMatrix * mv;
         float px = aSize * 0.001 * uScale / max(length(mv.xyz), 1e-12);
         float ps = clamp(px, aMinPx * uPx, 420.0);
         vA = aAlpha * uFade * clamp(36.0 * uPx / max(px, 1.0), 0.12, 1.0); // the larger on screen, the more diffuse
-        vCol = aCol;
+        vCol = aCol * dopplerTint(doppler, 0.0);
         gl_PointSize = ps;
         if (vA < 0.004 || mv.z > 0.0) { gl_PointSize = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }
       }`,
@@ -97,7 +105,7 @@ const TYPE = {
 const hex = (c) => `#${c.map((x) => Math.round(255 * x).toString(16).padStart(2, '0')).join('')}`;
 const scaled = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
 
-export async function createRealSky({ scene, camera, labelRoot, low = false, onPick }) {
+export async function createRealSky({ scene, camera, labelRoot, low = false, onPick, rel = relUniforms() }) {
   const [meta, raw] = await Promise.all([
     fetch(`${ASSETS}sky.json`).then((r) => { if (!r.ok) throw new Error(`sky.json: ${r.status}`); return r.json(); }),
     fetch(`${ASSETS}stars.bin`).then((r) => { if (!r.ok) throw new Error(`stars.bin: ${r.status}`); return r.arrayBuffer(); }),
@@ -113,18 +121,17 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
   // --- stars: [0, NK) have a measured distance; the rest only a direction and are shown from the Sun alone -------
   function starPoints(a, b, withSun) {
     const n = b - a + (withSun ? 1 : 0), g = new THREE.BufferGeometry();
-    const pos = new Float32Array(3 * n), mag = new Float32Array(n), col = new Uint8Array(3 * n);
+    const pos = new Float32Array(3 * n), mag = new Float32Array(n), temp = new Float32Array(n);
     pos.set(sPos.subarray(3 * a, 3 * b));
     for (let i = a; i < b; i++) {
       mag[i - a] = sMag[i] / 100;
-      const c = colourFromBV(sCi[i] === 255 ? NaN : sCi[i] / 80 - 0.5);
-      for (let k = 0; k < 3; k++) col[3 * (i - a) + k] = 255 * (0.45 + 0.55 * c[k]); // eyes see star colours as pale tints
+      temp[i - a] = temperatureFromBV(sCi[i] === 255 ? NaN : sCi[i] / 80 - 0.5);
     }
-    if (withSun) { mag[n - 1] = 4.83; const c = colourFromBV(0.656); for (let k = 0; k < 3; k++) col[3 * (n - 1) + k] = 255 * (0.45 + 0.55 * c[k]); }
+    if (withSun) { mag[n - 1] = 4.83; temp[n - 1] = temperatureFromBV(0.656); }
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('aMag', new THREE.BufferAttribute(mag, 1));
-    g.setAttribute('aCol', new THREE.BufferAttribute(col, 3, true));
-    const p = new THREE.Points(g, starMaterial()); p.frustumCulled = false; p.renderOrder = 6;
+    g.setAttribute('aTemp', new THREE.BufferAttribute(temp, 1));
+    const p = new THREE.Points(g, starMaterial(rel)); p.frustumCulled = false; p.renderOrder = 6;
     group.add(p);
     return p;
   }
@@ -132,7 +139,16 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
   const far = starPoints(NK, low ? NK + Math.min(N - NK, 3000) : N, false);
 
   // --- constellation figures: lines between the real stars -------------------------------------------------------
-  const lineMat = () => new THREE.LineBasicMaterial({ color: 0x5f86c8, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending });
+  const lineMat = () => {
+    const m = new THREE.ShaderMaterial({
+      uniforms: { uOpacity: { value: 1 }, ...rel },
+      vertexShader: `${REL_GLSL} void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); float D; mv.xyz = aberrate(mv.xyz, D); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: 'uniform float uOpacity; void main(){ gl_FragColor = vec4(vec3(0.373, 0.525, 0.784) * uOpacity, 1.0); }',
+      ...additive,
+    });
+    Object.defineProperty(m, 'opacity', { get: () => m.uniforms.uOpacity.value, set: (v) => { m.uniforms.uOpacity.value = v; } });
+    return m;
+  };
   const segK = [], segF = [];
   for (const c of meta.constellations) for (const line of c.lines) for (let k = 0; k + 1 < line.length; k++) {
     const a = line[k], b = line[k + 1];
@@ -183,25 +199,26 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
     byName.set(it.name.toLowerCase(), it);
   }
 
-  const dsoPts = markerPoints(dsos, markerMaterial()), globPts = markerPoints(globs, markerMaterial()), galPts = markerPoints(gals, markerMaterial());
+  const dsoPts = markerPoints(dsos, markerMaterial(rel)), globPts = markerPoints(globs, markerMaterial(rel)), galPts = markerPoints(gals, markerMaterial(rel));
   dsoPts.renderOrder = 3; globPts.renderOrder = 3; galPts.renderOrder = 3;
   group.add(galPts, globPts, dsoPts);
 
   // --- photographs: a flat picture at the object's place, facing the Sun, at its true size and orientation -------
   const photoMat = () => new THREE.ShaderMaterial({
-    uniforms: { map: { value: null }, uOpacity: { value: 0 } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */ `uniform sampler2D map; uniform float uOpacity; varying vec2 vUv;
+    uniforms: { map: { value: null }, uOpacity: { value: 0 }, ...rel },
+    vertexShader: `varying vec2 vUv; varying vec3 vTint; ${REL_GLSL}
+      void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); float D; mv.xyz = aberrate(mv.xyz, D); vTint = dopplerTint(D, 1.0); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: /* glsl */ `uniform sampler2D map; uniform float uOpacity; varying vec2 vUv; varying vec3 vTint;
       void main(){
         vec2 e = smoothstep(0.0, 0.07, vUv) * smoothstep(0.0, 0.07, 1.0 - vUv);
-        gl_FragColor = vec4(texture2D(map, vUv).rgb, e.x * e.y * uOpacity);
+        gl_FragColor = vec4(texture2D(map, vUv).rgb * vTint, e.x * e.y * uOpacity);
       }`,
     // drawn over what is behind (not added to it): a close-up lying inside a wide-field picture replaces that part
     side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending,
     blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   });
-  const loader = new THREE.TextureLoader(), plane = new THREE.PlaneGeometry(1, 1);
+  const loader = new THREE.TextureLoader(), plane = new THREE.PlaneGeometry(1, 1, 8, 8); // a few segments, so aberration can bend it
   const photos = meta.photos.map((p) => {
     const owner = items.find((it) => it.photoKey === p.key);
     const a = p.ra * RAD, d = p.dec * RAD, th = p.north * RAD, dist = owner.distPc;
@@ -227,14 +244,15 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
 
   // --- the Milky Way as seen from the Sun: a photograph-based map on a sphere around the camera ----------------
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), new THREE.ShaderMaterial({
-    uniforms: { map: { value: null }, uOpacity: { value: 0 } },
-    vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */ `uniform sampler2D map; uniform float uOpacity; varying vec3 vD;
+    uniforms: { map: { value: null }, uOpacity: { value: 0 }, ...rel },
+    vertexShader: `varying vec3 vD; varying vec3 vTint; ${REL_GLSL}
+      void main(){ vD = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); float D; mv.xyz = aberrate(mv.xyz, D); vTint = dopplerTint(D, 1.0); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: /* glsl */ `uniform sampler2D map; uniform float uOpacity; varying vec3 vD; varying vec3 vTint;
       void main(){
         vec3 d = normalize(vD);
         float u = 0.5 - atan(d.y, d.x) / 6.28318530718, v = 0.5 + asin(clamp(d.z, -1.0, 1.0)) / 3.14159265359;
         vec3 c = texture2D(map, vec2(u, v)).rgb;
-        gl_FragColor = vec4(pow(c, vec3(1.3)) * 1.2 * uOpacity, 1.0);
+        gl_FragColor = vec4(pow(c, vec3(1.3)) * 1.2 * uOpacity * vTint, 1.0);
       }`,
     side: THREE.BackSide, depthWrite: false, depthTest: false,
   }));
@@ -260,7 +278,7 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
   const DOT = { star: null, dso: null, glob: '#ffdc9e', gal: '#cfe0ff', planet: null, mark: null };
 
   // --- per-frame update --------------------------------------------------------------------------------------
-  const R = new THREE.Matrix4(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), camLocal = [0, 0, 0];
+  const tmp = new THREE.Vector3(), camLocal = [0, 0, 0];
   const E = EQ2SCENE;
   const toWorld = (local, sunWorld, out) => out.set(
     sunWorld.x + PC * (E[0][0] * local[0] + E[0][1] * local[1] + E[0][2] * local[2]),
@@ -379,9 +397,10 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
     let used = 0;
     for (const [, it] of cand) {
       if (used >= (low ? 50 : 90)) break;
-      toWorld(it.local, sunWorld, tmp);
-      if (tmp2.copy(tmp).applyMatrix4(camera.matrixWorldInverse).z >= 0) continue;
-      tmp.project(camera);
+      toWorld(it.local, sunWorld, tmp).applyMatrix4(camera.matrixWorldInverse);
+      if (ctx.beta > 0) aberrateView(tmp, ctx.beta);
+      if (tmp.z >= 0) continue;
+      tmp.applyMatrix4(camera.projectionMatrix);
       if (Math.abs(tmp.x) > 1.02 || Math.abs(tmp.y) > 1.02) continue;
       const x = (tmp.x * 0.5 + 0.5) * w, y = (-tmp.y * 0.5 + 0.5) * h;
       const centred = it.kind === 'con' || it.kind === 'mark';

@@ -104,6 +104,25 @@ Data and image credits:
   Science Team (Westerlund 2). Sources and distances are listed in `tools/sky/objects.mjs`.
 - Sky survey used for checking positions: Digitized Sky Survey (STScI/NASA), served by CDS Strasbourg.
 
+### Spaceship
+
+Press F (or the "Spaceship" button) to take the controls where the camera is. W/S or the mouse wheel is the throttle, drag or the
+arrow keys steer, Q/E roll, clicking a name turns the nose towards it, Space or X is a full stop, Esc leaves the ship.
+
+- **Sublight drive (physics).** The throttle sets the rapidity, so the speed `tanh(φ)` creeps towards the speed of light and stops
+  at 0.9999 c (Lorentz factor 70.7). The HUD shows speed, Lorentz factor and two journey clocks: Earth's, and the ship's, which
+  runs slower by the Lorentz factor. Even at 0.9999 c, Alpha Centauri takes 4.3 Earth years, so the **time-lapse** (`,` / `.`,
+  0.01 to 10 million years per second) decides how long you actually wait. It changes how fast you watch, not the physics.
+- **Relativistic view** (R, on by default): aberration `cos θ' = (cos θ + β)/(1 + β cos θ)` crowds the sky towards the direction of
+  flight, the Doppler factor `D = γ(1 + β cos θ)` shifts each star's black-body temperature to `D·T`, and its visual brightness
+  changes by `B_V(D·T)/B_V(T)/D²`. Ahead, cool stars brighten and turn blue-white while hot ones drift into the ultraviolet;
+  behind, everything goes infrared and dark. Labels follow the aberrated positions.
+- **Warp drive (G, not physics).** Up to a billion times the speed of light, both clocks run alike, no relativistic optics.
+  Labelled as fiction in the HUD.
+- Simplifications: the engine is as strong as needed (no g-limit, no fuel), the ship flies where its nose points, the world stays
+  at today (no light-travel-time effects, the galaxies do not move while you fly), photographs and the Milky Way map are treated
+  as 5,200 K surfaces for the colour shift (brightening capped at 4×), and there is no interstellar gas hitting the hull at Lorentz factor 70.
+
 ### The simulation (the future)
 
 - Each galaxy is a rigid, spherical mass distribution (bulge + disk + dark halo). The galaxy centres attract each other, and
@@ -120,7 +139,7 @@ Data and image credits:
 
 URL options: `?focus=Pillars of Creation` (any name in the scene, or a galaxy), `?earth`, `?look=Orion` (Earth view turned to it),
 `?fov=20`, `?horizon`, `?lat=…&lon=…`, `?time=2026-12-24T20:00Z`, `?run` (start with time running), `?speed=2` (log10 Myr/s),
-`?t=4500` (jump ahead, Myr), `?vt=57` (Andromeda's sideways speed), `?dist=400`, `?n=0.5`, `?paused`.
+`?ship` (start in the spaceship), `?t=4500` (jump ahead, Myr), `?vt=57` (Andromeda's sideways speed), `?dist=400`, `?n=0.5`, `?paused`.
 
 ## Satellite swarm
 

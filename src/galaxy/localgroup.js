@@ -9,7 +9,9 @@ import { Pool, sliceArrays } from './pool.js';
 import { particleMaterial, pointScale } from './points.js';
 import { createRealSky } from './realsky.js';
 import { createEarthView } from './earthview.js';
-import { SUN_SCENE, PC_LY, sceneToEq, eqToScene } from './skymath.js';
+import { createShip } from './spaceship.js';
+import { relUniforms } from './relativity.js';
+import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView } from './skymath.js';
 
 const QUALITY = Number(query.get('n') ?? (LOW ? 0.35 : 1));
 const NG = GALAXIES.length;
@@ -33,6 +35,8 @@ const sight = {
   lat: Number(query.get('lat') ?? 49.7878), lon: Number(query.get('lon') ?? 9.9361), // Würzburg, as in the meteor sky chart
   ms: query.has('time') && !Number.isNaN(Date.parse(query.get('time'))) ? Date.parse(query.get('time')) : Date.now(), rate: 1,
 };
+// Spaceship: shared with spaceship.js. Time-lapse in Earth years per second of watching (10^x).
+const craft = { on: false, drive: 'sublight', lapseExp: 0, relativity: true };
 const FOCI = ['–', 'Local Group', ...GALAXIES.map((g) => g.name)];
 // A selection of the real objects for the "Go to" menu; every label in the scene can be clicked as well.
 const GOTO = ['–', 'Sun', 'Alpha Centauri', 'Proxima Centauri', "Barnard's Star", 'Sirius', 'Procyon', 'Vega', 'Altair', 'Arcturus', 'Capella',
@@ -67,7 +71,8 @@ const STYLE = /* glsl */ `
       col = vec3(1.0, 0.78, 0.6); size = 0.3; inten = val * 0.6;
     }
   }`;
-const starMat = particleMaterial(STYLE, { types: 3 * NG });
+const rel = relUniforms(); // how fast the camera moves: shared by every shader in the scene
+const starMat = particleMaterial(STYLE, { types: 3 * NG, rel });
 
 // --- galaxy centres: labels, glow, paths -----------------------------------------------------------
 const glowTex = (() => {
@@ -192,7 +197,8 @@ const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a
 const SUNV = new THREE.Vector3(...SUN_SCENE), sunWorld = new THREE.Vector3(...SUN_SCENE);
 let sky = null, realFocus = null, flyDir = null, earthInfo = null;
 const earth = createEarthView({ camera, dom: renderer.domElement, scene, state: sight });
-const skyReady = createRealSky({ scene, camera, labelRoot, low: LOW, onPick: (it) => setFocus(it.name) })
+const ship = createShip({ camera, dom: renderer.domElement, state: craft });
+const skyReady = createRealSky({ scene, camera, labelRoot, low: LOW, rel, onPick: (it) => setFocus(it.name) })
   .then((s) => { sky = s; fillCredits(); })
   .catch((e) => { console.error('real sky failed to load', e); });
 
@@ -209,6 +215,7 @@ function setEarth(on) {
   if (on === sight.on) return;
   if (on) {
     if (!sky) { skyReady.then(() => sky && setEarth(true)); return; }
+    if (craft.on) setShip(false);
     ensureToday();
     const d = realFocus && !realFocus.isSun ? unitOf(realFocus.local)
       : sceneToEq(tmpA.subVectors(controls.target, camera.position).normalize().toArray());
@@ -223,10 +230,35 @@ function setEarth(on) {
     controls.target.copy(sunWorld); camera.position.copy(sunWorld).addScaledVector(d, -0.004);
     lastFocus.copy(sunWorld); flyTo = null; flyDir = null;
   }
-  document.body.classList.toggle('earth', sight.on);
-  modeBtns.forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.mode === 'earth') === sight.on)));
-  helpEl.textContent = sight.on ? HELP_EARTH : HELP_SPACE;
+  showMode();
+}
+function showMode() {
+  const mode = sight.on ? 'earth' : craft.on ? 'ship' : 'space';
+  document.body.classList.toggle('earth', sight.on); document.body.classList.toggle('ship', craft.on);
+  modeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+  helpEl.textContent = { earth: HELP_EARTH, ship: HELP_SHIP, space: HELP_SPACE }[mode];
   refreshGui();
+}
+const setMode = (mode) => { if (mode === 'earth') setEarth(true); else if (mode === 'ship') setShip(true); else { setEarth(false); setShip(false); } };
+
+// The spaceship takes over the camera where it is. The world stays at today while flying.
+function setShip(on) {
+  if (on === craft.on) return;
+  if (on) {
+    if (sight.on) setEarth(false);
+    ensureToday();
+    craft.on = true; controls.enabled = false; flyTo = null; flyDir = null;
+    ship.enter(camera.position, camera.quaternion);
+  } else {
+    // hand the camera back to the orbit controls, looking at a point ahead
+    craft.on = false; ship.leave(); controls.enabled = true; rel.uBeta.value = 0;
+    const ahead = Math.max(0.002, Math.min(300, 0.3 * camera.position.distanceTo(sunWorld)));
+    controls.target.copy(camera.position).add(ship.forward(tmpA).multiplyScalar(ahead));
+    camera.fov = 45; camera.up.set(0, 1, 0);
+    realFocus = null; params.focus = '–'; params.goto = '–'; params.constellation = '–';
+    focusPoint(lastFocus); flyTo = null; flyDir = null;
+  }
+  showMode();
 }
 
 // --- camera focus --------------------------------------------------------------------------------
@@ -241,6 +273,16 @@ function focusPoint(v) {
 function setFocus(name) {
   if (name === '–') return;
   const k = GALAXIES.findIndex((g) => g.name === name);
+  if (craft.on) { // on board, a destination is something to steer towards, not to be taken to
+    const it = k < 0 && name !== 'Local Group' ? sky?.find(name) : null;
+    if (k < 0 && name !== 'Local Group' && !it) return;
+    realFocus = it; params.focus = it ? '–' : name;
+    params.goto = it && GOTO.includes(it.name) ? it.name : '–'; params.constellation = it?.kind === 'con' ? it.name : '–';
+    ship.aimAt((v) => (it ? sky.world(it, v) : focusPoint(v)));
+    gal.forEach((b) => b.el.classList.toggle('focus', b.def.name === params.focus));
+    refreshGui();
+    return;
+  }
   if (k < 0 && name !== 'Local Group') { // a real object from the catalogues
     const it = sky?.find(name);
     if (!it) { if (!sky) skyReady.then(() => sky && setFocus(name)); return; }
@@ -303,6 +345,12 @@ const clockCtl = fHor.add(clock, 'text').name('Date, time (UTC)').onFinishChange
 });
 fHor.add(sight, 'rate', { 'stopped': 0, 'real time': 1, '1 minute per second': 60, '10 minutes per second': 600, '1 hour per second': 3600 }).name('Clock');
 fHor.add(clock, 'now').name('Now');
+const fShip = gui.addFolder('Spaceship');
+fShip.add(craft, 'on').name('Fly the spaceship').onChange((v) => { craft.on = !v; setShip(v); });
+fShip.add(craft, 'drive', { 'Sublight, up to 0.9999 c': 'sublight', 'Warp (not physics)': 'warp' }).name('Drive').onChange((v) => ship.setDrive(v));
+fShip.add(craft, 'lapseExp', -2, 7, 0.01).name('Time-lapse: 10^x years/s');
+fShip.add(craft, 'relativity').name('Relativistic view');
+fShip.add({ stop: () => ship.stop() }, 'stop').name('Full stop');
 const fPhys = gui.addFolder('Physics').close();
 fPhys.add(params, 'friction').name('Dynamical friction').onChange(push);
 fPhys.add(params, 'mwMass', 0.3, 3, 0.01).name('Milky Way mass ×').onChange(push);
@@ -312,7 +360,7 @@ fStart.add(params, 'm31Tangential', 0, 200, 1).name('M31 sideways speed km/s').o
 fStart.add(params, 'restart').name('Restart from today');
 const fTime = gui.addFolder('Time (the future)');
 fTime.add(params, 'speedExp', 0, 3, 0.01).name('Speed: 10^x Myr/s');
-fTime.add(params, 'paused').name('Paused').onChange((v) => { if (!v && sight.on) setEarth(false); });
+fTime.add(params, 'paused').name('Paused').onChange((v) => { if (!v) { setEarth(false); setShip(false); } });
 const fView = gui.addFolder('View');
 fView.add(params, 'focus', FOCI).name('Focus').onChange(setFocus);
 fView.add(params, 'brightness', 0.2, 5, 0.01).name('Brightness');
@@ -322,8 +370,17 @@ fView.add(params, 'labels').name('Labels').onChange((v) => { labelRoot.style.dis
 if (innerWidth < 700) gui.close();
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-  if (e.code === 'Space') { e.preventDefault(); if (sight.on) setEarth(false); params.paused = !params.paused; }
+  if (craft.on) { // on board: space or X stops, G changes the drive, , and . set the time-lapse (W/S/Q/E and arrows: spaceship.js)
+    if (e.code === 'Space' || e.code === 'KeyX') { e.preventDefault(); ship.stop(); }
+    else if (e.code === 'KeyG') ship.setDrive(craft.drive === 'warp' ? 'sublight' : 'warp');
+    else if (e.code === 'KeyR') craft.relativity = !craft.relativity;
+    else if (e.key === ',') craft.lapseExp = Math.max(-2, craft.lapseExp - 0.25);
+    else if (e.key === '.') craft.lapseExp = Math.min(7, craft.lapseExp + 0.25);
+    else if (e.key === 'Escape') setShip(false);
+    else return;
+  } else if (e.code === 'Space') { e.preventDefault(); if (sight.on) setEarth(false); params.paused = !params.paused; }
   else if (e.key === 'e' || e.key === 'E') setEarth(!sight.on);
+  else if (e.code === 'KeyF') setShip(true);
   else if (e.key === 'Escape' && sight.on) setEarth(false);
   else if (e.key === ',') params.speedExp = Math.max(0, params.speedExp - 0.15);
   else if (e.key === '.') params.speedExp = Math.min(3, params.speedExp + 0.15);
@@ -340,8 +397,14 @@ const timeEl = document.getElementById('date'), speedEl = document.getElementByI
 const eventEl = document.getElementById('event'), helpEl = document.getElementById('help'), creditsEl = document.getElementById('credits');
 const HELP_SPACE = helpEl.textContent;
 const modeBtns = [...document.querySelectorAll('#modes button')];
-modeBtns.forEach((b) => b.addEventListener('click', () => setEarth(b.dataset.mode === 'earth')));
+modeBtns.forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 const HELP_EARTH = 'drag: look around · wheel: zoom in · click a name: turn to it · E or Esc: back into space';
+const HELP_SHIP = 'W / S or wheel: faster / slower · drag or arrows: steer · Q / E: roll · click a name: turn towards it · space: stop · G: warp · , / . : time-lapse · R: relativistic view · Esc: leave the ship';
+let shipInfo = null;
+const fmtYears = (y) => (y < 1 / 365.25 ? `${(y * 8766).toFixed(1)} hours` : y < 1 ? `${(y * 365.25).toFixed(1)} days` : y < 1e4 ? `${y.toFixed(y < 100 ? 2 : 0)} years`
+  : y < 1e6 ? `${(y / 1e3).toFixed(1)} thousand years` : y < 1e9 ? `${(y / 1e6).toFixed(2)} million years` : `${(y / 1e9).toFixed(2)} billion years`);
+const fmtLy = (l) => (l < 0.1 ? `${(l * 63241).toFixed(0)} AU` : l < 1e3 ? `${l.toFixed(l < 100 ? 2 : 0)} light-years` : l < 1e6 ? `${(l / 1e3).toFixed(1)} thousand light-years` : `${(l / 1e6).toFixed(2)} million light-years`);
+const fmtSpeed = (i) => (i.warp ? `${i.c < 100 ? i.c.toFixed(1) : i.c < 1e6 ? Math.round(i.c).toLocaleString('en') : i.c.toExponential(1)} c` : `${i.beta < 0.99 ? i.beta.toFixed(3) : i.beta.toFixed(5)} c`);
 const meter = fpsMeter();
 let effSpeed = 0, lastPoolT = 0, hudTick = 0;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -361,6 +424,7 @@ function fillCredits() {
 function updateHud() {
   if (!halo) return;
   const today = halo.t < 0.02;
+  if (craft.on && shipInfo) return updateShipHud();
   timeEl.textContent = sight.on ? (sight.horizon ? `${fmtUTC(sight.ms)} UTC` : 'The sky from Earth') : today ? 'Today' : `Today + ${fmtT(halo.t)}`;
   const want = Math.pow(10, params.speedExp);
   const lag = !params.paused && effSpeed < 0.8 * want ? ` (running at ${effSpeed.toFixed(0)} – CPU limit)` : '';
@@ -400,6 +464,28 @@ function updateHud() {
   infoEl.innerHTML = html + (events.length && !sight.on ? `<ul class="events">${events.map((e) => `<li>${e}</li>`).join('')}</ul>` : '');
 }
 
+function updateShipHud() {
+  const i = shipInfo, s = ship.ship, lapse = Math.pow(10, craft.lapseExp);
+  timeEl.textContent = `${i.warp ? 'Warp' : 'Spaceship'} · ${fmtSpeed(i)}`;
+  speedEl.textContent = `${i.warp ? 'warp drive – not physics' : `Lorentz factor ${i.gamma < 10 ? i.gamma.toFixed(3) : i.gamma.toFixed(1)}`} · time-lapse ${fmtYears(lapse)} per second · ${meter.fps.toFixed(0)} fps`;
+  eventEl.textContent = i.c === 0 ? 'Engines off. W or the mouse wheel accelerates; the ship flies where its nose points.'
+    : i.warp || !craft.relativity ? ''
+    : i.beta > 0.99 ? 'Aberration has swept almost the whole sky into a patch ahead. Hot stars there are shifted past blue into the ultraviolet and fade, cool ones light up; behind, everything has gone infrared and dark.'
+    : i.beta > 0.5 ? 'The sky crowds together ahead and turns blue and bright; behind, it thins out, reddens and fades.' : '';
+  const list = [
+    ['Speed', i.warp ? `${fmtSpeed(i)} (${fmtLy(i.lyPerSecond)} per second watched)` : `${fmtSpeed(i)} = ${Math.round(i.beta * 299792.458).toLocaleString('en')} km/s`],
+    ['Earth clock, journey', `+ ${fmtYears(s.earthYears)}`],
+    ['Ship clock, journey', `+ ${fmtYears(s.shipYears)}${i.warp ? '' : ` (runs ${i.gamma < 1.0005 ? 'at the same rate' : `${i.gamma.toFixed(i.gamma < 10 ? 2 : 0)} × slower`})`}`],
+    ['Flown', fmtLy(s.travelled)],
+    ['Distance from the Sun', fmtLy(camera.position.distanceTo(sunWorld) / LY_KPC)],
+  ];
+  if (ship.aiming) {
+    const d = ship.aiming(tmpA).distanceTo(camera.position) / LY_KPC;
+    list.push([`To ${realFocus?.name ?? params.focus}`, `${fmtLy(d)}${i.lyPerSecond > 0 ? ` · ${d / i.lyPerSecond < 600 ? `${(d / i.lyPerSecond).toFixed(0)} s` : 'far too long'} at this speed and time-lapse` : ''}`]);
+  }
+  infoEl.innerHTML = rows(list);
+}
+
 // --- main loop -----------------------------------------------------------------------------------
 let last = performance.now(), wanted = 0, realAcc = 0;
 function frame(now) {
@@ -407,7 +493,7 @@ function frame(now) {
   const raw = now - last; last = now;
   meter.tick(raw);
   const dtReal = Math.min(raw / 1000, 0.1);
-  if (ready && !params.paused && !sight.on) {
+  if (ready && !params.paused && !sight.on && !craft.on) {
     const speed = Math.pow(10, params.speedExp);
     wanted = Math.min(wanted + dtReal * speed, Math.max(speed * 0.15, 2));
     realAcc += dtReal;
@@ -422,7 +508,11 @@ function frame(now) {
 
   let orbit = 1;
   if (sight.on) earthInfo = earth.update(dtReal, sunWorld);
-  else {
+  else if (craft.on) {
+    shipInfo = ship.update(dtReal);
+    rel.uBeta.value = shipInfo.viewBeta; // the ship flies along its nose, which is -z in view space (the uniform's default)
+    orbit = 0;
+  } else {
     // follow the focus: while flying, glide towards it; afterwards only carry along its motion, so a
     // user's pan offset (right-drag) is kept
     focusPoint(tmpA);
@@ -462,7 +552,7 @@ function frame(now) {
     const dist = camera.position.distanceTo(b.pos), px = (25 * scale) / dist / pr;
     b.glow.position.copy(b.pos);
     b.glow.scale.setScalar(dist * 0.05 * b.lum);
-    b.glow.material.opacity = 0.45 * params.brightness * simFade * Math.max(0, Math.min(1, 1.6 - px / 60));
+    b.glow.material.opacity = 0.45 * params.brightness * simFade * Math.max(0, Math.min(1, 1.6 - px / 60)) * (1 - smooth(0.02, 0.2, rel.uBeta.value));
     const arr = b.path.geometry.attributes.position.array;
     arr.set([b.pos.x, b.pos.y, b.pos.z], 0);
     for (let q = 0; q < b.count; q++) {
@@ -471,12 +561,13 @@ function frame(now) {
     }
     b.path.geometry.setDrawRange(0, b.count + 1);
     b.path.geometry.attributes.position.needsUpdate = true;
-    b.path.visible = params.paths && !sight.on;
+    b.path.visible = params.paths && !sight.on && !craft.on;
 
     // labels of the simulated galaxies; hide one sitting on top of a bigger galaxy's label (e.g. the LMC next to
     // the Milky Way from afar), and the Milky Way's own when we are inside it
     tmpB.copy(b.pos).applyMatrix4(camera.matrixWorldInverse);
-    tmpC.copy(b.pos).project(camera);
+    if (rel.uBeta.value > 0) aberrateView(tmpB, rel.uBeta.value);
+    tmpC.copy(tmpB).applyMatrix4(camera.projectionMatrix);
     const x = (tmpC.x * 0.5 + 0.5) * innerWidth, y = (-tmpC.y * 0.5 + 0.5) * h;
     let show = params.labels && tmpB.z < 0 && Math.abs(tmpC.x) < 1.1 && Math.abs(tmpC.y) < 1.1;
     if (show && b.i === iMW && (sight.on || (fadeNear > 0.5 && dist < 4))) show = false;
@@ -488,17 +579,18 @@ function frame(now) {
   });
   sky?.update({ sunWorld, fadeNear, fadeFar, earth: sight.on, fov: camera.fov, brightness: params.brightness, pxScale: scale, pixelRatio: pr,
     show: { constellations: params.constellations, photos: params.photos, milkyway: params.milkyway, labels: params.labels },
-    horizonUp: sight.on ? earthInfo.horizonUp : null, extra: sight.on && params.labels ? earthInfo.extra : null, occupied, focusItem: realFocus });
+    beta: rel.uBeta.value, horizonUp: sight.on ? earthInfo.horizonUp : null, extra: sight.on && params.labels ? earthInfo.extra : null, occupied, focusItem: realFocus });
   renderer.render(scene, camera);
   if (hudTick-- <= 0) { updateHud(); hudTick = 10; }
 }
 
 window.__stats = () => ({ fps: meter.fps, n: S?.n, workers: pool?.workers.length, t: halo?.t, effSpeed, events,
   sky: sky && { ...sky.state, sunWorld: undefined, counts: sky.counts }, focus: realFocus?.name ?? params.focus, flying: flyTo !== null,
-  earth: sight.on ? { ...earthInfo, extra: earthInfo?.extra.map((e) => e.name) } : null, camSunPc: camera.position.distanceTo(sunWorld) * 1000 });
+  earth: sight.on ? { ...earthInfo, extra: earthInfo?.extra.map((e) => e.name) } : null, ship: craft.on ? { ...shipInfo, ...ship.ship, lapseExp: craft.lapseExp } : null, camSunPc: camera.position.distanceTo(sunWorld) * 1000 });
 start().then(() => skyReady).then(() => {
   const f = query.get('focus'), look = query.get('look');
   if (query.has('earth') || look || sight.horizon) setEarth(true);
+  else if (query.has('ship')) setTimeout(() => setShip(true), f ? 9000 : 0); // after the flight to ?focus=…
   if (query.has('fov') && sight.on) earth.view.fov = Number(query.get('fov'));
   if (look ?? f) setFocus(look ?? f);
 });
