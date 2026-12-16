@@ -107,12 +107,16 @@ const hex = (c) => `#${c.map((x) => Math.round(255 * x).toString(16).padStart(2,
 const scaled = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
 
 export async function createRealSky({ scene, camera, labelRoot, low = false, onPick, rel = relUniforms() }) {
-  const [meta, raw] = await Promise.all([
+  const [meta, raw, gaia] = await Promise.all([
     fetch(`${ASSETS}sky.json`).then((r) => { if (!r.ok) throw new Error(`sky.json: ${r.status}`); return r.json(); }),
     fetch(`${ASSETS}stars.bin`).then((r) => { if (!r.ok) throw new Error(`stars.bin: ${r.status}`); return r.arrayBuffer(); }),
+    fetch(`${ASSETS}gaia.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
   ]);
   const N = meta.stars.n, NK = meta.stars.known;
   const sPos = new Float32Array(raw, 0, 3 * N), sMag = new Int16Array(raw, 12 * N, N), sCi = new Uint8Array(raw, 14 * N, N);
+  // bright members of nearby clusters: their individually measured distances scatter by more than the cluster is
+  // deep, so they are put where the cluster is (tools/sky/build-gaia.py)
+  for (const [i, x, y, z] of gaia?.moved ?? []) if (i < N) { sPos[3 * i] = x; sPos[3 * i + 1] = y; sPos[3 * i + 2] = z; }
   const starLocal = (i) => [sPos[3 * i], sPos[3 * i + 1], sPos[3 * i + 2]];
 
   const group = new THREE.Group();
@@ -138,6 +142,19 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
   }
   const near = starPoints(0, low ? Math.min(NK, 45000) : NK, true);
   const far = starPoints(NK, low ? NK + Math.min(N - NK, 3000) : N, false);
+  // Deeper than the eye: Gaia's stars within 50 parsecs and the members of famous clusters (tools/sky/build-gaia.py).
+  // They arrive a moment after the rest, and not at all on small devices.
+  let deep = null;
+  if (!low) fetch(`${ASSETS}gaia.bin`).then((r) => { if (!r.ok) throw new Error(`gaia.bin: ${r.status}`); return r.arrayBuffer(); }).then((buf) => {
+    const n = Math.floor(buf.byteLength / 15), g = new THREE.BufferGeometry();
+    const gm = new Int16Array(buf, 12 * n, n), gc = new Uint8Array(buf, 14 * n, n), mag = new Float32Array(n), temp = new Float32Array(n);
+    for (let i = 0; i < n; i++) { mag[i] = gm[i] / 100; temp[i] = temperatureFromBV(gc[i] / 80 - 0.5); }
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buf, 0, 3 * n), 3));
+    g.setAttribute('aMag', new THREE.BufferAttribute(mag, 1));
+    g.setAttribute('aTemp', new THREE.BufferAttribute(temp, 1));
+    deep = new THREE.Points(g, starMaterial(rel)); deep.frustumCulled = false; deep.renderOrder = 6; group.add(deep);
+    state.deep = { n, ...gaia };
+  }).catch((e) => console.error('Gaia stars failed to load', e));
 
   // --- constellation figures: lines between the real stars -------------------------------------------------------
   const lineMat = () => {
@@ -306,7 +323,7 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
     const fromSun = 1 - smooth(3, 15, dSun); // things that only have a direction are right from the Sun alone
 
     const limit = earth ? Math.min(13, 6.4 + 2.8 * Math.log10(60 / ctx.fov)) : 6.5 + (ctx.brightness - 0.7);
-    for (const [p, f] of [[near, fadeNear], [far, fadeNear * fromSun]]) {
+    for (const [p, f] of [[near, fadeNear], [far, fadeNear * fromSun], ...(deep ? [[deep, fadeNear]] : [])]) {
       p.visible = f > 0.002;
       const u = p.material.uniforms; u.uLimit.value = limit; u.uPx.value = pixelRatio; u.uFade.value = f;
     }
