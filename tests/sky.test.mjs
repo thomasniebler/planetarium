@@ -169,3 +169,16 @@ test('cosmology: age, distances and temperature of the expanding universe', () =
   near(temperatureK(1090), 2974, 5);                                   // as hot as a glowing ember
   assert.ok(ageGyr(0.5) < ageGyr(0.9));
 });
+
+test('VR: the eyes sit in the scene where the headset says, scaled', async () => {
+  const THREE = await import('three');
+  const { eyeMatrix } = await import('../src/galaxy/vr.js');
+  const camPos = new THREE.Vector3(10, 20, 30), camQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+  const eye = { position: { x: 0.032, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } };
+  const m = eyeMatrix(new THREE.Matrix4(), camPos, camQuat, eye, 100);
+  const p = new THREE.Vector3().setFromMatrixPosition(m);
+  near(p.x, 10, 1e-9); near(p.y, 20, 1e-9); near(p.z, 30 - 3.2, 1e-9);   // the camera looks along -x after the turn: its right is -z
+  near(m.determinant(), 1, 1e-9);                                       // rigid: no scaling sneaks into the view
+  const mono = new THREE.Vector3().setFromMatrixPosition(eyeMatrix(new THREE.Matrix4(), camPos, camQuat, eye, 0));
+  near(mono.distanceTo(camPos), 0, 1e-12);                              // scale 0: both eyes in one place, only turning is left
+});

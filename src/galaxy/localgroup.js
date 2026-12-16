@@ -18,6 +18,7 @@ import { ageGyr, temperatureK, epoch, blackBodyRGB } from './cosmology.js';
 import { createBlackHole, SGR_A, hoverDilation, shadowAngle } from './blackhole.js';
 import { lookback, brightnessWords } from './timetravel.js';
 import { createSound, PULSARS } from './sound.js';
+import { createVR } from './vr.js';
 import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView, eqDir } from './skymath.js';
 
 const QUALITY = Number(query.get('n') ?? (LOW ? 0.35 : 1));
@@ -484,6 +485,8 @@ fView.add(params, 'paths').name('Galaxy paths');
 fView.add(params, 'labels').name('Labels').onChange((v) => { labelRoot.style.display = v ? '' : 'none'; });
 
 gui.add(params, 'sound').name('Sound (M)').onChange((v) => setSound(v));
+const vr = createVR({ renderer, scene, camera });
+vr.state.onSupport = (ok) => { if (ok) fView.add({ go: () => vr.enter().catch((e) => toast(`VR did not start: ${e.message}`)) }, 'go').name('Enter VR (experimental)'); };
 if (innerWidth < 700) gui.close();
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
@@ -679,8 +682,8 @@ function updateShipHud() {
 
 // --- main loop -----------------------------------------------------------------------------------
 let last = performance.now(), wanted = 0, realAcc = 0;
-function frame(now) {
-  requestAnimationFrame(frame);
+function frame(now, xrFrame) {
+  vr.begin();
   const raw = now - last; last = now;
   meter.tick(raw);
   const dtReal = Math.min(raw / 1000, 0.1);
@@ -726,6 +729,11 @@ function frame(now) {
       const nd = dd * Math.pow(flyTo / dd, 1 - Math.exp(-zoom * dtReal));
       off.setLength(nd); camera.position.copy(controls.target).add(off);
       if (turned && Math.abs(Math.log(nd / flyTo)) < 0.01 && tmpA.distanceTo(controls.target) < 0.01 * flyTo) { flyTo = null; flyDir = null; }
+    }
+    if (vr.state.presenting) { // in a headset there is no mouse: the right thumbstick turns the view and moves in and out
+      const { left, right } = vr.sticks(), turn = right[0] || left[0], dolly = right[1] || left[1];
+      tmpC.subVectors(camera.position, controls.target).applyAxisAngle(camera.up, -turn * 1.2 * dtReal).multiplyScalar(Math.exp(dolly * 1.5 * dtReal));
+      camera.position.copy(controls.target).add(tmpC);
     }
     controls.update();
     orbit = camera.position.distanceTo(controls.target);
@@ -775,7 +783,8 @@ function frame(now) {
   if (sky && sgr) {
     sky.world(sgr, holeWorld);
     controls.minDistance = realFocus === sgr ? 1.6 * RS : realFocus?.system ? 2e-11 : 2e-5;
-    holeInfo = hole.update({ camera, holeWorld, fade: fadeNear, disk: params.disk, brightness: params.brightness,
+    holeInfo = hole.update({ camera, holeWorld, fade: vr.state.presenting ? 0 : fadeNear,   // the hole is drawn for one flat screen only
+       disk: params.disk, brightness: params.brightness,
       dSeconds: craft.on ? Math.pow(10, craft.lapseExp) * 3.15576e7 * dtReal : 8 * SGR_A.rsLightSeconds * dtReal });
     if (!hole.mesh.material.uniforms.map.value && sky.domeMap) hole.setMap(sky.domeMap);
     if (craft.on && holeInfo.inside && !fellAt) { fellAt = now; ship.stop(); }
@@ -819,6 +828,8 @@ function frame(now) {
     // under Earth's air a supernova this close lights up the whole sky
     flashEl.style.opacity = sight.on && n.seen >= 0 && n.mag < -5 ? Math.min(0.5, (-5 - n.mag) * 0.04).toFixed(3) : 0;
   }
+  // in a headset: the focus floats 1.5 m away; in the Earth view and on board only the head's turning counts
+  vr.end(xrFrame, sight.on || craft.on ? 0 : camera.position.distanceTo(controls.target) / 1.5);
   renderer.render(scene, camera);
   if (hudTick-- <= 0) { updateHud(); hudTick = 10; }
 }
@@ -839,4 +850,4 @@ start().then(() => skyReady).then(() => {
   if (query.has('boom')) { const id = setInterval(() => { if (flyTo === null) { clearInterval(id); explode(); } }, 300); } // once the camera has arrived
   if (query.has('throw')) throwAndromeda();
 });
-requestAnimationFrame(frame);
+renderer.setAnimationLoop(frame);   // not requestAnimationFrame: a headset brings its own frame clock
