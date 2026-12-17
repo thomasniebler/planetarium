@@ -39,6 +39,7 @@ const params = {
   focus: 'Sun',
   swarm: query.has('swarm'),
   over9000: () => { sim.massMult[0] = 9001; applySunMass(); },
+  secondSun: () => secondSun(),
   resetSim: () => resetSim(),
   resetParams: () => resetParams(),
 };
@@ -297,6 +298,20 @@ function handleCollisions() {
   sim.events.length = 0;
   clearTrails();
 }
+// A star like the Sun passes through: it comes in from 40 AU at 30 km/s (a typical speed between neighbouring
+// stars), aimed to miss the Sun by a few AU. Real stars come this close perhaps once in the Sun's lifetime.
+const GUEST = sim.index.get('Second Sun');
+const guestLight = new THREE.PointLight(0xffd9b0, 3.3, 0, 0); guestLight.visible = false; scene.add(guestLight);
+function secondSun() {
+  const ang = Math.random() * 2 * Math.PI, miss = 2 + 5 * Math.random(), tilt = (Math.random() - 0.5) * 0.5;
+  const from = [40 * Math.cos(ang), 40 * Math.sin(ang), 40 * Math.sin(tilt)];
+  const side = [-Math.sin(ang) * miss, Math.cos(ang) * miss, 0];
+  const dir = from.map((x, k) => side[k] - x), len = Math.hypot(...dir), speed = 30 / 1731.46;   // km/s -> AU/day
+  sim.summon(GUEST, from, dir.map((x) => (x / len) * speed));
+  bodies[GUEST].trail.count = 0; bodies[GUEST].trail.head = 0; bodies[GUEST].trail.lastT = sim.t;
+  params.speedExp = Math.max(params.speedExp, 2); params.paused = false; refreshGui();
+  say(`A second Sun is coming in from beyond Neptune at 30 km/s. It will pass about ${miss.toFixed(0)} AU from the Sun in ${(40 / speed / 365.25).toFixed(0)} years. Press R to put everything back.`, 16);
+}
 function applySunMass() {
   if (effects.exploded) { sim.massMult[0] = 0; say('There is no Sun left to make heavier. Press R to put everything back.'); }
   sim.updateMasses();
@@ -331,7 +346,7 @@ function computeDisplay() {
 }
 
 function setFocus(i, instant = false) {
-  while (!sim.alive[i]) i = sim.mergedInto[i];
+  while (!sim.alive[i]) { i = sim.mergedInto[i]; if (i < 0) return; }   // a guest that has not been called yet
   if (i !== focus) {
     for (let k = 0; k < 3; k++) pan[k] = origin[k] - disp[3 * i + k];
     bodies[focus].label.classList.remove('focus');
@@ -407,6 +422,7 @@ const gui = new GUI({ title: 'Simulation' });
 const fPhys = gui.addFolder('Physics');
 fPhys.add(params, 'sunGravity', 0, 10, 0.01).name('Sun gravity ×').onChange((v) => { sim.massMult[0] = v; applySunMass(); });
 fPhys.add(params, 'over9000').name('Sun gravity: over 9000!');
+fPhys.add(params, 'secondSun').name('Throw in a second Sun');
 fPhys.add(params, 'G', 0, 5, 0.01).name('Gravitational constant ×').onChange((v) => { sim.gMult = v; sim.computeAcc(); });
 fPhys.add(params, 'focusMassExp', -2, 4, 0.01).name('Focused body mass × 10^').onChange((v) => {
   sim.massMult[focus] = Math.pow(10, v);
@@ -605,6 +621,7 @@ function frame(now) {
   bodies.forEach((b) => {
     const i = b.i, R = radiusOf(i);
     b.group.visible = !!sim.alive[i];
+    if (i === GUEST) { guestLight.visible = !!sim.alive[i]; guestLight.position.set(disp[3 * i] - origin[0], disp[3 * i + 1] - origin[1], disp[3 * i + 2] - origin[2]); }
     if (!sim.alive[i]) { if (b.orbit) b.orbit.visible = false; b.trail.line.visible = false; if (b.glow) b.glow.visible = false; return; }
     if (i === 0) b.mesh.visible = sunLeft > 0;
     if (i === EARTH) { b.mesh.visible = !swarmOn; if (b.clouds) b.clouds.visible = !swarmOn; }
@@ -665,6 +682,7 @@ setFocus(startFocus, true);
 bakeQueue.sort((a, b) => (b.i === startFocus) - (a.i === startFocus));
 window.__stats = () => ({ fps, pixelRatio, LOW, glName, left: bakeQueue.length });
 if (query.has('dist')) camera.position.setLength(Number(query.get('dist')) * U);
+if (query.has('sun2')) secondSun();
 document.getElementById('loading').classList.add('done');
 requestAnimationFrame(frame);
 if (params.swarm) toggleSwarm();

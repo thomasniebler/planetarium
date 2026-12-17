@@ -1,0 +1,1 @@
+{"galaxies": {"n": 600000, "unitMpc": 0.04, "zMax": 0.25}, "quasars": {"n": 80000, "unitMpc": 0.3, "zMax": 7.0}, "cosmology": {"H0": 67.7, "Om": 0.31, "Or": 9.1e-05}, "cmbMpc": 13891.9, "inSurvey": {"galaxies": 880631, "quasars": 737934}}

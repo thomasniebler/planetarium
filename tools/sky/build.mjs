@@ -5,15 +5,12 @@
 //   photos/*.jpg  ESO and ESA/Hubble photographs
 // Usage: node tools/sky/build.mjs      (needs curl, ImageMagick `convert` and `ffmpeg`; downloads are cached)
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { OUT, fetchFile, parseCSV, RAD, dirOf, sepDeg, loadStars } from './util.mjs';
 import { DSOS, PHOTOS, NEIGHBOURS, ALIASES, STAR_ALIASES } from './objects.mjs';
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const CACHE = process.env.SKY_CACHE ?? join(HERE, '.cache');
-const OUT = join(HERE, '../../public/sky');
-mkdirSync(CACHE, { recursive: true }); mkdirSync(join(OUT, 'photos'), { recursive: true });
+mkdirSync(join(OUT, 'photos'), { recursive: true });
 
 const D3 = 'https://raw.githubusercontent.com/ofrohn/d3-celestial/master/data/';
 const LVDB = 'https://raw.githubusercontent.com/apace7/local_volume_database/main/data/';
@@ -26,46 +23,15 @@ const SOURCES = {
   'lvdb_gc_harris.csv': LVDB + 'gc_harris.csv',
   'mw4k.exr': 'https://svs.gsfc.nasa.gov/vis/a000000/a004800/a004851/milkyway_2020_4k.exr',
 };
-function fetchFile(name, url) {
-  const p = join(CACHE, name);
-  if (!existsSync(p) || statSync(p).size < 1000) {
-    console.log('download', url);
-    execFileSync('curl', ['-sfL', '--retry', '3', '-m', '600', '-o', p, url], { stdio: 'inherit' });
-  }
-  return p;
-}
 const text = (name) => readFileSync(fetchFile(name, SOURCES[name]), 'utf8');
 
-function parseCSV(src) {
-  const rows = []; let row = [], cell = '', q = false;
-  for (let i = 0; i < src.length; i++) {
-    const c = src[i];
-    if (q) { if (c === '"') { if (src[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
-    else if (c === '"') q = true;
-    else if (c === ',') { row.push(cell); cell = ''; }
-    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
-    else if (c !== '\r') cell += c;
-  }
-  if (cell || row.length) { row.push(cell); rows.push(row); }
-  const head = rows.shift();
-  return rows.filter((r) => r.length === head.length).map((r) => Object.fromEntries(head.map((h, i) => [h, r[i]])));
-}
-const RAD = Math.PI / 180;
-const dirOf = (ra, dec) => [Math.cos(dec * RAD) * Math.cos(ra * RAD), Math.cos(dec * RAD) * Math.sin(ra * RAD), Math.sin(dec * RAD)];
-const sepDeg = (a, b) => Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])) / RAD;
 const r4 = (x) => Math.round(x * 1e4) / 1e4;
 
 // --- stars ----------------------------------------------------------------------------------------------
-const UNKNOWN = 99999; // HYG writes 100000 pc when there is no usable parallax
-let stars = parseCSV(text('hyg.csv')).filter((s) => s.id !== '0' && s.mag !== '' && s.dist !== '')
-  .map((s) => ({ ra: 15 * Number(s.ra), dec: Number(s.dec), dist: Number(s.dist), mag: Number(s.mag), ci: s.ci === '' ? NaN : Number(s.ci),
-    proper: s.proper, bf: s.bf, con: s.con, known: Number(s.dist) < UNKNOWN }));
-// first the stars with a measured distance, then the rest (direction only); each part brightest first
-stars.sort((a, b) => (b.known - a.known) || (a.mag - b.mag));
+const stars = loadStars(text('hyg.csv'));
 const nKnown = stars.filter((s) => s.known).length, N = stars.length;
 const buf = Buffer.alloc(N * 15);
 stars.forEach((s, i) => {
-  s.i = i; s.dir = dirOf(s.ra, s.dec);
   for (let k = 0; k < 3; k++) buf.writeFloatLE(s.dir[k] * s.dist, 12 * i + 4 * k);
   const abs = s.mag - 5 * Math.log10(s.dist / 10);
   buf.writeInt16LE(Math.max(-32000, Math.min(32000, Math.round(abs * 100))), 12 * N + 2 * i);

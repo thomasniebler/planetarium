@@ -77,9 +77,12 @@ export function createEarthView({ camera, dom, scene, state }) {
     lookAt(d, fov, instant) { view.goal = { d: d.slice(), fov }; if (instant) { setDir(d); if (fov) view.fov = fov; view.goal = null; } },
     setHorizon() { reframe(true); },
     reset() { frame = skyFrame(observer()); },
-    update(dt, sunWorld) {
+    // `away`: the observer stands at another star, where there is no horizon, Sun or planet of ours
+    update(dt, sunWorld, away = false) {
+      if (away) frame = skyFrame(null);
+      const horizon = state.horizon && !away;
       if (state.horizon && state.rate) state.ms += dt * 1000 * state.rate;
-      frame = skyFrame(observer()); // with a horizon the sky turns overhead while the gaze stays on the landscape
+      frame = skyFrame(away ? null : observer()); // with a horizon the sky turns overhead while the gaze stays on the landscape
       if (view.goal) {
         const cur = dirEq(), g = view.goal, f = 1 - Math.exp(-5 * dt);
         const mix = cur.map((c, k) => c + (g.d[k] - c) * f), l = Math.hypot(...mix);
@@ -96,9 +99,9 @@ export function createEarthView({ camera, dom, scene, state }) {
       camera.lookAt(vDir.fromArray(eqToScene(d)).multiplyScalar(1e-3).add(sunWorld));
       camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 
-      land.visible = state.horizon;
+      land.visible = horizon;
       const extra = [];
-      if (state.horizon) {
+      if (horizon) {
         const n = eqToScene(frame.north), u = eqToScene(frame.up), e = eqToScene(frame.east), r = 3e-8;
         land.matrix.set(n[0] * r, u[0] * r, e[0] * r, sunWorld.x, n[1] * r, u[1] * r, e[1] * r, sunWorld.y, n[2] * r, u[2] * r, e[2] * r, sunWorld.z, 0, 0, 0, 1);
         land.matrixWorldNeedsUpdate = true;
@@ -108,9 +111,9 @@ export function createEarthView({ camera, dom, scene, state }) {
         bodiesAt = state.ms;
         solarSystemSky(state.ms).forEach((b, k) => { bodies[k].local = b.dir.map((x) => x * 100); bodies[k].dist = b.dist; });
       }
-      for (const b of bodies) if (!state.horizon || frameAzAlt(frame, b.local).alt > -0.5) extra.push(b);
-      const sunAlt = state.horizon ? frameAzAlt(frame, bodies[0].local).alt : null;
-      return { fov: view.fov, horizonUp: state.horizon ? frame.up : null, extra, sunAlt, ...dirToRaDec(d), ...(state.horizon ? { az: view.az, alt: view.alt } : {}) };
+      if (!away) for (const b of bodies) if (!state.horizon || frameAzAlt(frame, b.local).alt > -0.5) extra.push(b);
+      const sunAlt = horizon ? frameAzAlt(frame, bodies[0].local).alt : null;
+      return { fov: view.fov, horizonUp: horizon ? frame.up : null, extra, sunAlt, ...dirToRaDec(d), ...(horizon ? { az: view.az, alt: view.alt } : {}) };
     },
     leave() { land.visible = false; pointers.clear(); view.goal = null; },
   };

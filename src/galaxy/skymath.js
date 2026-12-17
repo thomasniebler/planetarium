@@ -95,6 +95,17 @@ export function solarSystemSky(ms) {
   return out.map(({ name, color, v }) => ({ name, color, dir: unit(toEq(v)), dist: Math.hypot(...v) }));
 }
 
+// The planets round the Sun for drawing: where each is on that day and its whole orbit, heliocentric, equatorial, AU.
+export function solarSystemOrbits(ms, samples = 96) {
+  const d = daysSinceJ2000(ms);
+  const toEq = ([x, y, z]) => [x, Math.cos(OBLIQUITY) * y - Math.sin(OBLIQUITY) * z, Math.sin(OBLIQUITY) * y + Math.cos(OBLIQUITY) * z];
+  return BODIES.filter((b) => b.el).map((b) => {
+    const days = 365.256898 * Math.pow(b.el[0], 1.5), orbit = [];
+    for (let k = 0; k < samples; k++) orbit.push(toEq(heliocentric(b.el, d + (days * k) / samples)));
+    return { name: b.name, color: b.color, a: b.el[0], e: b.el[1], days, radiusKm: b.radiusKm, pos: orbit[0], orbit };
+  });
+}
+
 // --- star colours ---------------------------------------------------------------------------------------
 // B-V colour index -> surface temperature in kelvin (Ballesteros 2012); stars without a colour count as sun-like
 export function temperatureFromBV(bv) {
@@ -125,4 +136,22 @@ export function aberrateView(v, beta) {
   const x = (v.x / r / g) * k, y = (v.y / r / g) * k, z = -(c + beta) * k, l = Math.hypot(x, y, z);
   v.x = (x / l) * r; v.y = (y / l) * r; v.z = (z / l) * r;
   return v;
+}
+
+// The relativistic rocket: an engine pushing with a constant acceleration as felt on board (a, in light-years per
+// year²) for `years` of Earth time. sinh(rapidity) grows linearly in Earth time; returns the new rapidity.
+export const G_LY = 1.0323; // one g: 9.80665 m/s² · (1 yr)² / (1 ly)
+export const rocketPhi = (phi, a, years) => Math.asinh(Math.sinh(phi) + a * years);
+// One step of such a flight, integrated exactly however long the step is: the rapidity afterwards (kept between 0
+// and phiMax: a braking ship stops, it does not reverse), the light-years covered, and the time that passed on
+// board and on Earth while the ship was under way. With u = sinh φ = u0 + a·t: distance = (cosh φ1 − cosh φ0)/a,
+// ship time = (φ1 − φ0)/a.
+export function rocketStep(phi, a, years, phiMax = Infinity) {
+  const cruise = (p, t) => (p > 0 ? { ly: Math.tanh(p) * t, shipYears: t / Math.cosh(p), earthYears: t } : { ly: 0, shipYears: 0, earthYears: 0 });   // at rest no journey clock runs
+  if (!a || years <= 0) return { phi, ...cruise(phi, Math.max(0, years)) };
+  const u0 = Math.sinh(phi), end = a > 0 ? phiMax : 0;
+  const tEnd = Number.isFinite(end) ? Math.max(0, (Math.sinh(end) - u0) / a) : Infinity;   // when the limit is reached
+  const t = Math.min(years, tEnd), p1 = t < tEnd ? Math.asinh(u0 + a * t) : end;
+  const rest = cruise(p1, years - t);                                                       // after that: coasting, or at rest
+  return { phi: p1, ly: (Math.cosh(p1) - Math.cosh(phi)) / a + rest.ly, shipYears: (p1 - phi) / a + rest.shipYears, earthYears: t + rest.earthYears };
 }

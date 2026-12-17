@@ -165,7 +165,8 @@ function erf(x) { // Abramowitz & Stegun 7.1.26
 }
 
 // Initial conditions in the Local Group barycentre frame. tangential: override M31's sideways speed (km/s).
-export function initialHalos(halos, defs, { m31Tangential = null } = {}) {
+// m31Radial: throw it straight at the Milky Way instead, at this speed (km/s, negative = approaching).
+export function initialHalos(halos, defs, { m31Tangential = null, m31Radial = null } = {}) {
   const P = defs.map((g) => g.pos.slice()), V = defs.map((g) => g.vel.slice());
   if (m31Tangential !== null) {
     const iM = defs.findIndex((g) => g.key === 'M31');
@@ -173,6 +174,10 @@ export function initialHalos(halos, defs, { m31Tangential = null } = {}) {
     const vt = lin([1, v], [-vr, rh]), vtl = Math.hypot(...vt);
     const th = vtl > 1e-6 ? vt.map((x) => x / vtl) : unit(cross(rh, [0, 0, 1]));
     V[iM] = lin([vr, rh], [m31Tangential, th]);
+  }
+  if (m31Radial !== null) {
+    const iM = defs.findIndex((g) => g.key === 'M31'), iW = defs.findIndex((g) => g.key === 'MW');
+    V[iM] = lin([1, V[iW]], [m31Radial, unit(lin([1, P[iM]], [-1, P[iW]]))]);   // head-on: no sideways speed at all
   }
   let Mt = 0; const cp = [0, 0, 0], cv = [0, 0, 0];
   defs.forEach((g, i) => { const m = halos.mass(i); Mt += m; for (let k = 0; k < 3; k++) { cp[k] += m * P[i][k]; cv[k] += m * V[i][k]; } });
