@@ -2,7 +2,7 @@
 import { G0, AU_KM, MSUN_KG } from './bodies.js';
 
 const D = Math.PI / 180;
-const EPS2 = 1e-13;      // softening^2 (AU^2), ~50 km: only matters for direct hits
+export const EPS2 = 1e-13;      // softening^2 (AU^2), ~50 km: only matters for direct hits
 const MAX_DT = 0.004;    // days; Phobos orbits in 0.32 d
 const MAX_STEPS = 4000;  // per frame
 const HARD_DT = 0.02;    // never integrate coarser than this

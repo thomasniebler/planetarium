@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { BODIES, AU_KM } from '../bodies.js';
+import { Diagnostics } from './diagnostics.js';
 import { Sim } from '../physics.js';
 import { createBaker, NOISE_GLSL } from '../textures.js';
 import { createEffects } from './effects.js';
@@ -29,10 +30,12 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   const sim = new Sim(BODIES);
   const epochNow = () => (Date.now() - J2000_MS) / 86400000;
   sim.reset(epochNow());
+  let diagnostics = query.has('diagnostics') ? new Diagnostics(sim) : null;
   const EARTH = sim.index.get('Earth');
   const dateMs = () => J2000_MS + sim.t * 86400000;
 
   const params = {
+    diagnostics: !!diagnostics,
     sunGravity: 1,
     G: 1,
     focusMassExp: 0,
@@ -262,6 +265,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   const say = (text, seconds = 7) => hud.say(text, seconds);
   function handleCollisions() {
     if (!sim.events.length) return;
+    diagnostics?.collisions(sim);
     for (const { dead, into } of sim.events) {
       const a = BODIES[dead].name, b = BODIES[into].name;
       effects.flash(into, Math.max(radiusOf(dead), radiusOf(into) * 0.25));
@@ -277,6 +281,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       if (focus === dead) setFocus(into);
     }
     sim.events.length = 0;
+    diagnostics?.reset(sim);
     clearTrails();
   }
   // A star like the Sun passes through: it comes in from 40 AU at 30 km/s (a typical speed between neighbouring
@@ -289,6 +294,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     const side = [-Math.sin(ang) * miss, Math.cos(ang) * miss, 0];
     const dir = from.map((x, k) => side[k] - x), len = Math.hypot(...dir), speed = 30 / 1731.46;   // km/s -> AU/day
     sim.summon(GUEST, from, dir.map((x) => (x / len) * speed));
+    diagnostics?.reset(sim);
     bodies[GUEST].trail.count = 0; bodies[GUEST].trail.head = 0; bodies[GUEST].trail.lastT = sim.t;
     params.speedExp = Math.max(params.speedExp, 2); shared.paused = false; refreshGui();
     say(`A second Sun is coming in from beyond Neptune at 30 km/s. It will pass about ${miss.toFixed(0)} AU from the Sun in ${(40 / speed / 365.25).toFixed(0)} years. Press R to put everything back.`, 16);
@@ -296,6 +302,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   function applySunMass() {
     if (effects.exploded) { sim.massMult[0] = 0; say('There is no Sun left to make heavier. Press R to put everything back.'); }
     sim.updateMasses();
+    diagnostics?.reset(sim);
     params.sunGravity = Math.min(10, sim.massMult[0]);
     if (focus === 0) params.focusMassExp = Math.log10(Math.max(sim.massMult[0], 0.01));
     refreshGui();
@@ -416,13 +423,18 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   fView.add(params, 'orbits').name('Orbit lines');
   fView.add(params, 'trails').name('Trails');
   const fPhys = fSolar.addFolder('Physics').close();
+  fPhys.add(params, 'diagnostics').name('Physics diagnostics').onChange(enabled => {
+    diagnostics = enabled ? new Diagnostics(sim) : null;
+  });
+  fPhys.add({ rebase: () => diagnostics?.reset(sim) }, 'rebase').name('Reset drift baseline');
   fPhys.add(params, 'sunGravity', 0, 10, 0.01).name('Sun gravity ×').onChange((v) => { sim.massMult[0] = v; applySunMass(); });
   fPhys.add(params, 'over9000').name('Sun gravity: over 9000!');
   fPhys.add(params, 'secondSun').name('Throw in a second Sun');
-  fPhys.add(params, 'G', 0, 5, 0.01).name('Gravitational constant ×').onChange((v) => { sim.gMult = v; sim.computeAcc(); });
+  fPhys.add(params, 'G', 0, 5, 0.01).name('Gravitational constant ×').onChange((v) => { sim.gMult = v; sim.computeAcc(); diagnostics?.reset(sim); });
   fPhys.add(params, 'focusMassExp', -2, 4, 0.01).name('Focused body mass × 10^').onChange((v) => {
     sim.massMult[focus] = Math.pow(10, v);
-    if (focus === 0) applySunMass(); else sim.updateMasses();
+    if (focus === 0) applySunMass();
+    else { sim.updateMasses(); diagnostics?.reset(sim); }
   });
 
   // Jump to a date: the real solar system at that moment (collisions are undone, parameters are kept).
@@ -431,6 +443,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     if (sunMultBeforeBoom !== null) { sim.massMult[0] = 1; sunMultBeforeBoom = null; params.sunGravity = 1; if (focus === 0) params.focusMassExp = 0; refreshGui(); }
     effects.reset();
     sim.reset((ms - J2000_MS) / 86400000);
+    if (diagnostics) diagnostics = new Diagnostics(sim);
     clearTrails();
     bodies.forEach((b) => { b.label.style.display = ''; });
   }
@@ -512,6 +525,14 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       if (el.a !== undefined) rows.push(['Eccentricity', fmt(el.e)]);
       rows.push(['Orbital period', el.bound ? fmtDays(el.period) : 'unbound – escaping']);
     }
+    if (diagnostics) {
+      const drift = diagnostics.drift(sim);
+      const relative = value => value == null ? 'undefined' : value.toExponential(2);
+      rows.push(['ΔE / |E₀|', relative(drift.energy)], ['|ΔL| / |L₀|', relative(drift.angular)]);
+      for (const event of diagnostics.events.slice(-3)) {
+        rows.push(['J2000 ' + event.t.toFixed(2) + ' d', event.body + ' · ' + event.kind]);
+      }
+    }
     hud.infoEl.innerHTML = `<h2>${d.name}</h2><table>${rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`;
   }
 
@@ -526,6 +547,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     if (run) advanced = sim.advance(dtReal * Math.pow(10, params.speedExp) * (params.reverse ? -1 : 1));
     frameAdvance = advanced;
     handleCollisions();
+    if (advanced) diagnostics?.observe(sim);
     const swarmReady = swarm ? swarm.step() : false; // may jump the date, so it runs before the layout
     if (dtReal > 0 && run) {
       lagging = Math.abs(advanced) < 0.9 * dtReal * Math.pow(10, params.speedExp);
