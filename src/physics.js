@@ -32,6 +32,11 @@ function elementsToState(el, mu, tDays) {
 }
 
 export class Sim {
+  // Copy the entire live state, including typed arrays, the index Map and pending collisions.
+  fork() {
+    return Object.assign(Object.create(Sim.prototype), structuredClone(this));
+  }
+
   constructor(defs) {
     this.defs = defs;
     const n = (this.n = defs.length);
