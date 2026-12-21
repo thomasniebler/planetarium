@@ -1,0 +1,842 @@
+[
+{
+"name": "Andromeda (M31)",
+"file": "galaxies/andromeda-m31.jpg",
+"fov": 4.11667,
+"pa": 35.6,
+"q": 0.35,
+"type": "spiral",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "Triangulum (M33)",
+"file": "galaxies/triangulum-m33.jpg",
+"fov": 1.53833,
+"pa": 23.0,
+"q": 0.58,
+"type": "spiral",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "Large Magellanic Cloud",
+"file": "galaxies/large-magellanic-cloud.jpg",
+"fov": 13.975,
+"pa": 44.4,
+"q": 0.96,
+"type": "irregular",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "Small Magellanic Cloud",
+"file": "galaxies/small-magellanic-cloud.jpg",
+"fov": 6.93333,
+"pa": 43.3,
+"q": 0.68,
+"type": "irregular",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "Centaurus A (NGC 5128)",
+"file": "galaxies/centaurus-a-ngc-5128.jpg",
+"fov": 0.56333,
+"pa": 32.8,
+"q": 0.72,
+"type": "elliptical",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "M81",
+"file": "galaxies/m81.jpg",
+"fov": 0.585,
+"pa": 154.9,
+"q": 0.55,
+"type": "spiral",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "Sculptor Galaxy (NGC 253)",
+"file": "galaxies/sculptor-galaxy-ngc-253.jpg",
+"fov": 0.59583,
+"pa": 46.8,
+"q": 0.32,
+"type": "spiral",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "Southern Pinwheel (M83)",
+"file": "galaxies/southern-pinwheel-m83.jpg",
+"fov": 0.28167,
+"pa": 176.7,
+"q": 0.92,
+"type": "spiral",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "IC 342",
+"file": "galaxies/ic-342.jpg",
+"fov": 0.455,
+"pa": 80.3,
+"q": 0.87,
+"type": "spiral",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "Maffei 1",
+"file": "galaxies/maffei-1.jpg",
+"fov": 0.17333,
+"pa": 81.4,
+"q": 0.79,
+"type": "elliptical",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "NGC 4945",
+"file": "galaxies/ngc-4945.jpg",
+"fov": 0.43333,
+"pa": 46.9,
+"q": 0.29,
+"type": "spiral",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "Circinus Galaxy",
+"file": "galaxies/circinus-galaxy.jpg",
+"fov": 0.15167,
+"pa": 30.5,
+"q": 0.42,
+"type": "spiral",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "M82",
+"file": "galaxies/m82.jpg",
+"fov": 0.24267,
+"pa": 62.6,
+"q": 0.35,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "NGC 1313",
+"file": "galaxies/ngc-1313.jpg",
+"fov": 0.19717,
+"pa": 173.6,
+"q": 0.67,
+"type": "spiral",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "NGC 2403",
+"file": "galaxies/ngc-2403.jpg",
+"fov": 0.47667,
+"pa": 119.8,
+"q": 0.49,
+"type": "spiral",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "NGC 4236",
+"file": "galaxies/ngc-4236.jpg",
+"fov": 0.47667,
+"pa": 160.3,
+"q": 0.29,
+"type": "spiral",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "NGC 7793",
+"file": "galaxies/ngc-7793.jpg",
+"fov": 0.2015,
+"pa": 100.3,
+"q": 0.63,
+"type": "spiral",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "NGC 4449",
+"file": "galaxies/ngc-4449.jpg",
+"fov": 0.13433,
+"pa": 63.4,
+"q": 0.6,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "NGC 247",
+"file": "galaxies/ngc-247.jpg",
+"fov": 0.46367,
+"pa": 172.6,
+"q": 0.31,
+"type": "spiral",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "NGC 5102",
+"file": "galaxies/ngc-5102.jpg",
+"fov": 0.1885,
+"pa": 47.1,
+"q": 0.42,
+"type": "lenticular",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "NGC 55",
+"file": "galaxies/ngc-55.jpg",
+"fov": 0.69333,
+"pa": 107.2,
+"q": 0.22,
+"type": "spiral",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "NGC 300",
+"file": "galaxies/ngc-300.jpg",
+"fov": 0.47667,
+"pa": 107.8,
+"q": 0.79,
+"type": "spiral",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "NGC 1569",
+"file": "galaxies/ngc-1569.jpg",
+"fov": 0.078,
+"pa": 126.6,
+"q": 0.52,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "NGC 4244",
+"file": "galaxies/ngc-4244.jpg",
+"fov": 0.35967,
+"pa": 47.1,
+"q": 0.14,
+"type": "spiral",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "NGC2976",
+"file": "galaxies/ngc2976.jpg",
+"fov": 0.12783,
+"pa": 145.3,
+"q": 0.54,
+"type": "spiral",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "ESO 274-001",
+"file": "galaxies/eso-274-001.jpg",
+"fov": 0.23833,
+"pa": 35.9,
+"q": 0.14,
+"type": "spiral",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "NGC 4395",
+"file": "galaxies/ngc-4395.jpg",
+"fov": 0.286,
+"pa": 147.9,
+"q": 0.75,
+"type": "spiral",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "NGC 3077",
+"file": "galaxies/ngc-3077.jpg",
+"fov": 0.117,
+"pa": 48.9,
+"q": 0.77,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "Cassiopea dIrr 1",
+"file": "galaxies/cassiopea-dirr-1.jpg",
+"fov": 0.08667,
+"pa": 82.9,
+"q": 0.81,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "NGC 4214",
+"file": "galaxies/ngc-4214.jpg",
+"fov": 0.18417,
+"pa": 9.5,
+"q": 0.88,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "NGC 1042",
+"file": "galaxies/ngc-1042.jpg",
+"fov": 0.10183,
+"pa": 38.9,
+"q": 0.79,
+"type": "spiral",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "NGC 4151",
+"file": "galaxies/ngc-4151.jpg",
+"fov": 0.1365,
+"pa": 134.5,
+"q": 0.61,
+"type": "spiral",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "NGC 5253",
+"file": "galaxies/ngc-5253.jpg",
+"fov": 0.10833,
+"pa": 43.5,
+"q": 0.4,
+"type": "irregular",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "UGCA 105",
+"file": "galaxies/ugca-105.jpg",
+"fov": 0.10833,
+"pa": 13.3,
+"q": 0.45,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "IC 2574",
+"file": "galaxies/ic-2574.jpg",
+"fov": 0.286,
+"pa": 56.6,
+"q": 0.46,
+"type": "irregular",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "ESO 383-087",
+"file": "galaxies/eso-383-087.jpg",
+"fov": 0.08667,
+"pa": 78.4,
+"q": 0.86,
+"type": "irregular",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "Holmberg II",
+"file": "galaxies/holmberg-ii.jpg",
+"fov": 0.17117,
+"pa": 40.7,
+"q": 0.71,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "NGC 5204",
+"file": "galaxies/ngc-5204.jpg",
+"fov": 0.10833,
+"pa": 172.4,
+"q": 0.58,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "NGC 625",
+"file": "galaxies/ngc-625.jpg",
+"fov": 0.12567,
+"pa": 94.3,
+"q": 0.31,
+"type": "irregular",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "NGC 4424",
+"file": "galaxies/ngc-4424.jpg",
+"fov": 0.078,
+"pa": 91.9,
+"q": 0.47,
+"type": "spiral",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "NGC 404",
+"file": "galaxies/ngc-404.jpg",
+"fov": 0.07583,
+"pa": 74.9,
+"q": 0.85,
+"type": "lenticular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "NGC 5206",
+"file": "galaxies/ngc-5206.jpg",
+"fov": 0.06933,
+"pa": 28.8,
+"q": 0.76,
+"type": "lenticular",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "NGC 1560",
+"file": "galaxies/ngc-1560.jpg",
+"fov": 0.21233,
+"pa": 21.8,
+"q": 0.1,
+"type": "spiral",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "NGC 2915",
+"file": "galaxies/ngc-2915.jpg",
+"fov": 0.04117,
+"pa": 127.4,
+"q": 0.51,
+"type": "irregular",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "NGC 5264",
+"file": "galaxies/ngc-5264.jpg",
+"fov": 0.05417,
+"pa": 52.1,
+"q": 0.74,
+"type": "irregular",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "NGC 147",
+"file": "galaxies/ngc-147.jpg",
+"fov": 0.286,
+"pa": 30.0,
+"q": 0.46,
+"type": "elliptical",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "IC 4182",
+"file": "galaxies/ic-4182.jpg",
+"fov": 0.13,
+"pa": 87.1,
+"q": 0.83,
+"type": "spiral",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "M110 (NGC 205)",
+"file": "galaxies/m110-ngc-205.jpg",
+"fov": 0.47667,
+"pa": 149.6,
+"q": 0.48,
+"type": "elliptical",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "NGC 2366",
+"file": "galaxies/ngc-2366.jpg",
+"fov": 0.1755,
+"pa": 25.6,
+"q": 0.2,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "M32",
+"file": "galaxies/m32.jpg",
+"fov": 0.1885,
+"pa": 136.9,
+"q": 0.69,
+"type": "elliptical",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "ESO 245-005",
+"file": "galaxies/eso-245-005.jpg",
+"fov": 0.19468,
+"pa": 16.3,
+"q": 0.67,
+"type": "irregular",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "ESO219-010",
+"file": "galaxies/eso219-010.jpg",
+"fov": 0.11012,
+"pa": 135.9,
+"q": 0.94,
+"type": "irregular",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "IC 5152",
+"file": "galaxies/ic-5152.jpg",
+"fov": 0.11267,
+"pa": 93.2,
+"q": 0.84,
+"type": "irregular",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "UGCA 92",
+"file": "galaxies/ugca-92.jpg",
+"fov": 0.16303,
+"pa": 69.3,
+"q": 0.48,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "KKs 59",
+"file": "galaxies/kks-59.jpg",
+"fov": 0.14517,
+"pa": 167.2,
+"q": 0.39,
+"type": "irregular",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "NGC 59",
+"file": "galaxies/ngc-59.jpg",
+"fov": 0.05633,
+"pa": 119.2,
+"q": 0.47,
+"type": "lenticular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "IC 4662",
+"file": "galaxies/ic-4662.jpg",
+"fov": 0.06067,
+"pa": 107.7,
+"q": 0.67,
+"type": "irregular",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "ESO 324-024",
+"file": "galaxies/eso-324-024.jpg",
+"fov": 0.13252,
+"pa": 68.7,
+"q": 0.67,
+"type": "irregular",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "Barnard's Galaxy (NGC 6822)",
+"file": "galaxies/barnard-s-galaxy-ngc-6822.jpg",
+"fov": 0.33583,
+"pa": 161.9,
+"q": 0.93,
+"type": "irregular",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "DDO 165",
+"file": "galaxies/ddo-165.jpg",
+"fov": 0.07583,
+"pa": 93.7,
+"q": 0.45,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "NGC 185",
+"file": "galaxies/ngc-185.jpg",
+"fov": 0.2535,
+"pa": 42.5,
+"q": 0.74,
+"type": "elliptical",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "DDO 168",
+"file": "galaxies/ddo-168.jpg",
+"fov": 0.08667,
+"pa": 150.1,
+"q": 0.41,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "NGC 4068",
+"file": "galaxies/ngc-4068.jpg",
+"fov": 0.06933,
+"pa": 30.3,
+"q": 0.62,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "DDO 133",
+"file": "galaxies/ddo-133.jpg",
+"fov": 0.0975,
+"pa": 160.8,
+"q": 0.5,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "ESO 269-058",
+"file": "galaxies/eso-269-058.jpg",
+"fov": 0.1231,
+"pa": 81.4,
+"q": 0.57,
+"type": "irregular",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "ESO 059-001",
+"file": "galaxies/eso-059-001.jpg",
+"fov": 0.09924,
+"pa": 142.0,
+"q": 0.67,
+"type": "irregular",
+"survey": "CDS/P/DESI-Legacy-Surveys/DR10/color",
+"credit": "DESI Legacy Imaging Surveys DR10, via CDS hips2fits"
+},
+{
+"name": "KK 35",
+"file": "galaxies/kk-35.jpg",
+"fov": 0.10911,
+"pa": 0,
+"q": 0.7,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "NGC 5237",
+"file": "galaxies/ngc-5237.jpg",
+"fov": 0.04333,
+"pa": 84.5,
+"q": 0.81,
+"type": "irregular",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "IC 1613",
+"file": "galaxies/ic-1613.jpg",
+"fov": 0.34667,
+"pa": 65.8,
+"q": 0.84,
+"type": "irregular",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "NGC 5238",
+"file": "galaxies/ngc-5238.jpg",
+"fov": 0.03683,
+"pa": 175.6,
+"q": 0.67,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "IC 4316",
+"file": "galaxies/ic-4316.jpg",
+"fov": 0.039,
+"pa": 58.1,
+"q": 0.62,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "UGCA 442",
+"file": "galaxies/ugca-442.jpg",
+"fov": 0.13867,
+"pa": 47.4,
+"q": 0.25,
+"type": "irregular",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "IC 3687",
+"file": "galaxies/ic-3687.jpg",
+"fov": 0.05417,
+"pa": 25.4,
+"q": 0.82,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "DDO 82",
+"file": "galaxies/ddo-82.jpg",
+"fov": 0.10982,
+"pa": 176.5,
+"q": 0.51,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "IC 10",
+"file": "galaxies/ic-10.jpg",
+"fov": 0.1365,
+"pa": 143.1,
+"q": 0.44,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "Holmberg I",
+"file": "galaxies/holmberg-i.jpg",
+"fov": 0.078,
+"pa": 112.9,
+"q": 0.56,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "NGC 3109",
+"file": "galaxies/ngc-3109.jpg",
+"fov": 0.41167,
+"pa": 90.3,
+"q": 0.2,
+"type": "irregular",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "UGC 685",
+"file": "galaxies/ugc-685.jpg",
+"fov": 0.04399,
+"pa": 116.2,
+"q": 0.69,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "DDO 126",
+"file": "galaxies/ddo-126.jpg",
+"fov": 0.08292,
+"pa": 137.6,
+"q": 0.48,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "UGC 2773",
+"file": "galaxies/ugc-2773.jpg",
+"fov": 0.09313,
+"pa": 131.4,
+"q": 0.79,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "ESO 272-025",
+"file": "galaxies/eso-272-025.jpg",
+"fov": 0.1023,
+"pa": 70.8,
+"q": 0.68,
+"type": "irregular",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "UGC 8245",
+"file": "galaxies/ugc-8245.jpg",
+"fov": 0.05223,
+"pa": 70.7,
+"q": 0.34,
+"type": "irregular",
+"survey": "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+"credit": "Pan-STARRS1 DR1 (PS1 Science Consortium, STScI), via CDS hips2fits"
+},
+{
+"name": "ESO 325-011",
+"file": "galaxies/eso-325-011.jpg",
+"fov": 0.08643,
+"pa": 134.4,
+"q": 0.54,
+"type": "irregular",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+},
+{
+"name": "NGC 5011C",
+"file": "galaxies/ngc-5011c.jpg",
+"fov": 0.04762,
+"pa": 144.1,
+"q": 0.78,
+"type": "irregular",
+"survey": "CDS/P/DSS2/color",
+"credit": "DSS2 colour (Caltech, STScI, ESO), via CDS hips2fits"
+}
+]
