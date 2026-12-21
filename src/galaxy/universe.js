@@ -25,11 +25,15 @@ import { createSound, PULSARS } from './sound.js';
 import { createVR } from './vr.js';
 import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView, eqDir, solarToScene } from './skymath.js';
 import { createSolarSystem, U as SOLAR_U } from '../solar/system.js';
+import { solarSpec, siteOnEarth } from '../solar/landing.js';
+import { createExoLayer } from '../solar/exolayer.js';
+import { cityWorlds } from './exoworlds.js';
 import { BODIES } from '../bodies.js';
 import { createGalaxyViews } from './galaxyviews.js';
 import { createSStars } from './sstars.js';
 import { createStarViews } from './starviews.js';
 import { createMilkyWayDetail } from './mwdetail.js';
+import { createApi } from '../api.js';
 
 const QUALITY = Number(query.get('n') ?? (LOW ? 0.35 : 1));
 // The page opens at the planets, unless the link asks for something out in the galaxy (old Local Group links carry ?lg).
@@ -62,7 +66,7 @@ const sight = {
   ms: query.has('time') && !Number.isNaN(Date.parse(query.get('time'))) ? Date.parse(query.get('time')) : Date.now(), rate: 1,
 };
 // Spaceship: shared with spaceship.js. Time-lapse in Earth years per second of watching (10^x).
-const craft = { on: false, drive: 'sublight', lapseExp: 0, relativity: true, thrustG: 1 };
+const craft = { on: false, local: false, /* false | 'sun' | 'exo' */ drive: 'sublight', lapseExp: 0, relativity: true, thrustG: 1 }; // local: among the planets
 const LAPSE_MIN = -9; // 10^-7.5 years per second is real time; below that, slow motion (for the black hole)
 const FOCI = ['–', 'Local Group', ...GALAXIES.map((g) => g.name)];
 // A selection of the real objects for the "Go to" menu; every label in the scene can be clicked as well.
@@ -298,23 +302,33 @@ function standHere() {
   setEarth(true, it);
 }
 function showMode() {
-  const mode = sight.on ? 'earth' : craft.on ? 'ship' : 'space';
+  const mode = onSurface ? 'walk' : sight.on ? 'earth' : craft.on ? 'ship' : 'space';
   document.body.classList.toggle('earth', sight.on); document.body.classList.toggle('ship', craft.on);
   modeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
-  helpEl.textContent = { earth: HELP_EARTH, ship: HELP_SHIP, space: HELP_SPACE }[mode];
+  helpEl.textContent = { earth: HELP_EARTH, ship: craft.local ? HELP_LOCAL : HELP_SHIP, space: HELP_SPACE, walk: HELP_WALK }[mode];
   refreshGui();
 }
-const setMode = (mode) => { if (mode === 'earth') setEarth(true); else if (mode === 'ship') setShip(true); else { setEarth(false); setShip(false); } };
+const setMode = (mode) => {
+  const w = leaveSurface();
+  if (mode === 'walk') { if (w) landOn(w.body, w.up, w.layer); else startOnEarth(); return; }
+  if (w) resumeShipAt(w);
+  if (mode === 'earth') setEarth(true); else if (mode === 'ship') setShip(true); else { setEarth(false); setShip(false); }
+};
 
 // The spaceship takes over the camera where it is. The world stays at today while flying.
 function setShip(on) {
   if (on === craft.on) return;
   if (on) {
     if (sight.on) setEarth(false);
-    releaseSolar();
-    ensureToday();
     craft.on = true; controls.enabled = false; flyTo = null; flyDir = null;
-    ship.enter(camera.position, camera.quaternion);
+    // among the planets the Solar system flies the ship (true sizes, cruise drive); further out the interstellar one
+    if (fadeNow > 0.5 && camera.position.distanceTo(sunWorld) / AU_KPC < TAKE) enterLocalShip();
+    else { releaseSolar(); ensureToday(); ship.enter(camera.position, camera.quaternion); }
+  } else if (craft.local === 'exo') {
+    leaveExoShip(false); craft.on = false; ship.leave(); controls.enabled = true;
+    const ahead = 1e-6; controls.target.copy(camera.position).add(ship.forward(tmpA).multiplyScalar(ahead)); camera.up.set(0, 1, 0);
+  } else if (craft.local) {
+    solar.stopPilot(); craft.local = false; craft.on = false; controls.enabled = false;
   } else {
     // hand the camera back to the orbit controls, looking at a point ahead
     craft.on = false; ship.leave(); controls.enabled = true; rel.uBeta.value = 0;
@@ -325,6 +339,76 @@ function setShip(on) {
     focusPoint(lastFocus); flyTo = null; flyDir = null;
   }
   showMode();
+}
+
+// the ship among the planets, from where the camera is now
+function enterLocalShip() {
+  tmpA.subVectors(camera.position, sunWorld).applyQuaternion(SOLAR_QI).multiplyScalar(SOLAR_U / AU_KPC);
+  tmpQ.copy(SOLAR_QI).multiply(camera.quaternion);
+  if (!solar.owns) solar.take(tmpA);
+  solar.startPilot(tmpA, tmpQ);
+  if (craft.on) ship.leave();
+  craft.on = true; craft.local = 'sun'; controls.enabled = false; flyTo = null; flyDir = null; pendingPlanet = null;
+  rel.uBeta.value = 0; shipInfo = null;
+  if (autoPaused) { params.paused = false; autoPaused = false; }
+  showClock(); showMode();
+}
+// out of the planets' reach: the interstellar ship takes over, standing still where the camera is
+function leaveLocalShip() {
+  followSolar();
+  solar.stopPilot(); craft.local = false;
+  releaseSolar(true);
+  ship.enter(camera.position, camera.quaternion);
+  toast('Out of the Solar system: the interstellar drive takes over. W speeds up towards the speed of light, G changes the drive.', 8);
+  showMode();
+}
+
+// The planets of another star: arriving within TAKE of a star with known planets, the ship is handed to a layer that
+// draws that system up close (exolayer.js); out past RELEASE the interstellar ship takes it back.
+let exoLayer = null, exoHost = null;
+const exoWorld = new THREE.Vector3();
+const LL = () => (craft.local === 'exo' ? exoLayer : solar);
+const bodyName = (i) => (craft.local === 'exo' || onSurface?.layer === 'exo' ? exoLayer.name(i) : BODIES[i].name);
+function nearestHost() {
+  if (!exo || !sky) return null;
+  const c = sky.state.camLocal, take = TAKE / 206264.806;
+  let best = null, bestD = take;
+  for (const h of exo.hosts) {
+    if (h.isSun) continue;
+    const d = Math.hypot(h.local[0] - c[0], h.local[1] - c[1], h.local[2] - c[2]);
+    if (d < bestD) { best = h; bestD = d; }
+  }
+  return best;
+}
+function enterExoShip(host, from = null) {
+  exoLayer ??= createExoLayer({ renderer, labelRoot, LOW, cities: cityWorlds(exo.hosts.map((h) => h.system)) });
+  exoLayer.build(host, exo.state.active === host.name ? exo.state.t : 0);
+  exoHost = host; sky.world(host, exoWorld); sky.setStarMag(host, 99);
+  if (from) exoLayer.takeoffFrom(from.body, from.up, 2);
+  else exoLayer.startPilot(tmpA.subVectors(camera.position, exoWorld).divideScalar(AU_KPC), camera.quaternion);
+  if (craft.on && !craft.local) ship.leave();
+  craft.on = true; craft.local = 'exo'; controls.enabled = false; flyTo = null; flyDir = null; shipInfo = null; rel.uBeta.value = 0;
+  realFocus = host;
+  const sys = host.system, cityHere = exoLayer.sim.defs.filter((d) => d.world?.kind === 'city').map((d) => d.name);
+  if (!from) toast(`Arrived at ${host.name}: ${sys.planets.length} known planet${sys.planets.length > 1 ? 's' : ''}, drawn at their true sizes.${cityHere.length ? ` ${cityHere.join(', ')} is a city world.` : ''} Click a name to turn towards it; fly down to land. (Their surfaces are invented: nobody knows what they look like.)`, 12);
+  showMode(); emitApi('system', { star: host.name });
+}
+function leaveExoShip(toShip = true) {
+  if (craft.local !== 'exo') return;
+  followExo();
+  exoLayer.stopPilot(); exoLayer.hideLabels(); exoLayer.clear();
+  if (exoHost) sky.setStarMag(exoHost, boom?.nova.item === exoHost ? 99 : null);
+  exoHost = null; craft.local = false;
+  if (toShip) { ship.enter(camera.position, camera.quaternion); toast('Back on the interstellar drive.'); }
+  showMode(); emitApi('system', { star: null });
+}
+// the page's camera, from the layer's: the layer's axes are the scene's, centred on the star
+function followExo() {
+  sky.world(exoHost, exoWorld);
+  exoLayer.shipFromStar(tmpA);
+  camera.position.copy(exoWorld).addScaledVector(tmpA, AU_KPC);
+  camera.quaternion.copy(exoLayer.camera.quaternion);
+  camera.fov = 45; camera.near = 1e-13; camera.far = 1e8; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 }
 
 // --- the black hole in the Galactic centre ---------------------------------------------------------
@@ -490,6 +574,7 @@ function takeSolar() {
 function releaseSolar(out = false) {
   if (!solar.owns) return;
   followSolar();
+  if (craft.local) { solar.stopPilot(); craft.local = false; ship.enter(camera.position, camera.quaternion); }
   solar.release();
   controls.enabled = !sight.on && !craft.on;
   if (sky) { realFocus = sky.find('Sun'); params.goto = 'Sun'; params.focus = '–'; focusPoint(lastFocus); }
@@ -599,9 +684,18 @@ const vr = createVR({ renderer, scene, camera });
 vr.state.onSupport = (ok) => { if (ok) fView.add({ go: () => vr.enter().catch((e) => toast(`VR did not start: ${e.message}`)) }, 'go').name('Enter VR (experimental)'); };
 if (innerWidth < 700) gui.close();
 addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-  if (craft.on) { // on board: space or X stops, G changes the drive, , and . set the time-lapse (W/S/Q/E and arrows: spaceship.js)
-    if (e.code === 'Space' || e.code === 'KeyX') { e.preventDefault(); ship.stop(); }
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || onSurface) return; // on foot: src/surface has the keys
+  if (craft.local) { // among the planets: W/S/Q/E, arrows, wheel and drag are pilot.js's
+    if (e.code === 'Space') { e.preventDefault(); fireLaser(); }
+    else if (e.code === 'KeyX') LL().pilot.stop();
+    else if (e.code === 'KeyR' && craft.local === 'sun') { solar.resetSim(); toast('Back to today: every body is back where it is right now.'); }
+    else if (e.code === 'KeyL') { const pl = LL().pilot, i = pl.state.nearest; if (i > 0) { pl.aimAt(i); pl.state.throttle = 1; toast(`Landing on ${bodyName(i)}: the cruise drive slows down by itself as the ground comes closer.`); } }
+    else if (e.key === 'Escape') setShip(false);
+    else if (e.code === 'KeyM') setSound(!params.sound);
+    else return;
+  } else if (craft.on) { // on board: X stops, space fires, G changes the drive, , and . set the time-lapse (W/S/Q/E and arrows: spaceship.js)
+    if (e.code === 'KeyX') ship.stop();
+    else if (e.code === 'Space') { e.preventDefault(); fireLaser(); }
     else if (e.code === 'KeyG') ship.setDrive({ sublight: 'engine', engine: 'warp', warp: 'sublight' }[craft.drive]);
     else if (e.code === 'KeyR') craft.relativity = !craft.relativity;
     else if (e.key === ',') craft.lapseExp = Math.max(LAPSE_MIN, craft.lapseExp - 0.25);
@@ -624,7 +718,7 @@ addEventListener('keydown', (e) => {
   refreshGui();
 });
 addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); solar.resize();
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); solar.resize(); exoLayer?.resize(); surface?.resize();
   renderer.setSize(innerWidth, innerHeight);
 });
 
@@ -636,7 +730,9 @@ const HELP_SPACE = helpEl.textContent;
 const modeBtns = [...document.querySelectorAll('#modes button')];
 modeBtns.forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 const HELP_EARTH = 'drag: look around · wheel: zoom in · click a name: turn to it · E or Esc: back into space';
-const HELP_SHIP = 'W / S or wheel: faster / slower · drag or arrows: steer · Q / E: roll · click a name: turn towards it · space: stop · G: next drive · , / . : time-lapse · R: relativistic view · Esc: leave the ship';
+const HELP_SHIP = 'W / S or wheel: faster / slower · drag or arrows: steer · Q / E: roll · click a name: turn towards it · space: fire the laser · X: stop · G: next drive · , / . : time-lapse · R: relativistic view · Esc: leave the ship';
+const HELP_WALK = 'click: look with the mouse (Esc frees it) · W A S D: walk · Shift: run · space: jump · F or click: laser · E: pick up / talk · G: drop · H: drink · P: you know · T at the ship: take off';
+const HELP_LOCAL = 'W / S or wheel: throttle · Shift: boost · drag or arrows: steer · Q / E: roll · click a name: turn towards it · L: land on the nearest body · space: fire the laser · X: stop · Esc: leave the ship';
 let shipInfo = null;
 const fmtYears = (y) => (y < 60 / 3.15576e7 ? `${(y * 3.15576e7).toPrecision(2)} seconds` : y < 3600 / 3.15576e7 ? `${(y * 525960).toFixed(1)} minutes` : y < 1 / 365.25 ? `${(y * 8766).toFixed(1)} hours` : y < 1 ? `${(y * 365.25).toFixed(1)} days` : y < 1e4 ? `${y.toFixed(y < 100 ? 2 : 0)} years`
   : y < 1e6 ? `${(y / 1e3).toFixed(1)} thousand years` : y < 1e9 ? `${(y / 1e6).toFixed(2)} million years` : `${(y / 1e9).toFixed(2)} billion years`);
@@ -769,6 +865,164 @@ function lightFacts() {
   return html;
 }
 
+// --- on board among the planets: the laser, landing and taking off, the bucket list -------------------
+const AU_KM = 149597870.7;
+const fmtKm = (km) => (km < 1 ? `${Math.round(km * 1000)} m` : km < 1e5 ? `${km < 100 ? km.toFixed(1) : Math.round(km).toLocaleString('en')} km`
+  : km < 7.5e6 ? `${(km / 1e6).toPrecision(3)} million km` : `${(km / AU_KM).toPrecision(3)} AU`);
+const fmtKmS = (kms) => (kms < 1 ? `${Math.round(kms * 1000)} m/s` : kms < 3e4 ? `${kms < 100 ? kms.toFixed(1) : Math.round(kms).toLocaleString('en')} km/s`
+  : `${(kms / 299792.458).toPrecision(3)} × the speed of light`);
+// things to do in the Solar system (src/surface completes them)
+const MISSIONS = [
+  { id: 'deliver-crate', text: 'Bring the crate from Earth to Mars', action: 'drop', item: 'crate', where: 'Mars', done: false },
+  { id: 'jupiter-dump', text: 'Take a dump on Jupiter', action: 'poop', where: 'Jupiter', done: false },
+  { id: 'pluto-drink', text: 'Have a drink on Pluto', action: 'drink', where: 'Pluto', done: false },
+];
+// what has been destroyed; while on a surface, the surface module keeps the count (and hands it back on leaving)
+const tally = { creatures: 0, sages: 0, buildings: 0, rocks: 0, trees: 0, celestial: 0, stars: 0 };
+let carrying = [];                 // what the astronaut has with them, from world to world
+let surface = null, surfaceLoading = null, onSurface = null, surfacePanel = '';
+const surfaceHud = { say: (text, seconds = 5) => toast(text, seconds), setPanel: (html) => { surfacePanel = html; } };
+
+// on board, close over a planet: it fills the view, and the stars' names would float on top of it
+const planetBelow = () => { if (!craft.local) return false; const L = LL(), st = L.pilot.state; return st.nearest > 0 && st.alt < 0.6 * L.radiusAU(st.nearest); };
+function fireLaser() {
+  if (craft.local) {
+    const i = LL().fireLaser();
+    if (i >= 0) blowUpBody(i);
+    return;
+  }
+  if (!sky) return;
+  // out among the stars: the brightest star within about a degree of the nose
+  const it = sky.aimStar(sky.state.camLocal, sceneToEq(ship.forward(tmpA).toArray()), 0.02);
+  if (!it || it.isSun) { toast('The beam fades into the dark. Aim at a star: the brightest one within a degree of the nose is hit.'); return; }
+  realFocus = it; explode(); tally.stars++; emitApi('supernova', { star: it.name });
+  toast(`Direct hit: ${it.name} goes supernova. Its light needs time to reach you, so watch the countdown.`, 8);
+}
+function blowUpBody(i) {
+  const name = bodyName(i), moons = (craft.local === 'exo' || onSurface?.layer === 'exo' ? exoLayer : solar).blowUp(i);
+  if (!onSurface) tally.celestial++;
+  emitApi('destroyed', { body: name, moons: moons ?? [] });
+  if (i === 0 && exoHost && (craft.local === 'exo' || onSurface?.layer === 'exo')) { // another star: it goes supernova
+    realFocus = exoHost; explode(); if (!onSurface) tally.stars++; emitApi('supernova', { star: exoHost.name });
+    toast(`You shot ${name}, and it goes supernova. Its planets are next in line for the blast wave.`, 10);
+    return;
+  }
+  if (i === 0) toast('You shot the Sun, and it explodes. (Real stars do not do that when shot – but you are God.) Without it the planets fly off in straight lines. R brings everything back.', 12);
+  else toast(`${name} is gone.${moons?.length ? ` ${moons.join(', ')} ${moons.length > 1 ? 'fly' : 'flies'} on with ${moons.length > 1 ? 'their' : 'its'} own speed, now round the Sun – some may leave the Solar system for good.` : ''} Real gravity takes it from here. R brings everything back.`, 10);
+}
+function handlePilot(ev) {
+  if (!ev) return;
+  if (ev.type === 'burn') {
+    LL().pilot.takeoff(ev.body, ev.up, LL().radiusAU(ev.body) * AU_KM * 2);
+    toast(`You flew into ${bodyName(ev.body)}. At thousands of degrees on the surface (and millions inside) the ship lasted no time at all. A new one waits at a safer distance.`, 8);
+  } else if (ev.type === 'land') { emitApi('land', { body: bodyName(ev.body), system: exoHost?.name ?? 'Sun' }); landOn(ev.body, ev.up); }
+}
+function landOn(i, up, layer = craft.local === 'exo' ? 'exo' : 'sun') {
+  if (layer === 'exo') {
+    const sc = exoLayer.starColor();
+    enterSurface(solarSpec(exoLayer.sim, i, up, { tally, host: exoHost.name, sunName: exoHost.name, sunColor: sc }), { layer, body: i, up });
+    return;
+  }
+  const name = BODIES[i].name;
+  const here = MISSIONS.filter((m) => m.where === name && !m.done);
+  const pickups = name === 'Earth' && !MISSIONS[0].done && !carrying.includes('crate') ? ['crate'] : [];
+  enterSurface(solarSpec(solar.sim, i, up, { missions: here, pickups, tally }), { layer, body: i, up });
+}
+async function enterSurface(spec, where) {
+  onSurface = { ...where, spec };
+  if (!surface) {
+    surfaceLoading ??= import('../surface/surface.js').then((m) => m.createSurface({ renderer, hud: surfaceHud, low: LOW }));
+    surface = await surfaceLoading;
+  }
+  surface.inventory.length = 0; surface.inventory.push(...carrying);
+  if (surface.tally) Object.assign(surface.tally, tally);
+  surface.enter(spec);
+  solar.hideLabels(); exoLayer?.hideLabels(); labelRoot.style.display = 'none';
+  document.body.classList.add('surface');
+  showMode();
+}
+function leaveSurface() {
+  if (!onSurface) return null;
+  const where = onSurface;
+  carrying = [...surface.inventory];
+  if (surface.tally) Object.assign(tally, surface.tally);
+  surface.leave(); onSurface = null;
+  labelRoot.style.display = params.labels ? '' : 'none';
+  document.body.classList.remove('surface');
+  return where;
+}
+function handleSurface(ev) {
+  if (!ev) return;
+  if (ev.type === 'takeoff') { const w = leaveSurface(); resumeShipAt(w); emitApi('takeoff', { body: bodyName(w.body) }); }
+  else if (ev.type === 'shootSky') {
+    const sim = onSurface.layer === 'exo' ? exoLayer.sim : solar.sim;
+    const i = ev.target === 'star' ? 0 : sim.index.get(ev.target);
+    if (i === undefined || !sim.alive[i]) return;
+    blowUpBody(i); surface.skyBodyGone(ev.target);
+  } else if (ev.type === 'mission') {
+    const m = MISSIONS.find((x) => x.id === ev.id);
+    if (m && !m.done) {
+      m.done = true; emitApi('mission', { id: m.id, text: m.text });
+      const left = MISSIONS.filter((x) => !x.done);
+      toast(left.length ? `Done: ${m.text}. Still to do: ${left.map((x) => x.text.toLowerCase()).join('; ')}.` : 'Bucket list complete: crate on Mars, business on Jupiter, a drink on Pluto. The stars are next – every one of them has planets to land on.', 10);
+    }
+  }
+}
+// back on board, straight up from a surface
+function resumeShipAt({ layer, body: i, up }) {
+  if (sight.on) setEarth(false);
+  if (layer === 'exo') { exoLayer.takeoffFrom(i, up, 2); craft.on = true; craft.local = 'exo'; showMode(); return; }
+  if (!solar.owns) solar.take(new THREE.Vector3(1, 1, 1));
+  solar.takeoffFrom(i, up, 2);
+  craft.on = true; craft.local = 'sun'; controls.enabled = false; flyTo = null; flyDir = null; shipInfo = null; rel.uBeta.value = 0;
+  if (autoPaused) { params.paused = false; autoPaused = false; }
+  showClock(); showMode();
+}
+// the astronaut's day starts in Würzburg, next to the ship, with a crate for Mars
+function startOnEarth() {
+  if (craft.on) setShip(false);
+  if (sight.on) setEarth(false);
+  ensureToday(); solar.resetSim();
+  const e = solar.EARTH;
+  landOn(e, siteOnEarth(solar.dateMs()));
+}
+function surfaceFrame(dt) {
+  const ev = surface.update(dt);
+  handleSurface(ev);
+  if (!onSurface) return; // just took off
+  surface.render();
+  if (hudTick-- <= 0) {
+    const s = onSurface.spec;
+    timeEl.textContent = `On ${s.name ?? 'the surface'}`;
+    const todo = MISSIONS.filter((m) => !m.done);
+    speedEl.textContent = todo.length ? `To do: ${todo.map((m) => m.text).join(' · ')}` : 'Bucket list complete';
+    eventEl.textContent = performance.now() < toastUntil ? toastText : '';
+    infoEl.innerHTML = surfacePanel;
+    hudTick = 10;
+  }
+}
+function updateLocalShipHud() {
+  const L = LL(), st = L.pilot.state, kms = Math.abs(st.speed) * AU_KM;
+  timeEl.textContent = `Spaceship · ${fmtKmS(kms)}`;
+  speedEl.textContent = `cruise drive (not physics) · throttle ${Math.round(st.throttle * 100)} %${st.boost ? ' · boost ×8' : ''} · the planets move in real time · ${meter.fps.toFixed(0)} fps`;
+  const near = { name: bodyName(st.nearest) }, rows2 = [['Height above ' + near.name, fmtKm(st.alt * AU_KM)], ['Speed', fmtKmS(kms)], ['Moving along with', bodyName(st.ref)]];
+  if (st.aim >= 0) {
+    const P = L.pilot.position([0, 0, 0]), B = L.bodyAU(st.aim, tmpA);
+    const d = Math.hypot(B.x - P[0], B.y - P[1], B.z - P[2]) - L.radiusAU(st.aim);
+    rows2.push([`To ${bodyName(st.aim)}`, fmtKm(d * AU_KM)]);
+  }
+  const todo = MISSIONS.filter((m) => !m.done);
+  if (todo.length) rows2.push(['To do', todo.map((m) => esc(m.text)).join('<br>')]);
+  if (carrying.length) rows2.push(['On board', carrying.join(', ')]);
+  const t = tally; if (t.celestial || t.stars || t.creatures || t.sages) rows2.push(['Destroyed', `${t.celestial} moons and planets, ${t.stars} stars, ${t.creatures + t.sages} beings`]);
+  infoEl.innerHTML = `<h2>On board</h2><table>${rows2.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`;
+  const close = st.alt < 0.1 * L.radiusAU(st.nearest) && st.nearest > 0;
+  if (craft.local === 'exo' && st.aim > 0) { const w = exoLayer.world(st.aim); rows2.push(['World', `${w.kind === 'city' ? 'a city world' : w.kind}, ${w.g.toFixed(1)} m/s², ${Math.round(w.tempK - 273)} °C (invented)`]); }
+  eventEl.textContent = performance.now() < toastUntil ? toastText
+    : close ? `${near.name} below: fly down to land (the drive slows down by itself), or press L.`
+      : st.speed === 0 && st.throttle === 0 ? 'Engines idle. W or the wheel: throttle up; click a name to turn towards it.' : '';
+}
+
 function updateShipHud() {
   const i = shipInfo, s = ship.ship, lapse = Math.pow(10, craft.lapseExp);
   timeEl.textContent = `${i.warp ? 'Warp' : 'Spaceship'} · ${fmtSpeed(i)}`;
@@ -796,8 +1050,10 @@ function updateShipHud() {
 }
 
 // --- main loop -----------------------------------------------------------------------------------
-let last = performance.now(), wanted = 0, realAcc = 0;
+let last = performance.now(), wanted = 0, realAcc = 0, exoCheck = 0;
 function frame(now, xrFrame) {
+  if (onSurface && surface?.active) { const r = now - last; last = now; meter.tick(r); surfaceFrame(Math.min(r / 1000, 0.1)); return; }
+  if (onSurface) { last = now; return; } // still loading the surface
   vr.begin();
   const raw = now - last; last = now;
   meter.tick(raw);
@@ -824,15 +1080,25 @@ function frame(now, xrFrame) {
   const solarFade = vr.state.presenting ? 0 : fadeNear;
   fadeNow = solarFade;
   const camSunAU = camera.position.distanceTo(sunWorld) / AU_KPC;
-  if (solar.owns && (solarFade < 0.5 || sight.on || craft.on)) releaseSolar();
-  else if (solar.owns && solar.cameraFromSun(tmpA).length() / SOLAR_U > RELEASE) releaseSolar(true);
+  if (solar.owns && (solarFade < 0.5 || sight.on || (craft.on && !craft.local))) releaseSolar();
+  else if (solar.owns && solar.cameraFromSun(tmpA).length() / SOLAR_U > RELEASE) { if (craft.local) leaveLocalShip(); else releaseSolar(true); }
+  else if (craft.on && !craft.local && solarFade > 0.5 && !sight.on && camSunAU < TAKE) enterLocalShip();
   else if (!solar.owns && solarFade > 0.5 && !sight.on && !craft.on && camSunAU < TAKE && controls.target.distanceTo(sunWorld) < 0.1 * camSunAU * AU_KPC
     && (flyTo === null || focusPoint(tmpC).distanceTo(sunWorld) < 1e-9)) takeSolar(); // not while leaving for somewhere else
-  const swarmReady = solar.step(dtReal, solar.owns && !params.paused && !sight.on && !craft.on);
+  const swarmReady = solar.step(dtReal, craft.local === 'sun' || (solar.owns && !params.paused && !sight.on && !craft.on));
+  if (craft.local === 'sun') handlePilot(solar.pilotEvent);
+  // another star's planets: arriving, flying among them, leaving
+  if (craft.on && !craft.local && exo && sky && (exoCheck = (exoCheck + 1) % 15) === 0) { const h = nearestHost(); if (h) enterExoShip(h); }
+  if (craft.local === 'exo') {
+    exoLayer.step(dtReal);
+    handlePilot(exoLayer.pilotEvent);
+    if (craft.local === 'exo' && exoLayer.shipFromStar(tmpA).length() > RELEASE) leaveExoShip();
+  }
 
   let orbit = 1;
   if (sight.on) earthInfo = earth.update(dtReal, sight.home ? sky.world(sight.home, tmpC) : sunWorld, !!sight.home);
-  else if (craft.on) {
+  else if (craft.local === 'exo') { followExo(); orbit = 0; }
+  else if (craft.on && !craft.local) {
     shipInfo = ship.update(dtReal);
     rel.uBeta.value = shipInfo.viewBeta; // the ship flies along its nose, which is -z in view space (the uniform's default)
     orbit = 0;
@@ -956,9 +1222,9 @@ function frame(now, xrFrame) {
   const mwWeight = mw.ready ? 1 - smooth(2500, 3500, t) : 0;
   gal.forEach((b) => { const o = b.i === iMW ? mwWeight : shown[b.def.name] ?? 0; for (let k = 0; k < 3; k++) starMat.uniforms.uShow.value[3 * b.i + k] = 1 - o; });
   mw.update({ center: gal[iMW].pos, weight: mwWeight * simFade, brightness: params.brightness / 0.7, pxScale: scale, minPx: LOW ? 1.2 : 1.5 * pr, cameraDistKpc: dSunKpc });
-  planetLabels = exo && sky ? exo.update({ focus: realFocus, camLocal: sky.state.camLocal, sunWorld, fade: fadeNear, show: params.exo, pixelRatio: pr, dt: dtReal, limit: sky.state.limit ?? 6.5 }) : [];
+  planetLabels = exo && sky ? exo.update({ focus: craft.local === 'exo' ? null : realFocus, camLocal: sky.state.camLocal, sunWorld, fade: fadeNear, show: params.exo, pixelRatio: pr, dt: dtReal, limit: sky.state.limit ?? 6.5 }) : [];
   sky?.update({ away: sight.on ? sight.home : null, standIn: holeInfo?.near ?? 0, sunWorld, fadeNear, fadeFar, earth: sight.on, fov: camera.fov, brightness: params.brightness, pxScale: scale, pixelRatio: pr,
-    show: { constellations: params.constellations, photos: params.photos, milkyway: params.milkyway, labels: params.labels && !nearHole, exo: params.exo }, hideSun: sunHidden,
+    show: { constellations: params.constellations, photos: params.photos, milkyway: params.milkyway, labels: params.labels && !nearHole && !planetBelow(), exo: params.exo }, hideSun: sunHidden,
     beta: rel.uBeta.value, horizonUp: sight.on ? earthInfo.horizonUp : null, extra: params.labels ? [...(sight.on ? earthInfo.extra : []), ...planetLabels, ...sLabels] : null, occupied, focusItem: realFocus });
   if (boom?.nova.item && sky) {
     // time at the star runs with the ship's time-lapse on board, otherwise with the supernova clock. While the
@@ -982,7 +1248,7 @@ function frame(now, xrFrame) {
     }
     // orbits and streams fade out between 800 and 20,000 AU, where they shrink to nothing
     const out = smooth(Math.log(800), Math.log(20000), Math.log(dAU));
-    solar.layout(dtReal, { fade: solarFade * (1 - out), labels: params.labels, swarmReady, paused: params.paused });
+    solar.layout(dtReal, { fade: solarFade * (1 - out), beltFade: solarFade * (1 - smooth(Math.log(3e4), Math.log(2e5), Math.log(dAU))), labels: params.labels, swarmReady, paused: params.paused });
     solar.paint();
   }
   solar.scene.visible = solarShown;
@@ -1001,14 +1267,49 @@ function frame(now, xrFrame) {
     renderer.render(solar.scene, solar.camera);
     renderer.autoClear = true;
   }
+  if (craft.local === 'exo') {
+    exoLayer.layout(dtReal, { labels: params.labels });
+    renderer.autoClear = false; renderer.clearDepth();
+    renderer.render(exoLayer.scene, exoLayer.camera);
+    renderer.autoClear = true;
+  }
   if (hudTick-- <= 0) {
-    if (solar.owns && !(craft.on && shipInfo)) { solar.updateHud(); eventEl.textContent = performance.now() < toastUntil ? toastText : ''; }
+    if (craft.local) updateLocalShipHud();
+    else if (solar.owns && !(craft.on && shipInfo)) { solar.updateHud(); eventEl.textContent = performance.now() < toastUntil ? toastText : ''; }
     else updateHud();
     hudTick = 10;
   }
 }
 
-window.__dbg = { scene, solar, camera, controls };
+// window.planetarium: see src/api.js
+function apiBody(name) { if (!craft.local) return -1; const L = LL(), i = name === 'star' || name === 'Sun' ? 0 : L.sim.index.get(name); return i !== undefined && L.sim.alive[i] ? i : -1; }
+const { api, emit: emitApi } = createApi({
+  resolve: (name) => name,
+  where() {
+    const st = craft.local && !onSurface ? LL().pilot.state : null;
+    return {
+      mode: onSurface ? 'walk' : craft.local ? 'ship-local' : craft.on ? 'ship-interstellar' : sight.on ? 'earth-sky' : 'free',
+      system: craft.local === 'exo' || onSurface?.layer === 'exo' ? exoHost?.name : craft.local === 'sun' || onSurface ? 'Sun' : null,
+      near: st && st.nearest >= 0 ? bodyName(st.nearest) : null,
+      altKm: st ? st.alt * AU_KM : null, speedKmS: st ? st.speed * AU_KM : null, throttle: st?.throttle ?? null,
+      onSurface: onSurface ? (onSurface.spec.name ?? bodyName(onSurface.body)) : null,
+      focus: realFocus?.name ?? params.focus, carrying: [...(onSurface && surface ? surface.inventory : carrying)], tally: { ...tally, ...(onSurface && surface?.tally) },
+      missions: MISSIONS.map((m) => ({ id: m.id, text: m.text, done: !!m.done })),
+      nearby: onSurface && surface ? surface.nearby(60).slice(0, 12) : null,
+    };
+  },
+  goTo(name) { if (onSurface) return false; if (craft.on) setShip(false); setFocus(name); return true; },
+  ship(on) { if (onSurface) return false; setShip(on); return craft.on; },
+  aim(name) { const i = apiBody(name); if (i < 0) return false; LL().pilot.aimAt(i); return true; },
+  throttle(v) { if (!craft.local) return false; LL().pilot.state.throttle = Math.max(-0.3, Math.min(1, v || 0)); return true; },
+  fire() { if (onSurface) return api.act('shoot'); if (!craft.on) return false; fireLaser(); return true; },
+  walk(move) { return !!(onSurface && surface?.control?.(move)); },
+  act(what) { return !!(onSurface && surface?.act?.(what)); },
+  walkTo(what) { return (onSurface && surface?.walkTo(what)) || false; },
+  say: (text) => toast(text, 6),
+});
+window.planetarium = api;
+window.__dbg = { scene, solar, camera, controls, get exoLayer() { return exoLayer; }, get exoHost() { return exoHost?.name; }, enterExoShip: (name) => enterExoShip(sky.find(name)), get craft() { return craft; }, get surface() { return surface; }, missions: MISSIONS, tally, setShip, startOnEarth };
 window.__stats = () => ({ fps: meter.fps, stars: starViews?.state.shown, near: camera.near, orbit: camera.position.distanceTo(controls.target), solar: { owns: solar.owns, focus: BODIES[solar.focus].name, camSunAU: camera.position.distanceTo(sunWorld) / AU_KPC, date: new Date(solar.dateMs()).toISOString(), painting: solar.painting, band: clockBand, paused: params.paused }, n: S?.n, workers: pool?.workers.length, t: halo?.t, effSpeed, events,
   sky: sky && { ...sky.state, sunWorld: undefined, counts: sky.counts }, focus: realFocus?.name ?? params.focus, flying: flyTo !== null,
   earth: sight.on ? { ...earthInfo, extra: earthInfo?.extra.map((e) => e.name) } : null, ship: craft.on ? { ...shipInfo, ...ship.ship, lapseExp: craft.lapseExp } : null, camSunPc: camera.position.distanceTo(sunWorld) * 1000 });
@@ -1025,5 +1326,6 @@ start().then(() => skyReady).then(() => {
   if (query.has('hole')) visitHole(Number(query.get('hole')) || 30); // ?hole=3: start 3 Schwarzschild radii out
   if (query.has('boom')) { const id = setInterval(() => { if (flyTo === null) { clearInterval(id); explode(); } }, 300); } // once the camera has arrived
   if (query.has('throw')) throwAndromeda();
+  if (query.has('walk')) startOnEarth(); // ?walk: start on foot in Würzburg
 });
 renderer.setAnimationLoop(frame);   // not requestAnimationFrame: a headset brings its own frame clock

@@ -90,7 +90,7 @@ function heliocentric(el, d) {
     sw * si * xp + cw * si * yp,
   ];
 }
-const PLANETS = BODIES.filter((b) => b.el && b.name !== 'Earth');
+const PLANETS = BODIES.filter((b) => b.el && !b.dwarf && b.name !== 'Earth'); // the naked-eye planets (no dwarf planets)
 const EARTH = BODIES.find((b) => b.name === 'Earth');
 // [{ name, color, dir (equatorial unit vector), dist (AU) }] with the Sun first
 export function solarSystemSky(ms) {
@@ -105,7 +105,7 @@ export function solarSystemSky(ms) {
 export function solarSystemOrbits(ms, samples = 96) {
   const d = daysSinceJ2000(ms);
   const toEq = ([x, y, z]) => [x, Math.cos(OBLIQUITY) * y - Math.sin(OBLIQUITY) * z, Math.sin(OBLIQUITY) * y + Math.cos(OBLIQUITY) * z];
-  return BODIES.filter((b) => b.el).map((b) => {
+  return BODIES.filter((b) => b.el && !b.dwarf).map((b) => {
     const days = 365.256898 * Math.pow(b.el[0], 1.5), orbit = [];
     for (let k = 0; k < samples; k++) orbit.push(toEq(heliocentric(b.el, d + (days * k) / samples)));
     return { name: b.name, color: b.color, a: b.el[0], e: b.el[1], days, radiusKm: b.radiusKm, pos: orbit[0], orbit };

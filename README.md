@@ -33,6 +33,56 @@ npm run dev
 
 `galaxy.html`, `localgroup.html` and `swarm.html` redirect to the matching place on the one page.
 
+## Astronaut: fly, land, walk
+
+Start on foot in Würzburg (the *On foot* button, or `?walk`), next to your ship and a crate for Mars, then fly to any planet, moon
+or dwarf planet – and on to other stars and land on their planets too.
+
+- **Bucket list**: bring the crate from Earth to Mars, take a dump on Jupiter (from a floating platform – gas giants have no
+  ground), have a drink on Pluto. Progress is in the HUD.
+- **Ship inside a star system** (F near the planets, or T next to the ship on a surface): W/S or the wheel is the throttle, drag or the arrows steer,
+  clicking a name turns the nose towards it, L lands on the nearest body, X stops, Space fires the laser, Esc leaves the ship.
+  The drive is a *cruise drive, not physics*: its top speed is your height above the nearest surface per second (×8 with Shift), so
+  Earth to Mars takes about 20 seconds and every approach slows down by itself. Sizes are true (magnification 1) while you fly,
+  and the planets move in real time.
+- **Landing**: touch down (or press L) and the surface loads: real gravity (from mass and radius), temperature and air
+  pressure of that body, the Sun and the other bodies in the sky at their real size and phase. The ground itself is generated.
+- **On foot**: WASD walks, Shift runs, Space jumps (as high as the real gravity allows – a jump on Phobos lasts minutes, so
+  courtesy thrusters help), click the view for mouse look. F or a click fires the laser pistol, E picks up or talks, G drops,
+  P takes a dump, H drinks, T takes off when you stand next to the ship. Gas giants get a floating platform over the clouds
+  (mind the gap). Harmless cartoon aliens live on the living worlds; they wander, get curious and run when shots land close.
+- **Other stars**: fly the interstellar ship (out beyond 3,000 AU) to a star with known planets; within 2,000 AU its system takes
+  over – its planets on their measured orbits, at their true sizes. Their surfaces are invented from what is known
+  (mass, radius, temperature): gas giants, lava worlds, deserts, ice, ocean and Earth-like worlds with plants coloured by their
+  star's light. Six habitable-zone worlds are planet-wide cities (GJ 1061 d, Kepler-442 b, Wolf 1069 b, TOI-715 b,
+  TRAPPIST-1 e, Kepler-296 e), home of the Order of the Slow Lantern: tall, glowing, kind and wiser than you – they offer tea and riddles.
+- **The laser hits everything.** Creatures, buildings, rocks; from orbit or from the ground, moons, planets and stars – the Sun
+  included. A destroyed body is gone from the simulation: its moons fly on with their own speed and real gravity decides where
+  they go. Shoot a star from the interstellar ship (the brightest within a degree of the nose) and it goes supernova.
+  *Back to today* (R) brings everything back.
+- **Dwarf planets and belts**: Ceres, Pluto with Charon, Haumea, Makemake and Eris on their real orbits; the main asteroid belt
+  with its Kirkwood gaps, Jupiter's Trojans, the plutinos in 3:2 resonance with Neptune, the cold and hot classical Kuiper belt,
+  the scattered disc and the inner Oort cloud (GPU particles on Kepler orbits; *Solar system → View → Asteroid & Kuiper belts*).
+
+### Scripting API (for agents, and later multiplayer)
+
+The page exposes `window.planetarium`. Everything in and out is plain JSON, so the same calls and events can later travel over
+a network (another player's events become your commands).
+
+```js
+planetarium.where()           // { mode, system, near, altKm, speedKmS, onSurface, carrying, tally, missions, … }
+planetarium.goTo('Vega')      // camera to a star, galaxy or body
+planetarium.ship(true)        // board the ship
+await planetarium.land('Mars')// aim, full throttle, resolves on touchdown
+planetarium.aim('Io'); planetarium.throttle(0.5); planetarium.stop(); planetarium.fire()
+planetarium.walk({ forward: 1, turn: 20, seconds: 3 })   // on a surface
+planetarium.walkTo('ship')    // walk to something listed in where().nearby (an id or a kind: ship, crate, sage, alien)
+planetarium.act('shoot' | 'use' | 'takeoff')
+planetarium.say('hello')
+planetarium.on('land', (ev) => …) // land, takeoff, destroyed, supernova, mission, system, say ('*' for all)
+planetarium.events()          // the last 200 events
+```
+
 ## Solar system
 
 - Real gravity between the Sun, 8 planets and 12 moons, starting from today's planet positions
@@ -50,7 +100,7 @@ npm run dev
 - Works without a GPU: detects CPU rendering and lowers texture size and resolution automatically
 - Sizes are magnified by default ("Body size ×"); set it to 1 for true scale.
 
-URL options: `?focus=Saturn`, `?tex=0.5` (texture scale), `?quality=low|high`, `?speed=1` (log10 days/s), `?paused`,
+URL options: `?walk` (start on foot in Würzburg), `?focus=Saturn`, `?tex=0.5` (texture scale), `?quality=low|high`, `?speed=1` (log10 days/s), `?paused`,
 `?sun2` (second Sun), `?meteors=one|all`, `?iau=7`, `?sky`, `?lat=…&lon=…`, `?swarm` (with `?scenario=1…4`, `?period=long`, `?algo=NH`, `?metric=…`).
 
 ## Milky Way
@@ -310,3 +360,6 @@ URL options (together with `?swarm`): `?scenario=1..4`, `?period=long`, `?range=
 `?metric=sessions|delivered|tpCum|recl|…`, `?k=40` (snapshot), `?tab=table`, `?paused`.
 
 See [IDEAS.md](IDEAS.md) for what might come next.
+
+Dev pages (not part of the build): `surface-test.html?kind=mars|moon|pluto|jupiter|city|…` shows one surface on its own,
+`textures-test.html?items=type:seed:r,g,b` the generated planet maps.

@@ -1,0 +1,1062 @@
+// First-person walking on the surface of a planet or moon (or on a floating platform in a gas giant's clouds).
+// API: createSurface({ renderer, hud, low }) -> { enter(spec), leave(), update(dt), render(), resize(), camera, active,
+// skyBodyGone(id), inventory, tally }. See the README section in the module docs of src/surface/test.js for a spec example.
+import * as THREE from 'three';
+import { rng, hash, smooth } from './noise.js';
+import { heightField, createTerrain, createWater } from './terrain.js';
+import { createSky } from './sky.js';
+import { createShip, createPistol, createItem, rockGeometry, towerMaterial, createTraffic, createPlatform, createClouds,
+  PLATFORM_R, GATE } from './props.js';
+import { createCreatures, raySphere, ALIEN_LAST, ALIEN_HELLO, WISE_HELLO, WISE_TALK, WISE_LAST, WISE_MISS, WISE_NAME } from './creatures.js';
+import { createParticles, createBeam, createScorches, createFader } from './fx.js';
+import * as TX from './texts.js';
+
+const EYE = 1.7;            // m
+const JUMP_V = 2.5;         // m/s take-off speed, same legs on every world
+const MAX_APEX_T = 5;       // s: longer hops get the "courtesy thrusters" so Phobos/Ceres stay playable
+const SHIP_R = 1.9;         // m, collision radius around the ship's axis
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+function detectLow(renderer) {
+  try {
+    const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    return /llvmpipe|swiftshader|softpipe|software|basic render/i.test(name);
+  } catch { return false; }
+}
+
+function rayAABB(o, d, minX, minY, minZ, maxX, maxY, maxZ) {
+  let t0 = 0, t1 = Infinity;
+  const lo = [minX, minY, minZ], hi = [maxX, maxY, maxZ], oo = [o.x, o.y, o.z], dd = [d.x, d.y, d.z];
+  for (let a = 0; a < 3; a++) {
+    if (Math.abs(dd[a]) < 1e-9) { if (oo[a] < lo[a] || oo[a] > hi[a]) return null; continue; }
+    let ta = (lo[a] - oo[a]) / dd[a], tb = (hi[a] - oo[a]) / dd[a];
+    if (ta > tb) [ta, tb] = [tb, ta];
+    t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+    if (t0 > t1) return null;
+  }
+  return t0;
+}
+
+export function createSurface({ renderer, hud, low } = {}) {
+  const LOW = low ?? detectLow(renderer);
+  const say = (text, s = 4) => hud?.say?.(text, s);
+
+  // ---- persistent scene objects ------------------------------------------------------------------------------------
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 4e5);
+  camera.rotation.order = 'YXZ';
+  const sun = new THREE.DirectionalLight(0xffffff, 2.5);
+  const hemi = new THREE.HemisphereLight(0x8899aa, 0x332211, 0.5);
+  scene.add(sun, hemi, sun.target);
+  const sky = createSky(LOW);
+  scene.add(sky.group);
+  const ship = createShip();
+  scene.add(ship);
+  const particles = createParticles(LOW ? 1500 : 4000);
+  scene.add(particles.obj);
+  const beam = createBeam();
+  scene.add(beam.group, beam.impact);
+  const scorches = createScorches(64);
+  scene.add(scorches.mesh);
+
+  // overlay pass: the pistol (own camera so it never clips into the world) and the full-screen fader
+  const overlay = new THREE.Scene();
+  const ocam = new THREE.PerspectiveCamera(70, 1, 0.01, 10);
+  const pistol = createPistol();
+  pistol.scale.setScalar(0.42);
+  const osun = new THREE.DirectionalLight(0xffffff, 2.2), ohemi = new THREE.HemisphereLight(0xffffff, 0x222222, 0.8);
+  overlay.add(pistol, osun, ohemi, osun.target);
+  const fader = createFader();
+  overlay.add(fader);
+
+  const S = {
+    active: false, spec: null, hf: null, world: null, t: 0, yaw: 0, pitch: 0,
+    pos: new THREE.Vector3(), vel: new THREE.Vector3(), grounded: true, gEff: 9.81, keys: new Set(), events: [],
+    fireCD: 0, recoil: 0, inventory: [], items: [], done: new Set(), day: 1, sayCD: {}, panel: '', panelT: 0,
+    fall: 0, flash: 0, spawn: new THREE.Vector3(), swimming: false, swimSaid: false, scorch: 0, shipZaps: 0,
+    tally: { creatures: 0, sages: 0, buildings: 0, rocks: 0, trees: 0, celestial: 0, stars: 0 },
+    talkN: 0, hint: '', edgeSaid: 0, ctrl: null,
+  };
+  const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), ray = new THREE.Ray();
+  const sayOnce = (key, text, s, cd = 6) => {
+    if ((S.sayCD[key] || 0) > S.t) return;
+    S.sayCD[key] = S.t + cd; say(text, s);
+  };
+
+  // Ground height under (x, z): terrain, the gas platform deck, or "nothing" (falls into the clouds).
+  function groundAt(x, z) {
+    if (S.spec.kind === 'gas') return Math.hypot(x, z) < PLATFORM_R - 0.05 ? 0 : -1e9;
+    return S.hf.H(x, z);
+  }
+  function floorAt(x, z) {
+    const h = groundAt(x, z), w = S.hf.water;
+    return w !== null && h < w - EYE + 0.25 ? w - EYE + 0.25 : h;   // swimming: eye stays just above the water
+  }
+
+  // ---- world building ----------------------------------------------------------------------------------------------
+  function colorsFor(spec) {
+    const c = spec.colors || {};
+    return { sky: c.sky, haze: c.haze, ground: c.ground || [0.5, 0.5, 0.5], ground2: c.ground2 || c.ground || [0.4, 0.4, 0.4] };
+  }
+
+  function buildRocks(world, spec, R, anchors) {
+    const cfg = { rock: [170, 1.0], desert: [150, 0.8], ice: [70, 1.2], lava: [120, 0.9], terran: [40, 0.8], ocean: [10, 0.6] }[spec.kind];
+    if (!cfg) return;
+    const n = Math.round(cfg[0] * (LOW ? 0.55 : 1));
+    const geo = rockGeometry(spec.seed, spec.kind === 'ice' || spec.kind === 'lava');
+    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: spec.kind !== 'rock' });
+    const mesh = new THREE.InstancedMesh(geo, mat, n);
+    const base = new THREE.Color().fromArray(spec.kind === 'ice' ? spec.colors.ground : spec.colors.ground2 || spec.colors.ground);
+    const list = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color();
+    for (let i = 0; i < n; i++) {
+      let x, z, tries = 0;
+      do {
+        const a = R() * Math.PI * 2, d = 6 + Math.pow(R(), 0.7) * (i < n * 0.8 ? 250 : 1200);
+        x = Math.cos(a) * d; z = Math.sin(a) * d; tries++;
+      } while (tries < 10 && (Math.hypot(x, z) < 5 || anchors.some(([ax, az]) => Math.hypot(x - ax, z - az) < 4)
+        || (S.hf.water !== null && S.hf.H(x, z) < S.hf.water + 0.3)));
+      const s = cfg[1] * (0.15 + Math.pow(R(), 3) * 2.6) * (Math.hypot(x, z) > 300 ? 3 : 1);
+      const y = S.hf.H(x, z) - s * 0.25;
+      q.setFromEuler(new THREE.Euler(R() * 0.5, R() * 6.28, R() * 0.5));
+      mesh.setMatrixAt(i, m4.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s, s, s)));
+      const k = 0.55 + 0.5 * R();
+      mesh.setColorAt(i, col.copy(base).multiplyScalar(spec.kind === 'ice' ? 0.9 + 0.15 * R() : k));
+      list.push({ x, y, z, s, alive: true, i });
+    }
+    world.group.add(mesh);
+    world.rocks = { mesh, list, geo, mat };
+  }
+
+  function buildTrees(world, spec, R) {
+    const isOcean = spec.kind === 'ocean';
+    const n = isOcean ? 14 : Math.round((LOW ? 160 : 340) * (spec.life?.plants ?? 1));
+    const crownType = isOcean ? 3 : Math.floor(R() * 3);
+    const trunkGeo = new THREE.CylinderGeometry(0.12, 0.22, 1, 6); trunkGeo.translate(0, 0.5, 0);
+    const crownGeo = crownType === 1 ? new THREE.ConeGeometry(1, 2.2, 7) : crownType === 3 ? new THREE.ConeGeometry(1.6, 0.6, 7)
+      : new THREE.IcosahedronGeometry(1, 1);
+    const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshLambertMaterial({ color: 0x5a4030 }), n);
+    const crowns = new THREE.InstancedMesh(crownGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), n);
+    const leaf = new THREE.Color().fromArray(spec.colors.ground), col = new THREE.Color(), hsl = {};
+    leaf.getHSL(hsl);
+    const list = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
+    for (let i = 0; i < n; i++) {
+      let x, z, ok = false;
+      for (let k = 0; k < 14 && !ok; k++) {
+        const a = R() * Math.PI * 2, d = isOcean ? 12 + R() * 45 : 16 + Math.pow(R(), 0.65) * 650;
+        x = Math.cos(a) * d; z = Math.sin(a) * d;
+        const h = S.hf.H(x, z);
+        ok = (S.hf.water === null || h > S.hf.water + 0.6) && Math.hypot(x, z) > 12;
+      }
+      if (!ok) { trunks.setMatrixAt(i, m4.makeScale(0, 0, 0)); crowns.setMatrixAt(i, m4); list.push({ alive: false }); continue; }
+      const h = (isOcean ? 5 : 3) + R() * (crownType === 1 ? 7 : 4), y = S.hf.H(x, z) - 0.2, cs = 1 + R() * 1.6;
+      trunks.setMatrixAt(i, m4.compose(new THREE.Vector3(x, y, z), q.identity(), new THREE.Vector3(1 + cs * 0.3, h, 1 + cs * 0.3)));
+      const cy = y + h + (crownType === 2 ? 0 : cs * 0.5);
+      const sy = crownType === 2 ? cs * 0.45 : cs;
+      crowns.setMatrixAt(i, m4.compose(new THREE.Vector3(x, cy, z), q.setFromEuler(new THREE.Euler(0, R() * 6, 0)), new THREE.Vector3(cs * 1.3, sy, cs * 1.3)));
+      crowns.setColorAt(i, col.setHSL((hsl.h + (R() - 0.5) * 0.08 + 1) % 1, Math.min(1, hsl.s * 1.1 + 0.1), Math.max(0.1, hsl.l * (0.6 + 0.6 * R()))));
+      list.push({ x, z, y, h, cy, cs, alive: true, i });
+    }
+    world.group.add(trunks, crowns);
+    world.trees = { trunks, crowns, list };
+  }
+
+  function buildCity(world, spec, R) {
+    const dens = spec.life?.cityDensity ?? 0.8;
+    const inner = LOW ? 700 : 1150, cell = 52, recs = [];
+    const lim = Math.ceil(inner / cell);
+    for (let i = -lim; i < lim; i++) {
+      for (let j = -lim; j < lim; j++) {
+        const cx = (i + 0.5) * cell, cz = (j + 0.5) * cell, r = Math.hypot(cx, cz);
+        if (r > inner || r < 62 || R() > 0.5 + 0.5 * dens) continue;
+        const w = 14 + R() * 24, d = 14 + R() * 24;
+        const x = cx + (R() - 0.5) * (40 - w), z = cz + (R() - 0.5) * (40 - d);
+        const tall = Math.pow(R(), 3);
+        const h = 3.4 * Math.round((12 + 40 * R() + 260 * tall * dens * smooth(60, 400, r) + 40 * dens) / 3.4);
+        recs.push([x, z, w, d, h]);
+      }
+    }
+    const nOuter = Math.round((LOW ? 500 : 1300) * (0.5 + 0.5 * dens));
+    for (let k = 0; k < nOuter; k++) {
+      const a = R() * Math.PI * 2, r = Math.sqrt(inner * inner + R() * (7000 * 7000 - inner * inner));
+      const w = 40 + R() * 90, d = 40 + R() * 90, h = 3.4 * Math.round((40 + 500 * Math.pow(R(), 2.5) * dens + 60 * R()) / 3.4);
+      recs.push([Math.cos(a) * r, Math.sin(a) * r, w, d, h]);
+    }
+    // a few mega-spires on the horizon
+    for (let k = 0; k < 6; k++) {
+      const a = R() * Math.PI * 2, r = 1800 + R() * 4500;
+      recs.push([Math.cos(a) * r, Math.sin(a) * r, 110 + R() * 80, 110 + R() * 80, 3.4 * Math.round((900 + 1400 * R()) / 3.4)]);
+    }
+    const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, 0.5, 0);
+    const c1 = spec.colors.ground2 || [0.6, 0.6, 0.65], c2 = [0.75, 0.78, 0.82];
+    const mat = towerMaterial(c1, c2, LOW);
+    const mesh = new THREE.InstancedMesh(geo, mat, recs.length);
+    const m4 = new THREE.Matrix4(), list = [];
+    recs.forEach(([x, z, w, d, h], i) => {
+      const y = Math.min(S.hf.H(x - w / 2, z - d / 2), S.hf.H(x + w / 2, z + d / 2)) - 1;
+      mesh.setMatrixAt(i, m4.makeScale(w, h, d).setPosition(x, y, z));
+      list.push({ x, z, w, d, h, y, alive: true, anim: -1, i, name: `${['Azure', 'Gilded', 'Seventh', 'Humming', 'Patient', 'Lantern', 'Orbital'][i % 7]} `
+        + `${['Spire', 'Tower', 'Stack', 'Needle', 'Arcology', 'Block'][(i * 7) % 6]}` });
+    });
+    mesh.computeBoundingSphere();
+    world.group.add(mesh);
+    world.towers = { mesh, list, mat, geo };
+    // sky traffic and plaza lamps
+    const traffic = createTraffic(spec.seed, LOW ? 500 : 1200, 2500);
+    world.group.add(traffic);
+    world.traffic = traffic;
+    const lampN = 14, lamps = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.08, 4, 6), new THREE.MeshLambertMaterial({ color: 0x555a66 }), lampN);
+    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff0cc }), lampN);
+    for (let i = 0; i < lampN; i++) {
+      const a = i / lampN * Math.PI * 2, x = Math.cos(a) * 38, z = Math.sin(a) * 38, y = S.hf.H(x, z);
+      lamps.setMatrixAt(i, m4.makeTranslation(x, y + 2, z));
+      bulbs.setMatrixAt(i, m4.makeTranslation(x, y + 4.1, z));
+    }
+    world.group.add(lamps, bulbs);
+  }
+
+  function disposeWorld() {
+    const w = S.world;
+    if (!w) return;
+    scene.remove(w.group);
+    w.group.traverse((o) => {
+      if (o.userData.shared) return;
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
+    });
+    w.terrain?.dispose(); w.water?.dispose(); w.creatures?.dispose();
+    S.world = null;
+  }
+
+  function enter(spec) {
+    const t0 = performance.now();
+    if (S.world) disposeWorld();
+    spec = { ...spec, colors: colorsFor(spec), g: Math.max(1e-4, spec.g || 9.81), pressureBar: spec.pressureBar || 0 };
+    S.spec = spec;
+    S.hf = heightField(spec);
+    const R = rng(spec.seed * 13 + 5);
+    const world = { group: new THREE.Group(), kind: spec.kind };
+    S.world = world;
+    scene.add(world.group);
+
+    // sky + light
+    sky.setup(spec, spec.colors);
+    const sd = sky.sunDir;
+    // Face the most prominent body above the horizon (Jupiter from Io, Earth from the Moon...), else look across the sunlight.
+    let face = null, best = 0;
+    for (const b of spec.sky?.bodies || []) {
+      const d = new THREE.Vector3().fromArray(b.dir).normalize();
+      if (d.y > 0.03 && d.y < 0.8 && (b.angularDiameterDeg || 0) > best) { best = b.angularDiameterDeg; face = d; }
+    }
+    if (face) {
+      S.yaw = Math.atan2(-face.x, -face.z);
+      S.pitch = Math.min(0.5, Math.max(0, Math.asin(face.y) * 0.75 - 0.05));
+    } else {
+      S.yaw = Math.atan2(-sd.z, sd.x) + (sd.y < 0 ? 0 : 0.3);
+      S.pitch = -0.04;
+    }
+    if (spec.view) { S.yaw = spec.view.yaw ?? S.yaw; S.pitch = spec.view.pitch ?? S.pitch; }
+    const F = new THREE.Vector3(-Math.sin(S.yaw), 0, -Math.cos(S.yaw)), Rt = new THREE.Vector3(Math.cos(S.yaw), 0, -Math.sin(S.yaw));
+    // Ship at the origin, player 15 m away with the ship ~35 deg to the right of the view.
+    const D = F.clone().multiplyScalar(Math.cos(0.6)).addScaledVector(Rt, Math.sin(0.6));
+    // On a gas giant the player starts in the middle of the platform (so the cloud sea is visible past the rail)
+    const gas = spec.kind === 'gas';
+    const shipXZ = gas ? D.clone().multiplyScalar(15) : new THREE.Vector3();
+    if (gas) { S.pos.set(0, 0, 0); S.pitch = Math.min(S.pitch, -0.2); } else S.pos.copy(D).multiplyScalar(-15);
+    const at = (f, r) => [S.pos.x + F.x * f + Rt.x * r, S.pos.z + F.z * f + Rt.z * r];
+    const anchors = [[shipXZ.x, shipXZ.z], [S.pos.x, S.pos.z], at(3.5, 1.2)];
+
+    // ground / platform
+    if (spec.kind === 'gas') {
+      world.platform = createPlatform();
+      world.platform.userData.pad.position.set(shipXZ.x, 0.03, shipXZ.z);
+      world.group.add(world.platform);
+      world.clouds = createClouds(spec, LOW);
+      world.group.add(world.clouds.group);
+    } else {
+      world.terrain = createTerrain(spec, S.hf, LOW);
+      world.group.add(world.terrain.mesh);
+      if (S.hf.water !== null) {
+        const sc = new THREE.Color().fromArray(spec.colors.sky || [0.3, 0.4, 0.5]);
+        const water = new THREE.Color(0.02, 0.09, 0.14).lerp(sc, 0.15);
+        world.water = createWater(spec, S.hf, S.hf.water, world.terrain.Rmax, LOW, { water, refl: sc.clone().multiplyScalar(0.55) });
+        world.group.add(world.water.mesh);
+      }
+      buildRocks(world, spec, R, anchors);
+      if (spec.kind === 'terran' || spec.kind === 'ocean') buildTrees(world, spec, R);
+      if (spec.kind === 'city') buildCity(world, spec, R);
+      const wd = world.terrain.mesh.material.userData.u.uWind.value;
+      wd.set(Math.cos(hash(1, 2, spec.seed % 100000) * 6.28), Math.sin(hash(1, 2, spec.seed % 100000) * 6.28));
+      world.terrain.mesh.material.userData.u.uWater.value = S.hf.water ?? -1e6;
+    }
+    ship.position.set(shipXZ.x, gas ? 0 : S.hf.H(0, 0) - 0.05, shipXZ.z);
+    ship.rotation.y = R() * 6.28;
+    ship.userData.hull.color.set(0xd8dde6);
+    S.shipZaps = 0;
+
+    world.creatures = createCreatures({
+      spec, H: groundAt, low: LOW, platformR: PLATFORM_R,
+      greet: { alien: at(9, -2.5), wise: at(7, -1.5), floater: at(14, 2) },
+      ok: (x, z) => S.hf.water === null || S.hf.H(x, z) > S.hf.water + 0.4,
+    });
+    world.group.add(world.creatures.group);
+
+    // items to pick up here (unless already carried)
+    S.items = [];
+    for (const id of spec.pickups || []) {
+      if (S.inventory.includes(id)) continue;
+      const [x, z] = at(3.5, 1.2 + S.items.length * 0.9);
+      addItem(id, new THREE.Vector3(x, groundAt(x, z) + 0.3, z), true);
+    }
+
+    // player
+    S.pos.y = floorAt(S.pos.x, S.pos.z);
+    S.spawn.copy(S.pos);
+    S.vel.set(0, 0, 0); S.grounded = true; S.gEff = spec.g; S.fall = 0; S.flash = 0;
+    S.done = new Set(); S.events = []; S.keys.clear(); S.ctrl = null; S.goal = null; S.swimSaid = false; S.edgeSaid = 0;
+    particles.clear(); scorches.clear();
+
+    // fog (aerial perspective) only where there is real air
+    const p = spec.pressureBar;
+    if (spec.colors.sky && p > 0.001) {
+      let dens = 2.2e-5 + 3.5e-5 * Math.sqrt(Math.min(p, 1)) + 1.2e-4 * Math.min(1, Math.max(0, p - 1) / 60);
+      if (spec.kind === 'desert') dens *= 1.6;
+      if (spec.kind === 'city') dens *= 1.5;
+      if (spec.kind === 'gas') dens *= 0.8;
+      scene.fog = new THREE.FogExp2(0x000000, dens);
+    } else scene.fog = null;
+
+    S.active = true; S.t = 0;
+    resize();
+    applyLight();
+    S.panel = '';
+    updatePanel(true);
+    say(TX.welcome(spec), 7);
+    const ms = performance.now() - t0;
+    S.enterMs = ms;
+    return ms;
+  }
+
+  function leave() {
+    if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
+    disposeWorld();
+    S.active = false;
+    scene.fog = null;
+    sky.clear();
+    S.items = [];
+    hud?.setPanel?.('');
+  }
+
+  // ---- light & atmosphere --------------------------------------------------------------------------------------------
+  const skyAdd = new THREE.Color();
+  function applyLight() {
+    const spec = S.spec, sd = sky.sunDir, alive = sky.state.alive, neb = sky.state.nebula;
+    const p = spec.pressureBar, atm = spec.colors.sky ? Math.min(1, Math.sqrt(p / 0.6) + (p > 0.003 ? 0.25 : 0)) : 0;
+    // the sun's disc sets gradually; in air, twilight lingers a bit longer
+    const day = smooth(-0.06 - 0.1 * atm, 0.1, sd.y) * alive;
+    S.day = day;
+    sun.position.copy(sd);
+    sun.color.fromArray(spec.sun.color || [1, 1, 1]);
+    if (atm > 0 && sd.y < 0.3) sun.color.lerp(new THREE.Color(1, 0.55, 0.3), (1 - sd.y / 0.3) * 0.6 * atm);
+    sun.intensity = 2.8 * smooth(-0.03, 0.06, sd.y) * alive;
+    const skyC = new THREE.Color().fromArray(spec.colors.sky || [0.05, 0.05, 0.08]);
+    const night = spec.kind === 'city' ? 0.32 : 0.1;
+    hemi.color.copy(skyC).lerp(new THREE.Color(0.55, 0.6, 0.8), 1 - day);
+    hemi.groundColor.fromArray(spec.colors.ground).multiplyScalar(0.35);
+    hemi.intensity = atm > 0 ? (0.25 + 1.1 * atm) * day + night * (1 - day) : 0.05 + night * 0.6 * (1 - day) + 0.1 * day;
+    if (neb > 0) hemi.intensity += 0.12 * neb;    // nebula glow after the star died
+    if (spec.kind === 'gas') hemi.intensity += 0.2 * day;
+    osun.position.copy(sd).applyQuaternion(camera.quaternion.clone().invert());
+    osun.intensity = sun.intensity * 0.9;
+    ohemi.intensity = 0.5 + hemi.intensity * 0.6;
+    if (scene.fog) {
+      scene.fog.color.fromArray(spec.colors.haze || spec.colors.sky).multiplyScalar(0.06 + 0.94 * day);
+      if (atm > 0 && sd.y < 0.25 && sd.y > -0.2) scene.fog.color.lerp(new THREE.Color(0.9, 0.5, 0.3), 0.3 * (1 - Math.abs(sd.y) / 0.25) * day);
+    }
+    skyAdd.fromArray(spec.colors.sky || [0, 0, 0]).multiplyScalar(day * atm * 0.6);
+    const u = S.world?.terrain?.mesh.material.userData.u;
+    if (u) { u.uDay.value = day; u.uTime.value = S.t; }
+    const tu = S.world?.towers?.mat.userData.u;
+    if (tu) tu.uDay.value = day;
+  }
+
+  // ---- items ---------------------------------------------------------------------------------------------------------
+  function addItem(id, p, resting, vel) {
+    const m = createItem(id);
+    m.position.copy(p);
+    m.rotation.y = Math.random() * 6;
+    S.world.group.add(m);
+    S.items.push({ id, mesh: m, vel: vel ? vel.clone() : new THREE.Vector3(), resting, alive: true });
+  }
+  function updateItems(dt) {
+    for (const it of S.items) {
+      if (!it.alive || it.resting) continue;
+      // honest ballistic fall under the real surface gravity (no drag for a dense crate)
+      it.vel.y -= S.spec.g * dt;
+      it.mesh.position.addScaledVector(it.vel, dt);
+      it.mesh.rotation.x += it.vel.length() * dt * 0.3;
+      const gY = groundAt(it.mesh.position.x, it.mesh.position.z) + 0.3;
+      if (it.mesh.position.y <= gY) {
+        it.mesh.position.y = gY; it.resting = true; it.vel.set(0, 0, 0);
+        it.mesh.rotation.x = 0;
+      }
+      if (it.mesh.position.y < -300) {         // fell off the gas platform
+        it.alive = false; it.mesh.visible = false;
+        sayOnce('itemfall', `The ${it.id} tumbles into ${S.spec.name}'s clouds. Delivered — to the core, eventually.`, 5);
+      }
+    }
+  }
+
+  // ---- input ---------------------------------------------------------------------------------------------------------
+  const canvas = renderer.domElement;
+  const locked = () => document.pointerLockElement === canvas;
+  function onKey(e) {
+    if (!S.active) return;
+    if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    const down = e.type === 'keydown';
+    if (down) S.keys.add(e.code); else S.keys.delete(e.code);
+    if (/^(Space|ArrowUp|ArrowDown|ArrowLeft|ArrowRight)$/.test(e.code)) e.preventDefault();
+    if (!down || e.repeat) return;
+    switch (e.code) {
+      case 'KeyF': fire(); break;
+      case 'KeyE': interact(); break;
+      case 'KeyG': dropItem(); break;
+      case 'KeyP': dump(); break;
+      case 'KeyH': drink(); break;
+      case 'KeyT': takeoff(); break;
+      case 'Space': jump(); break;
+      default:
+    }
+  }
+  function onMouseMove(e) {
+    if (!S.active || !locked()) return;
+    S.yaw -= e.movementX * 0.0022;
+    S.pitch = Math.max(-1.5, Math.min(1.5, S.pitch - e.movementY * 0.0022));
+  }
+  function onMouseDown(e) {
+    if (!S.active || e.button !== 0) return;
+    if (locked()) fire();
+    else if (e.target === canvas) canvas.requestPointerLock?.()?.catch?.(() => {});
+  }
+  window.addEventListener('keydown', onKey);
+  window.addEventListener('keyup', onKey);
+  window.addEventListener('mousemove', onMouseMove);
+  window.addEventListener('mousedown', onMouseDown);
+  window.addEventListener('blur', () => S.keys.clear());
+
+  // ---- actions -------------------------------------------------------------------------------------------------------
+  function jump() {
+    if (!S.active || !S.grounded || S.fall > 0) return false;
+    const g = S.spec.g, vEsc = Math.sqrt(2 * g * S.hf.R);
+    const capped = JUMP_V / g > MAX_APEX_T || JUMP_V >= vEsc;
+    S.gEff = capped ? JUMP_V / MAX_APEX_T : g;
+    S.vel.y = JUMP_V;
+    S.grounded = false;
+    const txt = TX.jumpText(S.spec, capped && JUMP_V < vEsc, vEsc);
+    if (txt) sayOnce('jump', txt, 6, 25);
+    return true;
+  }
+
+  function nearShip() { return Math.hypot(S.pos.x - ship.position.x, S.pos.z - ship.position.z) < 6 && S.fall === 0; }
+
+  function takeoff() {
+    if (!S.active) return false;
+    if (!nearShip()) { sayOnce('far', 'Walk back to your ship (within 6 m) to take off.', 3, 3); return false; }
+    S.events.push({ type: 'takeoff' });
+    return true;
+  }
+
+  function nearest(list, maxD, filter = () => true) {
+    let best = null, bd = maxD;
+    for (const c of list) {
+      if (!c.alive || !filter(c)) continue;
+      const p = c.obj ? c.obj.position : c.mesh.position;
+      const d = Math.hypot(p.x - S.pos.x, p.z - S.pos.z);
+      if (d < bd) { bd = d; best = c; }
+    }
+    return best;
+  }
+
+  function interact(quiet = false) {
+    if (!S.active) return false;
+    const it = nearest(S.items, 2.6, (i) => i.resting);
+    if (it) {
+      it.alive = false; it.mesh.visible = false;
+      S.inventory.push(it.id);
+      say(it.id === 'crate' ? `You pick up the crate. On ${S.spec.name} it weighs ${TX.num(20 * S.spec.g / 9.81)} kg-Earth (20 kg of mass, as always).`
+        : `You pick up: ${it.id}.`, 4);
+      updatePanel(true);
+      return true;
+    }
+    const cl = S.world.creatures.list;
+    const w = nearest(cl, 4.5, (c) => c.kind === 'wise');
+    if (w) {
+      const line = WISE_TALK[(w.talk + S.talkN++) % WISE_TALK.length].replace('{m}', String(S.talkN + 2));
+      say(`${w.name}: “${line}”`, 7);
+      return true;
+    }
+    const a = nearest(cl, 3.5, (c) => c.kind === 'alien');
+    if (a) { say(pick(ALIEN_HELLO).replace('{eyes}', String(a.sp.eyes)), 4); return true; }
+    if (quiet) return false;
+    if (nearShip()) { say('Your trusty ship. Press T to take off.', 3); return false; }
+    sayOnce('nothing', 'Nothing to interact with here. Walk up to things (crate, beings) and press E.', 3, 3);
+    return false;
+  }
+
+  function dropItem() {
+    if (!S.active) return false;
+    if (!S.inventory.length) { sayOnce('noitem', 'You are not carrying anything.', 2, 2); return false; }
+    const id = S.inventory.pop();
+    const fwd = new THREE.Vector3(-Math.sin(S.yaw), 0, -Math.cos(S.yaw));
+    const p = S.pos.clone().addScaledVector(fwd, 0.9); p.y += 1.2;
+    const gY = groundAt(p.x, p.z) + 0.3;
+    addItem(id, p, false, new THREE.Vector3(S.vel.x, 0, S.vel.z).addScaledVector(fwd, 0.3));
+    const m = (S.spec.missions || []).find((x) => x.action === 'drop' && (!x.item || x.item === id) && !S.done.has(x.id));
+    if (m) {
+      S.done.add(m.id);
+      S.events.push({ type: 'mission', id: m.id });
+      say(`${TX.dropText(S.spec, id, Math.max(0.1, p.y - gY))} ${TX.deliverText(S.spec, id)}`, 8);
+    } else say(TX.dropText(S.spec, id, Math.max(0.1, p.y - gY)), 5);
+    updatePanel(true);
+    return true;
+  }
+
+  function puff(p, colors, n, speed, life = 3, up = 0.8) { particles.burst(p, n, speed, colors, groundAt(p.x, p.z), life, up); }
+
+  function dump() {
+    if (!S.active || S.fall > 0) return false;
+    if (S.spec.kind === 'gas' && Math.hypot(S.pos.x, S.pos.z) > PLATFORM_R) return false;
+    const m = (S.spec.missions || []).find((x) => x.action === 'poop' && !S.done.has(x.id));
+    const text = TX.poopText(S.spec, { swimming: S.swimming });
+    say(text, 9);
+    const p = S.pos.clone(); p.y += 0.3;
+    const T = S.spec.tempK, cold = T < 250;
+    if (S.spec.kind === 'gas') particles.burst(p, 12, 0.3, [0x5a3a1a, 0x6b4a2a], -1e5, 8, -1);
+    else if (S.spec.kind !== 'city' && !S.swimming) puff(p, cold ? [0xddeeff, 0xffffff] : [0xeeeeee, 0xcccccc], 30, 0.8, 2.5);
+    if (m && !S.swimming && S.spec.kind !== 'city') { S.done.add(m.id); S.events.push({ type: 'mission', id: m.id }); updatePanel(true); }
+    return true;
+  }
+
+  function drink() {
+    if (!S.active || S.fall > 0) return false;
+    const m = (S.spec.missions || []).find((x) => x.action === 'drink' && !S.done.has(x.id));
+    say(TX.drinkText(S.spec), 9);
+    const p = camera.position.clone().add(new THREE.Vector3(0, -0.25, 0).addScaledVector(camera.getWorldDirection(tmpV), 1.0));
+    const pr = S.spec.pressureBar, T = S.spec.tempK;
+    if (pr < 0.0075) puff(p, [0xffffff, 0xcfe8ff, 0x99ccff], 140, 0.9, 6, 0.3);   // boiling + freezing: ice-crystal cloud
+    else if (T >= TX.boilK(pr)) puff(p, [0xffffff, 0xdddddd], 60, 0.8, 2, 1.5);
+    if (m) { S.done.add(m.id); S.events.push({ type: 'mission', id: m.id }); updatePanel(true); }
+    return true;
+  }
+
+  // ---- the laser pistol ----------------------------------------------------------------------------------------------
+  function fire() {
+    if (S.fireCD > 0 || !S.active) return false;
+    S.fireCD = 0.18; S.recoil = 1;
+    camera.position.set(S.pos.x, S.pos.y + EYE, S.pos.z);   // keys arrive between frames: aim where the player looks now
+    camera.rotation.set(S.pitch, S.yaw, 0);
+    camera.updateMatrixWorld();
+    const dir = camera.getWorldDirection(new THREE.Vector3());
+    ray.set(camera.position.clone(), dir);
+    const muzzle = new THREE.Vector3(0.12, -0.1, -0.52).applyMatrix4(camera.matrixWorld);
+    let best = { t: 6000, kind: null };
+    const consider = (t, kind, ref) => { if (t !== null && t < best.t) best = { t, kind, ref }; };
+    const w = S.world;
+    const ch = w.creatures.raycast(ray, best.t);
+    if (ch) consider(ch.t, ch.c.kind, ch.c);
+    if (w.rocks) for (const r of w.rocks.list) if (r.alive) consider(raySphere(ray, tmpV.set(r.x, r.y + r.s * 0.2, r.z), r.s * 0.85), 'rock', r);
+    if (w.trees) {
+      for (const tr of w.trees.list) {
+        if (!tr.alive) continue;
+        consider(raySphere(ray, tmpV.set(tr.x, tr.cy, tr.z), tr.cs * 1.2), 'tree', tr);
+        consider(raySphere(ray, tmpV.set(tr.x, tr.y + tr.h * 0.5, tr.z), 0.45), 'tree', tr);
+      }
+    }
+    if (w.towers) {
+      for (const b of w.towers.list) {
+        if (!b.alive || b.anim >= 0) continue;
+        consider(rayAABB(ray.origin, dir, b.x - b.w / 2, b.y, b.z - b.d / 2, b.x + b.w / 2, b.y + b.h, b.z + b.d / 2), 'tower', b);
+      }
+    }
+    for (const it of S.items) if (it.alive) consider(raySphere(ray, it.mesh.position, 0.45), 'item', it);
+    for (let k = 0; k < 4; k++) consider(raySphere(ray, tmpV.set(ship.position.x, ship.position.y + 1.6 + k * 2.4, ship.position.z), 1.5), 'ship');
+    if (S.spec.kind === 'gas') {
+      if (dir.y < 0) {
+        const t = -ray.origin.y / dir.y;
+        tmpV.copy(ray.origin).addScaledVector(dir, t);
+        if (Math.hypot(tmpV.x, tmpV.z) < PLATFORM_R) consider(t, 'deck');
+        else consider((-70 - ray.origin.y) / dir.y, 'clouds');
+      }
+      consider(raySphere(ray, tmpV.set(0, 62, 0), 14), 'balloon');
+    } else {
+      const tg = marchTerrain(ray, best.t);
+      if (tg !== null) consider(tg.t, tg.water ? 'water' : 'ground');
+    }
+
+    const hitP = ray.at(best.kind ? best.t : 3000, new THREE.Vector3());
+    beam.fire(muzzle, hitP);
+    if (!best.kind) {
+      const target = sky.pick(dir);
+      if (target) {
+        S.events.push({ type: 'shootSky', target });
+        const b = sky.bodies().find((x) => x.id === target);
+        sayOnce('sky' + target, target === 'star' ? `You take aim at ${S.spec.sun.name || S.spec.host || 'the star'} and pull the trigger. Bold.`
+          : `Pew! A beam heads for ${b?.name || target}.`, 4, 2);
+      }
+      return true;
+    }
+    hit(best, hitP, dir);
+    return true;
+  }
+
+  function marchTerrain(r, maxT) {
+    const o = r.origin, d = r.direction, wl = S.hf.water;
+    const f = (t) => {
+      const x = o.x + d.x * t, z = o.z + d.z * t, y = o.y + d.y * t;
+      const h = S.hf.H(x, z), hw = wl === null ? -1e9 : wl - (x * x + z * z) / (2 * S.hf.R);
+      return { below: y < Math.max(h, hw), water: hw > h };
+    };
+    let t = 0.3, prev = 0;
+    while (t < Math.min(maxT, 5000)) {
+      const s = f(t);
+      if (s.below) {
+        let a = prev, b = t;
+        for (let k = 0; k < 8; k++) { const m = (a + b) / 2; if (f(m).below) b = m; else a = m; }
+        return { t: b, water: f(b).water };
+      }
+      prev = t;
+      t += Math.max(0.3, t * 0.012);
+    }
+    return null;
+  }
+
+  function scare(p, r) {
+    for (const c of S.world.creatures.list) {
+      if (c.alive && c.kind === 'alien' && c.obj.position.distanceTo(p) < r) c.flee = 5 + Math.random() * 3;
+    }
+  }
+
+  function hit(best, p, dir) {
+    const T = S.tally, w = S.world;
+    switch (best.kind) {
+      case 'alien': {
+        const c = best.ref; c.alive = false; c.obj.visible = false;
+        const cp = c.obj.position.clone(); cp.y += c.height * 0.5;
+        puff(cp, [c.sp.color, c.sp.accent, 0xffffff, 0xffee55, 0xff66cc, 0x66ddff], 160, 4, 4, 0.9);
+        T.creatures++;
+        say(`“${pick(ALIEN_LAST)}” *poof*`, 3.5);
+        scare(cp, 30);
+        break;
+      }
+      case 'wise': {
+        const c = best.ref; c.alive = false; c.obj.visible = false;
+        const cp = c.obj.position.clone(); cp.y += 1.4;
+        puff(cp, [0xfff4d6, 0xffd27a, 0xbfe6ff, 0xffffff], 220, 2.2, 5, 1.2);
+        T.sages++;
+        say(`${c.name}: “${pick(WISE_LAST)}” *poof*`, 6);
+        break;
+      }
+      case 'rock': {
+        const r = best.ref; r.alive = false;
+        w.rocks.mesh.setMatrixAt(r.i, new THREE.Matrix4().makeScale(0, 0, 0)); w.rocks.mesh.instanceMatrix.needsUpdate = true;
+        const c = new THREE.Color().fromArray(S.spec.colors.ground2);
+        puff(p, [c, c.clone().multiplyScalar(0.6), 0xffaa55], 40 + Math.round(r.s * 40), 3 + r.s, 3, 0.8);
+        T.rocks++;
+        if (Math.random() < 0.5 || T.rocks === 1) sayOnce('rock', pick(TX.ROCK_ZAP), 3, 4);
+        scare(p, 15);
+        break;
+      }
+      case 'tree': {
+        const tr = best.ref; tr.alive = false;
+        const z0 = new THREE.Matrix4().makeScale(0, 0, 0);
+        w.trees.trunks.setMatrixAt(tr.i, z0); w.trees.crowns.setMatrixAt(tr.i, z0);
+        w.trees.trunks.instanceMatrix.needsUpdate = true; w.trees.crowns.instanceMatrix.needsUpdate = true;
+        const c = new THREE.Color().fromArray(S.spec.colors.ground);
+        puff(new THREE.Vector3(tr.x, tr.cy, tr.z), [c, c.clone().multiplyScalar(0.6), 0x6b4a2a, 0xffee88], 120, 3, 5, 0.5);
+        T.trees++;
+        sayOnce('tree', pick(TX.TREE_ZAP), 3, 4);
+        scare(p, 20);
+        break;
+      }
+      case 'tower': {
+        const b = best.ref; b.anim = 0;
+        T.buildings++;
+        say(`The ${b.name} ${pick(TX.TOWER_ZAP)}`, 4);
+        puff(p, [0xffcc66, 0xffffff, 0xff8844], 80, 6, 2, 0.3);
+        break;
+      }
+      case 'item': {
+        const it = best.ref; it.alive = false; it.mesh.visible = false;
+        puff(it.mesh.position, [0x9a6b3a, 0x7a5028, 0xc08a50, 0xffcc66], 90, 3.5, 4, 1);
+        say(it.id === 'crate' ? 'The crate explodes into planks and packing peanuts. Well, that\'s one way to deliver it.' : `The ${it.id} goes poof.`, 5);
+        break;
+      }
+      case 'ship': {
+        const hull = ship.userData.hull;
+        hull.color.multiplyScalar(0.85);
+        if (hull.color.r < 0.25) hull.color.setRGB(0.25, 0.25, 0.27);
+        puff(p, [0xffcc66, 0xffffff, 0x333333], 40, 2.5, 1.5);
+        say(TX.SHIP_ZAP[S.shipZaps++ % TX.SHIP_ZAP.length], 4);
+        break;
+      }
+      case 'balloon':
+        sayOnce('balloon', 'The beam fizzles on the lift balloon: reinforced hot-hydrogen-proof fabric. The engineers anticipated you.', 5, 8);
+        break;
+      case 'deck':
+        scorches.add(p, new THREE.Vector3(0, 1, 0), 0.5);
+        puff(p, [0xffcc66, 0xffffff], 20, 2, 1);
+        break;
+      case 'clouds':
+        sayOnce('clouds', `The beam vanishes into ${S.spec.name}'s clouds. Somewhere below, a hydrogen molecule feels slightly warmer.`, 4, 10);
+        break;
+      case 'water':
+        puff(p, [0xffffff, 0xddeeff], 40, 2, 1.5, 1.5);
+        sayOnce('water', `Pssst. You boiled about 3 ml of ${S.spec.name}'s ${S.spec.kind === 'ocean' ? 'ocean' : 'lake'}.`, 3, 15);
+        scare(p, 15);
+        break;
+      case 'ground': {
+        const e = 0.3, n = new THREE.Vector3(S.hf.H(p.x - e, p.z) - S.hf.H(p.x + e, p.z), 2 * e, S.hf.H(p.x, p.z - e) - S.hf.H(p.x, p.z + e)).normalize();
+        scorches.add(p, n, 0.35 + best.t * 0.004);
+        const c = new THREE.Color().fromArray(S.spec.colors.ground);
+        puff(p, [c, c.clone().multiplyScalar(0.7), 0xffaa44], 25, 1.8, 2, 1);
+        scare(p, 15);
+        if (w.creatures.list.some((c2) => c2.kind === 'wise' && c2.alive && c2.obj.position.distanceTo(p) < 12)) sayOnce('wisemiss', pick(WISE_MISS), 5, 12);
+        break;
+      }
+      default:
+    }
+    updatePanel(true);
+  }
+
+  function updateTowers(dt) {
+    const tw = S.world.towers;
+    if (!tw) return;
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
+    let any = false;
+    for (const b of tw.list) {
+      if (b.anim < 0 || !b.alive) continue;
+      b.anim += dt;
+      const k = Math.min(1, b.anim / 2.2), e = k * k;
+      // cartoon crumble: lean over, squash and sink into its own foundations, puffing dust
+      q.setFromAxisAngle(new THREE.Vector3(1, 0, 0.4).normalize(), 0.35 * e);
+      m4.compose(new THREE.Vector3(b.x, b.y - b.h * 0.95 * e, b.z), q, new THREE.Vector3(b.w * (1 + 0.15 * e), b.h * (1 - 0.3 * e), b.d * (1 + 0.15 * e)));
+      tw.mesh.setMatrixAt(b.i, m4);
+      any = true;
+      if (Math.random() < dt * 25) {
+        const a = Math.random() * 6.28;
+        puff(new THREE.Vector3(b.x + Math.cos(a) * b.w * 0.6, b.y + 2, b.z + Math.sin(a) * b.d * 0.6), [0xbbaa99, 0x998877, 0xddccbb], 25, 3 + b.w * 0.05, 3, 0.5);
+      }
+      if (k >= 1) { b.alive = false; tw.mesh.setMatrixAt(b.i, m4.makeScale(0, 0, 0)); }
+    }
+    if (any) tw.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  // ---- per-frame -----------------------------------------------------------------------------------------------------
+  function walkSpeed() {
+    const g = S.spec.g, run = S.keys.has('ShiftLeft') || S.keys.has('ShiftRight');
+    // Walking speed follows roughly the Froude-number trend (slower loping in low g), heavy worlds tire you out.
+    const k = g < 9.81 ? Math.max(0.55, Math.pow(g / 9.81, 0.2)) : Math.pow(9.81 / g, 0.35);
+    return (run ? 4 : 1.4) * k * (S.swimming ? 0.5 : 1);
+  }
+
+  function update(dt) {
+    if (!S.active) return null;
+    dt = Math.min(0.1, Math.max(0, dt));
+    S.t += dt;
+    S.fireCD -= dt;
+    const K = S.keys, spec = S.spec;
+    // look with arrow keys (no pointer lock needed)
+    const look = 1.6 * dt;
+    if (K.has('ArrowLeft')) S.yaw += look;
+    if (K.has('ArrowRight')) S.yaw -= look;
+    if (K.has('ArrowUp')) S.pitch = Math.min(1.5, S.pitch + look);
+    if (K.has('ArrowDown')) S.pitch = Math.max(-1.5, S.pitch - look);
+    if (S.goal) { // walkTo(): face the goal and walk until close
+      const dx = S.goal.x - S.pos.x, dz = S.goal.z - S.pos.z, d = Math.hypot(dx, dz);
+      S.goal.t -= dt;
+      if (d <= S.goal.stop || S.goal.t <= 0) S.goal = null;
+      else { S.yaw = Math.atan2(-dx, -dz); S.ctrl = { forward: 1, right: 0, turn: 0, t: 0.15 }; }
+    }
+    if (S.ctrl) S.yaw -= S.ctrl.turn * Math.PI / 180 * Math.min(dt, S.ctrl.t);   // positive turn = to the right
+
+    // walking
+    const fwd = tmpV.set(-Math.sin(S.yaw), 0, -Math.cos(S.yaw)), right = tmpV2.set(Math.cos(S.yaw), 0, -Math.sin(S.yaw));
+    let mx = 0, mz = 0;
+    if (K.has('KeyW')) { mx += fwd.x; mz += fwd.z; }
+    if (K.has('KeyS')) { mx -= fwd.x; mz -= fwd.z; }
+    if (K.has('KeyD')) { mx += right.x; mz += right.z; }
+    if (K.has('KeyA')) { mx -= right.x; mz -= right.z; }
+    const C = S.ctrl;                      // scripted input (control()): same path as held keys
+    if (C) {
+      mx += fwd.x * C.forward + right.x * C.right; mz += fwd.z * C.forward + right.z * C.right;
+      C.t -= dt;
+      if (C.t <= 0) S.ctrl = null;
+    }
+    const ml = Math.hypot(mx, mz);
+    if (S.grounded && S.fall === 0) {
+      const sp = walkSpeed() * Math.min(1, ml), tx = ml ? mx / ml * sp : 0, tz = ml ? mz / ml * sp : 0;
+      const a = Math.min(1, dt * 8);
+      S.vel.x += (tx - S.vel.x) * a; S.vel.z += (tz - S.vel.z) * a;
+    }
+    // gravity (gEff only differs from g during a "courtesy thruster" low-g hop)
+    if (!S.grounded) S.vel.y -= (S.fall > 0 ? spec.g : S.gEff) * dt;
+    const ox = S.pos.x, oz = S.pos.z;
+    S.pos.addScaledVector(S.vel, dt);
+    collide(ox, oz);
+    const fl = floorAt(S.pos.x, S.pos.z);
+    if (S.pos.y <= fl) {
+      if (!S.grounded && S.vel.y < -6 && spec.kind !== 'gas') sayOnce('land', `Thud. You hit the ground at ${TX.num(-S.vel.y)} m/s.`, 3, 5);
+      S.pos.y = fl; S.vel.y = 0; S.grounded = true; S.gEff = spec.g;
+    } else if (S.grounded) {
+      if (S.pos.y - fl < 0.6 && fl > -1e8) S.pos.y = fl;        // stick to the ground walking downhill
+      else { S.grounded = false; S.gEff = spec.g; }
+    }
+    // swimming?
+    const w = S.hf.water;
+    S.swimming = w !== null && groundAt(S.pos.x, S.pos.z) < w - EYE + 0.25 && S.grounded;
+    if (S.swimming && !S.swimSaid) {
+      S.swimSaid = true;
+      say(`You're swimming in ${spec.name}'s ${spec.kind === 'ocean' ? 'ocean' : 'lake'}. Water temperature: ${TX.C(spec.tempK)} °C.`, 5);
+    }
+    // gas giant: falling off the platform
+    if (spec.kind === 'gas' && S.pos.y < -1) {
+      S.fall += dt;
+      if (S.fall < dt * 1.5) sayOnce('fall', 'Aaaaaaaaa—', 3, 3);
+      fader.material.uniforms.uCol.value.setRGB(0, 0, 0);
+      fader.material.uniforms.uA.value = Math.min(1, Math.max(0, (-S.pos.y - 8) / 55));
+      if (S.pos.y < -66) {
+        const v = Math.sqrt(2 * spec.g * 66);
+        say(`You fell into ${spec.name}'s clouds at ${Math.round(v * 3.6)} km/h. A rescue drone fished you out and returned you, `
+          + 'damp and smelling faintly of ammonia. Please mind the gap: the next stop is the core, and it doesn\'t do returns.', 9);
+        S.pos.copy(S.spawn); S.vel.set(0, 0, 0); S.grounded = true; S.fall = 0;
+        fader.material.uniforms.uA.value = 0;
+      }
+    } else if (S.flash <= 0) fader.material.uniforms.uA.value = 0;
+    // star death flash
+    if (S.flash > 0) {
+      S.flash -= dt;
+      fader.material.uniforms.uCol.value.setRGB(1, 1, 1);
+      fader.material.uniforms.uA.value = Math.min(1, Math.max(0, S.flash / 2.5));
+    }
+
+    const wd = S.world;
+    wd.terrain?.follow(S.pos.x, S.pos.z);
+    wd.water?.follow(S.pos.x, S.pos.z);
+    camera.position.set(S.pos.x, S.pos.y + EYE, S.pos.z);
+    camera.rotation.set(S.pitch, S.yaw, 0);
+    camera.updateMatrixWorld();
+
+    wd.creatures.update(dt, S.t, S.pos, spec.g);
+    updateItems(dt);
+    updateTowers(dt);
+    particles.update(dt, spec.g, spec.pressureBar > 0.001 ? 1.5 * Math.min(2, Math.sqrt(spec.pressureBar)) : 0);
+    beam.update(dt);
+    applyLight();
+    sky.update(dt, camera, S.day, skyAdd, S.t);
+    if (wd.water) wd.water.mesh.material.userData.u.uTime.value = S.t;
+    if (wd.clouds) wd.clouds.mat.userData.u.uTime.value = S.t;
+    if (wd.traffic) { wd.traffic.material.uniforms.uTime.value = S.t; wd.traffic.material.uniforms.uScale.value = renderer.domElement.height / 2; }
+    if (wd.platform) wd.platform.userData.beacon.color.setRGB(S.t % 1.2 < 0.25 ? 1 : 0.25, 0.05, 0.03);
+    ship.userData.flame.material.color.setRGB(1, 0.55 + 0.15 * Math.sin(S.t * 31), 0.25);
+
+    // pistol: walk bob + recoil
+    S.recoil = Math.max(0, S.recoil - dt * 6);
+    const bob = S.grounded ? Math.hypot(S.vel.x, S.vel.z) : 0;
+    pistol.position.set(0.15 + Math.sin(S.t * 6) * 0.004 * bob, -0.12 + Math.abs(Math.cos(S.t * 6)) * 0.005 * bob - S.recoil * 0.006, -0.4 + S.recoil * 0.03);
+    pistol.rotation.set(0.1 + S.recoil * 0.25, 0.2, 0);
+    pistol.userData.tipMat.color.setRGB(0.4 + S.recoil, 1, 0.8);
+
+    // hints
+    let hint = '';
+    if (nearShip()) hint = 'T: take off';
+    const it = nearest(S.items, 2.6, (i) => i.resting);
+    if (it) hint = `E: pick up the ${it.id}`;
+    else if (nearest(wd.creatures.list, 4.5, (c) => c.kind === 'wise')) hint = 'E: talk';
+    if (hint !== S.hint) { S.hint = hint; if (hint) say(hint, 2.5); updatePanel(true); }
+    // greetings from the Lanternfolk
+    for (const c of wd.creatures.list) {
+      if (c.kind === 'wise' && c.alive && !c.hello && c.obj.position.distanceTo(S.pos) < 7) {
+        c.hello = 1;
+        sayOnce('wisehello', `${c.name} (${WISE_NAME}): “${pick(WISE_HELLO).replace('{n}', String(2 + Math.floor(Math.random() * 6)))}”`, 7, 20);
+      }
+    }
+    S.panelT -= dt;
+    if (S.panelT <= 0) { S.panelT = 0.5; updatePanel(); }
+    return S.events.shift() || null;
+  }
+
+  function collide(ox, oz) {
+    const p = S.pos;
+    // ship
+    const dx = p.x - ship.position.x, dz = p.z - ship.position.z, d = Math.hypot(dx, dz);
+    if (d < SHIP_R && p.y < ship.position.y + 11) { p.x = ship.position.x + dx / (d || 1) * SHIP_R; p.z = ship.position.z + dz / (d || 1) * SHIP_R; }
+    const w = S.world;
+    if (w.rocks) {
+      for (const r of w.rocks.list) {
+        if (!r.alive || r.s < 0.5) continue;
+        const rx = p.x - r.x, rz = p.z - r.z, rr = r.s * 0.8 + 0.3, dd = Math.hypot(rx, rz);
+        if (dd < rr && p.y < r.y + r.s * 0.7) { p.x = r.x + rx / (dd || 1) * rr; p.z = r.z + rz / (dd || 1) * rr; }
+      }
+    }
+    if (w.towers) {
+      for (const b of w.towers.list) {
+        if (!b.alive || b.anim >= 0) continue;
+        const hx = b.w / 2 + 0.3, hz = b.d / 2 + 0.3, lx = p.x - b.x, lz = p.z - b.z;
+        if (Math.abs(lx) < hx && Math.abs(lz) < hz && p.y < b.y + b.h) {
+          if (hx - Math.abs(lx) < hz - Math.abs(lz)) p.x = b.x + Math.sign(lx) * hx; else p.z = b.z + Math.sign(lz) * hz;
+        }
+      }
+    }
+    if (S.spec.kind === 'gas') {
+      const r = Math.hypot(p.x, p.z), a = Math.atan2(p.z, p.x);
+      const inGate = Math.abs(Math.atan2(Math.sin(a - GATE.a), Math.cos(a - GATE.a))) < GATE.half - 0.01;
+      const lim = PLATFORM_R - 0.55;
+      if (r > lim && p.y > -0.5 && p.y < 1.1 && !inGate && Math.hypot(ox, oz) <= lim + 0.01) { p.x *= lim / r; p.z *= lim / r; }
+    } else {
+      // keep explorers within a sensible distance of the ship (the terrain patch is finite)
+      const lim = Math.min(2500, S.world.terrain.Rmax * 0.25), r = Math.hypot(p.x, p.z);
+      if (r > lim) {
+        p.x *= lim / r; p.z *= lim / r;
+        sayOnce('edge', `Your suit's tether to the ship maxes out at ${Math.round(lim)} m. Mission control prefers you within shouting distance.`, 5, 10);
+      }
+    }
+  }
+
+  function updatePanel(force) {
+    if (!S.active) return;
+    const s = S.spec, T = S.tally;
+    const keys = ['WASD walk', 'Shift run', 'Space jump', 'F/click zap'];
+    if (S.hint) keys.unshift(`<b>${S.hint}</b>`);
+    if (S.inventory.length) keys.push('G drop');
+    keys.push('P dump', 'H drink');
+    const ms = (s.missions || []).map((m) => `${S.done.has(m.id) ? '&#10003;' : '&#9744;'} ${m.text}`).join('<br>');
+    const html = `<b>${s.name}</b>${s.host ? ` · ${s.host}` : ''}<br>`
+      + `g ${TX.num(s.g)} m/s² (${TX.num(s.g / 9.81)}×) · ${TX.C(s.tempK)} °C · ${TX.fmtP(s.pressureBar)}<br>`
+      + `Carrying: ${S.inventory.length ? S.inventory.join(', ') : 'nothing'}<br>`
+      + (ms ? `${ms}<br>` : '')
+      + `<small>${keys.join(' · ')}</small><br>`
+      + `<small>Colonial report: ${T.creatures} creatures, ${T.sages} sages, ${T.buildings} buildings, ${T.rocks + T.trees} rocks/trees, `
+      + `${T.celestial} moons/planets, ${T.stars} stars</small>`;
+    if (force || html !== S.panel) { S.panel = html; hud?.setPanel?.(html); }
+  }
+
+  // ---- rendering -----------------------------------------------------------------------------------------------------
+  const cc = new THREE.Color();
+  function render() {
+    if (!S.active) return;
+    const auto = renderer.autoClear, ca = renderer.getClearAlpha();
+    renderer.getClearColor(cc);
+    renderer.autoClear = false;
+    renderer.setClearColor(0x000000, 1);
+    renderer.clear();
+    renderer.render(scene, camera);
+    renderer.clearDepth();
+    renderer.render(overlay, ocam);
+    renderer.setClearColor(cc, ca);
+    renderer.autoClear = auto;
+  }
+
+  function resize() {
+    const v = renderer.getSize(new THREE.Vector2());
+    camera.aspect = ocam.aspect = v.x / Math.max(1, v.y);
+    camera.updateProjectionMatrix(); ocam.updateProjectionMatrix();
+    sky.setPixelScale(renderer.getPixelRatio());
+  }
+
+  function skyBodyGone(id) {
+    if (!S.active) return;
+    if (id === 'star') {
+      if (sky.state.dead) return;
+      sky.bodyGone('star');
+      S.flash = 2.5; S.tally.stars++;
+      const the = (n) => (/^(Sun|Moon)$/.test(n) ? 'The ' + n : n);
+      setTimeout(() => S.active && say(`${the(S.spec.sun.name || 'Star')} is gone. What's left is a glowing nebula and a very long night. `
+        + `${the(S.spec.name)} will now slowly freeze. Was it worth it, God?`, 8), 1800);
+    } else {
+      sky.bodyGone(id);
+      S.tally.celestial++;
+    }
+    updatePanel(true);
+  }
+
+  // Scripting API (window.planetarium): walk as if keys were held, for `seconds`, then stop by itself.
+  function control({ forward = 0, right = 0, turn = 0, jump: jmp = false, seconds = 1 } = {}) {
+    if (!S.active) return false;
+    const cl = (v) => Math.max(-1, Math.min(1, +v || 0));
+    S.ctrl = { forward: cl(forward), right: cl(right), turn: +turn || 0, t: Math.max(0, +seconds || 0) };
+    if (jmp) jump();
+    return true;
+  }
+
+  // What is around: the ship, things to pick up, beings – with distance (m) and bearing (degrees, + = to the right)
+  function things() {
+    const out = [{ what: 'ship', id: 'ship', p: ship.position }];
+    for (const it of S.items) if (it.alive && it.resting) out.push({ what: 'item', id: it.id, p: it.mesh.position });
+    S.world.creatures.list.forEach((c, k) => { if (c.alive) out.push({ what: c.kind === 'wise' ? 'sage' : 'alien', id: `${c.kind}-${k}`, name: c.name, p: c.obj ? c.obj.position : c.mesh.position }); });
+    return out;
+  }
+  function nearby(max = 200) {
+    if (!S.active) return [];
+    return things().map((t) => {
+      const dx = t.p.x - S.pos.x, dz = t.p.z - S.pos.z, dist = Math.hypot(dx, dz);
+      let b = (Math.atan2(-dx, -dz) - S.yaw) * 180 / Math.PI; b = -(((b + 540) % 360) - 180);
+      return { what: t.what, id: t.id, ...(t.name ? { name: t.name } : {}), distM: Math.round(dist * 10) / 10, bearingDeg: Math.round(b) };
+    }).filter((t) => t.distM <= max).sort((a, b) => a.distM - b.distM);
+  }
+  // walk straight to a thing (an id or kind from nearby(): 'ship', 'crate', 'sage', 'alien-3' …), stopping next to it
+  function walkTo(target) {
+    if (!S.active) return false;
+    const all = things().map((t) => ({ ...t, d: Math.hypot(t.p.x - S.pos.x, t.p.z - S.pos.z) })).sort((a, b) => a.d - b.d);
+    const t = all.find((x) => x.id === target) ?? all.find((x) => x.what === target);
+    if (!t) return false;
+    const stop = t.what === 'ship' ? 4.5 : 1.6;
+    S.goal = { x: t.p.x, z: t.p.z, stop, t: t.d / Math.max(0.5, walkSpeed()) * 2 + 2 };
+    return { id: t.id, distM: Math.round(t.d * 10) / 10, seconds: Math.round(t.d / Math.max(0.5, walkSpeed()) * 10) / 10 };
+  }
+
+  // Same actions as the keys/click. 'use' = E, falling back to whatever completes a mission here, then G (drop).
+  function act(what) {
+    if (!S.active) return false;
+    switch (what) {
+      case 'shoot': return fire();
+      case 'takeoff': return takeoff();
+      case 'jump': return jump();
+      case 'drop': return dropItem();
+      case 'poop': case 'dump': return dump();
+      case 'drink': return drink();
+      case 'interact': case 'talk': case 'pickup': return interact();
+      case 'use': {
+        if (interact(true)) return true;
+        const open = (S.spec.missions || []).filter((m) => !S.done.has(m.id));
+        if (open.some((m) => m.action === 'drop' && S.inventory.includes(m.item || S.inventory[S.inventory.length - 1]))) {
+          const m = open.find((x) => x.action === 'drop');
+          if (m.item && S.inventory.includes(m.item)) { S.inventory.splice(S.inventory.lastIndexOf(m.item), 1); S.inventory.push(m.item); }
+          return dropItem();
+        }
+        if (open.some((m) => m.action === 'poop')) return dump();
+        if (open.some((m) => m.action === 'drink')) return drink();
+        if (S.inventory.length) return dropItem();
+        return interact();
+      }
+      default: return false;
+    }
+  }
+
+  const api = {
+    enter, leave, update, render, resize, camera, skyBodyGone, control, act, nearby, walkTo,
+    get active() { return S.active; },
+    get inventory() { return S.inventory; },
+    set inventory(v) { S.inventory = Array.isArray(v) ? v : []; updatePanel(true); },
+    get tally() { return S.tally; },
+    set tally(v) { Object.assign(S.tally, v); },
+    low: LOW,
+    // dev/test hooks
+    _debug: {
+      state: S, fire, jump, interact, dropItem, dump, drink,
+      setView(yaw, pitch) { S.yaw = yaw; S.pitch = pitch; },
+      info: () => ({ pos: S.pos.toArray(), vel: S.vel.toArray(), grounded: S.grounded, enterMs: S.enterMs, day: S.day,
+        alive: S.world?.creatures.list.filter((c) => c.alive).length, tally: { ...S.tally }, inventory: [...S.inventory] }),
+    },
+  };
+  return api;
+}

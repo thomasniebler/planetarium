@@ -12,9 +12,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { BODIES, AU_KM } from '../bodies.js';
 import { Sim } from '../physics.js';
-import { createBaker, NOISE_GLSL } from '../textures.js';
+import { createBaker, NOISE_GLSL, TEX } from '../textures.js';
 import { createEffects } from './effects.js';
 import { createMeteorLayer } from './meteors.js';
+import { createBelts } from './belts.js';
+import { createPilot } from './pilot.js';
 
 export const U = 1e5;
 export const J2000_MS = Date.UTC(2000, 0, 1, 12);
@@ -41,6 +43,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     magnification: Number(query.get('mag') ?? 100),
     orbits: true,
     trails: true,
+    belts: true,
     focus: 'Sun',
     swarm: query.has('swarm'),
     over9000: () => { sim.massMult[0] = 9001; applySunMass(); },
@@ -224,11 +227,26 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     return b;
   });
 
+  // --- the ship, flown among the bodies at their true size (see pilot.js) ---------------------------
+  const pilot = createPilot({ sim, bodies, camera, dom: renderer.domElement, landable: (i) => i !== 0 && !BODIES[i].guest });
+  let magBeforePilot = null;
+  const beamGeo = new THREE.BufferGeometry();
+  beamGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+  const beam = new THREE.Line(beamGeo, new THREE.LineBasicMaterial({ color: 0xff3b2f, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  beam.frustumCulled = false; beam.visible = false; beam.renderOrder = 7; scene.add(beam);
+  let beamAge = 9, beamFrom = null, beamTo = null; // AU, layer axes
+  function setPilot(on) {
+    if (on && magBeforePilot === null) { magBeforePilot = params.magnification; params.magnification = 1; }
+    if (!on && magBeforePilot !== null) { params.magnification = magBeforePilot; magBeforePilot = null; }
+    controls.enabled = !on && owning;
+    refreshGui();
+  }
+
   // Paint one body's textures per frame so the page never freezes (matters a lot on CPU rendering).
   const bakeTotal = bakeQueue.length;
   function paintNext() {
     const b = bakeQueue.shift(), def = b.def;
-    const tex = bake(def, (sim.isMoon[b.i] ? 1024 : 2048) * TEX_SCALE);
+    const tex = bake(def.tex in TEX ? def : { ...def, tex: 'grayrock' }, (sim.isMoon[b.i] || def.dwarf ? 1024 : 2048) * TEX_SCALE);
     const mat = new THREE.MeshStandardMaterial({ map: tex.map, metalness: 0, roughness: 1 });
     if (tex.normalMap) mat.normalMap = tex.normalMap;
     // roughness lives in the albedo texture's alpha channel (shiny oceans, matte land)
@@ -330,6 +348,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   function setFocus(i, instant = false) {
     if (typeof i === 'string') i = sim.index.get(i);
     if (i === undefined) return;
+    if (pilot.state.on) { if (sim.alive[i]) { pilot.aimAt(i); params.focus = BODIES[i].name; refreshGui(); } return; }
     while (!sim.alive[i]) { i = sim.mergedInto[i]; if (i < 0) return; }   // a guest that has not been called yet
     if (i !== focus) {
       for (let k = 0; k < 3; k++) pan[k] = origin[k] - disp[3 * i + k];
@@ -439,6 +458,8 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   const before = new Set(scene.children);
   const meteors = createMeteorLayer({ scene, gui: fSolar, labelRoot, U, LOW, query, getDateMs: dateMs, setDateMs: setDate, refreshGui });
   const meteorObjects = scene.children.filter((o) => !before.has(o));
+  const belts = createBelts({ scene, U, LOW });
+  fView.add(params, 'belts').name('Asteroid & Kuiper belts');
   const fSwarm = fSolar.addFolder('Satellite swarm');
   let swarm = null; // loaded on first use
   let busyText = '';
@@ -517,13 +538,14 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
 
   // --- each frame ------------------------------------------------------------------------------
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), sunPos = new THREE.Vector3();
-  let lookOffset = null;
+  let lookOffset = null, pilotEvent = null;
 
   // physics, and the camera if this layer owns it. run: whether the clock is running here
   function step(dtReal, run) {
     timeUniform.value += dtReal;
     let advanced = 0;
-    if (run) advanced = sim.advance(dtReal * Math.pow(10, params.speedExp) * (params.reverse ? -1 : 1));
+    // on board the planets move in real time: at the usual time-lapse they would not be there when the ship arrives
+    if (run) advanced = sim.advance(pilot.state.on ? dtReal / 86400 : dtReal * Math.pow(10, params.speedExp) * (params.reverse ? -1 : 1));
     frameAdvance = advanced;
     handleCollisions();
     const swarmReady = swarm ? swarm.step() : false; // may jump the date, so it runs before the layout
@@ -537,7 +559,14 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       b.spin += Math.max(-spinCap, Math.min(spinCap, (2 * Math.PI * advanced) / period));
     });
     computeDisplay();
-    if (owning) {
+    if (pilot.state.on) {
+      pilotEvent = pilot.update(dtReal);
+      const P = pilot.position([0, 0, 0]);
+      for (let k = 0; k < 3; k++) origin[k] = P[k] * U;
+      camera.position.set(0, 0, 0); camera.quaternion.copy(pilot.quat);
+      camera.near = Math.max(1e-10, Math.min(1e-3, pilot.state.alt * U * 0.3)); camera.far = 1e10;
+      camera.updateProjectionMatrix();
+    } else if (owning) {
       // camera: fold any panning into the double-precision origin, keep OrbitControls' target at 0
       lookOffset = focus === EARTH && swarm ? swarm.followOffset(radiusOf(EARTH), tmp2) : null;
       controls.minDistance = radiusOf(focus) * (lookOffset ? 0.02 : 1.15);
@@ -569,7 +598,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   }
 
   // place everything relative to the origin. fade: how much of the layer is shown (orbits, streams, names)
-  function layout(dtReal, { fade, labels, swarmReady, paused }) {
+  function layout(dtReal, { fade, beltFade = fade, labels, swarmReady, paused }) {
     fadeNow = fade;
     sunPos.set(disp[0] - origin[0], disp[1] - origin[1], disp[2] - origin[2]);
     sunLight.position.copy(sunPos);
@@ -581,6 +610,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       const i = b.i, R = radiusOf(i);
       b.group.visible = !!sim.alive[i];
       if (i === GUEST) { guestLight.visible = !!sim.alive[i]; guestLight.position.set(disp[3 * i] - origin[0], disp[3 * i + 1] - origin[1], disp[3 * i + 2] - origin[2]); }
+      if (!sim.alive[i]) b.group.position.set(disp[3 * i] - origin[0], disp[3 * i + 1] - origin[1], disp[3 * i + 2] - origin[2]); // its flash stays put
       if (!sim.alive[i]) { if (b.orbit) b.orbit.visible = false; b.trail.line.visible = false; if (b.glow) b.glow.visible = false; return; }
       if (i === 0) b.mesh.visible = sunLeft > 0;
       if (i === EARTH) { b.mesh.visible = !swarmOn; if (b.clouds) b.clouds.visible = !swarmOn; }
@@ -610,6 +640,15 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     const streams = fade > 0.15;
     meteors.update({ sunRel: sunPos, simDays: sim.t, real: timeUniform.value, dateMs: dateMs(), sunLon, camera, labels: labels && streams && fade > 0.6 });
     meteorObjects.forEach((o) => { o.visible = streams && meteors.params.show !== 'none'; });
+    if (beamAge < 0.3 && beamFrom) {
+      beamAge += dtReal;
+      const a = beam.geometry.attributes.position.array, P = pilot.position([0, 0, 0]);
+      // the beam leaves from just below the nose and stays fixed in space while it fades
+      for (let k = 0; k < 3; k++) { a[k] = (beamFrom[k] - P[k]) * U; a[3 + k] = (beamTo[k] - P[k]) * U; }
+      beam.geometry.attributes.position.needsUpdate = true;
+      beam.material.opacity = 1 - beamAge / 0.3; beam.visible = true;
+    } else beam.visible = false;
+    belts.update({ t: sim.t, sun: sunPos, fade: beltFade, pixelRatio: renderer.getPixelRatio(), show: params.belts });
     if (swarm) swarm.place(bodies[EARTH].group.position, radiusOf(EARTH), camera, labels, swarmReady);
     effects.update(paused ? 0 : dtReal, (i) => bodies[i].group.position, radiusOf(0));
     return dAU;
@@ -671,6 +710,45 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       if (camera.fov !== fov || camera.aspect !== aspect) { camera.fov = fov; camera.aspect = aspect; camera.updateProjectionMatrix(); }
     },
     step, layout,
+    pilot,
+    get pilotEvent() { const e = pilotEvent; pilotEvent = null; return e; },
+    // fly from where the camera is (rel: from the Sun, layer units; quat: layer axes)
+    startPilot(rel, quat) {
+      owning = true; setPilot(true); computeDisplay();
+      const P = [0, 0, 0]; for (let k = 0; k < 3; k++) P[k] = disp[k] / U + rel.getComponent(k) / U;
+      pilot.enter(P, quat);
+    },
+    // straight up from the surface of body i (up: unit vector, layer axes)
+    takeoffFrom(i, up, km) { owning = true; setPilot(true); computeDisplay(); pilot.takeoff(i, up, km); },
+    stopPilot() { pilot.leave(); setPilot(false); if (owning) { camera.position.set(0, 0, 3 * radiusOf(focus) || U); controls.target.set(0, 0, 0); } },
+    // a laser shot from the ship: returns the body hit (or -1); the beam is drawn for a moment
+    // body i is blown up (the Sun: the same unscientific explosion as when the Earth falls in)
+    blowUp(i) {
+      if (i === 0) {
+        if (sim.massMult[0] === 0) return;
+        effects.explode(); sunMultBeforeBoom = sim.massMult[0];
+        sim.massMult[0] = 0; sim.updateMasses(); params.sunGravity = 0; refreshGui();
+        return;
+      }
+      const moons = [];
+      for (let m = 0; m < N; m++) if (sim.parent[m] === i && sim.alive[m]) moons.push(BODIES[m].name);
+      effects.flash(i, Math.max(radiusOf(i) * 8, 1e-3));
+      sim.destroy(i);
+      bodies[i].label.style.display = 'none';
+      return moons;
+    },
+    fireLaser() {
+      const r = pilot.fire(), P = pilot.position([0, 0, 0]), f = pilot.forward(new THREE.Vector3());
+      const len = r.body >= 0 ? r.dist - bodies[r.body].radiusAU : 2 * Math.max(pilot.state.alt, 1e-6);
+      const down = new THREE.Vector3(0, -1, 0).applyQuaternion(pilot.quat).multiplyScalar(4e-9 + 0.02 * Math.min(pilot.state.alt, 1e-4));
+      beamFrom = [0, 1, 2].map((k) => P[k] + down.getComponent(k));
+      beamTo = [0, 1, 2].map((k) => P[k] + f.getComponent(k) * len);
+      beamAge = 0;
+      return r.body;
+    },
+    // where a body is, and how big, relative to the ship (AU, layer axes) – for the landing and the sky
+    bodyAU(i, out) { const p = sim.pos; return out.set(p[3 * i], p[3 * i + 2], -p[3 * i + 1]); },
+    radiusAU: (i) => bodies[i].radiusAU,
     labels(show) { placeLabels(show); },
     // the layer is not drawn: its streams' and the swarm's names must not stay frozen on screen
     hideLabels() { placeLabels(false); meteors.hideLabels(); swarm?.hideLabels(); },
