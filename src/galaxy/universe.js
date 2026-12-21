@@ -455,7 +455,7 @@ const solar = createSolarSystem({ renderer, gui, labelRoot, query: FAR_START ? n
 const mw = createMilkyWayDetail({ scene, gui, rel, quality: QUALITY, workers: WORKERS, curveEl: document.getElementById('curve'),
   onStatus: (text) => { mwStatus = text; } });
 let mwStatus = '', mwWanted = 0;
-let pendingPlanet = null, autoPaused = false, sunHidden = false, fadeNow = 1;
+let solarWasShown = false, pendingPlanet = null, autoPaused = false, sunHidden = false, fadeNow = 1;
 // a planet picked while far away: fly to the Sun first, the Solar system takes it from there
 solar.onPick = (name) => { pendingPlanet = name; setFocus('Sun'); };
 function goPlanet(name) {
@@ -826,7 +826,8 @@ function frame(now, xrFrame) {
   const camSunAU = camera.position.distanceTo(sunWorld) / AU_KPC;
   if (solar.owns && (solarFade < 0.5 || sight.on || craft.on)) releaseSolar();
   else if (solar.owns && solar.cameraFromSun(tmpA).length() / SOLAR_U > RELEASE) releaseSolar(true);
-  else if (!solar.owns && solarFade > 0.5 && !sight.on && !craft.on && camSunAU < TAKE && controls.target.distanceTo(sunWorld) < 0.1 * camSunAU * AU_KPC) takeSolar();
+  else if (!solar.owns && solarFade > 0.5 && !sight.on && !craft.on && camSunAU < TAKE && controls.target.distanceTo(sunWorld) < 0.1 * camSunAU * AU_KPC
+    && (flyTo === null || focusPoint(tmpC).distanceTo(sunWorld) < 1e-9)) takeSolar(); // not while leaving for somewhere else
   const swarmReady = solar.step(dtReal, solar.owns && !params.paused && !sight.on && !craft.on);
 
   let orbit = 1;
@@ -985,6 +986,8 @@ function frame(now, xrFrame) {
     solar.paint();
   }
   solar.scene.visible = solarShown;
+  if (!solarShown && solarWasShown) solar.hideLabels();
+  solarWasShown = solarShown;
   solar.labels(solarShown && params.labels && dAU < 300 && !nearHole);
   // close to the Sun the layer's own Sun replaces the catalogue's point
   const hideSun = solarShown && dAU < 300;

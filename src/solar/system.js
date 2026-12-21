@@ -672,6 +672,8 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     },
     step, layout,
     labels(show) { placeLabels(show); },
+    // the layer is not drawn: its streams' and the swarm's names must not stay frozen on screen
+    hideLabels() { placeLabels(false); meteors.hideLabels(); swarm?.hideLabels(); },
     paint() { if (bakeQueue.length) paintNext(); },
     hudTick() { if (infoTick-- <= 0) { updateHud(); infoTick = 8; } },
     key(e) {

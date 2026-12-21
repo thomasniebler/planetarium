@@ -233,5 +233,6 @@ export function createMeteorLayer({ scene, gui, labelRoot, U, LOW, query, getDat
   }
 
   apply();
-  return { params, update, select, hud: () => (params.show === 'none' ? '' : params.show === 'all' ? ` · ${list.length} meteor streams` : ` · ${byId.get(params.shower).name}`) };
+  const hideLabels = () => streams.forEach((st) => { st.label.style.display = 'none'; });
+  return { params, update, select, hideLabels, hud: () => (params.show === 'none' ? '' : params.show === 'all' ? ` · ${list.length} meteor streams` : ` · ${byId.get(params.shower).name}`) };
 }
