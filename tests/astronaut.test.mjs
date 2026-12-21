@@ -48,3 +48,27 @@ test('scripting API: events are plain JSON and reach listeners; once() resolves 
   off(); emit('say', { text: 'x' });
   assert.equal(seen.length, 3);
 });
+
+test('invented planet systems: every star gets one, the same each time, with plausible numbers', async () => {
+  const { inventSystem, luminosity, starMass } = await import('../src/galaxy/starsystems.js');
+  // the Sun from its visual absolute magnitude and temperature: about 1 Sun of light and mass
+  const L = luminosity(4.83, 5772);
+  assert.ok(L > 0.85 && L < 1.2, `L ${L}`);
+  assert.ok(Math.abs(starMass(L, 5772) - 1) < 0.1);
+  let hzRocky = 0, total = 0;
+  const kinds = [[4.8, 5800], [11, 3200], [1, 9500], [0.5, 4500], [12, 9000]]; // Sun-like, red dwarf, A star, giant, white dwarf
+  for (let i = 0; i < 2000; i++) {
+    const [absMag, T] = kinds[i % kinds.length];
+    const sys = inventSystem({ key: `t${i}`, name: `T${i}`, absMag, T });
+    assert.deepEqual(inventSystem({ key: `t${i}`, name: `T${i}`, absMag, T }), sys, 'deterministic');
+    assert.ok(sys.invented && sys.planets.length >= 1 && sys.planets.length <= 9);
+    const a = sys.planets.map((p) => p[1]);
+    for (let k = 1; k < a.length; k++) assert.ok(Math.pow(a[k] / a[k - 1], 1.5) >= 1.29, `period ratio ${sys.name}`);
+    for (const p of sys.planets) {
+      assert.ok(p[1] > 0 && p[2] > 0 && p[4] > 0 && p[5] > 0 && p[6] > 0);
+      assert.ok(Math.abs(p[2] - 365.25 * Math.sqrt(p[1] ** 3 / sys.mass)) / p[2] < 1e-9, 'Kepler III');
+    }
+    if (i % kinds.length < 2) { total++; if (sys.planets.some((p) => p[4] < 1.7 && p[1] >= sys.hz[0] && p[1] <= sys.hz[1])) hzRocky++; }
+  }
+  assert.ok(hzRocky / total > 0.2 && hzRocky / total < 0.5, `eta-Earth ${hzRocky / total}`);
+});

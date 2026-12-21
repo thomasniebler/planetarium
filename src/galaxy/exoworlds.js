@@ -62,7 +62,7 @@ export function worldOf(sys, p, cities) {
     if (r > 6 && rnd() < 0.3) w.ring = { inner: 1.3 + 0.3 * rnd(), outer: 2.0 + 0.6 * rnd(), style: rnd() < 0.5 ? 0 : 1 };
     // hot gas giants are hot at the 1-bar level as well; cold ones somewhat warmer than T (they glow from inside)
     w.tempK = T > 900 ? T : T * 1.2;
-  } else if (cities.has(name)) {
+  } else if (cities.has(name) || p[9] === 'city') {
     w.kind = 'city'; w.tex = 'exo_city'; w.tint = tint([0.5, 0.52, 0.56], 0.1); w.lights = true; w.pressureBar = 1; w.tempK = Math.max(T, 270) + 15;
     w.colors = { ground: [0.42, 0.43, 0.46], ground2: [0.3, 0.31, 0.34], sky: mix([0.4, 0.55, 0.85], starColour(teff), 0.3), haze: [0.6, 0.65, 0.75] };
     w.life = { aliens: 0, wise: 8 + Math.floor(rnd() * 5), cityDensity: 0.7 + 0.3 * rnd() };

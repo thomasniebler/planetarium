@@ -27,7 +27,8 @@ import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView, eqDir, so
 import { createSolarSystem, U as SOLAR_U } from '../solar/system.js';
 import { solarSpec, siteOnEarth } from '../solar/landing.js';
 import { createExoLayer } from '../solar/exolayer.js';
-import { cityWorlds } from './exoworlds.js';
+import { cityWorlds, worldOf } from './exoworlds.js';
+import { inventSystem } from './starsystems.js';
 import { BODIES } from '../bodies.js';
 import { createGalaxyViews } from './galaxyviews.js';
 import { createSStars } from './sstars.js';
@@ -369,6 +370,63 @@ let exoLayer = null, exoHost = null;
 const exoWorld = new THREE.Vector3();
 const LL = () => (craft.local === 'exo' ? exoLayer : solar);
 const bodyName = (i) => (craft.local === 'exo' || onSurface?.layer === 'exo' ? exoLayer.name(i) : BODIES[i].name);
+// Every star has planets: the known ones where there are any, invented ones (starsystems.js) everywhere else.
+const inventedHosts = new Map(); // stars outside the item list (unnamed catalogue stars, Gaia stars), by key
+function giveSystem(it, s) { it.teff ??= s.T; it.system = inventSystem({ key: s.key, name: it.name, absMag: s.absMag, T: s.T }); return it; }
+const starName = (s) => (s.index !== undefined ? `Star ${s.index}` : `Gaia star ${s.deep}`);
+function hostOfStar(s) {
+  const named = s.index !== undefined ? sky.starItem(s.index) : null;
+  if (named) return named.system ? named : giveSystem(named, s);
+  let it = inventedHosts.get(s.key);
+  if (!it) {
+    it = { kind: 'star', index: s.index, name: starName(s), local: s.local, absMag: s.absMag, teff: s.T, distPc: Math.hypot(...s.local), prio: 0 };
+    inventedHosts.set(s.key, giveSystem(it, s));
+    sky.addItems([it], ' (star)'); // now it can be found by name and flown to
+  }
+  return it;
+}
+// the worlds with life around a star (invented or known): aliens on living worlds, sages on city worlds
+const NO_CITIES = new Set();
+let knownCities = null;
+function livingWorlds(sys) {
+  knownCities ??= exo ? cityWorlds(exo.hosts.map((h) => h.system)) : NO_CITIES;
+  return sys.planets.filter((p) => p[1]).map((p) => worldOf(sys, p, knownCities)).filter((w) => w.kind === 'city' || w.life.aliens > 0)
+    .map((w) => ({ planet: w.name, kind: w.kind, aliens: w.life.aliens, sages: w.life.wise }));
+}
+// the nearest star (from the camera) with a living world – known planets first in line as well, as they come
+function findLife() {
+  if (!sky) return null;
+  const c = sky.state.camLocal, dist = (h) => Math.hypot(h.local[0] - c[0], h.local[1] - c[1], h.local[2] - c[2]);
+  for (let r = 15; r <= 2000; r *= 3) {
+    // the drawn stars, and the hosts of known planets that are not in the star catalogue
+    const cands = [...sky.starsWithin(c, r), ...(exo?.hosts ?? []).filter((h) => h.index === undefined && !h.isSun && dist(h) < r).map((h) => ({ host: h, dPc: dist(h) }))]
+      .sort((a, b) => a.dPc - b.dPc);
+    for (const s of cands) {
+      if (s.dPc < 1e-4) continue; // the star we are at
+      const named = s.host ?? (s.index !== undefined ? sky.starItem(s.index) : null);
+      if (named?.isSun) continue;
+      // test without keeping anything: only the star chosen becomes a host
+      const sys = named?.system ?? inventSystem({ key: s.key, name: named?.name ?? starName(s), absMag: s.absMag, T: s.T });
+      if (!livingWorlds(sys).length) continue;
+      const it = named?.system ? named : named ? giveSystem(named, s) : hostOfStar(s);
+      return { it, worlds: livingWorlds(it.system), distLy: s.dPc * 3.26156 };
+    }
+  }
+  return null;
+}
+function goToLife() {
+  const f = findLife();
+  if (!f) { toast('No life found within 6,500 light-years of here.'); return null; }
+  if (craft.on) setShip(false);
+  setFocus(f.it.name);
+  toast(`Nearest life from here: ${f.it.name}, ${f.distLy < 10 ? f.distLy.toFixed(1) : Math.round(f.distLy)} light-years away – ${f.worlds.map((w) => `${w.planet} (${w.kind === 'city' ? 'a city world with the Order of the Slow Lantern' : `${w.aliens} kinds of aliens`})`).join(', ')}. When you arrive, press F to take the ship and fly down.`, 14);
+  return { star: f.it.name, distLy: f.distLy, worlds: f.worlds };
+}
+// a star picked to look at (Go to, a click): without known planets it gets its invented ones
+function ensureSystem(it) {
+  if (!it || it.system || it.isSun || it.kind !== 'star' || it.index === undefined || !sky) return;
+  giveSystem(it, { key: `hip${it.index}`, ...sky.starInfo(it.index) });
+}
 function nearestHost() {
   if (!exo || !sky) return null;
   const c = sky.state.camLocal, take = TAKE / 206264.806;
@@ -378,7 +436,9 @@ function nearestHost() {
     const d = Math.hypot(h.local[0] - c[0], h.local[1] - c[1], h.local[2] - c[2]);
     if (d < bestD) { best = h; bestD = d; }
   }
-  return best;
+  if (best) return best;
+  const s = sky.nearestStar(c, take);
+  return s ? hostOfStar(s) : null;
 }
 function enterExoShip(host, from = null) {
   exoLayer ??= createExoLayer({ renderer, labelRoot, LOW, cities: cityWorlds(exo.hosts.map((h) => h.system)) });
@@ -389,8 +449,12 @@ function enterExoShip(host, from = null) {
   if (craft.on && !craft.local) ship.leave();
   craft.on = true; craft.local = 'exo'; controls.enabled = false; flyTo = null; flyDir = null; shipInfo = null; rel.uBeta.value = 0;
   realFocus = host;
-  const sys = host.system, cityHere = exoLayer.sim.defs.filter((d) => d.world?.kind === 'city').map((d) => d.name);
-  if (!from) toast(`Arrived at ${host.name}: ${sys.planets.length} known planet${sys.planets.length > 1 ? 's' : ''}, drawn at their true sizes.${cityHere.length ? ` ${cityHere.join(', ')} is a city world.` : ''} Click a name to turn towards it; fly down to land. (Their surfaces are invented: nobody knows what they look like.)`, 12);
+  const sys = host.system, worlds = exoLayer.sim.defs.slice(1).map((d) => d.world);
+  const cityHere = worlds.filter((w) => w.kind === 'city').map((w) => w.name), lifeHere = worlds.filter((w) => w.kind !== 'city' && w.life.aliens > 0).map((w) => w.name);
+  const n = sys.planets.length, what = `${n} ${sys.invented ? 'invented' : 'known'} planet${n === 1 ? '' : 's'}`;
+  const life = `${cityHere.length ? ` City world${cityHere.length > 1 ? 's' : ''} (home of the Order of the Slow Lantern): ${cityHere.join(', ')}.` : ''}${lifeHere.length ? ` Alive with aliens: ${lifeHere.join(', ')}.` : ''}`;
+  if (!from) toast(n ? `Arrived at ${host.name}: ${what}, drawn at their true sizes.${life} Click a name to turn towards it; fly down to land. ${sys.invented ? '(No planets are known around this star: these are made up from its type, the same on every visit.)' : '(Their surfaces are invented: nobody knows what they look like.)'}`
+    : `Arrived at ${host.name}. It has no planets${sys.invented ? ' (in this made-up universe; nothing is known about real ones here)' : ''}. Fly on to another star.`, 14);
   showMode(); emitApi('system', { star: host.name });
 }
 function leaveExoShip(toShip = true) {
@@ -597,6 +661,7 @@ skyReady.then(() => { // the 88 names arrive with the catalogue; fill the menu i
   conCtl.updateDisplay();
 });
 fSky.add({ go: () => standHere() }, 'go').name('Sky from the selected star (L)');
+fSky.add({ go: () => goToLife() }, 'go').name('Fly to the nearest life');
 fSky.add(params, 'constellations').name('Constellation figures');
 fSky.add(params, 'exo').name('Stars with planets');
 fSky.add(params, 'photos').name('Photographs');
@@ -821,9 +886,10 @@ function updateHud() {
 
 function planetFacts(sys) {
   const t = exo.table(sys), shown = t.slice(0, 9);
-  return `<table class="planets"><tr><th>${t.length} known planet${t.length === 1 ? '' : 's'}</th><th>size</th><th>orbit</th><th>year</th></tr>${shown.map((p) =>
+  if (!t.length) return `<div class="note">No planets${sys.invented ? ' (invented: none known, none made up for this star)' : ''}.</div>`;
+  return `<table class="planets"><tr><th>${t.length} ${sys.invented ? 'invented' : 'known'} planet${t.length === 1 ? '' : 's'}</th><th>size</th><th>orbit</th><th>year</th></tr>${shown.map((p) =>
     `<tr${p.inHz ? ' class="hz"' : ''}><td>${esc(p.name)}${p.kind ? ` <span>${esc(p.kind)}</span>` : ''}</td><td>${esc(p.size)}</td><td>${esc(p.orbit)}</td><td>${esc(p.year)}</td></tr>`).join('')}</table>`
-    + `<div class="note">${t.some((p) => p.inHz) ? 'Green: inside the habitable zone, where water could be liquid. ' : ''}${sys.real ? 'Zoom in to see the orbits, with the planets where they are today.'
+    + `<div class="note">${t.some((p) => p.inHz) ? 'Green: inside the habitable zone, where water could be liquid. ' : ''}${sys.invented ? '<b>Invented.</b> No planets are known around this star; these follow what surveys find around stars of its type (numbers, sizes, spacing), seeded by the star so they stay the same. Fly here in the ship to land on them.' : sys.real ? 'Zoom in to see the orbits, with the planets where they are today.'
       : `Zoom in to see the system to scale. Sizes of the orbits and lengths of the years are measured; ${sys.transit ? 'the orbits are edge-on as seen from the Sun (the planets pass in front of their star)' : 'how the orbits are tilted is not known and is drawn at an arbitrary angle'}. Where each planet is today is not known either.`}</div>`;
 }
 
@@ -1222,6 +1288,7 @@ function frame(now, xrFrame) {
   const mwWeight = mw.ready ? 1 - smooth(2500, 3500, t) : 0;
   gal.forEach((b) => { const o = b.i === iMW ? mwWeight : shown[b.def.name] ?? 0; for (let k = 0; k < 3; k++) starMat.uniforms.uShow.value[3 * b.i + k] = 1 - o; });
   mw.update({ center: gal[iMW].pos, weight: mwWeight * simFade, brightness: params.brightness / 0.7, pxScale: scale, minPx: LOW ? 1.2 : 1.5 * pr, cameraDistKpc: dSunKpc });
+  ensureSystem(realFocus);
   planetLabels = exo && sky ? exo.update({ focus: craft.local === 'exo' ? null : realFocus, camLocal: sky.state.camLocal, sunWorld, fade: fadeNear, show: params.exo, pixelRatio: pr, dt: dtReal, limit: sky.state.limit ?? 6.5 }) : [];
   sky?.update({ away: sight.on ? sight.home : null, standIn: holeInfo?.near ?? 0, sunWorld, fadeNear, fadeFar, earth: sight.on, fov: camera.fov, brightness: params.brightness, pxScale: scale, pixelRatio: pr,
     show: { constellations: params.constellations, photos: params.photos, milkyway: params.milkyway, labels: params.labels && !nearHole && !planetBelow(), exo: params.exo }, hideSun: sunHidden,
@@ -1307,9 +1374,10 @@ const { api, emit: emitApi } = createApi({
   act(what) { return !!(onSurface && surface?.act?.(what)); },
   walkTo(what) { return (onSurface && surface?.walkTo(what)) || false; },
   say: (text) => toast(text, 6),
+  findLife: () => goToLife(),
 });
 window.planetarium = api;
-window.__dbg = { scene, solar, camera, controls, get exoLayer() { return exoLayer; }, get exoHost() { return exoHost?.name; }, enterExoShip: (name) => enterExoShip(sky.find(name)), get craft() { return craft; }, get surface() { return surface; }, missions: MISSIONS, tally, setShip, startOnEarth };
+window.__dbg = { scene, solar, camera, controls, get sky() { return sky; }, hostOfStar: (s) => hostOfStar(s), get exoLayer() { return exoLayer; }, get exoHost() { return exoHost?.name; }, enterExoShip: (name) => enterExoShip(sky.find(name)), get craft() { return craft; }, get surface() { return surface; }, missions: MISSIONS, tally, setShip, startOnEarth };
 window.__stats = () => ({ fps: meter.fps, stars: starViews?.state.shown, near: camera.near, orbit: camera.position.distanceTo(controls.target), solar: { owns: solar.owns, focus: BODIES[solar.focus].name, camSunAU: camera.position.distanceTo(sunWorld) / AU_KPC, date: new Date(solar.dateMs()).toISOString(), painting: solar.painting, band: clockBand, paused: params.paused }, n: S?.n, workers: pool?.workers.length, t: halo?.t, effSpeed, events,
   sky: sky && { ...sky.state, sunWorld: undefined, counts: sky.counts }, focus: realFocus?.name ?? params.focus, flying: flyTo !== null,
   earth: sight.on ? { ...earthInfo, extra: earthInfo?.extra.map((e) => e.name) } : null, ship: craft.on ? { ...shipInfo, ...ship.ship, lapseExp: craft.lapseExp } : null, camSunPc: camera.position.distanceTo(sunWorld) * 1000 });

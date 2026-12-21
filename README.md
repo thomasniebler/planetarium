@@ -71,6 +71,15 @@ or dwarf planet – and on to other stars and land on their planets too.
   (mass, radius, temperature): gas giants, lava worlds, deserts, ice, ocean and Earth-like worlds with plants coloured by their
   star's light. Six habitable-zone worlds are planet-wide cities (GJ 1061 d, Kepler-442 b, Wolf 1069 b, TOI-715 b,
   TRAPPIST-1 e, Kepler-296 e), home of the Order of the Slow Lantern: tall, glowing, kind and wiser than you – they offer tea and riddles.
+- **Every star has planets.** The ~6,000 stars with known planets keep their real ones. Every other star in the
+  catalogue (109,400 with distances, plus Gaia's stars within 50 pc) gets an *invented* system, made from its brightness
+  and colour and seeded by the star, so it is the same on every visit: about 1.8 planets per star, small ones most
+  common, neighbouring orbits apart as in Kepler's multi-planet systems, and a rocky planet in the habitable zone for
+  about 3 in 10 stars (published estimates: 1 to 5 in 10). Pick a star (*Go to* or a click) to see its system, or fly
+  the ship within 2,000 AU of any star to fly among its planets and land. The facts panel and the arrival message say
+  "invented" for these. About one star in five has a world with aliens (or, rarely, a city world of the Order):
+  *Real sky → Fly to the nearest life* (or `planetarium.findLife()`) takes you to the nearest one – from Earth that is
+  Toliman (α Centauri B), 4.3 light-years away.
 - **The laser hits everything.** Creatures, buildings, rocks; from orbit or from the ground, moons, planets and stars – the Sun
   included. A destroyed body is gone from the simulation: its moons fly on with their own speed and real gravity decides where
   they go. Shoot a star from the interstellar ship (the brightest within a degree of the nose) and it goes supernova.
@@ -93,6 +102,7 @@ planetarium.aim('Io'); planetarium.throttle(0.5); planetarium.stop(); planetariu
 planetarium.walk({ forward: 1, turn: 20, seconds: 3 })   // on a surface
 planetarium.walkTo('ship')    // walk to something listed in where().nearby (an id or a kind: ship, crate, sage, alien)
 planetarium.act('shoot' | 'use' | 'takeoff')
+planetarium.findLife()        // camera to the nearest star with aliens or a city world
 planetarium.say('hello')
 planetarium.on('land', (ev) => …) // land, takeoff, destroyed, supernova, mission, system, say ('*' for all)
 planetarium.events()          // the last 200 events
