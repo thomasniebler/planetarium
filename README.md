@@ -9,6 +9,21 @@ npm install
 npm run dev
 ```
 
+## What if Jupiter were 1% heavier?
+
+Run `npm run --silent experiment -- 30 1.01` to print daily JSON samples for 30 days from J2000.
+The arguments are whole days (1–365) and a Jupiter mass multiplier (0.9–1.1). Use 1 for a null experiment.
+The CLI runs without a browser. Run the test suite with `npm test` after installing dependencies.
+
+All four runs start with identical positions and velocities. The changed branches switch Jupiter's mass
+instantaneously, leaving the initial orbits untouched. Each sample contains the reference and perturbed
+heliocentric Earth positions in ecliptic kilometres and their separation. The control repeats both paths
+with 512 instead of 256 steps per day. `stepSensitivityKm` measures how much the displacement vector
+changes under this refinement. It diagnoses numerical sensitivity only. It cannot certify physical
+accuracy or establish chaos.
+
+See [the experiment roadmap](https://github.com/thomasniebler/planetarium/issues/12) for the visual comparison and replay work.
+
 ## One zoom from the planets to the galaxies
 
 - **Near the Sun** (closer than 2,000 AU) the Solar-system simulation has the camera: planets, moons, orbits, meteor
