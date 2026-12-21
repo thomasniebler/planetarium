@@ -149,7 +149,7 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
   const far = starPoints(NK, low ? NK + Math.min(N - NK, 3000) : N, false);
   // Deeper than the eye: Gaia's stars within 50 parsecs and the members of famous clusters (tools/sky/build-gaia.py).
   // They arrive a moment after the rest, and not at all on small devices.
-  let deep = null, deepStars = null;
+  let deep = null, deepStars = null, starIndex = null;
   if (!low) fetch(`${ASSETS}gaia.bin`).then((r) => { if (!r.ok) throw new Error(`gaia.bin: ${r.status}`); return r.arrayBuffer(); }).then((buf) => {
     const n = Math.floor(buf.byteLength / 15), g = new THREE.BufferGeometry();
     const gm = new Int16Array(buf, 12 * n, n), gc = new Uint8Array(buf, 14 * n, n), mag = new Float32Array(n), temp = new Float32Array(n);
@@ -518,7 +518,13 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
         byName.set(it.name.toLowerCase(), it); items.push(it);
       }
     },
-    starItem: (index) => items.find((it) => it.kind === 'star' && it.index === index),
+    starItem(index) { // by catalogue index (a map, rebuilt when the item list has grown)
+      if (!starIndex || starIndex.size0 !== items.length) {
+        starIndex = new Map(); starIndex.size0 = items.length;
+        for (const it of items) if (it.kind === 'star' && it.index !== undefined && !starIndex.has(it.index)) starIndex.set(it.index, it);
+      }
+      return starIndex.get(index);
+    },
     PC,
     world: (it, out) => toWorld(it.local, state.sunWorld, out),
     constellations: meta.constellations.map((c) => c.name).sort(),

@@ -373,12 +373,13 @@ const bodyName = (i) => (craft.local === 'exo' || onSurface?.layer === 'exo' ? e
 // Every star has planets: the known ones where there are any, invented ones (starsystems.js) everywhere else.
 const inventedHosts = new Map(); // stars outside the item list (unnamed catalogue stars, Gaia stars), by key
 function giveSystem(it, s) { it.teff ??= s.T; it.system = inventSystem({ key: s.key, name: it.name, absMag: s.absMag, T: s.T }); return it; }
+const starName = (s) => (s.index !== undefined ? `Star ${s.index}` : `Gaia star ${s.deep}`);
 function hostOfStar(s) {
   const named = s.index !== undefined ? sky.starItem(s.index) : null;
   if (named) return named.system ? named : giveSystem(named, s);
   let it = inventedHosts.get(s.key);
   if (!it) {
-    it = { kind: 'star', index: s.index, name: s.index !== undefined ? `Star ${s.index}` : `Gaia star ${s.deep}`, local: s.local, absMag: s.absMag, teff: s.T, distPc: Math.hypot(...s.local), prio: 0 };
+    it = { kind: 'star', index: s.index, name: starName(s), local: s.local, absMag: s.absMag, teff: s.T, distPc: Math.hypot(...s.local), prio: 0 };
     inventedHosts.set(s.key, giveSystem(it, s));
     sky.addItems([it], ' (star)'); // now it can be found by name and flown to
   }
@@ -387,23 +388,28 @@ function hostOfStar(s) {
 // the worlds with life around a star (invented or known): aliens on living worlds, sages on city worlds
 const NO_CITIES = new Set();
 let knownCities = null;
-function livingWorlds(it) {
+function livingWorlds(sys) {
   knownCities ??= exo ? cityWorlds(exo.hosts.map((h) => h.system)) : NO_CITIES;
-  const sys = it.system;
   return sys.planets.filter((p) => p[1]).map((p) => worldOf(sys, p, knownCities)).filter((w) => w.kind === 'city' || w.life.aliens > 0)
     .map((w) => ({ planet: w.name, kind: w.kind, aliens: w.life.aliens, sages: w.life.wise }));
 }
 // the nearest star (from the camera) with a living world – known planets first in line as well, as they come
 function findLife() {
   if (!sky) return null;
-  const c = sky.state.camLocal;
+  const c = sky.state.camLocal, dist = (h) => Math.hypot(h.local[0] - c[0], h.local[1] - c[1], h.local[2] - c[2]);
   for (let r = 15; r <= 2000; r *= 3) {
-    for (const s of sky.starsWithin(c, r)) {
+    // the drawn stars, and the hosts of known planets that are not in the star catalogue
+    const cands = [...sky.starsWithin(c, r), ...(exo?.hosts ?? []).filter((h) => h.index === undefined && !h.isSun && dist(h) < r).map((h) => ({ host: h, dPc: dist(h) }))]
+      .sort((a, b) => a.dPc - b.dPc);
+    for (const s of cands) {
       if (s.dPc < 1e-4) continue; // the star we are at
-      const it = s.index !== undefined && sky.starItem(s.index)?.system ? sky.starItem(s.index) : hostOfStar(s);
-      if (it.isSun) continue;
-      const worlds = livingWorlds(it);
-      if (worlds.length) return { it, worlds, distLy: s.dPc * 3.26156 };
+      const named = s.host ?? (s.index !== undefined ? sky.starItem(s.index) : null);
+      if (named?.isSun) continue;
+      // test without keeping anything: only the star chosen becomes a host
+      const sys = named?.system ?? inventSystem({ key: s.key, name: named?.name ?? starName(s), absMag: s.absMag, T: s.T });
+      if (!livingWorlds(sys).length) continue;
+      const it = named?.system ? named : named ? giveSystem(named, s) : hostOfStar(s);
+      return { it, worlds: livingWorlds(it.system), distLy: s.dPc * 3.26156 };
     }
   }
   return null;
