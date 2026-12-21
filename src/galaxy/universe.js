@@ -27,6 +27,7 @@ import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView, eqDir } f
 import { createSolarSystem, U as SOLAR_U } from '../solar/system.js';
 import { BODIES } from '../bodies.js';
 import { createGalaxyViews } from './galaxyviews.js';
+import { createSStars } from './sstars.js';
 
 const QUALITY = Number(query.get('n') ?? (LOW ? 0.35 : 1));
 // The page opens at the planets, unless the link asks for something out in the galaxy (old Local Group links carry ?lg).
@@ -225,7 +226,7 @@ const SUNV = new THREE.Vector3(...SUN_SCENE), sunWorld = new THREE.Vector3(...SU
 let exo = null, planetLabels = [], cosmos = null, rewinding = 0;
 const REWIND_MAX = 3.7; // log10(1 + z) at the end of the slider: z = 5,000, well behind the microwave background
 const redshift = () => Math.pow(10, REWIND_MAX * params.rewind) - 1;
-let galViews = null, sky = null, realFocus = null, flyDir = null, earthInfo = null, boom = null, sgr = null, holeInfo = null, fellAt = 0;
+let galViews = null, sStars = null, sLabels = [], sky = null, realFocus = null, flyDir = null, earthInfo = null, boom = null, sgr = null, holeInfo = null, fellAt = 0;
 const hole = createBlackHole({ scene, rel, low: LOW }), holeWorld = new THREE.Vector3();
 const sound = createSound();
 let pulsars = [];
@@ -235,6 +236,7 @@ const earth = createEarthView({ camera, dom: renderer.domElement, scene, state: 
 const ship = createShip({ camera, dom: renderer.domElement, state: craft });
 const skyReady = createRealSky({ scene, camera, labelRoot, low: LOW, rel, onPick: (it) => setFocus(it.name) })
   .then((s) => { sky = s; boom = createSupernova({ group: s.group, rel }); sgr = s.find(SGR_NAME); fillCredits();
+    if (sgr) sStars = createSStars({ scene, sgr });
     cosmos = createCosmos({ scene, sky: s, rel, low: LOW });
     pulsars = PULSARS.map(([name, ra, dec, pc, period, note], k) => ({ kind: 'dso', name, local: eqDir(ra, dec).map((x) => x * pc), distPc: pc, prio: 30 + k, type: 'Pulsar (a spinning neutron star)',
       note: `${note} Switch on the sound (M) to hear it turn.`, period, col: [0.7, 1.0, 0.9] }));
@@ -741,7 +743,10 @@ function lightFacts() {
       ['Distance from its centre', `${holeInfo.r < 100 ? holeInfo.r.toFixed(2) : Math.round(holeInfo.r).toLocaleString('en')} Schwarzschild radii = ${km < 1e9 ? `${(km / 1e6).toFixed(1)} million km` : `${(km / 1.495979e8).toFixed(1)} AU`}`],
       ['Black disc in the sky', `${(2 * shadowAngle(r) * 180 / Math.PI).toPrecision(3)}° across`],
       ['A clock hovering here', holeInfo.r < 1 ? 'cannot exist' : `runs ${hoverDilation(r) < 1.001 ? 'like one far away' : `${hoverDilation(r).toFixed(3)} × slower than one far away`}`],
-    ])}<div class="note">The bending of light is computed. The star background is the Milky Way as seen from the Sun, standing in for a sky nobody has photographed${params.disk ? '; the bright disc is what a feeding black hole has, the real Sgr A* is nearly starving' : ''}.</div>`;
+    ])}<div class="note">The bending of light is computed. The star background is the Milky Way as seen from the Sun, standing in for a sky nobody has photographed${params.disk ? '; the bright disc is what a feeding black hole has, the real Sgr A* is nearly starving' : ''}. Zoom out to see the S-stars race round it.</div>`;
+  }
+  if (sStars && sStars.state.shown > 0.3 && !sight.on) {
+    html += `<h2>The S-stars</h2>${rows([['Shown in the year', sStars.state.year.toFixed(1)], ['Clock', 'one year per second']])}<div class="note">Hot young stars on tight orbits around Sagittarius A*. S2 comes within 120 AU of the black hole every 16 years, at 2.5 % of the speed of light; following it for 26 years weighed the hole at 4.3 million Suns. Orbits: Gillessen et al. 2017.</div>`;
   }
   const n = boom?.nova;
   if (n?.item) {
@@ -907,6 +912,7 @@ function frame(now, xrFrame) {
        disk: params.disk, brightness: params.brightness,
       dSeconds: craft.on ? Math.pow(10, craft.lapseExp) * 3.15576e7 * dtReal : 8 * SGR_A.rsLightSeconds * dtReal });
     if (!hole.mesh.material.uniforms.map.value && sky.domeMap) hole.setMap(sky.domeMap);
+    sLabels = sStars ? sStars.update({ holeWorld, camera, fade: vr.state.presenting ? 0 : fadeNear, dt: dtReal, running: !craft.on }) : [];
     if (craft.on && holeInfo.inside && !fellAt) { fellAt = now; ship.stop(); }
     if (fellAt) { // behind the horizon: no picture, no way back. After a moment the ship is handed back outside.
       flashEl.style.background = '#000'; flashEl.style.mixBlendMode = 'normal'; flashEl.style.opacity = 1;
@@ -940,7 +946,7 @@ function frame(now, xrFrame) {
   planetLabels = exo && sky ? exo.update({ focus: realFocus, camLocal: sky.state.camLocal, sunWorld, fade: fadeNear, show: params.exo, pixelRatio: pr, dt: dtReal, limit: sky.state.limit ?? 6.5 }) : [];
   sky?.update({ away: sight.on ? sight.home : null, standIn: holeInfo?.near ?? 0, sunWorld, fadeNear, fadeFar, earth: sight.on, fov: camera.fov, brightness: params.brightness, pxScale: scale, pixelRatio: pr,
     show: { constellations: params.constellations, photos: params.photos, milkyway: params.milkyway, labels: params.labels && !nearHole, exo: params.exo }, hideSun: sunHidden,
-    beta: rel.uBeta.value, horizonUp: sight.on ? earthInfo.horizonUp : null, extra: params.labels ? [...(sight.on ? earthInfo.extra : []), ...planetLabels] : null, occupied, focusItem: realFocus });
+    beta: rel.uBeta.value, horizonUp: sight.on ? earthInfo.horizonUp : null, extra: params.labels ? [...(sight.on ? earthInfo.extra : []), ...planetLabels, ...sLabels] : null, occupied, focusItem: realFocus });
   if (boom?.nova.item && sky) {
     // time at the star runs with the ship's time-lapse on board, otherwise with the supernova clock. While the
     // flash is still on its way to the camera, that clock hurries, so the wait is seconds instead of centuries.
