@@ -118,6 +118,11 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
   // deep, so they are put where the cluster is (tools/sky/build-gaia.py)
   for (const [i, x, y, z] of gaia?.moved ?? []) if (i < N) { sPos[3 * i] = x; sPos[3 * i + 1] = y; sPos[3 * i + 2] = z; }
   const starLocal = (i) => [sPos[3 * i], sPos[3 * i + 1], sPos[3 * i + 2]];
+  // size of a star from its brightness and colour: L = 4πR²σT⁴, so R/R☉ = √L · (5772 K / T)². Visual brightness
+  // stands in for the total, which makes the hottest and the coolest stars come out somewhat too small.
+  const starTemp = (i) => temperatureFromBV(sCi[i] === 255 ? 0.65 : sCi[i] / 80 - 0.5);
+  const starRadius = (absMag, T) => Math.min(1500, Math.max(0.08, Math.sqrt(Math.pow(10, -0.4 * (absMag - 4.83))) * (5772 / T) ** 2));
+  const R_SUN_PC = 6.957e5 / 3.0857e13;
 
   const group = new THREE.Group();
   group.matrixAutoUpdate = false;
@@ -461,6 +466,7 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
     let pc;
     if (it.flightPc && !it.isSun) pc = it.flightPc;
     else if (it.isSun) pc = it.flightPc ?? 4;
+    else if (it.kind === 'star' && it.index !== undefined) pc = 15 * starRadius(it.absMag, starTemp(it.index)) * R_SUN_PC; // close enough to see it as a ball
     else if (it.kind === 'star') pc = Math.max(0.3, Math.min(15, 0.5 * d));
     else if (it.photo) pc = it.photo.heightPc * 1.9;
     else if (it.kind === 'dso') pc = it.angular ? Math.max(3, it.sizePc * 2.2) : 30;
@@ -481,6 +487,10 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
       if (!it.isSun) out.rows.push(['Distance from the Sun', `${ly < 100 ? ly.toFixed(2) : Math.round(ly).toLocaleString('en')} light-years`],
         ['Brightness seen from Earth', Number.isFinite(it.absMag) ? `magnitude ${apparentMag(it.absMag, it.distPc).toFixed(2)}` : '']);
       if (Number.isFinite(it.absMag)) out.rows.push(['Luminosity (visible light)', `${fmtLum(Math.pow(10, (4.83 - it.absMag) / 2.5))} × the Sun`]);
+      if (it.index !== undefined && !it.isSun && Number.isFinite(it.absMag)) {
+        const T = starTemp(it.index), r = starRadius(it.absMag, T);
+        out.rows.push(['Surface temperature', `about ${Math.round(T / 100) * 100} K`], ['Size', `about ${r < 10 ? r.toFixed(1) : Math.round(r).toLocaleString('en')} × the Sun (from brightness and colour)`]);
+      }
     } else if (it.kind === 'con') { out.kind = 'Constellation'; } else {
       out.kind = it.type;
       out.rows.push(['Distance from the Sun', ly >= 1e9 ? `${(ly / 1e9).toFixed(2)} billion light-years` : ly >= 1e6 ? `${(ly / 1e6).toFixed(ly >= 1e8 ? 0 : 2)} million light-years` : `${Math.round(ly).toLocaleString('en')} light-years`]);
@@ -521,5 +531,16 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
       if (a.array[it.index] !== v) { a.array[it.index] = v; a.needsUpdate = true; }
     },
     hideLabels() { for (const el of pool) el.style.display = 'none'; },
+    // the k stars nearest to a point (parsecs from the Sun), with what is needed to draw them up close
+    nearStars(at, k) {
+      const best = [];
+      const n = near.geometry.attributes.aMag.count - 1; // the last one is the Sun
+      for (let i = 0; i < n; i++) {
+        const dx = sPos[3 * i] - at[0], dy = sPos[3 * i + 1] - at[1], dz = sPos[3 * i + 2] - at[2], d2 = dx * dx + dy * dy + dz * dz;
+        if (best.length < k || d2 < best[best.length - 1][0]) { best.push([d2, i]); best.sort((a, b) => a[0] - b[0]); if (best.length > k) best.pop(); }
+      }
+      return best.map(([, i]) => { const T = starTemp(i), absMag = sMag[i] / 100; return { index: i, local: starLocal(i), absMag, T, rSun: starRadius(absMag, T), rPc: starRadius(absMag, T) * R_SUN_PC }; });
+    },
+    starRadiusPc: (it) => (it.index !== undefined && !it.isSun ? starRadius(it.absMag, starTemp(it.index)) * R_SUN_PC : null),
   };
 }

@@ -28,6 +28,7 @@ import { createSolarSystem, U as SOLAR_U } from '../solar/system.js';
 import { BODIES } from '../bodies.js';
 import { createGalaxyViews } from './galaxyviews.js';
 import { createSStars } from './sstars.js';
+import { createStarViews } from './starviews.js';
 
 const QUALITY = Number(query.get('n') ?? (LOW ? 0.35 : 1));
 // The page opens at the planets, unless the link asks for something out in the galaxy (old Local Group links carry ?lg).
@@ -226,7 +227,7 @@ const SUNV = new THREE.Vector3(...SUN_SCENE), sunWorld = new THREE.Vector3(...SU
 let exo = null, planetLabels = [], cosmos = null, rewinding = 0;
 const REWIND_MAX = 3.7; // log10(1 + z) at the end of the slider: z = 5,000, well behind the microwave background
 const redshift = () => Math.pow(10, REWIND_MAX * params.rewind) - 1;
-let galViews = null, sStars = null, sLabels = [], sky = null, realFocus = null, flyDir = null, earthInfo = null, boom = null, sgr = null, holeInfo = null, fellAt = 0;
+let galViews = null, starViews = null, sStars = null, sLabels = [], sky = null, realFocus = null, flyDir = null, earthInfo = null, boom = null, sgr = null, holeInfo = null, fellAt = 0;
 const hole = createBlackHole({ scene, rel, low: LOW }), holeWorld = new THREE.Vector3();
 const sound = createSound();
 let pulsars = [];
@@ -237,6 +238,7 @@ const ship = createShip({ camera, dom: renderer.domElement, state: craft });
 const skyReady = createRealSky({ scene, camera, labelRoot, low: LOW, rel, onPick: (it) => setFocus(it.name) })
   .then((s) => { sky = s; boom = createSupernova({ group: s.group, rel }); sgr = s.find(SGR_NAME); fillCredits();
     if (sgr) sStars = createSStars({ scene, sgr });
+    starViews = createStarViews({ scene, sky: s, low: LOW });
     cosmos = createCosmos({ scene, sky: s, rel, low: LOW });
     pulsars = PULSARS.map(([name, ra, dec, pc, period, note], k) => ({ kind: 'dso', name, local: eqDir(ra, dec).map((x) => x * pc), distPc: pc, prio: 30 + k, type: 'Pulsar (a spinning neutron star)',
       note: `${note} Switch on the sound (M) to hear it turn.`, period, col: [0.7, 1.0, 0.9] }));
@@ -862,7 +864,7 @@ function frame(now, xrFrame) {
     setUp(tmpC.copy(ECL_UP).lerp(GAL_UP, f).normalize());
     controls.update();
     orbit = camera.position.distanceTo(controls.target);
-    camera.near = Math.max(1e-9, orbit * 1e-3); camera.far = 1e8;
+    camera.near = Math.max(1e-14, orbit * 1e-3); camera.far = 1e8;
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   }
 
@@ -907,7 +909,8 @@ function frame(now, xrFrame) {
   });
   if (sky && sgr) {
     sky.world(sgr, holeWorld);
-    controls.minDistance = realFocus === sgr ? 1.6 * RS : realFocus?.system || realFocus?.isSun ? 2e-11 : 2e-5;
+    const starR = realFocus && sky.starRadiusPc(realFocus);
+    controls.minDistance = realFocus === sgr ? 1.6 * RS : starR ? 1.6 * starR * 1e-3 : realFocus?.system || realFocus?.isSun ? 2e-11 : 2e-5;
     holeInfo = hole.update({ camera, holeWorld, fade: vr.state.presenting ? 0 : fadeNear,   // the hole is drawn for one flat screen only
        disk: params.disk, brightness: params.brightness,
       dSeconds: craft.on ? Math.pow(10, craft.lapseExp) * 3.15576e7 * dtReal : 8 * SGR_A.rsLightSeconds * dtReal });
@@ -939,6 +942,7 @@ function frame(now, xrFrame) {
       }),
     });
   }
+  starViews?.update({ camera, sunWorld, fade: sight.on ? 0 : fadeNear, dt: dtReal });
   if (galViews) { // photographs of the nearby galaxies; the simulated ones hand over to their photo
     const shown = galViews.update({ camera, fadeNear, fadeFar, show: params.photos, pxScale: scale, pixelRatio: pr });
     gal.forEach((b) => { const o = shown[b.def.name] ?? 0; for (let k = 0; k < 3; k++) starMat.uniforms.uShow.value[3 * b.i + k] = 1 - o; });
@@ -994,7 +998,7 @@ function frame(now, xrFrame) {
 }
 
 window.__dbg = { scene, solar, camera, controls };
-window.__stats = () => ({ fps: meter.fps, solar: { owns: solar.owns, focus: BODIES[solar.focus].name, camSunAU: camera.position.distanceTo(sunWorld) / AU_KPC, date: new Date(solar.dateMs()).toISOString(), painting: solar.painting, band: clockBand, paused: params.paused }, n: S?.n, workers: pool?.workers.length, t: halo?.t, effSpeed, events,
+window.__stats = () => ({ fps: meter.fps, stars: starViews?.state.shown, near: camera.near, orbit: camera.position.distanceTo(controls.target), solar: { owns: solar.owns, focus: BODIES[solar.focus].name, camSunAU: camera.position.distanceTo(sunWorld) / AU_KPC, date: new Date(solar.dateMs()).toISOString(), painting: solar.painting, band: clockBand, paused: params.paused }, n: S?.n, workers: pool?.workers.length, t: halo?.t, effSpeed, events,
   sky: sky && { ...sky.state, sunWorld: undefined, counts: sky.counts }, focus: realFocus?.name ?? params.focus, flying: flyTo !== null,
   earth: sight.on ? { ...earthInfo, extra: earthInfo?.extra.map((e) => e.name) } : null, ship: craft.on ? { ...shipInfo, ...ship.ship, lapseExp: craft.lapseExp } : null, camSunPc: camera.position.distanceTo(sunWorld) * 1000 });
 start().then(() => skyReady).then(() => {
