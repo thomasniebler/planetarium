@@ -1,13 +1,37 @@
 # Planetarium
 
-Interactive gravity simulations in the browser (three.js), in three scenes you can switch between at the top left:
+Gravity and the real sky in the browser (three.js), on **one page** (`index.html`): it opens on the planets of the Solar
+system and zooms out without a cut, past the Oort cloud and the nearest stars, through the Milky Way to the Local Group
+and the cosmic web. Zoom back in and you land between the planets again.
 
-- **Solar system** (`index.html`): an N-body simulation of the Sun, planets and moons, with two optional layers:
-  meteor showers, and a satellite swarm around the Earth.
-- **Milky Way** (`galaxy.html`): ~100k stars orbiting in a barred spiral galaxy.
-- **Local Group** (`localgroup.html`): the real sky from catalogues and photographs – 120,000 stars, all constellations, nebulae,
-  clusters and 400 galaxies, from Alpha Centauri out to the neighbouring galaxy groups, also as seen from Earth – and a simulation of the
-  Milky Way, Andromeda, Triangulum and the Magellanic Clouds over billions of years, including the Milky Way–Andromeda collision.
+```sh
+npm install
+npm run dev
+```
+
+## One zoom from the planets to the galaxies
+
+- **Near the Sun** (closer than 2,000 AU) the Solar-system simulation has the camera: planets, moons, orbits, meteor
+  streams and the satellite swarm. Zooming out, the orbits fade between 800 and 20,000 AU, the names below 300 AU.
+  Beyond 3,000 AU the camera is handed to the galaxy scene; on the way in it is handed back at 2,000 AU.
+  "Up" turns from ecliptic north to galactic north on the way out to one light-year.
+- **One clock.** Near the planets the slider runs in days per second, out among the galaxies in millions of years per
+  second. Zooming out past the planets pauses the clock (so the planets don't run off by millions of years); zooming
+  back in resumes it.
+- **Click any planet** from far away (or pick it under *Solar system → View → Focus*) and the camera flies home to it.
+- **Galaxies up close**: the 84 brightest nearby galaxies carry survey photographs (DSS2, Pan-STARRS, Legacy Surveys,
+  foreground stars removed). Discs are de-projected from their axis ratio into a tilted disc, so they look right from
+  the Sun and plausible from the side; ellipticals are glowing billboards. Dwarf galaxies without a photograph are
+  generated as clouds of stars from their measured size, flattening, position angle and gas content.
+- **Stars up close**: fly to a star and the three nearest are drawn as balls of their real size and colour
+  (from luminosity and temperature), with granulation and a corona.
+- **Sagittarius A\***: zoom into the Galactic centre and the black hole is drawn by ray tracing right in the galaxy view.
+  Below about 0.3 pc the S-stars appear on their measured orbits (S2 every 16 years), running at a year per second.
+- **The Milky Way in detail**: the particle model of the Milky Way (~100k stars in a barred spiral potential) replaces the
+  coarse one when you look at the galaxy from outside, with its own panel (*Milky Way*: dark matter, bar, spiral arms,
+  the Sun's path, rotation curve).
+
+`galaxy.html`, `localgroup.html` and `swarm.html` redirect to the matching place on the one page.
 
 ## Solar system
 
@@ -15,26 +39,19 @@ Interactive gravity simulations in the browser (three.js), in three scenes you c
 - Tweak the physics live: Sun gravity, gravitational constant, mass of any body, time speed and direction
 - Bodies that touch merge (momentum is conserved). Push the Sun's gravity "over 9000" and the inner planets fall in;
   when the Earth arrives, the Sun explodes. That last part is not physics.
-- **Throw in a second Sun** (control panel → Physics): a star of one solar mass comes in from 40 AU at 30 km/s and passes
+- **Throw in a second Sun** (*Solar system → Physics*): a star of one solar mass comes in from 40 AU at 30 km/s and passes
   the Sun a few AU away. The planets are flung onto new orbits or out of the system. (A real star comes that close
   perhaps once in the Sun's lifetime.)
-- **Meteor showers** (control panel → Meteor showers): the 37 showers of the IMO 2026 visual list as streams through
+- **Meteor showers** (*Solar system → Meteor showers*): the 37 showers of the IMO 2026 visual list as streams through
   the point of Earth's orbit where they peak – one at a time or all at once – plus a sky chart of the radiants for an
   observer on Earth. Details and sources: [src/meteors/README.md](src/meteors/README.md).
-- **Satellite swarm** (control panel → Satellite swarm): see below.
-- Fly to any body, zoom from the whole system down to a single moon
+- **Satellite swarm** (*Solar system → Satellite swarm*): see below.
 - Planet textures are generated procedurally on startup (no image assets)
 - Works without a GPU: detects CPU rendering and lowers texture size and resolution automatically
-
-```sh
-npm install
-npm run dev
-```
+- Sizes are magnified by default ("Body size ×"); set it to 1 for true scale.
 
 URL options: `?focus=Saturn`, `?tex=0.5` (texture scale), `?quality=low|high`, `?speed=1` (log10 days/s), `?paused`,
 `?sun2` (second Sun), `?meteors=one|all`, `?iau=7`, `?sky`, `?lat=…&lon=…`, `?swarm` (with `?scenario=1…4`, `?period=long`, `?algo=NH`, `?metric=…`).
-
-Sizes are magnified by default ("Body size ×"); set it to 1 for true scale.
 
 ## Milky Way
 
@@ -44,17 +61,16 @@ Sizes are magnified by default ("Body size ×"); set it to 1 for true scale.
 - The spiral arms are a density wave. Young blue stars, glowing hydrogen (HII) clouds and dust are born on the arms. They then
   drift off as they orbit, fade and are reborn on an arm. Old stars only respond weakly to the arms.
 - The Sun is integrated alongside, starting from its real position and velocity, so you can follow its ~240-million-year orbit.
-- Tweak dark matter, bar and spiral strength and pattern speeds live. The rotation curve shows how much of the orbital speed comes from
-  stars and how much from dark matter. Set dark matter to 0 and watch the outer disk fly apart.
-- The simulation runs in Web Workers (one per core, up to 6). It settles for 250 Myr before "today" so the bar and arms are already in place.
+- Tweak dark matter, bar and spiral strength live (*Milky Way* panel). The rotation curve shows how much of the orbital
+  speed comes from stars and how much from dark matter. Set dark matter to 0 and watch the outer disk fly apart.
+- The simulation runs in Web Workers. It settles for 250 Myr before "today" so the bar and arms are already in place.
+  It runs on the galaxy clock, together with the Local Group simulation.
 
-URL options: `?speed=1` (log10 Myr/s), `?focus=sun`, `?view=top|edge`, `?n=0.5` (particle count scale), `?quality=low|high`, `?paused`.
+## Galaxies and the real sky
 
-## Local Group
-
-Two things live in this scene: a **simulation** of the five large galaxies over billions of years, and the **real sky
-as measured today**, from catalogues and photographs. The page opens on today with time standing still. Press space to
-let the future run.
+Out here two things live together: a **simulation** of the five large galaxies over billions of years, and the **real sky
+as measured today**, from catalogues and photographs. The clock stands still when you arrive from the planets. Press
+space to let the future run. Start out here directly with `?lg` (or any of the URL options at the end of this section).
 
 ### The real sky (today)
 
@@ -83,7 +99,7 @@ clicked.
   stars picked by their shared motion across the sky. Fly to Omega Centauri and it is a ball of single stars.
 - **6,477 exoplanets around 4,840 stars** (NASA Exoplanet Archive). Stars with planets carry a green marker. Fly to
   one (TRAPPIST-1, Kepler-90 …) and its planets orbit to scale, with the habitable zone as a green ring and a table of
-  sizes, orbits and years. The Sun has its own eight planets where they are today.
+  sizes, orbits and years. The Sun's planets are the Solar-system simulation itself.
 - **The sky from any star** (L, or *Sky from the selected star*): stand at Sirius or TRAPPIST-1 and look around. The
   constellations are bent out of shape, and the Sun is one more star.
 
@@ -99,11 +115,12 @@ clicked.
 
 ### The black hole
 
-*Fly there in the spaceship* (or `?hole`) takes the ship to Sagittarius A*, 4.3 million solar masses. Every pixel is a
+Zoom into the Galactic centre (*Go to → Sagittarius A\**), or *Fly there in the spaceship* (or `?hole`), which takes the ship to Sagittarius A*, 4.3 million solar masses. Every pixel is a
 light ray traced through the Schwarzschild metric: the shadow is 2.6 Schwarzschild radii wide, the sky behind it is
 bent into an Einstein ring, and the gas disc shows its far side folded over the top. The side of the disc turning
 towards you is brighter and bluer (Doppler), the inner edge redder (gravity). The HUD shows how much slower your
 clock runs. Cross the horizon and the screen goes black for good; the ship is handed back after a moment.
+The S-stars use orbital elements after Gillessen et al. 2017, rounded; S2 is checked against its 16-year period.
 What is not real: the bright thin disc (the real Sgr A* is surrounded by faint, hot, puffy gas), and the background,
 which is the Milky Way panorama as seen from the Sun, not from the Galactic centre. The hole does not rotate here.
 
@@ -131,7 +148,7 @@ which is the Milky Way panorama as seen from the Sun, not from the Galactic cent
   The right thumbstick turns and zooms. Names, menus and the black hole are not shown in the headset.
 
 What is *not* real: the five large galaxies (Milky Way, Andromeda, Triangulum, the two Magellanic Clouds) are particle
-models. Near the Sun, where real stars are known, the simulated particles are hidden. Limits of the real data:
+models, shown with their photographs while the simulation is at today. Near the Sun, where real stars are known, the simulated particles are hidden. Limits of the real data:
 - For cluster stars beyond a few hundred light-years no single star's depth can be measured: the error is larger
   than the cluster. Each gets the most probable distance from its own parallax and the cluster's size; for the
   globular clusters that is a random draw. The bright Pleiades in the naked-eye catalogue are moved to the cluster too.
@@ -141,7 +158,10 @@ models. Near the Sun, where real stars are known, the simulated particles are hi
   light-years. From outside, the catalogue looks like a ball of stars around the Sun. That is the edge of the data,
   not a star cluster. Around the Pillars of Creation (5,700 light-years away) there are no catalogue stars at all.
 - The Milky Way band is a view from the Sun; it fades out when the camera is more than ~1,000 light-years away.
-- A photograph is a flat picture facing the Sun. It is right when seen from our side and has no depth.
+- A nebula photograph is a flat picture facing the Sun. It is right when seen from our side and has no depth.
+- A galaxy photograph becomes a tilted disc. Which side of the tilt is near us is a guess, and so are some galaxy types.
+- Star sizes come from visual brightness and temperature, which underestimates red supergiants (Betelgeuse comes out
+  at about 270 solar radii, the measured value is about 760).
 - Everything real is valid for today. Stars move, so when the simulation runs, the real sky fades out within the
   first 250,000 years (dwarf galaxies and globular clusters within 120 million years). *Restart from today* brings it back.
 - Planets and the Sun in the Earth view come from Kepler ellipses (good to about a degree). The Moon, precession
@@ -168,6 +188,9 @@ Data and image credits:
 - Planets: [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/) (Caltech/IPAC).
 - Galaxies and quasars: [Sloan Digital Sky Survey](https://www.sdss.org/) Data Release 17. Microwave background:
   NASA / WMAP Science Team, nine-year map. Pulsar periods: ATNF Pulsar Catalogue.
+- Galaxy photographs: Digitized Sky Survey 2 (STScI/NASA), Pan-STARRS1 and the DESI Legacy Imaging Surveys, via
+  CDS hips2fits; built by `python3 tools/sky/build-galaxies.py` (needs numpy, scipy, Pillow). Sources per galaxy in
+  `public/sky/galaxies.json`.
 - Sky survey used for checking positions: Digitized Sky Survey (STScI/NASA), served by CDS Strasbourg.
 
 ### Spaceship
@@ -211,12 +234,12 @@ arrow keys steer, Q/E roll, clicking a name turns the nose towards it, Space or 
 
 URL options: `?focus=Pillars of Creation` (any name in the scene, or a galaxy), `?earth`, `?look=Orion` (Earth view turned to it),
 `?fov=20`, `?horizon`, `?lat=…&lon=…`, `?time=2026-12-24T20:00Z`, `?run` (start with time running), `?speed=2` (log10 Myr/s),
-`?ship` (start in the spaceship), `?boom` (blow up the focused star), `?light=0`, `?hole` or `?hole=6` (at the black hole, distance in
+`?lg` (start out among the galaxies), `?ship` (start in the spaceship), `?boom` (blow up the focused star), `?light=0`, `?hole` or `?hole=6` (at the black hole, distance in
 Schwarzschild radii), `?disk=0`, `?from=Sirius` (the sky from that star), `?web` (cosmic web), `?rewind=0.8`, `?throw`, `?t=4500` (jump ahead, Myr), `?vt=57` (Andromeda's sideways speed), `?dist=400`, `?n=0.5`, `?paused`.
 
 ## Satellite swarm
 
-A layer of the solar-system scene: open *Satellite swarm* in the control panel and tick *Show the swarm* (or load
+A layer of the Solar system: open *Solar system → Satellite swarm* in the control panel and tick *Show the swarm* (or load
 `index.html?swarm`). The Earth then becomes a schematic globe with real coastlines, and the date runs through the
 thesis' test period in January 2011. `swarm.html` redirects there.
 
