@@ -1,6 +1,6 @@
 # Replay a Solar experiment
 
-Open [scenario.html](../scenario.html) on the running Vite site. Compare the default recipe, then change the factor to 1 for a null experiment. Set an earlier stop day to rewind. The share field copies the complete recipe into a URL fragment. Opening a link displays the recipe for review. Press **Compare** to run it. Existing Planetarium URLs work as before.
+Choose **Experiments** in the main Planetarium toolbar or open `/#scenario`. Close the dialog with Escape or **Close**. The live scene stays loaded. Compare the default recipe, then change the factor to 1 for a null experiment. Set an earlier stop day to rewind. The share field copies the complete recipe into a URL fragment. Opening a link displays the recipe for review. Press **Compare** to run it. Existing Planetarium URLs work as before.
 
 Save this as `example.json` to run the same experiment in Node.
 

@@ -12,7 +12,7 @@
   <div id="crosshair" aria-hidden="true"></div>
   <div id="top" class="hud">
     <h1>Planetarium</h1>
-    <nav class="scenes" id="modes" aria-label="Viewpoint"><button data-mode="space" aria-pressed="true">Fly through space</button><button data-mode="earth" aria-pressed="false">View from Earth</button><button data-mode="ship" aria-pressed="false">Spaceship</button><button data-mode="walk" aria-pressed="false">On foot</button><button id="manual-btn" type="button" class="manual-btn" title="Manual (?)">Manual</button></nav>
+    <nav class="scenes" id="modes" aria-label="Viewpoint"><button data-mode="space" aria-pressed="true">Fly through space</button><button data-mode="earth" aria-pressed="false">View from Earth</button><button data-mode="ship" aria-pressed="false">Spaceship</button><button data-mode="walk" aria-pressed="false">On foot</button><button id="open-experiment" type="button" aria-haspopup="dialog" aria-controls="experiment">Experiments</button><button id="manual-btn" type="button" class="manual-btn" title="Manual (?)">Manual</button></nav>
     <div class="date" id="date"></div>
     <div class="sub" id="speed"></div>
     <div class="sub" id="event" role="status"></div>
@@ -39,6 +39,28 @@
     <p id="sky-status" role="status"></p>
   </section>
   <div id="help" class="hud">drag: rotate · wheel: zoom, from the moons out to the edge of the universe · right-drag: pan · click a name: fly there · E: view from Earth · F: spaceship · B: blow up the selected star · L: its sky · space: run / pause time · , / . : slower / faster · R: planets back to today · ?: manual</div>
+  <dialog id="experiment" aria-labelledby="experiment-title">
+    <header>
+      <h2 id="experiment-title">Two versions of Earth</h2>
+      <button type="button" id="close-experiment" autofocus>Close</button>
+    </header>
+    <p>Compare a changed Solar system with the original. The example makes Jupiter 1% heavier. Your live simulation continues independently.</p>
+    <form>
+      <label for="recipe">Recipe · days from J2000, velocity changes in km/s</label>
+      <textarea id="recipe" rows="10" spellcheck="false" maxlength="16384" required></textarea>
+      <div class="experiment-controls">
+        <label for="stop-day">Stop at day</label>
+        <input type="number" id="stop-day" min="0" max="365" placeholder="End">
+        <button type="submit">Compare</button>
+      </div>
+    </form>
+    <p role="alert"></p>
+    <output aria-live="polite"></output>
+    <label for="experiment-link">Share the whole experiment</label>
+    <input id="experiment-link" readonly placeholder="Compare to generate a link">
+    <p>Earth positions are relative to the Sun. At 256 steps per day, small differences may reflect numerical error.</p>
+  </dialog>
+  <script type="module" src="/src/solar/experiment-panel.js"></script>
   <div id="loading">Loading…</div>
   <div id="startup-error" role="alert"></div>
   <script type="module">import { createManual } from '/src/manual.js'; window.planetariumManual = createManual(); // works even if the 3D part cannot start</script>
