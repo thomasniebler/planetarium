@@ -99,3 +99,20 @@ export function patchMaterial(mat, key, p) {
   };
   return mat;
 }
+
+// 3D value noise in [-1, 1] (rock shapes) and a 3-octave fBm of it.
+export function noise3(x, y, z, s) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  const fx = x - xi, fy = y - yi, fz = z - zi;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz);
+  const h = (i, j, k) => hash(xi + i + (zi + k) * 7919, yi + j, s);
+  const a = h(0, 0, 0) + (h(1, 0, 0) - h(0, 0, 0)) * u, b = h(0, 1, 0) + (h(1, 1, 0) - h(0, 1, 0)) * u;
+  const c = h(0, 0, 1) + (h(1, 0, 1) - h(0, 0, 1)) * u, d = h(0, 1, 1) + (h(1, 1, 1) - h(0, 1, 1)) * u;
+  const e = a + (b - a) * v, f = c + (d - c) * v;
+  return 2 * (e + (f - e) * w) - 1;
+}
+export function fbm3(x, y, z, s, oct = 3) {
+  let sum = 0, amp = 0.5, norm = 0;
+  for (let i = 0; i < oct; i++) { sum += amp * noise3(x, y, z, s + i * 57); norm += amp; amp *= 0.5; x *= 2.07; y *= 2.07; z *= 2.07; }
+  return sum / norm;
+}

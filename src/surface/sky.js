@@ -3,6 +3,7 @@
 // little spheres lit by the sun direction (so their phase is right), optionally ringed.
 import * as THREE from 'three';
 import { rng, GLSL_NOISE } from './noise.js';
+import { ATMO_GLSL, SKY_E } from './atmosphere.js';
 
 export const SKY_R = 3.0e5;        // dome radius (m); camera far plane is beyond it
 const BODY_D = 2.6e5;              // distance at which sky bodies are drawn
@@ -12,60 +13,81 @@ const MIN_ANG = 0.15;              // deg: tiny bodies are enlarged to at least 
 const LOGDEPTH_V = ['#include <common>\n#include <logdepthbuf_pars_vertex>\n', '\n#include <logdepthbuf_vertex>\n'];
 const LOGDEPTH_F = ['#include <common>\n#include <logdepthbuf_pars_fragment>\n', '\n#include <logdepthbuf_fragment>\n'];
 
-function domeMaterial() {
+// The dome shows the single-scattering sky of atmosphere.js. In LOW mode the scattering is evaluated per vertex of
+// the (coarse) dome and only the sun's disc and corona per pixel.
+function domeMaterial(atmoU, low) {
   return new THREE.ShaderMaterial({
     uniforms: {
-      uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uSunAng: { value: 0.003 },
-      uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uAtm: { value: 0 }, uThin: { value: 0 },
+      ...atmoU,
+      uSunAng: { value: 0.003 }, uThin: { value: 0 }, uHaze: { value: new THREE.Color() },
       uAlive: { value: 1 }, uNebula: { value: 0 }, uTime: { value: 0 }, uGround: { value: new THREE.Color() },
     },
+    defines: low ? { SKY_LOW: 1 } : {},
     vertexShader: `${LOGDEPTH_V[0]}
+      ${ATMO_GLSL}
       varying vec3 vDir;
+      #ifdef SKY_LOW
+        varying vec3 vSky; varying vec3 vT;
+      #endif
       void main() {
         vDir = position;
+        #ifdef SKY_LOW
+          vec3 d = normalize(position); d.y = max(d.y, 0.0); d = normalize(d);
+          vSky = atmoSky(d, vT);
+        #endif
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mv;
-        ${LOGDEPTH_V[1]}
+        // Put the dome at the very back of the depth range (just in front of the cleared 1.0) from the vertex shader,
+        // instead of writing a logarithmic gl_FragDepth per pixel. A shader that doesn't write depth lets the GPU
+        // (and software renderers) reject hidden sky pixels before shading them; the dome is drawn after all opaque
+        // objects (renderOrder), so only the visible sky is shaded.
+        gl_Position.z = gl_Position.w * 0.9999995;
       }`,
-    fragmentShader: `${LOGDEPTH_F[0]}
+    fragmentShader: `#include <common>
       ${GLSL_NOISE}
-      uniform vec3 uSun, uSunCol, uZen, uHor, uGround; uniform float uSunAng, uAtm, uThin, uAlive, uNebula, uTime;
+      ${ATMO_GLSL}
+      uniform vec3 uGround, uHaze; uniform float uSunAng, uThin, uAlive, uNebula, uTime;
       varying vec3 vDir;
+      #ifdef SKY_LOW
+        varying vec3 vSky; varying vec3 vT;
+      #endif
       void main() {
-        ${LOGDEPTH_F[1]}
         vec3 d = normalize(vDir);
-        float cs = dot(d, uSun);
-        float ang = acos(clamp(cs, -1.0, 1.0));
-        float h = max(d.y, 0.0);
-        float day = smoothstep(-0.2, 0.1, uSun.y) * uAlive;
-        // gradient: thicker air path near the horizon -> brighter, hazier
-        vec3 col = mix(uHor, uZen, pow(h, 0.5));
-        // sunset: low sun reddens the sky around it (longer path through the air scatters the blue out)
-        float low = smoothstep(0.45, 0.0, uSun.y) * smoothstep(-0.25, -0.02, uSun.y);
-        col = mix(col, col * vec3(1.7, 0.75, 0.4) + vec3(0.12, 0.03, 0.0), low * (0.35 + 0.65 * pow(max(cs, 0.0), 3.0)) * (1.0 - h * 0.7));
-        col *= uAtm * (day * 0.98 + 0.012);
-        if (d.y < 0.0) col = mix(col, uGround * uAtm * (0.05 + 0.4 * day), smoothstep(0.0, -0.08, d.y));
-        // forward scattering glow around the sun (needs air), plus a small corona even in vacuum (your eye/visor)
-        col += uSunCol * uAlive * (uAtm * (0.5 * pow(max(cs, 0.0), 24.0) + 0.25 * pow(max(cs, 0.0), 4.0)) * smoothstep(-0.12, 0.05, d.y));
-        col += uSunCol * uAlive * 0.35 * exp(-ang / (uSunAng * 2.5)) ;
+        vec3 dh = normalize(vec3(d.x, max(d.y, 0.0), d.z));
+        #ifdef SKY_LOW
+          vec3 T = vT; vec3 col = vSky;
+        #else
+          vec3 T; vec3 col = atmoSky(dh, T);
+        #endif
+        float cs = dot(d, uSunDir);
+        // angle from the sun's centre: 2 asin(|d - s| / 2) ~ |d - s| near the sun, where it matters (no acos per pixel)
+        float ang = length(d - uSunDir);
+        vec3 sunC = uSunE / ${SKY_E.toFixed(3)};
+        // the sun's disc (limb darkened), dimmed and reddened by the air in front of it; HDR-bright so it blooms
+        float disc = 1.0 - smoothstep(uSunAng * 0.85, uSunAng * 1.05, ang);
+        float limb = sqrt(max(0.0, 1.0 - pow(ang / uSunAng, 2.0)));
+        col += sunC * T * disc * (18.0 * (0.4 + 0.6 * limb));
+        // a small corona even in vacuum (scattering in your eye and visor)
+        col += sunC * T * (0.5 * exp(-ang / (uSunAng * 2.5)) + 0.03 * exp(-ang * 12.0));
         // tenuous atmosphere (e.g. Pluto): black sky with a thin blue haze ring at the limb
-        col += uHor * uThin * exp(-abs(d.y) * 55.0) * (0.25 + 0.75 * smoothstep(-0.3, 0.1, uSun.y));
-        // the sun's disc (limb-darkened)
-        float disc = 1.0 - smoothstep(uSunAng * 0.9, uSunAng, ang);
-        col += uSunCol * disc * uAlive * (6.0 - 3.0 * ang / uSunAng);
+        float sunUp = 0.25 + 0.75 * smoothstep(-0.3, 0.1, uSunDir.y);
+        if (uThin > 0.0) col += uHaze * uThin * (exp(-abs(d.y) * 60.0) * 0.35 + exp(-abs(d.y) * 12.0) * 0.05) * sunUp * uAlive;
+        // below the horizon (only visible past the gas-giant platform's edge or on Phobos): fade into the ground
+        if (d.y < 0.0) col = mix(col, uGround * (0.02 + 0.3 * smoothstep(-0.1, 0.3, uSunDir.y) * uAlive) + col * 0.4, smoothstep(0.0, -0.1, d.y));
         // nebula left over after the star is blown up
         if (uNebula > 0.0) {
           float rad = 0.03 + 0.45 * uNebula;
-          vec3 ax = normalize(cross(uSun, vec3(0.0, 1.0, 0.01)));
-          vec2 p = vec2(dot(d, ax), dot(d, cross(uSun, ax))) / rad;
+          vec3 ax = normalize(cross(uSunDir, vec3(0.0, 1.0, 0.01)));
+          vec2 p = vec2(dot(d, ax), dot(d, cross(uSunDir, ax))) / rad;
           float r = length(p) + 0.35 * (sfbm(p * 2.5 + uTime * 0.01) - 0.5);
           float shell = smoothstep(1.0, 0.55, r) * (0.35 + 0.65 * smoothstep(0.1, 0.8, r));
           float wisps = sfbm(p * 5.0 + 3.0);
           vec3 neb = mix(vec3(0.9, 0.25, 0.5), vec3(0.2, 0.6, 1.0), smoothstep(0.3, 0.9, r + 0.3 * wisps));
-          col += neb * shell * (0.25 + 0.75 * wisps) * smoothstep(0.0, 0.05, cs) * (1.0 - 0.6 * uNebula * 0.0) * 0.9;
+          col += neb * shell * (0.25 + 0.75 * wisps) * smoothstep(0.0, 0.05, cs) * 0.9;
           col += vec3(0.8, 0.9, 1.0) * exp(-length(p) * 30.0) * 2.0;   // the remnant (a tiny neutron star)
         }
         gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
     side: THREE.BackSide, depthWrite: false, fog: false,
@@ -111,6 +133,7 @@ function starsMaterial() {
       varying vec3 vCol; uniform float uVis;
       void main() { ${LOGDEPTH_F[1]} vec2 p = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.1, length(p));
         gl_FragColor = vec4(vCol * uVis * a, 1.0);
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
@@ -127,25 +150,33 @@ function bodyMaterial(color, banded, seed) {
     uniforms: {
       uCol: { value: new THREE.Color().fromArray(color) }, uSun: { value: new THREE.Vector3(0, 1, 0) },
       uSunCol: { value: new THREE.Color(1, 1, 1) }, uSkyAdd: { value: new THREE.Color(0, 0, 0) }, uSeed: { value: seed },
-      uBand: { value: banded ? 1 : 0 },
+      uBand: { value: banded ? 1 : 0 }, uExt: { value: new THREE.Color(1, 1, 1) },
     },
     vertexShader: BODY_VS,
     fragmentShader: `${LOGDEPTH_F[0]}
       ${GLSL_NOISE}
-      uniform vec3 uCol, uSun, uSunCol, uSkyAdd; uniform float uSeed, uBand; varying vec3 vN; varying vec3 vObj;
+      uniform vec3 uCol, uSun, uSunCol, uSkyAdd, uExt; uniform float uSeed, uBand; varying vec3 vN; varying vec3 vObj;
       void main() { ${LOGDEPTH_F[1]}
         vec3 n = normalize(vN);
-        float lam = max(dot(n, uSun), 0.0);
+        float ndl = dot(n, uSun);
         vec3 o = normalize(vObj);
-        float tex;
-        if (uBand > 0.5) {   // zonal cloud bands of a giant planet
-          float lat = o.y + 0.04 * sfbm(o.xz * 6.0 + uSeed);
-          tex = 0.75 + 0.25 * sin(lat * 23.0 + uSeed) + 0.12 * sin(lat * 61.0) ;
-        } else {
-          tex = 0.7 + 0.5 * sfbm(o.xy * 3.0 + o.z * 2.0 + uSeed);
+        vec3 alb;
+        if (uBand > 0.5) {   // zonal cloud bands of a giant planet, sheared by turbulence, with darker belts
+          float lat = o.y + 0.035 * sfbm(o.xz * 7.0 + uSeed) + 0.01 * svn(o.xz * 40.0);
+          float b = 0.5 + 0.5 * sin(lat * 23.0 + uSeed);
+          float fine = sin(lat * 71.0 + 2.0 * sfbm(o.xz * 12.0));
+          alb = mix(uCol * vec3(0.78, 0.7, 0.62), uCol * vec3(1.08, 1.05, 1.0), b) * (0.94 + 0.06 * fine);
+          alb = mix(alb, uCol * vec3(1.15, 0.8, 0.65), smoothstep(0.05, 0.0, length(o.xy - vec2(0.45, -0.25)) - 0.03) * 0.8);
+        } else {             // rocky / icy: maria and bright highlands, a few crater rings
+          float m = sfbm(o.xy * 2.2 + o.z * 1.7 + uSeed);
+          float m2 = svn(o.xy * 9.0 + o.z * 7.0 + uSeed);
+          alb = uCol * (0.62 + 0.5 * smoothstep(0.35, 0.65, m) + 0.12 * m2);
         }
-        vec3 c = uCol * tex * (lam * 1.1 + 0.015) * uSunCol;
-        gl_FragColor = vec4(c + uSkyAdd, 1.0);
+        // Lambert with a slightly soft terminator (a thick atmosphere or regolith scattering blurs it a little)
+        float lit = max(ndl, 0.0) * 0.85 + smoothstep(-0.05, 0.12, ndl) * 0.15;
+        vec3 c = alb * lit * uSunCol * 1.25 + alb * 0.012;
+        gl_FragColor = vec4(c * uExt + uSkyAdd, 1.0);
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
     fog: false,
@@ -169,6 +200,7 @@ function ringMaterial(color) {
         dens *= smoothstep(0.0, 0.04, t) * smoothstep(1.0, 0.95, t) * (1.0 - 0.85 * smoothstep(0.6, 0.62, t) * smoothstep(0.68, 0.66, t));
         float lam = 0.25 + 0.75 * abs(dot(uNrm, uSun));
         gl_FragColor = vec4(uCol * uSunCol * lam * 1.1, dens * 0.85);
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
     transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false,
@@ -188,10 +220,10 @@ export function glowTexture() {
 
 const GAS_NAMES = /jupiter|saturn|uranus|neptune|gas|giant/i;
 
-export function createSky(low) {
+export function createSky(low, atmoU) {
   const group = new THREE.Group();
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(SKY_R, 48, 24), domeMaterial());
-  dome.renderOrder = -10; dome.frustumCulled = false;
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(SKY_R, 48, 24), domeMaterial(atmoU, low));
+  dome.renderOrder = 100; dome.frustumCulled = false;   // last of the opaque objects: see the dome's vertex shader
   group.add(dome);
   const starMat = starsMaterial();
   const stars = new THREE.Points(new THREE.BufferGeometry(), starMat);
@@ -201,6 +233,7 @@ export function createSky(low) {
   group.add(bodyGroup);
   const sphereGeo = new THREE.SphereGeometry(1, 64, 32);
   const ringGeo = new THREE.RingGeometry(1, 2, 96, 1);
+  const sunColNow = new THREE.Color(1, 1, 1);
   let bodies = [], debris = [], sunDir = new THREE.Vector3(0, 1, 0), sunAng = 0.003, starSeed = -1;
   const st = { alive: 1, nebula: 0, dead: false, deadT: 0 };
 
@@ -208,14 +241,9 @@ export function createSky(low) {
     const u = dome.material.uniforms;
     sunDir.fromArray(spec.sun.dir).normalize();
     sunAng = Math.max(0.0008, (spec.sun.angularDiameterDeg || 0.5) / 2 * Math.PI / 180);
-    u.uSun.value.copy(sunDir); u.uSunCol.value.fromArray(spec.sun.color || [1, 1, 1]); u.uSunAng.value = sunAng;
-    const p = spec.pressureBar || 0;
-    // optical-depth-ish: 0 = vacuum, ~1 for Earth-like air; tenuous atmospheres only get a thin limb haze
-    const atm = colors.sky ? Math.min(1, Math.sqrt(p / 0.6) + (p > 0.003 ? 0.25 : 0)) : 0;
-    u.uAtm.value = atm;
+    u.uSunAng.value = sunAng;
     u.uThin.value = !colors.sky && colors.haze ? 1 : 0;
-    u.uZen.value.fromArray(colors.sky || [0, 0, 0]);
-    u.uHor.value.fromArray(colors.haze || colors.sky || [0, 0, 0]);
+    u.uHaze.value.fromArray(colors.haze || [0, 0, 0]);
     u.uGround.value.fromArray(spec.colors?.ground || [0.3, 0.3, 0.3]);
     u.uNebula.value = 0; st.alive = 1; st.nebula = 0; st.dead = false;
     u.uAlive.value = 1;
@@ -313,18 +341,24 @@ export function createSky(low) {
     spawnDebris(b.dir, b.angRad, b.mesh.material.uniforms.uCol.value.toArray());
   }
 
-  function update(dt, camera, day, skyAdd, time) {
+  // starVis: how much the sky's own brightness drowns the stars; bodyLight(dir) -> [skyAdd, extinction] per body
+  function update(dt, camera, starVis, bodyLight, time) {
     group.position.copy(camera.position);
     const u = dome.material.uniforms;
     u.uTime.value = time;
-    starMat.uniforms.uVis.value = Math.max(0, 1 - day * u.uAtm.value * 6);
+    starMat.uniforms.uVis.value = starVis;
     if (st.dead) {
       st.deadT += dt;
       st.alive = Math.max(0, 1 - st.deadT / 0.6);
       st.nebula = Math.min(1, st.deadT / 60);
       u.uAlive.value = st.alive; u.uNebula.value = Math.max(0.02, st.nebula);
     }
-    for (const b of bodies) b.mesh.material.uniforms.uSkyAdd.value.copy(skyAdd);
+    for (const b of bodies) {
+      const [add, ext] = bodyLight(b.dir);
+      const bu = b.mesh.material.uniforms;
+      bu.uSkyAdd.value.setRGB(add[0], add[1], add[2]); bu.uExt.value.setRGB(ext[0], ext[1], ext[2]);
+      bu.uSunCol.value.copy(sunColNow);
+    }
     for (let k = debris.length - 1; k >= 0; k--) {
       const d = debris[k];
       d.t += dt;
@@ -346,8 +380,10 @@ export function createSky(low) {
   }
 
   return {
-    group, setup, pick, bodyGone, update, state: st,
+    group, setup, pick, bodyGone, update, state: st, domeMaterial: dome.material,
     get sunDir() { return sunDir; },
+    get sunAng() { return sunAng; },
+    setSunColor(c) { sunColNow.copy(c); },
     bodies: () => bodies,
     setPixelScale(s) { starMat.uniforms.uScale.value = s; },
     clear: clearBodies,

@@ -1,0 +1,217 @@
+// Atmosphere model shared by the sky dome, the aerial perspective (post pass / fog), the water reflections and the
+// lights. It is an analytic single-scattering model of a plane-parallel, exponentially thinning atmosphere:
+//
+//   L(view) = E_sun * T_sun * (tauR * P_R(mu) + tauM * P_M(mu)) / tau * (1 - exp(-tau))      (+ a multiple-scatter term)
+//
+// where tau = tauR + tauM is the optical depth along the view ray (zenith optical depth x air mass), T_sun the
+// transmittance towards the sun, P_R the Rayleigh phase function and P_M a Henyey-Greenstein lobe for dust/haze.
+// The trick that makes it work for every world: the per-channel "Rayleigh" optical depth uses the world's sky colour
+// as its spectrum (blue air on Earth, butterscotch dust-plus-gas on Mars, orange tholin haze on Titan), and the
+// dust/haze term uses the haze colour as single-scattering albedo. Extinction then automatically reddens (or blues)
+// the low sun: on Mars, where red is scattered more strongly, the sunset turns blue, as the rovers have photographed.
+import * as THREE from 'three';
+
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+
+// Kasten & Young (1989) relative air mass: ~1 at the zenith, ~38 at the horizon.
+export function airmass(cosz) {
+  const c = clamp(cosz, 0, 1), zDeg = Math.acos(c) * 180 / Math.PI;
+  return 1 / (c + 0.50572 * Math.pow(Math.max(1e-3, 96.07995 - zDeg), -1.6364));
+}
+
+// Derive the per-world optical parameters from the landing spec (pressure, gravity, temperature, colours).
+export function atmosphereParams(spec) {
+  const c = spec.colors || {};
+  const p = spec.pressureBar || 0, g = Math.max(0.05, spec.g || 9.81);
+  const on = !!c.sky && p > 0.001;
+  // column mass relative to Earth's (p / g): what sets the optical depth of a well-mixed gas
+  const column = (p / g) / (1.013 / 9.81);
+  // scale height H = R T / (M g) with a rough molar mass (hydrogen for giants, CO2 for desert worlds, N2 otherwise)
+  const M = spec.kind === 'gas' ? 0.0023 : spec.kind === 'desert' ? 0.044 : 0.029;
+  const Hs = clamp(8.314 * (spec.tempK || 250) / (M * g), 2500, 60000);
+  const sky = c.sky || [0, 0, 0], haze = c.haze || sky;
+  // "Rayleigh" spectrum from the sky colour, sharpened (real Rayleigh goes as lambda^-4, a colour swatch is softer)
+  const mx = Math.max(1e-3, ...sky);
+  let spec3 = sky.map((v) => Math.pow(v / mx, 1.6));
+  // Nitrogen-oxygen air (Earth-like, ocean and city worlds) is pulled halfway to a true lambda^-4 spectrum, so red is
+  // scattered clearly less than green. With a swatch where red ~ green the low sun turns khaki instead of orange and
+  // the whole sky goes sepia.
+  if (['terran', 'ocean', 'city'].includes(spec.kind)) spec3 = spec3.map((v, i) => 0.5 * v + 0.5 * [0.14, 0.36, 1][i]);
+  const tauR0 = on ? clamp(0.27 * Math.pow(column, 0.7), 0.02, 4.5) : 0;
+  // Mie / dust: a little everywhere there is air, a lot on desert worlds and in thick hazy atmospheres
+  let tauM = on ? 0.05 * Math.sqrt(column) : 0;
+  if (on && spec.kind === 'desert') tauM += 0.3;
+  if (on && spec.kind === 'city') tauM += 0.03;
+  if (on && spec.kind === 'lava') tauM += 0.25;
+  tauM = Math.min(tauM, 3);
+  const hmx = Math.max(1e-3, ...haze);
+  const albedo = haze.map((v) => clamp(0.35 + 0.65 * v / hmx, 0, 1));
+  // dust grains much larger than the wavelength: strongly forward-scattering, more so at short wavelengths
+  const gM = spec.kind === 'desert' ? [0.62, 0.7, 0.84] : [0.72, 0.74, 0.76];
+  // Thin, clean air scatters without absorbing (Rayleigh: extinction = scattering, so the low sun reddens). A thick
+  // hazy atmosphere like Titan's mostly absorbs the colours it does not scatter (tholins eat the blue), so its
+  // extinction is closer to grey and the sky stays the colour of its haze instead of turning complementary.
+  const grey = clamp((tauR0 - 0.7) / 0.8, 0, 0.9);
+  const tauRx = spec3.map((v) => tauR0 * (v + (1 - v) * grey));
+  return {
+    on, column, Hs,
+    tauR: new THREE.Vector3(spec3[0] * tauR0, spec3[1] * tauR0, spec3[2] * tauR0),
+    tauRx: new THREE.Vector3(...tauRx),
+    tauMsca: new THREE.Vector3(albedo[0] * tauM, albedo[1] * tauM, albedo[2] * tauM),
+    tauMext: tauM,
+    gM: new THREE.Vector3(...gM),
+    // thin haze ring at the limb for tenuous atmospheres (Pluto): no real sky colour but a haze colour
+    thin: !c.sky && c.haze ? 1 : 0,
+    hazeCol: new THREE.Color().fromArray(haze),
+  };
+}
+
+// Shared uniforms (one object, referenced by every material that needs the atmosphere).
+export function atmosphereUniforms() {
+  return {
+    uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+    uSunE: { value: new THREE.Vector3(1, 1, 1) },        // sun colour x brightness, outside the atmosphere
+    uTauR: { value: new THREE.Vector3() },
+    uTauRx: { value: new THREE.Vector3() },
+    uTauMs: { value: new THREE.Vector3() },
+    uTauMx: { value: 0 },
+    uMieG: { value: new THREE.Vector3(0.75, 0.75, 0.75) },
+    uHs: { value: 8000 },
+    uAtmOn: { value: 0 },
+    uNightSky: { value: new THREE.Vector3(0.002, 0.0025, 0.004) },
+    uSunG: { value: new THREE.Color(1, 1, 1) },          // direct sunlight at the ground (set by the surface each frame)
+    uSkyAmb: { value: new THREE.Color(0.2, 0.2, 0.2) },  // average sky light (ambient)
+    uSkyZen: { value: new THREE.Color(0.2, 0.3, 0.5) },  // sky radiance at the zenith and at the horizon (cheap reflections)
+    uSkyHor: { value: new THREE.Color(0.4, 0.4, 0.4) },
+  };
+}
+
+export function applyAtmosphere(u, prm, sunDir, sunCol, alive) {
+  u.uSunDir.value.copy(sunDir);
+  u.uSunE.value.set(sunCol[0], sunCol[1], sunCol[2]).multiplyScalar(SKY_E * alive);
+  u.uTauR.value.copy(prm.tauR);
+  u.uTauRx.value.copy(prm.tauRx);
+  u.uTauMs.value.copy(prm.tauMsca);
+  u.uTauMx.value = prm.tauMext;
+  u.uMieG.value.copy(prm.gM);
+  u.uHs.value = prm.Hs;
+  u.uAtmOn.value = prm.on ? 1 : 0;
+}
+
+export const SKY_E = 1.7;   // sky radiance per unit sun colour (sun-lit white ground reads ~1.0 by comparison)
+
+// GLSL twin of the model. atmoScatter(dir, mR, mM, out T) returns the in-scattered radiance along a path whose
+// Rayleigh / Mie optical lengths are mR / mM zenith-units; T receives the path transmittance.
+export const ATMO_GLSL = /* glsl */`
+uniform vec3 uSunDir, uSunE, uTauR, uTauRx, uTauMs, uMieG, uNightSky, uSunG, uSkyAmb, uSkyZen, uSkyHor; uniform float uTauMx, uHs, uAtmOn;
+float atmoAirmass(float c) {
+  c = clamp(c, 0.0, 1.0);
+  float zd = degrees(acos(c));
+  return 1.0 / (c + 0.50572 * pow(max(96.07995 - zd, 1e-3), -1.6364));
+}
+vec3 atmoSunT() {   // transmittance of the sunlight down to the scattering layer (with the planet's shadow at night)
+  float s = uSunDir.y;
+  // light reaching the air a few km up still arrives when the sun has just set at the ground
+  float m = atmoAirmass(s + 0.06) * 0.8;
+  return exp(-(uTauRx + vec3(uTauMx)) * m) * smoothstep(-0.16, 0.02, s);
+}
+vec3 atmoHG(float mu, vec3 g) {     // Henyey-Greenstein, normalised so that the sphere average is 1
+  vec3 g2 = g * g;
+  return (1.0 - g2) / pow(max(vec3(1e-4), 1.0 + g2 - 2.0 * g * mu), vec3(1.5));
+}
+vec3 atmoScatter(vec3 d, float mR, float mM, out vec3 T) {
+  vec3 tR = uTauR * mR, tMs = uTauMs * mM, tau = uTauRx * mR + vec3(uTauMx * mM);
+  T = exp(-tau);
+  float mu = dot(d, uSunDir);
+  vec3 ph = tR * 0.75 * (1.0 + mu * mu) + tMs * atmoHG(mu, uMieG);
+  vec3 sunT = atmoSunT();
+  vec3 one = (1.0 - T) / max(tau, vec3(1e-5));
+  vec3 L = uSunE * sunT * ph * one;
+  // multiple scattering (very rough): an isotropic share of the scattered light, stronger in thick atmospheres
+  float thick = clamp(dot(uTauR + uTauMs, vec3(0.333)), 0.0, 3.0);
+  vec3 sunTz = exp(-(uTauRx + vec3(uTauMx)) * 1.2) * smoothstep(-0.2, 0.05, uSunDir.y);
+  L += uSunE * sunTz * (tR + 0.4 * tMs) * one * (0.12 + 0.18 * thick) * max(0.15, uSunDir.y + 0.15);
+  L += uNightSky * (1.0 - T) * 3.0;
+  return L * uAtmOn;
+}
+// Sky radiance seen along direction d (ground level, looking out of the atmosphere).
+vec3 atmoSky(vec3 d, out vec3 T) {
+  float m = atmoAirmass(d.y);
+  return atmoScatter(d, m, m, T);
+}
+// Aerial perspective for a surface point at distance dist (m) seen along d from height y0 to height y1.
+vec3 atmoAerial(vec3 d, float dist, float yAvg, out vec3 T) {
+  float dens = exp(-clamp(yAvg, -2000.0, 40000.0) / uHs);
+  float mR = dist / uHs * dens;
+  // aerosols hug the ground: shorter scale height
+  float mM = dist / (uHs * 0.3) * exp(-clamp(yAvg, -2000.0, 40000.0) / (uHs * 0.3));
+  return atmoScatter(d, mR, mM, T);
+}
+`;
+
+// ---- CPU twin (for light colours, fog colour in LOW mode, sky-body tint) -----------------------------------------------
+// Returns [radiance rgb, transmittance rgb] for direction d (array [x, y, z], unit length).
+// noAureole: for samples that stand for a whole patch of sky (ambient light, reflections, fog colour) the Mie phase is
+// capped at its value 25 degrees from the sun. Otherwise a sample that happens to sit in the sun's bright forward-
+// scattering halo (the zenith at noon on dusty Mars) is taken as the colour of the whole sky and floods the scene.
+export function skyRadianceJS(prm, sunDir, sunCol, alive, d, noAureole = false) {
+  const out = [0, 0, 0], T = [1, 1, 1];
+  if (!prm.on) return [out, T];
+  const m = airmass(d[1]);
+  const mu = d[0] * sunDir.x + d[1] * sunDir.y + d[2] * sunDir.z;
+  const tr = prm.tauR.toArray(), tx = prm.tauRx.toArray(), tm = prm.tauMsca.toArray(), g = prm.gM.toArray();
+  const sm = airmass(sunDir.y + 0.06) * 0.8, sunVis = smoothstepJS(-0.16, 0.02, sunDir.y);
+  const smz = smoothstepJS(-0.2, 0.05, sunDir.y);
+  let thick = (tr[0] + tr[1] + tr[2] + tm[0] + tm[1] + tm[2]) / 3; thick = clamp(thick, 0, 3);
+  for (let c = 0; c < 3; c++) {
+    const tR = tr[c] * m, tMs = tm[c] * m, tau = tx[c] * m + prm.tauMext * m;
+    const Tc = Math.exp(-tau);
+    T[c] = Tc;
+    const muM = noAureole ? Math.min(mu, 0.906) : mu;
+    const hg = (1 - g[c] * g[c]) / Math.pow(Math.max(1e-4, 1 + g[c] * g[c] - 2 * g[c] * muM), 1.5);
+    const ph = tR * 0.75 * (1 + mu * mu) + tMs * hg;
+    const sunT = Math.exp(-(tx[c] + prm.tauMext) * sm) * sunVis;
+    const one = (1 - Tc) / Math.max(tau, 1e-5);
+    const E = sunCol[c] * SKY_E * alive;
+    let L = E * sunT * ph * one;
+    const sunTz = Math.exp(-(tx[c] + prm.tauMext) * 1.2) * smz;
+    L += E * sunTz * (tR + 0.4 * tMs) * one * (0.12 + 0.18 * thick) * Math.max(0.15, sunDir.y + 0.15);
+    out[c] = L;
+  }
+  return [out, T];
+}
+
+// Colour of the direct sunlight at the ground (after extinction along the sun's air mass).
+export function sunAtGroundJS(prm, sunDir, sunCol) {
+  if (!prm.on) return sunCol.slice();
+  const m = airmass(sunDir.y);
+  const tx = prm.tauRx.toArray();
+  return sunCol.map((v, c) => v * Math.exp(-(tx[c] + prm.tauMext) * m));
+}
+
+function smoothstepJS(a, b, x) { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+
+// three.js' ACES filmic curve (same constants as tonemapping_pars_fragment) + sRGB encoding, for colours that are
+// applied after tone mapping (the fog colour in LOW mode).
+export function acesToSRGB(rgb, exposure, cheap = false) {
+  const c = rgb.map((v) => v * exposure / 0.6);
+  if (cheap) return c.map((v) => srgb(clamp(rrtOdt(v), 0, 1)));
+  const i = [0.59719 * c[0] + 0.35458 * c[1] + 0.04823 * c[2], 0.07600 * c[0] + 0.90834 * c[1] + 0.01566 * c[2],
+    0.02840 * c[0] + 0.13383 * c[1] + 0.83777 * c[2]];
+  const f = i.map(rrtOdt);
+  const o = [1.60475 * f[0] - 0.53108 * f[1] - 0.07367 * f[2], -0.10208 * f[0] + 1.10813 * f[1] - 0.00605 * f[2],
+    -0.00327 * f[0] - 0.07276 * f[1] + 1.07602 * f[2]];
+  return o.map((v) => srgb(clamp(v, 0, 1)));
+}
+const rrtOdt = (v) => (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081);
+const srgb = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
+
+// LOW mode tone curve: the same ACES RRT+ODT fit as three.js, but applied per channel without the two colour-space
+// matrices around it. For greys it is identical (both matrices' rows sum to 1); saturated colours come out a touch
+// more saturated. It saves two 3x3 matrix products per pixel, which is ~8% of the frame on a software renderer.
+// three.js only calls CustomToneMapping when a renderer selects THREE.CustomToneMapping, so overriding it here
+// changes nothing else.
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(
+  /vec3 CustomToneMapping\( vec3 color \) \{ return color; \}/,
+  'vec3 CustomToneMapping( vec3 color ) { return saturate( RRTAndODTFit( color * ( toneMappingExposure / 0.6 ) ) ); }');
+export const CHEAP_ACES_OK = THREE.ShaderChunk.tonemapping_pars_fragment.includes('RRTAndODTFit( color * ( toneMappingExposure');
