@@ -172,6 +172,9 @@ export function createManual() {
     open(section) {
       if (document.pointerLockElement) document.exitPointerLock();
       opener = document.activeElement;
+      // the keys held now would be released inside the manual, where their keyup never reaches the game:
+      // let the ship and the astronaut forget them, as when the window loses focus
+      dispatchEvent(new Event('blur'));
       if (!dlg.open) dlg.showModal();
       if (section) dlg.querySelector(`#m-${section}`)?.scrollIntoView({ block: 'start' });
     },

@@ -792,7 +792,7 @@ const timeEl = document.getElementById('date'), speedEl = document.getElementByI
 const flashEl = document.getElementById('flash');
 const eventEl = document.getElementById('event'), helpEl = document.getElementById('help'), creditsEl = document.getElementById('credits');
 const HELP_SPACE = helpEl.textContent;
-const modeBtns = [...document.querySelectorAll('#modes button')];
+const modeBtns = [...document.querySelectorAll('#modes button[data-mode]')] // not the Manual button;
 modeBtns.forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 const HELP_EARTH = 'drag: look around · wheel: zoom in · click a name: turn to it · E or Esc: back into space · ?: manual';
 const HELP_SHIP = 'W / S or wheel: faster / slower · drag or arrows: steer · Q / E: roll · click a name: turn towards it · space: fire the laser · X: stop · G: next drive · , / . : time-lapse · R: relativistic view · Esc: leave the ship · ?: manual';
