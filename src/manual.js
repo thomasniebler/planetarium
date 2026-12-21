@@ -1,0 +1,188 @@
+// The manual: a dialog with everything the page can do, opened from the "Manual" button, the ? key, or ?manual / #manual.
+// Plain HTML in one place, so it is easy to keep in step with the page (keys are listed as the page handles them).
+const SECTIONS = [
+  ['start', 'Getting started', `
+    <p>This is one page that goes from the ground under your feet to the edge of the observable universe, without a cut.
+    There are four ways to look at it – the buttons at the top left:</p>
+    <ul>
+      <li><b>Fly through space</b> – a free camera. Drag to turn, scroll to zoom from the moons out to the cosmic web, click any name to fly there.</li>
+      <li><b>View from Earth</b> – the sky as you would see it from a place on Earth, today (E).</li>
+      <li><b>Spaceship</b> – take the controls where the camera is (F).</li>
+      <li><b>On foot</b> – start in Würzburg, next to your ship, with a crate to deliver to Mars.</li>
+    </ul>
+    <p>Three quick things to try: press <b>On foot</b> and walk to the crate; open <i>Real sky → Fly to the nearest life</i>;
+    or select a star and press <b>B</b>.</p>
+    <p>The panel on the right has every setting. The line at the bottom always shows the keys for what you are doing.</p>`],
+  ['space', 'Flying through space', `
+    <table>
+      <tr><td>drag</td><td>turn around the thing in focus</td></tr>
+      <tr><td>right-drag</td><td>move sideways</td></tr>
+      <tr><td>wheel</td><td>zoom – near the planets, out past the stars to the galaxies and the cosmic web</td></tr>
+      <tr><td>click a name</td><td>fly there (also: <i>Real sky → Go to</i>, or <i>Solar system → View → Focus</i>)</td></tr>
+      <tr><td>Space</td><td>run / pause time</td></tr>
+      <tr><td>, &nbsp;.</td><td>time slower / faster</td></tr>
+      <tr><td>R</td><td>planets back to today</td></tr>
+      <tr><td>E</td><td>view from Earth</td></tr>
+      <tr><td>L</td><td>the sky as seen from the selected star</td></tr>
+      <tr><td>B</td><td>blow up the selected star (supernova)</td></tr>
+      <tr><td>F</td><td>take the spaceship</td></tr>
+      <tr><td>M</td><td>sound on / off</td></tr>
+    </table>
+    <p>Close to the Sun (within 2,000 AU) you are in the Solar system: real gravity between the Sun, the planets, their moons
+    and the dwarf planets, with the asteroid and Kuiper belts. Further out the real sky takes over: 119,000 stars from the
+    catalogue plus Gaia's stars within 50 parsecs, nebulae, star clusters, the Milky Way, and the galaxies of the Local Group
+    and beyond. One clock runs everything: days per second near the planets, millions of years per second among the galaxies.</p>`],
+  ['ship', 'The spaceship', `
+    <p>Press <b>F</b> (or the <b>Spaceship</b> button). Which drive you get depends on where you are.</p>
+    <h4>Among the stars: the interstellar ship</h4>
+    <table>
+      <tr><td>W / S, wheel</td><td>faster / slower</td></tr>
+      <tr><td>drag, arrows</td><td>steer; Q / E roll</td></tr>
+      <tr><td>click a name</td><td>turn the nose towards it</td></tr>
+      <tr><td>G</td><td>next drive: sublight (up to 0.9999 c, real relativity) → engine with constant thrust → warp (fiction, labelled so)</td></tr>
+      <tr><td>, &nbsp;.</td><td>time-lapse slower / faster</td></tr>
+      <tr><td>R</td><td>relativistic view on / off (aberration and Doppler colours)</td></tr>
+      <tr><td>Space</td><td>fire the laser: the brightest star within a degree of the nose goes supernova</td></tr>
+      <tr><td>X</td><td>full stop</td></tr>
+      <tr><td>Esc</td><td>leave the ship</td></tr>
+    </table>
+    <h4>Inside a star system: the cruise drive</h4>
+    <p>Within 2,000 AU of any star the ship switches to its cruise drive, and the star's planets are drawn at their true sizes.
+    The cruise drive is <i>not physics</i>: its top speed is your height above the nearest surface per second, so trips take
+    seconds and every approach slows down by itself.</p>
+    <table>
+      <tr><td>W / S, wheel</td><td>throttle (Shift: ×8 boost)</td></tr>
+      <tr><td>drag, arrows</td><td>steer; Q / E roll</td></tr>
+      <tr><td>click a name</td><td>turn towards that planet or moon</td></tr>
+      <tr><td>L</td><td>land on the nearest body</td></tr>
+      <tr><td>Space</td><td>fire the laser at whatever is ahead</td></tr>
+      <tr><td>X</td><td>stop</td></tr>
+      <tr><td>R</td><td>everything back to today (Solar system only)</td></tr>
+      <tr><td>Esc</td><td>leave the ship</td></tr>
+    </table>
+    <p>Fly far enough out (3,000 AU) and you are back on the interstellar drive.</p>`],
+  ['walk', 'On foot', `
+    <p>Touch down on a planet, moon or dwarf planet (or press L) and you get out. Gravity, temperature and air pressure are those
+    of that body, and the Sun, the planets and the moons hang in the sky at their real size and phase.</p>
+    <table>
+      <tr><td>click the view</td><td>look with the mouse (Esc frees the mouse); arrow keys look around too</td></tr>
+      <tr><td>W A S D</td><td>walk; Shift runs</td></tr>
+      <tr><td>Space</td><td>jump – as high as the gravity allows (on Phobos that takes minutes)</td></tr>
+      <tr><td>F or click</td><td>fire the laser pistol – at anything, including the sky</td></tr>
+      <tr><td>E</td><td>pick up, or talk</td></tr>
+      <tr><td>G</td><td>drop what you carry</td></tr>
+      <tr><td>H</td><td>have a drink</td></tr>
+      <tr><td>P</td><td>you know</td></tr>
+      <tr><td>T</td><td>take off (stand next to the ship)</td></tr>
+    </table>
+    <h4>The bucket list</h4>
+    <ol><li>Bring the crate from Earth to Mars (pick it up with E, drop it on Mars with G).</li>
+      <li>Take a dump on Jupiter. Gas giants have no ground, so you land on a floating platform above the clouds – mind the gap.</li>
+      <li>Have a drink on Pluto (and read what happens to water at that pressure).</li></ol>`],
+  ['stars', 'Other stars, their planets, and life', `
+    <p><b>Every star has planets.</b> About 6,000 stars have planets that astronomers have found; those are shown as they are
+    measured. Every other star gets an invented system, made from its brightness and colour and always the same for the same star.</p>
+    <ul>
+      <li>Select a star to see its planets and their orbits (zoom in).</li>
+      <li>Fly the ship within 2,000 AU of any star to fly among its planets and land on them.</li>
+      <li>Surfaces are made from what is known – size, mass, temperature: gas giants, lava worlds, deserts, ice, oceans and
+        Earth-like worlds, with plants coloured by their star's light.</li>
+      <li><b>Life:</b> about one star in five has a world with harmless cartoon aliens. A few habitable worlds are planet-wide
+        cities, home of the <i>Order of the Slow Lantern</i> – tall, glowing, kind and wiser than you. They offer tea and riddles.</li>
+      <li><b>Finding them:</b> <i>Real sky → Fly to the nearest life</i> takes the camera to the nearest star with life; press F when
+        you arrive and fly down. From Earth the nearest is Toliman (α Centauri B), 4.3 light-years away.</li>
+    </ul>`],
+  ['god', 'The laser, and being God', `
+    <p>The laser hits everything: creatures, sages, buildings, rocks, trees, moons, planets and stars – the Sun included.
+    A destroyed body is gone from the simulation; its moons fly on with their own speed and real gravity decides where they go.
+    A star you shoot goes supernova, and its light needs time to reach anyone else.</p>
+    <p>More ways to break things (all in the right-hand panel): <i>Solar system → Physics</i> – Sun gravity "over 9000",
+    a second Sun flying through, the gravitational constant, any body's mass; <i>The universe</i> – gravity for the galaxies,
+    throw Andromeda at the Milky Way, rewind to the Big Bang; <i>Black hole</i> – visit Sagittarius A*.</p>
+    <p><b>R</b> (or <i>Back to today</i>) brings the Solar system back; <i>Undo the supernova</i> brings the star back.</p>`],
+  ['panels', 'The panels', `
+    <table>
+      <tr><td>Solar system</td><td>focus, body size (magnified by default; 1 is true scale), orbits, trails, belts, physics, diagnostics, meteor showers, satellite swarm</td></tr>
+      <tr><td>Real sky</td><td>go to anything by name, constellations, view from Earth, the sky from another star, fly to the nearest life, place and time on Earth</td></tr>
+      <tr><td>Spaceship</td><td>drive, thrust, time-lapse, relativistic view</td></tr>
+      <tr><td>Light and time</td><td>light travel time, supernovae</td></tr>
+      <tr><td>Black hole</td><td>Sagittarius A* and its disc</td></tr>
+      <tr><td>The universe</td><td>galaxy surveys, the cosmic web, all we can see, back to the Big Bang</td></tr>
+      <tr><td>Physics, Starting conditions, Time</td><td>the galaxy simulation of the Local Group</td></tr>
+      <tr><td>View</td><td>brightness, labels, sound, VR</td></tr>
+    </table>
+    <p>The bottom-left shows facts about whatever is selected: distance, size, temperature, its planets, how old its light is.</p>`],
+  ['real', 'What is real, what is made up', `
+    <table>
+      <tr><td>Measured</td><td>positions, distances, brightness and colours of the stars; orbits of the planets, moons and dwarf planets; known exoplanets' orbits and sizes; galaxy positions and speeds; photographs</td></tr>
+      <tr><td>Simulated</td><td>gravity in the Solar system (from today's positions), the Milky Way's stars, galaxy collisions, relativistic optics, gravity and pressure on surfaces, light travel time</td></tr>
+      <tr><td>Assumed</td><td>how known exoplanet orbits are tilted and where the planets are on them today (mostly not measured); star sizes from brightness and colour</td></tr>
+      <tr><td>Invented</td><td>planets of stars without known ones, every exoplanet's surface, life, cities, the Order; the ground on Solar-system bodies (the sky above it is real)</td></tr>
+      <tr><td>Fiction</td><td>the cruise drive, the warp drive, the laser, the Sun exploding when shot</td></tr>
+    </table>
+    <p>The page says so where it matters: the facts panel and arrival messages mark invented planets, and the HUD labels the fictional drives.</p>`],
+  ['links', 'Links that start somewhere', `
+    <table>
+      <tr><td><code>?walk</code></td><td>start on foot in Würzburg</td></tr>
+      <tr><td><code>?focus=Saturn</code></td><td>start looking at something (any name in the Go to list)</td></tr>
+      <tr><td><code>?lg</code></td><td>start out among the galaxies</td></tr>
+      <tr><td><code>?ship</code></td><td>start in the spaceship</td></tr>
+      <tr><td><code>?earth&amp;look=Orion</code></td><td>the view from Earth, turned to Orion</td></tr>
+      <tr><td><code>?from=Sirius</code></td><td>the sky as seen from Sirius</td></tr>
+      <tr><td><code>?hole</code></td><td>at the black hole in the centre of the Milky Way</td></tr>
+      <tr><td><code>?web</code></td><td>out at the cosmic web</td></tr>
+      <tr><td><code>?quality=low|high</code></td><td>force the quality (low is chosen by itself on slow machines)</td></tr>
+      <tr><td><code>?manual</code></td><td>open this manual</td></tr>
+    </table>
+    <p>More options are listed in the <a href="https://github.com/thomasniebler/planetarium#readme" target="_blank" rel="noopener">README</a>.</p>`],
+  ['api', 'For programmers and agents', `
+    <p>The page can be driven from the browser console (or by an AI agent) through <code>window.planetarium</code>.
+    Everything going in and out is plain JSON, so later the same calls can carry other players.</p>
+    <pre>planetarium.where()            // where you are, what is nearby, missions
+planetarium.goTo('Vega')       // camera to anything by name
+planetarium.ship(true)         // board the ship
+await planetarium.land('Mars') // aim, fly, land
+planetarium.walkTo('ship')     // on foot: walk to something nearby
+planetarium.act('use')         // or 'shoot', 'takeoff'
+planetarium.findLife()         // to the nearest star with life
+planetarium.on('land', e => console.log(e))</pre>`],
+];
+
+export function createManual() {
+  const dlg = document.createElement('dialog');
+  dlg.id = 'manual';
+  dlg.setAttribute('aria-labelledby', 'manual-title');
+  dlg.innerHTML = `<header><h2 id="manual-title">Manual</h2><button type="button" class="close" aria-label="Close the manual">×</button></header>
+    <div class="body"><nav aria-label="Manual sections">${SECTIONS.map(([id, title]) => `<a href="#m-${id}">${title}</a>`).join('')}</nav>
+    <article>${SECTIONS.map(([id, title, html]) => `<section id="m-${id}"><h3>${title}</h3>${html}</section>`).join('')}</article></div>`;
+  document.body.appendChild(dlg);
+  let opener = null;
+  const close = () => { dlg.close(); };
+  dlg.querySelector('.close').addEventListener('click', close);
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); }); // a click on the backdrop
+  dlg.addEventListener('close', () => { opener?.focus?.(); if (location.hash === '#manual') history.replaceState(null, '', location.pathname + location.search); });
+  // links inside: scroll within the dialog instead of changing the page's address
+  dlg.querySelector('nav').addEventListener('click', (e) => {
+    const a = e.target.closest('a'); if (!a) return;
+    e.preventDefault(); dlg.querySelector(a.getAttribute('href'))?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  });
+  // keys typed in the manual stay in the manual (no flying, no shooting)
+  for (const t of ['keydown', 'keyup']) dlg.addEventListener(t, (e) => { if (e.key !== 'Tab') e.stopPropagation(); });
+  const api = {
+    open(section) {
+      if (document.pointerLockElement) document.exitPointerLock();
+      opener = document.activeElement;
+      if (!dlg.open) dlg.showModal();
+      if (section) dlg.querySelector(`#m-${section}`)?.scrollIntoView({ block: 'start' });
+    },
+    close, get isOpen() { return dlg.open; },
+  };
+  addEventListener('keydown', (e) => {
+    if (e.key !== '?' || dlg.open || e.ctrlKey || e.metaKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    e.preventDefault(); e.stopImmediatePropagation(); api.open();
+  }, true);
+  document.getElementById('manual-btn')?.addEventListener('click', () => api.open());
+  const q = new URLSearchParams(location.search);
+  if (q.has('manual') || location.hash === '#manual') api.open(q.get('manual') || undefined);
+  return api;
+}

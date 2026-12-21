@@ -12,7 +12,7 @@
   <div id="crosshair" aria-hidden="true"></div>
   <div id="top" class="hud">
     <h1>Planetarium</h1>
-    <nav class="scenes" id="modes" aria-label="Viewpoint"><button data-mode="space" aria-pressed="true">Fly through space</button><button data-mode="earth" aria-pressed="false">View from Earth</button><button data-mode="ship" aria-pressed="false">Spaceship</button><button data-mode="walk" aria-pressed="false">On foot</button></nav>
+    <nav class="scenes" id="modes" aria-label="Viewpoint"><button data-mode="space" aria-pressed="true">Fly through space</button><button data-mode="earth" aria-pressed="false">View from Earth</button><button data-mode="ship" aria-pressed="false">Spaceship</button><button data-mode="walk" aria-pressed="false">On foot</button><button id="manual-btn" type="button" class="manual-btn" title="Manual (?)">Manual</button></nav>
     <div class="date" id="date"></div>
     <div class="sub" id="speed"></div>
     <div class="sub" id="event" role="status"></div>
@@ -38,9 +38,10 @@
     <canvas width="240" height="240" role="img" aria-label="Horizon chart: north up, zenith in the centre, shower radiants as dots"></canvas>
     <p id="sky-status" role="status"></p>
   </section>
-  <div id="help" class="hud">drag: rotate · wheel: zoom, from the moons out to the edge of the universe · right-drag: pan · click a name: fly there · E: view from Earth · F: spaceship · B: blow up the selected star · L: its sky · space: run / pause time · , / . : slower / faster · R: planets back to today</div>
+  <div id="help" class="hud">drag: rotate · wheel: zoom, from the moons out to the edge of the universe · right-drag: pan · click a name: fly there · E: view from Earth · F: spaceship · B: blow up the selected star · L: its sky · space: run / pause time · , / . : slower / faster · R: planets back to today · ?: manual</div>
   <div id="loading">Loading…</div>
   <div id="startup-error" role="alert"></div>
+  <script type="module">import { createManual } from '/src/manual.js'; window.planetariumManual = createManual(); // works even if the 3D part cannot start</script>
   <script type="module" src="/src/galaxy/startup.js"></script>
 </body>
 </html>
