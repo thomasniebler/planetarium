@@ -1,0 +1,4 @@
+# Old recipe links retain their fragment across the redirect.
+<IfModule mod_alias.c>
+  RedirectMatch 302 ^/scenario[.]html$ /?experiment
+</IfModule>

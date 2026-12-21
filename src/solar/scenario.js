@@ -110,7 +110,7 @@ export function replayScenario(input, untilDay = input.days) {
 }
 
 export function scenarioLink(input, baseURL) {
-  const url = new URL('scenario.html', baseURL);
+  const url = new URL('./', baseURL);
   check(['http:', 'https:'].includes(url.protocol), 'Expected an HTTP(S) base URL');
   url.hash = 'scenario=' + encodeURIComponent(JSON.stringify(validateScenario(input)));
   check(url.hash.length <= 8192, 'Scenario too long for a link. Use a JSON file.');

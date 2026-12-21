@@ -47,7 +47,7 @@ test('shared link agrees with the Jupiter CLI and leaves the original URL intact
   const url = new URL(base);
   const link = scenarioLink({ ...recipe, commands: [mass] }, url);
   assert.equal(url.href, base);
-  assert.ok(link.startsWith('https://example.org/app/scenario.html#scenario='));
+  assert.ok(link.startsWith('https://example.org/app/#scenario='));
   const sim = replayScenario(scenarioFromLink(link));
   const earth = sim.osculating(sim.index.get('Earth')).r.map(x => x * AU_KM);
   assert.deepEqual(earth, compareJupiter({ days: 3 }).samples.at(-1).perturbed);
@@ -77,4 +77,31 @@ test('validate the full plan before partial replay and cap work and link sizes',
   assert.throws(() => scenarioFromLink(base + '#scenario=' + 'x'.repeat(8192)), RangeError);
   assert.throws(() => scenarioLink({ ...recipe, commands: Array(64).fill({ ...kick, deltaKmS: [Math.PI, Math.PI, Math.PI] }) }, base), RangeError);
   assert.throws(() => replayScenario(recipe, 4), RangeError);
+});
+
+test('the toolbar and shared recipes use the main page only', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const index = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(index, /id="open-experiment"[^>]+aria-controls="experiment"/);
+  assert.match(index, /<dialog id="experiment"/);
+  assert.match(index, /src="\/src\/solar\/experiment-panel.js"/);
+  const old = 'https://example.org/app/scenario.html#scenario=' + encodeURIComponent(JSON.stringify(recipe));
+  const canonical = scenarioLink(scenarioFromLink(old), old);
+  assert.equal(new URL(canonical).pathname, '/app/');
+  assert.deepEqual(scenarioFromLink(canonical), recipe);
+});
+
+test('the experiment worker compares both histories and reports malformed commands', async t => {
+  let response;
+  globalThis.self = { postMessage: value => { response = value; } };
+  t.after(() => { delete globalThis.self; });
+  await import('../src/solar/experiment-worker.js');
+  const run = commands => {
+    self.onmessage({ data: { input: { ...recipe, commands }, stop: 3 } });
+    return response;
+  };
+  assert.match(run([]).summary, /separation: 0\.000000 km/);
+  const expected = compareJupiter({ days: 3 }).samples.at(-1).separationKm;
+  assert.ok(run([mass]).summary.includes(expected.toPrecision(7)));
+  assert.match(run([{ ...mass, factor: -1 }]).error, /Mass factor/);
 });
