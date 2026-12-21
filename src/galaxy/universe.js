@@ -26,6 +26,7 @@ import { createVR } from './vr.js';
 import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView, eqDir } from './skymath.js';
 import { createSolarSystem, U as SOLAR_U } from '../solar/system.js';
 import { BODIES } from '../bodies.js';
+import { createGalaxyViews } from './galaxyviews.js';
 
 const QUALITY = Number(query.get('n') ?? (LOW ? 0.35 : 1));
 // The page opens at the planets, unless the link asks for something out in the galaxy (old Local Group links carry ?lg).
@@ -224,7 +225,7 @@ const SUNV = new THREE.Vector3(...SUN_SCENE), sunWorld = new THREE.Vector3(...SU
 let exo = null, planetLabels = [], cosmos = null, rewinding = 0;
 const REWIND_MAX = 3.7; // log10(1 + z) at the end of the slider: z = 5,000, well behind the microwave background
 const redshift = () => Math.pow(10, REWIND_MAX * params.rewind) - 1;
-let sky = null, realFocus = null, flyDir = null, earthInfo = null, boom = null, sgr = null, holeInfo = null, fellAt = 0;
+let galViews = null, sky = null, realFocus = null, flyDir = null, earthInfo = null, boom = null, sgr = null, holeInfo = null, fellAt = 0;
 const hole = createBlackHole({ scene, rel, low: LOW }), holeWorld = new THREE.Vector3();
 const sound = createSound();
 let pulsars = [];
@@ -238,6 +239,7 @@ const skyReady = createRealSky({ scene, camera, labelRoot, low: LOW, rel, onPick
     pulsars = PULSARS.map(([name, ra, dec, pc, period, note], k) => ({ kind: 'dso', name, local: eqDir(ra, dec).map((x) => x * pc), distPc: pc, prio: 30 + k, type: 'Pulsar (a spinning neutron star)',
       note: `${note} Switch on the sound (M) to hear it turn.`, period, col: [0.7, 1.0, 0.9] }));
     s.addItems(pulsars, ' (pulsar)');
+    createGalaxyViews({ sky: s, rel }).then((g) => { galViews = g; }).catch((e) => console.error('galaxy photos failed to load', e));
     // the planets belong to the catalogue: wait for them, so that their names can be found from the first moment
     return createExoplanets({ scene, sky: s, rel, sunPlanets: false }).then((x) => { exo = x; fillCredits(); }).catch((e) => console.error('exoplanets failed to load', e)); })
   .catch((e) => { console.error('real sky failed to load', e); });
@@ -690,7 +692,7 @@ function updateHud() {
     html += `<h2>${esc(d.name)}</h2>${rows([['', d.kind], ...d.rows].filter((r) => r[1]))}`
       + (d.system && exo ? planetFacts(d.system) : '')
       + (d.note ? `<div class="note">${esc(d.note)}</div>` : '')
-      + (d.credit ? `<div class="note">Photograph: ${esc(d.credit.text)} (CC BY 4.0)</div>` : '');
+      + (d.credit ? `<div class="note">Photograph: ${esc(d.credit.text)} (${esc(d.credit.license)})</div>` : '');
   } else if (!sight.on) {
     const d = sep(iMW, iM31);
     html += rows([
@@ -931,6 +933,10 @@ function frame(now, xrFrame) {
       }),
     });
   }
+  if (galViews) { // photographs of the nearby galaxies; the simulated ones hand over to their photo
+    const shown = galViews.update({ camera, fadeNear, fadeFar, show: params.photos, pxScale: scale, pixelRatio: pr });
+    gal.forEach((b) => { const o = shown[b.def.name] ?? 0; for (let k = 0; k < 3; k++) starMat.uniforms.uShow.value[3 * b.i + k] = 1 - o; });
+  }
   planetLabels = exo && sky ? exo.update({ focus: realFocus, camLocal: sky.state.camLocal, sunWorld, fade: fadeNear, show: params.exo, pixelRatio: pr, dt: dtReal, limit: sky.state.limit ?? 6.5 }) : [];
   sky?.update({ away: sight.on ? sight.home : null, standIn: holeInfo?.near ?? 0, sunWorld, fadeNear, fadeFar, earth: sight.on, fov: camera.fov, brightness: params.brightness, pxScale: scale, pixelRatio: pr,
     show: { constellations: params.constellations, photos: params.photos, milkyway: params.milkyway, labels: params.labels && !nearHole, exo: params.exo }, hideSun: sunHidden,
@@ -981,7 +987,7 @@ function frame(now, xrFrame) {
   }
 }
 
-window.__dbg = { scene, solar, camera };
+window.__dbg = { scene, solar, camera, controls };
 window.__stats = () => ({ fps: meter.fps, solar: { owns: solar.owns, focus: BODIES[solar.focus].name, camSunAU: camera.position.distanceTo(sunWorld) / AU_KPC, date: new Date(solar.dateMs()).toISOString(), painting: solar.painting, band: clockBand, paused: params.paused }, n: S?.n, workers: pool?.workers.length, t: halo?.t, effSpeed, events,
   sky: sky && { ...sky.state, sunWorld: undefined, counts: sky.counts }, focus: realFocus?.name ?? params.focus, flying: flyTo !== null,
   earth: sight.on ? { ...earthInfo, extra: earthInfo?.extra.map((e) => e.name) } : null, ship: craft.on ? { ...shipInfo, ...ship.ship, lapseExp: craft.lapseExp } : null, camSunPc: camera.position.distanceTo(sunWorld) * 1000 });

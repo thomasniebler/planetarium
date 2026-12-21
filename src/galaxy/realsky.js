@@ -206,7 +206,7 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
     prio: (o.famous ? 60 : 400) + i * 0.1, famous: !!o.famous, mv: o.mv, photoKey: o.photo, type: 'Globular cluster',
     sizePc: Math.max(5 * rhPc(o), 12), minPx: 2.2 + 2.2 * smooth(-6, -10, o.mv ?? -6), alpha: 0.55, col: [1.0, 0.86, 0.62] }));
   const gals = meta.galaxies.map((o, i) => ({ kind: 'gal', name: o.name, local: scaled(eqDir(o.ra, o.dec), o.dist * 1000), distPc: o.dist * 1000,
-    prio: 500 + i * 0.1, mv: o.mv, host: o.host, type: o.host === 'beyond' ? 'Galaxy beyond the Local Group' : `Dwarf galaxy (${o.host === 'Local Group' ? 'Local Group' : `satellite of ${o.host === 'Milky Way' ? 'the Milky Way' : o.host}`})`,
+    prio: 500 + i * 0.1, mv: o.mv, host: o.host, rh: o.rh, ell: o.ell, pa: o.pa, gas: o.gas, type: o.host === 'beyond' ? 'Galaxy beyond the Local Group' : `Dwarf galaxy (${o.host === 'Local Group' ? 'Local Group' : `satellite of ${o.host === 'Milky Way' ? 'the Milky Way' : o.host}`})`,
     sizePc: Math.max(4 * rhPc(o), (o.mv ?? 0) < -17 ? 12000 : 250), minPx: 2.2 + 5 * smooth(-7, -20, o.mv ?? -7),
     alpha: 0.3 + 0.6 * smooth(-5, -16, o.mv ?? -5), col: o.host === 'beyond' ? [1.0, 0.88, 0.74] : [0.8, 0.88, 1.0] }));
   items.push(...dsos, ...globs, ...gals);
@@ -363,6 +363,9 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
     const al = dsoPts.geometry.attributes.aAlpha;
     dsos.forEach((o, i) => { al.array[i] = o.alpha * (1 - (o.photo?.opacity ?? 0)); });
     al.needsUpdate = true;
+    const ga = galPts.geometry.attributes.aAlpha; // a galaxy with a close-up: its marker steps back
+    gals.forEach((o, i) => { if (o.view || o.view2) ga.array[i] = o.alpha * (1 - (o.view?.opacity ?? 0.6 * o.view2)); });
+    ga.needsUpdate = true;
     const om = globs.find((g) => g.photo); // Omega Centauri is the one globular with a picture
     if (om) { const a = globPts.geometry.attributes.aAlpha; a.array[globs.indexOf(om)] = om.alpha * (1 - om.photo.opacity); a.needsUpdate = true; }
 
@@ -484,7 +487,8 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
       if (it.angular) out.rows.push(['Size', `${fmtSize(it.sizePc * PC_LY)} light-years across`]);
       if (it.mv !== null && it.mv !== undefined) out.rows.push(['Luminosity', `${fmtLum(Math.pow(10, (4.83 - it.mv) / 2.5))} × the Sun`]);
       if (it.note) out.note = it.note;
-      if (it.photo) out.credit = { text: it.photo.credit, page: it.photo.page };
+      if (it.photo) out.credit = { text: it.photo.credit, page: it.photo.page, license: 'CC BY 4.0' };
+      else if (it.view) out.credit = { text: it.view.entry.credit, license: 'survey image' };
     }
     return out;
   }
