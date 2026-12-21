@@ -14,6 +14,7 @@
 //   planetarium.walk({ forward, right, turn, jump, seconds }) → on a surface: walk for a while
 //   planetarium.walkTo('ship')     → on a surface: walk to a thing from where().nearby (an id or a kind: ship, crate, sage, alien)
 //   planetarium.act('shoot' | 'use' | 'takeoff') → on a surface: the same as the keys
+//   planetarium.findLife()         → the camera flies to the nearest star with aliens or a city world: { star, distLy, worlds }
 //   planetarium.say('hello')       → a line on the screen
 //   planetarium.on('land', cb)     → events: land, takeoff, destroyed, supernova, mission, system, say
 export function createApi(adapter) {
@@ -48,6 +49,7 @@ export function createApi(adapter) {
     walk: (move = {}) => adapter.walk(move),
     act: (what) => adapter.act(String(what)),
     walkTo: (what) => adapter.walkTo(String(what)),
+    findLife: () => adapter.findLife(),
     say(text) { adapter.say(String(text)); emit('say', { text: String(text) }); },
     on(type, cb) { (listeners.get(type) ?? listeners.set(type, new Set()).get(type)).add(cb); return () => listeners.get(type)?.delete(cb); },
     once,

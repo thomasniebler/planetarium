@@ -149,7 +149,7 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
   const far = starPoints(NK, low ? NK + Math.min(N - NK, 3000) : N, false);
   // Deeper than the eye: Gaia's stars within 50 parsecs and the members of famous clusters (tools/sky/build-gaia.py).
   // They arrive a moment after the rest, and not at all on small devices.
-  let deep = null;
+  let deep = null, deepStars = null;
   if (!low) fetch(`${ASSETS}gaia.bin`).then((r) => { if (!r.ok) throw new Error(`gaia.bin: ${r.status}`); return r.arrayBuffer(); }).then((buf) => {
     const n = Math.floor(buf.byteLength / 15), g = new THREE.BufferGeometry();
     const gm = new Int16Array(buf, 12 * n, n), gc = new Uint8Array(buf, 14 * n, n), mag = new Float32Array(n), temp = new Float32Array(n);
@@ -158,6 +158,7 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
     g.setAttribute('aMag', new THREE.BufferAttribute(mag, 1));
     g.setAttribute('aTemp', new THREE.BufferAttribute(temp, 1));
     deep = new THREE.Points(g, starMaterial(rel)); deep.frustumCulled = false; deep.renderOrder = 6; group.add(deep);
+    deepStars = { n, pos: g.attributes.position.array, mag, temp };
     state.deep = { n, ...gaia };
   }).catch((e) => console.error('Gaia stars failed to load', e));
 
@@ -554,6 +555,44 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
       }
       return best === null ? null : this.starItem(best) ?? { kind: 'star', index: best, name: `an unnamed star (no. ${best})`, local: starLocal(best), absMag: sMag[best] / 100, prio: 0 };
     },
+    // the star nearest to `at` (local pc) among all drawn: the catalogue's and Gaia's – { key, index (catalogue) or
+    // deep (Gaia), local, absMag, T, dPc }; null if none is within maxPc
+    nearestStar(at, maxPc = Infinity) {
+      let best = null, bd = maxPc * maxPc;
+      const n = near.geometry.attributes.aMag.count - 1;
+      for (let i = 0; i < NK && i < n; i++) {
+        const dx = sPos[3 * i] - at[0], dy = sPos[3 * i + 1] - at[1], dz = sPos[3 * i + 2] - at[2], d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 < bd) { bd = d2; best = { index: i }; }
+      }
+      if (deepStars) {
+        const P = deepStars.pos;
+        for (let i = 0; i < deepStars.n; i++) {
+          const dx = P[3 * i] - at[0], dy = P[3 * i + 1] - at[1], dz = P[3 * i + 2] - at[2], d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 < bd) { bd = d2; best = { deep: i }; }
+        }
+      }
+      if (!best) return null;
+      if (best.index !== undefined) { const i = best.index; return { key: `hip${i}`, index: i, local: starLocal(i), absMag: sMag[i] / 100, T: starTemp(i), dPc: Math.sqrt(bd) }; }
+      const i = best.deep, P = deepStars.pos;
+      return { key: `gaia${i}`, deep: i, local: [P[3 * i], P[3 * i + 1], P[3 * i + 2]], absMag: deepStars.mag[i], T: deepStars.temp[i], dPc: Math.sqrt(bd) };
+    },
+    // all drawn stars within maxPc of `at`, nearest first (same fields as nearestStar)
+    starsWithin(at, maxPc) {
+      const out = [], m2 = maxPc * maxPc, n = near.geometry.attributes.aMag.count - 1;
+      for (let i = 0; i < NK && i < n; i++) {
+        const dx = sPos[3 * i] - at[0], dy = sPos[3 * i + 1] - at[1], dz = sPos[3 * i + 2] - at[2], d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 < m2) out.push({ key: `hip${i}`, index: i, local: starLocal(i), absMag: sMag[i] / 100, T: starTemp(i), dPc: Math.sqrt(d2) });
+      }
+      if (deepStars) {
+        const P = deepStars.pos;
+        for (let i = 0; i < deepStars.n; i++) {
+          const dx = P[3 * i] - at[0], dy = P[3 * i + 1] - at[1], dz = P[3 * i + 2] - at[2], d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 < m2) out.push({ key: `gaia${i}`, deep: i, local: [P[3 * i], P[3 * i + 1], P[3 * i + 2]], absMag: deepStars.mag[i], T: deepStars.temp[i], dPc: Math.sqrt(d2) });
+        }
+      }
+      return out.sort((a, b) => a.dPc - b.dPc);
+    },
+    starInfo: (index) => ({ absMag: sMag[index] / 100, T: starTemp(index), local: starLocal(index) }),
     starRadiusPc: (it) => (it.index !== undefined && !it.isSun ? starRadius(it.absMag, starTemp(it.index)) * R_SUN_PC : null),
   };
 }
