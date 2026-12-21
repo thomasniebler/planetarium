@@ -191,9 +191,26 @@ nav.scenes button.manual-btn { margin-left: 6px; border-style: dashed; }
 #experiment p { color: var(--ink-2); }
 #experiment :is(textarea, input, button) { box-sizing: border-box; background: #101725; color: var(--ink);
   border: 1px solid #354153; border-radius: 6px; padding: 8px; }
-#experiment button { margin-left: auto; cursor: pointer; }
+#experiment button { cursor: pointer; }
 #experiment button[type=submit] { background: var(--accent); color: #071323; font-weight: 600; }
 #experiment :is(textarea, #experiment-link) { display: block; width: 100%; margin: 6px 0 12px; }
 #experiment textarea { resize: vertical; }
 #experiment output { display: block; color: var(--accent); margin: 12px 0; white-space: pre-line; font-variant-numeric: tabular-nums; }
 #experiment [role=alert] { color: #ffb59d; overflow-wrap: anywhere; }
+#experiment .lab-switch { display: flex; flex-wrap: wrap; gap: 4px; margin: 14px 0; }
+#experiment .lab-switch button { flex: 1; }
+#experiment .lab-switch [aria-pressed=true] { border-color: var(--accent); color: var(--accent); background: #19344a; }
+#experiment header button { margin-left: auto; }
+#experiment button:disabled { opacity: .5; cursor: default; }
+#experiment summary { color: var(--accent); cursor: pointer; margin: 12px 0; }
+#experiment input[type=range], #trails svg { width: 100%; display: block; margin: 8px 0; accent-color: var(--accent); }
+#experiment input[type=number] { width: 8em; }
+#experiment .lab-fields { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+#experiment .lab-fields input { display: block; width: 100%; min-width: 0; }
+#experiment .legend { display: flex; gap: 20px; color: #8adfff; }
+#experiment .legend span + span { color: #ffba68; }
+#trails label { display: block; margin-top: 8px; }
+#experiment table { width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; border-collapse: collapse; }
+#experiment :is(th,td) { text-align: left; padding: 5px 3px; border-bottom: 1px solid var(--line); }
+#experiment .lab-results { max-height: 34dvh; overflow: auto; }
+#experiment th { position: sticky; top: 0; background: #141c28; color: var(--ink-2); }
