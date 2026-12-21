@@ -23,12 +23,13 @@ import { createBlackHole, SGR_A, hoverDilation, shadowAngle } from './blackhole.
 import { lookback, brightnessWords } from './timetravel.js';
 import { createSound, PULSARS } from './sound.js';
 import { createVR } from './vr.js';
-import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView, eqDir } from './skymath.js';
+import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView, eqDir, solarToScene } from './skymath.js';
 import { createSolarSystem, U as SOLAR_U } from '../solar/system.js';
 import { BODIES } from '../bodies.js';
 import { createGalaxyViews } from './galaxyviews.js';
 import { createSStars } from './sstars.js';
 import { createStarViews } from './starviews.js';
+import { createMilkyWayDetail } from './mwdetail.js';
 
 const QUALITY = Number(query.get('n') ?? (LOW ? 0.35 : 1));
 // The page opens at the planets, unless the link asks for something out in the galaxy (old Local Group links carry ?lg).
@@ -135,6 +136,7 @@ const loadingEl = document.getElementById('loading');
 
 async function start() {
   ready = false;
+  mw?.restart(); mwWanted = 0;
   loadingEl.textContent = 'Placing galaxies…';
   loadingEl.classList.remove('done');
   await new Promise((r) => setTimeout(r, 30));
@@ -439,9 +441,7 @@ gui.onChange(() => { if (document.activeElement?.tagName === 'SELECT') document.
 // north of the planets' plane; zooming out, the page's "up" turns gradually to the north of the Milky Way.
 const AU_KPC = 1 / 206264.806 / 1000;
 const TAKE = 2000, RELEASE = 3000, UP_TURNED = 63241; // AU (the last is one light-year)
-const EPS = 23.4392911 * Math.PI / 180;
-// solar layer (x, y, z) -> ecliptic (x, -z, y) -> equatorial -> page
-const solarToPage = (v) => { const e = [v[0], -v[2], v[1]]; return eqToScene([e[0], Math.cos(EPS) * e[1] - Math.sin(EPS) * e[2], Math.sin(EPS) * e[1] + Math.cos(EPS) * e[2]]); };
+const solarToPage = solarToScene; // solar layer (x, y, z) -> ecliptic (x, -z, y) -> equatorial -> page
 const SOLAR_Q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(
   new THREE.Vector3(...solarToPage([1, 0, 0])), new THREE.Vector3(...solarToPage([0, 1, 0])), new THREE.Vector3(...solarToPage([0, 0, 1]))));
 const SOLAR_QI = SOLAR_Q.clone().invert();
@@ -451,6 +451,10 @@ const solarHud = {
   fps: () => meter.fps, say: (text, seconds) => toast(text, seconds),
 };
 const solar = createSolarSystem({ renderer, gui, labelRoot, query: FAR_START ? new URLSearchParams() : query, LOW, shared: params, hud: solarHud, owns: !FAR_START });
+// the Milky Way in detail (bar, spiral arms, star formation, dust), replacing the Local Group model's own
+const mw = createMilkyWayDetail({ scene, gui, rel, quality: QUALITY, workers: WORKERS, curveEl: document.getElementById('curve'),
+  onStatus: (text) => { mwStatus = text; } });
+let mwStatus = '', mwWanted = 0;
 let pendingPlanet = null, autoPaused = false, sunHidden = false, fadeNow = 1;
 // a planet picked while far away: fly to the Sun first, the Solar system takes it from there
 solar.onPick = (name) => { pendingPlanet = name; setFocus('Sun'); };
@@ -676,7 +680,7 @@ function updateHud() {
   const lag = !params.paused && effSpeed < 0.8 * want ? ` (running at ${effSpeed.toFixed(0)} – CPU limit)` : '';
   speedEl.textContent = (sight.on
     ? `${sight.horizon && !sight.home ? `${Math.abs(sight.lat).toFixed(2)}° ${sight.lat < 0 ? 'S' : 'N'}, ${Math.abs(sight.lon).toFixed(2)}° ${sight.lon < 0 ? 'W' : 'E'} · ` : ''}field of view ${earth.view.fov >= 1 ? earth.view.fov.toFixed(0) : earth.view.fov.toFixed(2)}°`
-    : `${params.paused ? 'time stands still' : `${want.toFixed(0)} million years per second${lag}`} · ${(S?.n ?? 0).toLocaleString('en')} simulated stars on ${pool?.workers.length ?? 0} threads`)
+    : `${params.paused ? 'time stands still' : `${want.toFixed(0)} million years per second${lag}`} · ${((S?.n ?? 0) + mw.n).toLocaleString('en')} simulated stars${mwStatus ? ` · ${mwStatus}` : ''}`)
     + ` · ${meter.fps.toFixed(0)} fps`;
   eventEl.textContent = sight.on
     ? (sight.home ? `Standing at ${sight.home.name}, ${fmtLy((sight.home.distPc ?? 0) * PC_LY)} from home. The constellation figures still join the same stars: see how they have shifted. The Sun is marked.`
@@ -698,6 +702,7 @@ function updateHud() {
       + (d.note ? `<div class="note">${esc(d.note)}</div>` : '')
       + (d.credit ? `<div class="note">Photograph: ${esc(d.credit.text)} (${esc(d.credit.license)})</div>` : '');
   } else if (!sight.on) {
+    if (mw.ready && camera.position.distanceTo(gal[iMW].pos) < 80 && halo.t < 3500) html += `<h2>Milky Way</h2>${rows(mw.facts())}`;
     const d = sep(iMW, iM31);
     html += rows([
       ['Milky Way – Andromeda', `${d > 30 ? `${(d * KPC_MLY).toFixed(2)} million` : `${(d * KPC_MLY * 1000).toFixed(0)} thousand`} light-years (${d.toFixed(0)} kpc)`],
@@ -802,6 +807,8 @@ function frame(now, xrFrame) {
     wanted = Math.min(wanted + dtReal * speed, Math.max(speed * 0.15, 2));
     realAcc += dtReal;
     if (!pool.busy && wanted > 0) { const req = wanted; wanted = 0; pool.step(req, onSlice, onAll); }
+    mwWanted = Math.min(mwWanted + dtReal * speed, Math.max(speed * 0.15, 2));
+    if (mw.ready && halo.t < 3500 && !mw.busy) { mw.step(mwWanted); mwWanted = 0; }
     if (realAcc > 0.5) { effSpeed = (pool.t - lastPoolT) / realAcc; lastPoolT = pool.t; realAcc = 0; }
   } else if (ready) { lastPoolT = pool.t; realAcc = 0; }
 
@@ -943,10 +950,11 @@ function frame(now, xrFrame) {
     });
   }
   starViews?.update({ camera, sunWorld, fade: sight.on ? 0 : fadeNear, dt: dtReal });
-  if (galViews) { // photographs of the nearby galaxies; the simulated ones hand over to their photo
-    const shown = galViews.update({ camera, fadeNear, fadeFar, show: params.photos, pxScale: scale, pixelRatio: pr });
-    gal.forEach((b) => { const o = shown[b.def.name] ?? 0; for (let k = 0; k < 3; k++) starMat.uniforms.uShow.value[3 * b.i + k] = 1 - o; });
-  }
+  // the simulated galaxies hand over to their photo (today), and the Milky Way to its detailed model
+  const shown = galViews ? galViews.update({ camera, fadeNear, fadeFar, show: params.photos, pxScale: scale, pixelRatio: pr }) : {};
+  const mwWeight = mw.ready ? 1 - smooth(2500, 3500, t) : 0;
+  gal.forEach((b) => { const o = b.i === iMW ? mwWeight : shown[b.def.name] ?? 0; for (let k = 0; k < 3; k++) starMat.uniforms.uShow.value[3 * b.i + k] = 1 - o; });
+  mw.update({ center: gal[iMW].pos, weight: mwWeight * simFade, brightness: params.brightness / 0.7, pxScale: scale, minPx: LOW ? 1.2 : 1.5 * pr, cameraDistKpc: dSunKpc });
   planetLabels = exo && sky ? exo.update({ focus: realFocus, camLocal: sky.state.camLocal, sunWorld, fade: fadeNear, show: params.exo, pixelRatio: pr, dt: dtReal, limit: sky.state.limit ?? 6.5 }) : [];
   sky?.update({ away: sight.on ? sight.home : null, standIn: holeInfo?.near ?? 0, sunWorld, fadeNear, fadeFar, earth: sight.on, fov: camera.fov, brightness: params.brightness, pxScale: scale, pixelRatio: pr,
     show: { constellations: params.constellations, photos: params.photos, milkyway: params.milkyway, labels: params.labels && !nearHole, exo: params.exo }, hideSun: sunHidden,
@@ -1002,6 +1010,7 @@ window.__stats = () => ({ fps: meter.fps, stars: starViews?.state.shown, near: c
   sky: sky && { ...sky.state, sunWorld: undefined, counts: sky.counts }, focus: realFocus?.name ?? params.focus, flying: flyTo !== null,
   earth: sight.on ? { ...earthInfo, extra: earthInfo?.extra.map((e) => e.name) } : null, ship: craft.on ? { ...shipInfo, ...ship.ship, lapseExp: craft.lapseExp } : null, camSunPc: camera.position.distanceTo(sunWorld) * 1000 });
 start().then(() => skyReady).then(() => {
+  setTimeout(() => mw.ensure(), 1500); // the detailed Milky Way: a moment later, so the first view comes quickly
   const f = query.get('focus'), look = query.get('look');
   if (query.has('from')) { const h = sky.find(query.get('from')); if (h) { realFocus = null; setEarth(true, h); } } // ?from=Vega: that star's sky
   else if (query.has('earth') || look || sight.horizon) setEarth(true);

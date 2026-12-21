@@ -31,6 +31,12 @@ const rot = (M, v) => M.map((r) => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
 const rotT = (M, v) => [0, 1, 2].map((k) => M[0][k] * v[0] + M[1][k] * v[1] + M[2][k] * v[2]);
 export const eqToScene = (v) => rot(EQ2SCENE, v);
 export const sceneToEq = (v) => rotT(EQ2SCENE, v);
+// The Solar system layer's axes (x to the vernal equinox, y to the north of the ecliptic) to the page's scene axes
+const EPS_J2000 = 23.4392911 * RAD;
+export const solarToScene = (v) => {
+  const e = [v[0], -v[2], v[1]]; // layer -> ecliptic (z north)
+  return eqToScene([e[0], Math.cos(EPS_J2000) * e[1] - Math.sin(EPS_J2000) * e[2], Math.sin(EPS_J2000) * e[1] + Math.cos(EPS_J2000) * e[2]]);
+};
 // equatorial position in parsecs -> physics frame in kpc (what the galaxy models use)
 export function eqPcToPhysics(v) {
   const g = rot(EQ2GAL, v);

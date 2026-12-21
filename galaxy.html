@@ -3,24 +3,15 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Milky Way · Planetarium</title>
-  <link rel="stylesheet" href="/src/common/ui.css" />
+  <title>Planetarium</title>
+  <script>
+    // The Milky Way is part of the one page now; keep old links working (they land at the Milky Way).
+    (function () {
+      var q = new URLSearchParams(location.search);
+      q.set('lg', '1'); if (!q.has('focus') || q.get('focus') !== 'sun') q.set('focus', 'Milky Way'); else q.set('focus', 'Sun'); q.delete('dist'); q.delete('view');
+      location.replace('index.html?' + q.toString());
+    })();
+  </script>
 </head>
-<body>
-  <div id="labels"></div>
-  <div id="top" class="hud">
-    <h1>Planetarium</h1>
-    <nav class="scenes" aria-label="Scenes"><a href="index.html">Solar system</a><a href="galaxy.html" aria-current="page">Milky Way</a><a href="localgroup.html">Local Group</a></nav>
-    <div class="date" id="date"></div>
-    <div class="sub" id="speed"></div>
-    <div class="sub" id="event" role="status"></div>
-  </div>
-  <div id="dock">
-    <div id="facts" class="facts"></div>
-    <div id="curve" class="card"></div>
-  </div>
-  <div id="help" class="hud">drag: rotate · wheel: zoom · right-drag: pan · click a label: fly there · space: pause · , / . : slower / faster</div>
-  <div id="loading">Loading…</div>
-  <script type="module" src="/src/galaxy/milkyway.js"></script>
-</body>
+<body><p>The Milky Way now lives on the <a href="index.html?lg=1&amp;focus=Milky%20Way">one big page</a>.</p></body>
 </html>
