@@ -69,6 +69,22 @@ export const BODIES = [
   { name: 'Triton', parent: 'Neptune', tex: 'triton', seed: 27.5, massKg: 2.14e22, radiusKm: 1353.4, aKm: 354760,
     retrograde: true, phase: 3.3, color: '#d6c4bd', bump: 0.012 },
 
+  // Dwarf planets. Orbits: JPL Small-Body Database (osculating elements, J2000 ecliptic, propagated to J2000).
+  { name: 'Ceres', tex: 'ceres', seed: 30.1, massKg: 9.384e20, radiusKm: 482.1, rotH: 9.074, tilt: 2, poleLon: 290, dwarf: true,
+    el: [2.765553, 0.079692, 10.58803, 158.7456, 153.5428, 80.2486], color: '#8d8a86', bump: 0.03, shape: [1, 1, 0.925] },
+  { name: 'Pluto', tex: 'pluto', seed: 31.7, massKg: 1.303e22, radiusKm: 1188.3, rotH: 153.29, tilt: 112.82, poleLon: 137.35, dwarf: true,
+    el: [39.588629, 0.251838, 17.14771, 238.7719, 224.0014, 110.2924], color: '#d9b99b', bump: 0.02,
+    atmo: { color: [0.45, 0.62, 1.0], strength: 0.18, power: 6.0 } },
+  // Charon orbits in Pluto's equator; both always show each other the same face
+  { name: 'Charon', parent: 'Pluto', tex: 'charon', seed: 32.3, massKg: 1.586e21, radiusKm: 606, aKm: 19591,
+    phase: 2.0, color: '#a9a39d', bump: 0.025 },
+  { name: 'Haumea', tex: 'haumea', seed: 33.9, massKg: 4.006e21, radiusKm: 1161, rotH: 3.915, tilt: 30, poleLon: 280, dwarf: true,
+    el: [43.06029, 0.194443, 28.20847, 192.0077, 2.4766, 121.7861], color: '#eeeeee', bump: 0.015, shape: [1, 0.44, 0.73] },
+  { name: 'Makemake', tex: 'makemake', seed: 34.5, massKg: 3.1e21, radiusKm: 715, rotH: 22.83, tilt: 20, poleLon: 60, dwarf: true,
+    el: [45.570933, 0.158889, 29.02786, 155.3903, 16.3871, 79.2948], color: '#c98f6b', bump: 0.015 },
+  { name: 'Eris', tex: 'eris', seed: 35.2, massKg: 1.6466e22, radiusKm: 1163, rotH: 378.9, tilt: 45, poleLon: 200, dwarf: true,
+    el: [67.933947, 0.438239, 43.92583, 21.5781, 186.7997, 36.0048], color: '#f2f2f0', bump: 0.01 },
+
   // Not part of the real Solar system: a passing star that sleeps until it is called (see Sim.summon).
   { name: 'Second Sun', tex: 'sun', mass: 1, radiusKm: 695700, rotH: 609.1, tilt: 0, color: '#ffb36b', guest: true },
 ];

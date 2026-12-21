@@ -1,0 +1,184 @@
+// Flying the ship among the planets and moons, at their true size.
+//
+// The cruise drive (not physics): the fastest the ship may go is proportional to its height above the nearest
+// surface, about one height per second. Leaving a planet it speeds up exponentially, arriving it slows down the same
+// way, so any trip in the Solar system takes about half a minute and a landing is gentle. Real rockets take months
+// to Mars and years to Pluto.
+//
+// The ship moves with the body it is closest to in the sense of gravity (the one whose sphere of influence it is in:
+// a moon before its planet before the Sun), so hovering above the Earth keeps up with the Earth's 30 km/s.
+// Positions are kept in AU (doubles) in the layer's axes: physics (x, y, z) -> (x, z, -y).
+import * as THREE from 'three';
+import { AU_KM } from '../bodies.js';
+
+const KM = 1 / AU_KM;
+const TURN_KEYS = { ArrowLeft: [1, 0, 0], ArrowRight: [-1, 0, 0], ArrowUp: [0, 1, 0], ArrowDown: [0, -1, 0], KeyQ: [0, 0, 1], KeyE: [0, 0, -1] };
+const MIN_SPEED = 0.03 * KM;   // AU/s: 30 m/s, the final touch-down
+const RATE = 1.0;              // heights per second at full throttle
+const BOOST = 8;
+
+export function createPilot({ sim, bodies, camera, dom, landable }) {
+  const n = sim.n;
+  const quat = new THREE.Quaternion(), q = new THREE.Quaternion(), m = new THREE.Matrix4();
+  const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
+  const fwd = new THREE.Vector3(), tmp = new THREE.Vector3(), up = new THREE.Vector3();
+  const st = { on: false, ref: 0, rel: [0, 0, 0], throttle: 0, speed: 0, vmax: 0, alt: Infinity, nearest: 0, aim: -1, boost: false, events: [] };
+  const keys = new Set();
+  const radius = (i) => bodies[i].radiusAU;
+  const bodyPos = (i, out) => { const p = sim.pos; out[0] = p[3 * i]; out[1] = p[3 * i + 2]; out[2] = -p[3 * i + 1]; return out; };
+  const B = [0, 0, 0], R0 = [0, 0, 0];
+  const abs = (out) => { bodyPos(st.ref, out); for (let k = 0; k < 3; k++) out[k] += st.rel[k]; return out; };
+  const turn = (yaw, pitch, roll) => {
+    quat.multiply(q.setFromAxisAngle(Y, yaw)).multiply(q.setFromAxisAngle(X, pitch)).multiply(q.setFromAxisAngle(Z, roll)).normalize();
+  };
+
+  addEventListener('keydown', (e) => {
+    if (!st.on || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.ctrlKey || e.metaKey) return;
+    if (e.code in TURN_KEYS || e.code === 'KeyW' || e.code === 'KeyS' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') { keys.add(e.code); e.preventDefault(); }
+  });
+  addEventListener('keyup', (e) => keys.delete(e.code));
+  addEventListener('blur', () => keys.clear());
+  let drag = null;
+  dom.addEventListener('pointerdown', (e) => { if (!st.on) return; drag = [e.clientX, e.clientY]; });
+  dom.addEventListener('pointermove', (e) => {
+    if (!st.on || !drag) return;
+    const k = (camera.fov * Math.PI) / 180 / dom.clientHeight;
+    turn((e.clientX - drag[0]) * k, (e.clientY - drag[1]) * k, 0);
+    drag = [e.clientX, e.clientY]; st.aim = -1;
+  });
+  addEventListener('pointerup', () => { drag = null; });
+  dom.addEventListener('wheel', (e) => { if (!st.on) return; e.preventDefault(); st.throttle = Math.max(-0.3, Math.min(1, st.throttle - Math.sign(e.deltaY) * 0.1)); }, { passive: false });
+
+  // the body whose gravity rules here: the smallest sphere of influence (a (m/M)^0.4) that contains the ship
+  function dominant(p) {
+    let best = 0, bestSoi = Infinity;
+    for (let i = 1; i < n; i++) {
+      if (!sim.alive[i] || sim.defs[i].guest) continue;
+      const j = sim.parent[i] >= 0 ? sim.parent[i] : 0;
+      bodyPos(i, B); bodyPos(j, R0);
+      const a = Math.hypot(B[0] - R0[0], B[1] - R0[1], B[2] - R0[2]);
+      const soi = Math.max(a * Math.pow(sim.mass[i] / Math.max(sim.mass[j], 1e-30), 0.4), 3 * radius(i));
+      const d = Math.hypot(p[0] - B[0], p[1] - B[1], p[2] - B[2]);
+      if (d < soi && soi < bestSoi) { best = i; bestSoi = soi; }
+    }
+    return best;
+  }
+  function rebase(p) {
+    const r = dominant(p);
+    if (r === st.ref && sim.alive[r]) return;
+    st.ref = r; bodyPos(r, B);
+    for (let k = 0; k < 3; k++) st.rel[k] = p[k] - B[k];
+  }
+  // height above the nearest surface (AU), and which body that is
+  function altitude(p) {
+    let best = Infinity, who = 0;
+    for (let i = 0; i < n; i++) {
+      if (!sim.alive[i]) continue;
+      bodyPos(i, B);
+      const h = Math.hypot(p[0] - B[0], p[1] - B[1], p[2] - B[2]) - radius(i);
+      if (h < best) { best = h; who = i; }
+    }
+    st.alt = best; st.nearest = who;
+    return best;
+  }
+
+  const P = [0, 0, 0];
+  const api = {
+    state: st, quat,
+    // p: absolute position (AU, layer axes), orientation: layer axes
+    enter(p, orientation) {
+      st.on = true; quat.copy(orientation); st.throttle = 0; st.speed = 0; st.aim = -1; keys.clear();
+      st.ref = -1; rebase(p); if (st.ref < 0) st.ref = 0;
+      altitude(p);
+    },
+    leave() { st.on = false; keys.clear(); drag = null; },
+    // straight up from a surface: body i, unit vector `upv` (layer axes) from its centre, `km` above the ground
+    takeoff(i, upv, km = 2) {
+      st.on = true; st.ref = i;
+      const r = radius(i) + Math.max(km * KM, 0.012 * radius(i)); // well above the touchdown height (0.4 % of the radius)
+      for (let k = 0; k < 3; k++) st.rel[k] = upv[k] * r;
+      up.fromArray(upv);
+      // nose up, with "up" on screen along any horizontal direction
+      const side = Math.abs(up.y) < 0.9 ? Y : X;
+      quat.setFromRotationMatrix(m.lookAt(new THREE.Vector3(), up, tmp.copy(side).cross(up).cross(up).negate()));
+      st.throttle = 0.25; st.speed = MIN_SPEED; st.aim = -1;
+    },
+    stop() { st.throttle = 0; st.speed = 0; },
+    aimAt(i) { st.aim = i; },
+    position: (out) => abs(out),
+    forward: (out) => out.set(0, 0, -1).applyQuaternion(quat),
+    // a laser shot along the nose: the body hit (its disc, or at least 0.25° round its centre), or -1
+    fire() {
+      abs(P); api.forward(fwd);
+      let hit = -1, bestD = Infinity;
+      for (let i = 0; i < n; i++) {
+        if (!sim.alive[i] || sim.defs[i].guest) continue;
+        bodyPos(i, B);
+        tmp.set(B[0] - P[0], B[1] - P[1], B[2] - P[2]);
+        const d = tmp.length(), along = tmp.dot(fwd);
+        if (along <= 0) continue;
+        const ang = Math.acos(Math.min(1, along / d)), size = Math.max(Math.asin(Math.min(1, radius(i) / d)), 0.0044);
+        if (ang < size && d < bestD) { hit = i; bestD = d; }
+      }
+      return { body: hit, dist: bestD };
+    },
+    update(dt) {
+      if (!st.on) return null;
+      const rate = 0.9 * dt;
+      for (const code of keys) {
+        const t = TURN_KEYS[code];
+        if (t) { turn(t[0] * rate, t[1] * rate, t[2] * rate * 1.3); if (t[0] || t[1]) st.aim = -1; }
+      }
+      if (keys.has('KeyW')) st.throttle = Math.min(1, st.throttle + 0.8 * dt);
+      if (keys.has('KeyS')) st.throttle = Math.max(-0.3, st.throttle - 0.8 * dt);
+      st.boost = keys.has('ShiftLeft') || keys.has('ShiftRight');
+      if (!sim.alive[st.ref]) { abs(P); st.ref = -1; rebase(P); } // the body we moved with is gone (-1: rebase must not return early)
+      abs(P);
+      if (st.aim >= 0 && sim.alive[st.aim]) { // swing the nose round to the target
+        bodyPos(st.aim, B);
+        tmp.set(B[0] - P[0], B[1] - P[1], B[2] - P[2]);
+        // the body we are close to is in the way (the target is below its horizon): climb at 45° towards the target first
+        const nb = st.nearest;
+        if (nb >= 0 && nb !== st.aim && sim.alive[nb]) {
+          bodyPos(nb, R0);
+          const c = new THREE.Vector3(R0[0] - P[0], R0[1] - P[1], R0[2] - P[2]), dist = tmp.length(), d = tmp.clone().divideScalar(dist);
+          const along = c.dot(d), miss = Math.sqrt(Math.max(0, c.lengthSq() - along * along));
+          if (along > 0 && along < dist && miss < 1.1 * radius(nb)) {
+            const out = c.clone().normalize().negate(); // straight up
+            d.addScaledVector(out, -d.dot(out)); if (d.lengthSq() < 1e-8) d.copy(Math.abs(out.y) < 0.9 ? Y : X).cross(out);
+            tmp.copy(d.normalize()).add(out).multiplyScalar(dist);
+          }
+        }
+        tmp.x += P[0]; tmp.y += P[1]; tmp.z += P[2];
+        up.set(0, 1, 0).applyQuaternion(quat);
+        q.setFromRotationMatrix(m.lookAt(new THREE.Vector3(...P), tmp, up));
+        quat.slerp(q, 1 - Math.exp(-4 * dt));
+      }
+      const h = altitude(P);
+      st.vmax = Math.max(MIN_SPEED, Math.max(h, 0) * RATE * (st.boost ? BOOST : 1));
+      const target = st.throttle * st.vmax;
+      st.speed += (target - st.speed) * (1 - Math.exp(-3 * dt));
+      st.speed = Math.max(-st.vmax, Math.min(st.vmax, st.speed));
+      api.forward(fwd);
+      for (let k = 0; k < 3; k++) st.rel[k] += fwd.getComponent(k) * st.speed * dt;
+      abs(P);
+      rebase(P);
+      // touching a surface: land (or burn up in a star)
+      // touching down: a little above the ground (0.4 % of the radius, at least 2 km), where the surface view takes over
+      const h2 = altitude(P), touch = Math.max(0.004 * radius(st.nearest), 2 * KM);
+      let ev = null;
+      if (h2 <= touch && st.nearest > 0 ? true : h2 <= 0) {
+        const i = st.nearest; bodyPos(i, B);
+        const d = Math.hypot(P[0] - B[0], P[1] - B[1], P[2] - B[2]) || 1, u = [(P[0] - B[0]) / d, (P[1] - B[1]) / d, (P[2] - B[2]) / d];
+        if (landable(i)) ev = { type: 'land', body: i, up: u };
+        else ev = { type: 'burn', body: i, up: u };
+        // back to just above the surface, stopped
+        st.ref = i; const r = radius(i) + touch * 1.05;
+        for (let k = 0; k < 3; k++) st.rel[k] = u[k] * r;
+        st.speed = 0; st.throttle = 0;
+      }
+      return ev;
+    },
+  };
+  return api;
+}

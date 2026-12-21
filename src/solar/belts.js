@@ -1,0 +1,129 @@
+// The small bodies: the main asteroid belt, Jupiter's Trojans, the Kuiper Belt, the scattered disc and the inner
+// Oort cloud, as particles on Kepler ellipses round the Sun. Their orbits are worked out in the vertex shader from
+// six elements each, so tens of thousands of them cost nothing on the CPU. They feel only the Sun (no planets), which
+// is a fair picture over centuries; the real structure that the planets carve is put in by hand where it shows:
+//  - Kirkwood gaps: Jupiter clears the main belt where an orbit would resonate with its own (3:1 at 2.50 AU, 5:2 at
+//    2.82 AU, 7:3 at 2.95 AU, 2:1 at 3.27 AU).
+//  - Trojans: two swarms that share Jupiter's orbit, 60° ahead of and behind it (Lagrange points L4 and L5).
+//  - Plutinos: like Pluto, in a 3:2 resonance with Neptune (two orbits for every three of Neptune's), placed so they
+//    are never near Neptune: their resonance angle 3λ − 2λN − ϖ swings around 180°.
+//  - the cold classical belt (42–47 AU, nearly circular, flat) and the hot population (tilted up to ~30°).
+//  - scattered disc: long, tilted ellipses out to ~100 AU and more, flung out by Neptune.
+// Counts are illustrative: there are more than a million asteroids larger than 1 km, and probably 100,000 Kuiper Belt
+// objects larger than 100 km. The Oort cloud is a guess by nature (nothing in it has been seen in place).
+import * as THREE from 'three';
+import { BODIES } from '../bodies.js';
+
+const D = Math.PI / 180, K = 0.01720209895; // Gauss's constant: n = K / a^1.5 radians per day
+const rnd = (() => { let s = 20260101; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); })();
+const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+const rayleigh = (sigma) => sigma * Math.sqrt(-2 * Math.log(rnd() + 1e-12));
+const elOf = (name) => BODIES.find((b) => b.name === name).el;
+
+// a, e, i (rad), Ω, ϖ, mean longitude at J2000 (rad); colour; kind
+function populations(scale) {
+  const out = [];
+  const add = (a, e, i, Om, varpi, L, col, size) => out.push([a, Math.min(e, 0.97), i, Om, varpi, L, ...col, size]);
+  const n = (x) => Math.round(x * scale);
+  // main belt
+  const gaps = [[2.502, 0.03], [2.825, 0.02], [2.958, 0.015], [3.279, 0.04]];
+  for (let k = 0; k < n(16000);) {
+    const a = 2.1 + 1.25 * Math.pow(rnd(), 0.8);
+    if (gaps.some(([g, w]) => Math.abs(a - g) < w * (0.6 + 0.8 * rnd()))) continue;
+    const c = rnd() < 0.6 ? [0.62, 0.55, 0.48] : rnd() < 0.7 ? [0.5, 0.5, 0.52] : [0.72, 0.6, 0.5]; // C, S, M-ish types
+    add(a, rayleigh(0.09), rayleigh(7 * D), rnd() * 360 * D, rnd() * 360 * D, rnd() * 360 * D, c, 1.4); k++;
+  }
+  // Jupiter Trojans: same mean motion as Jupiter, ±60° in longitude, librating by up to ~30°
+  const J = elOf('Jupiter');
+  for (let k = 0; k < n(3000); k++) {
+    const lead = k % 2 ? 60 : -60, a = J[0] * (1 + 0.01 * gauss());
+    add(a, rayleigh(0.06), rayleigh(12 * D), rnd() * 360 * D, rnd() * 360 * D, (J[3] + lead + 12 * gauss()) * D, [0.55, 0.45, 0.4], 1.3);
+  }
+  // plutinos: a = 39.4 AU, Pluto-like eccentricities; 3λ − 2λN − ϖ ≈ 180° ± libration
+  const N = elOf('Neptune'), aN = N[0], aRes = aN * Math.pow(1.5, 2 / 3);
+  for (let k = 0; k < n(4000); k++) {
+    const varpi = rnd() * 360, phi = 180 + 70 * gauss() * 0.5;
+    const L = (2 * N[3] + varpi + phi) / 3 + 120 * Math.floor(rnd() * 3);
+    add(aRes * (1 + 0.003 * gauss()), 0.1 + 0.2 * rnd(), rayleigh(10 * D), rnd() * 360 * D, varpi * D, L * D, [0.7, 0.72, 0.8], 1.2);
+  }
+  // classical belt: cold (flat, circular) and hot (tilted)
+  for (let k = 0; k < n(14000); k++) {
+    const cold = rnd() < 0.55;
+    const a = cold ? 42.5 + 4.5 * rnd() : 40.5 + 7 * rnd();
+    add(a, cold ? rayleigh(0.04) : rayleigh(0.08), cold ? rayleigh(2 * D) : rayleigh(15 * D), rnd() * 360 * D, rnd() * 360 * D, rnd() * 360 * D,
+      cold ? [0.85, 0.62, 0.5] : [0.72, 0.74, 0.82], 1.2); // the cold population is notably red
+  }
+  // scattered disc: perihelia near Neptune, aphelia far out
+  for (let k = 0; k < n(5000); k++) {
+    const q = 32 + 12 * rnd(), a = 50 + 150 * Math.pow(rnd(), 2.2);
+    add(a, 1 - q / a, rayleigh(18 * D), rnd() * 360 * D, rnd() * 360 * D, rnd() * 360 * D, [0.66, 0.7, 0.8], 1.2);
+  }
+  // inner Oort cloud: a thick, round swarm (periods of millions of years: effectively still)
+  for (let k = 0; k < n(6000); k++) {
+    const a = 2000 * Math.pow(50, rnd());
+    add(a, rayleigh(0.5), Math.acos(1 - 2 * rnd()), rnd() * 360 * D, rnd() * 360 * D, rnd() * 360 * D, [0.6, 0.66, 0.78], 1.4);
+  }
+  return out;
+}
+
+const VERT = /* glsl */ `
+#include <common>
+#include <logdepthbuf_pars_vertex>
+attribute vec3 aOrb;   // a (AU), e, i
+attribute vec3 aAng;   // Ω, ϖ, L0
+attribute vec4 aCol;   // rgb, size
+uniform float uT;      // days since J2000
+uniform vec3 uSun;     // the Sun in layer coordinates
+uniform float uU;      // layer units per AU
+uniform float uPx;
+uniform float uFade;
+varying vec3 vCol;
+void main(){
+  float a=aOrb.x, e=aOrb.y, inc=aOrb.z, Om=aAng.x, w=aAng.y-aAng.x;
+  float n=0.01720209895/(a*sqrt(a));
+  float M=mod(aAng.z-aAng.y+n*uT, 6.2831853);
+  float E=M+e*sin(M);
+  for(int k=0;k<6;k++) E-=(E-e*sin(E)-M)/(1.0-e*cos(E));
+  float xp=a*(cos(E)-e), yp=a*sqrt(1.0-e*e)*sin(E);
+  float cw=cos(w), sw=sin(w), ci=cos(inc), si=sin(inc), cO=cos(Om), sO=sin(Om);
+  vec3 r=vec3((cw*cO-sw*sO*ci)*xp+(-sw*cO-cw*sO*ci)*yp, (cw*sO+sw*cO*ci)*xp+(-sw*sO+cw*cO*ci)*yp, sw*si*xp+cw*si*yp);
+  vec3 p=uSun+vec3(r.x, r.z, -r.y)*uU;   // ecliptic (x, y, z) -> layer (x, z, -y)
+  vec4 mv=modelViewMatrix*vec4(p,1.0);
+  gl_Position=projectionMatrix*mv;
+  #include <logdepthbuf_vertex>
+  gl_PointSize=uPx*aCol.w;
+  vCol=aCol.rgb*uFade;
+}`;
+const FRAG = /* glsl */ `
+#include <logdepthbuf_pars_fragment>
+varying vec3 vCol;
+void main(){
+  #include <logdepthbuf_fragment>
+  vec2 c=gl_PointCoord-0.5; float d2=dot(c,c)*4.0; if(d2>1.0) discard;
+  gl_FragColor=vec4(vCol*(1.0-d2), 1.0);
+}`;
+
+export function createBelts({ scene, U, LOW }) {
+  const rows = populations(LOW ? 0.35 : 1);
+  const g = new THREE.BufferGeometry(), n = rows.length;
+  const orb = new Float32Array(3 * n), ang = new Float32Array(3 * n), col = new Float32Array(4 * n);
+  rows.forEach((r, k) => { orb.set(r.slice(0, 3), 3 * k); ang.set(r.slice(3, 6), 3 * k); col.set(r.slice(6, 10), 4 * k); });
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * n), 3)); // unused: the shader places them
+  g.setAttribute('aOrb', new THREE.BufferAttribute(orb, 3));
+  g.setAttribute('aAng', new THREE.BufferAttribute(ang, 3));
+  g.setAttribute('aCol', new THREE.BufferAttribute(col, 4));
+  const uniforms = { uT: { value: 0 }, uSun: { value: new THREE.Vector3() }, uU: { value: U }, uPx: { value: 1.6 }, uFade: { value: 1 } };
+  const points = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  points.frustumCulled = false; points.renderOrder = 1;
+  scene.add(points);
+  return {
+    count: n,
+    // t: days since J2000; sun: the Sun's position in the layer; fade: 0..1; pixelRatio
+    update({ t, sun, fade, pixelRatio = 1, show = true }) {
+      uniforms.uT.value = t; uniforms.uSun.value.copy(sun);
+      uniforms.uFade.value = 0.95 * fade; uniforms.uPx.value = 1.6 * pixelRatio;
+      points.visible = show && fade > 0.01;
+    },
+  };
+}

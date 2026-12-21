@@ -31,3 +31,22 @@ test('S2 goes round Sgr A* in 16 years, 120 AU from it at closest', () => {
   // half a period on: the far end of the orbit
   near(Math.hypot(...sStarPosition(s2, s2[6] + peri.P / 2).pos), peri.a * (1 + s2[2]), 1, 'apocentre');
 });
+
+test('standing in Würzburg: the Sun is 63.6° high at noon on midsummer day and below the horizon at midnight', async () => {
+  const { Sim } = await import('../src/physics.js');
+  const { BODIES } = await import('../src/bodies.js');
+  const { solarSpec, siteOnEarth } = await import('../src/solar/landing.js');
+  const sim = new Sim(BODIES), earth = sim.index.get('Earth');
+  const elev = (iso) => {
+    const ms = Date.parse(iso); sim.reset((ms - Date.UTC(2000, 0, 1, 12)) / 86400000);
+    const s = solarSpec(sim, earth, siteOnEarth(ms));
+    return Math.asin(s.sun.dir[1]) * 180 / Math.PI;
+  };
+  const noon = elev('2026-06-21T11:22:00Z'); // solar noon at 9.95° E
+  assert.ok(Math.abs(noon - 63.6) < 0.5, `noon elevation ${noon}`);
+  assert.ok(elev('2026-06-21T23:22:00Z') < -10);
+  // the Moon is in the sky list, about half a degree wide
+  const ms = Date.parse('2026-06-21T11:22:00Z');
+  const moon = solarSpec(sim, earth, siteOnEarth(ms)).sky.bodies.find((b) => b.name === 'Moon');
+  assert.ok(moon && moon.angularDiameterDeg > 0.48 && moon.angularDiameterDeg < 0.58, `Moon ${moon?.angularDiameterDeg}°`);
+});

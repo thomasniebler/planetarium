@@ -18,6 +18,23 @@ const unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const hash = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296; };
 
+// How a system lies in space and where its planets are at its time 0: the same every time for the same star.
+// basis: the orbits' plane (ex, ey) and its normal n, equatorial; orbits: per planet with a known orbit size.
+export function systemLayout(it) {
+  const sys = it.system, rnd = hash(sys.name), los = unit(it.isSun ? [1, 0, 0] : it.local);
+  let n, ex;
+  if (sys.real) { n = [0, 0, 1]; ex = [1, 0, 0]; } // real orbits come as equatorial coordinates already
+  else if (sys.transit) { n = unit(cross(los, Math.abs(los[2]) < 0.95 ? [0, 0, 1] : [1, 0, 0])); ex = los; }
+  else { n = unit([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]); ex = unit(cross(n, Math.abs(n[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])); }
+  const ey = cross(n, ex), orbits = [];
+  sys.planets.forEach((p, k) => {
+    const a = p[1]; if (!a) return;
+    orbits.push({ p, k, a, e: Math.min(p[3] ?? 0, 0.95), turn: sys.real ? 0 : rnd() * 2 * Math.PI, phase: rnd() * 2 * Math.PI, cls: planetClass(p[4], p[5]),
+      days: p[2] ?? 365.25 * Math.pow(a, 1.5) / Math.sqrt(Math.max(sys.mass ?? 1, 0.05)) });
+  });
+  return { basis: [ex, ey, n], orbits };
+}
+
 export async function createExoplanets({ scene, sky, rel, sunPlanets = true }) {
   const data = await fetch(`${ASSETS}exo.json`).then((r) => { if (!r.ok) throw new Error(`exo.json: ${r.status}`); return r.json(); });
   const TRANSIT = data.methods.indexOf('Transit');
@@ -84,16 +101,9 @@ export async function createExoplanets({ scene, sky, rel, sunPlanets = true }) {
 
   function build(it) {
     for (const c of [...sysGroup.children]) { sysGroup.remove(c); c.geometry.dispose(); if (c.material !== dotMat) c.material.dispose(); }
-    const sys = it.system, rnd = hash(sys.name), los = unit(it.isSun ? [1, 0, 0] : it.local);
-    let n, ex;
-    if (sys.real) { n = [0, 0, 1]; ex = [1, 0, 0]; } // real orbits come as equatorial coordinates already
-    else if (sys.transit) { n = unit(cross(los, Math.abs(los[2]) < 0.95 ? [0, 0, 1] : [1, 0, 0])); ex = los; }
-    else { n = unit([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]); ex = unit(cross(n, Math.abs(n[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])); }
-    const ey = cross(n, ex);
+    const sys = it.system, { basis: [ex, ey, n], orbits: plan } = systemLayout(it);
     const orbits = [];
-    sys.planets.forEach((p, k) => {
-      const a = p[1]; if (!a) return;
-      const e = Math.min(p[3] ?? 0, 0.95), turn = sys.real ? 0 : rnd() * 2 * Math.PI, phase = rnd() * 2 * Math.PI, cls = planetClass(p[4], p[5]);
+    plan.forEach(({ p, k, a, e, turn, phase, cls, days }) => {
       const pts = [];
       for (let j = 0; j < 128; j++) {
         if (sys.real) pts.push(...sys.sol[k].orbit[Math.floor((j * sys.sol[k].orbit.length) / 128)]);
@@ -101,7 +111,7 @@ export async function createExoplanets({ scene, sky, rel, sunPlanets = true }) {
       }
       const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3));
       const line = new THREE.LineLoop(lg, lineMat(sys.real ? sys.sol[k].color : cls.color)); line.frustumCulled = false; line.renderOrder = 4; sysGroup.add(line);
-      orbits.push({ p, a, e, turn, phase, days: p[2] ?? 365.25 * Math.pow(a, 1.5), cls, color: sys.real ? sys.sol[k].color : cls.color, line, fixed: sys.real ? sys.sol[k].pos : null,
+      orbits.push({ p, a, e, turn, phase, days, cls, color: sys.real ? sys.sol[k].color : cls.color, line, fixed: sys.real ? sys.sol[k].pos : null,
         label: { kind: 'planet', name: p[0], color: sys.real ? sys.sol[k].color : cls.color, local: [0, 0, 0], prio: 30 + k } });
     });
     if (sys.hz) {
@@ -124,7 +134,7 @@ export async function createExoplanets({ scene, sky, rel, sunPlanets = true }) {
     Object.assign(active, { it, basis: [ex, ey, n], orbits, dots, star, t: 0, rate: sys.real ? 0 : Math.min(...days, 1e9) / 12, outer: Math.max(...orbits.map((o) => o.a), sys.hz ? sys.hz[1] : 0) });
   }
 
-  const state = { active: null, daysPerSecond: 0, shown: 0 };
+  const state = { active: null, daysPerSecond: 0, shown: 0, get t() { return active?.t ?? 0; } };
   return {
     state, hosts,
     counts: { planets, systems: data.systems.length },

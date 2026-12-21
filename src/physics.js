@@ -182,6 +182,16 @@ export class Sim {
     this.events.push({ dead, into, t: this.t });
   }
 
+  // Body i is blown to pieces (by a laser, in this program): its mass is gone, the pieces fly off and are not
+  // followed. Its moons carry on with whatever speed they had, now round the body's own parent.
+  destroy(i) {
+    if (!this.alive[i] || i === 0) return;
+    this.alive[i] = 0; this.mergedInto[i] = -1;
+    const up = this.parent[i] >= 0 ? this.parent[i] : 0;
+    for (let m = 0; m < this.n; m++) if (this.parent[m] === i) { this.parent[m] = up; this.isMoon[m] = up === 0 ? 0 : 1; }
+    this.updateMasses();
+  }
+
   // Advance by simDt days (may be negative). Returns the time actually advanced.
   advance(simDt) {
     if (simDt === 0) return 0;

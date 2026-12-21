@@ -19,13 +19,21 @@ Things that would be fun (or useful) to add later. Nothing here is implemented y
 
 ## Serious-ish
 - Gravity exponent slider (1/r^n instead of 1/r²) – needs an adaptive integrator for the moons.
-- Asteroid belt + Kuiper belt as massless test particles (thousands, GPU instanced), comets with tails.
-- Pluto/Charon, more moons (Miranda, Ariel, Mimas, Iapetus…), Saturn ring shadow on the planet.
+- Comets with tails.
+- More moons (Miranda, Ariel, Mimas, Iapetus…), Saturn ring shadow on the planet.
 - Earth night lights, eclipse shadows (moon shadows on planets).
 - Spawn-a-body tool: click to place, drag to set velocity, pick mass.
 - Jump to date, real ephemerides at start instead of mean elements.
 - Camera that co-rotates with a planet / sits on a surface looking up.
 - Energy & angular momentum readout to show integrator health; save/share a scenario via URL.
+
+## Astronaut
+- **Multiplayer**: several astronauts in one universe. The scripting API (`window.planetarium`) already speaks in plain JSON
+  commands and events, so a small relay server could pass one player's events to the others (positions, shots, destroyed bodies).
+  Open question: whose universe wins when two players blow up different things (a shared, authoritative clock and state).
+- **Agents as fellow travellers**: an AI agent driving its own astronaut through the same API (fly to, land, walk, shoot, say).
+- Fuel, a real rocket drive in-system (Hohmann transfers), aerobraking with heat glow.
+- Real Earth terrain at the landing site (elevation tiles) instead of a generated one.
 
 ## Galaxies
 - Live (self-gravitating) N-body disk with a Barnes–Hut tree or on the GPU, so bars and spirals form on their own.

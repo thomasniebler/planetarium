@@ -541,6 +541,19 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
       }
       return best.map(([, i]) => { const T = starTemp(i), absMag = sMag[i] / 100; return { index: i, local: starLocal(i), absMag, T, rSun: starRadius(absMag, T), rPc: starRadius(absMag, T) * R_SUN_PC }; });
     },
+    // the star a shot from `at` along `dir` (local pc, equatorial) would hit: of those within `cone` radians of the
+    // line, the one that looks brightest from there (its catalogue item), or null
+    aimStar(at, dir, cone = 0.01) {
+      let best = null, bestMag = Infinity;
+      const n = near.geometry.attributes.aMag.count - 1, cc = Math.cos(cone);
+      for (let i = 0; i < n; i++) {
+        const dx = sPos[3 * i] - at[0], dy = sPos[3 * i + 1] - at[1], dz = sPos[3 * i + 2] - at[2], d = Math.hypot(dx, dy, dz);
+        if (d === 0 || (dx * dir[0] + dy * dir[1] + dz * dir[2]) / d < cc) continue;
+        const m = sMag[i] / 100 + 5 * Math.log10(Math.max(d, 1e-9) / 10);
+        if (m < bestMag) { bestMag = m; best = i; }
+      }
+      return best === null ? null : this.starItem(best) ?? { kind: 'star', index: best, name: `an unnamed star (no. ${best})`, local: starLocal(best), absMag: sMag[best] / 100, prio: 0 };
+    },
     starRadiusPc: (it) => (it.index !== undefined && !it.isSun ? starRadius(it.absMag, starTemp(it.index)) * R_SUN_PC : null),
   };
 }
