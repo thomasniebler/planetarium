@@ -392,6 +392,7 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
         if (it.kind !== 'gal' && it.kind !== 'glob' && it.kind !== 'web' && fadeNear < 0.5) continue;
         if (it === sun && earth && !away) continue;
         if (it === ctx.away) continue;
+        if (it.isSun && ctx.hideSun) continue; // the Solar system names its own Sun
         const dc = distTo(it.local);
         let prio = it.prio;
         if (it === ctx.focusItem) prio = 0;

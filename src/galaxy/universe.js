@@ -1,4 +1,8 @@
-// Local Group scene: Milky Way, Andromeda, Triangulum and the Magellanic Clouds over billions of years.
+// The one page: from the moons of Jupiter out to the edge of the observable universe in one zoom.
+//  - the Solar system (real gravity, orbits, meteor streams, satellites) is a layer drawn in its own precise units:
+//    near the Sun it drives the camera, further out it follows (see "Solar system" below)
+//  - the real sky of today: stars, nebulae, clusters, exoplanets, nearby galaxies, the Sloan galaxies
+//  - the Local Group simulated over billions of years: Milky Way, Andromeda, Triangulum and the Magellanic Clouds
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import GUI from 'three/addons/libs/lil-gui.module.min.js';
@@ -20,8 +24,14 @@ import { lookback, brightnessWords } from './timetravel.js';
 import { createSound, PULSARS } from './sound.js';
 import { createVR } from './vr.js';
 import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView, eqDir } from './skymath.js';
+import { createSolarSystem, U as SOLAR_U } from '../solar/system.js';
+import { BODIES } from '../bodies.js';
 
 const QUALITY = Number(query.get('n') ?? (LOW ? 0.35 : 1));
+// The page opens at the planets, unless the link asks for something out in the galaxy (old Local Group links carry ?lg).
+const SOLAR_NAMES = new Set(BODIES.map((b) => b.name));
+const FAR_START = query.has('lg') || ['from', 'earth', 'look', 'ship', 'web', 'rewind', 'hole', 'boom', 'throw', 't', 'horizon', 'vt'].some((k) => query.has(k))
+  || (query.has('focus') && !SOLAR_NAMES.has(query.get('focus')));
 const NG = GALAXIES.length;
 const iMW = 0, iM31 = 1;
 const M31V = m31Velocity(GALAXIES);
@@ -31,7 +41,8 @@ const params = {
   friction: true, mwMass: 1, m31Mass: 1, gravity: 1, thrown: null,
   m31Tangential: Number(query.get('vt') ?? Math.round(M31V.tangential)),
   // The page opens on today, standing still, because that is the one moment the real sky is known for.
-  speedExp: Number(query.get('speed') ?? 2), paused: query.has('paused') || !(query.has('run') || query.has('t') || query.has('speed')),
+  speedExp: Number((FAR_START && query.get('speed')) || 2),
+  paused: query.has('paused') || (FAR_START && !(query.has('run') || query.has('t') || query.has('speed'))),
   focus: 'Local Group', goto: '–', constellation: '–',
   brightness: 0.7, paths: true, labels: true, sound: false,
   constellations: true, photos: true, milkyway: true, exo: true, web: true,
@@ -63,7 +74,7 @@ const GOTO = ['–', 'Sun', 'Alpha Centauri', 'Proxima Centauri', "Barnard's Sta
 const FLY = { 'Local Group': 1100, 'Milky Way': 110, 'Andromeda (M31)': 160, 'Triangulum (M33)': 45, 'Large Magellanic Cloud': 35, 'Small Magellanic Cloud': 25 };
 
 // --- renderer --------------------------------------------------------------------------------
-const renderer = createRenderer();
+const renderer = createRenderer({ antialias: !LOW, logDepth: true });
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 1e8);
 camera.position.set(-500, 650, 1050);
@@ -139,7 +150,7 @@ async function start() {
   g.setAttribute('aSeed', new THREE.BufferAttribute(S.seed, 1));
   points = new THREE.Points(g, starMat); points.frustumCulled = false;
   scene.add(points);
-  if (!start.placed) { // first view: look at the Milky Way–Andromeda line from the side, a little from above
+  if (!start.placed && FAR_START) { // first view: look at the Milky Way–Andromeda line from the side, a little from above
     start.placed = true;
     const d = new THREE.Vector3().subVectors(gal[iM31].pos.set(H.pos[3], H.pos[5], -H.pos[4]), gal[iMW].pos.set(H.pos[0], H.pos[2], -H.pos[1]));
     const side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize();
@@ -228,12 +239,13 @@ const skyReady = createRealSky({ scene, camera, labelRoot, low: LOW, rel, onPick
       note: `${note} Switch on the sound (M) to hear it turn.`, period, col: [0.7, 1.0, 0.9] }));
     s.addItems(pulsars, ' (pulsar)');
     // the planets belong to the catalogue: wait for them, so that their names can be found from the first moment
-    return createExoplanets({ scene, sky: s, rel }).then((x) => { exo = x; fillCredits(); }).catch((e) => console.error('exoplanets failed to load', e)); })
+    return createExoplanets({ scene, sky: s, rel, sunPlanets: false }).then((x) => { exo = x; fillCredits(); }).catch((e) => console.error('exoplanets failed to load', e)); })
   .catch((e) => { console.error('real sky failed to load', e); });
 
 // The real sky is known for today only: before showing it, go back to today and hold time.
 function ensureToday() {
-  params.paused = true; params.rewind = 0; rewinding = 0;
+  if (!solar.owns) params.paused = true;
+  params.rewind = 0; rewinding = 0;
   if (halo && halo.t > 0.02 && ready) start();
 }
 const lookFov = (it) => (it.photo ? Math.max(0.1, (it.photo.fov[1] / 60) * 1.6) : it.kind === 'con' ? 55 : it.kind === 'dso' ? Math.max(1, (it.angular / 60) * 3)
@@ -245,6 +257,7 @@ function setEarth(on, home = null) {
   if (on === sight.on && home === sight.home) return;
   if (on) {
     if (!sky) { skyReady.then(() => sky && setEarth(true, home)); return; }
+    releaseSolar();
     if (craft.on) setShip(false);
     if (sight.on) setEarth(false);
     ensureToday();
@@ -263,8 +276,10 @@ function setEarth(on, home = null) {
     camera.fov = 45; camera.up.set(0, 1, 0);
     realFocus = home0 ?? sky.find('Sun'); params.goto = GOTO.includes(realFocus.name) ? realFocus.name : '–'; params.focus = '–';
     sky.world(realFocus, tmpB);
-    controls.target.copy(tmpB); camera.position.copy(tmpB).addScaledVector(d, -(home0 ? sky.flight(home0).dist : 0.004));
-    lastFocus.copy(tmpB); flyTo = null; flyDir = null;
+    // from Earth: out above the planets (the Solar system takes over and flies in); from another star: back off from it
+    const back = home0 ? sky.flight(home0).dist : solar.params && fadeNow > 0.5 ? 1000 * AU_KPC : 0.004;
+    controls.target.copy(tmpB); camera.position.copy(tmpB).addScaledVector(d, -back);
+    lastFocus.copy(tmpB); flyTo = home0 || back === 0.004 ? null : back; flyDir = null;
   }
   showMode();
 }
@@ -288,6 +303,7 @@ function setShip(on) {
   if (on === craft.on) return;
   if (on) {
     if (sight.on) setEarth(false);
+    releaseSolar();
     ensureToday();
     craft.on = true; controls.enabled = false; flyTo = null; flyDir = null;
     ship.enter(camera.position, camera.quaternion);
@@ -351,7 +367,7 @@ function toast(text, seconds = 5) { toastText = text; toastUntil = performance.n
 // --- camera focus --------------------------------------------------------------------------------
 let flyTo = null;
 const tmpV2 = new THREE.Vector2();
-const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Vector3(), lastFocus = new THREE.Vector3();
+const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Vector3(), lastFocus = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
 function focusPoint(v) {
   if (realFocus) return sky.world(sky.flight(realFocus).target, v);
   const k = GALAXIES.findIndex((g) => g.name === params.focus);
@@ -360,6 +376,9 @@ function focusPoint(v) {
 }
 function setFocus(name) {
   if (name === '–') return;
+  if (!craft.on && !sight.on && SOLAR_NAMES.has(name) && name !== 'Sun') { goPlanet(name); return; }
+  if (name === 'Sun' && solar.owns) { solar.setFocus(0); params.goto = 'Sun'; refreshGui(); return; }
+  if (!craft.on) releaseSolar();
   const k = GALAXIES.findIndex((g) => g.name === name);
   if (craft.on) { // on board, a destination is something to steer towards, not to be taken to
     const it = k < 0 && name !== 'Local Group' ? sky?.find(name) : null;
@@ -381,7 +400,7 @@ function setFocus(name) {
     if (sight.on) earth.lookAt(unitOf(sight.home ? it.local.map((x, j) => x - sight.home.local[j]) : it.isSun ? earth.direction() : it.local), lookFov(it));
     else {
       const fl = sky.flight(it);
-      flyTo = it === sgr ? 30 * RS : fl.dist; flyDir = fl.dir ? new THREE.Vector3(...eqToScene(fl.dir)) : null;
+      flyTo = it === sgr ? 30 * RS : it.isSun && !sight.on ? 1200 * AU_KPC : fl.dist; flyDir = fl.dir ? new THREE.Vector3(...eqToScene(fl.dir)) : null;
     }
   } else if (sight.on && k > 0) { // one of the simulated galaxies, seen from Earth
     earth.lookAt(sceneToEq(tmpA.subVectors(gal[k].pos, sight.home ? sky.world(sight.home, tmpB) : sunWorld).normalize().toArray()), 25);
@@ -402,10 +421,75 @@ labelRoot.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 // --- GUI -----------------------------------------------------------------------------------------
-const gui = new GUI({ title: 'Local Group' });
+const gui = new GUI({ title: 'Planetarium' });
 const refreshGui = () => gui.controllersRecursive().forEach((c) => c.updateDisplay());
 // a menu keeps the keyboard after a choice, which would swallow space, E and Esc
 gui.onChange(() => { if (document.activeElement?.tagName === 'SELECT') document.activeElement.blur(); });
+
+// --- the Solar system ------------------------------------------------------------------------------
+// Drawn as a second pass with its own camera, in its own units, centred on whatever it looks at: a moon of Jupiter
+// stays sharp although the page's coordinates count kiloparsecs. Closer than TAKE to the Sun its camera controls
+// drive and the page's camera follows; beyond RELEASE the page drives and the layer follows. Its "up" is the
+// north of the planets' plane; zooming out, the page's "up" turns gradually to the north of the Milky Way.
+const AU_KPC = 1 / 206264.806 / 1000;
+const TAKE = 2000, RELEASE = 3000, UP_TURNED = 63241; // AU (the last is one light-year)
+const EPS = 23.4392911 * Math.PI / 180;
+// solar layer (x, y, z) -> ecliptic (x, -z, y) -> equatorial -> page
+const solarToPage = (v) => { const e = [v[0], -v[2], v[1]]; return eqToScene([e[0], Math.cos(EPS) * e[1] - Math.sin(EPS) * e[2], Math.sin(EPS) * e[1] + Math.cos(EPS) * e[2]]); };
+const SOLAR_Q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+  new THREE.Vector3(...solarToPage([1, 0, 0])), new THREE.Vector3(...solarToPage([0, 1, 0])), new THREE.Vector3(...solarToPage([0, 0, 1]))));
+const SOLAR_QI = SOLAR_Q.clone().invert();
+const ECL_UP = new THREE.Vector3(0, 1, 0).applyQuaternion(SOLAR_Q), GAL_UP = new THREE.Vector3(0, 1, 0);
+const solarHud = {
+  get dateEl() { return timeEl; }, get speedEl() { return speedEl; }, get infoEl() { return infoEl; },
+  fps: () => meter.fps, say: (text, seconds) => toast(text, seconds),
+};
+const solar = createSolarSystem({ renderer, gui, labelRoot, query: FAR_START ? new URLSearchParams() : query, LOW, shared: params, hud: solarHud, owns: !FAR_START });
+let pendingPlanet = null, autoPaused = false, sunHidden = false, fadeNow = 1;
+// a planet picked while far away: fly to the Sun first, the Solar system takes it from there
+solar.onPick = (name) => { pendingPlanet = name; setFocus('Sun'); };
+function goPlanet(name) {
+  if (solar.owns) { solar.setFocus(name); params.goto = '–'; refreshGui(); return; }
+  solar.onPick(name);
+}
+// the page's camera, from the layer's
+function followSolar() {
+  const k = AU_KPC / SOLAR_U;
+  solar.cameraFromSun(tmpA).applyQuaternion(SOLAR_Q).multiplyScalar(k);
+  camera.position.copy(sunWorld).add(tmpA);
+  camera.quaternion.copy(SOLAR_Q).multiply(solar.camera.quaternion);
+  solar.targetFromSun(tmpB).applyQuaternion(SOLAR_Q).multiplyScalar(k);
+  controls.target.copy(sunWorld).add(tmpB);
+  setUp(ECL_UP);
+}
+function setUp(v) {
+  if (camera.up.distanceToSquared(v) < 1e-14) return;
+  camera.up.copy(v);
+  controls._quat.setFromUnitVectors(camera.up, GAL_UP); controls._quatInverse.copy(controls._quat).invert(); // cached by OrbitControls
+}
+function takeSolar() {
+  tmpA.subVectors(camera.position, sunWorld).applyQuaternion(SOLAR_QI).multiplyScalar(SOLAR_U / AU_KPC);
+  const flying = flyTo !== null;
+  solar.take(tmpA);
+  controls.enabled = false; flyTo = null; flyDir = null;
+  if (pendingPlanet) { solar.setFocus(pendingPlanet); pendingPlanet = null; params.goto = '–'; refreshGui(); } else if (flying) solar.setFocus(0);
+  if (autoPaused) { params.paused = false; autoPaused = false; }
+  showClock();
+}
+// out: zooming out past RELEASE (then the planets' clock stops, it would only blur them); otherwise for another view
+function releaseSolar(out = false) {
+  if (!solar.owns) return;
+  followSolar();
+  solar.release();
+  controls.enabled = !sight.on && !craft.on;
+  if (sky) { realFocus = sky.find('Sun'); params.goto = 'Sun'; params.focus = '–'; focusPoint(lastFocus); }
+  flyTo = null; flyDir = null;
+  if (!params.paused) {
+    params.paused = autoPaused = true;
+    if (out) toast('Out here a day is nothing: the planets’ clock has stopped. Space lets millions of years run for the galaxies; fly back in and the planets run on.', 8);
+  }
+  showClock();
+}
 const push = () => pool?.broadcast({ cmd: 'params', friction: params.friction, massMult: GALAXIES.map((g, i) => params.gravity * (i === iMW ? params.mwMass : i === iM31 ? params.m31Mass : 1)) });
 const fSky = gui.addFolder('Real sky (today)');
 fSky.add(params, 'goto', GOTO).name('Go to').onChange(setFocus);
@@ -475,9 +559,25 @@ fPhys.add({ go: throwAndromeda }, 'go').name('Throw Andromeda at the Milky Way')
 const fStart = gui.addFolder('Starting conditions (restart)').close();
 fStart.add(params, 'm31Tangential', 0, 200, 1).name('M31 sideways speed km/s').onFinishChange(() => start());
 fStart.add(params, 'restart').name('Restart from today');
-const fTime = gui.addFolder('Time (the future)');
-fTime.add(params, 'speedExp', 0, 3, 0.01).name('Speed: 10^x Myr/s');
-fTime.add(params, 'paused').name('Paused').onChange((v) => { if (!v) { setEarth(false); setShip(false); params.rewind = 0; rewinding = 0; } });
+// One clock. Among the planets it counts days; out among the galaxies, millions of years.
+const fTime = gui.addFolder('Time');
+const clockUI = {
+  get speed() { return solar.owns ? solar.params.speedExp : params.speedExp; },
+  set speed(v) { if (solar.owns) solar.params.speedExp = v; else params.speedExp = v; },
+};
+const speedCtl = fTime.add(clockUI, 'speed', 0, 3, 0.01);
+const reverseCtl = fTime.add(solar.params, 'reverse').name('Backwards');
+fTime.add(params, 'paused').name('Paused').onChange((v) => { autoPaused = false; if (!v) { setEarth(false); setShip(false); params.rewind = 0; rewinding = 0; } });
+let clockBand = null;
+function showClock() {
+  const band = solar.owns ? 'planets' : 'galaxies';
+  if (band === clockBand) return;
+  clockBand = band;
+  if (band === 'planets') speedCtl.min(-2).max(3.3).step(0.01).name('Speed: 10^x days/s'); else speedCtl.min(0).max(3).step(0.01).name('Speed: 10^x Myr/s');
+  reverseCtl.show(band === 'planets');
+  speedCtl.updateDisplay();
+}
+showClock();
 const fView = gui.addFolder('View');
 fView.add(params, 'focus', FOCI).name('Focus').onChange(setFocus);
 fView.add(params, 'brightness', 0.2, 5, 0.01).name('Brightness');
@@ -500,7 +600,8 @@ addEventListener('keydown', (e) => {
     else if (e.code === 'KeyB') explode();
     else if (e.code === 'KeyM') setSound(!params.sound);
     else return;
-  } else if (e.code === 'Space') { e.preventDefault(); if (sight.on) setEarth(false); params.rewind = 0; rewinding = 0; params.paused = !params.paused; }
+  } else if (e.code === 'Space') { e.preventDefault(); if (sight.on) setEarth(false); params.rewind = 0; rewinding = 0; params.paused = !params.paused; autoPaused = false; }
+  else if (solar.owns && solar.key(e)) { /* the planets' own keys: , . R and the swarm's arrows */ }
   else if (e.key === 'e' || e.key === 'E') setEarth(!sight.on);
   else if (e.code === 'KeyF') setShip(true);
   else if (e.code === 'KeyB') explode();
@@ -513,7 +614,7 @@ addEventListener('keydown', (e) => {
   refreshGui();
 });
 addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); solar.resize();
   renderer.setSize(innerWidth, innerHeight);
 });
 
@@ -687,7 +788,7 @@ function frame(now, xrFrame) {
   const raw = now - last; last = now;
   meter.tick(raw);
   const dtReal = Math.min(raw / 1000, 0.1);
-  if (ready && !params.paused && !sight.on && !craft.on) {
+  if (ready && !params.paused && !sight.on && !craft.on && !solar.owns) {
     const speed = Math.pow(10, params.speedExp);
     wanted = Math.min(wanted + dtReal * speed, Math.max(speed * 0.15, 2));
     realAcc += dtReal;
@@ -703,12 +804,26 @@ function frame(now, xrFrame) {
   const t = halo?.t ?? 0, fadeNear = (1 - smooth(0.02, 0.25, t)) * past, fadeFar = (1 - smooth(20, 120, t)) * past;
   if (ready && sight.on && fadeNear < 0.5) setEarth(false);
 
+  // the Solar system: shown for today only (the galaxies' clock has not run), never in a headset
+  const solarFade = vr.state.presenting ? 0 : fadeNear;
+  fadeNow = solarFade;
+  const camSunAU = camera.position.distanceTo(sunWorld) / AU_KPC;
+  if (solar.owns && (solarFade < 0.5 || sight.on || craft.on)) releaseSolar();
+  else if (solar.owns && solar.cameraFromSun(tmpA).length() / SOLAR_U > RELEASE) releaseSolar(true);
+  else if (!solar.owns && solarFade > 0.5 && !sight.on && !craft.on && camSunAU < TAKE && controls.target.distanceTo(sunWorld) < 0.1 * camSunAU * AU_KPC) takeSolar();
+  const swarmReady = solar.step(dtReal, solar.owns && !params.paused && !sight.on && !craft.on);
+
   let orbit = 1;
   if (sight.on) earthInfo = earth.update(dtReal, sight.home ? sky.world(sight.home, tmpC) : sunWorld, !!sight.home);
   else if (craft.on) {
     shipInfo = ship.update(dtReal);
     rel.uBeta.value = shipInfo.viewBeta; // the ship flies along its nose, which is -z in view space (the uniform's default)
     orbit = 0;
+  } else if (solar.owns) {
+    followSolar();
+    orbit = camera.position.distanceTo(controls.target);
+    camera.fov = 45; camera.near = 1e-9; camera.far = 1e8;
+    camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   } else {
     // follow the focus: while flying, glide towards it; afterwards only carry along its motion, so a
     // user's pan offset (right-drag) is kept
@@ -735,6 +850,9 @@ function frame(now, xrFrame) {
       tmpC.subVectors(camera.position, controls.target).applyAxisAngle(camera.up, -turn * 1.2 * dtReal).multiplyScalar(Math.exp(dolly * 1.5 * dtReal));
       camera.position.copy(controls.target).add(tmpC);
     }
+    // "up": the planets' north near the Sun, the Milky Way's north from a light-year out
+    const lg = Math.log(camSunAU), f = smooth(Math.log(RELEASE), Math.log(UP_TURNED), lg);
+    setUp(tmpC.copy(ECL_UP).lerp(GAL_UP, f).normalize());
     controls.update();
     orbit = camera.position.distanceTo(controls.target);
     camera.near = Math.max(1e-9, orbit * 1e-3); camera.far = 1e8;
@@ -782,7 +900,7 @@ function frame(now, xrFrame) {
   });
   if (sky && sgr) {
     sky.world(sgr, holeWorld);
-    controls.minDistance = realFocus === sgr ? 1.6 * RS : realFocus?.system ? 2e-11 : 2e-5;
+    controls.minDistance = realFocus === sgr ? 1.6 * RS : realFocus?.system || realFocus?.isSun ? 2e-11 : 2e-5;
     holeInfo = hole.update({ camera, holeWorld, fade: vr.state.presenting ? 0 : fadeNear,   // the hole is drawn for one flat screen only
        disk: params.disk, brightness: params.brightness,
       dSeconds: craft.on ? Math.pow(10, craft.lapseExp) * 3.15576e7 * dtReal : 8 * SGR_A.rsLightSeconds * dtReal });
@@ -815,7 +933,7 @@ function frame(now, xrFrame) {
   }
   planetLabels = exo && sky ? exo.update({ focus: realFocus, camLocal: sky.state.camLocal, sunWorld, fade: fadeNear, show: params.exo, pixelRatio: pr, dt: dtReal, limit: sky.state.limit ?? 6.5 }) : [];
   sky?.update({ away: sight.on ? sight.home : null, standIn: holeInfo?.near ?? 0, sunWorld, fadeNear, fadeFar, earth: sight.on, fov: camera.fov, brightness: params.brightness, pxScale: scale, pixelRatio: pr,
-    show: { constellations: params.constellations, photos: params.photos, milkyway: params.milkyway, labels: params.labels && !nearHole, exo: params.exo },
+    show: { constellations: params.constellations, photos: params.photos, milkyway: params.milkyway, labels: params.labels && !nearHole, exo: params.exo }, hideSun: sunHidden,
     beta: rel.uBeta.value, horizonUp: sight.on ? earthInfo.horizonUp : null, extra: params.labels ? [...(sight.on ? earthInfo.extra : []), ...planetLabels] : null, occupied, focusItem: realFocus });
   if (boom?.nova.item && sky) {
     // time at the star runs with the ship's time-lapse on board, otherwise with the supernova clock. While the
@@ -828,13 +946,43 @@ function frame(now, xrFrame) {
     // under Earth's air a supernova this close lights up the whole sky
     flashEl.style.opacity = sight.on && n.seen >= 0 && n.mag < -5 ? Math.min(0.5, (-5 - n.mag) * 0.04).toFixed(3) : 0;
   }
+  // the Solar system, seen with the page's camera when the page drives
+  const dAU = camera.position.distanceTo(sunWorld) / AU_KPC;
+  const solarShown = solarFade > 0.01 && !sight.on && dAU < 2e5;
+  if (solarShown) {
+    if (!solar.owns) {
+      tmpA.subVectors(camera.position, sunWorld).applyQuaternion(SOLAR_QI).multiplyScalar(SOLAR_U / AU_KPC);
+      solar.follow(tmpA, tmpQ.copy(SOLAR_QI).multiply(camera.quaternion), camera.fov, camera.aspect);
+      solar.camera.updateMatrixWorld();
+    }
+    // orbits and streams fade out between 800 and 20,000 AU, where they shrink to nothing
+    const out = smooth(Math.log(800), Math.log(20000), Math.log(dAU));
+    solar.layout(dtReal, { fade: solarFade * (1 - out), labels: params.labels, swarmReady, paused: params.paused });
+    solar.paint();
+  }
+  solar.scene.visible = solarShown;
+  solar.labels(solarShown && params.labels && dAU < 300 && !nearHole);
+  // close to the Sun the layer's own Sun replaces the catalogue's point
+  const hideSun = solarShown && dAU < 300;
+  if (sky && hideSun !== sunHidden) { sunHidden = hideSun; sky.setStarMag(sky.find('Sun'), hideSun ? 99 : null); }
+
   // in a headset: the focus floats 1.5 m away; in the Earth view and on board only the head's turning counts
   vr.end(xrFrame, sight.on || craft.on ? 0 : camera.position.distanceTo(controls.target) / 1.5);
   renderer.render(scene, camera);
-  if (hudTick-- <= 0) { updateHud(); hudTick = 10; }
+  if (solarShown) {
+    renderer.autoClear = false; renderer.clearDepth();
+    renderer.render(solar.scene, solar.camera);
+    renderer.autoClear = true;
+  }
+  if (hudTick-- <= 0) {
+    if (solar.owns && !(craft.on && shipInfo)) { solar.updateHud(); eventEl.textContent = performance.now() < toastUntil ? toastText : ''; }
+    else updateHud();
+    hudTick = 10;
+  }
 }
 
-window.__stats = () => ({ fps: meter.fps, n: S?.n, workers: pool?.workers.length, t: halo?.t, effSpeed, events,
+window.__dbg = { scene, solar, camera };
+window.__stats = () => ({ fps: meter.fps, solar: { owns: solar.owns, focus: BODIES[solar.focus].name, camSunAU: camera.position.distanceTo(sunWorld) / AU_KPC, date: new Date(solar.dateMs()).toISOString(), painting: solar.painting, band: clockBand, paused: params.paused }, n: S?.n, workers: pool?.workers.length, t: halo?.t, effSpeed, events,
   sky: sky && { ...sky.state, sunWorld: undefined, counts: sky.counts }, focus: realFocus?.name ?? params.focus, flying: flyTo !== null,
   earth: sight.on ? { ...earthInfo, extra: earthInfo?.extra.map((e) => e.name) } : null, ship: craft.on ? { ...shipInfo, ...ship.ship, lapseExp: craft.lapseExp } : null, camSunPc: camera.position.distanceTo(sunWorld) * 1000 });
 start().then(() => skyReady).then(() => {
@@ -843,7 +991,7 @@ start().then(() => skyReady).then(() => {
   else if (query.has('earth') || look || sight.horizon) setEarth(true);
   else if (query.has('ship')) setTimeout(() => setShip(true), f ? 9000 : 0); // after the flight to ?focus=…
   if (query.has('fov') && sight.on) earth.view.fov = Number(query.get('fov'));
-  if (look ?? f) setFocus(look ?? f);
+  if ((look ?? f) && FAR_START) setFocus(look ?? f);
   if (query.has('web')) zoomOut(Number(query.get('web')) || 4e5); // ?web: out to the cosmic web (optional distance in kpc)
   if (query.has('rewind')) setRewind(Number(query.get('rewind')) || 0.5);
   if (query.has('hole')) visitHole(Number(query.get('hole')) || 30); // ?hole=3: start 3 Schwarzschild radii out
