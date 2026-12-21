@@ -718,8 +718,8 @@ addEventListener('keydown', (e) => {
   refreshGui();
 });
 addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight); // first: the layers and the surface read the new size from the renderer
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); solar.resize(); exoLayer?.resize(); surface?.resize();
-  renderer.setSize(innerWidth, innerHeight);
 });
 
 // --- HUD -----------------------------------------------------------------------------------------

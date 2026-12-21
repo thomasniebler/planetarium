@@ -64,6 +64,7 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
       scene.remove(b.group); if (b.orbit) { scene.remove(b.orbit); b.orbit.geometry.dispose(); }
       b.mesh.material.map?.dispose(); b.mesh.material.normalMap?.dispose(); b.mesh.material.emissiveMap?.dispose(); b.mesh.material.dispose();
       if (b.clouds) { b.clouds.material.map?.dispose(); b.clouds.material.dispose(); }
+      if (b.glow) { scene.remove(b.glow); b.glow.material.dispose(); }
       b.label.remove();
     }
     bodies = []; bakeQueue = []; it = null; sim = null; starGone = false;

@@ -132,7 +132,7 @@ export function createPilot({ sim, bodies, camera, dom, landable }) {
       if (keys.has('KeyW')) st.throttle = Math.min(1, st.throttle + 0.8 * dt);
       if (keys.has('KeyS')) st.throttle = Math.max(-0.3, st.throttle - 0.8 * dt);
       st.boost = keys.has('ShiftLeft') || keys.has('ShiftRight');
-      if (!sim.alive[st.ref]) { abs(P); st.ref = 0; rebase(P); } // the body we moved with is gone
+      if (!sim.alive[st.ref]) { abs(P); st.ref = -1; rebase(P); } // the body we moved with is gone (-1: rebase must not return early)
       abs(P);
       if (st.aim >= 0 && sim.alive[st.aim]) { // swing the nose round to the target
         bodyPos(st.aim, B);
