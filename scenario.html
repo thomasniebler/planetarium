@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar experiments · Planetarium</title>
+<style>
+  :root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; background: #070e1b; color: #ebf5ff; }
+  body { max-width: 46rem; margin: auto; padding: 2rem 1rem; }
+  a, label { color: #88ded8; }
+  h1 { font-size: clamp(2rem, 6vw, 3rem); line-height: 1.1; }
+  textarea, input, button { box-sizing: border-box; border: 1px solid #385069; border-radius: .45rem;
+    color: inherit; background: #101f33; padding: .65rem; font-size: 1rem; }
+  textarea, #link { display: block; width: 100%; margin: .4rem 0 1rem; }
+  button { background: #88ded8; color: #091a27; cursor: pointer; font-weight: bold; }
+  output { display: block; white-space: pre-wrap; overflow-wrap: anywhere; margin: 1.5rem 0; font-variant-numeric: tabular-nums; }
+  #error { color: #ffb59d; }
+</style>
+<a href="./">← Planetarium</a>
+<h1>Two versions of Earth</h1>
+<p>Increase Jupiter’s mass by 1% and compare Earth’s position with the unchanged Solar system.
+Edit the recipe or replay up to an earlier day. Both histories start at the same epoch.</p>
+<form>
+  <label for="recipe">Experiment recipe · days from J2000, velocity changes in km/s</label>
+  <textarea id="recipe" rows="11" spellcheck="false" maxlength="16384"></textarea>
+  <label for="day">Stop at day</label>
+  <input type="number" id="day" min="0" max="365" placeholder="End">
+  <button>Compare</button>
+</form>
+<p id="error" role="alert"></p>
+<output aria-live="polite"></output>
+<label for="link">Share the whole experiment</label>
+<input id="link" readonly placeholder="Compare to generate a link">
+<p>Distances are heliocentric, in the ecliptic J2000 frame. The simulation uses 256 steps per day.
+Small differences may reflect numerical error. A mass change sets a multiplier, a kick adds a velocity vector.</p>
+<script type="module">
+  import { replayScenario, scenarioFromLink, scenarioLink } from './src/solar/scenario.js';
+  import { AU_KM } from './src/bodies.js';
+
+  const recipe = document.querySelector('#recipe');
+  const day = document.querySelector('#day');
+  const link = document.querySelector('#link');
+  const error = document.querySelector('#error');
+  const result = document.querySelector('output');
+  const example = { version: 1, epochDays: 0, days: 30, commands: [
+    { day: 0, body: 'Jupiter', op: 'mass', factor: 1.01 }
+  ] };
+  function clear() {
+    error.textContent = result.textContent = link.value = '';
+  }
+  function load() {
+    clear();
+    recipe.value = day.value = '';
+    try {
+      recipe.value = JSON.stringify(location.hash ? scenarioFromLink(location.href) : example, null, 2);
+    } catch (e) { error.textContent = e.message; }
+  }
+  load();
+  addEventListener('hashchange', load);
+  link.addEventListener('click', () => link.select());
+  document.querySelector('form').addEventListener('input', clear);
+  document.querySelector('form').addEventListener('submit', event => {
+    event.preventDefault();
+    clear();
+    try {
+      const input = JSON.parse(recipe.value);
+      const stop = day.value === '' ? input.days : day.valueAsNumber;
+      const changed = replayScenario(input, stop);
+      const baseline = replayScenario({ ...input, commands: [] }, stop);
+      const earth = changed.index.get('Earth');
+      const reference = baseline.osculating(earth).r;
+      const orbit = changed.osculating(earth);
+      const distance = orbit && changed.alive[0] ?
+        Math.hypot(...orbit.r.map((x, i) => x * AU_KM - reference[i] * AU_KM)).toPrecision(7) + ' km' :
+        'Unavailable after a merger';
+      result.textContent = 'Day ' + stop + ' · Earth separation: ' + distance + '\nCollisions in modified system: ' + changed.events.length;
+      link.value = scenarioLink(input, location.href);
+    } catch (e) { error.textContent = e.message; }
+  });
+</script>
+</html>
