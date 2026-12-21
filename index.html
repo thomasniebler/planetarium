@@ -41,24 +41,77 @@
   <div id="help" class="hud">drag: rotate · wheel: zoom, from the moons out to the edge of the universe · right-drag: pan · click a name: fly there · E: view from Earth · F: spaceship · B: blow up the selected star · L: its sky · space: run / pause time · , / . : slower / faster · R: planets back to today · ?: manual</div>
   <dialog id="experiment" aria-labelledby="experiment-title">
     <header>
-      <h2 id="experiment-title">Two versions of Earth</h2>
+      <h2 id="experiment-title">Experiments</h2>
       <button type="button" id="close-experiment" autofocus>Close</button>
     </header>
-    <p>Compare a changed Solar system with the original. The example makes Jupiter 1% heavier. Your live simulation continues independently.</p>
-    <form>
-      <label for="recipe">Recipe · days from J2000, velocity changes in km/s</label>
-      <textarea id="recipe" rows="10" spellcheck="false" maxlength="16384" required></textarea>
-      <div class="experiment-controls">
-        <label for="stop-day">Stop at day</label>
-        <input type="number" id="stop-day" min="0" max="365" placeholder="End">
-        <button type="submit">Compare</button>
+    <div class="lab-switch" role="group" aria-label="Experiment">
+      <button aria-controls="orbits-lab" aria-pressed="true">Earth orbits</button>
+      <button aria-controls="flyby-lab" aria-pressed="false">Flybys</button>
+      <button aria-controls="signals-lab" aria-pressed="false">Civilizations</button>
+    </div>
+    <section id="orbits-lab">
+      <p>What if Jupiter were 1% heavier? Compare the two Earth trajectories without changing your live simulation.</p>
+      <form>
+        <div class="experiment-controls">
+          <button type="button" id="reset-recipe">Reset</button>
+          <button type="button" id="null-recipe">No change</button>
+          <button type="submit">Compare</button>
+        </div>
+        <details id="recipe-editor">
+          <summary>Edit recipe and duration</summary>
+          <label for="recipe">Days from J2000 · velocity changes in km/s</label>
+          <textarea id="recipe" rows="10" spellcheck="false" maxlength="16384"></textarea>
+          <label for="stop-day">Stop at day</label>
+          <input type="number" id="stop-day" min="0" max="365" placeholder="End">
+        </details>
+      </form>
+      <p role="alert"></p>
+      <div id="trails" hidden>
+        <svg viewBox="0 0 360 190" role="img" aria-label="Earth trajectories projected onto the ecliptic plane"></svg>
+        <div class="legend"><span>━━ Original</span> <span>┄┄ Changed</span></div>
+        <label><input id="amplify" type="checkbox" checked> Magnify difference <span id="gain"></span></label>
+        <label for="orbit-day">Replay day</label>
+        <input type="range" min="0" id="orbit-day">
       </div>
-    </form>
-    <p role="alert"></p>
-    <output aria-live="polite"></output>
-    <label for="experiment-link">Share the whole experiment</label>
-    <input id="experiment-link" readonly placeholder="Compare to generate a link">
-    <p>Earth positions are relative to the Sun. At 256 steps per day, small differences may reflect numerical error.</p>
+      <output aria-live="polite"></output>
+      <label for="experiment-link">Share the whole experiment</label>
+      <input id="experiment-link" readonly placeholder="Compare to generate a link">
+      <p>Distances are actual 3D separations relative to the Sun. Step sensitivity compares 256 and 512 steps per day.</p>
+    </section>
+    <section id="flyby-lab" hidden>
+      <p>Send a star past the Sun and eight planets. Each trial samples a different mass, speed and offset. Moons are omitted.</p>
+      <form>
+        <div class="lab-fields">
+          <label>Seed<input name="seed" type="number" min="0" max="4294967295" value="42" required></label>
+          <label>Trials<input name="count" type="number" min="1" max="128" value="4" required></label>
+          <label>Days<input name="days" type="number" min="1" max="256" value="200" required></label>
+        </div>
+        <div class="experiment-controls">
+          <button type="submit">Run flybys</button>
+          <button type="button" id="stop-flybys" disabled>Cancel</button>
+          <button type="button" id="save-flybys" disabled>Save JSON</button>
+        </div>
+      </form>
+      <output role="status"></output>
+      <div class="lab-results"></div>
+      <p>Escape is a candidate at the chosen day. Collision ends the trial at the first merger. Unresolved includes disagreement between step sizes.</p>
+    </section>
+    <section id="signals-lab" hidden>
+      <p>Fictional settlements on real stars within 12 light-years transmit for two years. What could Earth hear by now?</p>
+      <div class="experiment-controls">
+        <label>Seed <input type="number" id="signal-seed" min="1" max="4294967295" value="2026" required></label>
+        <button id="generate-signals">Simulate</button>
+      </div>
+      <label for="signal-year">Year <span id="current-year">16</span></label>
+      <input type="range" min="0" max="100" step="0.1" value="16" id="signal-year">
+      <label><input type="checkbox" id="all-signals"> Reveal events at the source</label>
+      <output role="status"></output>
+      <div class="lab-results"></div>
+      <details><summary>Separate relay experiment</summary>
+        <p>One message from Proxima Centauri. Alpha Centauri can relay at year 3. Direct contact opens at year 20.</p>
+        <div id="relay-result"></div>
+      </details>
+    </section>
   </dialog>
   <script type="module" src="/src/solar/experiment-panel.js"></script>
   <div id="loading">Loading…</div>

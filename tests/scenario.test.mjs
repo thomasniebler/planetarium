@@ -100,8 +100,23 @@ test('the experiment worker compares both histories and reports malformed comman
     self.onmessage({ data: { input: { ...recipe, commands }, stop: 3 } });
     return response;
   };
-  assert.match(run([]).summary, /separation: 0\.000000 km/);
+  assert.equal(run([]).samples.at(-1).separationKm, 0);
   const expected = compareJupiter({ days: 3 }).samples.at(-1).separationKm;
-  assert.ok(run([mass]).summary.includes(expected.toPrecision(7)));
+  assert.equal(run([mass]).samples.at(-1).separationKm, expected);
   assert.match(run([{ ...mass, factor: -1 }]).error, /Mass factor/);
+});
+
+test('orbit magnification changes only the projection, including the null and merger cases', async () => {
+  const { project } = await import('../src/solar/trails.js');
+  const { compareScenario } = await import('../src/solar/experiment.js');
+  const samples = compareScenario(recipe);
+  const original = structuredClone(samples);
+  const normal = project(samples, false), enlarged = project(samples, true);
+  assert.equal(normal.gain, 1);
+  assert.ok(enlarged.gain > 1);
+  assert.deepEqual(samples, original);
+  assert.equal(samples[0].separationKm, 0);
+  assert.ok(samples.at(-1).separationKm > 0);
+  assert.equal(project(compareScenario({ ...recipe, commands: [] }), true).gain, 1);
+  assert.equal(project([{ reference: [1,0,0], perturbed: null }], true).paths[0][1], null);
 });

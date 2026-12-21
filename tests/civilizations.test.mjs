@@ -63,3 +63,17 @@ test('full queues drop new arrivals, and contact windows before reception are mi
   assert.deepEqual(result.deliveries, []);
   assert.throws(() => routeMessages({ ...input, capacity: 0 }), RangeError);
 });
+
+test('the catalogue demo keeps future signals hidden and compares the same relay schedule', async () => {
+  const { localSites, relayDemo } = await import('../src/galaxy/local-signals.js');
+  const { readFileSync } = await import('node:fs');
+  const read = file => readFileSync(new URL('../public/sky/' + file, import.meta.url));
+  const meta = JSON.parse(read('sky.json')), bytes = read('stars.bin');
+  const sites = localSites(meta, new Float32Array(bytes.buffer, bytes.byteOffset, 3 * meta.stars.n));
+  const history = civilizations(sites, { seed: 2026 });
+  assert.equal(observe(history, 15).length, 0);
+  assert.deepEqual(observe(history, 16).map(e => e.id), ['Wolf 359']);
+  const { direct, relayed } = relayDemo(sites);
+  assert.equal(direct.deliveries[0].age.toFixed(2), '24.23');
+  assert.equal(relayed.deliveries[0].age.toFixed(2), '7.32');
+});

@@ -2,7 +2,7 @@
 
 Run `node tools/civilizations.mjs 2026` from the repository root. The optional argument
 is a nonzero unsigned 32-bit seed. The JSON contains two independent experiments.
-Run `node --test tests/civilizations.test.mjs` to check the model without any catalogue files.
+Run `node --test tests/civilizations.test.mjs` to check the model including the bundled catalogue demo.
 
 ## Whose clock?
 
@@ -42,4 +42,4 @@ queued copies and the age of delivered messages since creation. At a timestamp, 
 precede contact slots, with ties in insertion order. Each node has a bounded FIFO buffer
 and remembers accepted message IDs for the run. The latter requires memory proportional
 to the number of distinct messages. The sorted event queue targets small experiments.
-There is no browser UI or packet loss model beyond overflow and missed contacts.
+Open **Experiments → Civilizations** or `/#signals`. Drag the year slider, then reveal source events to compare emission and reception. Expand the relay experiment for the fixed contact comparison. Only overflow and missed contacts model packet loss.

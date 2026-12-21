@@ -86,14 +86,15 @@ export function validateScenario(input) {
 }
 
 // Rewind by replaying the immutable recipe. Reversing the integrator cannot undo mergers.
-export function replayScenario(input, untilDay = input.days) {
+export function replayScenario(input, untilDay = input.days, { refine = false, sample } = {}) {
+  const steps = refine ? 512 : 256;
   validateScenario(input);
   check(integer(untilDay, 0, input.days), 'Invalid replay day');
   const sim = new Sim(BODIES);
   sim.reset(input.epochDays);
   let next = 0;
   for (let day = 0; day <= untilDay; day++) {
-    if (day > 0) for (let step = 0; step < 256; step++) sim.advance(1 / 256);
+    if (day > 0) for (let step = 0; step < steps; step++) sim.advance(1 / steps);
     while (input.commands[next]?.day === day) {
       const cmd = input.commands[next++];
       const i = sim.index.get(cmd.body);
@@ -105,6 +106,7 @@ export function replayScenario(input, untilDay = input.days) {
         for (let k = 0; k < 3; k++) sim.vel[3 * i + k] += cmd.deltaKmS[k] * 86400 / AU_KM;
       }
     }
+    sample?.(sim, day);
   }
   return sim;
 }

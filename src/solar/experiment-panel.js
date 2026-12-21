@@ -1,3 +1,5 @@
+import { paintTrail } from './trails.js';
+import { setupFlybys, setupSignals } from './lab-panels.js';
 import { scenarioFromLink, scenarioLink } from './scenario.js';
 
 const dialog = document.querySelector('#experiment');
@@ -10,7 +12,44 @@ const open = document.querySelector('#open-experiment');
 const example = { version: 1, epochDays: 0, days: 30, commands: [
   { day: 0, body: 'Jupiter', op: 'mass', factor: 1.01 },
 ] };
-let worker;
+const trails = dialog.querySelector('#trails'), slider = dialog.querySelector('#orbit-day');
+const amplify = dialog.querySelector('#amplify');
+const switches = dialog.querySelectorAll('.lab-switch button');
+const cancelBatch = setupFlybys(dialog.querySelector('#flyby-lab'));
+const signals = setupSignals(dialog.querySelector('#signals-lab'));
+let worker, samples;
+
+function leave() {
+  cancel();
+  cancelBatch();
+  signals.leave();
+}
+
+function select(button) {
+  leave();
+  for (const b of switches) {
+    b.setAttribute('aria-pressed', String(b === button));
+    document.getElementById(b.getAttribute('aria-controls')).hidden = b !== button;
+  }
+  if (dialog.open && !dialog.querySelector('#signals-lab').hidden) signals.enter();
+}
+for (const b of switches) b.onclick = () => select(b);
+
+function draw() {
+  if (!samples) return;
+  slider.setAttribute('aria-valuetext', 'Day ' + slider.value);
+  const point = samples[slider.valueAsNumber];
+  const gain = paintTrail(trails.querySelector('svg'), samples, point.day, amplify.checked);
+  trails.querySelector('#gain').textContent = '×' + Number(gain.toPrecision(3)).toLocaleString('en');
+  const km = value => value == null ? 'unavailable' : value.toPrecision(6) + ' km';
+  const warning = point.stepSensitivityKm > 0 && point.stepSensitivityKm >= point.separationKm
+    ? '\nUnresolved at this step size.' : '';
+  result.textContent = 'Day ' + point.day + ' · Earth separation: ' + km(point.separationKm) +
+    '\nStep sensitivity: ' + km(point.stepSensitivityKm) + warning +
+    '\nCollisions in modified system: ' + point.collisions;
+}
+slider.oninput = amplify.onchange = draw;
+
 
 function cancel() {
   if (worker) {
@@ -22,6 +61,8 @@ function cancel() {
 
 function clear() {
   cancel();
+  samples = null;
+  trails.hidden = true;
   error.textContent = result.textContent = link.value = '';
 }
 
@@ -30,16 +71,24 @@ function show() {
   if (document.pointerLockElement) document.exitPointerLock();
   window.dispatchEvent(new Event('blur'));
   dialog.showModal();
+  if (!dialog.querySelector('#signals-lab').hidden) signals.enter();
 }
 
 function load() {
+  if (location.hash === '#flybys' || location.hash === '#signals') {
+    select(switches[location.hash === '#flybys' ? 1 : 2]);
+    show();
+    return;
+  }
   const shared = location.hash.startsWith('#scenario=');
   if (!shared && location.hash !== '#scenario' && !new URLSearchParams(location.search).has('experiment')) return;
   clear();
+  select(switches[0]);
   recipe.value = day.value = '';
   try {
     recipe.value = JSON.stringify(shared ? scenarioFromLink(location.href) : example, null, 2);
   } catch (e) { error.textContent = e.message; }
+  dialog.querySelector('#recipe-editor').open = shared;
   show();
 }
 
@@ -47,9 +96,9 @@ recipe.value = JSON.stringify(example, null, 2);
 open.addEventListener('click', show);
 dialog.querySelector('#close-experiment').addEventListener('click', () => dialog.close());
 dialog.addEventListener('close', () => {
-  cancel();
+  leave();
   const url = new URL(location.href);
-  if (/^#scenario(=|$)/.test(url.hash)) url.hash = '';
+  if (/^#(scenario(=|$)|flybys$|signals$)/.test(url.hash)) url.hash = '';
   url.searchParams.delete('experiment');
   if (url.href !== location.href) history.replaceState(history.state, '', url.href);
 });
@@ -57,8 +106,18 @@ dialog.addEventListener('close', () => {
 dialog.addEventListener('keydown', e => e.stopPropagation());
 open.addEventListener('keydown', e => e.stopPropagation());
 link.addEventListener('click', () => link.select());
-dialog.addEventListener('input', clear);
-dialog.querySelector('form').addEventListener('submit', event => {
+const form = dialog.querySelector('#orbits-lab form');
+form.addEventListener('invalid', () => { dialog.querySelector('#recipe-editor').open = true; }, true);
+form.addEventListener('input', clear);
+for (const id of ['reset-recipe', 'null-recipe']) {
+  dialog.querySelector('#' + id).onclick = () => {
+    day.value = '';
+    amplify.checked = true;
+    recipe.value = JSON.stringify(id === 'reset-recipe' ? example : { ...example, commands: [] }, null, 2);
+    form.requestSubmit();
+  };
+}
+form.addEventListener('submit', event => {
   event.preventDefault();
   clear();
   try {
@@ -71,7 +130,11 @@ dialog.querySelector('form').addEventListener('submit', event => {
       if (worker !== job) return;
       cancel();
       if (data.error) { error.textContent = data.error; return; }
-      result.textContent = data.summary;
+      samples = data.samples;
+      slider.max = samples.length - 1;
+      slider.value = slider.max;
+      trails.hidden = false;
+      draw();
       try { link.value = scenarioLink(input, location.href); }
       catch (e) { error.textContent = e.message; }
     };

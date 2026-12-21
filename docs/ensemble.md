@@ -8,7 +8,7 @@ node tools/ensemble.mjs '{"seed":7,"count":20,"days":250,"speedKmS":[75,100],"of
 node --test tests/ensemble.test.mjs
 ```
 
-The CLI runs serially. The browser API schedules trials on two module workers by default. Import it from a Vite module, then call `controller.abort()` to cancel and terminate the pool. The promise rejects on cancellation. Completed batches retain input order. The API is independent of the current viewer and has no menu entry yet.
+The CLI runs serially. The browser API schedules trials on two module workers by default. Import it from a Vite module, then call `controller.abort()` to cancel and terminate the pool. The promise rejects on cancellation. Completed batches retain input order. Choose **Experiments → Flybys** in the viewer or use `/#flybys`. The dialog runs up to 128 trials of up to 256 days. Switch panels or press Cancel to terminate running workers. Save JSON exports both resolutions.
 
 ```js
 import { runEnsemble } from '/src/solar/ensemble-pool.js';
