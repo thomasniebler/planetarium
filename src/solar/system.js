@@ -684,9 +684,13 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       tmp.applyMatrix4(camera.projectionMatrix);
       b.sx = (tmp.x * 0.5 + 0.5) * w; b.sy = (-tmp.y * 0.5 + 0.5) * h;
       b.onScreen = front && b.sx > -50 && b.sx < w + 50 && b.sy > -20 && b.sy < h + 20;
+      b.depth = -tmp.z;
     });
+    const near = discs([]);
     bodies.forEach((b) => {
       let ok = show && b.onScreen && !!sim.alive[b.i];
+      // a moon or planet behind a nearer body's disc keeps its name hidden too
+      if (ok && near.some((d) => d[3] !== b.i && d[4] < b.depth && Math.hypot(b.sx - d[0], b.sy - d[1]) < d[2])) ok = false;
       const j = sim.parent[b.i];
       if (ok && j >= 0 && b.i !== focus) {
         const pb = bodies[j];
@@ -695,6 +699,24 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       b.label.style.display = ok ? '' : 'none';
       if (ok) b.label.style.transform = `translate(${b.sx.toFixed(1)}px,${b.sy.toFixed(1)}px)`;
     });
+  }
+
+  // the bodies big enough on screen to hide what is behind them: [x, y, radius px, index, distance]
+  function discs(out) {
+    const w = innerWidth, h = innerHeight, k = h / 2 / Math.tan((camera.fov * Math.PI) / 360);
+    bodies.forEach((b) => {
+      if (!sim.alive[b.i]) return;
+      tmp.copy(b.group.position).applyMatrix4(camera.matrixWorldInverse);
+      const dist = tmp.length();
+      if (tmp.z >= 0 && dist > radiusOf(b.i)) return;
+      const r = dist > radiusOf(b.i) ? (k * radiusOf(b.i)) / Math.sqrt(dist * dist - radiusOf(b.i) ** 2) : Infinity;
+      if (r < 4) return;
+      tmp.applyMatrix4(camera.projectionMatrix);
+      const x = (tmp.x * 0.5 + 0.5) * w, y = (-tmp.y * 0.5 + 0.5) * h;
+      if (x + r < 0 || x - r > w || y + r < 0 || y - r > h) return;
+      out.push([x, y, r, b.i, dist]);
+    });
+    return out;
   }
 
   computeDisplay();
@@ -772,6 +794,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     bodyAU(i, out) { const p = sim.pos; return out.set(p[3 * i], p[3 * i + 2], -p[3 * i + 1]); },
     radiusAU: (i) => bodies[i].radiusAU,
     labels(show) { placeLabels(show); },
+    discs,
     // the layer is not drawn: its streams' and the swarm's names must not stay frozen on screen
     hideLabels() { placeLabels(false); meteors.hideLabels(); swarm?.hideLabels(); },
     paint() { if (bakeQueue.length) paintNext(); },

@@ -443,6 +443,7 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
       const x = (tmp.x * 0.5 + 0.5) * w, y = (-tmp.y * 0.5 + 0.5) * h;
       const centred = it.kind === 'con' || it.kind === 'mark';
       const bw = it.name.length * 6.6 + 16, x0 = centred ? x - bw / 2 : x - 4, y0 = y - 8;
+      if (ctx.discs?.some((d) => Math.hypot(x - d[0], y - d[1]) < d[2])) continue; // behind a planet
       if (it !== ctx.focusItem && boxes.some((b) => x0 < b[0] + b[2] && x0 + bw > b[0] && y0 < b[1] + 16 && y0 + 16 > b[1])) continue;
       boxes.push([x0, y0, bw]);
       const el = labelEl(used++);

@@ -9,6 +9,9 @@ npm install
 npm run dev
 ```
 
+**Manual:** the *Manual* button on the page (or the ? key, or `?manual` in the address) explains every mode, key and panel,
+and what is measured, simulated or invented.
+
 ## What if Jupiter were 1% heavier?
 
 Run `npm run --silent experiment -- 30 1.01` to print daily JSON samples for 30 days from J2000.

@@ -154,3 +154,30 @@ body.startup-failed :is(#top, #dock, #help) { display: none; }
 
 /* the sky itself glows (rewind to the Big Bang): keep the text readable */
 body.glow .hud, body.glow .facts { text-shadow: 0 0 3px #000, 0 0 8px #000; }
+
+/* the manual (src/manual.js) */
+nav.scenes button.manual-btn { margin-left: 6px; border-style: dashed; }
+#manual { width: min(900px, calc(100vw - 32px)); height: min(720px, calc(100vh - 48px)); padding: 0; border: 1px solid var(--line);
+  border-radius: 10px; background: rgba(10,13,20,.97); color: var(--ink); box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+#manual[open] { display: flex; flex-direction: column; }
+#manual::backdrop { background: rgba(0,0,0,.55); }
+#manual header { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+#manual header h2 { margin: 0; font-size: 16px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-strong); }
+#manual .close { font: inherit; font-size: 22px; line-height: 1; color: var(--ink-2); background: none; border: 0; cursor: pointer; padding: 2px 8px; }
+#manual .close:hover { color: var(--ink-strong); }
+#manual .body { flex: 1; display: flex; min-height: 0; }
+#manual nav { flex: none; width: 210px; padding: 12px 8px 12px 16px; border-right: 1px solid var(--line); overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+#manual nav a { color: var(--ink-2); text-decoration: none; padding: 4px 8px; border-radius: 6px; font-size: 13px; }
+#manual nav a:hover { color: var(--ink-strong); background: rgba(255,255,255,.06); }
+#manual article { flex: 1; overflow-y: auto; padding: 4px 22px 24px; font-size: 14px; line-height: 1.55; }
+#manual section { padding-top: 14px; }
+#manual h3 { margin: 6px 0 8px; font-size: 18px; color: var(--ink-strong); }
+#manual h4 { margin: 14px 0 6px; font-size: 14px; color: var(--accent); }
+#manual table { border-collapse: collapse; margin: 6px 0; width: 100%; }
+#manual td { padding: 3px 14px 3px 0; vertical-align: top; border-bottom: 1px solid rgba(255,255,255,.05); }
+#manual td:first-child { white-space: nowrap; color: var(--accent); font-variant-numeric: tabular-nums; width: 1%; }
+#manual code, #manual pre { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: #cfe3ff; }
+#manual pre { background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; overflow-x: auto; }
+#manual ul, #manual ol { padding-left: 20px; }
+#manual li { margin: 3px 0; }
+@media (max-width: 640px) { #manual nav { display: none; } #manual article { padding: 4px 14px 20px; } }
