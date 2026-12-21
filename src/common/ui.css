@@ -78,9 +78,11 @@ body.ship #credits { display: none; }
 #credits[open] { max-height: 46vh; overflow: auto; }
 #credits p { margin: 6px 0 0; }
 
-#loading { position: fixed; inset: 0; display: grid; place-items: center; background: #02030a; color: var(--ink-2);
+#loading, #startup-error:not(:empty) { position: fixed; inset: 0; display: grid; place-items: center; background: #02030a; color: var(--ink-2);
   font-size: 15px; letter-spacing: .08em; transition: opacity .6s; z-index: 5; }
 #loading.done { opacity: 0; pointer-events: none; }
+#startup-error { padding-inline: 1rem; text-align: center; }
+body.startup-failed :is(#top, #dock, #help) { display: none; }
 
 /* Milky Way rotation curve */
 #curve { width: 300px; }

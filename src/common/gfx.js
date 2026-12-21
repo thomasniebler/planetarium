@@ -17,9 +17,16 @@ export const LOW = query.has('quality')
 
 // logDepth: needed where planets a few thousand km across and orbits of billions of km share one depth buffer
 export function createRenderer({ antialias = false, logDepth = false } = {}) {
-  const renderer = new THREE.WebGLRenderer({ antialias, logarithmicDepthBuffer: logDepth, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(LOW ? 1 : Math.min(devicePixelRatio, 2));
-  renderer.setSize(innerWidth, innerHeight);
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias, logarithmicDepthBuffer: logDepth, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(LOW ? 1 : Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+  } catch (cause) {
+    const error = new Error('Could not initialize WebGL 2', { cause });
+    error.name = 'RendererInitializationError';
+    throw error;
+  }
   document.body.prepend(renderer.domElement);
   return renderer;
 }
