@@ -1292,7 +1292,8 @@ function frame(now, xrFrame) {
   planetLabels = exo && sky ? exo.update({ focus: craft.local === 'exo' ? null : realFocus, camLocal: sky.state.camLocal, sunWorld, fade: fadeNear, show: params.exo, pixelRatio: pr, dt: dtReal, limit: sky.state.limit ?? 6.5 }) : [];
   sky?.update({ away: sight.on ? sight.home : null, standIn: holeInfo?.near ?? 0, sunWorld, fadeNear, fadeFar, earth: sight.on, fov: camera.fov, brightness: params.brightness, pxScale: scale, pixelRatio: pr,
     show: { constellations: params.constellations, photos: params.photos, milkyway: params.milkyway, labels: params.labels && !nearHole && !planetBelow(), exo: params.exo }, hideSun: sunHidden,
-    beta: rel.uBeta.value, horizonUp: sight.on ? earthInfo.horizonUp : null, extra: params.labels ? [...(sight.on ? earthInfo.extra : []), ...planetLabels, ...sLabels] : null, occupied, focusItem: realFocus });
+    beta: rel.uBeta.value, horizonUp: sight.on ? earthInfo.horizonUp : null, extra: params.labels ? [...(sight.on ? earthInfo.extra : []), ...planetLabels, ...sLabels] : null, occupied, focusItem: realFocus,
+    discs: solarWasShown && solar.discs ? solar.discs([]) : null });
   if (boom?.nova.item && sky) {
     // time at the star runs with the ship's time-lapse on board, otherwise with the supernova clock. While the
     // flash is still on its way to the camera, that clock hurries, so the wait is seconds instead of centuries.
