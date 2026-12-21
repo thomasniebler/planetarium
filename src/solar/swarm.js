@@ -387,7 +387,7 @@ export function createSwarmLayer(host) {
   }
 
   return {
-    params, step, followOffset, place,
+    params, step, followOffset, place, hideLabels,
     get active() { return active; },
     get following() { return active && params.follow; },
     hud: () => (active && sim ? ` · snapshot ${k + 1} / ${per().steps} · ${timeLabel(k)} after start` : ''),

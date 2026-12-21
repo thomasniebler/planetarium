@@ -18,7 +18,7 @@ const unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const hash = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296; };
 
-export async function createExoplanets({ scene, sky, rel }) {
+export async function createExoplanets({ scene, sky, rel, sunPlanets = true }) {
   const data = await fetch(`${ASSETS}exo.json`).then((r) => { if (!r.ok) throw new Error(`exo.json: ${r.status}`); return r.json(); });
   const TRANSIT = data.methods.indexOf('Transit');
 
@@ -48,8 +48,9 @@ export async function createExoplanets({ scene, sky, rel }) {
   sky.addItems(fresh, ' (star)');
   // the Sun's own planets, with their real orbits and where they are today
   const sunItem = sky.find('Sun');
+  // (on the one big page the Solar system is a layer of its own, with real gravity: then the Sun gets no stand-in)
   const sol = solarSystemOrbits(Date.now());
-  sunItem.system = { name: 'Sun', lum: 1, hz: habitableZone(1), real: true, planets: sol.map((p) => [p.name, p.a, p.days, p.e, p.radiusKm / 6371, null, null, null, -1]), sol };
+  if (sunPlanets) sunItem.system = { name: 'Sun', lum: 1, hz: habitableZone(1), real: true, planets: sol.map((p) => [p.name, p.a, p.days, p.e, p.radiusKm / 6371, null, null, null, -1]), sol };
   sunItem.flightPc = 4; // "Go to Sun" keeps its wide view; the system shows when zooming in
 
   const marks = markerPoints(hosts.map((it) => ({ local: it.local, sizePc: 1e-4, minPx: 2.6, alpha: 0.3, col: [0.42, 1.0, 0.6] })), markerMaterial(rel));

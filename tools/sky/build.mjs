@@ -95,7 +95,9 @@ const globulars = parseCSV(text('lvdb_gc_harris.csv')).filter((r) => r.distance)
 const hostName = { mw: 'Milky Way', m_031: 'Andromeda', m_033: 'Triangulum', lmc: 'Milky Way', smc: 'Milky Way' };
 const galaxies = parseCSV(text('lvdb_dwarf_all.csv'))
   .filter((r) => r.distance && Number(r.distance) < 5000 && !SIMULATED.has(r.name) && r.confirmed_real !== '0')
-  .map((r) => lv(r, { host: hostName[r.host] ?? (Number(r.distance) < 1400 ? 'Local Group' : 'beyond') }))
+  // shape on the sky (for the generated close-ups): ellipticity 1 - b/a, long axis from north through east; gas seen in radio
+  .map((r) => lv(r, { host: hostName[r.host] ?? (Number(r.distance) < 1400 ? 'Local Group' : 'beyond'),
+    ell: num(r.ellipticity) ?? undefined, pa: num(r.position_angle) ?? undefined, gas: Number(r.flux_HI) > 0 || undefined }))
   .concat(NEIGHBOURS.map((g) => ({ name: g.name, ra: g.ra, dec: g.dec, dist: g.dist, mv: g.mv, rh: null, host: 'beyond' })))
   .sort((a, b) => (a.mv ?? 0) - (b.mv ?? 0));
 const pic = globulars.find((g) => g.name === 'Omega Centauri'); if (!pic) throw new Error('Omega Centauri missing'); pic.photo = 'omegacen';

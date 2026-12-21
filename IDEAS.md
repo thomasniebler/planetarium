@@ -29,11 +29,14 @@ Things that would be fun (or useful) to add later. Nothing here is implemented y
 
 ## Galaxies
 - Live (self-gravitating) N-body disk with a Barnes–Hut tree or on the GPU, so bars and spirals form on their own.
-- Seamless zoom from the solar system out to the real stars (the Local Group scene already goes from the Sun to the Local Group).
+- Planets of the Solar system in the Earth view and the ship from the same simulation (they still use Kepler ellipses there).
+- Red supergiant sizes from bolometric luminosity, limb darkening and starspots on the star close-ups.
+- Galaxy photographs with depth (a separate bulge, dust lanes as an absorbing layer), and the near side of each tilt from measured kinematics.
+- Split the main bundle (the Solar system and the galaxy code load together, 620 kB).
 - Still deeper real stars from Gaia (millions, level-of-detail tiles, streamed by region); the Moon and precession in the Earth view.
 - Gravity assists for the spaceship (the Sun, Sgr A*), a rotating (Kerr) black hole, the sky of the Galactic centre behind it.
 - An all-sky galaxy survey (2MRS) to fill the wedges the Sloan survey leaves empty; VR tested on real headsets, with names in 3D.
-- Dwarf galaxies (M32, NGC 205, Sagittarius dSph, Fornax…) as small satellites; the Magellanic Stream.
+- Dwarf galaxies (M32, NGC 205, Sagittarius dSph, Fornax…) as small satellites in the simulation (they are only drawn today); the Magellanic Stream.
 - Live halos (particles instead of rigid spheres) for a more realistic merger remnant.
 - Run the Local Group backwards to its past (needs care: dynamical friction is not time-reversible).
 

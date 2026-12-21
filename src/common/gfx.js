@@ -15,8 +15,9 @@ export const LOW = query.has('quality')
   ? query.get('quality') === 'low'
   : /llvmpipe|swiftshader|softpipe|software|basic render/i.test(glName);
 
-export function createRenderer() {
-  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+// logDepth: needed where planets a few thousand km across and orbits of billions of km share one depth buffer
+export function createRenderer({ antialias = false, logDepth = false } = {}) {
+  const renderer = new THREE.WebGLRenderer({ antialias, logarithmicDepthBuffer: logDepth, powerPreference: 'high-performance' });
   renderer.setPixelRatio(LOW ? 1 : Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight);
   document.body.prepend(renderer.domElement);

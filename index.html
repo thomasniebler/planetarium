@@ -3,20 +3,22 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Solar system · Planetarium</title>
+  <title>Planetarium</title>
   <link rel="stylesheet" href="/src/common/ui.css" />
 </head>
 <body>
   <div id="labels"></div>
+  <div id="flash" aria-hidden="true"></div>
+  <div id="crosshair" aria-hidden="true"></div>
   <div id="top" class="hud">
     <h1>Planetarium</h1>
-    <nav class="scenes" aria-label="Scenes"><a href="index.html" aria-current="page">Solar system</a><a href="galaxy.html">Milky Way</a><a href="localgroup.html">Local Group</a></nav>
+    <nav class="scenes" id="modes" aria-label="Viewpoint"><button data-mode="space" aria-pressed="true">Fly through space</button><button data-mode="earth" aria-pressed="false">View from Earth</button><button data-mode="ship" aria-pressed="false">Spaceship</button></nav>
     <div class="date" id="date"></div>
     <div class="sub" id="speed"></div>
     <div class="sub" id="event" role="status"></div>
   </div>
   <div id="dock">
-    <div id="info" class="facts"></div>
+    <div id="facts" class="facts"></div>
     <div id="swarm-facts" class="facts" hidden></div>
     <section id="results" class="card" aria-label="Satellite swarm results" hidden>
       <div class="tabs" role="tablist">
@@ -28,14 +30,16 @@
       <div id="table" hidden></div>
     </section>
     <section id="meteor-card" class="card" aria-label="Meteor shower" hidden></section>
+    <div id="curve" class="card" hidden></div>
+    <details id="credits" class="card"><summary>Real sky: data and image credits</summary><div></div></details>
   </div>
   <section id="sky-card" class="card" aria-label="Sky chart from Earth" hidden>
     <h3>Sky from Earth</h3>
     <canvas width="240" height="240" role="img" aria-label="Horizon chart: north up, zenith in the centre, shower radiants as dots"></canvas>
     <p id="sky-status" role="status"></p>
   </section>
-  <div id="help" class="hud">drag: rotate · wheel: zoom · right-drag: pan · click a label: fly there · space: pause · , / . : slower / faster · R: reset</div>
-  <div id="loading">Painting planets…</div>
-  <script type="module" src="/src/main.js"></script>
+  <div id="help" class="hud">drag: rotate · wheel: zoom, from the moons out to the edge of the universe · right-drag: pan · click a name: fly there · E: view from Earth · F: spaceship · B: blow up the selected star · L: its sky · space: run / pause time · , / . : slower / faster · R: planets back to today</div>
+  <div id="loading">Loading…</div>
+  <script type="module" src="/src/galaxy/universe.js"></script>
 </body>
 </html>
