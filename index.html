@@ -10,9 +10,14 @@
   <div id="labels"></div>
   <div id="flash" aria-hidden="true"></div>
   <div id="crosshair" aria-hidden="true"></div>
+  <div id="flight-controls" hidden aria-label="Ship controls">
+    <button id="ship-view" type="button" aria-pressed="true" title="Toggle ship view (V)">Ship view</button>
+    <button id="ship-weapon" type="button" aria-pressed="false" title="Toggle galaxy weapon (Y)">Laser</button>
+    <button id="ship-fire" type="button" title="Fire (Space)">Fire</button>
+  </div>
   <div id="top" class="hud">
     <h1>Planetarium</h1>
-    <nav class="scenes" id="modes" aria-label="Viewpoint"><button data-mode="space" aria-pressed="true">Fly through space</button><button data-mode="earth" aria-pressed="false">View from Earth</button><button data-mode="ship" aria-pressed="false">Spaceship</button><button data-mode="walk" aria-pressed="false">On foot</button><button id="open-commands" type="button" aria-haspopup="dialog" aria-controls="commands" title="Search (Ctrl or Cmd + K)">Search</button><button id="open-experiment" type="button" aria-haspopup="dialog" aria-controls="experiment">Experiments</button><button id="manual-btn" type="button" class="manual-btn" title="Manual (?)">Manual</button></nav>
+    <nav class="scenes" id="modes" aria-label="Viewpoint"><button data-mode="space" aria-pressed="true">Fly through space</button><button data-mode="earth" aria-pressed="false">View from Earth</button><button data-mode="ship" aria-pressed="false">Spaceship</button><button data-mode="walk" aria-pressed="false">On foot</button><button id="open-commands" type="button" aria-haspopup="dialog" aria-controls="commands" title="Search (Ctrl or Cmd + K)">Search</button><button id="open-worlds" type="button" aria-haspopup="dialog" aria-controls="commands">Worlds</button><button id="open-experiment" type="button" aria-haspopup="dialog" aria-controls="experiment">Experiments</button><button id="manual-btn" type="button" class="manual-btn" title="Manual (?)">Manual</button></nav>
     <div class="date" id="date"></div>
     <div class="sub" id="speed"></div>
     <div class="sub" id="event" role="status"></div>
@@ -46,8 +51,24 @@
         aria-controls="command-list" aria-autocomplete="list" placeholder="Saturn, Earth, Jupiter…" autofocus>
       <button type="button">Close</button>
     </header>
+    <div class="world-filters">
+      <label>Discover <select id="world-filter">
+        <option value="all">All destinations</option>
+        <option value="earthlike">Earth-like candidates</option>
+        <option value="habitable">Habitable zone</option>
+        <option value="inhabited">Inhabited (fictional life)</option>
+        <option value="cities">City worlds (fictional)</option>
+      </select></label>
+      <label id="world-scope-label" hidden>Scope <select id="world-scope">
+        <option value="known">Known exoplanets only</option>
+        <option value="100">+ simulated within 100 ly</option>
+        <option value="500">+ simulated within 500 ly</option>
+        <option value="all">+ simulated across HYG catalogue</option>
+      </select></label>
+    </div>
+    <p id="world-note" hidden></p>
     <div id="command-list" role="listbox" aria-label="Commands"></div>
-    <div role="status"></div>
+    <div class="world-pages"><button type="button" id="world-prev" disabled>Previous</button><div role="status"></div><button type="button" id="world-next" disabled>Next</button></div>
   </dialog>
   <dialog id="experiment" aria-labelledby="experiment-title">
     <header>
