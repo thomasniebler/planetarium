@@ -114,7 +114,7 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
   const herds = []; const herdMax = low ? 1 : at ? 1 : 2;
   const dry = (x, z) => { const h = H(x, z); return h > wet(x, z) + 0.4 && Math.hypot(H(x + 3, z) - h, H(x, z + 3) - h) < 1.5 ? h : null; };
   function herd(q, first) {
-    const g = site(); if (!g) return; const list = faunaAt(g.lat, g.lon, g.kind), kind = at ? 'sheep' : list.find((k) => !herds.some((h) => h.kind === k) && rnd() < 0.6) ?? pick(list), A = ANIMALS[kind], big = A.h > 1.7;
+    const g = site(); if (!g) return; const list = faunaAt(g.lat, g.lon, g.kind), kind = ready ? 'sheep' : list.find((k) => !herds.some((h) => h.kind === k) && rnd() < 0.6) ?? pick(list), A = ANIMALS[kind], big = A.h > 1.7;
     for (let i = 0; i < 24; i++) {
       const a = q.yaw + (first ? (i % 2 ? -1 : 1) * (0.3 + 0.05 * i) : (rnd() - 0.5) * 1.6), d = first ? (at ? 38 : big ? 30 : (SHY[kind] ?? 12) + 11) + i * 2 : 130 + rnd() * 120, x = q.sx + Math.sin(a) * d, z = q.sz + Math.cos(a) * d; if (dry(x, z) === null || (at && paved(x + ox, z + oz, 2))) continue;
       const n = Math.max(1, Math.round((A.herd[0] + rnd() * (A.herd[1] - A.herd[0])) * (low ? 0.5 : 1))), c = crowd(kind, 60, group), R = (1.3 + A.h) * Math.sqrt(n) * 1.1, h = { kind, A, crowd: c, x, z, R, aim: rnd() * 6.28, list: [], alarm: 0 };
