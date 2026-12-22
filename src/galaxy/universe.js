@@ -3,6 +3,9 @@
 //    near the Sun it drives the camera, further out it follows (see "Solar system" below)
 //  - the real sky of today: stars, nebulae, clusters, exoplanets, nearby galaxies, the Sloan galaxies
 //  - the Local Group simulated over billions of years: Milky Way, Andromeda, Triangulum and the Magellanic Clouds
+import { createShipView } from './ship-view.js';
+import { aimGalaxy, createGalaxyBursts } from './galaxy-burst.js';
+import { discoverWorlds } from '../world-discovery.js';
 import { distanceText, planetName } from '../catalogue-search.js';
 import { installCommands } from '../commands.js';
 import { openExperiment } from '../solar/experiment-panel.js';
@@ -123,6 +126,10 @@ const glowTex = (() => {
   return new THREE.CanvasTexture(c);
 })();
 const labelRoot = document.getElementById('labels');
+const bursts = createGalaxyBursts(scene, glowTex, LOW);
+const galaxyVisibility = name => bursts.visibility(name);
+let shipView = null, showShip = true, galaxyWeapon = false;
+const flightControls = document.getElementById('flight-controls');
 const PATH = 700, PATH_DT = 10; // points, Myr between points
 const gal = GALAXIES.map((g, i) => {
   const el = document.createElement('div');
@@ -310,6 +317,7 @@ function standHere() {
 }
 function showMode() {
   const mode = onSurface ? 'walk' : sight.on ? 'earth' : craft.on ? 'ship' : 'space';
+  flightControls.hidden = mode !== 'ship';
   document.body.classList.toggle('earth', sight.on); document.body.classList.toggle('ship', craft.on);
   modeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
   helpEl.textContent = { earth: HELP_EARTH, ship: craft.local ? HELP_LOCAL : HELP_SHIP, space: HELP_SPACE, walk: HELP_WALK }[mode];
@@ -762,6 +770,8 @@ vr.state.onSupport = (ok) => { if (ok) fView.add({ go: () => vr.enter().catch((e
 if (innerWidth < 700) gui.close();
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || onSurface) return; // on foot: src/surface has the keys
+  if (craft.on && e.code === 'KeyV') { toggleShipView(); return; }
+  if (craft.on && e.key.toLowerCase() === 'y') { toggleWeapon(); return; }
   if (craft.local) { // among the planets: W/S/Q/E, arrows, wheel and drag are pilot.js's
     if (e.code === 'Space') { e.preventDefault(); fireLaser(); }
     else if (e.code === 'KeyX') LL().pilot.stop();
@@ -828,9 +838,32 @@ function searchDetail({ name, item, planet }) {
 const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => b.name), ...GOTO.slice(1), ...FOCI.slice(1)], {
   mode: setMode, experiment: openExperiment,
   sky: () => sky, distance: searchDetail,
-  go(name, item, planet) {
+  discover(filter, scope) {
+    if (!exo || !sky) return { entries: [], note: 'Loading the catalogue…' };
+    const origin = sceneToEq(camera.position.clone().sub(sunWorld).multiplyScalar(1000).toArray());
+    const range = scope === 'all' ? Infinity : Number(scope) / PC_LY;
+    const nearby = scope === 'known' ? [] : sky.starsWithin(origin, range, { allCatalogue: true, includeGaia: scope !== 'all' })
+      .map(s => ({ ...s, named: s.index !== undefined ? sky.starItem(s.index) : null }));
+    const entries = discoverWorlds({ filter, hosts: exo.hosts, nearby, origin });
+    if (filter !== 'cities') {
+      entries.push({ name: 'Earth', description: 'Confirmed inhabited · 1 R⊕', distPc: Math.hypot(...origin) });
+      entries.sort((a, b) => a.distPc - b.distPc);
+    }
+    const coverage = scope === 'known' ? 'All known exoplanets' : scope === 'all' ? 'Known exoplanets and generated HYG worlds' :
+      'All known exoplanets + generated systems within ' + scope + ' ly of the camera';
+    return { entries, note: coverage + '. Nearest host first. ' +
+      (filter === 'earthlike' ? '0.5–1.6 Earth radii in the modelled habitable zone; atmosphere and life unknown.' :
+       filter === 'habitable' ? 'Orbits in the modelled habitable zone; surface conditions unknown.' :
+       'All extraterrestrial life and cities here are fictional. Land with the ship to visit.') };
+  },
+  go(name, item, planet, star) {
     setMode('space');
     pendingPlanet = null;
+    if (star) {
+      const suffix = planet[0];
+      item = hostOfStar(star);
+      planet = item.system.planets.find(p => p[0] === suffix);
+    }
     if (planet) params.exo = true;
     setFocus(item?.name ?? name, item);
     if (planet?.[1]) {
@@ -841,9 +874,9 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
 });
 skyReady.then(refreshSearch);
 const HELP_EARTH = 'drag: look around · wheel: zoom in · click a name: turn to it · E or Esc: back into space · ?: manual';
-const HELP_SHIP = 'W / S or wheel: faster / slower · drag or arrows: steer · Q / E: roll · click a name: turn towards it · space: fire the laser · X: stop · G: next drive · , / . : time-lapse · R: relativistic view · Esc: leave the ship · ?: manual';
+const HELP_SHIP = 'W / S or wheel: faster / slower · drag or arrows: steer · Q / E: roll · click a name: turn towards it · space: fire · Y: switch weapon · V: ship view · X: stop · G: next drive · , / . : time-lapse · R: relativistic view · Esc: leave the ship · ?: manual';
 const HELP_WALK = 'click: look with the mouse (Esc frees it) · W A S D: walk · Shift: run · space: jump · F or click: laser · E: pick up / talk · G: drop · H: drink · P: you know · T at the ship: take off · ?: manual';
-const HELP_LOCAL = 'W / S or wheel: throttle · Shift: boost · drag or arrows: steer · Q / E: roll · click a name: turn towards it · L: land on the nearest body · space: fire the laser · X: stop · Esc: leave the ship · ?: manual';
+const HELP_LOCAL = 'W / S or wheel: throttle · Shift: boost · drag or arrows: steer · Q / E: roll · click a name: turn towards it · L: land on the nearest body · space: fire · Y: switch weapon · V: ship view · X: stop · Esc: leave the ship · ?: manual';
 let shipInfo = null;
 const fmtYears = (y) => (y < 60 / 3.15576e7 ? `${(y * 3.15576e7).toPrecision(2)} seconds` : y < 3600 / 3.15576e7 ? `${(y * 525960).toFixed(1)} minutes` : y < 1 / 365.25 ? `${(y * 8766).toFixed(1)} hours` : y < 1 ? `${(y * 365.25).toFixed(1)} days` : y < 1e4 ? `${y.toFixed(y < 100 ? 2 : 0)} years`
   : y < 1e6 ? `${(y / 1e3).toFixed(1)} thousand years` : y < 1e9 ? `${(y / 1e6).toFixed(2)} million years` : `${(y / 1e9).toFixed(2)} billion years`);
@@ -999,14 +1032,50 @@ const MISSIONS = [
   { id: 'pluto-drink', text: 'Have a drink on Pluto', action: 'drink', where: 'Pluto', done: false },
 ];
 // what has been destroyed; while on a surface, the surface module keeps the count (and hands it back on leaving)
-const tally = { creatures: 0, sages: 0, buildings: 0, rocks: 0, trees: 0, celestial: 0, stars: 0 };
+const tally = { galaxies: 0, creatures: 0, sages: 0, buildings: 0, rocks: 0, trees: 0, celestial: 0, stars: 0 };
 let carrying = [];                 // what the astronaut has with them, from world to world
 let surface = null, surfaceLoading = null, onSurface = null, surfacePanel = '';
 const surfaceHud = { say: (text, seconds = 5) => toast(text, seconds), setPanel: (html) => { surfacePanel = html; } };
 
 // on board, close over a planet: it fills the view, and the stars' names would float on top of it
 const planetBelow = () => { if (!craft.local) return false; const L = LL(), st = L.pilot.state; return st.nearest > 0 && st.alt < 0.6 * L.radiusAU(st.nearest); };
+function toggleShipView() {
+  showShip = !showShip;
+  document.getElementById('ship-view').setAttribute('aria-pressed', String(showShip));
+}
+function toggleWeapon() {
+  galaxyWeapon = !galaxyWeapon;
+  const button = document.getElementById('ship-weapon');
+  button.textContent = galaxyWeapon ? 'Galaxy pulse' : 'Laser';
+  button.setAttribute('aria-pressed', String(galaxyWeapon));
+  toast(galaxyWeapon ? 'Galaxy pulse armed (fictional). Aim at a galaxy from outside it.' : 'Planet and star laser armed.');
+}
+document.getElementById('ship-view').onclick = toggleShipView;
+document.getElementById('ship-weapon').onclick = toggleWeapon;
+document.getElementById('ship-fire').onclick = () => { if (craft.on && !onSurface) fireLaser(); };
+for (const button of flightControls.querySelectorAll('button')) {
+  button.addEventListener('keydown', e => { if (e.code === 'Space') e.stopPropagation(); });
+}
+function fireGalaxyPulse() {
+  // Galaxy centres in the same scene coordinates as the ship. Use a snapshot
+  // of positions for catalogue galaxies; simulated centres continue to move.
+  const targets = gal.map(g => ({ name: g.def.name, radius: Math.max(1, g.def.stars.Rmax ?? g.def.stars.bulgeA ?? 1),
+    position: () => g.pos }));
+  for (const it of sky?.items ?? []) if (it.kind === 'gal') {
+    const pos = new THREE.Vector3();
+    targets.push({ name: it.name, radius: Math.max(0.2, it.sizePc / 1000), position: () => sky.world(it, pos) });
+  }
+  const hit = aimGalaxy(targets, camera.position, camera.getWorldDirection(new THREE.Vector3()));
+  if (!hit) { toast('Galaxy pulse missed. Aim at a galaxy from outside its disc.'); return; }
+  if (!bursts.start(hit)) { toast('Pulse already active, or too many galaxies reforming. Give them a moment.'); return; }
+  tally.galaxies++;
+  toast(hit.name + ' · POOF! Now reforming from the dust (fictional effect).', 7);
+  emitApi('galaxy-burst', { galaxy: hit.name });
+}
 function fireLaser() {
+  shipView ??= createShipView();
+  shipView.fire(galaxyWeapon);
+  if (galaxyWeapon) { fireGalaxyPulse(); return; }
   if (craft.local) {
     const i = LL().fireLaser();
     if (i >= 0) blowUpBody(i);
@@ -1114,6 +1183,10 @@ function surfaceFrame(dt) {
   handleSurface(ev);
   if (!onSurface) return; // just took off
   surface.render();
+  if (craft.on && !vr.state.presenting) {
+    shipView ??= createShipView();
+    shipView.render(renderer, camera.aspect, dtReal, showShip, shipInfo?.thrust);
+  }
   if (hudTick-- <= 0) {
     const s = onSurface.spec;
     timeEl.textContent = `On ${s.name ?? 'the surface'}`;
@@ -1161,6 +1234,7 @@ function updateShipHud() {
     ['Ship clock, journey', `+ ${fmtYears(s.shipYears)}${i.warp ? '' : ` (runs ${i.gamma < 1.0005 ? 'at the same rate' : `${i.gamma < 10 ? i.gamma.toFixed(2) : Math.round(i.gamma).toLocaleString('en')} × slower`})`}`],
     ['Flown', fmtLy(s.travelled)],
     ['Distance from the Sun', fmtLy(camera.position.distanceTo(sunWorld) / LY_KPC)],
+    ['Galaxies pulsed', tally.galaxies + ' · ' + bursts.active + ' reforming (fictional)'],
   ];
   if (ship.aiming) {
     const d = ship.aiming(tmpA).distanceTo(camera.position) / LY_KPC;
@@ -1183,6 +1257,7 @@ function frame(now, xrFrame) {
   meter.tick(raw);
   const dtReal = Math.min(raw / 1000, 0.1);
   exo?.advance(dtReal);
+  bursts.update(dtReal, camera);
   const galaxyRunning = ready && orbitOwner(solar.owns, params.paused, sight.on, craft) === 'galaxy';
   if (galaxyRunning) {
     const speed = Math.pow(10, params.speedExp);
@@ -1287,7 +1362,7 @@ function frame(now, xrFrame) {
     const dist = camera.position.distanceTo(b.pos), px = (25 * scale) / dist / pr;
     b.glow.position.copy(b.pos);
     b.glow.scale.setScalar(dist * 0.05 * b.lum);
-    b.glow.material.opacity = 0.45 * params.brightness * simFade * Math.max(0, Math.min(1, 1.6 - px / 60)) * (1 - smooth(0.02, 0.2, rel.uBeta.value));
+    b.glow.material.opacity = galaxyVisibility(b.def.name) * 0.45 * params.brightness * simFade * Math.max(0, Math.min(1, 1.6 - px / 60)) * (1 - smooth(0.02, 0.2, rel.uBeta.value));
     const arr = b.path.geometry.attributes.position.array;
     arr.set([b.pos.x, b.pos.y, b.pos.z], 0);
     for (let q = 0; q < b.count; q++) {
@@ -1349,13 +1424,13 @@ function frame(now, xrFrame) {
   }
   starViews?.update({ camera, sunWorld, focus: realFocus, fade: sight.on ? 0 : fadeNear, dt: dtReal });
   // the simulated galaxies hand over to their photo (today), and the Milky Way to its detailed model
-  const shown = galViews ? galViews.update({ camera, fadeNear, fadeFar, show: params.photos, pxScale: scale, pixelRatio: pr }) : {};
+  const shown = galViews ? galViews.update({ camera, fadeNear, fadeFar, visibility: galaxyVisibility, show: params.photos, pxScale: scale, pixelRatio: pr }) : {};
   const mwWeight = mw.ready ? 1 - smooth(2500, 3500, t) : 0;
-  gal.forEach((b) => { const o = b.i === iMW ? mwWeight : shown[b.def.name] ?? 0; for (let k = 0; k < 3; k++) starMat.uniforms.uShow.value[3 * b.i + k] = 1 - o; });
-  mw.update({ center: gal[iMW].pos, weight: mwWeight * simFade, brightness: params.brightness / 0.7, pxScale: scale, minPx: LOW ? 1.2 : 1.5 * pr, cameraDistKpc: dSunKpc });
+  gal.forEach((b) => { const o = b.i === iMW ? mwWeight : shown[b.def.name] ?? 0; for (let k = 0; k < 3; k++) starMat.uniforms.uShow.value[3 * b.i + k] = (1 - o) * galaxyVisibility(b.def.name); });
+  mw.update({ center: gal[iMW].pos, weight: mwWeight * simFade * galaxyVisibility(gal[iMW].def.name), brightness: params.brightness / 0.7, pxScale: scale, minPx: LOW ? 1.2 : 1.5 * pr, cameraDistKpc: dSunKpc });
   ensureSystem(realFocus);
   planetLabels = exo && sky ? exo.update({ focus: craft.local === 'exo' ? null : realFocus, camLocal: sky.state.camLocal, sunWorld, fade: fadeNear, show: params.exo, pixelRatio: pr, limit: sky.state.limit ?? 6.5 }) : [];
-  sky?.update({ away: sight.on ? sight.home : null, standIn: holeInfo?.near ?? 0, sunWorld, fadeNear, fadeFar, earth: sight.on, fov: camera.fov, brightness: params.brightness, pxScale: scale, pixelRatio: pr,
+  sky?.update({ away: sight.on ? sight.home : null, standIn: holeInfo?.near ?? 0, galaxyVisibility, sunWorld, fadeNear, fadeFar, earth: sight.on, fov: camera.fov, brightness: params.brightness, pxScale: scale, pixelRatio: pr,
     show: { constellations: params.constellations, photos: params.photos, milkyway: params.milkyway, labels: params.labels && !nearHole && !planetBelow(), exo: params.exo }, hideSun: sunHidden,
     beta: rel.uBeta.value, horizonUp: sight.on ? earthInfo.horizonUp : null, extra: params.labels ? [...(sight.on ? earthInfo.extra : []), ...planetLabels, ...sLabels] : null, occupied, focusItem: realFocus,
     discs: solarWasShown && solar.discs ? solar.discs([]) : null });
@@ -1403,6 +1478,10 @@ function frame(now, xrFrame) {
     renderer.autoClear = false; renderer.clearDepth();
     renderer.render(exoLayer.scene, exoLayer.camera);
     renderer.autoClear = true;
+  }
+  if (craft.on && !vr.state.presenting) {
+    shipView ??= createShipView();
+    shipView.render(renderer, camera.aspect, dtReal, showShip, shipInfo?.thrust);
   }
   if (hudTick-- <= 0) {
     if (craft.local) updateLocalShipHud();

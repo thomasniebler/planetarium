@@ -47,6 +47,20 @@ Under **Real sky (today)** toggle the provenance notes for model assumptions, cl
   while waiting for the flash, even with orbits paused. With light travel enabled the observed age is the
   source age minus the current light delay. Satellite swarm playback keeps its separate January 2011 epoch.
 
+## Discover worlds and fly your ship
+
+Use **Worlds** next to Search. Browse the entire exoplanet catalogue for planets of 0.5–1.6 Earth radii
+(measured or estimated from mass) in the modelled habitable zone, or broaden the filter to all planets
+in that zone. The inhabited and city filters show the seeded fictional surface model. Earth is confirmed;
+the extraterrestrial life displayed here is invented. Include generated planets within 100 or 500 light-years
+of the camera, or across the HYG catalogue. The nearby scopes also include loaded Gaia stars.
+Results are sorted by distance to the host and paginated; choose one to fly to it.
+
+On board, **V** toggles the rocket model and **Y** selects the laser or Galaxy pulse (Space to fire).
+The pulse disperses named galaxies into a glowing dust cloud which reforms over 12 real seconds.
+This arcade effect does not alter masses, catalogue positions or gravitational integration.
+The ship is drawn at a stable camera-relative scale and does not change the flight controls.
+
 ## One zoom from the planets to the galaxies
 
 - **Near the Sun** (closer than 2,000 AU) the Solar-system simulation has the camera: planets, moons, orbits, meteor
