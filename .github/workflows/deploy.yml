@@ -48,3 +48,17 @@ jobs:
             dist/ "drthoni@thomas-niebler.de:$DEPLOY_PATH/"
         env:
           DEPLOY_PATH: /var/www/virtual/drthoni/planetarium.thomas-niebler.de
+
+      # The meeting point for several visitors (server/). After the page, so that trouble here never holds the page back.
+      - name: Install or update the service behind /live
+        run: |
+          ssh -i ~/.ssh/id_deploy -o IdentitiesOnly=yes "$HOST" 'mkdir -p ~/planetarium-live/server'
+          rsync -az --delete --exclude=node_modules \
+            -e "ssh -i ~/.ssh/id_deploy -o IdentitiesOnly=yes" \
+            server/ "$HOST:planetarium-live/server/"
+          ssh -i ~/.ssh/id_deploy -o IdentitiesOnly=yes "$HOST" 'bash -l ~/planetarium-live/server/install.sh'
+        env:
+          HOST: drthoni@thomas-niebler.de
+
+      - name: Ask the service through the page's address
+        run: curl -fsS --retry 6 --retry-delay 5 --retry-all-errors https://planetarium.thomas-niebler.de/live/health
