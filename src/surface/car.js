@@ -66,7 +66,7 @@ export function createCar({ scene, low, camera, hooks }) {
   // the few that matter in this picture
   function gather(x, z, reach) {
     W.near = []; W.bumps = []; nearTrees(x, z); nearRocks(); W.at = [x, z]; if (W.city !== W.world.towers?.version) fillGrid();
-    const trap = hooks.trap?.(); if (trap && Math.hypot(trap.x - x, trap.z - z) < reach) W.near.push({ x: trap.x, z: trap.z, r: 0.1, what: 'trap', breaks: 4, cost: 0.04, alive: () => true });
+    const trap = hooks.trap?.(); if (trap && Math.hypot(trap.x - x, trap.z - z) < reach) W.near.push({ x: trap.x, z: trap.z, r: 0.1, top: trap.y + 2.8, what: 'trap', breaks: 4, cost: 0.04, alive: () => true });
     if (W.world.town) W.near.push(...hooks.houses(x, z, reach));
     const seen = new Set();
     for (const g of [W.grid, W.trees, W.boulders]) if (g) for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((z - reach) / CELL); j <= Math.floor((z + reach) / CELL); j++) {
