@@ -41,7 +41,7 @@ The key belongs to the machine only, never into the repository or the page:
 
 ```sh
 (umask 077; read -rsp 'Key: ' K; echo "ANTHROPIC_API_KEY=$K" > ~/.planetarium-live.env)
-cd ~/planetarium-live && git pull && cd server && npm ci
+cd ~/planetarium-live/server
 npm run --silent try > ~/remarks.md     # fifty situations to read through first, about one cent
 supervisorctl restart planetarium-live  # {"remarks":true} in /live/health
 ```
@@ -58,25 +58,13 @@ curl localhost:8765/live/health
 
 ## On an Uberspace 7
 
-It must not live in the web folder: the deployment deletes everything there that is not part of the page. Once, over SSH:
+The deployment (`.github/workflows/deploy.yml`) copies this folder to `~/planetarium-live/server` after every push to `main` and runs `install.sh`
+there. That installs the packages, writes the supervisord service, leads `/live` to it and restarts it when its files have changed. It stops
+without touching anything if the port or the address belongs to something else. It lives outside the web folder, because the deployment deletes
+everything there that is not part of the page.
 
-```sh
-git clone --depth 1 https://github.com/thomasniebler/planetarium.git ~/planetarium-live
-cd ~/planetarium-live/server && npm ci
-mkdir -p ~/etc/services.d
-cat > ~/etc/services.d/planetarium-live.ini <<'INI'
-[program:planetarium-live]
-directory=%(ENV_HOME)s/planetarium-live/server
-command=node index.js
-environment=PORT="8765"
-autostart=yes
-autorestart=yes
-startsecs=10
-INI
-supervisorctl reread && supervisorctl update && supervisorctl status planetarium-live
-uberspace web backend set planetarium.thomas-niebler.de/live --http --port 8765
-curl https://planetarium.thomas-niebler.de/live/health    # {"ok":true,"online":0,"rooms":0,"remarks":false}
-```
+`curl https://planetarium.thomas-niebler.de/live/health` answers `{"ok":true,…}`; `addresses` says whether the proxy names the visitors' addresses
+(only then does the limit per address work). Logs: `supervisorctl tail planetarium-live stderr`.
 
-Update: `cd ~/planetarium-live && git pull && cd server && npm ci && supervisorctl restart planetarium-live`.
-Remove: `uberspace web backend del planetarium.thomas-niebler.de/live`, `supervisorctl stop planetarium-live`, then delete the ini file and the folder.
+Remove: delete the two last steps of the workflow, then `uberspace web backend del planetarium.thomas-niebler.de/live`,
+`supervisorctl stop planetarium-live`, `rm ~/etc/services.d/planetarium-live.ini`, `supervisorctl reread && supervisorctl update`, `rm -r ~/planetarium-live`.

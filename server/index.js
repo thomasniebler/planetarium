@@ -14,7 +14,7 @@ export function createLive(options = {}) {
   const o = { ...HOUSE, ...options }, rooms = createRooms(), addresses = new Map();
   const http = createServer((req, res) => {
     const answer = (code, body = {}) => { if (!res.headersSent) res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body)); };
-    if (req.method === 'GET' && req.url === `${o.path}/health`) return answer(200, { ok: true, online: rooms.size, rooms: rooms.rooms, remarks: !!o.remarks });
+    if (req.method === 'GET' && req.url === `${o.path}/health`) return answer(200, { ok: true, online: rooms.size, rooms: rooms.rooms, remarks: !!o.remarks, addresses: !!addressOf(req) });     // addresses: does the proxy name the visitor's?
     if (req.method !== 'POST' || req.url !== `${o.path}/remark` || !o.remarks) return answer(404);
     if (!o.origins.includes(req.headers.origin)) return answer(403);
     // one of the Lanternfolk is asked for a word (remarks.js)

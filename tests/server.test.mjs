@@ -63,7 +63,7 @@ test('only our own page gets in, and only so many of them', async (t) => {
   a.ws.close(); await a.closed; await new Promise((r) => setTimeout(r, 50)); await visit(from('1.1.1.1'));
   const inner = await house(t, { mostPerAddress: 1 }); for (let i = 0; i < 3; i++) await inner.visit(from('10.0.0.7'));      // a proxy behind the proxy is not one visitor
   const get = (path) => new Promise((r) => request({ port, path, host: '127.0.0.1' }, (res) => { let s = ''; res.on('data', (d) => s += d); res.on('end', () => r([res.statusCode, s])); }).end());
-  assert.deepEqual(await get('/live/health'), [200, '{"ok":true,"online":3,"rooms":0,"remarks":false}']); assert.equal((await get('/'))[0], 404);
+  assert.deepEqual(await get('/live/health'), [200, '{"ok":true,"online":3,"rooms":0,"remarks":false,"addresses":false}']); assert.equal((await get('/'))[0], 404);
 });
 
 test('a dead connection is noticed and leaves its room', async (t) => {
