@@ -325,6 +325,9 @@ Data and image credits:
 - Galaxy photographs: Digitized Sky Survey 2 (STScI/NASA), Pan-STARRS1 and the DESI Legacy Imaging Surveys, via
   CDS hips2fits; built by `python3 tools/sky/build-galaxies.py` (needs numpy, scipy, Pillow). Sources per galaxy in
   `public/sky/galaxies.json`.
+- Twigs and bark on the trees of the surface worlds: photographs from [EZ-Tree](https://github.com/dgreenheck/ez-tree)
+  by Daniel Greenheck, MIT (bark originally from Poly Haven, CC0, and TextureCan); built by `python3 tools/surface/build-foliage.py`
+  (needs numpy, scipy, Pillow). Licence: `public/surface/LICENSE.txt`.
 - Sky survey used for checking positions: Digitized Sky Survey (STScI/NASA), served by CDS Strasbourg.
 
 ### Spaceship

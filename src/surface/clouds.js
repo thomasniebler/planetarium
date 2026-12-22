@@ -11,7 +11,7 @@ import { ATMO_GLSL } from './atmosphere.js';
 
 const TILE = 18000;        // m after which the cloud field repeats
 const PERIOD = 14;         // s between two paintings
-const COLS = 48;           // strips a painting is made of
+const COLS = 96;           // strips a painting is made of
 
 // Lookups for other materials. cloudSun: share of the sunlight that reaches the world point p;
 // cloudSky: the clouds in direction d, rgb = their light, a = how much of what is behind them shines through.
@@ -46,6 +46,7 @@ float density(vec3 p, bool fine) {
   vec2 q = (p.xz - uOff) / ${TILE.toFixed(1)};
   float wide = texture(tNoise, vec3(q, 0.21)).r * 0.55 + texture(tNoise, vec3(q * 3.0, 0.63)).r * 0.45;
   float c = remap(wide, 1.0 - uCover, 1.0 - uCover + 0.22);
+  c *= smoothstep(0.0, 0.3, c);                      // no lone scraps of cloud
   if (c <= 0.0) return 0.0;
   // flat bases, heads that rise higher where the cloud is wide
   float prof = smoothstep(0.0, 0.06, h) * (1.0 - smoothstep(0.2 + 0.55 * c * c, 0.38 + 0.61 * c + 0.001, h));
@@ -55,7 +56,8 @@ float density(vec3 p, bool fine) {
   float d = remap(c * prof, 0.62 * (1.0 - puff), 1.0);
   if (d <= 0.0 || !fine) return d;
   vec3 e = texture(tNoise, vec3(q * 40.0, h * s * 40.0 / ${TILE.toFixed(1)})).rgb;
-  return remap(d, 0.32 * (1.0 - mix(e.g, e.b, 0.45)) * (1.0 - 0.5 * d), 1.0);
+  float w = texture(tNoise, vec3(q * 97.0, h * s * 97.0 / ${TILE.toFixed(1)}) + e.r * 0.3).b;
+  return remap(d, 0.46 * (1.0 - (0.5 * e.g + 0.3 * e.b + 0.2 * w)) * (1.0 - 0.55 * d), 1.0);
 }`;
 
 const QUAD_VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -76,7 +78,7 @@ export function weather(spec, prm) {
   return none;                                                     // Titan and the like: haze all the way up
 }
 
-export function createCloudSky(renderer, atmoU, { width = 2560, height = 768 } = {}) {
+export function createCloudSky(renderer, atmoU, { width = 3840, height = 1152 } = {}) {
   const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true;
   // Without a renderable half-float format the panoramas are 8-bit, with the light squeezed into 0..1.
   const hdr = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
@@ -152,8 +154,8 @@ export function createCloudSky(renderer, atmoU, { width = 2560, height = 768 } =
             float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
             float ph = mix(hg(mu, 0.72), hg(mu, -0.2), 0.55);
             vec3 Lc = vec3(0.0);
-            for (int i = 0; i < 110; i++) {
-              float dt = clamp(t * 0.009, 26.0, 150.0);
+            for (int i = 0; i < 150; i++) {
+              float dt = clamp(t * 0.0075, 20.0, 150.0);
               if (i == 0) t += jit * dt;
               if (t > t1) break;
               vec3 p = d * t; p.y += t * t * (1.0 - d.y * d.y) / (2.0 * uR);

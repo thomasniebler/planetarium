@@ -89,13 +89,15 @@ export function createPost(renderer, atmoU, cloudU = {}) {
           glare += 0.05 * pow(abs(cos(a * 3.0)), 60.0) * exp(-r * 5.0);
           c += sunC * glare * vis;
         }
-        // a touch more colour (ACES flattens saturation in the highlights), gentle vignette, dither against banding
-        c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.12), 0.0);
-        c *= 1.0 - 0.22 * dot(vUv - 0.5, vUv - 0.5) * 2.0;
-        c += (fract(sin(dot(gl_FragCoord.xy + uTime, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.004;
+        // gentle vignette
+        c *= 1.0 - 0.3 * dot(vUv - 0.5, vUv - 0.5) * 2.0;
         gl_FragColor = vec4(max(c, 0.0), 1.0);
         #include <tonemapping_fragment>
+        // AgX keeps bright colours from turning neon but is flat: contrast and some colour back, like a print from film
+        vec3 g = pow(max(gl_FragColor.rgb, 0.0), vec3(1.34)) * 1.08; float gl = dot(g, vec3(0.2126, 0.7152, 0.0722));
+        gl_FragColor.rgb = clamp(mix(vec3(gl), g, 1.22), 0.0, 1.0);
         #include <colorspace_fragment>
+        gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy + uTime, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 170.0;   // a little grain, against banding
       }`,
     depthTest: false, depthWrite: false,
   });
@@ -162,9 +164,11 @@ export function createPost(renderer, atmoU, cloudU = {}) {
       renderer.render(scene, camera);
       const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
       quad.material = aoMat; renderer.setRenderTarget(aoRT); renderer.render(pscene, pcam);
-      quad.material = mat; renderer.toneMapping = tm;
+      quad.material = mat; renderer.toneMapping = THREE.AgXToneMapping;
+      const ex = renderer.toneMappingExposure; renderer.toneMappingExposure = ex * 1.75;
       renderer.setRenderTarget(prev);
       renderer.render(pscene, pcam);
+      renderer.toneMapping = tm; renderer.toneMappingExposure = ex;
     },
     dispose() { aoRT.dispose(); aoMat.dispose(); rt.dispose(); depth.dispose(); mat.dispose(); quad.geometry.dispose(); },
   };

@@ -1,4 +1,4 @@
-// Props for the surface worlds: the ship, the laser pistol, cargo crates, boulders, (alien) trees, city towers with
+// Props for the surface worlds: boulders, (alien) trees, city towers with
 // lit windows, sky traffic, the gas-giant platform and its cloud sea. All procedural; instanced where numerous.
 import * as THREE from 'three';
 import { rng, fbm3, GLSL_NOISE, patchMaterial } from './noise.js';
@@ -9,139 +9,6 @@ import { ALBEDO } from './terrain.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const C = (r, g, b) => new THREE.Color(r, g, b);
-
-// ---- ship (persistent across worlds) -------------------------------------------------------------------------------
-// Hull livery painted on a canvas: panel seams, rivet rows, a roll-pattern checker band and vertical lettering.
-function hullTexture(low) {
-  const W = 1024, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H;
-  const x = c.getContext('2d'), R = rng(77);
-  x.fillStyle = '#eef0f3'; x.fillRect(0, 0, W, H);
-  for (let i = 0; i < 1400; i++) { x.fillStyle = `rgba(${R() < 0.5 ? '0,0,0' : '255,255,255'},${R() * 0.035})`; x.fillRect(R() * W, R() * H, 2 + R() * 20, 1 + R() * 3); }
-  // soot streaks rising from the bottom (the engine)
-  for (let i = 0; i < 60; i++) {
-    const gx = R() * W, g = x.createLinearGradient(0, H, 0, H * (0.55 + 0.3 * R()));
-    g.addColorStop(0, 'rgba(40,36,32,0.35)'); g.addColorStop(1, 'rgba(40,36,32,0)');
-    x.fillStyle = g; x.fillRect(gx, 0, 3 + R() * 10, H);
-  }
-  x.strokeStyle = 'rgba(70,76,86,0.75)'; x.lineWidth = 2;
-  for (const y of [70, 190, 330, 450]) { x.beginPath(); x.moveTo(0, y); x.lineTo(W, y); x.stroke(); }
-  for (let i = 0; i < 8; i++) { x.beginPath(); x.moveTo(i * W / 8 + 30, 0); x.lineTo(i * W / 8 + 30, H); x.stroke(); }
-  x.fillStyle = 'rgba(90,96,106,0.8)';
-  for (const y of [64, 76, 184, 196, 324, 336, 444, 456]) for (let k = 0; k < W; k += 16) { x.beginPath(); x.arc(k + 4, y, 1.6, 0, 7); x.fill(); }
-  // roll-pattern checker band near the top
-  for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#1c1e22' : '#eef0f3'; x.fillRect(i * W / 8, 8, W / 8, 46); }
-  // lettering, written down the side
-  x.save(); x.translate(W * 0.5 + 18, 110); x.rotate(Math.PI / 2);
-  x.fillStyle = '#1c1e22'; x.font = 'bold 44px sans-serif'; x.fillText('PLANETARIUM', 0, 0); x.restore();
-  x.save(); x.translate(W * 0.5 - 30, 110); x.rotate(Math.PI / 2);
-  x.fillStyle = '#c8322b'; x.font = 'bold 30px monospace'; x.fillText('PX-7  \u2605', 0, 0); x.restore();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = low ? 1 : 8;
-  return t;
-}
-
-export function createShip(low) {
-  const g = new THREE.Group();
-  // LOW: Phong (much cheaper per pixel on software renderers); otherwise PBR with the sky as environment light
-  const Std = low ? ({ roughness, metalness, ...o }) => new THREE.MeshPhongMaterial({ ...o, shininess: 60 * (1 - roughness), specular: 0x555555 })
-    : (o) => new THREE.MeshStandardMaterial(o);
-  const hull = Std({ color: 0xd8dde6, map: hullTexture(low), roughness: 0.38, metalness: low ? 0.1 : 0.45 });
-  const red = low ? Std({ color: 0xc8322b, roughness: 0.4, metalness: 0.05 })
-    : new THREE.MeshPhysicalMaterial({ color: 0xc8322b, roughness: 0.5, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.12 });
-  const dark = Std({ color: 0x2a2d33, roughness: 0.55, metalness: low ? 0.2 : 0.7 });
-  const steel = Std({ color: 0x9aa2ad, roughness: 0.3, metalness: low ? 0.3 : 0.9 });
-  const glass = Std({ color: 0x0c2238, emissive: 0x2a7fc0, emissiveIntensity: 0.5, roughness: 0.05, metalness: 0.2 });
-  const glow = new THREE.MeshBasicMaterial({ color: 0xffb060 });
-  const seg = low ? 16 : 32;
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.45, 6, seg, 1, true), hull); body.position.y = 4.4;
-  // ogive nose (lathe profile) instead of a plain cone
-  const prof = [];
-  for (let i = 0; i <= 12; i++) { const t = i / 12; prof.push(new THREE.Vector2(1.25 * Math.sqrt(1 - t * t * 0.98) * (1 - t * 0.15), t * 3.4)); }
-  const nose = new THREE.Mesh(new THREE.LatheGeometry(prof, seg), red); nose.position.y = 7.4;
-  const tipCap = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 6), steel); tipCap.position.y = 10.8;
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.48, 0.7, seg), red); band.position.y = 2.2;
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(1.27, 0.06, 6, seg), steel); collar.rotation.x = Math.PI / 2; collar.position.y = 7.4;
-  const win = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 10), glass); win.position.set(0, 6.4, 1.17); win.scale.z = 0.45;
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.07, 8, 24), steel); rim.position.set(0, 6.4, 1.2);
-  rim.rotation.x = -0.035;
-  const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 1.12, 1.0, seg, 1, true), dark); bell.position.y = 1.1;
-  const bellIn = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.08, 0.98, seg, 1, true), new THREE.MeshBasicMaterial({ color: 0x4a2a18, side: THREE.BackSide }));
-  bellIn.position.y = 1.1;
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.2, 0.5, seg), dark); base.position.y = 1.55;
-  const flame = new THREE.Mesh(new THREE.CircleGeometry(0.72, 16), glow); flame.rotation.x = Math.PI / 2; flame.position.y = 0.62;
-  g.add(body, nose, tipCap, band, collar, win, rim, bell, bellIn, base, flame);
-  // swept fins: an extruded, bevelled trapezoid
-  const fs = new THREE.Shape();
-  fs.moveTo(0, 0); fs.lineTo(1.5, -0.6); fs.lineTo(1.6, 0.4); fs.lineTo(0, 2.9); fs.lineTo(0, 0);
-  const finGeo = new THREE.ExtrudeGeometry(fs, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2 });
-  finGeo.translate(0, 0, -0.04);
-  for (let i = 0; i < 4; i++) {
-    const a = i * Math.PI / 2 + Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a);
-    const fin = new THREE.Mesh(finGeo, red);
-    fin.position.set(ca * 1.38, 1.3, sa * 1.38); fin.rotation.y = -a;
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 3.0, 8), steel);
-    leg.position.set(ca * 2.1, 1.25, sa * 2.1); leg.rotation.set(-sa * 0.45, 0, ca * 0.45);   // from the hull out to the foot
-    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.6, 6), dark);
-    strut.position.set(ca * 1.75, 1.0, sa * 1.75); strut.rotation.set(-sa * 0.9, 0, ca * 0.9);
-    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.12, 12), dark);
-    foot.position.set(ca * 2.75, 0.06, sa * 2.75);
-    g.add(fin, leg, strut, foot);
-  }
-  g.userData.hull = hull;
-  g.userData.flame = flame;
-  return g;
-}
-
-// ---- laser pistol (rendered in a separate overlay pass) ------------------------------------------------------------
-export function createPistol(low) {
-  const g = new THREE.Group();
-  const metal = low ? new THREE.MeshPhongMaterial({ color: 0xb8c0cc, specular: 0xffffff, shininess: 80 })
-    : new THREE.MeshStandardMaterial({ color: 0xc8d0dc, roughness: 0.22, metalness: 0.95 });
-  const red = low ? new THREE.MeshPhongMaterial({ color: 0xd0302a, specular: 0x666666, shininess: 40 })
-    : new THREE.MeshPhysicalMaterial({ color: 0xd0302a, roughness: 0.45, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.1 });
-  const grip = new THREE.MeshStandardMaterial({ color: 0x3a2a22, roughness: 0.8, metalness: 0 });
-  const tipMat = new THREE.MeshBasicMaterial({ color: 0x66ffcc });
-  const coil = new THREE.MeshBasicMaterial({ color: 0x3affc0 });
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.22, 24), red); body.rotation.x = Math.PI / 2;
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), metal); cap.rotation.x = Math.PI / 2; cap.position.z = 0.11;
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.16, 16), metal); barrel.rotation.x = Math.PI / 2; barrel.position.z = -0.17;
-  const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.008, 8, 24), metal); ring1.position.z = -0.14;
-  const ring2 = ring1.clone(); ring2.position.z = -0.2; ring2.scale.setScalar(0.8);
-  const glowRing = new THREE.Mesh(new THREE.TorusGeometry(0.0375, 0.004, 6, 24), coil); glowRing.position.z = -0.05;
-  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 10), tipMat); tip.position.z = -0.255;
-  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.05, 0.1), metal); fin.position.set(0, 0.05, 0.03);
-  const sight = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.03), metal); sight.position.set(0, 0.048, -0.09);
-  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.05), grip); handle.position.set(0, -0.07, 0.07); handle.rotation.x = 0.35;
-  const guard = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.004, 6, 16, Math.PI), metal); guard.position.set(0, -0.045, 0.02); guard.rotation.set(0, Math.PI / 2, Math.PI);
-  g.add(body, cap, barrel, ring1, ring2, glowRing, tip, fin, sight, handle, guard);
-  g.userData.tip = tip;
-  g.userData.tipMat = tipMat;
-  return g;
-}
-
-// ---- cargo crate ---------------------------------------------------------------------------------------------------
-let crateMat = null;
-export function crateMaterial() {
-  if (crateMat) return crateMat;
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const x = c.getContext('2d');
-  x.fillStyle = '#9a6b3a'; x.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 6; i++) { x.fillStyle = i % 2 ? '#8d5f31' : '#a77543'; x.fillRect(0, i * 21 + 2, 128, 19); }
-  x.strokeStyle = '#5a3b1c'; x.lineWidth = 8; x.strokeRect(4, 4, 120, 120);
-  x.beginPath(); x.moveTo(8, 8); x.lineTo(120, 120); x.stroke();
-  x.fillStyle = 'rgba(20,20,20,0.85)'; x.font = 'bold 22px monospace'; x.textAlign = 'center';
-  x.fillText('CARGO', 64, 40); x.font = 'bold 13px monospace'; x.fillText('THIS WAY UP', 64, 92); x.fillText('(PROBABLY)', 64, 108);
-  x.font = 'bold 26px monospace'; x.fillText('\u2191', 64, 72);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  crateMat = new THREE.MeshLambertMaterial({ map: t });
-  return crateMat;
-}
-const itemGeo = new THREE.BoxGeometry(0.6, 0.6, 0.6);
-export function createItem(id) {
-  const mat = id === 'crate' ? crateMaterial() : new THREE.MeshLambertMaterial({ color: 0x7799bb });
-  const m = new THREE.Mesh(itemGeo, mat);
-  m.userData.shared = true;
-  return m;
-}
 
 // ---- boulders / ice blocks -----------------------------------------------------------------------------------------
 // An icosphere squashed and pushed around by 3D noise, with a few flat "fracture" planes cut into it so it reads as a
@@ -218,7 +85,9 @@ export const ROCK_FRAG = {
 export function rockUniforms(spec, env) {
   const living = spec.kind === 'terran' || spec.kind === 'ocean', c = spec.colors;
   const g = c.ground2 ?? c.ground, l = (g[0] + g[1] + g[2]) / 3;
-  const c1 = living ? g.map((v) => 0.55 * l + 0.45 * v) : c.ground, c2 = living ? c1.map((v) => v * 0.6) : c.ground2;
+  const dry = spec.kind === 'desert';
+  const c1 = living ? g.map((v) => 0.55 * l + 0.45 * v) : dry ? c.ground.map((v) => 0.35 * l + 0.62 * v) : c.ground;
+  const c2 = living ? c1.map((v) => v * 0.6) : dry ? c.ground2.map((v) => 0.5 * l + 0.35 * v) : c.ground2;     // basalt under the dust
   return { uC1: { value: new THREE.Color().fromArray(c1) }, uC2: { value: new THREE.Color().fromArray(c2) }, uAlb: { value: living ? 0.6 : (ALBEDO[spec.kind] ?? 0.8) * 0.95 },
     tGA: { value: env.tex.sand }, tGR: { value: env.tex.rock } };
 }
@@ -277,7 +146,7 @@ export function towerMaterial(c1, c2, low, atmoU) {
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   const u = {
     uDay: { value: 1 }, uC1: { value: new THREE.Color().fromArray(c1) }, uC2: { value: new THREE.Color().fromArray(c2) },
-    uSkyZen: atmoU.uSkyZen, uSkyHor: atmoU.uSkyHor, uSunG: atmoU.uSunG, uSunDir: atmoU.uSunDir, uGround: { value: 0 },
+    uSkyZen: atmoU.uSkyZen, uSkyHor: atmoU.uSkyHor, uSkyAmb: atmoU.uSkyAmb, uSunG: atmoU.uSunG, uSunDir: atmoU.uSunDir, uGround: { value: 0 },
   };
   mat.userData.u = u;
   patchMaterial(mat, 'tower' + (low ? '-low' : ''), {
@@ -287,7 +156,7 @@ export function towerMaterial(c1, c2, low, atmoU) {
       #ifdef USE_INSTANCING_COLOR
         vData = instanceColor;
       #endif`,
-    fragPars: `${GLSL_NOISE} uniform float uDay; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uSkyZen; uniform vec3 uSkyHor;
+    fragPars: `${GLSL_NOISE} uniform float uDay; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uSkyZen; uniform vec3 uSkyHor; uniform vec3 uSkyAmb;
       uniform vec3 uSunG; uniform vec3 uSunDir; uniform float uGround;
       varying vec3 vWP; varying vec3 vON; varying vec3 vData;`,
     fragColor: `
@@ -300,7 +169,8 @@ export function towerMaterial(c1, c2, low, atmoU) {
         * (0.8 + 0.35 * fract(seed * 13.7));` : `
       float pk = fract(seed * 7.13);
       vec3 base = pk < 0.3 ? mix(uC1, uC2, fract(seed * 3.1)) : pk < 0.5 ? vec3(0.66, 0.56, 0.44) : pk < 0.7 ? vec3(0.78, 0.78, 0.76)
-        : pk < 0.88 ? vec3(0.2, 0.23, 0.28) : vec3(0.55, 0.3, 0.24);
+        : pk < 0.88 ? vec3(0.2, 0.23, 0.28) : vec3(0.34, 0.2, 0.16);
+      base = mix(vec3(dot(base, vec3(0.33))), base, 0.7) * 0.8;
       base *= 0.8 + 0.35 * fract(seed * 13.7);`}
       float side = step(abs(vON.y), 0.5);
       float hu = abs(vON.x) > 0.5 ? vWP.z : vWP.x;
@@ -321,29 +191,72 @@ export function towerMaterial(c1, c2, low, atmoU) {
       float litA = mix(0.3 - 0.2 * uDay, lit, aa);
       float wh = sh21(id * 1.7 + 3.0);
       vec3 wcol = mix(vec3(1.0, 0.72, 0.38), vec3(0.75, 0.88, 1.0), step(0.65, wh)) * (0.25 + 0.5 * fract(wh * 13.0));
-      // glass: reflect the sky (gradient by the reflected ray's elevation), Fresnel-weighted, with a sun glint
       vec3 tintG = mix(vec3(0.02, 0.05, 0.07), vec3(0.03, 0.06, 0.05), step(0.5, fract(seed * 5.3)));   // blue or green glass
+      vec3 roof = base * 0.45;
       ${low ? `
       // LOW: no per-pixel reflection maths, just a fixed share of the sky's colour
-      vec3 glass = tintG + mix(uSkyHor, uSkyZen, 0.6) * 0.3;` : `
-      vec3 V = normalize(cameraPosition - vWP);
-      vec3 Nw = normalize(vON);
-      vec3 Rr = reflect(-V, Nw);
-      float fres = 0.06 + 0.94 * pow(1.0 - max(dot(V, Nw), 0.0), 5.0);
-      // the reflected sky, with the zenith's blue weighted up (facades mostly mirror the sky high above the street)
-      vec3 skyR = mix(uSkyHor, uSkyZen * 1.6, smoothstep(-0.05, 0.5, Rr.y)) * (Rr.y < 0.0 ? 0.35 : 1.0);
-      skyR *= 0.85 + 0.3 * svn(vec2(id.x * 0.37, id.y * 0.21) + seed * 5.0);
-      vec3 glass = tintG + skyR * (0.25 + 0.6 * fres) + uSunG * pow(max(dot(Rr, uSunDir), 0.0), 300.0) * 6.0;`}
-      // facade frame: spandrels slightly darker, pilasters between bays
+      vec3 glass = tintG + mix(uSkyHor, uSkyZen, 0.6) * 0.3;
       vec3 frame = base * (0.85 + 0.15 * step(0.5, f.y)) * (style < 0.25 ? 0.55 : 1.0);
-      vec3 roof = base * 0.55;
       diffuseColor.rgb = side > 0.5 ? frame * (1.0 - winA) : roof;
-      // ground-level grime / ambient occlusion
-      ${low ? '' : 'diffuseColor.rgb *= 0.65 + 0.35 * smoothstep(0.0, 10.0, vWP.y - uGround);'}
-      vec3 tglow = glass * winA * side;
-      tglow += wcol * winA * litA * side * (0.15 + 0.85 * (1.0 - uDay));
+      vec3 tglow = glass * winA * side + wcol * winA * litA * side * (0.15 + 0.85 * (1.0 - uDay));` : `
+      vec3 V = normalize(cameraPosition - vWP), Nw = normalize(vON);
+      vec3 Tw = abs(vON.x) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+      float pane = sh21(id * 1.3 + seed * 11.0), pane2 = sh21(id * 2.1 + seed * 29.0), far = smoothstep(0.35, 1.2, max(fwidth(cell.x), fwidth(cell.y)));
+      // every pane sits a little askew and bulges a little: that is what breaks a glass front's reflection into pieces
+      vec3 Ng = normalize(Nw + Tw * ((pane - 0.5) * 0.035 + (f.x - 0.5) * 0.03) + vec3(0.0, (pane2 - 0.5) * 0.03 + (f.y - 0.5) * 0.02, 0.0));
+      vec3 Rr = reflect(-V, Ng);
+      float fres = 0.05 + 0.95 * pow(1.0 - max(dot(V, Ng), 0.0), 5.0);
+      // mirrored: the sky, and in front of it the buildings across the street
+      vec3 skyR = mix(uSkyHor, uSkyZen * 1.3, smoothstep(-0.05, 0.6, Rr.y));
+      float az = atan(Rr.z, Rr.x) * 7.0 + vWP.x * 0.013 + vWP.z * 0.017, el = Rr.y / max(length(Rr.xz), 0.02), b0 = floor(az);
+      float roofline = (0.15 + 1.1 * pow(sh21(vec2(b0, 3.0)), 2.0)) * (1.0 - 0.6 * smoothstep(20.0, 220.0, vWP.y - uGround)), bf = fract(az);
+      float inB = smoothstep(roofline + 0.02, roofline - 0.02, el) * smoothstep(0.02, 0.05, bf);
+      vec3 opp = mix(vec3(0.3, 0.29, 0.27), vec3(0.12, 0.14, 0.16), step(0.5, sh21(vec2(b0, 9.0)))) * (uSkyAmb * 0.8 + uSunG * 0.10);
+      opp *= mix(1.0, 0.45, step(0.35, fract(el * 26.0)) * step(0.3, fract(bf * 9.0)) * (1.0 - far));
+      skyR = mix(skyR, opp, inB);
+      vec3 refl = skyR * (style < 0.25 ? 0.16 + 0.84 * fres : 0.07 + 0.93 * fres) + uSunG * pow(max(dot(Rr, uSunDir), 0.0), 900.0) * 30.0;
+      // behind the glass: a real room. Follow the look into a box as wide as the window bay, as high as the floor
+      vec3 D = -V; vec3 rd = vec3(dot(D, Tw), D.y, max(-dot(D, Nw), 0.02));
+      vec2 rs = vec2(bay * 2.0, 3.4); vec2 rc = vec2(fract(hu / rs.x), f.y) * rs;
+      float deep = 4.0 + 4.0 * pane, tx = (rd.x > 0.0 ? rs.x - rc.x : rc.x) / max(abs(rd.x), 1e-3), ty = (rd.y > 0.0 ? 3.0 - rc.y : rc.y) / max(abs(rd.y), 1e-3), tz = deep / rd.z;
+      float th = max(min(tx, min(ty, tz)), 0.0); vec3 hp = vec3(rc, 0.0) + rd * th;
+      float room = sh21(vec2(floor(hu / rs.x), id.y) + seed * 41.0);
+      vec3 wall = mix(vec3(0.55, 0.52, 0.47), vec3(0.42, 0.47, 0.5), step(0.6, room)) * (0.7 + 0.5 * fract(room * 9.0)), rm = wall;
+      float lampOn = 0.0;
+      if (th == ty) { if (rd.y > 0.0) { rm = vec3(0.68); lampOn = step(0.35, fract(hp.x * 0.7)) * step(fract(hp.x * 0.7), 0.6) * step(0.3, fract(hp.z * 0.45)); } else rm = vec3(0.16, 0.14, 0.12) * (0.7 + 0.6 * room); }
+      else {  // furniture and doors along the walls
+        float w = th == tz ? hp.x : hp.z; float item = sh21(vec2(floor(w * 1.1), room * 91.0));
+        rm *= hp.y < item * 1.9 * step(0.4, item) ? 0.25 + 0.4 * fract(item * 17.0) : 1.0;
+      }
+      float daylight = exp(-hp.z * 0.42);
+      vec3 inside = rm * (uSkyAmb * 0.9 + uSunG * 0.05) * daylight * 0.8 + rm * wcol * lit * (0.25 + 1.1 * (1.0 - uDay)) + wcol * lit * lampOn * (0.5 + 2.0 * (1.0 - uDay));
+      // blinds, drawn down to a different height in every window
+      float bl = step(0.45, pane2) * step(1.0 - 0.75 * fract(pane2 * 7.0), f.y);
+      vec3 blind = vec3(0.6, 0.58, 0.54) * (0.75 + 0.25 * step(0.3, fract(f.y * 34.0))) * (uSkyAmb * 0.55 + uSunG * 0.05 + wcol * lit * (0.15 + 0.5 * (1.0 - uDay)));
+      inside = mix(inside, blind, bl);
+      inside = mix(inside, vec3(0.06) * uSkyAmb + wcol * litA * 0.5 * (1.0 - uDay), far * 0.8);
+      vec3 glass = inside * (style < 0.25 ? tintG * 9.0 + 0.1 : vec3(0.85)) * (1.0 - fres) + refl;
+      // windows lie back in the wall: the lintel and the jamb throw a shadow on them
+      float rec = style < 0.25 ? 0.06 : 0.28, sn = max(dot(uSunDir, Nw), 0.0), sideS = dot(uSunDir, Tw);
+      vec2 sh = vec2((hi.y - f.y) * 3.4, (sideS > 0.0 ? hi.x - f.x : f.x - lo.x) * bay);
+      float recess = mix(1.0, smoothstep(0.0, 0.25, min(sh.x, style > 0.75 ? 9.0 : sh.y) / rec) * 0.35 + 0.65, aa);
+      glass *= recess;
+      vec2 mull = style < 0.25 ? vec2(0.0) : abs(f - vec2(0.5, 0.56)) * vec2(bay, 3.4);     // window crosses
+      float bar = style < 0.25 ? 0.0 : (1.0 - smoothstep(0.025, 0.035, mull.x)) * aa * step(0.3, style);
+      // the wall itself: panels with joints, streaks under the sills, grime, soot; metal for curtain walls
+      vec2 jt = abs(f - 0.5); float joint = smoothstep(0.485, 0.495, max(jt.x, jt.y)) * aa;
+      float streak = svn(vec2(hu * 2.3, vWP.y * 0.09)) * svn(vec2(hu * 9.0, vWP.y * 0.3 + 4.0)), blot = sfbm(vec2(hu, vWP.y) * 0.12 + seed * 40.0);
+      vec3 frame = base * (style < 0.25 ? 0.5 : 1.0) * (0.82 + 0.3 * blot) * (1.0 - 0.38 * streak) * (0.94 + 0.12 * sh21(id + seed));
+      frame *= 1.0 - 0.45 * joint;
+      frame *= mix(1.0, 0.72, smoothstep(0.1, 0.0, lo.y - f.y) * step(f.y, lo.y) * step(lo.x, f.x) * step(f.x, hi.x) * aa);
+      frame = mix(frame, vec3(0.12, 0.125, 0.13), bar);
+      winA *= 1.0 - bar;
+      roof *= 0.7 + 0.5 * sfbm(vWP.xz * 0.4);
+      diffuseColor.rgb = side > 0.5 ? frame * (1.0 - winA) : roof;
+      diffuseColor.rgb *= 0.55 + 0.45 * smoothstep(0.0, 14.0, vWP.y - uGround);        // the street sees less sky
+      vec3 tglow = glass * winA * side * (0.7 + 0.3 * smoothstep(0.0, 20.0, vWP.y - uGround));
       // shop fronts glow at street level at night
-      ${low ? '' : 'tglow += vec3(1.0, 0.8, 0.55) * side * step(vWP.y - uGround, 4.0) * winA * (1.6 * (1.0 - uDay));'}
+      tglow += vec3(1.0, 0.8, 0.55) * inside * side * step(vWP.y - uGround, 4.0) * winA * (2.6 * (1.0 - uDay));`}
       // red aircraft-warning lights on the crowns, blinking
       tglow += vec3(4.0, 0.3, 0.2) * vData.b * step(0.5, vON.y) * step(0.93, sh21(floor(vWP.xz * 0.35)))
         * (0.4 + 0.6 * (1.0 - uDay));`,
@@ -406,7 +319,7 @@ export function createPlaza(H, low, spec) {
   const g = new THREE.Group();
   const metal = new THREE.MeshLambertMaterial({ color: 0x3c424c });
   const stone = new THREE.MeshLambertMaterial({ color: new THREE.Color().fromArray(spec.colors.ground).multiplyScalar(0.8) });
-  const wood = new THREE.MeshLambertMaterial({ color: 0x7a5a3c });
+  const wood = new THREE.MeshLambertMaterial({ color: 0x4e3a2a });
   const leaves = new THREE.MeshLambertMaterial({ color: 0x3f6b35 });
   const soil = new THREE.MeshLambertMaterial({ color: 0x2b2018 });
   const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfff0cc });
@@ -467,7 +380,8 @@ export function createPlaza(H, low, spec) {
     m4.compose(new THREE.Vector3(bx, H(bx, bz), bz), q.setFromAxisAngle(up, -b - Math.PI / 2), new THREE.Vector3(1, 1, 1));
     seats.setMatrixAt(i, m4); backs.setMatrixAt(i, m4); legM.setMatrixAt(i, m4);
   }
-  g.add(rings, rims, dirts, shrubs, seats, backs, legM);
+  g.add(rings, rims, dirts, seats, backs, legM);
+  if (low) g.add(shrubs); else shrub.dispose();             // (normal quality: real shrubs, see buildCity)
   g.userData.setNight = (k) => {
     bulbMat.color.setRGB(0.7 + 5.3 * k, 0.65 + 4.0 * k, 0.5 + 2.4 * k);
     for (const h of halos) { h.material.opacity = k; h.visible = k > 0.02; }
