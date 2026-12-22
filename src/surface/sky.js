@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { rng, GLSL_NOISE } from './noise.js';
 import { ATMO_GLSL, SKY_E } from './atmosphere.js';
+import { CLOUD_SKY_GLSL } from './clouds.js';
 
 export const SKY_R = 3.0e5;        // dome radius (m); camera far plane is beyond it
 const BODY_D = 2.6e5;              // distance at which sky bodies are drawn
@@ -15,10 +16,11 @@ const LOGDEPTH_F = ['#include <common>\n#include <logdepthbuf_pars_fragment>\n',
 
 // The dome shows the single-scattering sky of atmosphere.js. In LOW mode the scattering is evaluated per vertex of
 // the (coarse) dome and only the sun's disc and corona per pixel.
-function domeMaterial(atmoU, low) {
+// Whatever is up there – stars, moons, the sun – is seen through the clouds (clouds.js; none in LOW).
+function domeMaterial(atmoU, low, cloudU) {
   return new THREE.ShaderMaterial({
     uniforms: {
-      ...atmoU,
+      ...atmoU, ...cloudU,
       uSunAng: { value: 0.003 }, uThin: { value: 0 }, uHaze: { value: new THREE.Color() },
       uAlive: { value: 1 }, uNebula: { value: 0 }, uTime: { value: 0 }, uGround: { value: new THREE.Color() },
     },
@@ -46,6 +48,7 @@ function domeMaterial(atmoU, low) {
     fragmentShader: `#include <common>
       ${GLSL_NOISE}
       ${ATMO_GLSL}
+      ${low ? '' : CLOUD_SKY_GLSL}
       uniform vec3 uGround, uHaze; uniform float uSunAng, uThin, uAlive, uNebula, uTime;
       varying vec3 vDir;
       #ifdef SKY_LOW
@@ -86,6 +89,7 @@ function domeMaterial(atmoU, low) {
           col += neb * shell * (0.25 + 0.75 * wisps) * smoothstep(0.0, 0.05, cs) * 0.9;
           col += vec3(0.8, 0.9, 1.0) * exp(-length(p) * 30.0) * 2.0;   // the remnant (a tiny neutron star)
         }
+        ${low ? '' : 'vec4 cl = cloudSky(d); col = col * cl.a + cl.rgb * uAlive;'}
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -122,13 +126,13 @@ function starsGeometry(seed, n) {
   return g;
 }
 
-function starsMaterial() {
+function starsMaterial(low, cloudU) {
   return new THREE.ShaderMaterial({
-    uniforms: { uVis: { value: 1 }, uScale: { value: 1 } },
-    vertexShader: `${LOGDEPTH_V[0]}
+    uniforms: { uVis: { value: 1 }, uScale: { value: 1 }, ...cloudU },
+    vertexShader: `${LOGDEPTH_V[0]}${low ? '' : CLOUD_SKY_GLSL}
       attribute float size; attribute vec3 color; varying vec3 vCol; uniform float uScale;
       void main() { vCol = color; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
-        gl_PointSize = size * uScale; ${LOGDEPTH_V[1]} }`,
+        gl_PointSize = size * uScale; ${low ? '' : 'vCol *= cloudSky(normalize(position)).a;'} ${LOGDEPTH_V[1]} }`,
     fragmentShader: `${LOGDEPTH_F[0]}
       varying vec3 vCol; uniform float uVis;
       void main() { ${LOGDEPTH_F[1]} vec2 p = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.1, length(p));
@@ -141,21 +145,21 @@ function starsMaterial() {
 }
 
 const BODY_VS = `${LOGDEPTH_V[0]}
-  varying vec3 vN; varying vec3 vObj;
-  void main() { vN = normalize(mat3(modelMatrix) * normal); vObj = position;
+  varying vec3 vN; varying vec3 vObj; varying vec3 vSee;
+  void main() { vSee = (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition; vN = normalize(mat3(modelMatrix) * normal); vObj = position;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); ${LOGDEPTH_V[1]} }`;
 
-function bodyMaterial(color, banded, seed) {
+function bodyMaterial(color, banded, seed, low, cloudU) {
   return new THREE.ShaderMaterial({
     uniforms: {
       uCol: { value: new THREE.Color().fromArray(color) }, uSun: { value: new THREE.Vector3(0, 1, 0) },
       uSunCol: { value: new THREE.Color(1, 1, 1) }, uSkyAdd: { value: new THREE.Color(0, 0, 0) }, uSeed: { value: seed },
-      uBand: { value: banded ? 1 : 0 }, uExt: { value: new THREE.Color(1, 1, 1) },
+      uBand: { value: banded ? 1 : 0 }, uExt: { value: new THREE.Color(1, 1, 1) }, ...cloudU,
     },
     vertexShader: BODY_VS,
     fragmentShader: `${LOGDEPTH_F[0]}
-      ${GLSL_NOISE}
-      uniform vec3 uCol, uSun, uSunCol, uSkyAdd, uExt; uniform float uSeed, uBand; varying vec3 vN; varying vec3 vObj;
+      ${GLSL_NOISE}${low ? '' : CLOUD_SKY_GLSL}
+      varying vec3 vSee; uniform vec3 uCol, uSun, uSunCol, uSkyAdd, uExt; uniform float uSeed, uBand; varying vec3 vN; varying vec3 vObj;
       void main() { ${LOGDEPTH_F[1]}
         vec3 n = normalize(vN);
         float ndl = dot(n, uSun);
@@ -175,7 +179,9 @@ function bodyMaterial(color, banded, seed) {
         // Lambert with a slightly soft terminator (a thick atmosphere or regolith scattering blurs it a little)
         float lit = max(ndl, 0.0) * 0.85 + smoothstep(-0.05, 0.12, ndl) * 0.15;
         vec3 c = alb * lit * uSunCol * 1.25 + alb * 0.012;
-        gl_FragColor = vec4(c * uExt + uSkyAdd, 1.0);
+        c = c * uExt + uSkyAdd;
+        ${low ? '' : 'vec4 cl = cloudSky(normalize(vSee)); c = c * cl.a + cl.rgb;'}
+        gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -183,15 +189,16 @@ function bodyMaterial(color, banded, seed) {
   });
 }
 
-function ringMaterial(color) {
+function ringMaterial(color, low, cloudU) {
   return new THREE.ShaderMaterial({
     uniforms: {
       uCol: { value: new THREE.Color().fromArray(color) }, uSun: { value: new THREE.Vector3(0, 1, 0) },
-      uSunCol: { value: new THREE.Color(1, 1, 1) }, uIn: { value: 1.2 }, uOut: { value: 2.3 }, uNrm: { value: new THREE.Vector3(0, 1, 0) },
+      uSunCol: { value: new THREE.Color(1, 1, 1) }, uIn: { value: 1.2 }, uOut: { value: 2.3 }, uNrm: { value: new THREE.Vector3(0, 1, 0) }, ...cloudU,
     },
     vertexShader: `${LOGDEPTH_V[0]}
-      varying vec3 vObj; void main() { vObj = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); ${LOGDEPTH_V[1]} }`,
+      varying vec3 vObj; varying vec3 vSee; void main() { vObj = position; vSee = (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); ${LOGDEPTH_V[1]} }`,
     fragmentShader: `${LOGDEPTH_F[0]}
+      ${low ? '' : CLOUD_SKY_GLSL} varying vec3 vSee;
       uniform vec3 uCol, uSun, uSunCol, uNrm; uniform float uIn, uOut; varying vec3 vObj;
       void main() { ${LOGDEPTH_F[1]}
         float r = length(vObj.xy);
@@ -199,7 +206,7 @@ function ringMaterial(color) {
         float dens = 0.55 + 0.3 * sin(t * 40.0) + 0.15 * sin(t * 113.0);
         dens *= smoothstep(0.0, 0.04, t) * smoothstep(1.0, 0.95, t) * (1.0 - 0.85 * smoothstep(0.6, 0.62, t) * smoothstep(0.68, 0.66, t));
         float lam = 0.25 + 0.75 * abs(dot(uNrm, uSun));
-        gl_FragColor = vec4(uCol * uSunCol * lam * 1.1, dens * 0.85);
+        gl_FragColor = vec4(uCol * uSunCol * lam * 1.1, dens * 0.85${low ? '' : ' * cloudSky(normalize(vSee)).a'});
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -220,12 +227,12 @@ export function glowTexture() {
 
 const GAS_NAMES = /jupiter|saturn|uranus|neptune|gas|giant/i;
 
-export function createSky(low, atmoU) {
+export function createSky(low, atmoU, cloudU = {}) {
   const group = new THREE.Group();
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(SKY_R, 48, 24), domeMaterial(atmoU, low));
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(SKY_R, 48, 24), domeMaterial(atmoU, low, cloudU));
   dome.renderOrder = 100; dome.frustumCulled = false;   // last of the opaque objects: see the dome's vertex shader
   group.add(dome);
-  const starMat = starsMaterial();
+  const starMat = starsMaterial(low, cloudU);
   const stars = new THREE.Points(new THREE.BufferGeometry(), starMat);
   stars.renderOrder = -9; stars.frustumCulled = false;
   group.add(stars);
@@ -258,7 +265,7 @@ export function createSky(low, atmoU) {
       const dir = new THREE.Vector3().fromArray(b.dir).normalize();
       const rad = BODY_D * Math.tan(angDeg / 2 * Math.PI / 180);
       const banded = GAS_NAMES.test(b.name || b.id) || (b.angularDiameterDeg > 3 && !!b.ring);
-      const mesh = new THREE.Mesh(sphereGeo, bodyMaterial(b.color || [0.7, 0.7, 0.7], banded, (b.id || '').length * 1.7));
+      const mesh = new THREE.Mesh(sphereGeo, bodyMaterial(b.color || [0.7, 0.7, 0.7], banded, (b.id || '').length * 1.7, low, cloudU));
       mesh.scale.setScalar(rad);
       mesh.renderOrder = -8;
       mesh.material.uniforms.uSun.value.copy(sunDir);
@@ -266,7 +273,7 @@ export function createSky(low, atmoU) {
       const holder = new THREE.Group();
       holder.add(mesh);
       if (b.ring) {
-        const rm = ringMaterial(b.color || [0.8, 0.75, 0.6]);
+        const rm = ringMaterial(b.color || [0.8, 0.75, 0.6], low, cloudU);
         const ring = new THREE.Mesh(ringGeo, rm);
         // RingGeometry spans 1..2 in its xy plane; remap to inner..outer planet radii via the shader's uIn/uOut
         ring.scale.setScalar(rad * b.ring.outer / 2);

@@ -100,7 +100,7 @@ const SECTIONS = [
       <li>Fly the ship within 2,000 AU of any star to fly among its planets and land on them.</li>
       <li>Surfaces are made from what is known – size, mass, temperature: gas giants, lava worlds, deserts, ice, oceans and
         Earth-like worlds, with plants coloured by their star's light. What you see from above is what you land on: ice on the
-        cap, an island in the sea, desert or green land. Details smaller than the globe shows are made up.</li>
+        cap, an island in the sea, desert or green land. Details smaller than the globe shows are made up, and so is the weather.</li>
       <li><b>Life:</b> about one star in five has a world with harmless cartoon aliens. A few habitable worlds are planet-wide
         cities, home of the <i>Order of the Slow Lantern</i> – tall, glowing, kind and wiser than you. They offer tea and riddles.</li>
       <li><b>Finding them:</b> <i>Real sky → Fly to the nearest life</i> takes the camera to the nearest star with life; press F when

@@ -3,13 +3,22 @@
 //  - adds aerial perspective: every pixel's view distance is rebuilt from the (logarithmic) depth buffer and the
 //    same single-scattering model as the sky dome gives its transmittance and in-scattered light, so mountains fade
 //    into exactly the colour of the sky behind them (blue on Earth, butterscotch on Mars, orange on Titan);
+//  - darkens corners and the ground under things (ambient occlusion from the depth buffer);
 //  - adds a cheap bloom from two coarse mip levels of the HDR image (bright lava, windows, the sun's disc);
 //  - adds a soft glare around the sun when it is not hidden behind terrain (5 depth taps at the sun's position);
 //  - tone-maps (ACES filmic, via three's own chunk) and converts to sRGB.
 import * as THREE from 'three';
 import { ATMO_GLSL, SKY_E } from './atmosphere.js';
+import { CLOUD_SKY_GLSL } from './clouds.js';
 
-export function createPost(renderer, atmoU) {
+const VIEWW = /* glsl */`
+      float viewW(float dz) {           // distance along the view axis from a depth-buffer value
+        if (uLogDepth > 0.5) return exp2(dz / uLogF) - 1.0;
+        float z = dz * 2.0 - 1.0;
+        return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear));
+      }`;
+
+export function createPost(renderer, atmoU, cloudU = {}) {
   const ctxAA = renderer.getContext().getContextAttributes?.()?.antialias;
   const depth = new THREE.DepthTexture(1, 1);
   depth.type = THREE.UnsignedIntType;
@@ -18,7 +27,8 @@ export function createPost(renderer, atmoU) {
     minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true,
   });
   const u = {
-    ...atmoU,
+    ...atmoU, ...cloudU,
+    tAO: { value: null }, uPx: { value: new THREE.Vector2() },
     tColor: { value: rt.texture }, tDepth: { value: depth },
     uInvProj: { value: new THREE.Matrix4() }, uCamRot: { value: new THREE.Matrix3() },
     uLogF: { value: 1 }, uLogDepth: { value: renderer.capabilities.logarithmicDepthBuffer ? 1 : 0 },
@@ -30,15 +40,12 @@ export function createPost(renderer, atmoU) {
     uniforms: u,
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: /* glsl */`
-      ${ATMO_GLSL}
+      ${ATMO_GLSL}${CLOUD_SKY_GLSL}
+      uniform sampler2D tAO; uniform vec2 uPx;
       uniform sampler2D tColor, tDepth; uniform mat4 uInvProj; uniform mat3 uCamRot;
       uniform float uLogF, uLogDepth, uNear, uFar, uCamY, uSunOn, uAspect, uBloom, uTime; uniform vec2 uSunUV;
       varying vec2 vUv;
-      float viewW(float dz) {           // distance along the view axis from a depth-buffer value
-        if (uLogDepth > 0.5) return exp2(dz / uLogF) - 1.0;
-        float z = dz * 2.0 - 1.0;
-        return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear));
-      }
+      ${VIEWW}
       void main() {
         vec3 c = texture2D(tColor, vUv).rgb;
         float dz = texture2D(tDepth, vUv).x;
@@ -48,6 +55,13 @@ export function createPost(renderer, atmoU) {
         if (dz < 1.0) {
           float dist = viewW(dz) / max(1e-4, -dirV.z);
           if (dist < 2.0e5) {
+            // contact shadows; only from samples that lie at about the same depth, so that nothing gets a halo
+            float w0 = viewW(dz), so = 0.0, sw = 1e-4;
+            for (int k = 0; k < 4; k++) {
+              vec2 o = vUv + (vec2(float(k & 1), float(k >> 1)) * 2.0 - 1.0) * uPx * 2.0;
+              vec2 ao = texture2D(tAO, o).rg; float w = 1.0 / (0.02 + abs(ao.g - w0) / w0); so += ao.r * w; sw += w;
+            }
+            c *= so / sw;
             vec3 T;
             vec3 L = atmoAerial(dW, dist, uCamY + 0.5 * dW.y * dist, T);
             c = c * T + L;
@@ -65,7 +79,7 @@ export function createPost(renderer, atmoU) {
           vis += step(0.99999, texture2D(tDepth, uSunUV - vec2(o.x, 0.0)).x);
           vis += step(0.99999, texture2D(tDepth, uSunUV + vec2(0.0, o.y)).x);
           vis += step(0.99999, texture2D(tDepth, uSunUV - vec2(0.0, o.y)).x);
-          vis *= 0.2 * uSunOn;
+          vis *= 0.2 * uSunOn * cloudSky(uSunDir).a;
           vec2 dv = (vUv - uSunUV) * vec2(uAspect, 1.0);
           float r = length(dv);
           vec3 sunC = uSunE / ${SKY_E.toFixed(3)} * atmoSunT();
@@ -85,6 +99,37 @@ export function createPost(renderer, atmoU) {
       }`,
     depthTest: false, depthWrite: false,
   });
+  // Ambient occlusion at half resolution: how much of the surroundings of a point, within about a metre, stands in front
+  // of the plane it lies in. Twelve looks around, turned from pixel to pixel; the composite averages four of them.
+  const aoRT = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, type: THREE.HalfFloatType });
+  u.tAO.value = aoRT.texture;
+  const aoMat = new THREE.ShaderMaterial({
+    uniforms: { tDepth: u.tDepth, uInvProj: u.uInvProj, uLogF: u.uLogF, uLogDepth: u.uLogDepth, uNear: u.uNear, uFar: u.uFar, uAspect: u.uAspect, uPx: u.uPx, uFocal: { value: 1 } },
+    vertexShader: mat.vertexShader,
+    fragmentShader: /* glsl */`
+      uniform sampler2D tDepth; uniform mat4 uInvProj; uniform float uLogF, uLogDepth, uNear, uFar, uAspect, uFocal; uniform vec2 uPx; varying vec2 vUv;
+      ${VIEWW}
+      // (on the middle of a pixel: at half resolution one looks exactly between them)
+      vec3 at(vec2 uv) { uv = (floor(uv / uPx + 0.01) + 0.5) * uPx; float w = viewW(texture2D(tDepth, uv).x); vec4 v = uInvProj * vec4(uv * 2.0 - 1.0, 1.0, 1.0); vec3 d = v.xyz / v.w; return d * (w / -d.z); }
+      void main() {
+        vec3 p = at(vUv); float w = -p.z;
+        if (w > 250.0) { gl_FragColor = vec4(1.0, min(w, 60000.0), 0.0, 1.0); return; }
+        // the plane from the nearer neighbour on each side (no false edges along outlines)
+        vec3 r = at(vUv + vec2(uPx.x, 0.0)) - p, l = p - at(vUv - vec2(uPx.x, 0.0)), t = at(vUv + vec2(0.0, uPx.y)) - p, b = p - at(vUv - vec2(0.0, uPx.y));
+        vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(t.z) < abs(b.z) ? t : b));
+        float R = 0.45 + 0.03 * w, rad = min(R * uFocal / w * 0.5, 0.16);
+        vec2 px = mod(gl_FragCoord.xy, 4.0); float a = (px.x * 4.0 + px.y) * 0.3927 + mod(px.x + px.y * 2.0, 4.0) * 1.3, occ = 0.0;
+        for (int k = 0; k < 12; k++) {
+          float s = (float(k) + 0.5) / 12.0; a += 2.39996;
+          vec3 q = at(vUv + vec2(cos(a) / uAspect, sin(a)) * rad * s * sqrt(s)) - p;
+          float d2 = dot(q, q);
+          occ += max(0.0, dot(q, n) - 0.012 * w * 0.2 - 0.01) / (sqrt(d2) + 1e-3) * smoothstep(R * R * 1.4, 0.0, d2);
+        }
+        float ao = clamp(1.0 - occ / 12.0 * 1.9, 0.0, 1.0);
+        gl_FragColor = vec4(mix(ao, 1.0, smoothstep(120.0, 250.0, w)), w, 0.0, 1.0);
+      }`,
+    depthTest: false, depthWrite: false,
+  });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
   quad.frustumCulled = false;
   const pscene = new THREE.Scene();
@@ -93,17 +138,19 @@ export function createPost(renderer, atmoU) {
   const sz = new THREE.Vector2(), sp = new THREE.Vector3();
 
   return {
-    target: rt,
+    target: rt, scale: 1,          // share of the screen's resolution the scene is drawn at
     // Render `scene` through the HDR target and composite to the screen (current render target = null).
     render(scene, camera, groundY, sunDir, time) {
       renderer.getDrawingBufferSize(sz);
-      if (rt.width !== sz.x || rt.height !== sz.y) rt.setSize(sz.x, sz.y);
+      const full = sz.clone(); sz.multiplyScalar(this.scale).round();
+      if (rt.width !== sz.x || rt.height !== sz.y) { rt.setSize(sz.x, sz.y); aoRT.setSize(Math.ceil(sz.x / 2), Math.ceil(sz.y / 2)); }
+      u.uPx.value.set(1 / sz.x, 1 / sz.y); aoMat.uniforms.uFocal.value = camera.projectionMatrix.elements[5];
       u.uInvProj.value.copy(camera.projectionMatrixInverse);
       u.uCamRot.value.setFromMatrix4(camera.matrixWorld);
       u.uLogF.value = 1 / Math.log2(camera.far + 1);
       u.uNear.value = camera.near; u.uFar.value = camera.far;
       u.uCamY.value = camera.position.y - groundY;
-      u.uAspect.value = sz.x / Math.max(1, sz.y);
+      u.uAspect.value = full.x / Math.max(1, full.y);
       u.uTime.value = time % 100;
       sp.copy(sunDir).multiplyScalar(1e5).add(camera.position).project(camera);
       const inFront = sp.z < 1 && Math.abs(sp.x) < 1.3 && Math.abs(sp.y) < 1.3;
@@ -113,9 +160,12 @@ export function createPost(renderer, atmoU) {
       renderer.setRenderTarget(rt);
       renderer.clear();
       renderer.render(scene, camera);
+      const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
+      quad.material = aoMat; renderer.setRenderTarget(aoRT); renderer.render(pscene, pcam);
+      quad.material = mat; renderer.toneMapping = tm;
       renderer.setRenderTarget(prev);
       renderer.render(pscene, pcam);
     },
-    dispose() { rt.dispose(); depth.dispose(); mat.dispose(); quad.geometry.dispose(); },
+    dispose() { aoRT.dispose(); aoMat.dispose(); rt.dispose(); depth.dispose(); mat.dispose(); quad.geometry.dispose(); },
   };
 }

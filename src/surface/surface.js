@@ -5,11 +5,15 @@ import * as THREE from 'three';
 import { rng, hash, smooth } from './noise.js';
 import { heightField, createTerrain, createWater } from './terrain.js';
 import { createSky } from './sky.js';
-import { createShip, createPistol, createItem, rockGeometry, rockMaterial, towerMaterial, createTraffic, createPlatform, createClouds,
+import { createShip, createPistol, createItem, rockGeometry, boulderGeometry, rockMaterial, rockMaterialHQ, rockUniforms, towerMaterial, createTraffic, createPlatform, createClouds,
   createPlaza, PLATFORM_R, GATE } from './props.js';
 import { atmosphereParams, atmosphereUniforms, applyAtmosphere, skyRadianceJS, sunAtGroundJS, acesToSRGB, CHEAP_ACES_OK } from './atmosphere.js';
 import { createPost } from './post.js';
-import { createTrees, createGroundCover } from './vegetation.js';
+import { groundTextures } from './groundtex.js';
+import { createCloudSky } from './clouds.js';
+import { createNearMap, createGrass, createStones } from './cover.js';
+import { createTrees } from './vegetation.js';
+import { createForest } from './trees.js';
 import { createCreatures, raySphere, ALIEN_LAST, ALIEN_HELLO, WISE_HELLO, WISE_TALK, WISE_LAST, WISE_MISS, WISE_NAME } from './creatures.js';
 import { createParticles, createBeam, createScorches, createFader } from './fx.js';
 import * as TX from './texts.js';
@@ -17,6 +21,9 @@ import * as TX from './texts.js';
 const EYE = 1.7;            // m
 const JUMP_V = 2.5;         // m/s take-off speed, same legs on every world
 const MAX_APEX_T = 5;       // s: longer hops get the "courtesy thrusters" so Phobos/Ceres stay playable
+// steps down on slow machines: share of the grass and stones, share of the resolution
+const DETAIL_STEPS = [{ cover: 1, scale: 1 }, { cover: 0.6, scale: 1 }, { cover: 0.4, scale: 0.8 }, { cover: 0.25, scale: 0.62 }];
+const SHADOW_R = 65;        // m around the player that the shadow map covers
 const SHIP_R = 1.9;         // m, collision radius around the ship's axis
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -41,7 +48,7 @@ function rayAABB(o, d, minX, minY, minZ, maxX, maxY, maxZ) {
   return t0;
 }
 
-export function createSurface({ renderer, hud, low } = {}) {
+export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } = {}) {
   const LOW = low ?? detectLow(renderer);
   const say = (text, s = 4) => hud?.say?.(text, s);
 
@@ -62,13 +69,16 @@ export function createSurface({ renderer, hud, low } = {}) {
   const SUN_I = 3.2;          // sun illuminance in three's light units (sets the overall brightness)
   if (SHADOWS) {
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(3072, 3072);
     const sc = sun.shadow.camera;
-    sc.left = -45; sc.right = 45; sc.top = 45; sc.bottom = -45; sc.near = 1; sc.far = 1400;
+    sc.left = -SHADOW_R; sc.right = SHADOW_R; sc.top = SHADOW_R; sc.bottom = -SHADOW_R; sc.near = 1; sc.far = 1400;
     sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.05;
   }
   const atmoU = atmosphereUniforms();
-  const sky = createSky(LOW, atmoU);
+  // close-up textures of the ground and the clouds (normal quality only)
+  const clouds = LOW ? null : createCloudSky(renderer, atmoU, cloudSize), cloudU = clouds?.uniforms ?? {};
+  const env = LOW ? null : { tex: groundTextures(renderer, texSize), cloudU };
+  const sky = createSky(LOW, atmoU, cloudU);
   let post = null;
   scene.add(sky.group);
   const ship = createShip(LOW);
@@ -97,7 +107,7 @@ export function createSurface({ renderer, hud, low } = {}) {
     fireCD: 0, recoil: 0, inventory: [], items: [], done: new Set(), day: 1, sayCD: {}, panel: '', panelT: 0,
     fall: 0, flash: 0, spawn: new THREE.Vector3(), swimming: false, swimSaid: false, scorch: 0, shipZaps: 0,
     tally: { creatures: 0, sages: 0, buildings: 0, rocks: 0, trees: 0, celestial: 0, stars: 0 },
-    talkN: 0, hint: '', edgeSaid: 0, ctrl: null,
+    detail: 0, slow: 0, slowN: 0, talkN: 0, hint: '', edgeSaid: 0, ctrl: null,
   };
   const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), ray = new THREE.Ray();
   const sayOnce = (key, text, s, cd = 6) => {
@@ -124,14 +134,14 @@ export function createSurface({ renderer, hud, low } = {}) {
   function buildRocks(world, spec, R, anchors) {
     const cfg = { rock: [170, 1.0], desert: [150, 0.8], ice: [70, 1.2], lava: [120, 0.9], terran: [40, 0.8], ocean: [10, 0.6] }[spec.kind];
     if (!cfg) return;
-    const n = Math.round(cfg[0] * (LOW ? 0.55 : 1));
+    const n = Math.round(cfg[0] * (LOW ? 0.55 : 1.3));
     const sharp = spec.kind === 'ice' || spec.kind === 'lava';
     // three shapes per world, one instanced mesh each
-    const nv = 3, geos = [], meshes = [];
+    const nv = LOW ? 3 : 5, geos = [], meshes = [];
     const c1 = spec.kind === 'ice' ? spec.colors.ground : spec.colors.ground2, c2 = spec.kind === 'ice' ? spec.colors.ground2 : spec.colors.ground2.map((v) => v * 0.7);
-    const mat = rockMaterial(spec.kind === 'ice' ? spec.colors.ground : spec.colors.ground, c1 === c2 ? c1 : c2, LOW, sharp);
+    const mat = !LOW ? rockMaterialHQ(spec, env, false) : rockMaterial(spec.kind === 'ice' ? spec.colors.ground : spec.colors.ground, c1 === c2 ? c1 : c2, LOW, sharp);
     for (let k = 0; k < nv; k++) {
-      geos.push(rockGeometry(spec.seed * 3 + k * 101, sharp, LOW ? 1 : 2));
+      geos.push(LOW ? rockGeometry(spec.seed * 3 + k * 101, sharp, 1) : boulderGeometry(spec.seed * 3 + k * 101, sharp, 10));
       const m = new THREE.InstancedMesh(geos[k], mat, n);
       m.count = 0; m.castShadow = SHADOWS; m.receiveShadow = SHADOWS;
       meshes.push(m);
@@ -149,7 +159,7 @@ export function createSurface({ renderer, hud, low } = {}) {
       q.setFromEuler(new THREE.Euler(R() * 0.5, R() * 6.28, R() * 0.5));
       const mesh = meshes[i % nv], j = mesh.count++;
       mesh.setMatrixAt(j, m4.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s * (0.8 + 0.4 * R()), s, s * (0.8 + 0.4 * R()))));
-      const k = 0.75 + 0.35 * R();
+      const k = (0.75 + 0.35 * R()) * (0.45 + 0.55 * world.terrain.shadeAt(x, z));
       mesh.setColorAt(j, col.setRGB(k, k, k));
       list.push({ x, y, z, s, alive: true, i: j, mesh });
     }
@@ -169,8 +179,9 @@ export function createSurface({ renderer, hud, low } = {}) {
   function buildTrees(world, spec, R) {
     const isOcean = spec.kind === 'ocean';
     const count = isOcean ? Math.round(22 * (spec.life?.plants ?? 1)) : Math.round((LOW ? 170 : 420) * (spec.life?.plants ?? 1));
-    const trees = createTrees({
-      spec, R, low: LOW, H: S.hf.H, count, windK: windStrength(spec),
+    const trees = (LOW ? createTrees : createForest)({
+      spec, R, low: LOW, H: S.hf.H, count: count * (LOW ? 1 : isOcean ? 1.6 : 6), windK: windStrength(spec),
+      ...(!LOW && { ground: world.terrain.mesh.material.userData.u, cloudU, shade: world.terrain.shadeAt }),
       placeOk: (x, z) => (Math.hypot(x, z) > 12 ? fertile(x, z, isOcean ? 2.2 : 0.6) : null),
     });
     for (const m of trees.meshes) world.group.add(m);
@@ -185,23 +196,14 @@ export function createSurface({ renderer, hud, low } = {}) {
     const living = spec.kind === 'terran' || spec.kind === 'ocean';
     const barren = ['rock', 'desert', 'ice', 'lava'].includes(spec.kind);
     if (!living && !barren) return;
-    let gc;
-    if (living) {
-      gc = createGroundCover({
-        spec, low: LOW, windK: windStrength(spec), mode: 'grass',
-        ok: (x, z) => (Math.hypot(x - ship.position.x, z - ship.position.z) < 3.2 ? null
-          : fertile(x, z, spec.kind === 'ocean' ? 2.8 : 0.9)),
-      });
-    } else {
-      const geo = rockGeometry(spec.seed + 5, spec.kind === 'ice' || spec.kind === 'lava', 1);
-      gc = createGroundCover({
-        spec, low: LOW, mode: 'pebbles', rockGeo: geo,
-        ok: (x, z) => (Math.hypot(x - ship.position.x, z - ship.position.z) < 3 ? null : S.hf.H(x, z)),
-      });
-      const prev = gc.dispose; gc.dispose = () => { prev(); geo.dispose(); };
-      gc.mesh.castShadow = false;
-    }
-    gc.mesh.receiveShadow = SHADOWS;
+    const clear = living ? 2.6 : 2.4;
+    const ok = (x, z) => (Math.hypot(x - ship.position.x, z - ship.position.z) < clear ? null
+      : living ? fertile(x, z, spec.kind === 'ocean' ? 2.8 : 0.9) : S.hf.water !== null && S.hf.H(x, z) < S.hf.water - 0.5 ? null : S.hf.H(x, z));
+    const near = createNearMap(S.hf.H, ok, world.terrain.shadeAt);
+    const gc = living ? createGrass({ spec, near, ground: world.terrain.mesh.material.userData.u, windK: windStrength(spec), cloudU })
+      : createStones({ spec, near, rockU: rockUniforms(spec, env), cloudU, dens: { desert: 0.8, rock: 0.9, lava: 0.9, ice: 0.45 }[spec.kind] });
+    gc.mesh.traverse((o) => { o.receiveShadow = SHADOWS; });
+    gc.setDensity(DETAIL_STEPS[S.detail].cover);
     world.group.add(gc.mesh);
     world.cover = gc;
   }
@@ -362,7 +364,7 @@ export function createSurface({ renderer, hud, low } = {}) {
       world.clouds = createClouds(spec, LOW, atmoU);
       world.group.add(world.clouds.group);
     } else {
-      world.terrain = createTerrain(spec, S.hf, LOW);
+      world.terrain = createTerrain(spec, S.hf, LOW, env);
       world.terrain.mesh.receiveShadow = SHADOWS;
       world.group.add(world.terrain.mesh);
       if (S.hf.water !== null) {
@@ -370,7 +372,7 @@ export function createSurface({ renderer, hud, low } = {}) {
         const sc = new THREE.Color().fromArray(spec.colors.sky || [0.3, 0.4, 0.5]);
         const water = new THREE.Color(0.01, 0.05, 0.08).lerp(sc, 0.12);
         const shallow = new THREE.Color(0.1, 0.32, 0.3).lerp(new THREE.Color().fromArray(spec.colors.ground), 0.25);
-        world.water = createWater(spec, S.hf, S.hf.water, world.terrain.Rmax, LOW, { water, shallow }, atmoU);
+        world.water = createWater(spec, S.hf, S.hf.water, world.terrain.Rmax, LOW, { water, shallow }, atmoU, cloudU);
         world.group.add(world.water.mesh);
       }
       buildRocks(world, spec, R, anchors);
@@ -423,6 +425,7 @@ export function createSurface({ renderer, hud, low } = {}) {
     S.active = true; S.t = 0;
     resize();
     applyLight();
+    clouds?.setup(spec, S.atm, 0);
     buildEnvironment();
     S.panel = '';
     updatePanel(true);
@@ -503,7 +506,7 @@ export function createSurface({ renderer, hud, low } = {}) {
       scene.fog.color.setRGB(f[0], f[1], f[2]);
     }
     skyAdd.setRGB(zen[0], zen[1], zen[2]);
-    S.starVis = Math.max(0, Math.min(1, 1 - lum(zen) * S.exposure * 10));   // stars vanish once the sky is lit
+    S.starVis = Math.max(0, Math.min(1, 1 - lum(zen) * S.exposure * 25));   // stars vanish once the sky is lit
     sky.setSunColor(new THREE.Color(sc[0] * alive, sc[1] * alive, sc[2] * alive));
     const u = S.world?.terrain?.mesh.material.userData.u;
     if (u) {
@@ -536,7 +539,7 @@ export function createSurface({ renderer, hud, low } = {}) {
     if (!SHADOWS) { sun.position.copy(sd); sun.target.position.set(0, 0, 0); return; }
     lr.crossVectors(Math.abs(sd.y) > 0.99 ? new THREE.Vector3(1, 0, 0) : up, sd).normalize();
     lu.crossVectors(sd, lr);
-    const texel = 90 / sun.shadow.mapSize.x, p = S.pos;
+    const texel = 2 * SHADOW_R / sun.shadow.mapSize.x, p = S.pos;
     const a = Math.round(p.dot(lr) / texel) * texel, b = Math.round(p.dot(lu) / texel) * texel, c = p.dot(sd);
     sun.target.position.copy(lr).multiplyScalar(a).addScaledVector(lu, b).addScaledVector(sd, c);
     sun.position.copy(sun.target.position).addScaledVector(sd, 600);
@@ -923,8 +926,23 @@ export function createSurface({ renderer, hud, low } = {}) {
     return (run ? 4 : 1.4) * k * (S.swimming ? 0.5 : 1);
   }
 
+  // Too slow for this machine? After two seconds in a row below about 28 pictures a second, take the next step down.
+  // It stays there for the visit, also on other worlds: going back up would only start the stutter again.
+  function watchSpeed(dt) {
+    if (LOW || S.t < 2 || S.detail >= DETAIL_STEPS.length - 1) return;
+    S.slow += dt; S.slowN++;
+    if (S.slow < 2) return;
+    if (S.slow / S.slowN > 0.036) setDetail(S.detail + 1);
+    S.slow = S.slowN = 0;
+  }
+  function setDetail(k) {
+    S.detail = Math.max(0, Math.min(DETAIL_STEPS.length - 1, k));
+    S.world?.cover?.setDensity(DETAIL_STEPS[S.detail].cover);
+  }
+
   function update(dt) {
     if (!S.active) return null;
+    watchSpeed(dt);
     dt = Math.min(0.1, Math.max(0, dt));
     S.t += dt;
     S.fireCD -= dt;
@@ -1009,8 +1027,8 @@ export function createSurface({ renderer, hud, low } = {}) {
     camera.position.set(S.pos.x, S.pos.y + EYE, S.pos.z);
     camera.rotation.set(S.pitch, S.yaw, 0);
     camera.updateMatrixWorld();
-    wd.cover?.update(camera.position.x, camera.position.z, S.t);
-    wd.trees?.update(S.t);
+    wd.cover?.update(camera.position.x, camera.position.y, camera.position.z, S.t);
+    wd.trees?.update(S.t, S.pos.x, S.pos.z);
     placeSun();
 
     wd.creatures.update(dt, S.t, S.pos, spec.g);
@@ -1019,8 +1037,9 @@ export function createSurface({ renderer, hud, low } = {}) {
     particles.update(dt, spec.g, spec.pressureBar > 0.001 ? 1.5 * Math.min(2, Math.sqrt(spec.pressureBar)) : 0);
     beam.update(dt);
     applyLight();
+    clouds?.update(S.t);
     sky.update(dt, camera, S.starVis, bodyLight, S.t);
-    if (sky.state.dead && !S.envDead && sky.state.deadT > 1) buildEnvironment();   // the star is gone: relight
+    if (sky.state.dead && !S.envDead && sky.state.deadT > 1) { clouds?.repaint(S.t); buildEnvironment(); }   // the star is gone: relight
     if (wd.water) wd.water.mesh.material.userData.u.uTime.value = S.t;
     if (wd.clouds) wd.clouds.update(S.t);
     if (wd.traffic) { wd.traffic.material.uniforms.uTime.value = S.t; wd.traffic.material.uniforms.uScale.value = renderer.domElement.height / 2; }
@@ -1123,7 +1142,8 @@ export function createSurface({ renderer, hud, low } = {}) {
     renderer.shadowMap.enabled = SHADOWS;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     if (POST) {
-      post ??= createPost(renderer, atmoU);
+      post ??= createPost(renderer, atmoU, cloudU);
+      post.scale = DETAIL_STEPS[S.detail].scale;
       post.render(scene, camera, S.spec.kind === 'gas' ? 0 : S.hf.h0, sky.sunDir, S.t);
     } else {
       renderer.clear();
@@ -1236,6 +1256,7 @@ export function createSurface({ renderer, hud, low } = {}) {
     // dev/test hooks
     _debug: {
       state: S, fire, jump, interact, dropItem, dump, drink,
+      setDetail,
       setView(yaw, pitch) { S.yaw = yaw; S.pitch = pitch; },
       info: () => ({ pos: S.pos.toArray(), vel: S.vel.toArray(), grounded: S.grounded, enterMs: S.enterMs, day: S.day,
         alive: S.world?.creatures.list.filter((c) => c.alive).length, tally: { ...S.tally }, inventory: [...S.inventory] }),
