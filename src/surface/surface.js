@@ -23,11 +23,13 @@ import { createCreatures, raySphere, fieldNote, greeting, lastWords, WISE_HELLO,
 import { createParticles, createBeam, createScorches, createFader } from './fx.js';
 import * as TX from './texts.js';
 import { createCar } from './car.js';
+import { createSpeedTrap } from './speedtrap.js';
 import { createDescent } from './descent.js';
 import { createTown } from '../earth/town.js';
 import { COVER } from '../earth/data.js';
 
 const EYE = 1.7;            // m
+const TRAP_DOWN = 'That was a speed camera. In Germany this is a criminal offence (§ 316b), and the next one is already being put up.';
 const JUMP_V = 2.5;         // m/s take-off speed, same legs on every world
 const MAX_APEX_T = 5;       // s: longer hops get the "courtesy thrusters" so Phobos/Ceres stay playable
 // steps down on slow machines: share of the grass and stones, share of the resolution
@@ -113,8 +115,9 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   overlay.add(fader);
   const car = createCar({ scene, low: LOW, camera, hooks: {
     say, sayOnce: (...a) => sayOnce(...a), puff: (...a) => puff(...a), soundOn: () => !!hud?.soundOn?.(), event: (e) => S.events.push(e),
-    fell(t) { t.alive = false; S.world.trees.kill(t); }, crush: (r) => crush(r), houses: (...a) => town.solids(...a),
+    fell(t) { t.alive = false; S.world.trees.kill(t); }, crush: (r) => crush(r), houses: (...a) => town.solids(...a), trap: () => trap.at, ranOver() { trap.destroy(); say(TRAP_DOWN, 6); },
   } });
+  const trap = createSpeedTrap({ scene, low: LOW, hooks: { say, puff: (...a) => puff(...a), H: (x, z) => S.world.terrain.meshAt(x, z), photo, event: (e) => S.events.push(e) } });
 
   const S = {
     active: false, spec: null, hf: null, world: null, t: 0, yaw: 0, pitch: 0,
@@ -307,7 +310,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     w.terrain.carry(m); w.terrain.setSun(S.spec.sun.dir); w.water?.carry(m); w.trees?.carry(m); w.near?.carry(m, far); w.towers?.carry(S.origin);
     if (w.rocks) { const p = new THREE.Vector3(), x = new THREE.Matrix4(); for (const r of w.rocks.list) { p.set(r.x, r.y, r.z).applyMatrix4(M); r.x = p.x; r.y = p.y; r.z = p.z; if (r.alive) { r.mesh.getMatrixAt(r.i, x); r.mesh.setMatrixAt(r.i, x.setPosition(p)); } } for (const o of w.rocks.meshes) { o.instanceMatrix.needsUpdate = true; o.computeBoundingSphere(); } }
     for (const b of w.boulders) b.carry(m);
-    w.creatures.carry(m, turned); particles.carry(go); scorches.carry(M); beam.hide(); car.carry(m, Q);
+    w.creatures.carry(m, turned); particles.carry(go); scorches.carry(M); beam.hide(); car.carry(m, Q); trap.carry(M, Q);
     for (const k of w.skins) { const u = k.ground.userData.u; u.uHome.value.set(...S.origin); if (u.uPhoto) { const q = atHome(S.pos.x, S.pos.z); u.uPhoto.value.x = w.place.ox + q[0] - S.pos.x; u.uPhoto.value.y = w.place.oz + q[1] - S.pos.z; } }
     descent.reframe(to);
     S.sunTurned += 2 * Math.acos(Math.min(1, Math.abs(Q.w)));
@@ -473,7 +476,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
       if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
     });
     if (car.here) car.leave();
-    ship.visible = false; S.items = [];
+    trap.stop(); ship.visible = false; S.items = [];
     w.terrain?.dispose(); w.water?.dispose(); w.creatures?.dispose(); w.trees?.dispose(); w.near?.dispose(); w.town?.dispose();
     S.world = null;
   }
@@ -607,6 +610,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     if (spec.kind !== 'gas') { buildNear(world); buildGroundCover(world, world.skins[0]); for (const b of world.boulders) b.update(S.pos.x, S.pos.z); }
     yield;
     car.enter({ spec, hf: S.hf, world, ship, x: carAt[0], z: carAt[1], yaw: S.yaw + 2.2 });
+    trap.start(spec.name === 'Mars', spec.earthLightS === undefined ? 750 : spec.earthLightS);      // (750 s: the mean, for the test page)
     S.spawn.copy(S.pos);
     S.vel.set(0, 0, 0); S.grounded = true; S.gEff = spec.g; S.fall = 0; S.flash = 0;
     S.done = new Set(); S.events = []; S.keys.clear(); S.ctrl = null; S.goal = null; S.swimSaid = false; S.far = 0; S.look = 0;
@@ -788,6 +792,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     if (down) S.keys.add(e.code); else S.keys.delete(e.code);
     if (/^(Space|ArrowUp|ArrowDown|ArrowLeft|ArrowRight)$/.test(e.code)) e.preventDefault();
     if (!down || e.repeat) return;
+    if (e.code === 'KeyO' && trap.object()) return;
     if (e.code === 'KeyM') { hud?.toggleSound?.(); return; }
     if (car.driving) {
       car.keyDown();
@@ -1011,6 +1016,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
         consider(rayAABB(ray.origin, dir, b.x - b.w / 2, b.y, b.z - b.d / 2, b.x + b.w / 2, b.y + b.h, b.z + b.d / 2), 'tower', b);
       }
     }
+    if (trap.at) consider(raySphere(ray, tmpV.copy(trap.at).setY(trap.at.y + 2.3), 0.5), 'trap');
     if (w.town) consider(town.raycast(ray.origin, dir, best.t), 'house');
     for (const it of S.items) if (it.alive) consider(raySphere(ray, it.mesh.position, 0.45), 'item', it);
     for (let k = 0; k < 4; k++) consider(raySphere(ray, tmpV.set(ship.position.x, ship.position.y + 1.6 + k * 2.4, ship.position.z), 1.5), 'ship');
@@ -1107,6 +1113,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
         scare(p, 20);
         break;
       }
+      case 'trap': trap.destroy(); say(TRAP_DOWN, 6); break;
       case 'house':
         puff(p, [0xffcc66, 0xffffff, 0xff8844], 25, 3, 1.2, 0.3);
         sayOnce('house', `Real people live there. The laser politely switches to “scorch mark”, and ${S.spec.site?.name ?? 'the town'}'s heritage office opens a file.`, 5, 20);
@@ -1303,6 +1310,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
       car.update(dt, K, S.pos, { sun, hemi, sunDir: sky.sunDir, day: S.day ?? 1 }, renderer.domElement.height * (POST ? DETAIL_STEPS[S.detail].scale : 1));
       const at = car.done();
       if (at) { S.pos.set(at.x, floorAt(at.x, at.z), at.z); S.vel.set(0, 0, 0); S.yaw = at.yaw; S.pitch = -0.05; S.grounded = true; S.gEff = spec.g; S.keys.clear(); updatePanel(true); }
+      trap.update(dt, car.driving ? car.motion() : null);
     }
     landShip(dt); for (const k of wd.skins) drift(k, dt);
     if ((S.look -= dt) < 0) { S.look = 1; explore(); if (!S.glide && !S.lift) { const m = shipWay().m; ship.visible = m < 60000; milestones(m); } }
@@ -1462,6 +1470,17 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     if (force || html !== S.panel) { S.panel = html; hud?.setPanel?.(html); }
   }
 
+  // what a camera with a flash sees from over there right now: rendered between two pictures, so the canvas holds it only until the next
+  function photo(eye, target) {
+    if (renderer.xr.isPresenting) return null;
+    const p = camera.position.clone(), q = camera.quaternion.clone(), up = camera.up.clone(), fov = camera.fov;
+    camera.position.copy(eye); camera.up.set(0, 1, 0); camera.lookAt(target); camera.fov = 2 * Math.atan(2.1 / eye.distanceTo(target)) * 180 / Math.PI; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    const c = hemi.color.clone(), k = 0.5 * (1 - S.day); hemi.color.addScalar(k);
+    render();
+    hemi.color.copy(c); camera.position.copy(p); camera.quaternion.copy(q); camera.up.copy(up); camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    return renderer.domElement;
+  }
+
   // ---- rendering -----------------------------------------------------------------------------------------------------
   const cc = new THREE.Color();
   // Everything the surface changes on the shared renderer is put back afterwards (the galaxy/solar views use it too).
@@ -1536,6 +1555,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     const out = [{ what: 'ship', id: 'ship', p: ship.position }];
     if (car.here && !car.driving) out.push({ what: 'rover', id: 'rover', p: car.position(new THREE.Vector3()) });
     for (const it of S.items) if (it.alive && it.resting) out.push({ what: 'item', id: it.id, p: it.mesh.position });
+    if (trap.at) out.push({ what: 'speed camera', id: 'speedcamera', p: trap.at });
     S.world.creatures.list.forEach((c, k) => { if (c.alive) out.push({ what: c.kind === 'wise' ? 'sage' : 'alien', id: `${c.kind}-${k}`, name: c.name ?? c.sp.name, p: c.obj ? c.obj.position : c.mesh.position }); });
     return out;
   }
@@ -1579,6 +1599,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
       case 'view': return car.driving && !!car.nextView();
       case 'lights': if (!car.driving) return false; car.toggleLights(S.day); return true;
       case 'upright': return car.driving && car.reset();
+      case 'object': return trap.object();
       case 'jump': return jump();
       case 'drop': return dropItem();
       case 'poop': case 'dump': return dump();
@@ -1611,7 +1632,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
       const h = S.hint ?? '', use = car.driving ? 'Get out' : /drive/.test(h) ? 'Drive' : /pick up/.test(h) ? 'Pick up' : /talk/.test(h) ? 'Talk' : /notes/.test(h) ? 'Look' : null;
       return { use, takeoff: nearShip(), callrover: !!car.here && !car.driving && car.dist(S.pos) > 7, callship: S.active && S.spec.kind !== 'gas' && !S.incoming && shipWay().m > 60, drop: !car.driving && S.inventory.length > 0 };
     },
-    get rover() { return car.info(); },
+    get rover() { const i = car.info(), f = trap.record; return i && f.count ? { ...i, fines: f } : i; },
     // where one is on the planet (degrees), and the ship from here: metres over the ground, degrees to the right
     get at() { const h = here(); if (!S.active) return null; const w = shipWay(); return { ...(h && { lat: +h.lat.toFixed(4), lon: +h.lon.toFixed(4) }), what: S.spec.site?.what ?? S.spec.kind, ship: { distM: Math.round(w.m), bearingDeg: Math.round(-w.left * 180 / Math.PI) } }; },
     get active() { return S.active; },
@@ -1623,7 +1644,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     // dev/test hooks
     _debug: {
       state: S, fire, jump, interact, dropItem, dump, drink,
-      setDetail, car,
+      setDetail, car, trap,
       setView(yaw, pitch) { S.yaw = yaw; S.pitch = pitch; },
       info: () => ({ pos: S.pos.toArray(), vel: S.vel.toArray(), grounded: S.grounded, enterMs: S.enterMs, day: S.day,
         alive: S.world?.creatures.list.filter((c) => c.alive).length, tally: { ...S.tally }, inventory: [...S.inventory] }),

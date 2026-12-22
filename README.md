@@ -190,6 +190,9 @@ or dwarf planet – and on to other stars and land on their planets too.
   Venus, over 300 on the Moon), jumps by the real gravity, grip by the ground; it floats. The rover is invented, and so are the thrusters that
   press it down where gravity is too weak for tyres (on the Moon no wheel could push harder than 1.6 m/s²). There is no limit
   to how far you can drive. The physics is in `src/surface/car-physics.js`, without any graphics, and tested on its own.
+  On Mars there is a speed camera (`src/surface/speedtrap.js`, invented): faster than 100 km/h it flashes, takes a real picture of the
+  scene from where it stands and sends a fine by the rates of the German catalogue for cars outside towns (as of 2026). O objects;
+  the answer needs the light's real time to Earth and back.
 - **On foot**: WASD walks, Shift runs, Space jumps (as high as the real gravity allows – a jump on Phobos lasts minutes, so
   courtesy thrusters help), click the view for mouse look. F or a click fires the laser pistol, E picks up or talks, G drops,
   P takes a dump, H drinks, T takes off when you stand next to the ship. Gas giants get a floating platform over the clouds
