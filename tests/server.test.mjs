@@ -1,0 +1,76 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { request } from 'node:http';
+import { WebSocket } from 'ws';
+import { createLive } from '../server/index.js';
+import { createRooms, pose, roomName, rollName, ROOM_MAX } from '../server/rooms.js';
+
+const ORIGIN = 'https://planetarium.test', AT = { u: [0, 0, 1], h: 12, yaw: 1, doing: 'walk' };
+async function house(t, options = {}) {
+  const live = createLive({ origins: [ORIGIN], tickMs: 20, ...options }), port = await live.listen(0, '127.0.0.1'), open = [];
+  t.after(async () => { for (const c of open) c.ws.terminate(); await live.close(); });
+  // a visitor; next(t): the next message of that kind that has not been looked at yet
+  const visit = (headers = {}, origin = ORIGIN, path = '/live') => new Promise((resolve, reject) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}${path}`, { origin, headers }), inbox = [], waiting = [];
+    const c = { ws, inbox, say: (m) => ws.send(typeof m === 'string' ? m : JSON.stringify(m)), closed: new Promise((r) => ws.on('close', (code) => r(code))),
+      next: (kind) => { const i = inbox.findIndex((m) => m.t === kind); if (i >= 0) return Promise.resolve(inbox.splice(i, 1)[0]); return new Promise((r, no) => { const late = setTimeout(() => no(new Error(`no ${kind}`)), 2000); waiting.push({ kind, r: (m) => { clearTimeout(late); r(m); } }); }); } };
+    ws.on('message', (d) => { const m = JSON.parse(d), i = waiting.findIndex((w) => w.kind === m.t); if (i >= 0) waiting.splice(i, 1)[0].r(m); else inbox.push(m); });
+    ws.on('unexpected-response', (_, res) => { res.resume(); reject(new Error(String(res.statusCode))); }); ws.on('error', reject); ws.on('open', () => { open.push(c); resolve(c); });
+  });
+  return { live, port, visit };
+}
+
+test('poses, room names and rolled names', () => {
+  assert.deepEqual(pose({ ...AT, extra: 'no' }), AT);
+  for (const bad of [null, {}, { ...AT, u: [0, 0, 2] }, { ...AT, u: [0, 0] }, { ...AT, u: ['0', 0, 1] }, { ...AT, h: null }, { ...AT, h: 1e9 }, { ...AT, yaw: '1' }, { ...AT, doing: 'constructor' }]) assert.equal(pose(bad), null);
+  for (const good of ['Sun/Mars', 'GJ 1061/GJ 1061 d', "Barnard's Star/b", 'α Centauri B/Toliman d', 'HIP 12345+1/x']) assert.equal(roomName(good), good);
+  for (const bad of ['Mars', '<b>/x', 'a/b/c', '/', 'x'.repeat(90) + '/y', 7, null, 'a\n/b']) assert.equal(roomName(bad), null);
+  const taken = new Set(); for (let i = 0; i < 400; i++) taken.add(rollName(taken)); assert.equal(taken.size, 400);
+});
+
+test('two on Mars see each other come, move, wave and go; someone on the Moon hears nothing of it', async (t) => {
+  const { visit, live } = await house(t), [a, b, m] = [await visit(), await visit(), await visit()], ha = await a.next('hi'), hb = await b.next('hi'); assert.notEqual(ha.name, hb.name);
+  a.say({ t: 'join', room: 'Sun/Mars', pose: AT }); assert.deepEqual(await a.next('here'), { t: 'here', room: 'Sun/Mars', players: [] }); m.say({ t: 'join', room: 'Sun/Moon' }); await m.next('here');
+  b.say({ t: 'join', room: 'Sun/Mars' }); assert.deepEqual((await b.next('here')).players, [{ id: ha.id, name: ha.name, ...AT }]); assert.deepEqual(await a.next('came'), { t: 'came', id: hb.id, name: hb.name });
+  b.say({ t: 'at', ...AT, h: 3 }); assert.deepEqual(await a.next('at'), { t: 'at', players: [{ id: hb.id, ...AT, h: 3 }] });
+  b.say({ t: 'emote', what: 'wave' }); assert.deepEqual(await a.next('emote'), { t: 'emote', id: hb.id, what: 'wave' });
+  m.say({ t: 'who' }); assert.deepEqual(await m.next('who'), { t: 'who', online: 3, rooms: { 'Sun/Mars': 2, 'Sun/Moon': 1 } });
+  b.ws.close(); assert.equal((await a.next('left')).id, hb.id); a.say({ t: 'leave' }); a.say({ t: 'at', ...AT }); a.say({ t: 'who' }); assert.deepEqual((await a.next('who')).rooms, { 'Sun/Moon': 1 });
+  assert.deepEqual(m.inbox.filter((x) => x.t !== 'hi'), []); assert.equal(live.rooms.size, 2);
+});
+
+test('one message per room and beat, however often someone moves', async (t) => {
+  const { visit } = await house(t, { tickMs: 150 }), a = await visit(), b = await visit(); for (const c of [a, b]) { c.say({ t: 'join', room: 'Sun/Mars' }); await c.next('here'); }
+  for (let i = 1; i <= 10; i++) b.say({ t: 'at', ...AT, h: i }); await new Promise((r) => setTimeout(r, 400)); const got = a.inbox.filter((m) => m.t === 'at'); assert.ok(got.length >= 1 && got.length <= 2); assert.equal(got.at(-1).players[0].h, 10);
+  assert.equal(b.inbox.filter((m) => m.t === 'at').length, 0);
+});
+
+test('nonsense, floods and long messages end the connection, and the others stay', async (t) => {
+  const { visit, live } = await house(t), good = await visit(); good.say({ t: 'join', room: 'Sun/Mars' }); await good.next('here');
+  for (const bad of ['{', 'null', '7', '[]', '{"t":"say","text":"hi"}', '{"t":"emote","what":"<b>"}', '{"t":"join","room":"<script>/x"}', '{"t":"at","u":[1,1,1]}', '{"t":"__proto__"}']) { const c = await visit(); c.say(bad); assert.equal(await c.closed, 1008, bad); }
+  const bin = await visit(); bin.ws.send(Buffer.from([1, 2, 3])); assert.equal(await bin.closed, 1008);
+  const long = await visit(); long.say(JSON.stringify({ t: 'who', x: 'x'.repeat(600) })); assert.equal(await long.closed, 1009);
+  const flood = await visit(); for (let i = 0; i < 200; i++) flood.say({ t: 'at', ...AT }); assert.equal(await flood.closed, 1008);
+  good.say({ t: 'who' }); assert.equal((await good.next('who')).online, 1); assert.equal(live.rooms.size, 1);
+});
+
+test('only our own page gets in, and only so many of them', async (t) => {
+  const { visit, port } = await house(t, { most: 3, mostPerAddress: 2 });
+  await assert.rejects(visit({}, 'https://elsewhere.test'), /403/); await assert.rejects(visit({}, ORIGIN, '/other'), /404/);
+  const from = (x) => ({ 'x-forwarded-for': `6.6.6.6, ${x}` }), a = await visit(from('1.1.1.1')); await visit(from('1.1.1.1')); await assert.rejects(visit(from('1.1.1.1')), /503/);
+  await visit(from('2.2.2.2')); await assert.rejects(visit(from('3.3.3.3')), /503/);
+  a.ws.close(); await a.closed; await new Promise((r) => setTimeout(r, 50)); await visit(from('1.1.1.1'));
+  const inner = await house(t, { mostPerAddress: 1 }); for (let i = 0; i < 3; i++) await inner.visit(from('10.0.0.7'));      // a proxy behind the proxy is not one visitor
+  const get = (path) => new Promise((r) => request({ port, path, host: '127.0.0.1' }, (res) => { let s = ''; res.on('data', (d) => s += d); res.on('end', () => r([res.statusCode, s])); }).end());
+  assert.deepEqual(await get('/live/health'), [200, '{"ok":true,"online":3,"rooms":0}']); assert.equal((await get('/'))[0], 404);
+});
+
+test('a dead connection is noticed and leaves its room', async (t) => {
+  const { visit } = await house(t, { pingMs: 80 }), a = await visit(), b = await visit(); for (const c of [a, b]) { c.say({ t: 'join', room: 'Sun/Mars' }); await c.next('here'); }
+  b.ws._socket.pause(); assert.ok((await a.next('left')).id);      // (it no longer answers pings)
+});
+
+test('a room has room for so many', () => {
+  const rooms = createRooms(), got = []; for (let i = 0; i <= ROOM_MAX; i++) { const p = rooms.enter((m) => got[i] = m); assert.ok(rooms.hear(p, { t: 'join', room: 'Sun/Mars' })); }
+  assert.equal(got[ROOM_MAX].t, 'full'); assert.equal(got[ROOM_MAX - 1].players.length, ROOM_MAX - 1);
+});

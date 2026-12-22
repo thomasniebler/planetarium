@@ -80,7 +80,9 @@ export class Sim {
   }
 
   // Real solar system state at the given epoch (multipliers do not affect the initial state).
-  reset(epochDays) {
+  // datedMoons: the moons have gone round since J2000, too. Without it they start from the same place at any epoch, as
+  // recorded experiments expect.
+  reset(epochDays, { datedMoons = false } = {}) {
     const { defs, pos, vel, baseMass, n } = this;
     pos.fill(0); vel.fill(0);
     baseMass.set(this.mass0); this.parent.set(this.parent0); this.isMoon.set(this.isMoon0);
@@ -98,7 +100,7 @@ export class Sim {
         const a = d.aKm / AU_KM, nrm = this.pole[i];
         const ref = Math.abs(nrm[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
         const u = norm(cross(ref, nrm)), w = cross(nrm, u);
-        const speed = Math.sqrt(mu / a), th = d.phase || 0, c = Math.cos(th), s = Math.sin(th);
+        const speed = Math.sqrt(mu / a), th = (d.phase || 0) + (datedMoons ? (epochDays * speed / a) % (2 * Math.PI) : 0), c = Math.cos(th), s = Math.sin(th);
         r = [0, 1, 2].map((k) => a * (c * u[k] + s * w[k]));
         v = [0, 1, 2].map((k) => speed * (-s * u[k] + c * w[k]));
         this.period0[i] = 2 * Math.PI * Math.sqrt(a ** 3 / mu);

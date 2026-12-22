@@ -214,6 +214,10 @@ or dwarf planet – and on to other stars and land on their planets too.
   (mass, radius, temperature): gas giants, lava worlds, deserts, ice, ocean and Earth-like worlds with plants coloured by their
   star's light. Six habitable-zone worlds are planet-wide cities (GJ 1061 d, Kepler-442 b, Wolf 1069 b, TOI-715 b,
   TRAPPIST-1 e, Kepler-296 e), home of the Order of the Slow Lantern: tall, robed, kind and wiser than you – they offer tea and riddles.
+  They remember a visitor (`src/surface/minds.js`): tea, talks, shots, felled towers and people pushed aside by the rover add up to trust, fear and
+  curiosity, which decide whether they come over, keep away or turn their backs, and to beliefs ("Whoever comes by rover does not brake") that hold
+  until someone shows them otherwise. The same people live at the same places on every visit. All of it is invented, stays in the
+  visitor's browser (`localStorage`), fades within 90 days and is deleted by *Forget me*; `planetarium.minds()` shows it.
   Their cities have seeded commercial cores, residential blocks, industrial halls, civic pavilions and garden districts.
   Neighbourhood parks have terrain-following lawns, open paths and trees with walker/rover collision. The layout is fictional and
   persists while travelling around the surface. The original plaza remains clear. Transport and interiors are future work.
@@ -239,6 +243,11 @@ or dwarf planet – and on to other stars and land on their planets too.
 `src/touch.js`: a thumb stick, a free area to look around, and buttons that press the same keys as a keyboard, so each action is written once.
 Only buttons that do something at this place are shown. A mouse takes them away again; `?touch=1` or `?touch=0` settles it. On small screens
 the viewpoints and the settings wait behind *Menu*, and surfaces use smaller cloud and ground textures.
+
+### Meeting others (in preparation)
+
+`server/` holds a small WebSocket service that tells visitors who else is on the same body. The page does not use it yet.
+Messages, limits and how to run it: [server/README.md](server/README.md).
 
 ### Scripting API (for agents, and later multiplayer)
 
@@ -273,6 +282,8 @@ planetarium.events()          // the last 200 events
 ## Solar system
 
 - Real gravity between the Sun, 8 planets and 12 moons, starting from today's planet positions
+- Every globe is turned by the date, so a place has the same time of day for everyone; moons keep their near side towards their
+  planet. Only the Earth's rotation is measured, the starting angle of the others is chosen
 - Tweak the physics live: Sun gravity, gravitational constant, mass of any body, time speed and direction
 - Bodies that touch merge (momentum is conserved). Push the Sun's gravity "over 9000" and the inner planets fall in;
   when the Earth arrives, the Sun explodes. That last part is not physics.

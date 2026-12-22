@@ -9,6 +9,7 @@
 // For the pilot and the landing (pilot.js, landing.js) it offers a stand-in for the Solar system's physics with the
 // same fields (pos, alive, mass, parent, radius, pole, defs …). Positions are stored the way the physics stores
 // them (layer (x, y, z) = physics (x, z, -y)), so the same code works for both.
+import { dayLength, facing, towards, turnAt } from './spin.js';
 import * as THREE from 'three';
 import { createPilot } from './pilot.js';
 import { createBelts, ringRows } from './belts.js';
@@ -136,7 +137,9 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
           b.ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...nn)); group.add(b.ring);
         }
       }
-      group.add(b.mesh); scene.add(group);
+      // the axis every globe turns on: across the plane of the orbits, as sim.pole says
+      b.tilt = new THREE.Group(); b.tilt.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...nn));
+      b.tilt.add(b.mesh); group.add(b.tilt); scene.add(group);
       const el = document.createElement('div');
       el.className = def.moon ? 'label moon' : 'label'; el.style.display = 'none';
       el.innerHTML = `<i style="background:${def.color}"></i>${def.name}${def.world ? ` <span class="kind">${[def.world.kind === 'city' ? 'city world' : '', def.moon ? 'invented moon' : sys.invented ? 'invented' : ''].filter(Boolean).join(', ')}</span>` : ''}`;
@@ -163,6 +166,15 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
       p[3 * i] = p[j] + sx; p[3 * i + 1] = p[j + 1] - sz; p[3 * i + 2] = p[j + 2] + sy; // stored like the physics: layer (x, y, z) = (x, z, -y)
     }
   }
+  // How body i is turned at time t: an invented day; moons, and planets close to their star, always show it the same side.
+  function spinNow(b) {
+    if (b.i === 0) return 0;
+    const { orbit, parent = 0 } = b.def, day = orbit ? dayLength(b.def.seed, orbit.days) : null, p = sim.pos, j = 3 * parent, i = 3 * b.i;
+    if (day) return turnAt(t, day);
+    toParent.set(p[j] - p[i], p[j + 2] - p[i + 2], p[i + 1] - p[j + 1]).applyQuaternion(untilt.copy(b.tilt.quaternion).invert());
+    return facing(toParent.x, toParent.z);
+  }
+  const toParent = new THREE.Vector3(), untilt = new THREE.Quaternion();
   const layerPos = (i, out) => out.set(sim.pos[3 * i], sim.pos[3 * i + 2], -sim.pos[3 * i + 1]);
 
   function paintNext() {
@@ -182,7 +194,7 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
     b.mesh.material.dispose(); b.mesh.material = mat;
     if (tex.clouds) {
       b.clouds = new THREE.Mesh(sphere, new THREE.MeshStandardMaterial({ map: tex.clouds, transparent: true, depthWrite: false, roughness: 1 }));
-      b.clouds.scale.setScalar(1.012); b.group.add(b.clouds);
+      b.clouds.scale.setScalar(1.012); b.tilt.add(b.clouds);
     }
   }
 
@@ -200,6 +212,7 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
     get t() { return t; },
     get painting() { return bakeQueue.length; },
     build, clear,
+    settle() { for (const b of bodies) { b.show = 0; b.mesh.rotation.y = spinNow(b); } },   // every globe the way it is at this date, at once
     hold: false,     // close over a planet: everything stands still, or the ground would slide away below
     // body i for src/surface/descent.js
     planetKey: (i) => `${it.name}/${i}`,
@@ -269,8 +282,12 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
         b.group.scale.setScalar(sim.radius[i] * U);
         b.group.visible = !!sim.alive[i] && !(i === 0 && starGone) && glow > 0.003;
         const away = b.group.position.length() / U;
-        // the spin is for show (a turn in five minutes); it dies away on approach, so that one lands where one was heading
-        b.mesh.rotation.y += api.hold ? 0 : dt * 0.02 * (pilot.state.on && i === pilot.state.nearest ? Math.max(0, Math.min(1, pilot.state.alt / sim.radius[i] / 2.5 - 0.2)) : 1);
+        // The free camera sees the globes turn for show (once in five minutes). On board they turn the way they are at this
+        // date; what the show was ahead by is made up for in the first seconds.
+        if (!api.hold) {
+          b.show = pilot.state.on ? towards(b.show ?? 0, 0, 0.6 * dt) : (b.show ?? 0) + 0.02 * dt;
+          b.mesh.rotation.y = spinNow(b) + b.show;
+        }
         if (b.orbit) {
           const f = plain && !b.def.moon ? 0 : fade * smooth(0.01, 0.06, b.size / away);
           if (b.def.moon) { layerPos(b.def.parent, tmp2); b.orbit.position.set(tmp2.x * U - origin[0], tmp2.y * U - origin[1], tmp2.z * U - origin[2]); } else b.orbit.position.copy(light.position);

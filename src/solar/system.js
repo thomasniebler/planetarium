@@ -21,6 +21,7 @@ import { createPilot } from './pilot.js';
 import { createDots } from './dots.js';
 import { trueDistance } from '../galaxy/gravity.js';
 import { kindOf, siteOnEarth } from './landing.js';
+import { facing, towards, turnAt } from './spin.js';
 import { planetOf } from './globemap.js';
 import { loadGlobe } from '../earth/data.js';
 import { ODDITIES, oddityIndex, placeOddities } from './oddities.js';
@@ -38,7 +39,7 @@ const LOG_F = '#include <logdepthbuf_pars_fragment>\n';
 export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared, hud, owns = true }) {
   const sim = new Sim(BODIES);
   const epochNow = () => (Date.now() - J2000_MS) / 86400000;
-  sim.reset(epochNow());
+  sim.reset(epochNow(), { datedMoons: true });
   placeOddities(sim);
   let diagnostics = query.has('diagnostics') ? new Diagnostics(sim) : null;
   const EARTH = sim.index.get('Earth');
@@ -198,11 +199,12 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   let earthReady = false;
   const earthMaps = loadGlobe().then((g) => bake.setGlobe(g)).catch((e) => console.warn('Real Earth not available, continents are made up:', e)).finally(() => { earthReady = true; });
   const ORBIT_SEG = 256;
+  const tmpSpin = new THREE.Vector3(), qSpin = new THREE.Quaternion();
   const bodies = BODIES.map((def, i) => {
     const group = new THREE.Group(), tilt = new THREE.Group();
     group.add(tilt); scene.add(group);
     tilt.quaternion.setFromUnitVectors(Y, toThree(sim.pole[i]).normalize());
-    const b = { def, i, group, tilt, spin: Math.random() * 6.28, color: new THREE.Color(def.color), radiusAU: def.radiusKm / AU_KM };
+    const b = { def, i, group, tilt, spin: 0, color: new THREE.Color(def.color), radiusAU: def.radiusKm / AU_KM };
     if (def.tex === 'sun') {
       b.mesh = new THREE.Mesh(sphereGeo, sunMaterial());
       b.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
@@ -559,7 +561,8 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     // after an explosion the Sun comes back with normal gravity, or the Earth would fall straight back in
     if (sunMultBeforeBoom !== null) { sim.massMult[0] = 1; sunMultBeforeBoom = null; params.sunGravity = 1; if (focus === 0) params.focusMassExp = 0; refreshGui(); }
     effects.reset();
-    sim.reset((ms - J2000_MS) / 86400000);
+    sim.reset((ms - J2000_MS) / 86400000, { datedMoons: true });
+    settle();
     placeOddities(sim); oddOn.fill(true);
     if (odd >= 0 && !oddHere(odd)) setFocus(0);
     if (diagnostics) diagnostics = new Diagnostics(sim);
@@ -683,7 +686,19 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     const v = tmpSpin.fromArray(siteOnEarth(dateMs(), 0, 0)).applyQuaternion(qSpin.copy(bodies[EARTH].tilt.quaternion).invert());
     return Math.atan2(-v.z, v.x);
   }
-  const tmpSpin = new THREE.Vector3(), qSpin = new THREE.Quaternion();
+  const periodOf = (b) => (b.def.rotH ? b.def.rotH / 24 : sim.period0[b.i]);
+  // how body b is turned at the current date: the Earth by its real map, a moon with its near side towards its planet
+  function spinNow(b) {
+    const i = b.i, j = sim.parent[i], p = sim.pos;
+    if (i === EARTH) return earthSpin();
+    if (!b.def.rotH && sim.isMoon[i] && sim.alive[j]) {
+      tmpSpin.set(p[3 * j] - p[3 * i], p[3 * j + 2] - p[3 * i + 2], p[3 * i + 1] - p[3 * j + 1]).applyQuaternion(qSpin.copy(b.tilt.quaternion).invert());
+      return facing(tmpSpin.x, tmpSpin.z);
+    }
+    return turnAt(sim.t, periodOf(b));
+  }
+  function settle() { for (const b of bodies) b.spin = b.mesh.rotation.y = spinNow(b); }
+  settle();
   function step(dtReal, run, fov = camera.fov) {
     if (owning && camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     timeUniform.value += dtReal; if (!hold) cloudTime += dtReal;
@@ -712,12 +727,13 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       effSpeed += (advanced / dtReal - effSpeed) * 0.1;
     }
     const spinCap = 0.5 * dtReal; // keep rotation watchable at high time-lapse
-    bodies.forEach((b) => {
-      const period = b.def.rotH ? b.def.rotH / 24 : sim.period0[b.i];
-      b.spin += Math.max(-spinCap, Math.min(spinCap, (2 * Math.PI * advanced) / period));
-    });
-    // the Earth's continents are where they are at this date and time, unless it would spin too fast to watch
-    if (Math.abs(2 * Math.PI * advanced) <= spinCap) bodies[EARTH].spin = earthSpin();
+    // Every globe is turned the way it is at this date and time, unless it would spin too fast to watch. Back from there
+    // it catches up within a few seconds, but never while someone is about to land on it.
+    if (!hold) for (const b of bodies) {
+      const turn = (2 * Math.PI * advanced) / periodOf(b);
+      b.spin += Math.max(-spinCap, Math.min(spinCap, turn));
+      if (Math.abs(turn) <= spinCap) b.spin = towards(b.spin, spinNow(b), 1.5 * dtReal);
+    }
     for (const o of odds) o.spin += Math.max(-0.5 * spinCap, Math.min(0.5 * spinCap, (2 * Math.PI * advanced * 86400) / o.def.spinS));
     if (grudge.on) { // the heart (at +x of the globe) looks at the Earth all the way
       const p = sim.pos, a = 3 * EARTH, c = 3 * PLUTO;
@@ -989,8 +1005,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     stopPilot() { pilot.leave(); setPilot(false); if (owning) { camera.position.set(0, 0, 3 * radiusOf(target()) || U); controls.target.set(0, 0, 0); } },
     // at a place next to body i (rel: AU from its centre, layer axes)
     placeShip(i, rel, quat, o) { owning = true; setPilot(true); computeDisplay(); pilot.place(i, rel, quat, o); },
-    // the globe turned to where it is at the current date
-    turnEarth() { const b = bodies[EARTH]; b.spin = b.mesh.rotation.y = earthSpin(); },
+    settle,                // every globe turned to where it is at the current date, at once
     earthMaps,             // settled when the Earth's maps are there, or are known not to come
     // a laser shot from the ship: returns the body hit (or -1); the beam is drawn for a moment
     // body i is blown up (the Sun: the same unscientific explosion as when the Earth falls in)

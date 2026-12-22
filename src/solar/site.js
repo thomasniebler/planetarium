@@ -83,6 +83,7 @@ export function applySite(spec, site) {
     info.what = 'clouds'; return out;
   }
   const icy = mean(wide.ground, 4)[1];   // ice in the region around
+  const land = (k) => (k === 'ocean' ? 'terran' : k);
   if (ice > 0.5) {
     // on the real Earth: ice sheets, the frozen Arctic Ocean, and land that is only covered with snow in the picture
     const lon = ((site.lon + 180) % 360) - 180, geo = lon < -180 ? lon + 360 : lon;
@@ -92,6 +93,9 @@ export function applySite(spec, site) {
   else if (living && dry > 0.5) { out.kind = 'desert'; info.what = 'desert'; }
   else if (living) { out.kind = 'terran'; info.what = 'land'; }
   else info.what = { rock: 'rock', desert: 'desert', ice: 'ice', lava: 'lava' }[spec.kind] ?? spec.kind;
+
+  // the ice and the deserts of a green planet have animals of their own, the same ones all over it
+  if (out.species && land(out.kind) !== land(spec.kind)) out.species = { ...out.species, seed: out.species.seed + (out.kind === 'ice' ? 50021 : 70001) };
 
   if (out.kind === 'ocean') {
     c.ground2 = spec.colors.ground; c.ground = SAND;

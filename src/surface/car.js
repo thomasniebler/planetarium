@@ -243,6 +243,7 @@ export function createCar({ scene, low, camera, hooks }) {
       const cross = dx * s.v[2] - dz * s.v[0] > 0 ? 1 : -1, nx = cross * s.v[2] / v, nz = -cross * s.v[0] / v, go = Math.min(r - d + 0.3, 12 * dt + v * dt);     // out of the way sideways
       p.x += nx * go + dx / d * 0.05; p.z += nz * go + dz / d * 0.05;
       if (c.flee !== undefined) c.flee = 5;
+      if (v > 4 && c.kind === 'wise') hooks.pushed?.(c);
       if (v > 4) hooks.sayOnce('carpush', c.kind === 'wise' ? `${c.name ?? 'The Lanterner'} is suddenly standing a step to the side. “You are in a hurry. To where, I wonder?”` : `The ${c.sp?.name ?? 'animal'} ${pick(PUSHED)}`, 4, 5);
     }
   }
