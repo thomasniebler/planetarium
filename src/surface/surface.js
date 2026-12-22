@@ -9,7 +9,7 @@ import { createSky } from './sky.js';
 import { createShip, createPistol, createItem } from './ship.js';
 import { rockGeometry, boulderGeometry, rockMaterial, rockMaterialHQ, rockUniforms, towerMaterial, createTraffic, createPlatform, createClouds,
   createPlaza, PLATFORM_R, GATE } from './props.js';
-import { atmosphereParams, atmosphereUniforms, applyAtmosphere, skyRadianceJS, sunAtGroundJS, acesToSRGB, CHEAP_ACES_OK } from './atmosphere.js';
+import { atmosphereParams, atmosphereUniforms, applyAtmosphere, skyRadianceJS, sunAtGroundJS, gloom, acesToSRGB, CHEAP_ACES_OK } from './atmosphere.js';
 import { createPost } from './post.js';
 import { groundTextures } from './groundtex.js';
 import { createCloudSky } from './clouds.js';
@@ -20,6 +20,7 @@ import { createCreatures, raySphere, fieldNote, greeting, lastWords, WISE_HELLO,
 import { createParticles, createBeam, createScorches, createFader } from './fx.js';
 import * as TX from './texts.js';
 import { createCar, carRange } from './car.js';
+import { createDescent } from './descent.js';
 import { createTown } from '../earth/town.js';
 import { COVER } from '../earth/data.js';
 
@@ -131,9 +132,10 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     if (S.spec.kind === 'gas') return Math.hypot(x, z) < PLATFORM_R - 0.05 ? 0 : -1e9;
     return S.hf.H(x, z);
   }
+  const waterAt = (x, z) => (S.spec.kind === 'gas' || S.hf.water === null ? -1e9 : S.hf.waterAt(x, z));
   function floorAt(x, z) {
-    const h = groundAt(x, z), w = S.hf.water;
-    return w !== null && h < w - EYE + 0.25 ? w - EYE + 0.25 : h;   // swimming: eye stays just above the water
+    const h = groundAt(x, z), w = waterAt(x, z);
+    return h < w - EYE + 0.25 ? w - EYE + 0.25 : h;   // swimming: eye stays just above the water
   }
 
   // ---- world building ----------------------------------------------------------------------------------------------
@@ -173,7 +175,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
         const a = R() * Math.PI * 2, d = 6 + Math.pow(R(), 0.7) * (i < n * 0.8 ? 250 : 1200);
         x = Math.cos(a) * d; z = Math.sin(a) * d; tries++;
       } while (tries < 10 && (Math.hypot(x, z) < 5 || anchors.some(([ax, az]) => Math.hypot(x - ax, z - az) < 4)
-        || (S.hf.water !== null && S.hf.H(x, z) < S.hf.water + 0.3)));
+        || S.hf.H(x, z) < waterAt(x, z) + 0.3));
       const s = cfg[1] * (0.15 + Math.pow(R(), 3) * 2.6) * (Math.hypot(x, z) > 300 ? 3 : 1);
       const y = S.hf.H(x, z) - s * 0.25;
       q.setFromEuler(new THREE.Euler(R() * 0.5, R() * 6.28, R() * 0.5));
@@ -190,7 +192,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   // Is (x, z) a spot where plants can grow? Returns the ground height there, or null.
   function fertile(x, z, minAbove = 0.6) {
     if (S.spec.place && (S.spec.place.built(x, z) || S.spec.place.cover(x, z) === COVER.water)) return null;
-    const h = S.hf.H(x, z), w = S.hf.water;
+    const h = S.hf.H(x, z), w = S.hf.water === null ? null : waterAt(x, z);
     if (w !== null && h < w + minAbove) return null;
     if (h - S.hf.h0 > 380) return null;                                   // above the tree line
     const e = 1.5, sl = Math.hypot(S.hf.H(x + e, z) - h, S.hf.H(x, z + e) - h) / e;
@@ -222,7 +224,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     if (!living && !barren) return;
     const clear = living ? 2.6 : 2.4;
     const ok = (x, z) => (spec.place?.cover(x, z) === COVER.town ? null : Math.hypot(x - ship.position.x, z - ship.position.z) < clear ? null
-      : living ? fertile(x, z, spec.kind === 'ocean' ? 2.8 : 0.9) : S.hf.water !== null && S.hf.H(x, z) < S.hf.water - 0.5 ? null : S.hf.H(x, z));
+      : living ? fertile(x, z, spec.kind === 'ocean' ? 2.8 : 0.9) : S.hf.H(x, z) < waterAt(x, z) - 0.5 ? null : S.hf.H(x, z));
     const near = createNearMap(S.hf.H, ok, world.terrain.shadeAt);
     const gc = living ? createGrass({ spec, near, ground: world.terrain.mesh.material.userData.u, windK: windStrength(spec), cloudU })
       : createStones({ spec, near, rockU: rockUniforms(spec, env), cloudU, dens: { desert: 0.8, rock: 0.9, lava: 0.9, ice: 0.45 }[spec.kind] });
@@ -347,24 +349,53 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
       if (o.geometry) o.geometry.dispose();
       if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
     });
+    if (car.here) car.leave();
+    ship.visible = false; S.items = [];
     w.terrain?.dispose(); w.water?.dispose(); w.creatures?.dispose(); w.trees?.dispose(); w.cover?.dispose(); w.town?.dispose();
     S.world = null;
   }
 
+  // On foot at once: the whole site is built before the next picture.
   function enter(spec) {
     const t0 = performance.now();
-    if (S.world) disposeWorld();
-    spec = { ...spec, colors: colorsFor(spec), g: Math.max(1e-4, spec.g || 9.81), pressureBar: spec.pressureBar || 0 };
-    S.spec = spec;
-    S.hf = heightField(spec);
-    const R = rng(spec.seed * 13 + 5);
-    const world = { group: new THREE.Group(), kind: spec.kind };
-    S.world = world;
-    scene.add(world.group);
+    if (!spec.ground || spec.ground.planet !== descent.planet) descent.close();
+    setAir(spec);
+    for (const _ of buildSite(true));
+    arrive();
+    return (S.enterMs = performance.now() - t0);
+  }
 
-    // sky + light
-    S.atm = atmosphereParams(spec);
+  // The air, the sky and the light over a place, and the view of the ground from there. later: the clouds' panorama is
+  // painted bit by bit (clouds.more)
+  function setAir(spec, later = false) {
+    if (S.world) disposeWorld();
+    spec = S.spec = { ...spec, colors: colorsFor(spec), g: Math.max(1e-4, spec.g || 9.81), pressureBar: spec.pressureBar || 0 };
+    S.hf = heightField(spec);
+    S.atm = atmosphereParams(spec); S.air = 1;
     sky.setup(spec, spec.colors);
+    atmoU.uEye.value.set(0, 1, 0, 0); atmoU.uRp.value = S.hf.R;
+    // fog (aerial perspective) only where there is real air
+    const p = spec.pressureBar;
+    if (!POST && spec.colors.sky && p > 0.001) {
+      let dens = 2.2e-5 + 3.5e-5 * Math.sqrt(Math.min(p, 1)) + 1.2e-4 * Math.min(1, Math.max(0, p - 1) / 60);
+      if (spec.kind === 'desert') dens *= 1.6;
+      if (spec.kind === 'city') dens *= 1.5;
+      if (spec.kind === 'gas') dens *= 0.8;
+      scene.fog = new THREE.FogExp2(0x000000, dens); S.fogDensity = dens;
+    } else scene.fog = null;
+    S.t = 0; sayEnd = 0;
+    resize();
+    applyLight();
+    clouds?.setup(spec, S.atm, 0, later);
+    buildEnvironment();
+  }
+
+  // Everything that stands and lives at the landing site, piece by piece, so that it can be made during the approach.
+  // now: the ground itself at once, too
+  function* buildSite(now = false) {
+    const spec = S.spec, R = rng(spec.seed * 13 + 5), world = { group: new THREE.Group(), kind: spec.kind };
+    S.world = world; world.group.visible = now;
+    scene.add(world.group);
     const sd = sky.sunDir;
     // Face the most prominent body above the horizon (Jupiter from Io, Earth from the Moon...), else look across the sunlight.
     let face = null, best = 0;
@@ -399,8 +430,9 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
       world.group.add(world.platform);
       world.clouds = createClouds(spec, LOW, atmoU);
       world.group.add(world.clouds.group);
+      yield;
     } else {
-      world.terrain = createTerrain(spec, S.hf, LOW, env);
+      world.terrain = createTerrain(spec, S.hf, LOW, env, now);
       world.terrain.mesh.receiveShadow = SHADOWS;
       world.group.add(world.terrain.mesh);
       if (S.hf.water !== null) {
@@ -408,18 +440,21 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
         const sc = new THREE.Color().fromArray(spec.colors.sky || [0.3, 0.4, 0.5]);
         const water = new THREE.Color(0.01, 0.05, 0.08).lerp(sc, 0.12);
         const shallow = new THREE.Color(0.1, 0.32, 0.3).lerp(new THREE.Color().fromArray(spec.colors.ground), 0.25);
-        world.water = createWater(spec, S.hf, S.hf.water, world.terrain.Rmax, LOW, { water, shallow }, atmoU, cloudU);
+        world.water = createWater(spec, S.hf, world.terrain.Rmax, LOW, { water, shallow }, atmoU, cloudU, now);
         world.group.add(world.water.mesh);
       }
+      while (!world.terrain.ready || world.water?.ready === false) { world.terrain.follow(0, 0, 6); world.water?.follow(0, 0, 3); yield; }
       buildRocks(world, spec, R, anchors);
+      yield;
       if (spec.kind === 'terran' || spec.kind === 'ocean') buildTrees(world, spec, R);
-      if (spec.kind === 'city') buildCity(world, spec, R);
-      if (spec.place) { world.town = createTown({ at: spec.place, H: S.hf.H, low: LOW, cloudU, seed: 7 }); world.group.add(world.town.group); }
+      yield;
+      if (spec.kind === 'city') { buildCity(world, spec, R); yield; }
+      if (spec.place) { world.town = createTown({ at: spec.place, H: S.hf.H, low: LOW, cloudU, seed: 7 }); world.group.add(world.town.group); yield; }
       const wd = world.terrain.mesh.material.userData.u.uWind.value;
       wd.set(Math.cos(hash(1, 2, spec.seed % 100000) * 6.28), Math.sin(hash(1, 2, spec.seed % 100000) * 6.28));
-      world.terrain.mesh.material.userData.u.uWater.value = S.hf.water ?? -1e6;
     }
     ship.position.set(shipXZ.x, gas ? 0 : S.hf.H(0, 0) - 0.05, shipXZ.z);
+    ship.visible = now;
     ship.rotation.y = R() * 6.28;
     ship.userData.hull.color.set(0xffffff);
     S.shipZaps = 0;
@@ -427,9 +462,10 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     world.creatures = createCreatures({
       spec, H: groundAt, low: LOW, platformR: PLATFORM_R,
       greet: { alien: at(9, -2.5), wise: at(7, -1.5), floater: at(14, 2), ahead: (x, z) => (x - S.pos.x) * F.x + (z - S.pos.z) * F.z > 12 },
-      ok: (x, z) => S.hf.water === null || S.hf.H(x, z) > S.hf.water + 0.4,
+      ok: (x, z) => S.hf.H(x, z) > waterAt(x, z) + 0.4,
       atmoU, cloudU, obstacles: obstaclesOf(world),
     });
+    yield;
     world.group.add(world.creatures.group);
     world.creatures.group.traverse((o) => { if (o.isMesh) { o.castShadow = SHADOWS; o.receiveShadow = SHADOWS; } });
     if (world.platform) world.platform.traverse((o) => { if (o.isMesh && !o.userData.noShadow) { o.castShadow = SHADOWS; o.receiveShadow = SHADOWS; } });
@@ -445,37 +481,35 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     // player
     S.pos.y = floorAt(S.pos.x, S.pos.z);
     if (spec.kind !== 'gas') buildGroundCover(world, spec);
+    yield;
     car.enter({ spec, hf: S.hf, world, ship, x: carAt[0], z: carAt[1], yaw: S.yaw + 2.2 });
     S.spawn.copy(S.pos);
     S.vel.set(0, 0, 0); S.grounded = true; S.gEff = spec.g; S.fall = 0; S.flash = 0;
     S.done = new Set(); S.events = []; S.keys.clear(); S.ctrl = null; S.goal = null; S.swimSaid = false; S.edgeSaid = 0;
     particles.clear(); scorches.clear();
 
-    // fog (aerial perspective) only where there is real air
-    const p = spec.pressureBar;
-    if (!POST && spec.colors.sky && p > 0.001) {
-      let dens = 2.2e-5 + 3.5e-5 * Math.sqrt(Math.min(p, 1)) + 1.2e-4 * Math.min(1, Math.max(0, p - 1) / 60);
-      if (spec.kind === 'desert') dens *= 1.6;
-      if (spec.kind === 'city') dens *= 1.5;
-      if (spec.kind === 'gas') dens *= 0.8;
-      scene.fog = new THREE.FogExp2(0x000000, dens);
-    } else scene.fog = null;
+    if (car.here) car.root.visible = now;
+  }
 
-    S.active = true; S.t = 0; sayEnd = 0; S.hint = ''; S.hintDue = false;
+  // Out of the ship: from now on one walks. from: the pose of the ship's window, for the camera to come from
+  function arrive(from = null) {
+    S.active = true; S.hint = ''; S.hintDue = false; S.lift = null;
+    ship.visible = !from; S.world.group.visible = true; if (car.here) car.root.visible = true;
+    S.glide = from && { t: 0, T: 2.6, pos: from.pos.clone(), quat: from.quat.clone(), fov: from.fov };
+    camera.near = 0.05; camera.far = 4e5; camera.fov = from ? from.fov : 70; camera.up.set(0, 1, 0);
+    atmoU.uEye.value.set(0, 1, 0, 0); clouds?.more(200); if (clouds) cloudU.uCloudMix.value.z = 1;
+    if (scene.fog) scene.fog.density = S.fogDensity;
+    sky.group.scale.setScalar(1);
+    if (post) { post.uniforms.uFade.value = 1; post.uniforms.uReach.value = 2e5; post.uniforms.uMist.value.w = 0; if (post.volume) post.volume.on = 0; }
     resize();
-    applyLight();
-    clouds?.setup(spec, S.atm, 0);
-    buildEnvironment();
     S.panel = '';
     updatePanel(true);
-    say(TX.welcome(spec), 7);
-    const ms = performance.now() - t0;
-    S.enterMs = ms;
-    return ms;
+    say(TX.welcome(S.spec), 7);
   }
 
   function leave() {
     if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
+    descent.close();
     car.leave();
     disposeWorld();
     S.active = false;
@@ -536,7 +570,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     hemi.intensity = Math.PI * 0.7;           // ~70% of the sky dome is open above a typical spot
     if (spec.kind === 'gas') hemi.groundColor.copy(new THREE.Color().fromArray(g)).multiplyScalar(gl * 0.8 + lum(amb));
     // exposure: a fixed "sunny 16" by day, opening up by up to ~2.5 stops at night (dark adaptation)
-    S.exposure = 0.74 + 1.6 * (1 - day);
+    const thick = smooth(1.6, 3, prm.on ? prm.tauRx.y + prm.tauMext : 0);
+    S.exposure = (0.74 + 1.6 * (1 - day)) * (1 + thick * day * (gloom(lum(sg) * SUN_I * sunUp * Math.max(0, sd.y), lum(amb)) - 1) * (S.air ?? 1));
     osun.position.copy(sd).applyQuaternion(camera.quaternion.clone().invert());
     osun.color.copy(sun.color);
     osun.intensity = sun.intensity * 0.9;
@@ -547,10 +582,9 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
       scene.fog.color.setRGB(f[0], f[1], f[2]);
     }
     skyAdd.setRGB(zen[0], zen[1], zen[2]);
-    S.starVis = Math.max(0, Math.min(1, 1 - lum(zen) * S.exposure * 25));   // stars vanish once the sky is lit
+    S.starVis = Math.max(0, Math.min(1, 1 - lum(zen) * S.exposure * 25)) * (1 - thick);   // stars vanish once the sky is lit
     sky.setSunColor(new THREE.Color(sc[0] * alive, sc[1] * alive, sc[2] * alive));
-    const u = S.world?.terrain?.mesh.material.userData.u;
-    if (u) {
+    for (const u of [S.world?.terrain?.mesh.material.userData.u, ...descent.materials()]) if (u) {
       u.uDay.value = day; u.uTime.value = S.t;
       u.uSunCol.value.copy(sun.color).multiplyScalar(sun.intensity); u.uSunDirW.value.copy(sd);
     }
@@ -704,7 +738,12 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     if (!S.active) return false;
     if (!nearShip()) { sayOnce('far', 'Walk back to your ship (within 6 m) to take off.', 3, 3); return false; }
     if (car.driving && S.vel.length() > 2) { sayOnce('far', 'Stop first, then take off.', 3, 3); return false; }
-    S.events.push({ type: 'takeoff' });
+    if (S.lift) return true;
+    // back into the seat: the camera goes up to the ship's window, and then the ship takes over
+    S.keys.clear(); S.goal = S.ctrl = null; S.glide = null; stick(0, 0);
+    if (!descent.canFly) { S.events.push({ type: 'takeoff' }); return true; }
+    descent.warm();
+    S.lift = { t: 0, T: 1.9, pos: camera.position.clone(), quat: camera.quaternion.clone(), fov: camera.fov };
     return true;
   }
 
@@ -873,10 +912,10 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   }
 
   function marchTerrain(r, maxT) {
-    const o = r.origin, d = r.direction, wl = S.hf.water;
+    const o = r.origin, d = r.direction;
     const f = (t) => {
       const x = o.x + d.x * t, z = o.z + d.z * t, y = o.y + d.y * t;
-      const h = S.hf.H(x, z), hw = wl === null ? -1e9 : wl - (x * x + z * z) / (2 * S.hf.R);
+      const h = S.hf.H(x, z), hw = waterAt(x, z);
       return { below: y < Math.max(h, hw), water: hw > h };
     };
     let t = 0.3, prev = 0;
@@ -1099,8 +1138,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     }
     }
     // swimming?
-    const w = S.hf.water;
-    S.swimming = !riding && w !== null && groundAt(S.pos.x, S.pos.z) < w - EYE + 0.25 && S.grounded;
+    const w = waterAt(S.pos.x, S.pos.z);
+    S.swimming = !riding && groundAt(S.pos.x, S.pos.z) < w - EYE + 0.25 && S.grounded;
     if (S.swimming && !S.swimSaid) {
       S.swimSaid = true;
       say(`You're swimming in ${spec.name}'s ${spec.kind === 'ocean' ? 'ocean' : 'lake'}. Water temperature: ${TX.C(spec.tempK)} °C.`, 5);
@@ -1143,25 +1182,11 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
       const at = car.done();
       if (at) { S.pos.set(at.x, floorAt(at.x, at.z), at.z); S.vel.set(0, 0, 0); S.yaw = at.yaw; S.pitch = -0.05; S.grounded = true; S.gEff = spec.g; S.keys.clear(); updatePanel(true); }
     }
-    pistol.visible = !car.driving;
-    wd.cover?.update(camera.position.x, camera.position.y, camera.position.z, S.t);
-    wd.trees?.update(S.t, S.pos.x, S.pos.z);
-    placeSun();
-
-    wd.creatures.update(dt, S.t, S.pos, spec.g, S.day);
-    updateItems(dt);
-    updateTowers(dt);
-    particles.update(dt, spec.g, spec.pressureBar > 0.001 ? 1.5 * Math.min(2, Math.sqrt(spec.pressureBar)) : 0);
-    beam.update(dt);
-    applyLight();
-    clouds?.update(S.t);
+    moveView(dt);
+    pistol.visible = !car.driving && !S.glide && !S.lift;
+    liveWorld(dt);
     sky.update(dt, camera, S.starVis, bodyLight, S.t);
     if (sky.state.dead && !S.envDead && sky.state.deadT > 1) { clouds?.repaint(S.t); buildEnvironment(); }   // the star is gone: relight
-    wd.planting?.update(S.t);
-    if (wd.water) wd.water.mesh.material.userData.u.uTime.value = S.t;
-    if (wd.clouds) wd.clouds.update(S.t);
-    if (wd.traffic) { wd.traffic.material.uniforms.uTime.value = S.t; wd.traffic.material.uniforms.uScale.value = renderer.domElement.height / 2; }
-    if (wd.platform) wd.platform.userData.beacon.color.setRGB(S.t % 1.2 < 0.25 ? 1 : 0.25, 0.05, 0.03);
     ship.userData.flame.material.color.setRGB(0.02, 0.008, 0.004);      // engines off, still a little warm
 
     // pistol: walk bob + recoil
@@ -1193,6 +1218,50 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     S.panelT -= dt;
     if (S.panelT <= 0) { S.panelT = 0.5; updatePanel(); }
     return S.events.shift() || null;
+  }
+
+  // Everything that moves by itself. alt: how far below it all is (from the ship)
+  function liveWorld(dt, alt = 0) {
+    const wd = S.world, spec = S.spec;
+    placeSun();
+    if (wd && alt < 3000) {
+      wd.cover?.update(camera.position.x, camera.position.y, camera.position.z, S.t);
+      wd.trees?.update(S.t, S.pos.x, S.pos.z);
+      wd.creatures.update(dt, S.t, S.pos, spec.g, S.day);
+      updateItems(dt);
+      updateTowers(dt);
+      particles.update(dt, spec.g, spec.pressureBar > 0.001 ? 1.5 * Math.min(2, Math.sqrt(spec.pressureBar)) : 0);
+      beam.update(dt);
+      wd.planting?.update(S.t);
+      if (wd.water) wd.water.mesh.material.userData.u.uTime.value = S.t;
+      if (wd.clouds) wd.clouds.update(S.t);
+      if (wd.traffic) { wd.traffic.material.uniforms.uTime.value = S.t; wd.traffic.material.uniforms.uScale.value = renderer.domElement.height / 2; }
+      if (wd.platform) wd.platform.userData.beacon.color.setRGB(S.t % 1.2 < 0.25 ? 1 : 0.25, 0.05, 0.03);
+    }
+    applyLight();
+    clouds?.update(S.t);
+  }
+  // the site as a whole, seen or not
+  function show(on) { S.world.group.visible = ship.visible = on; if (car.here) car.root.visible = on; }
+
+  // where one sits in the ship, and the view from there
+  function cabin(out, yaw = S.yaw) {
+    out.pos.set(ship.position.x, ship.position.y + cabin.high, ship.position.z); out.quat.setFromEuler(new THREE.Euler(-0.06, yaw, 0, 'YXZ')); out.fov = 60; return out;
+  }
+  cabin.high = 8.2;
+  const seat = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 60 };
+  // getting out and getting in: the camera's way between the ship's window and one's own eyes
+  function moveView(dt) {
+    const g = S.glide ?? S.lift; if (!g) return;
+    if (S.lift) dt = descent.ready || g.t < g.T * 0.9 ? dt : 0;            // (the ground as it is drawn from the air has to be there first)
+    g.t += dt; const k = smooth(0, 1, g.t / g.T);
+    const end = S.lift ? cabin(seat, new THREE.Euler().setFromQuaternion(g.quat, 'YXZ').y) : { pos: tmpV.copy(camera.position), quat: seat.quat.copy(camera.quaternion), fov: 70 };
+    camera.position.lerpVectors(g.pos, end.pos, k); camera.position.y += Math.sin(k * Math.PI) * 1.2;
+    camera.quaternion.slerpQuaternions(g.quat, end.quat, k); camera.fov = g.fov + (end.fov - g.fov) * k; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    ship.visible = Math.hypot(camera.position.x - ship.position.x, camera.position.z - ship.position.z) > 2.6;
+    if (g.t < g.T) return;
+    if (S.lift) { S.events.push({ type: 'takeoff', soft: true }); S.active = false; } else { ship.visible = true; camera.fov = 70; camera.updateProjectionMatrix(); }
+    S.glide = null;
   }
 
   function collide(ox, oz) {
@@ -1259,8 +1328,9 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   // ---- rendering -----------------------------------------------------------------------------------------------------
   const cc = new THREE.Color();
   // Everything the surface changes on the shared renderer is put back afterwards (the galaxy/solar views use it too).
-  function render() {
-    if (!S.active) return;
+  // alone: only the world, without what one holds in one's hands (seen from the ship)
+  function render(alone = false) {
+    if (!S.active && !alone) return;
     const auto = renderer.autoClear, ca = renderer.getClearAlpha();
     const tm = renderer.toneMapping, te = renderer.toneMappingExposure, sh = renderer.shadowMap.enabled, sht = renderer.shadowMap.type;
     renderer.getClearColor(cc);
@@ -1271,17 +1341,20 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     renderer.shadowMap.enabled = SHADOWS;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     if (POST) {
-      post ??= createPost(renderer, atmoU, cloudU);
+      post ??= createPost(renderer, atmoU, cloudU, clouds?.field);
       post.scale = DETAIL_STEPS[S.detail].scale;
-      post.render(scene, camera, S.spec.kind === 'gas' ? 0 : S.hf.h0, sky.sunDir, S.t);
-    } else {
+      post.render(scene, camera, alone ? S.base : S.spec.kind === 'gas' ? 0 : S.hf.h0, sky.sunDir, S.t);
+    } else if (alone && descent.fade < 1) descent.blend(() => { renderer.clear(); renderer.render(scene, camera); });
+    else {
       renderer.clear();
       renderer.render(scene, camera);
     }
     renderer.shadowMap.enabled = false;
+    if (!alone) {
     renderer.clearDepth();
     fader.visible = fader.material.uniforms.uA.value > 0.002;   // a transparent full-screen quad still costs a pass
     renderer.render(overlay, ocam);
+    }
     renderer.setClearColor(cc, ca);
     renderer.autoClear = auto;
     renderer.toneMapping = tm; renderer.toneMappingExposure = te;
@@ -1390,8 +1463,11 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     }
   }
 
+  const descent = createDescent({ SUN_I, renderer, scene, camera, low: LOW, atmoU, cloudU, clouds, sky, env, S, ship, setAir, buildSite, disposeWorld, liveWorld, show, bodyLight,
+    getPost: () => (POST ? (post ??= createPost(renderer, atmoU, cloudU, clouds?.field)) : null), cabin, arrive, render: () => render(true) });
+
   const api = {
-    enter, leave, update, render, resize, camera, skyBodyGone, control, act, nearby, walkTo, drive, stick, look,
+    enter, leave, descent, update, render, resize, camera, skyBodyGone, control, act, nearby, walkTo, drive, stick, look,
     // what can be done right here: use = what E would do, in a word or two (null: nothing)
     get can() {
       const h = S.hint ?? '', use = car.driving ? 'Get out' : /drive/.test(h) ? 'Drive' : /pick up/.test(h) ? 'Pick up' : /talk/.test(h) ? 'Talk' : /notes/.test(h) ? 'Look' : null;

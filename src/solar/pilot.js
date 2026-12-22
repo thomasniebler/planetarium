@@ -28,6 +28,7 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal, extras
   const fwd = new THREE.Vector3(), tmp = new THREE.Vector3(), up = new THREE.Vector3();
   const st = { on: false, ref: 0, rel: [0, 0, 0], throttle: 0, speed: 0, vmax: 0, alt: Infinity, nearest: 0, aim: -1, boost: false, events: [],
     far: null,   // course for something outside this system: (out) => its place (AU, layer axes)
+    hands: 9,    // seconds since somebody steered
     hold: 0 };   // on course for a body: stop this far from its centre (AU; 0: fly right down)
   const keys = new Set();
   const alive = (i) => (i < n ? !!sim.alive[i] : extras.on(i - n));
@@ -51,7 +52,7 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal, extras
     if (!st.on || drag?.[2] !== e.pointerId) return;
     const k = (camera.fov * Math.PI) / 180 / dom.clientHeight;
     turn((e.clientX - drag[0]) * k, (e.clientY - drag[1]) * k, 0);
-    drag = [e.clientX, e.clientY, e.pointerId]; st.aim = -1; st.far = null; st.hold = 0;
+    drag = [e.clientX, e.clientY, e.pointerId]; st.aim = -1; st.far = null; st.hold = 0; st.hands = 0;
   }, { signal });
   for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { if (drag?.[2] === e.pointerId) drag = null; }, { signal });
   dom.addEventListener('wheel', (e) => { if (!st.on) return; e.preventDefault(); st.throttle = Math.max(-0.3, Math.min(1, st.throttle - Math.sign(e.deltaY) * 0.1)); }, { passive: false, signal });
@@ -83,13 +84,17 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal, extras
     for (let i = 0; i < n; i++) {
       if (!sim.alive[i] || !solid(i)) continue;
       bodyPos(i, B);
-      const h = Math.hypot(p[0] - B[0], p[1] - B[1], p[2] - B[2]) - radius(i);
+      const h = surf?.body === i ? surf.height([p[0] - B[0], p[1] - B[1], p[2] - B[2]]) : Math.hypot(p[0] - B[0], p[1] - B[1], p[2] - B[2]) - radius(i);
       if (h < best) { best = h; who = i; }
     }
     st.alt = best; st.nearest = who;
     return best;
   }
 
+  // Close to a body its real ground counts, and the last leg is flown by whoever draws it (src/surface/descent.js):
+  // { body, height(rel) -> AU above the ground, floor: AU, no lower until the ground is there, least: AU/s, the slowest,
+  //   guide({ rel, quat }, dt, speed) -> { rel, quat, speed, landed } or null }
+  let surf = null;
   const P = [0, 0, 0];
   const api = {
     state: st, quat,
@@ -98,6 +103,11 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal, extras
       st.on = true; quat.copy(orientation); st.throttle = throttle; st.speed = speed; st.aim = -1; st.far = null; st.hold = 0; if (!throttle) keys.clear();
       st.ref = -1; rebase(p); if (st.ref < 0) st.ref = 0;
       altitude(p);
+    },
+    get surf() { return surf; }, set surf(v) { surf = v; },
+    // to a place next to body i (rel: AU from its centre, layer axes), at that speed
+    place(i, rel, orientation, { throttle = 0, speed = 0 } = {}) {
+      st.on = true; st.ref = i; st.rel = [...rel]; quat.copy(orientation); st.throttle = throttle; st.speed = speed; st.aim = -1; st.far = null; st.hold = 0; keys.clear(); altitude(abs(P));
     },
     leave() { st.on = false; keys.clear(); drag = null; },
     // straight up from a surface: body i, unit vector `upv` (layer axes) from its centre, `km` above the ground
@@ -141,10 +151,10 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal, extras
     },
     update(dt) {
       if (!st.on) return null;
-      const rate = 0.9 * dt;
+      const rate = 0.9 * dt; st.hands += dt;
       for (const code of keys) {
         const t = TURN_KEYS[code];
-        if (t) { turn(t[0] * rate, t[1] * rate, t[2] * rate * 1.3); if (t[0] || t[1]) { st.aim = -1; st.far = null; st.hold = 0; } }
+        if (t) { st.hands = 0; turn(t[0] * rate, t[1] * rate, t[2] * rate * 1.3); if (t[0] || t[1]) { st.aim = -1; st.far = null; st.hold = 0; } }
       }
       if (keys.has('KeyW')) st.throttle = Math.min(1, st.throttle + 0.8 * dt);
       if (keys.has('KeyS')) st.throttle = Math.max(-0.3, st.throttle - 0.8 * dt);
@@ -172,7 +182,8 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal, extras
         quat.slerp(q, 1 - Math.exp(-4 * dt));
       }
       const h = altitude(P);
-      st.vmax = Math.max(MIN_SPEED, Math.max(h, 0) * CRUISE_RATE * (st.boost ? CRUISE_BOOST : 1));
+      const near = surf && st.nearest === surf.body ? surf : null;
+      st.vmax = Math.max(near ? near.least : MIN_SPEED, Math.max(h - (near?.floor ?? 0), 0) * CRUISE_RATE * (st.boost ? CRUISE_BOOST : 1));
       if (st.hold && st.aim >= 0 && alive(st.aim)) {
         bodyPos(st.aim, B);
         st.vmax = Math.min(st.vmax, Math.max(0, Math.hypot(B[0] - P[0], B[1] - P[1], B[2] - P[2]) - st.hold) * CRUISE_RATE * (st.boost ? CRUISE_BOOST : 1));
@@ -188,10 +199,19 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal, extras
       st.speed = Math.max(-st.vmax, Math.min(st.vmax, st.speed));
       api.forward(fwd);
       for (let k = 0; k < 3; k++) st.rel[k] += fwd.getComponent(k) * st.speed * dt;
+      if (near && st.ref === near.body) {
+        const to = near.guide({ rel: st.rel, quat }, dt, st.speed);
+        if (to) {
+          for (let k = 0; k < 3; k++) st.rel[k] = to.rel[k];
+          quat.copy(to.quat); st.speed = to.speed; if (to.steers) st.aim = -1;
+          if (to.landed) { st.speed = 0; st.throttle = 0; altitude(abs(P)); return { type: 'land', body: near.body, stands: true, up: st.rel.map((v) => v / Math.hypot(...st.rel)) }; }
+        }
+        altitude(abs(P)); return null;
+      }
       abs(P);
       rebase(P);
       // touching a surface: land (or burn up in a star)
-      // touching down: a little above the ground (0.4 % of the radius, at least 2 km), where the surface view takes over
+      // (without a ground to fly down to yet: it goes no lower than 0.4 % of the radius, at least 2 km)
       const h2 = altitude(P), touch = Math.max(0.004 * radius(st.nearest), 2 * KM);
       let ev = null;
       if (h2 <= touch && st.nearest > 0 ? true : h2 <= 0) {

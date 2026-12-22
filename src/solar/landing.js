@@ -4,9 +4,8 @@
 // thin nitrogen air as measured by New Horizons and Voyager 2).
 // The sky above a landing site is worked out from the simulation: where the Sun and every other body are seen from
 // that spot, how large, and how much of each is lit.
-import { Matrix3, Vector3 } from 'three';
 import { MSUN_KG } from '../bodies.js';
-import { applySite, readSite, siteAxes } from './site.js';
+import { applySite } from './site.js';
 
 const G = 6.674e-11;
 // name: [kind, tempK, pressureBar, ground, ground2, sky, haze]
@@ -40,6 +39,7 @@ const W = {
   Eris: ['ice', 30, 0, [0.95, 0.95, 0.93], [0.85, 0.85, 0.84]],
 };
 
+export const kindOf = (def) => W[def.name]?.[0] ?? 'rock';
 const hex = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16) / 255);
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -57,19 +57,13 @@ export function localFrame(pole, up) {
   return { east, up, north, toLocal: (v) => [dot(v, east), dot(v, up), -dot(v, north)] };
 }
 
-// The map round a site, read with the globe turned the way it is drawn right now. b: the layer's body ({ def, mesh })
-export function readSiteOf(bake, sim, b, i, up) {
-  b.mesh.updateWorldMatrix(true, false);
-  const q = sim.pole[i], back = new Matrix3().setFromMatrix4(b.mesh.matrixWorld).invert(), v = new Vector3();
-  return readSite(bake, b.def, siteAxes((a) => v.set(...a).applyMatrix3(back).toArray(), up, localFrame([q[0], q[2], -q[1]], up).east));
-}
-
 // sim: the physics (the Solar system's, or a planetary system's stand-in with the same fields: see exolayer.js);
 // i: the body; up: unit vector from its centre to the landing site (layer axes, see pilot.js).
 // A body may bring its own description as def.world ({ kind, tempK, pressureBar, colors, life, real }).
+// frame: the axes to describe it in (src/surface/frame.js), where they are not simply east, up and south at `up`.
 // map: what the planet's map shows at the site (site.js), or nothing for generic ground of the body's kind.
 // place: a place on the Earth with measured ground (placeAt in src/earth/data.js); it goes before the map.
-export function solarSpec(sim, i, up, { missions = [], pickups = [], tally, host = 'Sun', sunColor = [1, 0.97, 0.9], sunName = 'Sun', map = null, place = null, view = null } = {}) {
+export function solarSpec(sim, i, up, { missions = [], pickups = [], tally, host = 'Sun', sunColor = [1, 0.97, 0.9], sunName = 'Sun', map = null, place = null, view = null, frame: local = null } = {}) {
   const defs = sim.defs, def = defs[i], ww = def.world;
   const w = ww ? [ww.kind, ww.tempK, ww.pressureBar, ww.colors.ground, ww.colors.ground2, ww.colors.sky, ww.colors.haze]
     : W[def.name] ?? ['rock', 150, 0, hex(def.color), hex(def.color)];
@@ -77,7 +71,7 @@ export function solarSpec(sim, i, up, { missions = [], pickups = [], tally, host
   const pole = (j) => { const q = sim.pole[j]; return [q[0], q[2], -q[1]]; };
   const R = sim.radius[i], centre = pos(i);
   const site = centre.map((x, k) => x + up[k] * R);
-  const frame = localFrame(pole(i), up);
+  const frame = local ? { toLocal: local.turnIn } : localFrame(pole(i), up);
   const massKg = sim.mass[i] * MSUN_KG, g = (G * massKg) / (def.radiusKm * 1e3) ** 2;
   const sunV = sub(pos(0), site), sunD = len(sunV);
   const bodies = [];

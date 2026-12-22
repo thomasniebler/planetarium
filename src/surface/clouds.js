@@ -5,6 +5,7 @@
 // complete. In between, the lookup is shifted by the wind, so the clouds drift smoothly.
 // The same field seen along the sun gives the shadows that wander over the ground.
 // The weather is invented (from the world's seed); what kinds of cloud there can be follows from the air.
+import { smooth } from './noise.js';
 import * as THREE from 'three';
 import { rng } from './noise.js';
 import { ATMO_GLSL } from './atmosphere.js';
@@ -23,7 +24,7 @@ float cloudSun(vec3 p) {
   return mix(1.0, texture2D(tCloudSun, q / ${TILE.toFixed(1)}).r, uCloudSun.z);
 }`;
 export const CLOUD_SKY_GLSL = /* glsl */`
-uniform sampler2D tCloudA, tCloudB; uniform vec4 uCloudDrift; uniform vec2 uCloudMix; uniform float uCloudPack;
+uniform sampler2D tCloudA, tCloudB; uniform vec4 uCloudDrift; uniform vec3 uCloudMix; uniform float uCloudPack;
 vec4 cloudPano(sampler2D t, vec3 d, vec2 drift) {
   d = normalize(d - vec3(drift.x, 0.0, drift.y) * d.y);
   float e = asin(clamp(d.y, 0.0, 1.0)) / 1.5707963;
@@ -33,10 +34,11 @@ vec4 cloudPano(sampler2D t, vec3 d, vec2 drift) {
 }
 vec4 cloudSky(vec3 d) {
   if (uCloudMix.y < 0.5 || d.y <= 0.0) return vec4(0.0, 0.0, 0.0, 1.0);
-  return mix(cloudPano(tCloudA, d, uCloudDrift.xy), cloudPano(tCloudB, d, uCloudDrift.zw), uCloudMix.x);
+  vec4 c = mix(cloudPano(tCloudA, d, uCloudDrift.xy), cloudPano(tCloudB, d, uCloudDrift.zw), uCloudMix.x);
+  return mix(vec4(0.0, 0.0, 0.0, 1.0), c, uCloudMix.z);        // (from above, the panorama is of no use: see deck.js)
 }`;
 
-const FIELD = /* glsl */`
+export const FIELD = /* glsl */`
 precision highp sampler3D;
 uniform sampler3D tNoise; uniform vec4 uLayer; uniform vec2 uOff; uniform float uCover;   // uLayer: base, top, -, -
 float remap(float v, float a, float b) { return clamp((v - a) / (b - a), 0.0, 1.0); }
@@ -85,7 +87,7 @@ export function createCloudSky(renderer, atmoU, { width = 3840, height = 1152 } 
   const U = {
     uCloudPack: { value: hdr ? 0 : 1 },
     tCloudSun: { value: white }, uCloudSun: { value: new THREE.Vector4() }, uCloudWay: { value: new THREE.Vector3() },
-    tCloudA: { value: white }, tCloudB: { value: white }, uCloudDrift: { value: new THREE.Vector4() }, uCloudMix: { value: new THREE.Vector2() },
+    tCloudA: { value: white }, tCloudB: { value: white }, uCloudDrift: { value: new THREE.Vector4() }, uCloudMix: { value: new THREE.Vector3(0, 0, 1) },
   };
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), scene = new THREE.Scene();
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; scene.add(quad);
@@ -96,6 +98,8 @@ export function createCloudSky(renderer, atmoU, { width = 3840, height = 1152 } 
     renderer.setRenderTarget(prev); renderer.autoClear = auto; renderer.toneMapping = tm;
   }
 
+  // where the clouds are (FIELD), for whoever flies through them (cloudvolume.js); uOff belongs to the painter: uCloudSun.xy is the same, now
+  const field = { tNoise: { value: null }, uLayer: { value: new THREE.Vector4() }, uOff: { value: new THREE.Vector2() }, uCover: { value: 0 } };
   let noise = null, sunRT = null, pano = null, paint = null, sunMat = null, w = null;
   function init() {
     // 64^3 tileable noise: r = soft (gradient) noise, g = billows (inverted distance to scattered points), b = finer billows
@@ -133,7 +137,7 @@ export function createCloudSky(renderer, atmoU, { width = 3840, height = 1152 } 
     });
     for (let z = 0; z < 64; z++) { nm.uniforms.uZ.value = (z + 0.5) / 64; draw(nm, noise, z); }
     nm.dispose();
-    const own = { tNoise: { value: noise.texture }, uLayer: { value: new THREE.Vector4() }, uOff: { value: new THREE.Vector2() }, uCover: { value: 0 } };
+    field.tNoise.value = noise.texture; const own = { ...field, uEye: { value: new THREE.Vector4(0, 1, 0, 0) } };   // (painted as seen from the ground)
     paint = new THREE.ShaderMaterial({
       uniforms: { ...atmoU, ...own, uVeil: { value: 0 }, uR: { value: 6.4e6 }, uHigh: { value: 8000 }, uSeedV: { value: 0 } },
       vertexShader: QUAD_VS, depthTest: false, depthWrite: false,
@@ -212,7 +216,7 @@ export function createCloudSky(renderer, atmoU, { width = 3840, height = 1152 } 
         void main() {
           vec3 s = vec3(uSunDir.x, max(uSunDir.y, 0.15), uSunDir.z), p = vec3(vUv.x, 0.0, vUv.y) * ${TILE.toFixed(1)};
           p.y = uLayer.x; float H = uLayer.y - uLayer.x, od = 0.0;
-          for (int i = 0; i < 16; i++) od += density(p + s / s.y * H * (float(i) + 0.5) / 16.0, false);
+          for (int i = 0; i < 16; i++) od += density(p + s / s.y * H * (float(i) + 0.5) / 16.0, true);
           gl_FragColor = vec4(vec3(0.12 + 0.88 * exp(-od * H / 16.0 / s.y * 0.012)), 1.0);
         }`,
     });
@@ -224,7 +228,7 @@ export function createCloudSky(renderer, atmoU, { width = 3840, height = 1152 } 
     });
   }
 
-  let next = 0, tFade = 0, windX = 0, windZ = 0;
+  let next = 0, first = COLS, tFade = 0, windX = 0, windZ = 0;
   function strip(p, i, n = 1) {
     const x = Math.floor(i * width / COLS), x1 = Math.floor((i + n) * width / COLS);
     p.rt.scissor.set(x, 0, x1 - x, height);
@@ -233,13 +237,14 @@ export function createCloudSky(renderer, atmoU, { width = 3840, height = 1152 } 
   }
 
   return {
-    uniforms: U,
+    uniforms: U, field,
     get weather() { return w; },
     // after applyLight(): the clouds are lit by the same sun and sky as the ground
-    setup(spec, prm, time = 0) {
+    // later: paint nothing yet; more() does it strip by strip
+    setup(spec, prm, time = 0, later = false) {
       w = weather(spec, prm);
       const on = w.cover > 0 || w.veil > 0;
-      U.uCloudMix.value.set(0, on ? 1 : 0); U.uCloudSun.value.set(0, 0, 0, 0);
+      U.uCloudMix.value.set(0, on ? 1 : 0, 1); U.uCloudSun.value.set(0, 0, 0, 0);
       if (!on) return;
       if (!paint) init();
       const u = paint.uniforms, s = atmoU.uSunDir.value, R = rng((spec.seed | 0) + 5), a = R() * 6.283;
@@ -248,16 +253,18 @@ export function createCloudSky(renderer, atmoU, { width = 3840, height = 1152 } 
       u.uR.value = Math.max(1e5, spec.radiusKm * 1000); u.uHigh.value = 4 * w.base + 2500; u.uSeedV.value = R() * 10;
       if (w.cover > 0 && s.y > 0) {
         u.uOff.value.set(0, 0); draw(sunMat, sunRT);
-        U.tCloudSun.value = sunRT.texture; U.uCloudSun.value.z = 0.85 * Math.min(1, s.y / 0.15);
+        U.tCloudSun.value = sunRT.texture; U.uCloudSun.value.z = 0.85 * smooth(0.05, 0.45, s.y);
         U.uCloudWay.value.set(s.x / Math.max(s.y, 0.15), s.z / Math.max(s.y, 0.15), w.base);
       }
-      pano[0].t = time; strip(pano[0], 0, COLS);
+      pano[0].t = time; first = later ? 0 : COLS; if (!later) strip(pano[0], 0, COLS); else U.uCloudMix.value.z = 0;
       U.tCloudA.value = U.tCloudB.value = pano[0].rt.texture;
       pano[1].t = time; pano[2].t = time + PERIOD; next = 0; tFade = -1;
       this.update(time);
     },
+    // the first painting, a few strips at a time; true when it is complete
+    more(n = 3) { if (!w || U.uCloudMix.value.y < 0.5 || first >= COLS) return true; strip(pano[0], first, Math.min(n, COLS - first)); first += n; return first >= COLS; },
     update(time) {
-      if (!w || U.uCloudMix.value.y < 0.5) return;
+      if (!w || U.uCloudMix.value.y < 0.5 || first < COLS) return;
       const [A, B, C] = pano;
       // paint the spare one a few columns at a time; hand over when it is complete and the last hand-over is done
       if (next < COLS && time > C.t - PERIOD + PERIOD * 0.7 * next / COLS) strip(C, next++);

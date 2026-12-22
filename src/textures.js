@@ -841,6 +841,15 @@ export function createBaker(renderer) {
     return out;
   };
 
+  // The same square as a picture that stays on the graphics card: mode 0 the colours, 2 the clouds.
+  bake.view = (def, at, half, n, mode = 0) => {
+    const u = uniforms, mat = use(def), rt = new THREE.WebGLRenderTarget(n, n, { depthBuffer: false, ...final(mode === 0) }), before = renderer.getRenderTarget();
+    u.uPatch.value = 1; u.uC.value.set(...at.c); u.uE.value.set(...at.e).multiplyScalar(half); u.uN.value.set(...at.n).multiplyScalar(half);
+    u.uMode.value = mode; quad.material = mat; const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
+    renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(before); renderer.toneMapping = tm;
+    u.uPatch.value = 0; rt.texture.anisotropy = aniso; return rt;
+  };
+
   // The Earth is painted from maps instead of made up. g: from loadGlobe in src/earth/data.js
   bake.setGlobe = (g) => {
     globe = g;

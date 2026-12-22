@@ -150,9 +150,14 @@ or dwarf planet – and on to other stars and land on their planets too.
   The drive is a *cruise drive, not physics*: its top speed is your height above the nearest surface per second (×8 with Shift), so
   Earth to Mars takes about 20 seconds and every approach slows down by itself. Sizes are true (magnification 1) while you fly,
   and the planets move in real time.
-- **Landing**: touch down (or press L) and the surface loads: real gravity (from mass and radius), temperature and air
+- **Landing, without a cut**: fly down (or press L) from orbit through air and clouds to the ground, on every world, and lift off again with T.
+  Below a tenth of the radius the planet's own ground takes over from its globe (`src/surface/descent.js`): one height for every place on the
+  planet (`field.js`), drawn as nested grids from the horizon down to half a metre (`clipmap.js`, worked out in a worker), the same ground one then walks on.
+  Clouds are marched through in the round, from above as from below (`cloudvolume.js`); on Venus and Titan one sinks through closed cloud or haze. On the last
+  kilometre the ship rights itself and sets down; steer, or throttle back, to go somewhere else.
+- **On the ground**: real gravity (from mass and radius), temperature and air
   pressure of that body, the Sun and the other bodies in the sky at their real size and phase. The ground itself is generated, and
-  follows the globe's map at the spot where you touch down (`src/solar/site.js`): ice on a polar cap, an island in the sea, desert,
+  follows the globe's map (`src/solar/globemap.js`, `site.js`): ice on a polar cap, an island in the sea, desert,
   green land or mountains, the map's colours, and coasts and slopes in the right direction. The map only holds large shapes (down to
   about 30 km on an Earth-sized planet); everything smaller is made up to suit. Exceptions: Venus and Titan (their maps show clouds
   and haze) and the city worlds.

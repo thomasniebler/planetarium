@@ -78,7 +78,7 @@ export function createCar({ scene, low, camera, hooks }) {
           if (h(3) > 0.45 || Math.hypot(px, pz) < 420 || gone.has(id)) continue;
           const s0 = 0.25 + 3.2 * h(4) ** 5 + (h(5) > 0.96 ? 3 : 0), far = s0 > 1.6 ? big : near, s = s0 * smooth(far, far * 0.82, d);
           if (s < 0.05) continue;
-          const y0 = W.hf.H(px, pz); if (W.hf.water !== null && y0 < W.hf.water + 0.3) continue;
+          const y0 = W.hf.H(px, pz); if (y0 < W.hf.waterAt(px, pz) + 0.3) continue;
           const mesh = meshes[Math.floor(h(6) * meshes.length)], at = mesh.count; if (at >= cap) continue; mesh.count++;
           const y = y0 - s * 0.25; mesh.setMatrixAt(at, m4.compose(v3.set(px, y, pz), q.setFromEuler(E.set(h(7) * 0.5, h(8) * 6.28, h(9) * 0.5)), v4.set(s * (0.8 + 0.4 * h(10)), s, s * (0.8 + 0.4 * h(11)))));
           const c = 0.75 + 0.35 * h(12); mesh.setColorAt(at, col.setRGB(c, c, c));
@@ -140,7 +140,7 @@ export function createCar({ scene, low, camera, hooks }) {
     if (!model) { model = createCarModel(low); }
     const rho = airDensity(spec);
     W = { spec, hf, world, ship, rho, near: [], bumps: [], range: carRange(world.terrain.Rmax), t: 0, warn: 0 };
-    W.phys = createCarPhysics({ g: spec.g, rho, kind: spec.kind, ground, water: hf.water, planetR: hf.R, solids: () => W.near, onHit });
+    W.phys = createCarPhysics({ g: spec.g, rho, kind: spec.kind, ground, water: hf.water === null ? null : hf.waterAt, solids: () => W.near, onHit });
     const al = (ALBEDO[spec.kind] ?? 0.8) * (spec.kind === 'city' ? 0.6 : 1), g = spec.colors.ground, g2 = spec.colors.ground2, k = spec.kind === 'terran' ? 1 : 0.35;       // on green land: the soil
     dustC.setRGB(g[0] * (1 - k) + g2[0] * k, g[1] * (1 - k) + g2[1] * k, g[2] * (1 - k) + g2[2] * k).multiplyScalar(al * 1.5);            // fine dust is paler than the ground it comes from
     dustC.lerp(col.setScalar(dustC.r * 0.4 + dustC.g * 0.5 + dustC.b * 0.1), 0.12);
@@ -240,7 +240,7 @@ export function createCar({ scene, low, camera, hooks }) {
       }
     }
     if (s.wet) {                                                 // bow wave and jet
-      const lvl = W.hf.water - (s.p[0] ** 2 + s.p[2] ** 2) / (2 * W.hf.R), n0 = Math.min(1, v / 10) * (low ? 25 : 150) * dt; let n = Math.floor(n0) + (Math.random() < n0 % 1 ? 1 : 0);
+      const lvl = W.hf.waterAt(s.p[0], s.p[2]), n0 = Math.min(1, v / 10) * (low ? 25 : 150) * dt; let n = Math.floor(n0) + (Math.random() < n0 % 1 ? 1 : 0);
       while (n-- > 0) {
         const sd = Math.random() < 0.5 ? -1 : 1, tail = Math.random() < 0.4, f = tail ? -1.7 : 1.2 - Math.random() * 1.5, o = tail ? 0.3 * sd * Math.random() : 0.85 * sd, u = v * (0.12 + 0.16 * Math.random());
         dust.add(s.p[0] + a.fwd[0] * f + a.right[0] * o, lvl + 0.05, s.p[2] + a.fwd[2] * f + a.right[2] * o, a.right[0] * sd * u * 0.8 + s.v[0] * (tail ? 0 : 0.5), u * 0.9 + 0.6, a.right[2] * sd * u * 0.8 + s.v[2] * (tail ? 0 : 0.5), 0.14 + 0.2 * Math.random(), 0.7, 0.7 + 0.7 * Math.random(), white, 0.5);
@@ -271,7 +271,7 @@ export function createCar({ scene, low, camera, hooks }) {
 
   const noise = (t, k) => Math.sin(t * 31 + k * 7) * 0.5 + Math.sin(t * 57 + k * 3) * 0.3 + Math.sin(t * 83 + k) * 0.2;
   function moveCamera(dt, s, a) {
-    const v = Math.hypot(...s.v), H = (x, z) => Math.max(W.hf.H(x, z), W.world.terrain.meshAt(x, z), W.hf.water ?? -1e9);
+    const v = Math.hypot(...s.v), H = (x, z) => Math.max(W.hf.H(x, z), W.world.terrain.meshAt(x, z), W.hf.waterAt(x, z));
     cam.idle += dt; if (cam.idle > 2.5) { const k = Math.exp(-dt * 2.5); cam.lookYaw *= k; cam.lookPitch *= k; }
     cam.shake *= Math.exp(-dt * 5);
     const rough = Math.min(1, v / 60) * (s.touching ? 0.35 : 0.05) + S.boost * 0.3 + cam.shake * 2.5;

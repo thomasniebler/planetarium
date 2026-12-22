@@ -1,8 +1,11 @@
 // The ground at a landing site follows the planet's map (src/solar/site.js, src/surface/terrain.js)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { siteAxes, siteLatLon, readSite, applySite, gridAt } from '../src/solar/site.js';
-import { heightField } from '../src/surface/terrain.js';
+import { siteAxes, siteLatLon, readSite, applySite } from '../src/solar/site.js';
+import { readGrid } from '../src/solar/globemap.js';
+import { createField } from '../src/surface/field.js';
+import { createFrame } from '../src/surface/frame.js';
+import { heightField, landingPad } from '../src/surface/terrain.js';
 
 const rad = Math.PI / 180;
 const upAt = (lat, lon) => [-Math.cos(lon * rad) * Math.cos(lat * rad), Math.sin(lat * rad), Math.sin(lon * rad) * Math.cos(lat * rad)];
@@ -49,21 +52,30 @@ test('the kind of ground follows the map; the air stays the planet\'s', () => {
 });
 
 test('large shapes: a sea in the west lies in the west, hills in the north rise in the north, the ship stays dry', () => {
-  const coast = site((x) => (x < -0.2 ? { ...water, relief: x * 0.2 } : { ...green, relief: 0.01 + 0.05 * (x + 0.2) }));
-  assert.equal(coast.kind, 'terran'); assert.ok(coast.site.hasSea);
-  const hf = heightField(coast), half = coast.site.map.half;
-  assert.equal(hf.water, 0);
-  assert.ok(hf.raw(-0.7 * half, 0) < 0 && hf.raw(0.7 * half, 0) > 0);
-  assert.ok(hf.H(0, 0) > 2);
-  // a desert and an ice cap have coasts too; frozen sea is solid, open sea is water
-  for (const [k, ground] of [['desert', [0, 0, 1, 0]], ['ice', [0, 1, 0, 0]]]) {
-    const s = site((x) => (x < -0.2 ? { ...water, relief: x * 0.2 } : { ...green, relief: k === 'ice' ? -0.05 : 0.01 + 0.05 * (x + 0.2), ground })), f = heightField(s);
-    assert.equal(s.kind, k); assert.equal(f.water, 0);
-    assert.ok(f.raw(-0.7 * half, 0) < 0 && f.raw(0.7 * half, 0) > 0 && f.H(0, 0) > 2, k);
+  const R = 6371000, u0 = upAt(0, 0), axes = [[R, 0, 0], [0, R, 0], [0, 0, R]];
+  // the whole planet from a map that is a function of longitude and latitude (degrees)
+  const world = (f, kind = 'terran') => {
+    const bake = { patch: (def, at, half, n) => {
+      const out = { n, half, rgb: new Float32Array(3 * n * n), relief: new Float32Array(n * n), ground: new Float32Array(4 * n * n) };
+      for (let i = 0; i < n * n; i++) {
+        const x = (((i % n) + 0.5) / n * 2 - 1) * half, y = ((Math.floor(i / n) + 0.5) / n * 2 - 1) * half, v = at.c.map((c, k) => c + x * at.e[k] + y * at.n[k]), l = Math.hypot(...v);
+        const { lat, lon } = siteLatLon(v.map((q) => q / l)), m = f(((lon + 180) % 360) - 180, lat);
+        out.relief[i] = m.relief; out.ground.set(m.ground, 4 * i);
+      }
+      return out;
+    } };
+    const field = createField({ kind, living: true, seed: 3, R });
+    for (const key of ['0', '1', '2', '3', '4', '5']) field.add(key, readGrid(bake, { tex: 'earth', radiusKm: 6371 }, key, true, 70));
+    field.setPads([landingPad(field, u0)]);
+    return heightField({ kind, ground: { field, frame: createFrame(axes, u0, eastAt(0)) } });
+  };
+  const far = 900000;
+  for (const [kind, ground] of [['terran', [0, 0, 0, 0]], ['desert', [0, 0, 1, 0]]]) {
+    const hf = world((lon) => (lon < -2 ? { relief: -0.02, ground: [1, 0, 0, 0] } : { relief: 0.02 + 0.001 * Math.max(0, lon), ground }));
+    assert.equal(hf.water, 0);
+    assert.ok(hf.raw(-far, 0) < 0 && hf.raw(far, 0) > 0, kind);
+    assert.ok(hf.h0 > 1, 'dry feet');
   }
-  const north = heightField(site((x, y) => ({ ...green, relief: 0.05 + 0.05 * y })));
-  assert.ok(north.raw(0, -0.8 * half) > north.raw(0, 0.8 * half) + 500, '-z is north');
-  // the lookup returns the grid's own values at its nodes
-  const m = coast.site.map, x = ((40.5 / m.n) * 2 - 1) * m.half, z = (1 - (10.5 / m.n) * 2) * m.half;
-  assert.ok(Math.abs(gridAt(m, m.height, x, z) - m.height[10 * m.n + 40]) < 1e-3 * Math.abs(m.height[10 * m.n + 40]) + 1e-3);
+  const north = world((lon, lat) => ({ relief: 0.05 + 0.003 * Math.max(-15, Math.min(15, lat)), ground: [0, 0, 0, 0] }));
+  assert.ok(north.raw(0, -far) > north.raw(0, far) + 200, '-z is north');
 });
