@@ -1441,7 +1441,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   function updatePanel(force) {
     if (!S.active) return;
     const s = S.spec, T = S.tally;
-    const keys = car.driving ? ['WASD drive', 'Shift booster', 'Space handbrake', 'C view', 'L lights', 'R upright', 'M sound', 'F/click zap'] : ['WASD walk', 'Shift run', 'Space jump', 'F/click zap'];
+    const keys = car.driving ? ['WASD drive', 'Shift booster', 'Space brake', 'C view', 'L lights', 'R upright', 'M sound', 'F/click zap'] : ['WASD walk', 'Shift run', 'Space jump', 'F/click zap'];
     if (S.hint) keys.unshift(`<b>${S.hint}</b>`);
     if (!car.driving) {
       if (S.inventory.length) keys.push('G drop');

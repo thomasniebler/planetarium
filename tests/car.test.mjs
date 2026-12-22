@@ -80,3 +80,39 @@ test('the ground may change on the way: from grass onto ice it takes far longer 
   const stop = (kind) => { const car = createCarPhysics({ g: 9.81, ground: flat, kind: 'terran' }); car.place(0, 0, 0); for (let t = 0; t < 5; t += DT) car.update(DT, { throttle: 1, steer: 0 }); car.setKind(kind); const from = Math.hypot(car.state.p[0], car.state.p[2]); for (let t = 0; t < 20 && car.state.speed > 0.3; t += DT) car.update(DT, { throttle: 0, steer: 0, brake: 1 }); return Math.hypot(car.state.p[0], car.state.p[2]) - from; };
   const grass = stop('terran'), ice = stop('ice'); assert.ok(grass > 5 && ice > 1.4 * grass, `${grass} m, ${ice} m`);
 });
+
+test('normal driving cannot enter a self-amplifying drift: release and countersteer at high speed', () => {
+  const angle = (a,b) => Math.atan2(Math.sin(a-b),Math.cos(a-b));
+  for (const [kind,g] of [['terran',9.81],['ice',9.81],['rock',1.62],['city',10.5]]) {
+    const car = createCarPhysics({ g, kind, ground: flat }); car.place(0,0);
+    let slip = 0, maxYawRate = 0;
+    const run = (seconds,steer) => {
+      for(let i=0;i<Math.round(seconds/DT);i++){
+        car.update(DT,{throttle:1,steer});
+        const a=car.axes(),s=car.state, f=s.v.reduce((q,v,k)=>q+v*a.fwd[k],0), side=s.v.reduce((q,v,k)=>q+v*a.right[k],0);
+        if (Math.abs(f)>8 && s.touching>=2) slip=Math.max(slip,Math.abs(Math.atan2(side,Math.abs(f))));
+        if(s.touching>=2)maxYawRate=Math.max(maxYawRate,Math.abs(s.w[1]));
+      }
+    };
+    run(4,0); assert.ok(car.state.speed>20,kind);
+    run(3,1); const turned = car.yaw();
+    assert.ok(turned < -0.4 && turned > -1.6,`${kind}: yaw ${turned}`);
+    run(1,0); assert.ok(Math.abs(angle(car.yaw(),turned))<0.08 && Math.abs(car.state.w[1])<0.12,`${kind}: kept spinning`);
+    run(2,-1); assert.ok(angle(car.yaw(),turned)>0.15,`${kind}: did not countersteer`);
+    assert.ok(slip<0.13,`${kind}: slip ${slip*180/Math.PI}°`);
+    assert.ok(maxYawRate<1.5,`${kind}: spin ${maxYawRate}`);
+  }
+});
+
+test('service brake and boost are mutually exclusive, with brake held in turns; air tricks remain', async () => {
+  const { manualDrive } = await import('../src/surface/car-physics.js');
+  const brake = manualDrive({ throttle:1,steer:.6,brake:true,boost:true });
+  assert.deepEqual(brake,{throttle:1,steer:.6,brake:1,handbrake:false,boost:false});
+  assert.deepEqual(manualDrive({throttle:1,steer:-1,brake:true,air:true}),{throttle:1,steer:-1,brake:0,handbrake:false,boost:false,pitch:1,roll:-1});
+  const car=createCarPhysics({g:9.81,kind:'city',ground:flat}); car.place(0,0);
+  for(let i=0;i<150;i++)car.update(DT,manualDrive({throttle:1}));
+  const start=car.state.speed;
+  for(let i=0;i<90;i++)car.update(DT,brake);
+  assert.ok(car.state.speed<start*.65 && !car.state.boosting);
+  assert.ok(Math.abs(car.state.w[1])<1.5);
+});
