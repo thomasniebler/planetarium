@@ -1,4 +1,5 @@
-// Tileable close-up textures for the ground and the rocks, painted once by the graphics card and then shared by all
+// Tileable close-up textures for the ground and the rocks: scans (tools/surface/build-ground.py), and until they are
+// loaded, painted ones. The latter are painted once by the graphics card and then shared by all
 // worlds (normal quality only; LOW keeps its per-pixel noise). Compared with noise evaluated per pixel they can hold
 // far more detail – single stones, grains, blades, fractures – and they are filtered properly (mipmaps, anisotropy),
 // so the ground stays crisp at grazing angles instead of smearing or crawling.
@@ -147,8 +148,24 @@ export function groundTextures(renderer, size = 1024) {
   }
   renderer.setRenderTarget(prev); renderer.autoClear = auto;
   quad.geometry.dispose();
-  cache.set(renderer, set);
-  return set;
+  // The painted textures are what a world starts with (and keeps, should a picture not load); scans of real ground
+  // take their place as they arrive. Hence uniforms: { value: texture }, shared by all materials.
+  const u = Object.fromEntries(Object.entries({ ...set, regolith: set.stones, strata: set.rock }).map(([k, value]) => [k, { value }])), asked = new Set();
+  const lib = {
+    use(name) {
+      if (!asked.has(name)) {
+        asked.add(name);
+        new THREE.ImageLoader().load(`${import.meta.env.BASE_URL}surface/${name}.avif`, (img) => {
+          const t = new THREE.Texture(img);
+          Object.assign(t, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: aniso, needsUpdate: true });
+          u[name].value = t;
+        }, undefined, () => {});
+      }
+      return u[name];
+    },
+  };
+  cache.set(renderer, lib);
+  return lib;
 }
 
 // Reading them: three sizes at once, turned against each other so that no repetition shows. The result is

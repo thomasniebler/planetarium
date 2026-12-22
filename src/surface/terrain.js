@@ -364,12 +364,12 @@ const KIND_FRAG = {
 // Close-up textures (groundtex.js) per kind: a base, a second one where the mask says so, bare rock where it is steep.
 // size: metres per tile of the two; w: weight of the three sizes they are laid at; gloss: how much the sun glints.
 const DETAIL = {
-  rock: { a: 'stones', b: 'sand', size: [3.4, 2.1], w: [0.85, 0.6, 0.5], mask: 'smoothstep(0.35, 0.65, n2 * 0.5 + n1 * 0.5)', steep: [0.2, 0.42], gloss: '0.0' },
-  desert: { a: 'sand', b: 'stones', size: [1.9, 4.2], w: [0.9, 0.6, 0.5], mask: 'smoothstep(0.42, 0.58, svn(wp.xz * 0.045) * 0.65 + n2 * 0.35)', steep: [0.12, 0.3], gloss: '0.0' },
+  rock: { a: 'regolith', b: 'stones', size: [3.1, 4.0], w: [1.0, 0.7, 0.5], mask: 'smoothstep(0.35, 0.65, n2 * 0.5 + n1 * 0.5)', steep: [0.2, 0.42], gloss: '0.0' },
+  desert: { a: 'sand', b: 'stones', r: 'strata', size: [2.5, 4.0], w: [0.9, 0.6, 0.5], mask: 'smoothstep(0.42, 0.58, svn(wp.xz * 0.045) * 0.65 + n2 * 0.35)', steep: [0.12, 0.3], gloss: '0.0' },
   ice: { a: 'sand', b: 'rock', size: [2.6, 9.0], w: [0.6, 0.6, 0.6], mask: '0.3 * smoothstep(0.45, 0.7, n1)', steep: [0.16, 0.4], gloss: '0.25 + 0.5 * n2 + 30.0 * sp' },
   lava: { a: 'stones', b: 'rock', size: [3.1, 7.5], w: [0.95, 0.8, 0.6], mask: '0.75 * smoothstep(0.45, 0.65, n1 * 0.6 + n2 * 0.4)', steep: [0.2, 0.45], gloss: '0.35' },
-  ocean: { a: 'sand', b: 'turf', size: [1.7, 1.5], w: [0.8, 0.5, 0.4], mask: 'veg', steep: [0.3, 0.5], gloss: 'wet * 0.8' },
-  terran: { a: 'turf', b: 'stones', size: [1.5, 2.6], w: [0.85, 0.5, 0.45], mask: 'max(dirt, smoothstep(1.8, 0.6, above))', steep: [0.13, 0.27], gloss: 'smoothstep(0.5, -0.1, above) * 0.7' },
+  ocean: { a: 'sand', b: 'turf', size: [2.5, 2.0], w: [0.8, 0.5, 0.4], mask: 'veg', steep: [0.3, 0.5], gloss: 'wet * 0.8' },
+  terran: { a: 'turf', b: 'stones', size: [2.0, 4.0], w: [0.85, 0.5, 0.45], mask: 'max(dirt, smoothstep(1.8, 0.6, above))', steep: [0.13, 0.27], gloss: 'smoothstep(0.5, -0.1, above) * 0.7' },
   city: { a: 'sand', b: 'sand', size: [2.4, 2.4], w: [0.35, 0.3, 0.2], mask: '0.0', steep: [2, 3], gloss: 'street * 0.15' },
 };
 
@@ -400,7 +400,7 @@ export function terrainMaterial(spec, low, env) {
     uSunCol: { value: new THREE.Color(1, 1, 1) },
     uSunDirW: { value: new THREE.Vector3(0, 1, 0) },
     tMap: { value: tint }, uMapHalf: { value: map?.half ?? 1 },
-    ...(!low && { tGA: { value: env.tex[det.a] }, tGB: { value: env.tex[det.b] }, tGR: { value: env.tex.rock }, uGW: { value: new THREE.Vector3(...det.w) }, ...env.cloudU }),
+    ...(!low && { tGA: env.tex.use(det.a), tGB: env.tex.use(det.b), tGR: env.tex.use(det.r ?? 'rock'), uGW: { value: new THREE.Vector3(...det.w) }, ...env.cloudU }),
   };
   mat.userData.u = u;
   mat.defines = { ...mat.defines, ...(low && { TLOW: '' }), ...(map && { SITE_MAP: '' }) };

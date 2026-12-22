@@ -21,3 +21,8 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+----
+
+turf, stones, sand, regolith, rock and strata.avif are made from scans by Poly Haven (https://polyhaven.com):
+forrest_ground_01, dry_ground_rocks, gravelly_sand, moon_01, rock_face_03, cliff_side. CC0, public domain.
