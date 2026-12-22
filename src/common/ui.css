@@ -226,3 +226,5 @@ nav.scenes button.manual-btn { margin-left: 6px; border-style: dashed; }
 #commands [role=option] { padding: 12px; cursor: pointer; border-radius: 5px; }
 #commands [role=option]:hover { outline: 1px solid var(--accent); outline-offset: -1px; }
 #commands [aria-selected=true] { background: var(--accent); color: #071220; }
+#commands small { display: block; margin-top: 3px; opacity: .85; font-variant-numeric: tabular-nums; }
+#commands [role=status] { color: var(--ink-2); padding-top: 4px; }

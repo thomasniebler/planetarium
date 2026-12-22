@@ -58,10 +58,10 @@ export function createStarViews({ scene, sky, low = false, slots = 3 }) {
   const world = new THREE.Vector3(), state = { shown: [] };
   return {
     state,
-    update({ camera, sunWorld, fade, dt }) {
+    update({ camera, sunWorld, fade, dt, focus }) {
       time += dt;
       // which stars are close: looked up a few times a second
-      if (tick-- <= 0) { tick = 12; list = fade > 0.01 ? sky.nearStars(sky.state.camLocal, slots) : []; }
+      if (tick-- <= 0) { tick = 12; list = fade > 0.01 ? sky.nearStars(sky.state.camLocal, slots, focus) : []; }
       state.shown = [];
       const pxPerRad = innerHeight / (2 * Math.tan((camera.fov * Math.PI) / 360));
       pool.forEach((s, k) => {
