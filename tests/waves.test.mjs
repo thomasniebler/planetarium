@@ -45,3 +45,13 @@ test('travelling water mesh and floating origin preserve the wave phase at a fix
     assert.match(mesh.material.fragmentShader,/q = vWave/);
   } finally { water.dispose(); }
 });
+
+test('water is level at the place its frame hangs on, however far one has come', async () => {
+  const src = await (await import('node:fs/promises')).readFile(new URL('../src/surface/terrain.js', import.meta.url), 'utf8');
+  const { createFrame } = await import('../src/surface/frame.js');
+  const R = 1e6, f = createFrame([[R, 0, 0], [0, R, 0], [0, 0, R]], [0, 1, 0], null, [31000, -20000]);
+  const slope = (x) => (f.sag(x + 1, -20000) - f.sag(x - 1, -20000)) / 2;
+  assert.ok(Math.abs(slope(31000)) < 1e-9);
+  assert.ok(Math.abs(slope(31500) + 500 / R) < 1e-6);   // what the shader's normal has to follow
+  assert.match(src, /\(vWP\.xz - uFrameO\) \/ max\(uRp, 1\.0\)/);
+});

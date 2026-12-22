@@ -619,6 +619,7 @@ export function createWater(spec, hf, Rmax, low, colors, atmoU, cloudU = {}, now
     ...atmoU, ...cloudU, ...THREE.UniformsLib.fog,
     uTime: { value: 0 }, uAmp: { value: spec.kind === 'ocean' ? 1 : 0.16 },
     uGravity: { value: Math.max(0.001, spec.g || 9.81) }, uWaveOrigin: { value: new THREE.Vector2() },
+    uFrameO: { value: new THREE.Vector2(hf.frame.x0, hf.frame.z0) },   // where the globe is level: the frame's own place
     uDeep: { value: colors.water.clone() }, uShallow: { value: low || spec.kind === 'ocean' ? colors.shallow : new THREE.Color(0.055, 0.075, 0.05) },      // lakes: brown-green, not a lagoon
   };
   const mat = new THREE.ShaderMaterial({
@@ -650,7 +651,7 @@ export function createWater(spec, hf, Rmax, low, colors, atmoU, cloudU = {}, now
       ${GLSL_NOISE}
       ${ATMO_GLSL}
       ${low ? '' : CLOUD_GLSL + CLOUD_SKY_GLSL}
-      uniform vec3 uDeep, uShallow;
+      uniform vec3 uDeep, uShallow; uniform vec2 uFrameO;
       varying float vDepth; varying vec3 vWP; varying vec2 vWave;
       ${WAVE_GLSL}
       void main() {
@@ -671,7 +672,7 @@ export function createWater(spec, hf, Rmax, low, colors, atmoU, cloudU = {}, now
           gw += ripple * 0.055 * fd * fd * (0.3 + 0.7 * uAmp) * shoal;
           gw += (vec2(svn(q * 4.1 - uTime * 0.9), svn(q.yx * 3.7 + uTime * 0.8)) - 0.5) * 0.18 * fd * shoal;
         #endif
-        vec3 up = normalize(vec3(vWP.x / max(uRp, 1.0), 1.0, vWP.z / max(uRp, 1.0)));
+        vec3 up = normalize(vec3((vWP.xz - uFrameO) / max(uRp, 1.0), 1.0).xzy);
         vec3 n = normalize(up - vec3(gw.x, 0.0, gw.y));
         float nv = clamp(dot(n, V), 0.0, 1.0);
         float fres = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
@@ -703,8 +704,10 @@ export function createWater(spec, hf, Rmax, low, colors, atmoU, cloudU = {}, now
         #ifndef WATER_LOW
           if (fd > 0.02 && shore > 0.01) {
             vec2 flow = q * 1.8 + vec2(svn(q * 0.4), svn(q.yx * 0.4 + 19.0)) * 1.6;
-            float cells = svor(flow + vec2(uTime * 0.12, 0.0)).y;
-            float filaments = (1.0 - smoothstep(0.035, 0.16, cells)) * fd;
+            flow += (vec2(svn(q * 2.3 + 5.0), svn(q.yx * 2.3 + 11.0)) - 0.5) * 1.1 + (vec2(svn(q * 7.0), svn(q.yx * 7.0 + 3.0)) - 0.5) * 0.35;   // torn, not a net
+            vec2 cells = svor(flow + vec2(uTime * 0.12, 0.0));
+            float thick = 0.05 + 0.3 * smoothstep(0.35, 0.8, svn(q * 0.9 + 31.0));
+            float filaments = (1.0 - smoothstep(0.2 * thick, thick, cells.y - cells.x)) * fd * (0.45 + 0.55 * svn(q * 3.1 - uTime * 0.05));   // along the borders between the cells
             foamN = max(foamN * 0.7, filaments);
           }
         #endif
@@ -763,6 +766,7 @@ export function createWater(spec, hf, Rmax, low, colors, atmoU, cloudU = {}, now
     carry(m) {
       // Carry the phase at the centre through the translated tangent frame.
       // Rotation across very long journeys is approximated locally.
+      u.uFrameO.value.set(hf.frame.x0, hf.frame.z0);
       const anchor = { x: centre.x, z: centre.y };
       if (centre.x < 1e8) {
         const old = { ...anchor }; shift(anchor, m);
