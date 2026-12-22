@@ -137,7 +137,9 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
           b.ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...nn)); group.add(b.ring);
         }
       }
-      group.add(b.mesh); scene.add(group);
+      // the axis every globe turns on: across the plane of the orbits, as sim.pole says
+      b.tilt = new THREE.Group(); b.tilt.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...nn));
+      b.tilt.add(b.mesh); group.add(b.tilt); scene.add(group);
       const el = document.createElement('div');
       el.className = def.moon ? 'label moon' : 'label'; el.style.display = 'none';
       el.innerHTML = `<i style="background:${def.color}"></i>${def.name}${def.world ? ` <span class="kind">${[def.world.kind === 'city' ? 'city world' : '', def.moon ? 'invented moon' : sys.invented ? 'invented' : ''].filter(Boolean).join(', ')}</span>` : ''}`;
@@ -168,8 +170,11 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
   function spinNow(b) {
     if (b.i === 0) return 0;
     const { orbit, parent = 0 } = b.def, day = orbit ? dayLength(b.def.seed, orbit.days) : null, p = sim.pos, j = 3 * parent, i = 3 * b.i;
-    return day ? turnAt(t, day) : facing(p[j] - p[i], p[i + 1] - p[j + 1]);
+    if (day) return turnAt(t, day);
+    toParent.set(p[j] - p[i], p[j + 2] - p[i + 2], p[i + 1] - p[j + 1]).applyQuaternion(untilt.copy(b.tilt.quaternion).invert());
+    return facing(toParent.x, toParent.z);
   }
+  const toParent = new THREE.Vector3(), untilt = new THREE.Quaternion();
   const layerPos = (i, out) => out.set(sim.pos[3 * i], sim.pos[3 * i + 2], -sim.pos[3 * i + 1]);
 
   function paintNext() {
@@ -189,7 +194,7 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
     b.mesh.material.dispose(); b.mesh.material = mat;
     if (tex.clouds) {
       b.clouds = new THREE.Mesh(sphere, new THREE.MeshStandardMaterial({ map: tex.clouds, transparent: true, depthWrite: false, roughness: 1 }));
-      b.clouds.scale.setScalar(1.012); b.group.add(b.clouds);
+      b.clouds.scale.setScalar(1.012); b.tilt.add(b.clouds);
     }
   }
 
