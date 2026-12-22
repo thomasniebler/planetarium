@@ -228,3 +228,18 @@ nav.scenes button.manual-btn { margin-left: 6px; border-style: dashed; }
 #commands [aria-selected=true] { background: var(--accent); color: #071220; }
 #commands small { display: block; margin-top: 3px; opacity: .85; font-variant-numeric: tabular-nums; }
 #commands [role=status] { color: var(--ink-2); padding-top: 4px; }
+#commands .world-filters { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; }
+#commands .world-filters label { flex: 1 1 150px; color: var(--ink-2); }
+#commands .world-filters label[hidden], #commands #world-note[hidden] { display: none; }
+#commands select { display: block; width: 100%; max-width: 100%; font: inherit; color: var(--ink); background: #091220; border: 1px solid #53637a; padding: 7px; border-radius: 6px; }
+#commands #world-note { font-size: 12px; color: var(--ink-2); margin: 8px 0 0; }
+#commands .world-pages { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: 8px; }
+#commands .world-pages button { font-size: 12px; padding: 6px; }
+#commands button:disabled { opacity: .4; }
+#commands [role=listbox] { max-height: 36dvh; }
+#flight-controls { position: fixed; z-index: 20; bottom: 42px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; white-space: nowrap; }
+#flight-controls[hidden] { display: none; }
+#flight-controls button { font: inherit; color: var(--ink); background: #101927e8; border: 1px solid #53637a; padding: 8px 12px; border-radius: 6px; touch-action: manipulation; }
+#flight-controls button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+#flight-controls #ship-fire { border-color: #ffb078; background: #622e20e8; }
+@media (max-width: 700px) { #flight-controls { bottom: max(12px, env(safe-area-inset-bottom)); } }

@@ -370,7 +370,7 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
     dsos.forEach((o, i) => { al.array[i] = o.alpha * (1 - (o.photo?.opacity ?? 0)); });
     al.needsUpdate = true;
     const ga = galPts.geometry.attributes.aAlpha; // a galaxy with a close-up: its marker steps back
-    gals.forEach((o, i) => { if (o.view || o.view2) ga.array[i] = o.alpha * (1 - (o.view?.opacity ?? 0.6 * o.view2)); });
+    gals.forEach((o, i) => { ga.array[i] = o.alpha * (1 - (o.view?.opacity ?? 0.6 * (o.view2 ?? 0))) * (ctx.galaxyVisibility?.(o.name) ?? 1); });
     ga.needsUpdate = true;
     const om = globs.find((g) => g.photo); // Omega Centauri is the one globular with a picture
     if (om) { const a = globPts.geometry.attributes.aAlpha; a.array[globs.indexOf(om)] = om.alpha * (1 - om.photo.opacity); a.needsUpdate = true; }
@@ -588,13 +588,13 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
       return { key: `gaia${i}`, deep: i, local: [P[3 * i], P[3 * i + 1], P[3 * i + 2]], absMag: deepStars.mag[i], T: deepStars.temp[i], dPc: Math.sqrt(bd) };
     },
     // all drawn stars within maxPc of `at`, nearest first (same fields as nearestStar)
-    starsWithin(at, maxPc) {
-      const out = [], m2 = maxPc * maxPc, n = near.geometry.attributes.aMag.count - 1;
+    starsWithin(at, maxPc, { allCatalogue = false, includeGaia = true } = {}) {
+      const out = [], m2 = maxPc * maxPc, n = allCatalogue ? NK : near.geometry.attributes.aMag.count - 1;
       for (let i = 0; i < NK && i < n; i++) {
         const dx = sPos[3 * i] - at[0], dy = sPos[3 * i + 1] - at[1], dz = sPos[3 * i + 2] - at[2], d2 = dx * dx + dy * dy + dz * dz;
         if (d2 < m2) out.push({ key: `hip${i}`, index: i, local: starLocal(i), absMag: sMag[i] / 100, T: starTemp(i), dPc: Math.sqrt(d2) });
       }
-      if (deepStars) {
+      if (includeGaia && deepStars) {
         const P = deepStars.pos;
         for (let i = 0; i < deepStars.n; i++) {
           const dx = P[3 * i] - at[0], dy = P[3 * i + 1] - at[1], dz = P[3 * i + 2] - at[2], d2 = dx * dx + dy * dy + dz * dz;

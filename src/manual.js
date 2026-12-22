@@ -3,6 +3,8 @@
 const SECTIONS = [
   ['start', 'Getting started', `
     <p>Use <b>Search</b> (Ctrl or Cmd + K) to find a destination, view or experiment. Try Saturn, Proxima Centauri b, Kepler-22b or #12345 (internal star index). Distances are from your camera when you search. Exoplanets follow modelled orbits. If the orbit is unknown you will visit the host star. Tap a result or use ↑ and ↓ then Enter. Escape returns to the previous control. Choosing a destination leaves the current flight.</p>
+    <p>Open <b>Worlds</b> to browse Earth-like candidates, planets in the habitable zone, or fictional inhabited and city worlds. Results are ordered by distance to their host, with pages and a name filter. Switch scope to include generated nearby planets or all HYG stars. Earth is the only confirmed inhabited world in the list.</p>
+    <p>In the ship, <b>V</b> toggles the external ship view, <b>Y</b> switches between the laser and Galaxy pulse, and <b>Space</b> fires. You can also use the controls at the bottom of the view. Aim at a galaxy from outside it: it disperses and gradually reappears over 12 seconds. This is a fictional visual effect; the gravity model continues unchanged.</p>
     <p>Under <i>Real sky (today)</i>, toggle <i>Show data sources &amp; assumptions</i> for details about model choices. Try the Pleiades or TRAPPIST-1.</p>
     <p>This is one page that goes from the ground under your feet to the edge of the observable universe, without a cut.
     There are four ways to look at it – the buttons at the top left:</p>

@@ -31,7 +31,10 @@ export function installCommands(names, actions) {
   const dialog = document.querySelector('#commands');
   const input = dialog.querySelector('input');
   const list = dialog.querySelector('[role=listbox]');
-  let previous, matches, current;
+  const filter = dialog.querySelector('#world-filter'), scope = dialog.querySelector('#world-scope');
+  const prev = dialog.querySelector('#world-prev'), next = dialog.querySelector('#world-next');
+  const note = dialog.querySelector('#world-note');
+  let previous, matches, current, page = 0, cached = null, cacheKey = '';
   function close() {
     dialog.close();
     previous?.focus({ preventScroll: true });
@@ -51,8 +54,27 @@ export function installCommands(names, actions) {
     option.scrollIntoView({ block: 'nearest' });
   }
   function render() {
-    const results = search(input.value);
-    matches = results.slice(0, 60);
+    const discover = filter.value !== 'all';
+    dialog.querySelector('#world-scope-label').hidden = !discover;
+    note.hidden = !discover;
+    let results;
+    if (discover) {
+      const key = filter.value + '|' + scope.value;
+      if (!cached || cacheKey !== key) {
+        const response = actions.discover?.(filter.value, scope.value);
+        note.textContent = response?.note ?? 'Catalogue loading…';
+        cached = indexCommands((response?.entries ?? []).map(entry => ({
+          ...entry, label: entry.name, detail: () => [entry.description, actions.distance?.(entry)].filter(Boolean).join(' · '),
+          run: () => actions.go(entry.name, entry.item, entry.planet, entry.star),
+        })));
+        cacheKey = key;
+      }
+      results = cached(input.value);
+    } else results = search(input.value);
+    page = Math.min(page, Math.max(0, Math.ceil(results.length / 60) - 1));
+    matches = results.slice(page * 60, (page + 1) * 60);
+    prev.disabled = page === 0;
+    next.disabled = (page + 1) * 60 >= results.length;
     current = 0;
     input.removeAttribute('aria-activedescendant');
     list.replaceChildren(...matches.map(({ label }, i) => {
@@ -70,25 +92,37 @@ export function installCommands(names, actions) {
       return option;
     }));
     dialog.querySelector('[role=status]').textContent = !matches.length ? 'No matches' :
-      results.length > matches.length ? 'Showing 60 of ' + results.length + ' · refine your search' : '';
+      (page * 60 + 1) + '–' + (page * 60 + matches.length) + ' of ' + results.length;
     highlight(0);
   }
-  function open() {
+  function open(category = 'all') {
     if (document.querySelector('dialog[open]')) return;
     previous = document.activeElement;
     if (document.pointerLockElement) document.exitPointerLock();
     window.dispatchEvent(new Event('blur'));
     input.value = '';
+    filter.value = category;
+    scope.value = ['inhabited', 'cities'].includes(category) ? '100' : 'known';
+    cached = null; page = 0;
     dialog.showModal();
     input.focus();
     render();
   }
   const trigger = document.querySelector('#open-commands');
-  trigger.onclick = open;
+  trigger.onclick = () => open();
+  document.querySelector('#open-worlds').onclick = () => open('earthlike');
+  function reset() { page = 0; render(); }
+  filter.onchange = () => {
+    if (['inhabited', 'cities'].includes(filter.value) && scope.value === 'known') scope.value = '100';
+    reset();
+  };
+  scope.onchange = reset;
+  prev.onclick = () => { page--; render(); input.focus(); };
+  next.onclick = () => { page++; render(); input.focus(); };
   trigger.onkeydown = e => { if (e.key === ' ') e.stopPropagation(); };
   dialog.querySelector('button').onclick = close;
   dialog.oncancel = e => { e.preventDefault(); close(); };
-  input.oninput = render;
+  input.oninput = reset;
   window.addEventListener('keydown', e => {
     if (dialog.open) {
       if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); }
@@ -110,5 +144,5 @@ export function installCommands(names, actions) {
     else return;
     e.preventDefault();
   };
-  return () => { if (dialog.open) render(); };
+  return () => { cached = null; if (dialog.open) render(); };
 }
