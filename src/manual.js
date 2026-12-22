@@ -139,6 +139,12 @@ const SECTIONS = [
     <p>More ways to break things (all in the right-hand panel): <i>Solar system → Physics</i> – Sun gravity "over 9000",
     a second Sun flying through, the gravitational constant, any body's mass; <i>The universe</i> – gravity for the galaxies,
     throw Andromeda at the Milky Way, rewind to the Big Bang; <i>Black hole</i> – fly to Sagittarius A* from wherever you are.</p>
+    <p><b>Oops</b> (below the Sun's facts) deletes the Sun. The planets fly on in straight lines and in the dark; press again to put it back, though the planets
+    will not be where you left them. In reality light and gravity would both take 8 minutes to tell the Earth; here gravity acts at once.</p>
+    <p><b>Pluto’s revenge</b> (<i>Solar system → Physics</i>): Pluto returns with the mass of Jupiter and flies at the Earth. Its flight is invented; what its mass does to everyone on the way is real gravity.</p>
+    <p><b>Starman:</b> Elon Musk's Tesla Roadster is out there on its real orbit (JPL Horizons), launched on 6 February 2018. Pick <i>Starman</i> as the focus, or fly there with the ship.
+    It is true to size, so it takes some getting close.</p>
+    <p>There is also a china teapot in an elliptical orbit between the Earth and Mars. We were careful to make it too small to be seen, so you will not find it in any list. You can only believe in it, or search for it by name.</p>
     <p><b>R</b> (or <i>Back to today</i>) brings the Solar system back; <i>Undo the supernova</i> brings the star back.</p>`],
   ['panels', 'The panels', `
     <table>

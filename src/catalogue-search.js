@@ -33,11 +33,13 @@ const key = s => s.toLowerCase().replace(/[\s'’‐‑–-]/g, '');
 
 export function indexCommands(commands) {
   const indexed = commands.map(c => ({ c, keys: [c.name ?? c.label, ...(c.aliases ?? [])].map(key), text: c.label.toLowerCase() }));
+  // secret: found only by typing its name in full
   return query => {
     const q = key(query), terms = query.toLowerCase().trim().split(/\s+/);
     const exact = [], prefix = [], other = [];
     for (const { c, keys, text } of indexed) {
       if (q && keys.includes(q)) exact.push(c);
+      else if (c.secret) continue;
       else if (q && keys.some(k => k.startsWith(q))) prefix.push(c);
       else if (!q || keys.some(k => k.includes(q)) || terms.every(t => text.includes(t))) other.push(c);
     }

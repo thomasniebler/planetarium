@@ -22,8 +22,11 @@ import { research } from './solar/research-client.js';
 //   planetarium.drive({ throttle, steer, brake, handbrake, boost, seconds }) → in the rover: pedals and wheel for a while (steer 1 = right)
 //   planetarium.drive({ x, z })    → in the rover: it drives there by itself (metres east and south of the ship); its state is in where().rover
 //   planetarium.findLife()         → the camera flies to the nearest star with aliens or a city world: { star, distLy, worlds }
+//   planetarium.goTo('Starman')    → the Tesla Roadster on its real orbit (travel, aim and fire work too); there is also a teapot
+//   planetarium.oops()             → deletes the Sun; oops(false) puts it back, without an argument: the other of the two
+//   planetarium.revenge()          → Pluto comes back with Jupiter's mass and flies at the Earth (invented)
 //   planetarium.say('hello')       → a line on the screen
-//   planetarium.on('land', cb)     → events: land, takeoff, jump, arrive, destroyed, supernova, mission, system, say
+//   planetarium.on('land', cb)     → events: land, takeoff, jump, arrive, destroyed, supernova, mission, system, say, oops, revenge
 export function createApi(adapter) {
   const listeners = new Map();
   const log = [];
@@ -69,6 +72,8 @@ export function createApi(adapter) {
     walkTo: (what) => adapter.walkTo(String(what)),
     drive: (how = {}) => adapter.drive(how),
     findLife: () => adapter.findLife(),
+    oops: (on) => adapter.oops(on === undefined ? undefined : !!on),
+    revenge: () => adapter.revenge(),
     say(text) { adapter.say(String(text)); emit('say', { text: String(text) }); },
     on(type, cb) { (listeners.get(type) ?? listeners.set(type, new Set()).get(type)).add(cb); return () => listeners.get(type)?.delete(cb); },
     once,

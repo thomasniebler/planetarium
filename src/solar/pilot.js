@@ -14,9 +14,12 @@ import { CRUISE_RATE, CRUISE_BOOST } from '../galaxy/journey.js';
 
 const KM = 1 / AU_KM;
 const TURN_KEYS = { ArrowLeft: [1, 0, 0], ArrowRight: [-1, 0, 0], ArrowUp: [0, 1, 0], ArrowDown: [0, -1, 0], KeyQ: [0, 0, 1], KeyE: [0, 0, -1] };
+const COMPANY = 2000 * KM;     // this close to one of the extras the ship moves along with it
 const MIN_SPEED = 0.03 * KM;   // AU/s: 30 m/s, the final touch-down
 
-export function createPilot({ sim, bodies, camera, dom, landable, signal }) {
+export function createPilot({ sim, bodies, camera, dom, landable, signal, extras = { n: 0 } }) {
+  // extras: small things to fly to that are not in the physics, counted on from the last body (n, on(k), radius(k),
+  // position(k, out)). The ship can keep them company, but not land on them.
   // signal: an AbortSignal that takes the listeners away again (other stars' systems come and go)
   const n = sim.n;
   const quat = new THREE.Quaternion(), q = new THREE.Quaternion(), m = new THREE.Matrix4();
@@ -26,8 +29,9 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal }) {
     far: null,   // course for something outside this system: (out) => its place (AU, layer axes)
     hold: 0 };   // on course for a body: stop this far from its centre (AU; 0: fly right down)
   const keys = new Set();
-  const radius = (i) => bodies[i].radiusAU;
-  const bodyPos = (i, out) => { const p = sim.pos; out[0] = p[3 * i]; out[1] = p[3 * i + 2]; out[2] = -p[3 * i + 1]; return out; };
+  const alive = (i) => (i < n ? !!sim.alive[i] : extras.on(i - n));
+  const radius = (i) => (i < n ? bodies[i].radiusAU : extras.radius(i - n));
+  const bodyPos = (i, out) => { if (i >= n) return extras.position(i - n, out); const p = sim.pos; out[0] = p[3 * i]; out[1] = p[3 * i + 2]; out[2] = -p[3 * i + 1]; return out; };
   const B = [0, 0, 0], R0 = [0, 0, 0];
   const abs = (out) => { bodyPos(st.ref, out); for (let k = 0; k < 3; k++) out[k] += st.rel[k]; return out; };
   const turn = (yaw, pitch, roll) => {
@@ -54,6 +58,7 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal }) {
   // the body whose gravity rules here: the smallest sphere of influence (a (m/M)^0.4) that contains the ship
   function dominant(p) {
     let best = 0, bestSoi = Infinity;
+    for (let k = 0; k < extras.n; k++) if (extras.on(k)) { extras.position(k, B); if (Math.hypot(p[0] - B[0], p[1] - B[1], p[2] - B[2]) < COMPANY) return n + k; }
     for (let i = 1; i < n; i++) {
       if (!sim.alive[i] || sim.defs[i].guest) continue;
       const j = sim.parent[i] >= 0 ? sim.parent[i] : 0;
@@ -67,7 +72,7 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal }) {
   }
   function rebase(p) {
     const r = dominant(p);
-    if (r === st.ref && sim.alive[r]) return;
+    if (r === st.ref && alive(r)) return;
     st.ref = r; bodyPos(r, B);
     for (let k = 0; k < 3; k++) st.rel[k] = p[k] - B[k];
   }
@@ -125,6 +130,12 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal }) {
         const ang = Math.acos(Math.min(1, along / d)), size = Math.max(Math.asin(Math.min(1, radius(i) / d)), 0.0044);
         if (ang < size && d < bestD) { hit = i; bestD = d; }
       }
+      for (let k = 0; k < extras.n; k++) if (extras.on(k)) { // these have to be aimed at from close by
+        extras.position(k, B);
+        tmp.set(B[0] - P[0], B[1] - P[1], B[2] - P[2]);
+        const d = tmp.length();
+        if (d < COMPANY && d < bestD && tmp.dot(fwd) > d * 0.985) { hit = n + k; bestD = d; }
+      }
       return { body: hit, dist: bestD };
     },
     update(dt) {
@@ -137,9 +148,9 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal }) {
       if (keys.has('KeyW')) st.throttle = Math.min(1, st.throttle + 0.8 * dt);
       if (keys.has('KeyS')) st.throttle = Math.max(-0.3, st.throttle - 0.8 * dt);
       st.boost = keys.has('ShiftLeft') || keys.has('ShiftRight');
-      if (!sim.alive[st.ref]) { abs(P); st.ref = -1; rebase(P); } // the body we moved with is gone (-1: rebase must not return early)
+      if (!alive(st.ref)) { abs(P); st.ref = -1; rebase(P); } // the body we moved with is gone (-1: rebase must not return early)
       abs(P);
-      if (st.far || (st.aim >= 0 && sim.alive[st.aim])) { // swing the nose round to the target
+      if (st.far || (st.aim >= 0 && alive(st.aim))) { // swing the nose round to the target
         if (st.far) st.far(B); else bodyPos(st.aim, B);
         tmp.set(B[0] - P[0], B[1] - P[1], B[2] - P[2]);
         // the body we are close to is in the way (the target is below its horizon): climb at 45° towards the target first
@@ -161,9 +172,15 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal }) {
       }
       const h = altitude(P);
       st.vmax = Math.max(MIN_SPEED, Math.max(h, 0) * CRUISE_RATE * (st.boost ? CRUISE_BOOST : 1));
-      if (st.hold && st.aim >= 0 && sim.alive[st.aim]) {
+      if (st.hold && st.aim >= 0 && alive(st.aim)) {
         bodyPos(st.aim, B);
         st.vmax = Math.min(st.vmax, Math.max(0, Math.hypot(B[0] - P[0], B[1] - P[1], B[2] - P[2]) - st.hold) * CRUISE_RATE * (st.boost ? CRUISE_BOOST : 1));
+      }
+      // next to one of the small things: as careful as over a planet's ground, or it would be out of sight at once
+      for (let k = 0; k < extras.n; k++) if (st.aim !== n + k && extras.on(k)) {
+        extras.position(k, B);
+        const d = Math.hypot(P[0] - B[0], P[1] - B[1], P[2] - B[2]);
+        if (d < COMPANY) st.vmax = Math.min(st.vmax, Math.max(d, 10 * extras.radius(k)) * CRUISE_RATE * (st.boost ? CRUISE_BOOST : 1));
       }
       const target = st.throttle * st.vmax;
       st.speed += (target - st.speed) * (1 - Math.exp(-3 * dt));
