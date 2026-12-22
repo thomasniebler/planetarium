@@ -17,9 +17,10 @@ const TURN_KEYS = { ArrowLeft: [1, 0, 0], ArrowRight: [-1, 0, 0], ArrowUp: [0, 1
 const COMPANY = 2000 * KM;     // this close to one of the extras the ship moves along with it
 const MIN_SPEED = 0.03 * KM;   // AU/s: 30 m/s, the final touch-down
 
-export function createPilot({ sim, bodies, camera, dom, landable, signal, extras = { n: 0 } }) {
+export function createPilot({ sim, bodies, camera, dom, landable, signal, extras = { n: 0 }, solid = () => true }) {
   // extras: small things to fly to that are not in the physics, counted on from the last body (n, on(k), radius(k),
   // position(k, out)). The ship can keep them company, but not land on them.
+  // solid(i): false for a body that is in the physics but not there to be hit or flown into (the Sun, deleted)
   // signal: an AbortSignal that takes the listeners away again (other stars' systems come and go)
   const n = sim.n;
   const quat = new THREE.Quaternion(), q = new THREE.Quaternion(), m = new THREE.Matrix4();
@@ -80,7 +81,7 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal, extras
   function altitude(p) {
     let best = Infinity, who = 0;
     for (let i = 0; i < n; i++) {
-      if (!sim.alive[i]) continue;
+      if (!sim.alive[i] || !solid(i)) continue;
       bodyPos(i, B);
       const h = Math.hypot(p[0] - B[0], p[1] - B[1], p[2] - B[2]) - radius(i);
       if (h < best) { best = h; who = i; }
@@ -122,7 +123,7 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal, extras
       abs(P); api.forward(fwd);
       let hit = -1, bestD = Infinity;
       for (let i = 0; i < n; i++) {
-        if (!sim.alive[i] || sim.defs[i].guest) continue;
+        if (!sim.alive[i] || !solid(i) || sim.defs[i].guest) continue;
         bodyPos(i, B);
         tmp.set(B[0] - P[0], B[1] - P[1], B[2] - P[2]);
         const d = tmp.length(), along = tmp.dot(fwd);
