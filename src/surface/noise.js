@@ -119,6 +119,7 @@ export function patchMaterial(mat, key, p) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${p.fragNormal || ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${p.fragEmissive || ''}`);
     if (p.fragSpecular) sh.fragmentShader = sh.fragmentShader.replace('#include <specularmap_fragment>', `#include <specularmap_fragment>\n${p.fragSpecular}`);
+    if (p.fragShininess) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_phong_fragment>', `#include <lights_phong_fragment>\nmaterial.specularShininess = ${p.fragShininess};`);
     if (p.sunVis) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>',
         THREE.ShaderChunk.lights_fragment_begin.replace(SUN_LINE, `${SUN_LINE}\ndirectLight.color *= ${p.sunVis};`));

@@ -88,7 +88,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   const atmoU = atmosphereUniforms();
   // close-up textures of the ground and the clouds (normal quality only)
   const clouds = LOW ? null : createCloudSky(renderer, atmoU, cloudSize), cloudU = clouds?.uniforms ?? {};
-  const env = LOW ? null : { tex: groundTextures(renderer, texSize), cloudU };
+  const env = LOW ? null : { tex: groundTextures(renderer, texSize), relief: { value: 1 }, cloudU };
   const sky = createSky(LOW, atmoU, cloudU);
   let post = null;
   scene.add(sky.group);
@@ -1194,7 +1194,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     S.slow = S.slowN = 0;
   }
   function setDetail(k) {
-    S.detail = Math.max(0, Math.min(DETAIL_STEPS.length - 1, k));
+    S.detail = Math.max(0, Math.min(DETAIL_STEPS.length - 1, k)); if (env) env.relief.value = S.detail ? 0 : 1;
     for (const k of S.world?.skins ?? []) k.cover?.setDensity(DETAIL_STEPS[S.detail].cover); S.world?.trees?.setDensity?.(DETAIL_STEPS[S.detail].cover);
   }
 
