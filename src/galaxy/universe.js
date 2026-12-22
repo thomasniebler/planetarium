@@ -1498,7 +1498,7 @@ async function landOn(i, u, layer = craft.local === 'exo' ? 'exo' : 'sun', { tok
   const L = layer === 'exo' ? exoLayer : solar;
   endDescent(); L.settle(); L.hold = true; heldAt = L.sim.t + (L.t ?? 0);
   const spec = surface.descent.direct(planetFor(layer, i), u, { place, east: !!place });
-  onSurface = { layer, body: i, up: unit(spec.ground.frame.O), u, spec };
+  onSurface = { layer, body: i, up: unit(spec.ground.frame.O), u: spec.ground.frame.u0, spec };   // (a city's ground begins at the nearest plaza)
   pack(); surface.enter(spec); onFoot();
 }
 // 'lat,lon' or { lat, lon } -> { lat, lon }, or null if that is no place on the Earth
@@ -1519,7 +1519,7 @@ const visitors = query.has('live') ? createVisitors({
   url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/live`, toast, emit: (type, d) => emitApi(type, d), near: () => (onSurface && surface?.others) || [], where: whereIAm, tellOf: (p) => describe(p, knowPlaces),
   here() {
     if (!onSurface || !surface?.active) return null; const { layer, body: i } = onSurface, kind = onSurface.spec.kind, name = bodyName(i);
-    if (kind === 'city' || kind === 'gas') return { why: `Other visitors cannot be met on ${name} yet: ${kind === 'gas' ? 'everyone has a platform of their own.' : 'the streets are still laid out anew for everyone.'}` };
+    if (kind === 'gas') return { why: `Other visitors cannot be met on ${name} yet: everyone has a platform of their own.` };
     if (!asEverybodySees(layer)) return { why: 'You are in a universe of your own making now. The others are in the one where that did not happen.' };
     return { host: layer === 'exo' ? exoHost.name : 'Sun', name, u: surface.spot };
   },
@@ -1657,6 +1657,7 @@ function handleSurface(ev) {
   else if (ev.type === 'jump') { const { type, ...jump } = ev; emitApi('jump', { body: bodyName(onSurface.body), ...jump }); }
   else if (ev.type === 'remark') { const { type, ...said } = ev; emitApi('remark', { body: bodyName(onSurface.body), ...said }); }
   else if (ev.type === 'caught' || ev.type === 'kidnap') { const { type, ...what } = ev; emitApi(type, { body: bodyName(onSurface.body), ...what }); }
+  else if (ev.type === 'lift') emitApi('lift', { body: bodyName(onSurface.body), to: ev.to });
   else if (ev.type === 'fine' || ev.type === 'objection') { const { type, ...fine } = ev; emitApi(type, { body: bodyName(onSurface.body), ...fine }); }
   else if (ev.type === 'shootSky') {
     const sim = onSurface.layer === 'exo' ? exoLayer.sim : solar.sim;

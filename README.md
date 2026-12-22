@@ -159,7 +159,12 @@ or dwarf planet – and on to other stars and land on their planets too.
   Phobos) everything near by is described anew from the place where you are, with a small turn of the scene that is not seen (`src/surface/travel.js`). Up is up
   everywhere, and the Sun stands where it stands at that place. Boulders, trees and herds are dealt out in fixed squares over the
   planet, so they are there again when you come back (`boulders.js`, `trees.js`). On worlds with a living map (the Earth, Earth-like planets) the country changes on the way as the map says:
-  forest thins out into steppe and desert, green gives way to snow, over a kilometre or two. A city world's streets go on round the planet (`city.js`).
+  forest thins out into steppe and desert, green gives way to snow, over a kilometre or two.
+- **City worlds** (invented, `src/surface/boroughs.js`, `city*.js`): the whole planet is one city, cut by canals into boroughs about 2.5 km across. Each lies at a
+  height of its own, 80 to 200 m above the water, has its own street grid and a plaza with a landmark 400 m and more high. Boulevards lead from the plazas over
+  cable-stayed bridges, on foot or with the rover; canal walls are rows of houses down to the quay. Air traffic keeps to lanes above the canals and boulevards.
+  **E** at the glass tube beside a landmark takes the lift to a platform at 300 m (`planetarium.act('lift')`), and whoever falls into a canal can call the rescue there.
+  Everything follows from the planet's seed, so all visitors see the same city; ships come down on the plaza of the borough they fly to, invited visitors too.
   The facts panel shows how far and in which direction the ship is, and where you are; **B** calls the ship and it lands close by (invented, like its opinion of its parking).
 - **On the ground**: real gravity (from mass and radius), temperature and air
   pressure of that body, the Sun and the other bodies in the sky at their real size and phase. The ground itself is generated, and
@@ -262,8 +267,8 @@ ship's place and gestures, to a small service that keeps none of it ([server/REA
   and `planetarium.follow(name)`) lists everybody. `src/net/whereabouts.js`: places in a form that does not depend on the page's own date (AU from
   the body near by, parsecs from the Sun between the stars), and only names that this page knows itself. `src/net/map.js`: marks and list.
 - *Invite someone here* copies a link that leads a few steps away from you, on other stars after the flight there.
-- Not yet: the ships of the others as models (they are marks), following someone between the stars, bumping into each other, seeing each other's laser, gas giants (everyone has a platform) and city worlds (the street grid
-  starts at everyone's own landing place). Whoever blows up a planet or changes gravity is in a universe of their own. The date is each visitor's own, so the light can differ.
+- Not yet: the ships of the others as models (they are marks), following someone between the stars, bumping into each other, seeing each other's laser, gas giants (everyone has a platform). Whoever blows up a planet or changes gravity is in
+  a universe of their own. The date is each visitor's own, so the light can differ.
 
 ### Scripting API (for agents, and later multiplayer)
 

@@ -5,11 +5,14 @@ import { hash } from './noise.js';
 
 const CELLS = 5, SIDE = 15, GRID = (CELLS + 1) ** 2, TRI = CELLS * CELLS * 6;
 export const PARK_OFFSET = 9.5;
-export function treesForPark(park, seed) {
+// parks lie along their borough's streets: c, s: the direction of its x
+const turned = ({ x, z, c = 1, s = 0 }, a, b) => [x + c * a - s * b, z + s * a + c * b];
+export function treesForPark(park, seed = park.seed) {
   const trees = [];
   for (const [k, dx, dz] of [[0,-1,-1],[1,-1,1],[2,1,-1],[3,1,1]]) {
     const r = n => hash(park.i * 7 + k, park.j, seed + 401 + n * 13);
-    trees.push({ x: park.x + dx * PARK_OFFSET + (r(1)-0.5)*4, z: park.z + dz * PARK_OFFSET + (r(2)-0.5)*4,
+    const [x, z] = turned(park, dx * PARK_OFFSET + (r(1)-0.5)*4, dz * PARK_OFFSET + (r(2)-0.5)*4);
+    trees.push({ x, z,
       h: 4.5 + 4*r(3), r: 0.21 + 0.16*r(4), tint: r(5), shape:r(6) });
   }
   return trees;
@@ -44,19 +47,19 @@ export function createParkBatch({ H, seed, low, shadows }) {
     for(const p of visible){
       for(const dx of [-PARK_OFFSET,PARK_OFFSET]) for(const dz of [-PARK_OFFSET,PARK_OFFSET]){
         for(let v=0;v<=CELLS;v++) for(let u=0;u<=CELLS;u++){
-          const x=p.x+dx+SIDE*(u/CELLS-0.5),z=p.z+dz+SIDE*(v/CELLS-0.5),i=3*(bed*GRID+v*(CELLS+1)+u);
+          const [x,z]=turned(p,dx+SIDE*(u/CELLS-0.5),dz+SIDE*(v/CELLS-0.5)),i=3*(bed*GRID+v*(CELLS+1)+u);
           positions.set([x,H(x,z)+0.16,z],i);
           const r=hash(p.i*17+bed%4,u+v*7+p.j*11,seed);
-          tint.setRGB(0.085+0.045*r,0.20+0.085*r,0.045+0.025*r); colors.set([tint.r,tint.g,tint.b],i);
+          tint.setRGB(0.05+0.03*r,0.095+0.04*r,0.028+0.015*r); colors.set([tint.r,tint.g,tint.b],i);
         }
         bed++;
       }
-      for(const t of treesForPark(p,seed)){
+      for(const t of treesForPark(p,p.seed??seed)){
         t.y=H(t.x,t.z); treeList.push(t);
         const width=1.35+t.h*.17;
         trunks.setMatrixAt(tree,m.makeScale(t.r,t.h*0.68,t.r).setPosition(t.x,t.y,t.z));
         crowns.setMatrixAt(tree,m.makeScale(width*(0.8+t.shape*.3),t.h*(0.23+0.13*t.shape),width).setPosition(t.x,t.y+t.h*0.69,t.z));
-        crowns.setColorAt(tree,tint.setRGB(0.075+0.085*t.tint,0.24+0.15*t.tint,0.035+0.09*t.shape)); tree++;
+        crowns.setColorAt(tree,tint.setRGB(0.035+0.04*t.tint,0.085+0.05*t.tint,0.018+0.03*t.shape)); tree++;
       }
     }
     lawnGeo.setDrawRange(0,bed*TRI); lawnGeo.attributes.position.needsUpdate=true;lawnGeo.attributes.color.needsUpdate=true;

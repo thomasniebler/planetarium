@@ -66,7 +66,8 @@ function roverCopy(kind) {
   return { root, roll(d) { turn = (turn + d / 0.45) % (2 * Math.PI); roll.makeRotationX(-turn); for (const w of wheels) { w.at.forEach((at, i) => w.o.setMatrixAt(i, m.multiplyMatrices(at, roll))); w.o.instanceMatrix.needsUpdate = true; } }, dispose() { root.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); } };
 }
 
-export function createOthers({ scene, low, net, H }) {
+// H: the bare ground, from which everybody's height counts; deck(x, z, y): a bridge or platform under height y
+export function createOthers({ scene, low, net, H, deck = () => -Infinity }) {
   const people = new Map(); let kinds = {};
   const rover = () => { if (!kinds.rover) { const m = createCarModel(low); m.pose({ steer: 0, speed: 0, wheels: [0, 1, 2, 3].map(() => ({ comp: 0.18, turn: 0, steer: 0 })) }, { dt: 0, t: 0, air: 0 }); m.root.removeFromParent(); kinds.rover = m.root; } return roverCopy(kinds.rover); };
   const ship = () => {
@@ -88,14 +89,14 @@ export function createOthers({ scene, low, net, H }) {
         q.here = mine.u; const far = (u) => Math.hypot(u[0] - q.here[0], u[1] - q.here[1], u[2] - q.here[2]) * frame.R;
         const dist = far(at.u), seen = dist < SEEN; q.dist = dist; q.man.root.visible = q.label.sprite.visible = false; if (q.car) q.car.root.visible = false;
         if (seen) {
-          const w = fromGlobe(frame, at.u, at.yaw), y = H(w.x, w.z) + at.h, moved = q.u ? Math.hypot(at.u[0] - q.u[0], at.u[1] - q.u[1], at.u[2] - q.u[2]) * frame.R : 0, driving = at.doing === 'drive';
+          const w = fromGlobe(frame, at.u, at.yaw), g0 = H(w.x, w.z), y = g0 + at.h, over = y - Math.max(g0, deck(w.x, w.z, y)), moved = q.u ? Math.hypot(at.u[0] - q.u[0], at.u[1] - q.u[1], at.u[2] - q.u[2]) * frame.R : 0, driving = at.doing === 'drive';
           if (dt > 0) q.v += ((moved < 50 ? moved / dt : 0) - q.v) * Math.min(1, dt * 10); q.u = at.u; q.x = w.x; q.y = y; q.z = w.z;
           if (driving) {
             if (!q.car) { q.car = rover(); q.group.add(q.car.root); } const r = q.car.root, e = 1; r.visible = true; r.position.set(w.x, y + HULL, w.z);
-            n.set(H(w.x - e, w.z) - H(w.x + e, w.z), 2 * e, H(w.x, w.z - e) - H(w.x, w.z + e)).normalize(); r.quaternion.setFromUnitVectors(UP, at.h < 1.5 ? n : UP).multiply(q0.setFromAxisAngle(UP, w.yaw)); if (moved < 50) q.car.roll(moved);
+            n.set(H(w.x - e, w.z) - H(w.x + e, w.z), 2 * e, H(w.x, w.z - e) - H(w.x, w.z + e)).normalize(); r.quaternion.setFromUnitVectors(UP, over < 1.5 ? n : UP).multiply(q0.setFromAxisAngle(UP, w.yaw)); if (moved < 50) q.car.roll(moved);
           } else { const m = q.man.root; m.visible = dist > 0.6; m.position.set(w.x, y, w.z); m.rotation.y = w.yaw; }
           const age = p.emote ? (now - p.emote.t) / 1000 : 99, says = age < SAYS ? emoteOf(p.emote.what)?.says ?? '' : '';
-          if (!driving) q.man.pose(dt, q.v, at.h, g, says ? p.emote.what : null, age);
+          if (!driving) q.man.pose(dt, q.v, over, g, says ? p.emote.what : null, age);
           const s = q.label.sprite, d = camera.position.distanceTo(s.position); s.visible = dist < NAMED && dist > 0.6; q.label.write(p.name, says); s.position.set(w.x, y + (driving ? 2.1 : 2.0), w.z); const k = Math.max(1, d / 7); s.scale.set(2.4 * k, 0.6 * k, 1);
         }
         // their ship, unless it stands where mine does (everyone who starts on foot in Würzburg starts at the same place)
