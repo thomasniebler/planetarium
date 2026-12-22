@@ -62,7 +62,7 @@ function rayAABB(o, d, minX, minY, minZ, maxX, maxY, maxZ) {
   return t0;
 }
 
-export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, minds = createMinds() } = {}) {
+export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, minds = createMinds(), voice = null } = {}) {
   const LOW = low ?? detectLow(renderer);
   let sayEnd = 0;           // S.t when the last message has been read; key hints wait for it
   const say = (text, s = 4) => { sayEnd = S.t + s; hud?.say?.(text, s); };
@@ -644,9 +644,31 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   function deed(what, who, once = false) {       // once: for each of them only once per visit
     if (!S.folk || once && S.folk.met.has(`${what} ${who}`)) return;
     S.folk.met.add(`${what} ${who}`); minds.deed(worldKey(), what, who); judge(); updatePanel(true);
+    if (what === 'shot' || what === 'tower' || what === 'rover' || what === 'gentle') comment(what);
   }
   function pushed(c) { deed('rover', c.name, true); }
-  function remark(c, text, about) { S.events.push({ type: 'remark', name: c.name, text, about, stance: S.mind?.stance ?? 'calm' }); return text; }
+  function remark(c, text, about, ai = false) { S.events.push({ type: 'remark', name: c.name, text, about, stance: S.mind?.stance ?? 'calm', ...(ai && { ai }) }); return text; }
+  // the same from a language model, if the visitor has agreed to that (voice.js): otherwise() has the fixed sentence for when nothing comes
+  function aloud(c, event, otherwise = null) {
+    if (!S.folk || !voice?.ready) { otherwise?.(); return; }
+    const folk = S.folk, w = minds.list().find((x) => x.world === worldKey()), days = folk.before ? Math.min(90, Math.max(0, Math.floor((Date.now() - folk.before.last) / 864e5))) : null;
+    voice.remark({ event, name: c.name, stance: S.mind.stance, visits: w?.visits ?? 1, days, deeds: w?.deeds ?? {}, beliefs: S.mind.beliefs.map((b) => b.id) }).then((text) => {
+      if (S.folk !== folk || !S.active || !c.alive) return;           // gone in the meantime
+      if (!text) { otherwise?.(); return; }
+      folk.next = { c, text, event }; if (otherwise) speakUp();
+    });
+  }
+  // (last words and the like are read to the end first)
+  function speakUp() {
+    const n = S.folk?.next; if (!n) return; S.folk.next = null; if (!n.c.alive) return;
+    n.c.speak = 7; say(`${n.c.name} (AI-generated): “${remark(n.c, n.text, n.event, true)}”`, 8);
+  }
+  // whoever stands nearest has something to say about what just happened, a moment later
+  function comment(event, but = null) {
+    if (!voice?.ready) return;
+    const c = S.world.creatures.list.filter((q) => q.kind === 'wise' && q.alive && q !== but && q.obj.position.distanceTo(S.pos) < 30).sort((a, b) => a.obj.position.distanceTo(S.pos) - b.obj.position.distanceTo(S.pos))[0];
+    if (c) aloud(c, event);
+  }
   // driving past at walking pace: they notice that too
   function passing() {
     if (!S.folk || !car.driving) return;
@@ -949,8 +971,10 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       // every third time what they have learnt from this visitor, otherwise what they say to everyone
       const learnt = S.folk ? minds.lessons(worldKey()) : [], k = (w.talk + S.talkN) % WISE_TALK.length, own = learnt.length > 0 && S.talkN % 3 === 1;
       const line = own ? learnt[S.folk.told++ % learnt.length] : WISE_TALK[k].replace('{m}', String(S.talkN + 3));
-      S.talkN++; w.speak = 6;
-      say(`${w.name}: “${remark(w, line, own ? 'lesson' : 'talk')}”`, 7);
+      const plain = () => { w.speak = 6; say(`${w.name}: “${remark(w, line, own ? 'lesson' : 'talk')}”`, 7); };
+      S.talkN++; w.speak = 4;
+      // (tea and lessons stay what they are)
+      if (own || k === 0 || !voice?.ready) plain(); else { say(`${w.name} lifts the lantern and considers you.`, 3.5); aloud(w, 'talk', plain); }
       deed('greeted', w.name, true); if (!own && k === 0) deed('tea', w.name, true);
       return true;
     }
@@ -1378,7 +1402,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       }
     }
     S.panelT -= dt;
-    if (S.panelT <= 0) { S.panelT = 0.5; passing(); judge(); updatePanel(); }
+    if (S.panelT <= 0) { S.panelT = 0.5; passing(); judge(); if (S.t >= sayEnd) speakUp(); updatePanel(); }
     return S.events.shift() || null;
   }
 

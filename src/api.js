@@ -32,7 +32,7 @@ import { research } from './solar/research-client.js';
 //                                    [{ world, visits, first, last, deeds, trust, fear, curiosity, stance, beliefs }]; kept in this browser, fades in 90 days
 //   planetarium.forgetMe()         → they forget all of it
 //   planetarium.say('hello')       → a line on the screen
-//   planetarium.on('land', cb)     → events: land, takeoff, jump, arrive, destroyed, supernova, mission, system, say, oops, revenge, fine, objection, remark (a Lanterner said something: name, text, about, stance)
+//   planetarium.on('land', cb)     → events: land, takeoff, jump, arrive, destroyed, supernova, mission, system, say, oops, revenge, fine, objection, remark (a Lanterner said something: name, text, about, stance, ai: true if a language model wrote it)
 export function createApi(adapter) {
   const listeners = new Map();
   const log = [];

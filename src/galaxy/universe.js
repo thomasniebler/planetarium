@@ -56,6 +56,7 @@ import * as gravity from './gravity.js';
 import { createMilkyWayDetail } from './mwdetail.js';
 import { createApi } from '../api.js';
 import { createMinds } from '../surface/minds.js';
+import { createVoice, CONSENT } from '../surface/voice.js';
 import { daysAt } from '../solar/spin.js';
 import { ODDITIES, oddityIndex } from '../solar/oddities.js';
 
@@ -1500,12 +1501,18 @@ function earthPoint(v) {
 }
 // what the inhabitants of the city worlds remember of this visitor: in this browser, nowhere else
 const minds = createMinds({ storage: () => window.localStorage });
+// their remarks from a language model: being tried out, so only with ?folk-ai in the address, and only after a yes
+const voice = query.has('folk-ai') ? createVoice({ storage: () => window.localStorage }) : null;
+if (voice) {
+  const folkAI = { on: voice.on };
+  gui.add(folkAI, 'on').name('Lanternfolk speak (AI)').onChange((v) => { voice.on = v && window.confirm(CONSENT); if (folkAI.on !== voice.on) { folkAI.on = voice.on; gui.controllersRecursive().forEach((c) => c.object === folkAI && c.updateDisplay()); } });
+}
 function forgetMe() {
   const gone = minds.forget(); surface?.forgotten();
   toast(gone ? 'Forgotten. The Lanternfolk look at you with friendly, empty curiosity. Nothing about you is left in this browser\'s memory of them.' : 'They have forgotten you for now, but this browser did not let the stored memory be deleted.', 7);
   return gone;
 }
-const readySurface = () => (surfaceLoading ??= import('../surface/surface.js').then((m) => (surface = m.createSurface({ renderer, hud: surfaceHud, low: LOW, minds, ...(PHONE && { texSize: 512, cloudSize: { width: 1920, height: 576 } }) }))));   // a small screen, and less memory
+const readySurface = () => (surfaceLoading ??= import('../surface/surface.js').then((m) => (surface = m.createSurface({ renderer, hud: surfaceHud, low: LOW, minds, voice, ...(PHONE && { texSize: 512, cloudSize: { width: 1920, height: 576 } }) }))));   // a small screen, and less memory
 function pack() {
   surface.inventory.length = 0; surface.inventory.push(...carrying);
   if (surface.tally) Object.assign(surface.tally, tally);
