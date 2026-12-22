@@ -1,6 +1,7 @@
 // Effects: confetti/spark particles that fall under the world's real gravity (and are slowed by air drag only where
 // there is air), the laser beam, scorch marks, and a full-screen fade/flash quad.
 import * as THREE from 'three';
+import { AFTER } from './waves.js';
 import { glowTexture } from './sky.js';
 
 export function createParticles(max) {
@@ -13,7 +14,7 @@ export function createParticles(max) {
   const mat = new THREE.PointsMaterial({ size: 0.07, vertexColors: true, map: glowTexture(), transparent: true, depthWrite: false, alphaTest: 0.05 });
   const pts = new THREE.Points(g, mat);
   pts.frustumCulled = false;
-  pts.renderOrder = 5;
+  pts.renderOrder = 5; pts.layers.set(AFTER);
   let n = 0;
   const tc = new THREE.Color();
   return {

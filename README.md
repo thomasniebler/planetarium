@@ -195,6 +195,9 @@ or dwarf planet – and on to other stars and land on their planets too.
   On Mars there is a speed camera (`src/surface/speedtrap.js`, invented): faster than 100 km/h it flashes, takes a real picture of the
   scene from where it stands and sends a fine by the rates of the German catalogue for cars outside towns (as of 2026). O objects;
   the answer needs the light's real time to Earth and back.
+- **Water** (`src/surface/waves.js`, `dive.js`, `post.js`): in normal quality the water mirrors the shore and the ship, as far as they are in
+  the picture, and shows the bottom through as much water as there is. In water C dives and Space comes up. Light loses red first, and
+  total reflection leaves a round window to the sky (the real 48.6°). The net of light on the bottom is a drawn pattern, not computed from the waves.
 - **On foot**: WASD walks, Shift runs, Space jumps (as high as the real gravity allows – a jump on Phobos lasts minutes, so
   courtesy thrusters help), click the view for mouse look. F or a click fires the laser pistol, E picks up or talks, G drops,
   P takes a dump, H drinks, T takes off when you stand next to the ship. Gas giants get a floating platform over the clouds
@@ -257,7 +260,7 @@ planetarium.goTo('Vega')      // camera to a star, galaxy or body
 planetarium.ship(true)        // board the ship
 await planetarium.land('Mars')// aim, full throttle, resolves on touchdown
 planetarium.aim('Io'); planetarium.throttle(0.5); planetarium.stop(); planetarium.fire()
-planetarium.walk({ forward: 1, turn: 20, seconds: 3 })   // on a surface
+planetarium.walk({ forward: 1, turn: 20, seconds: 3 })   // on a surface ({ dive: 1 } goes down in water, -1 up)
 planetarium.walkTo('ship')    // walk to something listed in where().nearby (an id or a kind: ship, crate, sage, alien)
 planetarium.act('shoot' | 'use' | 'takeoff')
 planetarium.act('callship')             // on the ground: the ship comes to you; where().at: your place, and the way to the ship

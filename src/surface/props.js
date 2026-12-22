@@ -1,6 +1,7 @@
 // Props for the surface worlds: boulders, (alien) trees, city towers with
 // lit windows, sky traffic, the gas-giant platform and its cloud sea. All procedural; instanced where numerous.
 import * as THREE from 'three';
+import { AFTER } from './waves.js';
 import { rng, fbm3, GLSL_NOISE, patchMaterial } from './noise.js';
 import { glowTexture } from './sky.js';
 import { GROUND_GLSL, HUE_GLSL } from './groundtex.js';
@@ -689,7 +690,7 @@ export function createClouds(spec, low, atmoU) {
       }`,
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
   }));
-  cir.rotation.x = -Math.PI / 2; cir.position.y = 900; cir.renderOrder = 3;
+  cir.rotation.x = -Math.PI / 2; cir.position.y = 900; cir.renderOrder = 3; cir.layers.set(AFTER);
   if (!low) g.add(cir); else { cir.geometry.dispose(); cir.material.dispose(); }
   return { group: g, mat, sea, update(t) { u.uTime.value = t; } };
 }

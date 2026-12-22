@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { noise, hash, smooth, GLSL_NOISE, patchMaterial } from './noise.js';
 import { ATMO_GLSL } from './atmosphere.js';
 import { GROUND_GLSL, HUE_GLSL } from './groundtex.js';
-import { WAVE_GLSL } from './waves.js';
+import { WAVE_GLSL, UNDER_GLSL, AFTER, sampleSwell } from './waves.js';
 import { CLOUD_GLSL, CLOUD_SKY_GLSL } from './clouds.js';
 import { groundRange } from '../solar/site.js';
 import { createField } from './field.js';
@@ -633,6 +633,56 @@ export function createTerrain(spec, hf, low, env = null, now = true) {
 // dispersion, omega = sqrt(g k)) plus scrolling noise ripples. Shading: Schlick Fresnel between the water body colour
 // (absorption makes deep water dark and shallow water show the bottom) and the reflected sky, evaluated with the same
 // scattering model as the dome; a sharp sun glint plus a broader sheen; foam where the water gets shallow.
+// Reading the picture without the water: rgb the light, a the distance along the view axis.
+const SCENE_GLSL = /* glsl */`
+uniform sampler2D tScene; uniform float uScene; uniform vec2 uScenePx; uniform mat4 uProj;
+vec3 through(vec3 n, vec3 V, float dist, float sunVis, out float way) {
+  vec2 uv = gl_FragCoord.xy * uScenePx;
+  float w0 = texture2D(tScene, uv).a, under = max(0.0, w0 - vW);
+  vec2 bend = (mat3(viewMatrix) * vec3(n.x, 0.0, n.z)).xy * min(under, 3.0) * 0.3 / max(vW, 0.3);
+  vec4 s = texture2D(tScene, clamp(uv + bend * vec2(uProj[0][0], uProj[1][1]) * 0.5, 0.001, 0.999));
+  if (s.a < vW) s = texture2D(tScene, uv);                  // something in front of the water: not that
+  way = max(0.0, s.a - vW) * dist / vW;
+  float down = way * max(V.y, 0.0);
+  if (down < 9.0 && down > 0.02) s.rgb *= mix(1.0, caustic((cameraPosition - V * (dist + way)).xz, uTime), sunVis * smoothstep(0.02, 0.5, down) * exp(-down * 0.3) * smoothstep(60.0, 15.0, dist) * smoothstep(0.0, 0.25, uSunDir.y));
+  return s.rgb;
+}
+// along the ray through the picture: rgb what it meets, a how sure that is
+vec4 mirrored(vec3 from, vec3 R) {
+  vec3 p = (viewMatrix * vec4(from, 1.0)).xyz, d = mat3(viewMatrix) * R;
+  float t = 0.4 + 0.02 * vW, last = 0.0; vec2 uv; float k = -1.0;
+  for (int i = 0; i < 22; i++) {
+    vec3 q = p + d * t; if (q.z > -0.1) return vec4(0.0);
+    uv = vec2(uProj[0][0] * q.x, uProj[1][1] * q.y) / -q.z * 0.5 + 0.5;
+    if (uv.x < 0.0 || uv.x > 1.0 || uv.y > 1.0 || uv.y < 0.0) return vec4(0.0);
+    float w = texture2D(tScene, uv).a, gap = -q.z - w;
+    if (gap > 0.0 && cameraPosition.y + dot(viewMatrix[1].xyz, q * (w / -q.z)) > from.y - 0.1) { k = gap; break; }      // (the bottom of the water is no mirror image)
+    last = t; t *= 1.42;
+  }
+  if (k < 0.0) return vec4(0.0);
+  float hi = t;
+  for (int i = 0; i < 5; i++) { float m = 0.5 * (last + hi); vec3 q = p + d * m; uv = vec2(uProj[0][0] * q.x, uProj[1][1] * q.y) / -q.z * 0.5 + 0.5; if (-q.z > texture2D(tScene, uv).a) hi = m; else last = m; }
+  vec3 q = p + d * hi; vec4 s = texture2D(tScene, uv);
+  float off = abs(-q.z - s.a), sure = 1.0 - smoothstep(0.04, 0.12, off / max(1.0, hi));       // passed behind something: not hit
+  vec2 e = smoothstep(vec2(0.0), vec2(0.08), uv) * smoothstep(vec2(0.0), vec2(0.08), 1.0 - uv);
+  vec3 T, L = atmoAerial(R, hi, from.y, T);                 // and the air on the way there
+  return vec4(s.rgb * T + L, sure * e.x * e.y);
+}
+// the surface seen from under water: a window onto the world above, and round it a mirror
+vec3 fromBelow(vec3 n, vec3 V, float dist) {
+  vec3 d = -V; float c = max(dot(n, d), 0.0), s2 = 1.7689 * (1.0 - c * c);
+  vec3 water = uDeep * (uSkyAmb * 1.6 + uSunG * max(uSunDir.y, 0.0) * 0.6) * 2.0 * exp(-ABSORB * 3.0);      // what it mirrors is the depth
+  if (s2 >= 1.0) return water;
+  vec3 r = normalize(1.33 * d + (sqrt(1.0 - s2) - 1.33 * c) * n), T;
+  r.y = max(r.y, 0.02);
+  vec3 sky = atmoSky(normalize(r), T); vec4 cl = cloudSky(normalize(r)); sky = sky * cl.a + cl.rgb;
+  sky += uSunG * pow(max(dot(r, uSunDir), 0.0), 400.0) * 12.0;
+  vec4 s = texture2D(tScene, clamp(gl_FragCoord.xy * uScenePx + (mat3(viewMatrix) * vec3(n.x, 0.0, n.z)).xy * 0.12, 0.001, 0.999));
+  if (s.a < 3000.0 && s.a > vW) sky = s.rgb;                 // the shore, the ship
+  float f = 0.02 + 0.98 * pow(1.0 - sqrt(1.0 - s2), 5.0);
+  return mix(sky, water, f);
+}`;
+
 export function createWater(spec, hf, Rmax, low, colors, atmoU, cloudU = {}, now = true) {
   const N = low ? 60 : 90, M = low ? 96 : 128;
   const radii = ringRadii(N, Rmax, 3);
@@ -643,17 +693,18 @@ export function createWater(spec, hf, Rmax, low, colors, atmoU, cloudU = {}, now
     ...atmoU, ...cloudU, ...THREE.UniformsLib.fog,
     uTime: { value: 0 }, uAmp: { value: spec.kind === 'ocean' ? 1 : 0.16 },
     uGravity: { value: Math.max(0.001, spec.g || 9.81) }, uWaveOrigin: { value: new THREE.Vector2() },
+    ...(low ? {} : { tScene: { value: null }, uScene: { value: 0 }, uScenePx: { value: new THREE.Vector2() }, uProj: { value: new THREE.Matrix4() } }),      // the picture without the water (post.js)
     uFrameO: { value: new THREE.Vector2(hf.frame.x0, hf.frame.z0) },   // where the globe is level: the frame's own place
     uDeep: { value: colors.water.clone() }, uShallow: { value: low || spec.kind === 'ocean' ? colors.shallow : new THREE.Color(0.055, 0.075, 0.05) },      // lakes: brown-green, not a lagoon
   };
   const mat = new THREE.ShaderMaterial({
-    uniforms: u, fog: true, transparent: true,
+    uniforms: u, fog: true, transparent: true, side: low ? THREE.FrontSide : THREE.DoubleSide,
     defines: low ? { WATER_LOW: 1 } : {},
     vertexShader: /* glsl */`
       #include <common>
       #include <logdepthbuf_pars_vertex>
       #include <fog_pars_vertex>
-      attribute float depth; varying float vDepth; varying vec3 vWP; varying vec2 vWave;
+      attribute float depth; varying float vDepth, vW; varying vec3 vWP; varying vec2 vWave;
       ${WAVE_GLSL}
       void main() {
         vec3 p = position;
@@ -664,7 +715,7 @@ export function createWater(spec, hf, Rmax, low, colors, atmoU, cloudU = {}, now
         p.y += swell(vWave, cell).x * smoothstep(0.0, 1.8, depth);
         vWP = (modelMatrix * vec4(p, 1.0)).xyz; vDepth = depth;
         vec4 mvPosition = viewMatrix * vec4(vWP, 1.0);
-        gl_Position = projectionMatrix * mvPosition;
+        vW = -mvPosition.z; gl_Position = projectionMatrix * mvPosition;
         #include <logdepthbuf_vertex>
         #include <fog_vertex>
       }`,
@@ -676,8 +727,8 @@ export function createWater(spec, hf, Rmax, low, colors, atmoU, cloudU = {}, now
       ${ATMO_GLSL}
       ${low ? '' : CLOUD_GLSL + CLOUD_SKY_GLSL}
       uniform vec3 uDeep, uShallow; uniform vec2 uFrameO;
-      varying float vDepth; varying vec3 vWP; varying vec2 vWave;
-      ${WAVE_GLSL}
+      varying float vDepth, vW; varying vec3 vWP; varying vec2 vWave;
+      ${WAVE_GLSL}${low ? '' : UNDER_GLSL + SCENE_GLSL}
       void main() {
         #include <logdepthbuf_fragment>
         // the water sheet runs under all the land too; bail out early there (depth is negative under dry ground)
@@ -698,14 +749,24 @@ export function createWater(spec, hf, Rmax, low, colors, atmoU, cloudU = {}, now
         #endif
         vec3 up = normalize(vec3((vWP.xz - uFrameO) / max(uRp, 1.0), 1.0).xzy);
         vec3 n = normalize(up - vec3(gw.x, 0.0, gw.y));
+        #ifndef WATER_LOW
+          if (uScene > 0.5 && !gl_FrontFacing) { gl_FragColor = vec4(fromBelow(n, V, dist), 1.0); return; }
+        #endif
         float nv = clamp(dot(n, V), 0.0, 1.0);
         float fres = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
-        vec3 R = reflect(-V, n); R.y = abs(R.y);
+        vec3 R = reflect(-V, n); float into = R.y; R.y = abs(R.y);
+        #ifndef WATER_LOW
+          R.y = mix(R.y, sqrt(R.y * R.y + 0.0036), fd); R = normalize(R);      // no crease along the horizon in it
+        #endif
         #ifdef WATER_LOW
           vec3 sky = mix(uSkyHor, uSkyZen, smoothstep(0.0, 0.5, R.y));
         #else
           vec3 T; vec3 Rs = normalize(R + vec3(0.0, 0.02, 0.0)), sky = atmoSky(Rs, T);
           vec4 cl = cloudSky(Rs); sky = sky * cl.a + cl.rgb;
+          if (uScene > 0.5 && fres > 0.03) { vec4 seen = mirrored(vWP, Rs); sky = mix(sky, seen.rgb, seen.a); }      // what stands on the shore
+        #endif
+        #ifndef WATER_LOW
+          sky = mix(sky, uDeep * (uSkyAmb * 1.1 + uSunG * max(uSunDir.y, 0.0) * 0.42), 0.8 * fd * smoothstep(0.03, -0.12, into));      // the back of one wave mirrors the next, not the sky
         #endif
         ${low ? 'const float sunVis = 1.0;' : 'float sunVis = cloudSun(vWP);'}
         // Broader glints at distance model the unresolved slope distribution.
@@ -741,6 +802,14 @@ export function createWater(spec, hf, Rmax, low, colors, atmoU, cloudU = {}, now
         col = mix(col, (uSunG * max(uSunDir.y, 0.05) * 0.85 + uSkyAmb) * 0.9, foam * 0.92);
         float absorption = 1.0 - dot(transmission, vec3(0.25, 0.5, 0.25));
         float alpha = clamp(mix(0.12, 0.97, absorption) + fres * (1.0 - absorption) + foam * 0.8, 0.0, 1.0);
+        #ifndef WATER_LOW
+          if (uScene > 0.5) {
+            // the bottom, bent by the waves and seen through as much water as there really is
+            float way; vec3 seen = through(n, V, dist, sunVis, way), tr = exp(-ABSORB * way);
+            col = mix(seen * tr + mix(uDeep, uShallow, tr) * (1.0 - tr) * (uSkyAmb * 1.1 + sunVis * uSunG * max(uSunDir.y, 0.0) * 0.42), sky, fres) + spec;
+            col = mix(col, (uSunG * max(uSunDir.y, 0.05) * 0.85 + uSkyAmb) * 0.9, foam * 0.92); alpha = 1.0;
+          }
+        #endif
         gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -750,7 +819,7 @@ export function createWater(spec, hf, Rmax, low, colors, atmoU, cloudU = {}, now
   mat.userData.u = u;
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;
-  mesh.renderOrder = 2;
+  mesh.renderOrder = 2; mesh.layers.set(AFTER);
   const centre = new THREE.Vector2(1e9, 1e9);
   // worked out into spare arrays, ring by ring, and swapped in when complete
   const PW = new Float32Array(N * M * 3), DW = new Float32Array(N * M);
@@ -787,6 +856,8 @@ export function createWater(spec, hf, Rmax, low, colors, atmoU, cloudU = {}, now
   if (now) for (const _ of start(hf.frame.x0, hf.frame.z0).it); else job = start(hf.frame.x0, hf.frame.z0);
   return {
     mesh, get ready() { return centre.x < 1e8; },
+    // how far a wave lifts the water at (x, z) now, as drawn
+    lift(x, z) { const d = hf.waterAt(x, z) - hf.H(x, z), k = Math.min(1, Math.max(0, d / 1.8)), o = u.uWaveOrigin.value; return sampleSwell(x + o.x, z + o.y, u.uTime.value, u.uGravity.value, u.uAmp.value, low ? 3 : undefined).h * k * k * (3 - 2 * k); },
     carry(m) {
       // Carry the phase at the centre through the translated tangent frame.
       // Rotation across very long journeys is approximated locally.

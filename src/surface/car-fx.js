@@ -4,6 +4,7 @@
 // The path of each puff is known when it is thrown up, so the graphics card works it out alone; the processor only
 // writes the new ones into a ring.
 import * as THREE from 'three';
+import { AFTER } from './waves.js';
 
 export function createDust(max) {
   const g = new THREE.BufferGeometry(), arr = (n) => new THREE.BufferAttribute(new Float32Array(max * n), n).setUsage(THREE.DynamicDrawUsage);
@@ -51,7 +52,7 @@ export function createDust(max) {
         #include <colorspace_fragment>
       }`,
   });
-  const obj = new THREE.Points(g, mat); obj.frustumCulled = false; obj.renderOrder = 4;
+  const obj = new THREE.Points(g, mat); obj.frustumCulled = false; obj.renderOrder = 4; obj.layers.set(AFTER);
   let next = 0, from = -1, count = 0;
   return {
     obj, uniforms: u,

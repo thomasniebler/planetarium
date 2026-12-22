@@ -2,6 +2,7 @@
 // they are drawn in the round, see cloudvolume.js). Where the planet's map shows
 // nothing but clouds (Venus, Titan) the sheet is closed, and has the map's colours.
 import * as THREE from 'three';
+import { AFTER } from './waves.js';
 
 export function createDeck({ atmoU, low }) {
   const N = low ? 40 : 72, M = low ? 48 : 96, pos = new Float32Array(3 * N * M), idx = [];
@@ -45,6 +46,6 @@ export function createDeck({ atmoU, low }) {
         #include <colorspace_fragment>
       }`,
   });
-  const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = 4; mesh.visible = false;
+  const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = 4; mesh.layers.set(AFTER); mesh.visible = false;
   return { mesh, u, dispose() { g.dispose(); mat.dispose(); } };
 }

@@ -26,6 +26,8 @@ import * as TX from './texts.js';
 import { createCar } from './car.js';
 import { createSpeedTrap } from './speedtrap.js';
 import { createDescent } from './descent.js';
+import { AFTER } from './waves.js';
+import { swimFloor, diveStep } from './dive.js';
 import { createTown } from '../earth/town.js';
 import { COVER } from '../earth/data.js';
 
@@ -70,7 +72,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   // ---- persistent scene objects ------------------------------------------------------------------------------------
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 4e5);
-  camera.rotation.order = 'YXZ';
+  camera.rotation.order = 'YXZ'; camera.layers.enable(AFTER);
   const sun = new THREE.DirectionalLight(0xffffff, 2.5);
   const hemi = new THREE.HemisphereLight(0x8899aa, 0x332211, 0.5);
   scene.add(sun, hemi, sun.target);
@@ -125,7 +127,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     active: false, spec: null, hf: null, world: null, t: 0, yaw: 0, pitch: 0,
     pos: new THREE.Vector3(), vel: new THREE.Vector3(), grounded: true, gEff: 9.81, keys: new Set(), stick: { x: 0, y: 0 }, events: [],
     fireCD: 0, recoil: 0, inventory: [], items: [], done: new Set(), day: 1, sayCD: {}, panel: '', panelT: 0,
-    fall: 0, flash: 0, spawn: new THREE.Vector3(), swimming: false, swimSaid: false, scorch: 0, shipZaps: 0,
+    fall: 0, flash: 0, dive: 0, spawn: new THREE.Vector3(), swimming: false, swimSaid: false, scorch: 0, shipZaps: 0,
     tally: { creatures: 0, sages: 0, buildings: 0, rocks: 0, trees: 0, celestial: 0, stars: 0 },
     detail: 0, slow: 0, slowN: 0, talkN: 0, hint: '', ctrl: null,
   };
@@ -143,7 +145,9 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   const waterAt = (x, z) => (S.spec.kind === 'gas' || S.hf.water === null ? -1e9 : S.hf.waterAt(x, z));
   function floorAt(x, z) {
     const h = groundAt(x, z), w = waterAt(x, z);
-    return h < w - EYE + 0.25 ? w - EYE + 0.25 : h;   // swimming: eye stays just above the water
+    if (h >= w - EYE + 0.25) return h;
+    // swimming: the eye rides on the waves, or is S.dive metres under them, but keeps off the bottom
+    return swimFloor(w - EYE + 0.25, h, renderer.xr.isPresenting ? 0 : S.world?.water?.lift?.(x, z) ?? 0, S.dive, EYE);
   }
 
   // ---- world building ----------------------------------------------------------------------------------------------
@@ -894,7 +898,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
 
   // ---- actions -------------------------------------------------------------------------------------------------------
   function jump() {
-    if (!S.active || !S.grounded || S.fall > 0 || car.driving) return false;
+    if (!S.active || !S.grounded || S.fall > 0 || car.driving || S.dive > 0.05) return false;
     const g = S.spec.g, vEsc = Math.sqrt(2 * g * S.hf.R);
     const capped = JUMP_V / g > MAX_APEX_T || JUMP_V >= vEsc;
     S.gEff = capped ? JUMP_V / MAX_APEX_T : g;
@@ -1305,12 +1309,16 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     const ox = S.pos.x, oz = S.pos.z;
     S.pos.addScaledVector(S.vel, dt);
     collide(ox, oz);
+    if (S.swimming && POST && !renderer.xr.isPresenting) {      // (elsewhere there is no picture of what is under water)
+      S.dive = diveStep(S.dive, { keys: (K.has('KeyC') ? 1 : 0) - (K.has('Space') ? 1 : 0) + (S.ctrl?.dive ?? 0), pitch: S.pitch, ahead: S.vel.x * fwd.x + S.vel.z * fwd.z, depth: waterAt(S.pos.x, S.pos.z) - groundAt(S.pos.x, S.pos.z), dt });
+      if (S.dive > 0.6) sayOnce('dive', `You are holding your breath. ${spec.g > 1 ? `Every ${TX.num(1.01e5 / (1000 * spec.g))} m down add the pressure of Earth's whole atmosphere.` : 'There is hardly any pressure down here.'}`, 6, 120);
+    } else S.dive = 0;
     const fl = floorAt(S.pos.x, S.pos.z);
     if (S.pos.y <= fl) {
       if (!S.grounded && S.vel.y < -6 && spec.kind !== 'gas') sayOnce('land', `Thud. You hit the ground at ${TX.num(-S.vel.y)} m/s.`, 3, 5);
       S.pos.y = fl; S.vel.y = 0; S.grounded = true; S.gEff = spec.g;
     } else if (S.grounded) {
-      if (S.pos.y - fl < 0.6 && fl > -1e8) S.pos.y = fl;        // stick to the ground walking downhill
+      if ((S.pos.y - fl < 0.6 || S.swimming) && fl > -1e8) S.pos.y = fl;        // stick to the ground walking downhill
       else { S.grounded = false; S.gEff = spec.g; }
     }
     }
@@ -1500,7 +1508,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   function updatePanel(force) {
     if (!S.active) return;
     const s = S.spec, T = S.tally;
-    const keys = car.driving ? ['WASD drive', 'Shift booster', 'Space brake', 'C view', 'L lights', 'R upright', 'M sound', 'F/click zap'] : ['WASD walk', 'Shift run', 'Space jump', 'F/click zap'];
+    const keys = car.driving ? ['WASD drive', 'Shift booster', 'Space brake', 'C view', 'L lights', 'R upright', 'M sound', 'F/click zap'] : S.swimming && POST ? ['WASD swim', 'C dive', 'Space up', 'F/click zap'] : ['WASD walk', 'Shift run', 'Space jump', 'F/click zap'];
     if (S.hint) keys.unshift(`<b>${S.hint}</b>`);
     if (!car.driving) {
       if (S.inventory.length) keys.push('G drop');
@@ -1551,6 +1559,10 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (POST) {
       post ??= createPost(renderer, atmoU, cloudU, clouds?.field);
       post.scale = DETAIL_STEPS[S.detail].scale;
+      const wm = S.world?.water, e = camera.position, over = wm && !alone && S.swimming ? waterAt(e.x, e.z) + wm.lift(e.x, e.z) - e.y : -1, pu = post.uniforms;
+      post.water = wm ? wm.mesh : null; post.clear = S.detail < 2 || S.dive > 0;
+      pu.uSub.value = over > 0 ? over : -1; pu.uSwim.value = S.t;
+      if (over > 0) { pu.uSea.value.copy(wm.mesh.material.userData.u.uDeep.value).multiplyScalar(2); pu.uEyeXZ.value.set(e.x, e.z); }
       post.render(scene, camera, alone ? S.base : S.spec.kind === 'gas' ? 0 : S.hf.h0, sky.sunDir, S.t);
     } else if (alone && descent.fade < 1) descent.blend(() => { renderer.clear(); renderer.render(scene, camera); });
     else {
@@ -1593,11 +1605,11 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   }
 
   // Scripting API (window.planetarium): walk as if keys were held, for `seconds`, then stop by itself.
-  function control({ forward = 0, right = 0, turn = 0, jump: jmp = false, seconds = 1 } = {}) {
+  function control({ forward = 0, right = 0, turn = 0, dive = 0, jump: jmp = false, seconds = 1 } = {}) {
     if (!S.active) return false;
     if (car.driving) return car.drive({ throttle: forward, steer: right || turn / 45, seconds });
     const cl = (v) => Math.max(-1, Math.min(1, +v || 0));
-    S.ctrl = { forward: cl(forward), right: cl(right), turn: +turn || 0, t: Math.max(0, +seconds || 0) };
+    S.ctrl = { forward: cl(forward), right: cl(right), turn: +turn || 0, dive: cl(dive), t: Math.max(0, +seconds || 0) };
     if (jmp) jump();
     return true;
   }

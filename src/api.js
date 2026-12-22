@@ -15,7 +15,7 @@ import { research } from './solar/research-client.js';
 //   planetarium.gravity()          → { ms2, g, sources: [{ name, ms2, share }], tidalMs2 }: the gravity acting here
 //   planetarium.stop()             → engines off
 //   planetarium.fire()             → the laser, straight ahead
-//   planetarium.walk({ forward, right, turn, jump, seconds }) → on a surface: walk for a while
+//   planetarium.walk({ forward, right, turn, dive, jump, seconds }) → on a surface: walk for a while (dive: 1 down in water, -1 up)
 //   planetarium.walkTo('ship')     → on a surface: walk to a thing from where().nearby (an id or a kind: ship, crate, sage, alien)
 //   planetarium.act('shoot' | 'use' | 'takeoff') → on a surface: the same as the keys
 //   planetarium.act('board' | 'getout' | 'callrover' | 'view' | 'lights' | 'upright') → the rover: get in (stand next to it), get out, call it, …

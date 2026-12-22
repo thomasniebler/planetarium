@@ -91,6 +91,7 @@ const SECTIONS = [
       <tr><td>click the view</td><td>look with the mouse (Esc frees the mouse); arrow keys look around too</td></tr>
       <tr><td>W A S D</td><td>walk; Shift runs</td></tr>
       <tr><td>Space</td><td>jump – as high as the gravity allows (on Phobos that takes minutes)</td></tr>
+      <tr><td>C, Space</td><td>in water: dive, come up (or look steeply down and swim; not in low quality or VR). Colours fade with depth, red first</td></tr>
       <tr><td>F or click</td><td>fire the laser pistol – at anything, including the sky</td></tr>
       <tr><td>E</td><td>pick up, or talk</td></tr>
       <tr><td>G</td><td>drop what you carry</td></tr>
