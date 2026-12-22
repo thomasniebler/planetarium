@@ -79,6 +79,8 @@
       <button aria-controls="orbits-lab" aria-pressed="true">Earth orbits</button>
       <button aria-controls="flyby-lab" aria-pressed="false">Flybys</button>
       <button aria-controls="signals-lab" aria-pressed="false">Civilizations</button>
+      <button aria-controls="transits-lab" aria-pressed="false">Space Detective</button>
+      <button aria-controls="research-lab" aria-pressed="false">Research agent</button>
     </div>
     <section id="orbits-lab">
       <p>What if Jupiter were 1% heavier? Compare the two Earth trajectories without changing your live simulation.</p>
@@ -142,6 +144,46 @@
         <p>One message from Proxima Centauri. Alpha Centauri can relay at year 3. Direct contact opens at year 20.</p>
         <div id="relay-result"></div>
       </details>
+    </section>
+    <section id="transits-lab" hidden>
+      <p>Discover an unseen planet by its star's dips in brightness. Estimate the period and first transit, then reveal which orbits fit the evidence.</p>
+      <form class="experiment-controls">
+        <label>Seed <input type="number" id="transit-seed" min="0" max="4294967295" value="42" required></label>
+        <label><input id="transit-gaps" type="checkbox"> Missing observations</label>
+        <button type="submit">New mystery</button>
+      </form>
+      <svg id="transit-chart" viewBox="0 0 360 200" role="img" aria-label="Synthetic normalized stellar flux, with measured samples and predicted transits"></svg>
+      <div class="legend"><span>● Photometry</span><span>━━ Your orbit</span></div>
+      <label for="transit-period">Period <span id="period-value"></span></label>
+      <input id="transit-period" type="range" min="1" max="12" step=".25" value="5">
+      <label for="transit-epoch">Transit epoch <span id="epoch-value"></span></label>
+      <input id="transit-epoch" type="range" min="0" max="12" step=".25" value="1">
+      <label><input id="transit-fold" type="checkbox"> Phase-fold observations</label>
+      <output id="transit-status" aria-live="polite"></output>
+      <button type="button" id="reveal-transit">Reveal &amp; check aliases</button>
+      <output id="transit-answer" aria-live="polite"></output>
+      <p>Synthetic photometry with calibrated stellar flux, fixed 0.5-day transit duration and Gaussian noise. Depth is fitted for your hypothesis. Limb darkening and stellar variability are omitted.</p>
+    </section>
+    <section id="research-lab" hidden>
+      <p>Ask a deterministic research agent to search for the strongest Earth-orbit perturbation from changing Jupiter's mass. It tests a null hypothesis and repeats its best trial with a finer step.</p>
+      <form>
+        <div class="lab-fields">
+          <label>Days<input name="days" type="number" min="1" max="90" value="30" required></label>
+          <label>Min. factor<input name="minFactor" type="number" min=".9" max="1.1" step=".001" value=".9" required></label>
+          <label>Max. factor<input name="maxFactor" type="number" min=".9" max="1.1" step=".001" value="1.1" required></label>
+          <label>Trials<input name="trials" type="number" min="2" max="12" value="5" required></label>
+          <label>Effect threshold (km)<input name="thresholdKm" type="number" min="0" max="1000000000" step="any" value="1" required></label>
+        </div>
+        <div class="experiment-controls">
+          <button type="submit">Run research</button>
+          <button type="button" id="stop-research" disabled>Cancel</button>
+          <button type="button" id="save-research" disabled>Save report</button>
+        </div>
+      </form>
+      <output role="status"></output>
+      <div class="lab-results"></div>
+      <p><a id="best-recipe" hidden>Replay best trial in Earth orbits</a></p>
+      <p>Uniform grid policy, no model provider key. A candidate must exceed the chosen threshold and ten times the step-halving sensitivity, without a collision or a failed null control. Sensitivity is an indicator of numerical error.</p>
     </section>
   </dialog>
   <script type="module" src="/src/solar/experiment-panel.js"></script>

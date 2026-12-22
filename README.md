@@ -31,6 +31,33 @@ accuracy or establish chaos.
 
 See [the experiment roadmap](https://github.com/thomasniebler/planetarium/issues/12) for the visual comparison and replay work.
 
+## Space Detective and a bounded research agent
+
+Open **Experiments → Space Detective** to infer a planet's period from simulated stellar photometry.
+Change the period and epoch and phase-fold the data to align transits. The missing-observations
+challenge has several equally plausible periods: the gaps hide additional possible transits.
+All observations are seeded and synthetic; the reveal uses a discrete residual scan of the same model.
+
+**Experiments → Research agent** runs a deterministic grid search over Jupiter's mass.
+It records each recipe, checks an explicit no-change control, and repeats the best experiment at 512
+steps/day versus 256. Reports contain the input, endpoint vectors, step sensitivity and verdict, and can
+be saved as JSON. No external model or provider key is needed. The research worker is independent
+of the live universe.
+
+```js
+const lab = window.planetariumResearch;
+const base = lab.fork(30);
+const single = await lab.compare(lab.perturb(base, 1.01));
+const report = await lab.sweep({days: 30, trials: 5, thresholdKm: 1});
+```
+
+The same methods are available at `planetarium.research` when the 3D scene is running.
+The baseline is limited to 90 days, 12 trials, one Jupiter mass multiplier between 0.9 and 1.1,
+and a single active worker job. Both async methods accept an optional second argument
+`{signal, onProgress}`. The effect must exceed the chosen threshold and ten times the
+step-halving sensitivity with no collisions and a passing null control. This is a reproducible
+candidate, not a proof of numerical convergence or a real-world prediction.
+
 ## Finding things and reading the clocks
 
 Open **Search** with Ctrl/Cmd + K or the toolbar. Try Saturn, View from Earth or Jupiter experiment.
