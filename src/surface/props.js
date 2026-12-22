@@ -140,27 +140,35 @@ export function rockMaterial(c1, c2, low, sharp) {
 
 // ---- city towers ---------------------------------------------------------------------------------------------------
 // Towers are stacks of boxes (podium, shaft, setbacks, crown, rooftop plant). The per-instance colour is used as data:
-// r = building seed, g = facade style (0 glass curtain wall, 0.5 punched windows, 1 ribbon windows), b = 1 on the topmost
+// r = building seed, g = facade style (0 glass curtain wall, 0.5 punched windows, 1 ribbon windows, 2 bare stone), b = 1 on the topmost
 // part (gets aircraft-warning lights). Windows sit on a 3.4 m floor grid in world space, so all parts of a building
 // line up. Glass reflects a sky gradient with Schlick Fresnel (grazing views up the facade mirror the sky) and glints
 // in the sun; at night a random share of rooms is lit, warm or cool, with whole office floors sometimes on.
+// Every instance also says where it is in its building (aPart: x, y and z of the box's foot, m; w: the street's height
+// above the building's), so that the windows go by the building and not by the place. mat.userData.loft is the same for
+// bodies that are not boxes: they bring along how far round (`along`) a point is.
 export function towerMaterial(c1, c2, low, atmoU) {
-  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   const u = {
     uDay: { value: 1 }, uC1: { value: new THREE.Color().fromArray(c1) }, uC2: { value: new THREE.Color().fromArray(c2) },
-    uSkyZen: atmoU.uSkyZen, uSkyHor: atmoU.uSkyHor, uSkyAmb: atmoU.uSkyAmb, uSunG: atmoU.uSunG, uSunDir: atmoU.uSunDir, uGround: { value: 0 },
+    uSkyZen: atmoU.uSkyZen, uSkyHor: atmoU.uSkyHor, uSkyAmb: atmoU.uSkyAmb, uSunG: atmoU.uSunG, uSunDir: atmoU.uSunDir,
   };
-  mat.userData.u = u;
-  patchMaterial(mat, 'tower' + (low ? '-low' : ''), {
+  const mat = facade(false); mat.userData.loft = facade(true); return mat;
+  function facade(loft) {
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff }); mat.userData.u = u;
+  return patchMaterial(mat, 'tower' + (loft ? '-loft' : '') + (low ? '-low' : ''), {
     uniforms: u,
-    vertexPars: 'varying vec3 vWP; varying vec3 vON; varying vec3 vData;',
+    vertexPars: `varying vec3 vWP, vON, vData, vNw, vTw; varying vec2 vFac; attribute vec4 aPart; ${loft ? 'attribute vec2 along;' : ''}`,
     vertexMain: `vWP = sWorld.xyz; vON = objectNormal; vData = vec3(0.0);
+      vec3 iS = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)), lp = position * iS + aPart.xyz;
+      vNw = normalize(mat3(instanceMatrix) * (objectNormal / (iS * iS)));
+      ${loft ? 'vFac = vec2(along.x, along.y * iS.y); vTw = normalize(cross(vNw, vec3(0.0, 1.0, 0.0)) + vec3(1e-5, 0.0, 0.0));'
+        : 'bool ew = abs(objectNormal.x) > 0.5; vFac = vec2(ew ? lp.z : lp.x, lp.y); vTw = normalize(ew ? instanceMatrix[2].xyz : instanceMatrix[0].xyz);'} vFac.y -= aPart.w;
       #ifdef USE_INSTANCING_COLOR
         vData = instanceColor;
       #endif`,
     fragPars: `${GLSL_NOISE} uniform float uDay; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uSkyZen; uniform vec3 uSkyHor; uniform vec3 uSkyAmb;
-      uniform vec3 uSunG; uniform vec3 uSunDir; uniform float uGround;
-      varying vec3 vWP; varying vec3 vON; varying vec3 vData;`,
+      uniform vec3 uSunG; uniform vec3 uSunDir;
+      varying vec3 vWP, vON, vData, vNw, vTw; varying vec2 vFac;`,
     fragColor: `
       float seed = vData.r, style = vData.g;
       // facade palette: the world's own colours plus sandstone, pale concrete, dark steel and terracotta
@@ -174,10 +182,9 @@ export function towerMaterial(c1, c2, low, atmoU) {
         : pk < 0.88 ? vec3(0.2, 0.23, 0.28) : vec3(0.34, 0.2, 0.16);
       base = mix(vec3(dot(base, vec3(0.33))), base, 0.7) * 0.8;
       base *= 0.8 + 0.35 * fract(seed * 13.7);`}
-      float side = step(abs(vON.y), 0.5);
-      float hu = abs(vON.x) > 0.5 ? vWP.z : vWP.x;
+      float side = step(abs(vON.y), ${loft ? '0.86' : '0.5'}) * step(style, 1.5), hu = vFac.x, up = vFac.y;
       float bay = style < 0.25 ? 1.6 : 2.8;
-      vec2 cell = vec2(hu / bay, (vWP.y - uGround) / 3.4);
+      vec2 cell = vec2(hu / bay, up / 3.4);
       vec2 f = fract(cell), id = floor(cell);
       // window opening per style: curtain wall = nearly all glass; punched = small holes; ribbon = continuous bands
       vec2 lo = style < 0.25 ? vec2(0.06, 0.12) : style < 0.75 ? vec2(0.22, 0.3) : vec2(0.0, 0.28);
@@ -190,19 +197,19 @@ export function towerMaterial(c1, c2, low, atmoU) {
       ${low ? 'float lit = step(0.7 + 0.2 * uDay, sh21(id + seed * 57.0));' : `
       float floorOn = step(0.82, sh21(vec2(id.y, seed * 91.0)));
       float lit = max(step(0.7 + 0.2 * uDay, sh21(id + seed * 57.0)), floorOn * step(0.3, sh21(id + seed * 3.0)));`}
-      float litA = mix(0.3 - 0.2 * uDay, lit, aa);
+      float litA = mix(${low ? '0.13 - 0.06 * uDay' : '0.3 - 0.2 * uDay'}, lit, aa);
       float wh = sh21(id * 1.7 + 3.0);
       vec3 wcol = mix(vec3(1.0, 0.72, 0.38), vec3(0.75, 0.88, 1.0), step(0.65, wh)) * (0.25 + 0.5 * fract(wh * 13.0));
+      ${low ? 'wcol = mix(vec3(0.2, 0.17, 0.12), wcol, max(aa, 0.3));      // from afar nearer to their mean, or the fronts flicker' : ''}
       vec3 tintG = mix(vec3(0.02, 0.05, 0.07), vec3(0.03, 0.06, 0.05), step(0.5, fract(seed * 5.3)));   // blue or green glass
-      vec3 roof = base * 0.45;
+      vec3 roof = style > 1.5 ? vec3(0.5, 0.48, 0.45) : base * 0.45;
       ${low ? `
       // LOW: no per-pixel reflection maths, just a fixed share of the sky's colour
       vec3 glass = tintG + mix(uSkyHor, uSkyZen, 0.6) * 0.3;
       vec3 frame = base * (0.85 + 0.15 * step(0.5, f.y)) * (style < 0.25 ? 0.55 : 1.0);
       diffuseColor.rgb = side > 0.5 ? frame * (1.0 - winA) : roof;
       vec3 tglow = glass * winA * side + wcol * winA * litA * side * (0.15 + 0.85 * (1.0 - uDay));` : `
-      vec3 V = normalize(cameraPosition - vWP), Nw = normalize(vON);
-      vec3 Tw = abs(vON.x) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+      vec3 V = normalize(cameraPosition - vWP), Nw = normalize(vNw), Tw = normalize(vTw);
       float pane = sh21(id * 1.3 + seed * 11.0), pane2 = sh21(id * 2.1 + seed * 29.0), far = smoothstep(0.35, 1.2, max(fwidth(cell.x), fwidth(cell.y)));
       // every pane sits a little askew and bulges a little: that is what breaks a glass front's reflection into pieces
       vec3 Ng = normalize(Nw + Tw * ((pane - 0.5) * 0.035 + (f.x - 0.5) * 0.03) + vec3(0.0, (pane2 - 0.5) * 0.03 + (f.y - 0.5) * 0.02, 0.0));
@@ -211,7 +218,7 @@ export function towerMaterial(c1, c2, low, atmoU) {
       // mirrored: the sky, and in front of it the buildings across the street
       vec3 skyR = mix(uSkyHor, uSkyZen * 1.3, smoothstep(-0.05, 0.6, Rr.y));
       float az = atan(Rr.z, Rr.x) * 7.0 + vWP.x * 0.013 + vWP.z * 0.017, el = Rr.y / max(length(Rr.xz), 0.02), b0 = floor(az);
-      float roofline = (0.15 + 1.1 * pow(sh21(vec2(b0, 3.0)), 2.0)) * (1.0 - 0.6 * smoothstep(20.0, 220.0, vWP.y - uGround)), bf = fract(az);
+      float roofline = (0.15 + 1.1 * pow(sh21(vec2(b0, 3.0)), 2.0)) * (1.0 - 0.6 * smoothstep(20.0, 220.0, up)), bf = fract(az);
       float inB = smoothstep(roofline + 0.02, roofline - 0.02, el) * smoothstep(0.02, 0.05, bf);
       vec3 opp = mix(vec3(0.3, 0.29, 0.27), vec3(0.12, 0.14, 0.16), step(0.5, sh21(vec2(b0, 9.0)))) * (uSkyAmb * 0.8 + uSunG * 0.10);
       opp *= mix(1.0, 0.45, step(0.35, fract(el * 26.0)) * step(0.3, fract(bf * 9.0)) * (1.0 - far));
@@ -247,7 +254,7 @@ export function towerMaterial(c1, c2, low, atmoU) {
       float bar = style < 0.25 ? 0.0 : (1.0 - smoothstep(0.025, 0.035, mull.x)) * aa * step(0.3, style);
       // the wall itself: panels with joints, streaks under the sills, grime, soot; metal for curtain walls
       vec2 jt = abs(f - 0.5); float joint = smoothstep(0.485, 0.495, max(jt.x, jt.y)) * aa;
-      float streak = svn(vec2(hu * 2.3, vWP.y * 0.09)) * svn(vec2(hu * 9.0, vWP.y * 0.3 + 4.0)), blot = sfbm(vec2(hu, vWP.y) * 0.12 + seed * 40.0);
+      float streak = svn(vec2(hu * 2.3, up * 0.09)) * svn(vec2(hu * 9.0, up * 0.3 + 4.0)), blot = sfbm(vec2(hu, up) * 0.12 + seed * 40.0);
       vec3 frame = base * (style < 0.25 ? 0.5 : 1.0) * (0.82 + 0.3 * blot) * (1.0 - 0.38 * streak) * (0.94 + 0.12 * sh21(id + seed));
       frame *= 1.0 - 0.45 * joint;
       frame *= mix(1.0, 0.72, smoothstep(0.1, 0.0, lo.y - f.y) * step(f.y, lo.y) * step(lo.x, f.x) * step(f.x, hi.x) * aa);
@@ -255,63 +262,16 @@ export function towerMaterial(c1, c2, low, atmoU) {
       winA *= 1.0 - bar;
       roof *= 0.7 + 0.5 * sfbm(vWP.xz * 0.4);
       diffuseColor.rgb = side > 0.5 ? frame * (1.0 - winA) : roof;
-      diffuseColor.rgb *= 0.55 + 0.45 * smoothstep(0.0, 14.0, vWP.y - uGround);        // the street sees less sky
-      vec3 tglow = glass * winA * side * (0.7 + 0.3 * smoothstep(0.0, 20.0, vWP.y - uGround));
+      diffuseColor.rgb *= 0.55 + 0.45 * smoothstep(0.0, 14.0, up);        // the street sees less sky
+      vec3 tglow = glass * winA * side * (0.7 + 0.3 * smoothstep(0.0, 20.0, up));
       // shop fronts glow at street level at night
-      tglow += vec3(1.0, 0.8, 0.55) * inside * side * step(vWP.y - uGround, 4.0) * winA * (2.6 * (1.0 - uDay));`}
+      tglow += vec3(1.0, 0.8, 0.55) * inside * side * step(up, 4.0) * winA * (2.6 * (1.0 - uDay));`}
       // red aircraft-warning lights on the crowns, blinking
       tglow += vec3(4.0, 0.3, 0.2) * vData.b * step(0.5, vON.y) * step(0.93, sh21(floor(vWP.xz * 0.35)))
         * (0.4 + 0.6 * (1.0 - uDay));`,
     fragEmissive: 'totalEmissiveRadiance += tglow;',
   });
-  return mat;
-}
-
-// Lights of flying traffic moving along straight sky lanes (animated entirely in the vertex shader).
-export function createTraffic(seed, n, radius) {
-  const R = rng(seed + 99), lanes = Math.max(8, Math.round(n / 24));
-  const a0 = new Float32Array(n * 3), a1 = new Float32Array(n * 4), col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    const lane = i % lanes, L = rng(seed + lane * 17);
-    const ang = L() * Math.PI, off = (L() * 2 - 1) * radius * 0.6, alt = 40 + L() * L() * 380;
-    const dir = [Math.cos(ang), Math.sin(ang)], nrm = [-dir[1], dir[0]];
-    const way = R() < 0.5 ? 1 : -1;
-    a0.set([nrm[0] * off + nrm[0] * way * 4, alt + (way > 0 ? 0 : 6), nrm[1] * off + nrm[1] * way * 4], 3 * i);
-    a1.set([dir[0] * way, dir[1] * way, 18 + R() * 40, R() * radius * 2], 4 * i);
-    const k = R();
-    col.set(k < 0.5 ? [1, 0.95, 0.85] : k < 0.8 ? [1, 0.6, 0.2] : [1, 0.2, 0.2], 3 * i);
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(a0, 3));
-  g.setAttribute('lane', new THREE.BufferAttribute(a1, 4));
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const m = new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uL: { value: radius * 2 }, uScale: { value: 400 } },
-    vertexShader: `#include <common>
-      #include <logdepthbuf_pars_vertex>
-      attribute vec4 lane; attribute vec3 color; varying vec3 vCol; uniform float uTime, uL, uScale;
-      void main() {
-        float s = mod(lane.w + uTime * lane.z, uL) - uL * 0.5;
-        vec3 p = position + vec3(lane.x, 0.0, lane.y) * s;
-        vec4 mv = modelViewMatrix * vec4(p, 1.0);
-        gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp(2.5 * uScale / -mv.z, 1.5, 9.0);
-        vCol = color * (0.6 + 0.4 * clamp(1.0 - (-mv.z) / 6000.0, 0.0, 1.0));
-        #include <logdepthbuf_vertex>
-      }`,
-    fragmentShader: `#include <common>
-      #include <logdepthbuf_pars_fragment>
-      varying vec3 vCol;
-      void main() {
-        #include <logdepthbuf_fragment>
-        float a = smoothstep(0.5, 0.1, length(gl_PointCoord - 0.5)); gl_FragColor = vec4(vCol * a, 1.0);
-        #include <colorspace_fragment>
-      }`,
-    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
-  });
-  const pts = new THREE.Points(g, m);
-  pts.frustumCulled = false;
-  return pts;
 }
 
 // ---- city plaza furniture -------------------------------------------------------------------------------------------
