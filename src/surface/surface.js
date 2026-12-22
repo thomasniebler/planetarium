@@ -156,7 +156,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   const bareAt = (x, z) => (S.spec.kind === 'gas' ? groundAt(x, z) : S.hf.H(x, z));
   const waterAt = (x, z) => (S.spec.kind === 'gas' || S.hf.water === null ? -1e9 : S.hf.waterAt(x, z));
   function floorAt(x, z) {
-    const h = groundAt(x, z), w = waterAt(x, z), deck = S.back ? null : S.world?.life?.deck(x, z, S.pos.y); if (deck > Math.max(h, w)) return deck;       // on a bridge
+    const h = groundAt(x, z), w = waterAt(x, z), deck = S.back ? null : S.world?.life?.deck(x, z, S.pos.y); if (typeof deck === 'number' && deck > Math.max(h, w)) return deck;       // on a bridge
     if (h >= w - EYE + 0.25) return h;
     // swimming: the eye rides on the waves, or is S.dive metres under them, but keeps off the bottom
     return swimFloor(w - EYE + 0.25, h, renderer.xr.isPresenting ? 0 : S.world?.water?.lift?.(x, z) ?? 0, S.dive, EYE);
