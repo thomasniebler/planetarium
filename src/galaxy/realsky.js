@@ -380,7 +380,9 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
     const domeOp = fadeNear * Math.max((earth && !away ? smooth(1.5, 9, ctx.fov) : (1 - smooth(150, 600, dSun)) * (away ? smooth(1.5, 9, ctx.fov) : 1)) * (show.milkyway ? 1 : 0), ctx.standIn ?? 0);
     dome.visible = domeOp > 0.002 && !!dome.material.uniforms.map.value;
     if (dome.visible) {
-      const r = camera.near * 50;
+      // Any size between the near and the far plane looks the same. It must not be tiny: the camera's place is rounded to
+      // about 1e-15 kpc (the origin is 8 kpc away), and on a sphere of 5e-12 kpc that shook the sky by several pixels.
+      const r = Math.sqrt(camera.near * camera.far);
       dome.matrix.set(
         E[0][0] * r, E[0][1] * r, E[0][2] * r, camera.position.x,
         E[1][0] * r, E[1][1] * r, E[1][2] * r, camera.position.y,

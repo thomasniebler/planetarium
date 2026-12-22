@@ -1675,7 +1675,8 @@ function frame(now, xrFrame) {
   gal.forEach((b) => { const o = b.i === iMW ? mwWeight : shown[b.def.name] ?? 0; for (let k = 0; k < 3; k++) starMat.uniforms.uShow.value[3 * b.i + k] = (1 - o) * galaxyVisibility(b.def.name); });
   mw.update({ center: gal[iMW].pos, weight: mwWeight * simFade * galaxyVisibility(gal[iMW].def.name), brightness: params.brightness / 0.7, pxScale: scale, minPx: LOW ? 1.2 : 1.5 * pr, cameraDistKpc: dSunKpc });
   ensureSystem(realFocus);
-  planetLabels = exo && sky ? exo.update({ focus: craft.on ? null : realFocus, camLocal: sky.state.camLocal, sunWorld, fade: fadeNear, show: params.exo, pixelRatio: pr, limit: sky.state.limit ?? 6.5 }) : [];
+  planetLabels = exo && sky ? exo.update({ focus: craft.on ? null : realFocus, camLocal: sky.state.camLocal, sunWorld, fade: fadeNear, show: params.exo, pixelRatio: pr, limit: sky.state.limit ?? 6.5,
+    own: craft.on && (craft.local === 'exo' || exoAhead) && exoLayer.glow > 0.5 ? exoLayer.it : null }) : [];
   sky?.update({ away: sight.on ? sight.home : null, standIn: holeInfo?.near ?? 0, galaxyVisibility, sunWorld, fadeNear, fadeFar, earth: sight.on, fov: camera.fov, brightness: params.brightness, pxScale: scale, pixelRatio: pr,
     show: { constellations: params.constellations, photos: params.photos, milkyway: params.milkyway, labels: params.labels && !nearHole && !planetBelow(), exo: params.exo }, hideSun: sunHidden,
     beta: rel.uBeta.value, horizonUp: sight.on ? earthInfo.horizonUp : null, extra: params.labels ? [...(sight.on ? earthInfo.extra : []), ...planetLabels, ...sLabels] : null, occupied, focusItem: realFocus,
