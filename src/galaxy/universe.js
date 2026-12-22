@@ -3,6 +3,7 @@
 //    near the Sun it drives the camera, further out it follows (see "Solar system" below)
 //  - the real sky of today: stars, nebulae, clusters, exoplanets, nearby galaxies, the Sloan galaxies
 //  - the Local Group simulated over billions of years: Milky Way, Andromeda, Triangulum and the Magellanic Clouds
+import { distanceText, planetName } from '../catalogue-search.js';
 import { installCommands } from '../commands.js';
 import { openExperiment } from '../solar/experiment-panel.js';
 import { cameraPause, orbitOwner, novaYears } from './clocks.js';
@@ -529,18 +530,23 @@ function toast(text, seconds = 5) { toastText = text; toastUntil = performance.n
 let flyTo = null;
 const tmpV2 = new THREE.Vector2();
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Vector3(), lastFocus = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
+let trackedPlanet = null;
 function focusPoint(v) {
+  if (trackedPlanet && trackedPlanet.host === realFocus) {
+    return sky.world({ local: exo.planetLocal(realFocus, trackedPlanet.planet) }, v);
+  }
   if (realFocus) return sky.world(sky.flight(realFocus).target, v);
   const k = GALAXIES.findIndex((g) => g.name === params.focus);
   // 'Local Group': halfway between the two big galaxies (the barycentre sits much closer to Andromeda)
   return k >= 0 ? v.copy(gal[k].pos) : v.addVectors(gal[iMW].pos, gal[iM31].pos).multiplyScalar(0.5);
 }
-function setFocus(name) {
+function setFocus(name, destination = null) {
+  trackedPlanet = null;
   if (name === '–') return;
   if (!craft.on && !sight.on && SOLAR_NAMES.has(name) && name !== 'Sun') { goPlanet(name); return; }
   if (name === 'Sun' && solar.owns) { solar.setFocus(0); params.goto = 'Sun'; refreshGui(); return; }
   if (!craft.on) releaseSolar();
-  const k = GALAXIES.findIndex((g) => g.name === name);
+  const k = destination ? -1 : GALAXIES.findIndex((g) => g.name === name);
   if (craft.on) { // on board, a destination is something to steer towards, not to be taken to
     const it = k < 0 && name !== 'Local Group' ? sky?.find(name) : null;
     if (k < 0 && name !== 'Local Group' && !it) return;
@@ -552,7 +558,7 @@ function setFocus(name) {
     return;
   }
   if (k < 0 && name !== 'Local Group') { // a real object from the catalogues
-    const it = sky?.find(name);
+    const it = destination ?? sky?.find(name);
     if (!it) { if (!sky) skyReady.then(() => sky && setFocus(name)); return; }
     ensureToday();
     realFocus = it; params.focus = '–';
@@ -800,10 +806,40 @@ const eventEl = document.getElementById('event'), helpEl = document.getElementBy
 const HELP_SPACE = helpEl.textContent;
 const modeBtns = [...document.querySelectorAll('#modes button[data-mode]')] // not the Manual button;
 modeBtns.forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
-installCommands([...BODIES.filter(b => !b.guest).map(b => b.name), ...GOTO.slice(1), ...FOCI.slice(1)], {
+function searchDetail({ name, item, planet }) {
+  const pos = new THREE.Vector3();
+  const i = solar.sim.index.get(name);
+  let kind;
+  if (item) {
+    sky.world(planet?.[1] ? { local: exo.planetLocal(item, planet) } : item, pos);
+    kind = planet ? (planet[1] ? 'Exoplanet · orbits ' : 'Orbit unknown · jump to ') + item.name
+      : item.kind === 'star' || item.kind === 'exo' ? 'Star' : item.type ?? 'Catalogue';
+  } else if (i !== undefined) {
+    solar.bodyAU(i, pos).sub(solar.bodyAU(0, new THREE.Vector3())).applyQuaternion(SOLAR_Q).multiplyScalar(AU_KPC).add(sunWorld);
+    kind = 'Solar system';
+  } else {
+    const galaxy = gal.find(g => g.def.name === name);
+    if (!galaxy) return;
+    pos.copy(galaxy.pos);
+    kind = 'Galaxy';
+  }
+  return kind + (planet?.[1] ? ' · ≈ ' : ' · ') + distanceText(pos.distanceTo(camera.position) / AU_KPC) + ' from camera';
+}
+const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => b.name), ...GOTO.slice(1), ...FOCI.slice(1)], {
   mode: setMode, experiment: openExperiment,
-  go(name) { setMode('space'); pendingPlanet = null; setFocus(name); },
+  sky: () => sky, distance: searchDetail,
+  go(name, item, planet) {
+    setMode('space');
+    pendingPlanet = null;
+    if (planet) params.exo = true;
+    setFocus(item?.name ?? name, item);
+    if (planet?.[1]) {
+      trackedPlanet = { host: item, planet };
+      flyTo = Math.max(0.01, planet[1] * 0.4) * AU_KPC;
+    }
+  },
 });
+skyReady.then(refreshSearch);
 const HELP_EARTH = 'drag: look around · wheel: zoom in · click a name: turn to it · E or Esc: back into space · ?: manual';
 const HELP_SHIP = 'W / S or wheel: faster / slower · drag or arrows: steer · Q / E: roll · click a name: turn towards it · space: fire the laser · X: stop · G: next drive · , / . : time-lapse · R: relativistic view · Esc: leave the ship · ?: manual';
 const HELP_WALK = 'click: look with the mouse (Esc frees it) · W A S D: walk · Shift: run · space: jump · F or click: laser · E: pick up / talk · G: drop · H: drink · P: you know · T at the ship: take off · ?: manual';
@@ -868,6 +904,10 @@ function updateHud() {
   }
   if (realFocus && sky) {
     const d = sky.describe(realFocus);
+    if (trackedPlanet?.host === realFocus) {
+      html += '<h2>' + esc(planetName(realFocus.system.name, trackedPlanet.planet[0])) + '</h2>'
+        + rows([['Camera to planet', distanceText(focusPoint(tmpC).distanceTo(camera.position) / AU_KPC)]]);
+    }
     html += `<h2>${esc(d.name)}</h2>${rows([['', d.kind], ...d.rows].filter((r) => r[1]))}`
       + (d.system && exo ? planetFacts(d.system) : '')
       + (d.note ? `<div class="note">${esc(d.note)}</div>` : '')
@@ -1140,6 +1180,7 @@ function frame(now, xrFrame) {
   const raw = now - last; last = now;
   meter.tick(raw);
   const dtReal = Math.min(raw / 1000, 0.1);
+  exo?.advance(dtReal);
   const galaxyRunning = ready && orbitOwner(solar.owns, params.paused, sight.on, craft) === 'galaxy';
   if (galaxyRunning) {
     const speed = Math.pow(10, params.speedExp);
@@ -1196,7 +1237,11 @@ function frame(now, xrFrame) {
     // user's pan offset (right-drag) is kept
     focusPoint(tmpA);
     const fast = realFocus ? 6 : 4, zoom = realFocus ? 2 : 2.5;
-    if (flyTo !== null) tmpB.subVectors(tmpA, controls.target).multiplyScalar(1 - Math.exp(-fast * dtReal));
+    if (flyTo !== null) {
+      tmpB.subVectors(tmpA, controls.target);
+      // Lock onto the moving point on final approach, even for short-period orbits.
+      if (!trackedPlanet || tmpB.length() > 2 * flyTo) tmpB.multiplyScalar(1 - Math.exp(-fast * dtReal));
+    }
     else tmpB.subVectors(tmpA, lastFocus);
     lastFocus.copy(tmpA);
     controls.target.add(tmpB); camera.position.add(tmpB);
@@ -1268,7 +1313,7 @@ function frame(now, xrFrame) {
   if (sky && sgr) {
     sky.world(sgr, holeWorld);
     const starR = realFocus && sky.starRadiusPc(realFocus);
-    controls.minDistance = realFocus === sgr ? 1.6 * RS : starR ? 1.6 * starR * 1e-3 : realFocus?.system || realFocus?.isSun ? 2e-11 : 2e-5;
+    controls.minDistance = trackedPlanet && trackedPlanet.host === realFocus ? 2e-11 : realFocus === sgr ? 1.6 * RS : starR ? 1.6 * starR * 1e-3 : realFocus?.system || realFocus?.isSun ? 2e-11 : 2e-5;
     holeInfo = hole.update({ camera, holeWorld, fade: vr.state.presenting ? 0 : fadeNear,   // the hole is drawn for one flat screen only
        disk: params.disk, brightness: params.brightness,
       dSeconds: craft.on ? Math.pow(10, craft.lapseExp) * 3.15576e7 * dtReal : 8 * SGR_A.rsLightSeconds * dtReal });
@@ -1300,14 +1345,14 @@ function frame(now, xrFrame) {
       }),
     });
   }
-  starViews?.update({ camera, sunWorld, fade: sight.on ? 0 : fadeNear, dt: dtReal });
+  starViews?.update({ camera, sunWorld, focus: realFocus, fade: sight.on ? 0 : fadeNear, dt: dtReal });
   // the simulated galaxies hand over to their photo (today), and the Milky Way to its detailed model
   const shown = galViews ? galViews.update({ camera, fadeNear, fadeFar, show: params.photos, pxScale: scale, pixelRatio: pr }) : {};
   const mwWeight = mw.ready ? 1 - smooth(2500, 3500, t) : 0;
   gal.forEach((b) => { const o = b.i === iMW ? mwWeight : shown[b.def.name] ?? 0; for (let k = 0; k < 3; k++) starMat.uniforms.uShow.value[3 * b.i + k] = 1 - o; });
   mw.update({ center: gal[iMW].pos, weight: mwWeight * simFade, brightness: params.brightness / 0.7, pxScale: scale, minPx: LOW ? 1.2 : 1.5 * pr, cameraDistKpc: dSunKpc });
   ensureSystem(realFocus);
-  planetLabels = exo && sky ? exo.update({ focus: craft.local === 'exo' ? null : realFocus, camLocal: sky.state.camLocal, sunWorld, fade: fadeNear, show: params.exo, pixelRatio: pr, dt: dtReal, limit: sky.state.limit ?? 6.5 }) : [];
+  planetLabels = exo && sky ? exo.update({ focus: craft.local === 'exo' ? null : realFocus, camLocal: sky.state.camLocal, sunWorld, fade: fadeNear, show: params.exo, pixelRatio: pr, limit: sky.state.limit ?? 6.5 }) : [];
   sky?.update({ away: sight.on ? sight.home : null, standIn: holeInfo?.near ?? 0, sunWorld, fadeNear, fadeFar, earth: sight.on, fov: camera.fov, brightness: params.brightness, pxScale: scale, pixelRatio: pr,
     show: { constellations: params.constellations, photos: params.photos, milkyway: params.milkyway, labels: params.labels && !nearHole && !planetBelow(), exo: params.exo }, hideSun: sunHidden,
     beta: rel.uBeta.value, horizonUp: sight.on ? earthInfo.horizonUp : null, extra: params.labels ? [...(sight.on ? earthInfo.extra : []), ...planetLabels, ...sLabels] : null, occupied, focusItem: realFocus,

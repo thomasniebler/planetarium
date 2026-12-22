@@ -2,7 +2,7 @@
 // Plain HTML in one place, so it is easy to keep in step with the page (keys are listed as the page handles them).
 const SECTIONS = [
   ['start', 'Getting started', `
-    <p>Use <b>Search</b> (Ctrl or Cmd + K) to find a destination, view or experiment. Try Saturn, View from Earth or Jupiter experiment. Tap a result or use ↑ and ↓ then Enter. Escape returns to the previous control. Choosing a destination leaves the current flight.</p>
+    <p>Use <b>Search</b> (Ctrl or Cmd + K) to find a destination, view or experiment. Try Saturn, Proxima Centauri b, Kepler-22b or #12345 (internal star index). Distances are from your camera when you search. Exoplanets follow modelled orbits. If the orbit is unknown you will visit the host star. Tap a result or use ↑ and ↓ then Enter. Escape returns to the previous control. Choosing a destination leaves the current flight.</p>
     <p>Under <i>Real sky (today)</i>, toggle <i>Show data sources &amp; assumptions</i> for details about model choices. Try the Pleiades or TRAPPIST-1.</p>
     <p>This is one page that goes from the ground under your feet to the edge of the observable universe, without a cut.
     There are four ways to look at it – the buttons at the top left:</p>

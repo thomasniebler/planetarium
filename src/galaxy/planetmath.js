@@ -18,3 +18,10 @@ export function ellipsePoint(a, e, M) {
   return [a * (Math.cos(E) - e), a * Math.sqrt(1 - e * e) * Math.sin(E)];
 }
 
+// Both the camera and the point sprite must sample the same orbital phase.
+export function orbitXYZ(o, time) {
+  if (o.fixed) return o.fixed;
+  const [x, y] = ellipsePoint(o.a, o.e, o.phase + 2 * Math.PI * time / o.days);
+  const c = Math.cos(o.turn), s = Math.sin(o.turn);
+  return [x * c - y * s, x * s + y * c, 0];
+}

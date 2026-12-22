@@ -8,10 +8,10 @@ import * as THREE from 'three';
 import { REL_GLSL } from './relativity.js';
 import { starMaterial, markerMaterial, markerPoints } from './realsky.js';
 import { eqDir, EQ2SCENE, solarSystemOrbits } from './skymath.js';
-import { planetClass, habitableZone, ellipsePoint } from './planetmath.js';
+import { planetClass, habitableZone, orbitXYZ, ellipsePoint } from './planetmath.js';
 
 const AU_PC = 1 / 206264.806, PC = 1e-3;
-const ASSETS = `${import.meta.env.BASE_URL}sky/`;
+const ASSETS = `${import.meta.env?.BASE_URL ?? '/'}sky/`;
 const additive = { transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
   blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 const unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
@@ -134,12 +134,29 @@ export async function createExoplanets({ scene, sky, rel, sunPlanets = true }) {
     Object.assign(active, { it, basis: [ex, ey, n], orbits, dots, star, t: 0, rate: sys.real ? 0 : Math.min(...days, 1e9) / 12, outer: Math.max(...orbits.map((o) => o.a), sys.hz ? sys.hz[1] : 0) });
   }
 
+  const layouts = new WeakMap();
   const state = { active: null, daysPerSecond: 0, shown: 0, get t() { return active?.t ?? 0; } };
   return {
     state, hosts,
+    advance(dt) {
+      if (active && sysGroup.visible) active.t += active.rate * dt;
+    },
+    planetLocal(host, planet) {
+      // Before arrival the renderer starts the system at t=0. Cache the same seeded layout for search.
+      let model = active?.it === host ? active : layouts.get(host);
+      if (!model) {
+        model = systemLayout(host);
+        layouts.set(host, model);
+      }
+      const orbit = model.orbits.find(o => o.p === planet);
+      if (!orbit) return host.local;
+      const [x, y, z] = orbitXYZ(orbit, model.t ?? 0);
+      const [ex, ey, n] = model.basis;
+      return host.local.map((v, j) => v + (ex[j] * x + ey[j] * y + n[j] * z) * AU_PC);
+    },
     counts: { planets, systems: data.systems.length },
     // focus: the selected item; camLocal: the camera in parsecs relative to the Sun; returns labels for the planets
-    update({ focus, camLocal, sunWorld, fade, show, pixelRatio, dt, limit }) {
+    update({ focus, camLocal, sunWorld, fade, show, pixelRatio, limit }) {
       marks.visible = faint.visible = show && fade > 0.002;
       const mu = marks.material.uniforms; mu.uFade.value = fade; mu.uPx.value = pixelRatio;
       const fu = faint.material.uniforms; fu.uLimit.value = limit; fu.uPx.value = pixelRatio; fu.uFade.value = fade;
@@ -160,13 +177,11 @@ export async function createExoplanets({ scene, sky, rel, sunPlanets = true }) {
       const X = col(ex), Y = col(ey), Z = col(n), c = col(it.local);
       sysGroup.matrix.set(X[0] * s, Y[0] * s, Z[0] * s, sunWorld.x + c[0] * PC, X[1] * s, Y[1] * s, Z[1] * s, sunWorld.y + c[1] * PC, X[2] * s, Y[2] * s, Z[2] * s, sunWorld.z + c[2] * PC, 0, 0, 0, 1);
       sysGroup.matrixWorldNeedsUpdate = true;
-      active.t += active.rate * dt; state.daysPerSecond = active.rate;
+      state.daysPerSecond = active.rate;
       const near = Math.min(1, (active.outer * AU_PC * 400) / Math.max(dPc, 1e-12) - 1) * fade; // fades in on approach
       const pos = active.dots.geometry.attributes.position, labels = [];
       active.orbits.forEach((o, k) => {
-        let x, y, z = 0;
-        if (o.fixed) [x, y, z] = o.fixed;
-        else { const [px, py] = ellipsePoint(o.a, o.e, o.phase + (2 * Math.PI * active.t) / o.days), cc = Math.cos(o.turn), ss = Math.sin(o.turn); x = px * cc - py * ss; y = px * ss + py * cc; }
+        const [x, y, z] = orbitXYZ(o, active.t);
         pos.setXYZ(k, x, y, z);
         o.line.material.uniforms.uOpacity.value = 0.5 * near;
         o.label.local = [0, 1, 2].map((j) => it.local[j] + (ex[j] * x + ey[j] * y + n[j] * z) * AU_PC);

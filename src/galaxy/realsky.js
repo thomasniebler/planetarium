@@ -8,7 +8,7 @@ import { EQ2SCENE, eqDir, temperatureFromBV, apparentMag, aberrateView, PC_LY, R
 import { REL_GLSL, relUniforms } from './relativity.js';
 
 const PC = 1e-3; // one parsec in scene units (kpc)
-const ASSETS = `${import.meta.env.BASE_URL}sky/`;
+const ASSETS = `${import.meta.env?.BASE_URL ?? '/'}sky/`;
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const additive = { transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
   blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
@@ -522,7 +522,7 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
     starItem(index) { // by catalogue index (a map, rebuilt when the item list has grown)
       if (!starIndex || starIndex.size0 !== items.length) {
         starIndex = new Map(); starIndex.size0 = items.length;
-        for (const it of items) if (it.kind === 'star' && it.index !== undefined && !starIndex.has(it.index)) starIndex.set(it.index, it);
+        for (const it of items) if (it.kind === 'star' && !it.isSun && it.index !== undefined && !starIndex.has(it.index)) starIndex.set(it.index, it);
       }
       return starIndex.get(index);
     },
@@ -534,20 +534,24 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
     // overrides the absolute magnitude of one catalogue star (null: back to the catalogue value), e.g. once it has blown up
     setStarMag(it, mag) {
       const a = near.geometry.attributes.aMag;
-      if (it.index === undefined || it.index >= a.count) return;
+      if (it.index === undefined || (!it.isSun && it.index >= a.count - 1)) return;
       const v = mag ?? it.absMag;
       if (a.array[it.index] !== v) { a.array[it.index] = v; a.needsUpdate = true; }
     },
     hideLabels() { for (const el of pool) el.style.display = 'none'; },
     // the k stars nearest to a point (parsecs from the Sun), with what is needed to draw them up close
-    nearStars(at, k) {
+    nearStars(at, k, focus) {
       const best = [];
       const n = near.geometry.attributes.aMag.count - 1; // the last one is the Sun
       for (let i = 0; i < n; i++) {
         const dx = sPos[3 * i] - at[0], dy = sPos[3 * i + 1] - at[1], dz = sPos[3 * i + 2] - at[2], d2 = dx * dx + dy * dy + dz * dz;
         if (best.length < k || d2 < best[best.length - 1][0]) { best.push([d2, i]); best.sort((a, b) => a[0] - b[0]); if (best.length > k) best.pop(); }
       }
-      return best.map(([, i]) => { const T = starTemp(i), absMag = sMag[i] / 100; return { index: i, local: starLocal(i), absMag, T, rSun: starRadius(absMag, T), rPc: starRadius(absMag, T) * R_SUN_PC }; });
+      // Low quality thins the background, but a searched star must still appear up close.
+      if (focus?.kind === 'star' && !focus.isSun && focus.index >= n && focus.index < NK) {
+        best.unshift([0, focus.index]);
+      }
+      return best.slice(0, k).map(([, i]) => { const T = starTemp(i), absMag = sMag[i] / 100; return { index: i, local: starLocal(i), absMag, T, rSun: starRadius(absMag, T), rPc: starRadius(absMag, T) * R_SUN_PC }; });
     },
     // the star a shot from `at` along `dir` (local pc, equatorial) would hit: of those within `cone` radians of the
     // line, the one that looks brightest from there (its catalogue item), or null
