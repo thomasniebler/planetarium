@@ -201,7 +201,7 @@ planetarium.gravity()          // { ms2, g, sources, tidalMs2 } where you are
 planetarium.ship(true)         // board the ship
 await planetarium.land('Mars') // aim, fly, land
 planetarium.walkTo('ship')     // on foot: walk to something nearby
-planetarium.act('use')         // or 'shoot', 'takeoff', 'board', 'getout', 'callrover', 'callship'
+planetarium.act('use')         // or 'shoot', 'takeoff', 'board', 'getout', 'callrover', 'callship', 'lift'
 planetarium.drive({ throttle: 1, steer: 0.3, seconds: 3 }) // in the rover; or { x, z }: it drives there
 planetarium.standAt(28, 86.9)  // on foot anywhere on the Earth (degrees north, east)
 planetarium.findLife()         // to the nearest star with life

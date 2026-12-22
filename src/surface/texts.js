@@ -113,3 +113,8 @@ export const ROCK_ZAP = ['That rock had it coming. Probably.', 'Geology: 0, you:
 export const TREE_ZAP = ['Timber!', 'The tree poofs into a cloud of leaves. Treehuggers of this world unite.', 'Photosynthesis: cancelled.'];
 export const TOWER_ZAP = ['folds like a cheap cake.', 'collapses with a polite cartoon "fwump".', 'leans, thinks about it, and crumbles.',
   'sinks into its own foundations. Everyone inside had already left for tea.'];
+export const LANDMARK_ZAP = ['The {name} is listed, insured and older than your species. The beam apologises and goes round it.',
+  'Nothing. The {name} was built by the lowest bidder’s much more careful sister.', 'The {name} does not even flicker. Somewhere inside, a form is filled in about you.'];
+export const LIFT_UP = ['Going up. Floors 2 to 99: philosophy, haberdashery, mild regret.', 'Going up. The music in here has been the same song for 4,000 years. It is still in the intro.',
+  'Going up. In case of fire, please use the view.'];
+export const LIFT_DOWN = ['Going down. Please take your sense of scale with you.', 'Going down. There is a faster way through the gap in the railing. The Order advises against it, in writing.'];

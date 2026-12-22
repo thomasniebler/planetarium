@@ -9,6 +9,7 @@
 import { noise, hash, smooth } from './noise.js';
 import { mountains, rangesOf, snowLine, SNOW } from './mountains.js';
 import { FACES, faceOf, onFace } from './frame.js';
+import { createBoroughs } from './boroughs.js';
 
 const Q = Math.PI / 4;
 const SKIRT = 150;          // m, how far a small island's slope reaches out under water
@@ -107,7 +108,6 @@ const GROUND = {
     const m = high > 1 ? eroded(x / 5200, z / 5200, s + 3, 8, 5200, c) : 0;
     return small + hills * (0.12 + 0.88 * e.inland) + high * m * Math.sqrt(m);
   },
-  city: (x, z, s, e) => 1.2 * fbm(x / 900, z / 900, s, 2, 900, e.cell),
 };
 function channel(x, z, s, heat) {
   const wide = 0.5 + 2 * heat, w = 0.9 * fbm(x / 900, z / 900, s + 30, 2, 900, 0);          // more rivers where the map glows
@@ -143,7 +143,7 @@ function gridGround(g, x, y, out) {
 // whole planet is generic ground of its kind.
 export function createField(p) {
   const s0 = Math.abs(Math.round(p.seed)) % 100000, R = p.R, scale = Math.min(1, R / 3e5), edge = Math.min(0.05, 3000 / R + 0.004), amp = reliefM(R);
-  const base = [], tiles = new Map(), pads = [];
+  const base = [], tiles = new Map(), pads = [], boroughs = p.kind === 'city' ? createBoroughs(p.seed, R) : null;      // (a city world has no other ground than its city)
   let local = null;                       // measured ground somewhere: { height(u, cell), weight(u) }
   const st = [0, 0], G = [0, 0, 0, 0, 0], env = { cell: 0, heat: 0, rugged: 0, inland: 1, sheet: false, scale };
 
@@ -208,6 +208,7 @@ export function createField(p) {
   }
 
   function bare(u, cell) {
+    if (boroughs) return boroughs.height(u, cell);
     const f = faceOf(u); onFace(f, u, st); const x = st[0], y = st[1], g = gridFor(f, x, y, cell);
     let F = 0, sea = 0, ice = 0, dry = 0;
     env.cell = cell; env.heat = 0.25; env.rugged = p.living && !g ? 0.3 : 0; env.inland = 1;
@@ -263,7 +264,7 @@ export function createField(p) {
   }
 
   return {
-    p, R, height, edge,
+    p, R, height, edge, boroughs,
     // 0..1: molten rock
     glow(u) {
       if (p.kind !== 'lava') return 0;
@@ -287,6 +288,7 @@ export function createField(p) {
     // level of open water at a place, m, or null where there cannot be any
     water(u) {
       if (local && local.weight(u) > 0.5) return local.water;
+      if (boroughs) return 0;               // the canals
       if (!p.living) return null;
       const f = faceOf(u); onFace(f, u, st); const x = st[0], y = st[1], l = lakeAt(gridFor(f, x, y, 0), f, x, y);
       return l && l.t < 1.3 ? l.level : 0;
