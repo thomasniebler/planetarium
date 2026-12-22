@@ -114,6 +114,11 @@ or dwarf planet – and on to other stars and land on their planets too.
   green land or mountains, the map's colours, and coasts and slopes in the right direction. The map only holds large shapes (down to
   about 30 km on an Earth-sized planet); everything smaller is made up to suit. Exceptions: Venus and Titan (their maps show clouds
   and haze), the city worlds, and the start in Würzburg (the Earth's continents on the globe are made up).
+  At normal quality the ground has close-up textures (stones, sand, turf, bedrock) painted by the graphics card on the first landing
+  (`src/surface/groundtex.js`), worlds with air have clouds that drift and cast shadows (`clouds.js`), and grass, stones and trees
+  are drawn by the ten thousand (`cover.js`, `trees.js`). The weather, like the plants, is made up; which kinds of cloud there can be follows from the
+  air. Below about 28 frames per second the page thins out grass and stones and lowers the resolution of the scene in three steps.
+  `?quality=low` (automatic without a graphics card) keeps the simple version.
 - **On foot**: WASD walks, Shift runs, Space jumps (as high as the real gravity allows – a jump on Phobos lasts minutes, so
   courtesy thrusters help), click the view for mouse look. F or a click fires the laser pistol, E picks up or talks, G drops,
   P takes a dump, H drinks, T takes off when you stand next to the ship. Gas giants get a floating platform over the clouds
@@ -440,6 +445,6 @@ URL options (together with `?swarm`): `?scenario=1..4`, `?period=long`, `?range=
 
 See [IDEAS.md](IDEAS.md) for what might come next.
 
-Dev pages (not part of the build): `surface-test.html?kind=mars|moon|pluto|jupiter|city|…` shows one surface on its own
+Dev pages (not part of the build): `surface-test.html?kind=mars|moon|pluto|jupiter|city|…` shows one surface on its own, `&low=0|1` picks the quality
 (`&tex=earth&tseed=4.1&lat=20&lon=50`: as it is at that spot of a painted globe),
 `textures-test.html?items=type:seed:r,g,b` the generated planet maps.

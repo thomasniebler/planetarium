@@ -3,6 +3,9 @@
 import * as THREE from 'three';
 import { rng, fbm3, GLSL_NOISE, patchMaterial } from './noise.js';
 import { glowTexture } from './sky.js';
+import { GROUND_GLSL } from './groundtex.js';
+import { CLOUD_GLSL } from './clouds.js';
+import { ALBEDO } from './terrain.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const C = (r, g, b) => new THREE.Color(r, g, b);
@@ -76,7 +79,7 @@ export function createShip(low) {
     const fin = new THREE.Mesh(finGeo, red);
     fin.position.set(ca * 1.38, 1.3, sa * 1.38); fin.rotation.y = -a;
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 3.0, 8), steel);
-    leg.position.set(ca * 2.1, 1.25, sa * 2.1); leg.rotation.set(sa * 0.45, 0, -ca * 0.45);
+    leg.position.set(ca * 2.1, 1.25, sa * 2.1); leg.rotation.set(-sa * 0.45, 0, ca * 0.45);   // from the hull out to the foot
     const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.6, 6), dark);
     strut.position.set(ca * 1.75, 1.0, sa * 1.75); strut.rotation.set(-sa * 0.9, 0, ca * 0.9);
     const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.12, 12), dark);
@@ -170,9 +173,71 @@ export function rockGeometry(seed, sharp, detail = 2) {
   return ng;
 }
 
+// The large ones, seen from close by: more cuts with worn edges, ledges, and roughness at several scales.
+export function boulderGeometry(seed, sharp, detail) {
+  const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, R = rng(seed), v = new THREE.Vector3(), s = R() * 50;
+  const planes = [];
+  for (let k = 0; k < 13; k++) planes.push([new THREE.Vector3(R() * 2 - 1, R() * 1.5 - 0.5, R() * 2 - 1).normalize(), 0.42 + R() * 0.34]);
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    v.multiplyScalar(1 + 0.32 * fbm3(v.x * 1.1 + s, v.y * 1.1, v.z * 1.1, seed & 1023, 2));
+    for (const [n, d] of planes) { const h = v.dot(n); if (h > d) v.addScaledVector(n, -(h - d) * 0.97); }
+    const ledge = Math.sin((v.y + 0.15 * fbm3(v.x * 2 + s, v.y, v.z * 2, 7, 2)) * 17) * 0.012;
+    v.multiplyScalar(1 + (sharp ? 0.05 : 0.07) * fbm3(v.x * 3.5 + s, v.y * 3.5, v.z * 3.5, 31, 4) + ledge);
+    p.setXYZ(i, v.x * 1.1, v.y * 0.72, v.z * 0.95);
+  }
+  g.deleteAttribute('normal'); g.deleteAttribute('uv');
+  const ng = mergeVertices(g, 1e-4); g.dispose(); ng.computeVertexNormals();
+  return ng;
+}
+
 // Rock shading: albedo from the world palette, horizontal strata and speckle in object space (so every instance looks
 // different and nothing stretches), darker and dustier near the ground (ambient occlusion + settled dust), lighter on
 // top. Bump from the same noise for a crisp, gritty surface.
+// Normal quality: the close-up textures of groundtex.js in world space, dust on top, darker where it meets the ground.
+// vRk = (the stone's own number, height within the stone 0..1, sun not blocked by the terrain, metres per tile)
+export const ROCK_FRAG = {
+  fragPars: `${GLSL_NOISE}${GROUND_GLSL}${CLOUD_GLSL} uniform sampler2D tGA, tGR; uniform vec3 uC1, uC2; uniform float uAlb;
+    varying vec3 vWP; varying vec3 vWN; varying vec4 vRk;`,
+  fragColor: `
+    vec3 rn = normalize(vWN), rp = vWP + vRk.x * vec3(3.1, 7.7, 5.3);
+    float rbr, rop;
+    vec3 rN = gcliff(tGR, rp, rn, vRk.w * 3.0, rbr, rop);
+    vec4 rt = gtap(tGA, rp.xz / vRk.w);
+    float top = smoothstep(0.45, 0.9, rn.y);
+    rN = mix(rN, vec3(-rt.g, 0.0, -rt.b), top * 0.7) * 0.8;
+    float big = svn(rp.xy * 1.7 + rp.z * 1.3);
+    vec3 col = mix(uC2, uC1, 0.25 + 0.4 * vRk.x + 0.25 * big) * (0.72 + 0.5 * fract(vRk.x * 7.7)) * mix(rbr, rt.r * 2.0, top * 0.6);
+    col = mix(col, uC1 * 1.05 * rt.r * 2.0, smoothstep(0.7, 0.97, rn.y) * 0.5);                // dust settled on top
+    diffuseColor.rgb *= col * uAlb * mix(0.4, 1.0, vRk.y) * mix(0.55, 1.0, rop);
+    float sunVis = vRk.z * cloudSun(vWP);`,
+  fragNormal: 'normal = normalize(normal + mat3(viewMatrix) * rN);',
+  sunVis: 'sunVis',
+};
+// living worlds have weathered grey-brown field stones, not lumps of the colour of their grass
+export function rockUniforms(spec, env) {
+  const living = spec.kind === 'terran' || spec.kind === 'ocean', c = spec.colors;
+  const g = c.ground2 ?? c.ground, l = (g[0] + g[1] + g[2]) / 3;
+  const c1 = living ? g.map((v) => 0.55 * l + 0.45 * v) : c.ground, c2 = living ? c1.map((v) => v * 0.6) : c.ground2;
+  return { uC1: { value: new THREE.Color().fromArray(c1) }, uC2: { value: new THREE.Color().fromArray(c2) }, uAlb: { value: living ? 0.6 : (ALBEDO[spec.kind] ?? 0.8) * 0.95 },
+    tGA: { value: env.tex.sand }, tGR: { value: env.tex.rock } };
+}
+export function rockMaterialHQ(spec, env, sharp) {
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: !!sharp });
+  patchMaterial(mat, 'rock-hq' + (sharp ? '-sharp' : ''), {
+    uniforms: { ...rockUniforms(spec, env), ...env.cloudU },
+    vertexPars: 'varying vec3 vWP; varying vec3 vWN; varying vec4 vRk;',
+    vertexMain: `vWP = sWorld.xyz; vWN = objectNormal; float seed = 0.0, sz = 1.0;
+      #ifdef USE_INSTANCING
+        vWN = mat3(instanceMatrix) * (objectNormal / vec3(dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz), dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz)));
+        seed = fract(instanceMatrix[3].x * 0.137 + instanceMatrix[3].z * 0.071); sz = length(instanceMatrix[1].xyz);
+      #endif
+      vRk = vec4(seed, smoothstep(-0.55, 0.15, position.y), 1.0, clamp(sz * 0.8, 0.6, 3.0));`,
+    ...ROCK_FRAG,
+  });
+  return mat;
+}
+
 export function rockMaterial(c1, c2, low, sharp) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: false, flatShading: !!sharp });
   const u = { uC1: { value: new THREE.Color().fromArray(c1) }, uC2: { value: new THREE.Color().fromArray(c2) } };

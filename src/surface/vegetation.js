@@ -1,7 +1,7 @@
-// Vegetation for the surface worlds: a handful of procedural tree species (each one merged geometry with vertex
-// colours, drawn as a single instanced mesh), and ground cover that follows the player (grass tufts on living worlds,
-// pebbles on barren ones). Everything sways in the vertex shader in proportion to the air density, so nothing moves in
-// a vacuum.
+// Simple vegetation for the surface worlds: a handful of procedural tree species, each one merged geometry with vertex
+// colours, drawn as a single instanced mesh. LOW uses it as it is; normal quality has trees.js and cover.js and only
+// takes the lantern tree from here. Everything sways in the vertex shader in proportion to the air density, so nothing
+// moves in a vacuum.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { rng, fbm, noise3, patchMaterial, GLSL_NOISE } from './noise.js';
@@ -68,7 +68,7 @@ function trunk(R, h, r0, r1, bark, segs = 7, lean = 0) {
 
 // ---- species ---------------------------------------------------------------------------------------------------------
 // Each returns { geo, crownY, crownR, height } in metres for a unit-scale instance.
-const SPECIES = {
+export const SPECIES = {
   broadleaf(R, low, leaf, bark) {
     const H = 2.4 + R() * 1.2, parts = [trunk(R, H + 0.8, 0.24, 0.1, bark, low ? 5 : 7)];
     const crown = { c: [0, H + 1.2, 0], r: 2.0 };
@@ -272,99 +272,3 @@ export function createTrees({ spec, R, low, H, placeOk, count, windK }) {
     dispose() { variants.forEach((v) => v.geo.dispose()); mat.dispose(); },
   };
 }
-
-// ---- ground cover around the player ----------------------------------------------------------------------------------
-// N instances live on a torus of side S around the camera: each instance keeps a fixed offset inside its S x S cell
-// and jumps by whole multiples of S when the player walks, so only the few instances that cross the edge are
-// re-placed (and re-sampled for terrain height) per frame. They shrink smoothly to nothing towards the edge.
-function bladeClump(low) {
-  const blades = low ? 2 : 4, segs = 3, pos = [], nor = [], col = [], sw = [], idx = [];
-  const R = rng(17);
-  for (let b = 0; b < blades; b++) {
-    const a = R() * Math.PI, ox = (R() - 0.5) * 0.25, oz = (R() - 0.5) * 0.25, h = 0.6 + R() * 0.4, bend = 0.15 + R() * 0.25, w = 0.035 + R() * 0.02;
-    const ca = Math.cos(a), sa = Math.sin(a), base = pos.length / 3;
-    for (let s = 0; s <= segs; s++) {
-      const t = s / segs, y = t * h, f = bend * t * t, ww = w * (1 - t * 0.85);
-      for (const side of [-1, 1]) {
-        pos.push(ox + ca * ww * side - sa * f, y, oz + sa * ww * side + ca * f);
-        nor.push(-sa * 0.4, 1, ca * 0.4);
-        const k = 0.35 + 0.75 * t;            // dark roots (occluded by the tuft), light tips
-        col.push(k, k, k); sw.push(t * t);
-      }
-      if (s < segs) { const i = base + s * 2; idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2); }
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setAttribute('sway', new THREE.Float32BufferAttribute(sw, 1));
-  g.setAttribute('glow', new THREE.Float32BufferAttribute(new Float32Array(sw.length), 1));
-  g.setIndex(idx);
-  return g;
-}
-
-export function createGroundCover({ spec, H, ok, low, windK, mode, colors, rockGeo }) {
-  const grass = mode === 'grass';
-  const S = grass ? 56 : 44, N = grass ? (low ? 0 : 5200) : (low ? 0 : 1400);
-  if (!N) return null;
-  const geo = grass ? bladeClump(low) : rockGeo;
-  const mat = grass ? vegetationMaterial(low, windK) : new THREE.MeshLambertMaterial({ color: 0xffffff });
-  if (grass) {
-    mat.side = THREE.DoubleSide;
-    // fade out towards the edge of the patch by shrinking (no alpha blending needed)
-    const prev = mat.onBeforeCompile;
-    mat.onBeforeCompile = (sh, r) => {
-      prev(sh, r);
-      sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        #ifdef USE_INSTANCING
-          float gd = length(instanceMatrix[3].xz - cameraPosition.xz);
-          transformed *= smoothstep(${(S * 0.5).toFixed(1)}, ${(S * 0.36).toFixed(1)}, gd);
-        #endif`);
-    };
-    mat.customProgramCacheKey = () => 'grass';
-  }
-  const mesh = new THREE.InstancedMesh(geo, mat, N);
-  mesh.frustumCulled = false;
-  mesh.receiveShadow = !low;
-  const R = rng(spec.seed * 5 + 3);
-  const off = new Float32Array(N * 2), cell = new Int32Array(N * 2).fill(1 << 30), scl = new Float32Array(N), rot = new Float32Array(N);
-  const base = new THREE.Color().fromArray(grass && spec.kind !== 'ocean' ? spec.colors.ground : spec.colors.ground2), hsl = {};
-  base.getHSL(hsl);
-  const c = new THREE.Color();
-  for (let i = 0; i < N; i++) {
-    off[2 * i] = R() * S; off[2 * i + 1] = R() * S;
-    scl[i] = grass ? 0.28 + R() * 0.3 : 0.04 + Math.pow(R(), 3) * 0.25;
-    rot[i] = R() * 6.28;
-    if (grass) {
-      const dry = R() < 0.22;   // some straw-coloured blades mixed in
-      c.setHSL((hsl.h + (dry ? -0.07 : (R() - 0.5) * 0.06) + 1) % 1, Math.min(1, hsl.s * (dry ? 0.55 : 0.7 + 0.4 * R())), hsl.l * (dry ? 1.2 : 0.6 + 0.6 * R()));
-    }
-    else c.copy(base).multiplyScalar(0.55 + 0.6 * R());
-    mesh.setColorAt(i, c);
-  }
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s3 = new THREE.Vector3();
-  function update(cx, cz, time) {
-    let dirty = false;
-    for (let i = 0; i < N; i++) {
-      const ox = off[2 * i], oz = off[2 * i + 1];
-      const kx = Math.round((cx - ox) / S), kz = Math.round((cz - oz) / S);
-      if (kx === cell[2 * i] && kz === cell[2 * i + 1]) continue;
-      cell[2 * i] = kx; cell[2 * i + 1] = kz;
-      const x = ox + kx * S, z = oz + kz * S;
-      const y = ok(x, z);
-      let s = y === null ? 0 : scl[i];
-      // patchy: thick tufts in some places, bare ground in others
-      if (s && grass) s *= Math.max(0, Math.min(1, 0.5 + 1.6 * fbm(x / 9, z / 9, 5, 2)));
-      if (s && !grass) s *= fbm(x / 6, z / 6, 9, 2) > -0.1 ? 1 : 0.3;
-      e.set(grass ? 0 : rot[i], rot[i], 0);
-      m4.compose(v.set(x, (y ?? 0) - (grass ? 0.02 : s * 0.3), z), q.setFromEuler(e), s3.set(s, s * (grass ? 1 : 0.7), s));
-      mesh.setMatrixAt(i, m4);
-      dirty = true;
-    }
-    if (dirty) mesh.instanceMatrix.needsUpdate = true;
-    if (grass) mat.userData.u.uTime.value = time;
-  }
-  return { mesh, update, dispose() { if (grass) geo.dispose(); mat.dispose(); } };
-}
-

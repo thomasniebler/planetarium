@@ -1,0 +1,178 @@
+// Tileable close-up textures for the ground and the rocks, painted once by the graphics card and then shared by all
+// worlds (normal quality only; LOW keeps its per-pixel noise). Compared with noise evaluated per pixel they can hold
+// far more detail – single stones, grains, blades, fractures – and they are filtered properly (mipmaps, anisotropy),
+// so the ground stays crisp at grazing angles instead of smearing or crawling.
+//
+// Each texel: r = brightness (0.5 = unchanged), g, b = slope dh/du, dh/dv (0.5 = flat, +-2 at the ends; the height is
+// measured in tile widths, so the slope is right at every scale), a = openness (dark in the gaps between the stones).
+import * as THREE from 'three';
+import { GLSL_NOISE } from './noise.js';
+
+// Everything below repeats exactly after one tile: lattice coordinates are taken modulo the number of cells per tile.
+const TILE_NOISE = /* glsl */`
+float ph(vec2 i, float per, float s) { return sh21(mod(i, per) + s * 17.31 + 0.5); }
+float pvn(vec2 uv, float per, float s) {
+  vec2 p = uv * per, i = floor(p), f = p - i, u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  return mix(mix(ph(i, per, s), ph(i + vec2(1, 0), per, s), u.x), mix(ph(i + vec2(0, 1), per, s), ph(i + vec2(1, 1), per, s), u.x), u.y) * 2.0 - 1.0;
+}
+float pfbm(vec2 uv, float per, int oct, float s) {
+  float a = 0.5, h = 0.0;
+  for (int k = 0; k < 9; k++) { if (k >= oct) break; h += a * pvn(uv, per, s + float(k)); per *= 2.0; a *= 0.5; }
+  return h;
+}
+// Stones: one per cell (where the dice say so), flattened domes with an uneven outline. Returns height in cell widths
+// and the stone's own random number.
+vec2 pstones(vec2 uv, float per, float dens, float s) {
+  vec2 p = uv * per, i = floor(p), f = p - i, best = vec2(0.0);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(float(x), float(y));
+    float r0 = ph(i + g, per, s);
+    if (r0 > dens) continue;
+    float r1 = ph(i + g, per, s + 1.0), r2 = ph(i + g, per, s + 2.0), r3 = ph(i + g, per, s + 3.0);
+    vec2 d = g + 0.2 + 0.6 * vec2(r1, r2) - f;
+    float an = r3 * 6.283, ca = cos(an), sa = sin(an);
+    d = vec2(ca * d.x + sa * d.y, (ca * d.y - sa * d.x) * (1.1 + 0.7 * r1));
+    float rad = 0.14 + 0.36 * r2 * r2;
+    // a superellipse with a few flats reads as a broken stone, a circle as a bubble
+    float a2 = atan(d.y, d.x), q = length(d) / (rad * (1.0 + 0.13 * cos(a2 * 3.0 + r1 * 40.0) + 0.08 * cos(a2 * 5.0 + r2 * 60.0)));
+    float h = rad * 0.75 * (1.0 - pow(min(q, 1.0), 3.5)) * (1.0 + 0.25 * dot(d, vec2(r1 - 0.5, r3 - 0.5)) / rad);
+    if (h > best.x) best = vec2(h, fract(r0 * 91.7));
+  }
+  return best;
+}
+// distance to the nearest cell border, and the cell's random number (fractures)
+vec2 pcrack(vec2 uv, vec2 per2, float s) {
+  vec2 p = uv * per2, i = floor(p), f = p - i; float d1 = 9.0, d2 = 9.0, id = 0.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(float(x), float(y)), c = mod(i + g, per2);
+    vec2 r = g + vec2(sh21(c + s), sh21(c + s + 19.7)) - f; float d = dot(r, r);
+    if (d < d1) { d2 = d1; d1 = d; id = sh21(c + s + 7.3); } else if (d < d2) d2 = d;
+  }
+  return vec2(sqrt(d2) - sqrt(d1), id);
+}`;
+
+// vec2 surf(uv) = (height in tile widths, brightness around 1)
+const PAINT = {
+  // loose ground: dust, grit, and stones of four sizes half sunk in it
+  stones: `vec2 surf(vec2 uv) {
+    vec2 w = uv + 0.006 * vec2(pvn(uv, 9.0, 40.0), pvn(uv, 9.0, 41.0));
+    float base = 0.022 * pfbm(uv, 5.0, 7, 1.0), grit = pfbm(uv, 90.0, 3, 9.0);
+    float h = base, c = 0.93 + 0.12 * pfbm(uv, 7.0, 4, 20.0) + 0.16 * grit;
+    float per = 9.0, dens = 0.32;
+    for (int k = 0; k < 4; k++) {
+      vec2 st = pstones(w, per, dens, 50.0 + float(k) * 7.0);
+      float sh = st.x / per * 0.8 - 0.012 / per * 9.0 * 0.12;
+      if (st.x > 0.01 && base + sh > h) { h = base + sh + 0.0011 * pfbm(uv, 60.0, 3, 3.0); c = 0.72 + 0.5 * st.y + 0.18 * grit; }
+      per *= 2.3; dens += 0.09;
+    }
+    return vec2(h + 0.0007 * grit, c);
+  }`,
+  // fine ground: sand and dust, single grains, shallow dimples
+  sand: `vec2 surf(vec2 uv) {
+    float a = pfbm(uv, 6.0, 8, 2.0), g = pvn(uv, 256.0, 4.0), g2 = pvn(uv, 170.0, 5.0);
+    float d = pfbm(uv, 24.0, 4, 12.0);
+    vec2 st = pstones(uv, 40.0, 0.16, 80.0);
+    float h = 0.016 * a - 0.004 * max(d, 0.0) + 0.00045 * g + 0.0005 * g2 + st.x / 40.0 * 0.4;
+    return vec2(h, 0.97 + 0.12 * a + 0.09 * g + 0.07 * g2 + (st.x > 0.02 ? 0.25 * (st.y - 0.6) : 0.0));
+  }`,
+  // bare rock, u along the bedding and v up: layers of uneven hardness, fractures, spalled faces
+  rock: `vec2 surf(vec2 uv) {
+    vec2 q = uv + 0.035 * vec2(pfbm(uv, 4.0, 4, 60.0), pfbm(uv, 4.0, 4, 61.0));
+    vec2 big = pcrack(q, vec2(4.0, 6.0), 3.0), mid = pcrack(q + 0.01 * pvn(uv, 30.0, 8.0), vec2(9.0, 15.0), 5.0), fine = pcrack(q, vec2(24.0, 34.0), 11.0);
+    float lay = pvn(vec2(q.x * 0.25, q.y), 28.0, 21.0) * 0.6 + pvn(vec2(0.0, q.y), 64.0, 22.0) * 0.4;
+    float h = 0.055 * big.y + 0.02 * mid.y + 0.004 * fine.y + 0.008 * lay + 0.03 * pfbm(uv, 6.0, 8, 30.0);
+    float ck = smoothstep(0.07, 0.0, big.x) * 0.014 + smoothstep(0.08, 0.0, mid.x) * 0.006 * step(0.35, mid.y);
+    float c = 0.86 + 0.18 * big.y + 0.12 * mid.y + 0.14 * lay + 0.2 * pfbm(uv, 12.0, 7, 33.0);
+    return vec2(h - ck, c * (1.0 - 22.0 * ck));
+  }`,
+  // short turf seen from above: layers of crossing blades over dark soil
+  turf: `vec2 surf(vec2 uv) {
+    float h = 0.012 * pfbm(uv, 6.0, 5, 70.0), c = 0.42 + 0.1 * pfbm(uv, 60.0, 3, 71.0), base = h;
+    float per = 26.0;
+    for (int k = 0; k < 5; k++) {
+      vec2 p = uv * per, i = floor(p), f = p - i;
+      for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+        vec2 g = vec2(float(x), float(y));
+        float s = 100.0 + float(k) * 5.0, r1 = ph(i + g, per, s), r2 = ph(i + g, per, s + 1.0), r3 = ph(i + g, per, s + 2.0);
+        vec2 d = f - g - vec2(r1, r2); float an = r3 * 6.283, ca = cos(an), sa = sin(an);
+        d = vec2(ca * d.x + sa * d.y, ca * d.y - sa * d.x);
+        float t = clamp(d.x / 0.95 + 0.5, 0.0, 1.0), w = 0.075 * (1.0 - t * 0.8);
+        float e = abs(d.y - 0.18 * (t - 0.5) * (t - 0.5) * (r1 - 0.5) * 6.0);
+        if (e < w && abs(d.x) < 0.475) {
+          float bh = base + (0.006 + 0.011 * t + 0.003 * float(k)) * (1.0 - 0.35 * e / w);
+          if (bh > h) { h = bh; c = 0.62 + 0.42 * t + 0.35 * (r2 - 0.5) + 0.05 * float(k); }
+        }
+      }
+      per += 9.0;
+    }
+    return vec2(h, c * 1.42);
+  }`,
+};
+
+const cache = new WeakMap();   // renderer -> { name: texture }
+
+// size: texels per side
+export function groundTextures(renderer, size = 1024) {
+  let set = cache.get(renderer);
+  if (set) return set;
+  set = {};
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), scene = new THREE.Scene();
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; scene.add(quad);
+  const prev = renderer.getRenderTarget(), auto = renderer.autoClear;
+  const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  for (const name of Object.keys(PAINT)) {
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { uE: { value: 1 / size } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `${GLSL_NOISE.replace(/\/\/ Bump the[\s\S]*$/, '')}${TILE_NOISE}
+        ${PAINT[name]}
+        uniform float uE; varying vec2 vUv;
+        void main() {
+          vec2 a = surf(vUv), b = surf(vUv + vec2(uE, 0.0)), c = surf(vUv + vec2(0.0, uE));
+          vec2 sl = vec2(b.x - a.x, c.x - a.x) / uE;
+          // openness: how far the point lies below its surroundings
+          float ring = 0.0;
+          for (int k = 0; k < 6; k++) { float t = float(k) * 1.0472; ring += surf(vUv + vec2(cos(t), sin(t)) * 0.011).x; }
+          float open = clamp(1.0 - (ring / 6.0 - a.x) * 65.0, 0.25, 1.0);
+          gl_FragColor = vec4(clamp(a.y * 0.5, 0.0, 1.0), clamp(sl * 0.25 + 0.5, 0.0, 1.0), open);
+        }`,
+      depthTest: false, depthWrite: false,
+    });
+    const rt = new THREE.WebGLRenderTarget(size, size, { depthBuffer: false, generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: aniso });
+    quad.material = mat;
+    renderer.setRenderTarget(rt); renderer.autoClear = true; renderer.render(scene, cam);
+    mat.dispose();
+    set[name] = rt.texture;
+  }
+  renderer.setRenderTarget(prev); renderer.autoClear = auto;
+  quad.geometry.dispose();
+  cache.set(renderer, set);
+  return set;
+}
+
+// Reading them: three sizes at once, turned against each other so that no repetition shows. The result is
+// (slope x, slope z, brightness factor, openness) for ground seen from above ...
+export const GROUND_GLSL = /* glsl */`
+const mat2 GR1 = mat2(0.7986, 0.6018, -0.6018, 0.7986), GR2 = mat2(0.2675, -0.9636, 0.9636, 0.2675);
+vec4 gtap(sampler2D t, vec2 p) { vec4 s = texture2D(t, p); s.gb = (s.gb - 0.5) * 4.0; return s; }
+vec4 gfrom(vec4 a, vec4 b, vec4 c, vec3 w) {
+  vec2 sl = a.gb * w.x + (b.gb * GR1) * w.y + (c.gb * GR2) * w.z;
+  float br = (1.0 + (a.r * 2.0 - 1.0) * w.x) * (1.0 + (b.r * 2.0 - 1.0) * w.y) * (1.0 + (c.r * 2.0 - 1.0) * w.z);
+  return vec4(sl, br, mix(1.0, a.a, w.x) * mix(1.0, b.a, w.y * 0.8));
+}
+vec4 gdetail(sampler2D t, vec2 p, float size, vec3 w) {
+  return gfrom(gtap(t, p / size), gtap(t, (GR1 * p) / (size * 5.3) + 0.37), gtap(t, (GR2 * p) / (size * 37.0) + 0.11), w);
+}
+// ... and for steep faces, seen from the side (projected along x and along z, so that nothing is smeared downhill).
+// Returns the change of the world normal in xyz; br, open as above.
+vec3 gcliff(sampler2D t, vec3 p, vec3 n, float size, out float br, out float open) {
+  vec2 bw = abs(n.xz); bw = pow(bw, vec2(3.0)); bw /= max(bw.x + bw.y, 1e-4);
+  vec4 x1 = gtap(t, p.zy / size), x2 = gtap(t, p.zy / (size * 6.7) + 0.3), z1 = gtap(t, p.xy / size + 0.5), z2 = gtap(t, p.xy / (size * 6.7) + 0.8);
+  vec4 x3 = gtap(t, p.zy / (size * 41.0)), z3 = gtap(t, p.xy / (size * 41.0) + 0.4);
+  vec2 sx = x1.gb * 0.6 + x2.gb * 0.8 + x3.gb * 0.9, sz = z1.gb * 0.6 + z2.gb * 0.8 + z3.gb * 0.9;
+  br = mix(z1.r * z2.r * z3.r, x1.r * x2.r * x3.r, bw.x) * 8.0;
+  open = mix(z1.a * z2.a, x1.a * x2.a, bw.x);
+  return -(vec3(0.0, sx.y, sx.x) * bw.x + vec3(sz.x, sz.y, 0.0) * bw.y);
+}
+`;

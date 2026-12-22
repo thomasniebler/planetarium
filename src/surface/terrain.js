@@ -3,8 +3,10 @@
 // horizon). The ground curves away as x^2 / 2R (the sagitta of a sphere of radius R), so Phobos has a horizon ~190 m
 // away while on Earth it is ~4.7 km away for a 1.7 m eye height.
 import * as THREE from 'three';
-import { fbm, ridged, noise, hash, smooth, GLSL_NOISE, patchMaterial } from './noise.js';
+import { fbm, ridged, eroded, noise, hash, smooth, GLSL_NOISE, patchMaterial } from './noise.js';
 import { ATMO_GLSL } from './atmosphere.js';
+import { GROUND_GLSL } from './groundtex.js';
+import { CLOUD_GLSL, CLOUD_SKY_GLSL } from './clouds.js';
 import { groundRange, gridAt } from '../solar/site.js';
 
 
@@ -47,7 +49,8 @@ export function heightField(spec) {
       const r = Math.hypot(x, z);
       return 5 * fbm(x / 160, z / 160, s, 4) + 30 * fbm(x / 1500, z / 1500, s + 7, 3)
         + craters(x, z, s, 700, 0.4) + craters(x, z, s + 1, 170, 0.5) + craters(x, z, s + 2, 45, 0.55)
-        + smooth(2500, 9000, r) * 380 * ridged(x / 5000, z / 5000, s + 3, 3);
+        + craters(x, z, s + 4, 14, 0.4)
+        + smooth(1800, 8000, r) * 620 * eroded(x / 5200, z / 5200, s + 3, 5);
     };
   } else if (kind === 'desert') {
     raw = (x, z) => {
@@ -58,13 +61,15 @@ export function heightField(spec) {
       let saw = f < 0.72 ? f / 0.72 : (1 - f) / 0.28; saw = saw * saw * (3 - 2 * saw);
       const mask = smooth(-0.15, 0.35, fbm(x / 650, z / 650, s + 9, 3));
       const mesa = smooth(0.35, 0.5, fbm(x / 2600, z / 2600, s + 13, 3)) * smooth(2000, 6000, r);
-      return 4.5 * mask * saw + 10 * fbm(x / 500, z / 500, s, 4) + 35 * fbm(x / 2500, z / 2500, s + 2, 3)
-        + craters(x, z, s + 3, 650, 0.18) + 260 * mesa;
+      // hills cut by old channels, and tablelands whose edges drop in steps
+      const far = smooth(500, 4500, r), hill = far > 0 ? far * 330 * eroded(x / 3600, z / 3600, s + 17, 7) : 0;
+      return hill + 4.5 * mask * saw + 10 * fbm(x / 500, z / 500, s, 4) + 35 * fbm(x / 2500, z / 2500, s + 2, 3)
+        + craters(x, z, s + 3, 650, 0.18) + mesa * (230 + 16 * Math.sin(260 * mesa / 14));
     };
   } else if (kind === 'ice') {
     raw = (x, z) => {
       const r = Math.hypot(x, z);
-      const m = ridged(x / 1100, z / 1100, s + 3, 4);
+      const m = 0.55 * ridged(x / 1100, z / 1100, s + 3, 4) + 0.6 * eroded(x / 2300, z / 2300, s + 6, 6);
       return 1.2 * fbm(x / 110, z / 110, s, 3) + 7 * fbm(x / 800, z / 800, s + 1, 3)
         + smooth(700, 3800, r) * (map?.cap ? 90 : 520) * m * m;   // an ice cap is a sheet, not a mountain range
     };
@@ -98,12 +103,12 @@ export function heightField(spec) {
     };
   } else if (kind === 'terran') {
     raw = (x, z) => {
-      const r = Math.hypot(x, z), m = ridged(x / 4200, z / 4200, s + 3, 4);
+      const r = Math.hypot(x, z), m = eroded(x / 5200, z / 5200, s + 3, 8);
       const small = 2.5 * fbm(x / 80, z / 80, s, 3), hills = 20 * fbm(x / 450, z / 450, s + 2, 4) + 55 * fbm(x / 2200, z / 2200, s + 4, 3);
-      if (!map) return small + hills + smooth(1500, 7000, r) * 750 * m * m;
+      if (!map) return small + hills + smooth(1200, 8000, r) * 1500 * m * Math.sqrt(m);
       // mountains where the map has them; low, even land towards the sea, so that the coast stays where it is
       const mt = Math.max(0, gridAt(map, map.rugged, x, z)), inland = sea ? smooth(0, 150, F(x, z)) : 1;
-      return small + hills * (0.12 + 0.88 * inland) + smooth(1500, 7000, r) * (90 + 1300 * mt) * inland * m * m;
+      return small + hills * (0.12 + 0.88 * inland) + smooth(1500, 7000, r) * (180 + 2400 * mt) * inland * m * Math.sqrt(m);
     };
   } else if (kind === 'city') {
     raw = (x, z) => 1.2 * fbm(x / 900, z / 900, s, 2);
@@ -158,13 +163,24 @@ export function ringRadii(N, Rmax, near = 2.5) {
 
 // In LOW mode the two large-scale noises are evaluated per vertex (the grid is fine near the player), which saves
 // four noise lookups per pixel; the normal path does them per pixel so distant hills don't show the triangles.
+// Grass seen from above, shared by the ground and the blades standing on it (vegetation.js) so that they match:
+// three tones – deep (damp hollows), lush, and straw-coloured dry patches – blended by the large noises.
+export const GRASS_GLSL = /* glsl */`
+vec3 grassTone(vec3 c1, vec3 c2, float n0, float n1) {
+  vec3 lush = mix(c1, c2, 0.12) * vec3(1.22, 1.0, 0.5), deep = c1 * vec3(0.78, 0.76, 0.42), dry = mix(c1, c2, 0.5) * vec3(1.35, 1.15, 0.75);
+  vec3 col = mix(mix(deep, lush, smoothstep(0.25, 0.5, n1)), dry, smoothstep(0.36, 0.66, n1 * 0.55 + n0 * 0.45) * 0.85);
+  return mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.8);   // real grass is less saturated than a swatch
+}`;
+// Real ground is darker than the colour one would name it by: share of the light that comes back, relative to the swatch.
+export const ALBEDO = { terran: 0.8, ocean: 0.62, desert: 0.6, rock: 0.8, ice: 0.85, lava: 1, city: 0.9 };
+
 const TERRAIN_GLSL = {
-  vertexPars: `attribute float aux; varying float vAux; varying vec3 vWP; varying vec3 vWN;
+  vertexPars: `attribute float aux; attribute float shade; varying float vAux; varying float vShade; varying vec3 vWP; varying vec3 vWN;
     #ifdef TLOW
       ${GLSL_NOISE.replace(/vec3 sbump[\s\S]*$/, '')}
       varying vec2 vN01;
     #endif`,
-  vertexMain: `vAux = aux; vWP = sWorld.xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);
+  vertexMain: `vAux = aux; vShade = shade; vWP = sWorld.xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);
     #ifdef TLOW
       vN01 = vec2(svn(sWorld.xz * 0.0021), sfbm(sWorld.xz * 0.012));
     #endif`,
@@ -186,13 +202,11 @@ const KIND_FRAG = {
     float rim = 0.12 * exp(-(q - 1.0) * (q - 1.0) * 8.0);
     hd = (bowl + rim) * cf;
     col *= 1.0 + (0.12 * smoothstep(1.6, 1.0, q) * smoothstep(0.85, 1.05, q) - 0.06 * smoothstep(1.0, 0.3, q)) * cf;
-    // small craters (40 cm .. 2 m) and scattered pebbles (two more Voronoi lookups: normal quality only)
+    // small craters (40 cm .. 2 m) (normal quality only)
     #ifndef TLOW
     vec2 vs = svor(wp.xz * 0.6 + 7.0);
     float qs = vs.x / 0.35, cs = 1.0 - smoothstep(0.3, 1.0, fw * 4.0);
     hd += (qs < 1.0 ? (qs * qs - 1.0) * 0.06 : 0.0) * cs;
-    float peb = (1.0 - smoothstep(0.05, 0.11, svor(wp.xz * 2.3).x)) * (1.0 - smoothstep(0.3, 1.0, fw * 14.0));
-    hd += peb * 0.025; col *= 1.0 - 0.25 * peb * step(0.5, svn(wp.xz * 2.3 + 3.0));
     #endif
     hd += (n2 - 0.5) * 0.15 + (n3 - 0.5) * 0.05 * fade + (n4 - 0.5) * 0.012;
     col = mix(col, uC2 * (0.7 + 0.2 * strata), smoothstep(0.25, 0.6, slope));`,
@@ -205,11 +219,6 @@ const KIND_FRAG = {
     float ripF = 1.0 - smoothstep(0.05, 0.25, fw);
     hd = rip * 0.025 * ripF + (n3 - 0.5) * 0.05 * fade + (n2 - 0.5) * 0.25 + (n4 - 0.5) * 0.01;
     col *= 1.0 + 0.06 * rip * ripF;
-    #ifndef TLOW
-    vec2 pv = svor(wp.xz * 1.7);
-    float peb = (1.0 - smoothstep(0.08, 0.16, pv.x)) * step(0.55, svn(wp.xz * 0.21)) * (1.0 - smoothstep(0.3, 1.0, fw * 10.0));
-    hd += peb * 0.03; col = mix(col, uC2 * 0.55, peb * 0.8);
-    #endif
     vec3 rockC = uC2 * (0.62 + 0.38 * strata) * vec3(0.95, 0.9, 0.88);
     col = mix(col, rockC, smoothstep(0.22, 0.5, slope + (n2 - 0.5) * 0.15));`,
   ice: `
@@ -223,8 +232,12 @@ const KIND_FRAG = {
     col = mix(col, uC2 * (0.72 + 0.25 * strata), smoothstep(0.2, 0.55, slope));
     hd = (n2 - 0.5) * 0.25 + (n3 - 0.5) * 0.05 * fade - trough * 0.3 + (n4 - 0.5) * 0.01;
     col *= 0.93 + 0.12 * n2;
-    float sp = step(0.985, sh21(floor(wp.xz * 24.0))) * (1.0 - smoothstep(4.0, 25.0, dist));
-    glow += uSunCol * sp * 0.6 * max(0.0, uSunDirW.y);`,
+    #ifdef TLOW
+      float sp = step(0.985, sh21(floor(wp.xz * 24.0))) * (1.0 - smoothstep(4.0, 25.0, dist));
+      glow += uSunCol * sp * 0.6 * max(0.0, uSunDirW.y);
+    #else
+      float sp = step(0.99, sh21(floor(wp.xz * 110.0))) * (1.0 - smoothstep(3.0, 14.0, dist)) * step(0.0, uSunDirW.y);   // single crystals
+    #endif`,
   lava: `
     col = mix(uC1, uC2, smoothstep(0.3, 0.7, n1)) * (0.75 + 0.4 * n2);
     // ropy pahoehoe wrinkles on the cooled crust
@@ -245,7 +258,7 @@ const KIND_FRAG = {
     glow += vec3(0.5, 0.1, 0.02) * uHot * 0.06 * (1.0 - lava);
     hd += lava * (flow - 0.5) * 0.3;`,
   ocean: `
-    float above = wp.y - uWater;
+    float above = alt - uWater;
     float wet = smoothstep(0.9, 0.15, above);
     col = mix(uC1, uC1 * vec3(0.92, 0.9, 0.85), smoothstep(0.3, 0.75, n1)) * (0.9 + 0.18 * n2);
     // vegetation on the island's crown, sand at the shore, darker wet sand at the water line
@@ -255,15 +268,9 @@ const KIND_FRAG = {
     float rip = sin(dot(wp.xz, uWind) * 5.0 + n2 * 5.0) * (1.0 - smoothstep(0.05, 0.25, fw));
     hd = (n2 - 0.5) * 0.15 + (n3 - 0.5) * 0.05 * fade + rip * 0.012 * (1.0 - veg) + (n4 - 0.5) * 0.008;`,
   terran: `
-    float above = wp.y - uWater;
-    // grass: lush and dry patches, dirt where it is worn; colours anchored on the world's ground colour
-    // three grass tones: deep (damp hollows), lush, and straw-coloured dry patches, blended by macro noise
-    vec3 lush = mix(uC1, uC2, 0.12) * vec3(0.9, 1.0, 0.82);
-    vec3 deep = uC1 * vec3(0.55, 0.7, 0.6);
-    vec3 dry = mix(uC1, uC2, 0.5) * vec3(1.35, 1.15, 0.75);
-    float dryness = smoothstep(0.36, 0.66, n1 * 0.55 + n0 * 0.45);
-    col = mix(mix(deep, lush, smoothstep(0.25, 0.5, n1)), dry, dryness * 0.85);
-    col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.8);                     // real grass is less saturated than a swatch
+    float above = alt - uWater;
+    // grass, with dirt where it is worn; colours anchored on the world's ground colour
+    col = grassTone(uC1, uC2, n0, n1);
     col = mix(col, col * vec3(1.12, 1.0, 0.75), smoothstep(0.55, 0.8, n2) * 0.4);   // small yellowing patches
     col *= 0.78 + 0.34 * n2;
     // blades at close range: streaky high-frequency variation and dark gaps between tufts
@@ -272,7 +279,7 @@ const KIND_FRAG = {
       float dirt = 0.0;
     #else
       float tuft = svn(wp.xz * vec2(9.0, 3.0)) * 0.5 + svn(wp.xz * vec2(3.0, 9.0) + 5.0) * 0.5;
-      float dirt = smoothstep(0.7, 0.8, svn(wp.xz * 0.09) * 0.7 + n2 * 0.3);
+      float dirt = smoothstep(0.7, 0.8, svn(wp.xz * 0.09) * 0.7 + n2 * 0.3) * (1.0 - smoothstep(1.5, 6.0, fw));
     #endif
     col *= 0.82 + 0.3 * mix(0.5, tuft, fade);
     col = mix(col, mix(uC2, uC1, 0.3) * (0.55 + 0.3 * n3), dirt * 0.6);
@@ -286,7 +293,7 @@ const KIND_FRAG = {
     col = mix(col, col * 0.6, smoothstep(0.4, -0.2, above));                                    // wet
     // distant meadows lose saturation and turn bluer-grey (finer than the air alone would do: unresolved shadows)
     col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(0.9, 0.95, 1.0), smoothstep(150.0, 2500.0, dist) * 0.45);
-    float snow = smoothstep(380.0, 470.0, wp.y + n1 * 60.0) * smoothstep(0.6, 0.3, slope);
+    float snow = smoothstep(380.0, 470.0, alt + n1 * 60.0) * smoothstep(0.6, 0.3, slope);
     col = mix(col, vec3(0.92, 0.94, 0.98), snow);
     hd = (n3 - 0.5) * 0.08 * fade + (n2 - 0.5) * 0.35 + (tuft - 0.5) * 0.03 * fade * (1.0 - rockF) + (n4 - 0.5) * 0.01
       + rockF * (strata - 0.5) * 0.3;`,
@@ -347,10 +354,24 @@ const KIND_FRAG = {
     hd = -grout * 0.01 - jointP * 0.01 + kerb * 0.06 - street * 0.04 + (n3 - 0.5) * 0.004 * fade;`,
 };
 
-export function terrainMaterial(spec, low) {
+// Close-up textures (groundtex.js) per kind: a base, a second one where the mask says so, bare rock where it is steep.
+// size: metres per tile of the two; w: weight of the three sizes they are laid at; gloss: how much the sun glints.
+const DETAIL = {
+  rock: { a: 'stones', b: 'sand', size: [3.4, 2.1], w: [0.85, 0.6, 0.5], mask: 'smoothstep(0.35, 0.65, n2 * 0.5 + n1 * 0.5)', steep: [0.2, 0.42], gloss: '0.0' },
+  desert: { a: 'sand', b: 'stones', size: [1.9, 4.2], w: [0.9, 0.6, 0.5], mask: 'smoothstep(0.42, 0.58, svn(wp.xz * 0.045) * 0.65 + n2 * 0.35)', steep: [0.12, 0.3], gloss: '0.0' },
+  ice: { a: 'sand', b: 'rock', size: [2.6, 9.0], w: [0.6, 0.6, 0.6], mask: '0.3 * smoothstep(0.45, 0.7, n1)', steep: [0.16, 0.4], gloss: '0.25 + 0.5 * n2 + 30.0 * sp' },
+  lava: { a: 'stones', b: 'rock', size: [3.1, 7.5], w: [0.95, 0.8, 0.6], mask: '0.75 * smoothstep(0.45, 0.65, n1 * 0.6 + n2 * 0.4)', steep: [0.2, 0.45], gloss: '0.35' },
+  ocean: { a: 'sand', b: 'turf', size: [1.7, 1.5], w: [0.8, 0.5, 0.4], mask: 'veg', steep: [0.3, 0.5], gloss: 'wet * 0.8' },
+  terran: { a: 'turf', b: 'stones', size: [1.5, 2.6], w: [0.85, 0.5, 0.45], mask: 'max(dirt, smoothstep(1.8, 0.6, above))', steep: [0.13, 0.27], gloss: 'smoothstep(0.5, -0.1, above) * 0.7' },
+  city: { a: 'sand', b: 'sand', size: [2.4, 2.4], w: [0.35, 0.3, 0.2], mask: '0.0', steep: [2, 3], gloss: 'street * 0.15' },
+};
+
+// env (normal quality): { tex: groundTextures(), cloudU }
+export function terrainMaterial(spec, low, env) {
   const c = spec.colors || {};
   const kind = KIND_FRAG[spec.kind] ? spec.kind : 'rock';
-  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const mat = low ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0xffffff, shininess: spec.kind === 'ice' ? 90 : 45 });
+  const det = DETAIL[kind];
   // the planet's map around the site: how the ground's colour changes with distance (texels hold a third of the factor)
   const map = spec.site?.map ?? null;
   let tint = null;
@@ -365,21 +386,24 @@ export function terrainMaterial(spec, low) {
     uC1: { value: new THREE.Color().fromArray(c.ground || [0.5, 0.5, 0.5]) },
     uC2: { value: new THREE.Color().fromArray(c.ground2 || c.ground || [0.4, 0.4, 0.4]) },
     uTime: { value: 0 },
-    uDay: { value: 1 },
+    uDay: { value: 1 }, uCurve: { value: 1 / (2 * Math.max(1000, spec.radiusKm * 1000)) },
     uWater: { value: -1e6 },
     uWind: { value: new THREE.Vector2(1, 0) },
     uHot: { value: Math.min(1, Math.max(0, ((spec.tempK || 200) - 300) / 900)) },
     uSunCol: { value: new THREE.Color(1, 1, 1) },
     uSunDirW: { value: new THREE.Vector3(0, 1, 0) },
     tMap: { value: tint }, uMapHalf: { value: map?.half ?? 1 },
+    ...(!low && { tGA: { value: env.tex[det.a] }, tGB: { value: env.tex[det.b] }, tGR: { value: env.tex.rock }, uGW: { value: new THREE.Vector3(...det.w) }, ...env.cloudU }),
   };
   mat.userData.u = u;
-  mat.defines = { ...(low && { TLOW: '' }), ...(map && { SITE_MAP: '' }) };
+  mat.defines = { ...mat.defines, ...(low && { TLOW: '' }), ...(map && { SITE_MAP: '' }) };
   patchMaterial(mat, 'terrain-' + kind + (low ? '-low' : '') + (map ? '-map' : ''), {
     uniforms: u,
     ...TERRAIN_GLSL,
-    fragPars: `${GLSL_NOISE}
-      uniform vec3 uC1; uniform vec3 uC2; uniform float uTime; uniform float uDay; uniform float uWater; uniform vec2 uWind; uniform float uHot;
+    fragPars: `${GLSL_NOISE}${GRASS_GLSL}
+      ${low ? '' : `${GROUND_GLSL}${CLOUD_GLSL} uniform sampler2D tGA, tGB, tGR; uniform vec3 uGW;`}
+      varying float vShade;
+      uniform vec3 uC1; uniform vec3 uC2; uniform float uTime; uniform float uDay; uniform float uWater; uniform vec2 uWind; uniform float uHot, uCurve;
       #ifdef SITE_MAP
         uniform sampler2D tMap; uniform float uMapHalf;
       #endif
@@ -390,7 +414,7 @@ export function terrainMaterial(spec, low) {
       #endif`,
     fragColor: `
       vec3 wp = vWP; vec3 wn = normalize(vWN);
-      float slope = 1.0 - wn.y;
+      float slope = 1.0 - wn.y, alt = wp.y + dot(wp.xz, wp.xz) * uCurve;   // height above the site's own sphere, not above its tangent plane
       float dist = length(vViewPosition);
       float fade = 1.0 - smoothstep(15.0, ${low ? '60.0' : '140.0'}, dist);
       float fw = length(fwidth(wp.xz));                 // metres per pixel: fade detail before it aliases
@@ -398,11 +422,11 @@ export function terrainMaterial(spec, low) {
         float n0 = vN01.x, n1 = vN01.y;
       #else
         float n0 = svn(wp.xz * 0.0021);
-        float n1 = sfbm(wp.xz * 0.012);
+        float n1 = mix(0.5, sfbm(wp.xz * 0.012), 1.0 - smoothstep(0.35, 1.0, fw * 0.045));
       #endif
       float n2 = mix(0.5, svn(wp.xz * 0.4), 1.0 - smoothstep(0.6, 2.0, fw * 0.4));
-      float n3 = mix(0.5, svn(wp.xz * 3.1), 1.0 - smoothstep(0.4, 1.5, fw * 3.1));
-      ${low ? 'float n4 = 0.5;' : 'float n4 = mix(0.5, svn(wp.xz * 11.0 + 3.7), 1.0 - smoothstep(0.4, 1.5, fw * 11.0));'}
+      ${low ? 'float n3 = mix(0.5, svn(wp.xz * 3.1), 1.0 - smoothstep(0.4, 1.5, fw * 3.1));' : 'float n3 = 0.5;'}   // (normal quality: from the close-up textures below)
+      float n4 = 0.5;
       // horizontal sedimentary / lava-flow layers for cliffs (wobbling a little with position); flat ground skips it
       #ifdef TLOW
         float strata = fract(wp.y * 0.45 + n1 * 2.5) * 0.6 + 0.2;
@@ -414,48 +438,124 @@ export function terrainMaterial(spec, low) {
       #ifdef SITE_MAP
         col *= 3.0 * texture2D(tMap, vec2(wp.x, -wp.z) / uMapHalf * 0.5 + 0.5).rgb;
       #endif
+      ${low ? '' : `
+      col *= ${ALBEDO[kind].toFixed(2)};
+      vec4 gd = mix(gdetail(tGA, wp.xz, ${det.size[0].toFixed(1)}, uGW), gdetail(tGB, wp.xz + 3.7, ${det.size[1].toFixed(1)}, uGW), clamp(${det.mask}, 0.0, 1.0));
+      vec3 gN = vec3(-gd.x, 0.0, -gd.y);
+      float cbr, cop;
+      vec3 cN = gcliff(tGR, wp, wn, 7.0, cbr, cop);
+      float cliff = smoothstep(${det.steep[0].toFixed(2)}, ${det.steep[1].toFixed(2)}, slope + (n2 - 0.5) * 0.12);
+      gN = mix(gN, cN, cliff); gd.z = mix(gd.z, cbr, cliff); gd.w = mix(gd.w, cop, cliff);
+      col *= gd.z * mix(0.45, 1.0, gd.w);
+      hd *= ${kind === 'rock' ? '0.8' : kind === 'desert' ? '0.6' : '0.5'} * (1.0 - smoothstep(150.0, 900.0, dist));   // far away it would only sparkle
+      // sunlight that gets here: not behind a mountain, not under a cloud, not down between the stones
+      float sunVis = vShade * cloudSun(wp) * smoothstep(0.1, 0.75, gd.w);`}
       // cavity darkening: hollows in the bump field get less sky light
       col *= 0.85 + 0.15 * smoothstep(-0.15, 0.1, hd);
       diffuseColor.rgb = col;`,
-    fragNormal: 'normal = sbump(-vViewPosition, normal, hd);',
+    fragNormal: `normal = sbump(-vViewPosition, normal, hd);
+      ${low ? '' : 'normal = normalize(normal + mat3(viewMatrix) * gN);'}`,
+    ...(!low && { sunVis: 'sunVis', fragSpecular: `specularStrength = 0.25 * ${kind === 'ice' ? `(${det.gloss})` : `clamp(${det.gloss}, 0.0, 1.0)`};` }),
     fragEmissive: 'totalEmissiveRadiance += glow;',
   });
   return mat;
 }
 
-export function createTerrain(spec, hf, low) {
-  const N = low ? 84 : 128, M = low ? 112 : 168;
+// Steps out from the player that a ring lies at (the inverse of ringRadii).
+const ringAt = (r, N, Rmax, near) => Math.log(r / near + 1) / Math.log(Rmax / near + 1) * (N - 1);
+
+export function createTerrain(spec, hf, low, env = null) {
+  const N = low ? 84 : 200, M = low ? 112 : 288, NEAR = 2.2;
   const Rmax = groundRange(hf.R);
-  const radii = ringRadii(N, Rmax, 2.2);
+  const radii = ringRadii(N, Rmax, NEAR);
   const geo = polarGrid(N, M);
-  const aux = new Float32Array(N * M);
+  const aux = new Float32Array(N * M), shade = new Float32Array(N * M).fill(1);
   geo.setAttribute('aux', new THREE.BufferAttribute(aux, 1));
+  geo.setAttribute('shade', new THREE.BufferAttribute(shade, 1));
+  geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N * M * 3).fill(0), 3));
   const cosT = new Float32Array(M), sinT = new Float32Array(M);
   for (let j = 0; j < M; j++) { cosT[j] = Math.cos(j / M * Math.PI * 2); sinT[j] = Math.sin(j / M * Math.PI * 2); }
-  const mat = terrainMaterial(spec, low);
+  const mat = terrainMaterial(spec, low, env);
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;
   const centre = new THREE.Vector2(1e9, 1e9);
 
-  function build(cx, cz) {
-    centre.set(cx, cz);
-    const p = geo.attributes.position.array;
+  // Everything is worked out ring by ring into spare arrays and swapped in when complete, so that a walking player
+  // never waits for the whole ground at once.
+  const P = new Float32Array(N * M * 3), NN = new Float32Array(N * M * 3), AX = new Float32Array(N * M), SH = new Float32Array(N * M).fill(1);
+  const sd = new THREE.Vector3().fromArray(spec.sun?.dir ?? [0, 1, 0]).normalize(), sl = Math.hypot(sd.x, sd.z);
+  const shaded = !low && sd.y > -0.05 && sl > 0.05, elev = sd.y / Math.max(sl, 1e-3);
+  function* work(cx, cz) {
     for (let i = 0; i < N; i++) {
       for (let j = 0; j < M; j++) {
         const k = i * M + j, x = cx + radii[i] * cosT[j], z = cz + radii[i] * sinT[j];
-        p[3 * k] = x; p[3 * k + 1] = hf.H(x, z); p[3 * k + 2] = z;
-        aux[k] = spec.kind === 'lava' ? hf.aux(x, z) : 0;
+        P[3 * k] = x; P[3 * k + 1] = hf.H(x, z); P[3 * k + 2] = z;
+        AX[k] = spec.kind === 'lava' ? hf.aux(x, z) : 0;
+      }
+      yield;
+    }
+    for (let i = 0; i < N; i++) {
+      const a = Math.max(1, i - 1) * M, b = Math.min(N - 1, Math.max(i, 1) + 1) * M;
+      for (let j = 0; j < M; j++) {
+        // across the ring and along it
+        const p = 3 * (a + j), q = 3 * (b + j), c = Math.max(1, i) * M, l = 3 * (c + (j + M - 1) % M), r = 3 * (c + (j + 1) % M);
+        const ux = P[q] - P[p], uy = P[q + 1] - P[p + 1], uz = P[q + 2] - P[p + 2], vx = P[r] - P[l], vy = P[r + 1] - P[l + 1], vz = P[r + 2] - P[l + 2];
+        const nx = vy * uz - vz * uy, ny = vz * ux - vx * uz, nz = vx * uy - vy * ux, n = Math.hypot(nx, ny, nz) || 1, k = 3 * (i * M + j);
+        NN[k] = nx / n; NN[k + 1] = ny / n; NN[k + 2] = nz / n;
+      }
+      if (i % 8 === 0) yield;
+    }
+    // the innermost ring is one single point
+    for (let k = 0; k < 3 * M; k++) NN[k] = [0, 1, 0][k % 3];
+    // Shadows of the terrain on itself, far beyond the reach of the shadow map: look from each point towards the sun
+    // and find how high the ground in between rises, as the tangent of an angle, against the sun's.
+    if (shaded) {
+      const dx = sd.x / sl, dz = sd.z / sl;
+      for (let i = 1; i < N; i++) {
+        const step = radii[Math.min(N - 1, i + 1)] - radii[i], t0 = Math.max(6, 2.5 * Math.max(step, radii[i] * 6.28 / M));
+        for (let j = 0; j < M; j++) {
+          const k = 3 * (i * M + j), x = P[k] - cx, y = P[k + 1], z = P[k + 2] - cz;
+          let top = -1;
+          for (let t = t0; t < 14000; t *= 1.38) {
+            const px = x + dx * t, pz = z + dz * t, r = Math.hypot(px, pz);
+            if (r >= Rmax) break;
+            const fi = ringAt(r, N, Rmax, NEAR), ii = Math.min(N - 2, Math.floor(fi)), u = fi - ii;
+            let fj = Math.atan2(pz, px) / 6.283185307 * M; if (fj < 0) fj += M;
+            const jj = Math.floor(fj) % M, v = fj - Math.floor(fj), jn = (jj + 1) % M;
+            const h = (P[3 * (ii * M + jj) + 1] * (1 - v) + P[3 * (ii * M + jn) + 1] * v) * (1 - u)
+              + (P[3 * (ii * M + M + jj) + 1] * (1 - v) + P[3 * (ii * M + M + jn) + 1] * v) * u;
+            top = Math.max(top, (h - y) / t);
+          }
+          SH[k / 3] = smooth(-0.02, 0.02, elev - top);
+        }
+        yield;
       }
     }
-    geo.attributes.position.needsUpdate = true;
-    geo.attributes.aux.needsUpdate = true;
-    geo.computeVertexNormals();
   }
-  build(0, 0);
+  function swap(cx, cz) {
+    centre.set(cx, cz);
+    for (const [name, a] of [['position', P], ['normal', NN], ['aux', AX], ['shade', SH]]) { geo.attributes[name].array.set(a); geo.attributes[name].needsUpdate = true; }
+  }
+  let job = null;
+  for (const _ of work(0, 0));
+  swap(0, 0);
   return {
     mesh, Rmax,
-    // Re-centre the fine part of the grid under the player once they have walked far enough.
-    follow(x, z) { if (Math.hypot(x - centre.x, z - centre.y) > 45) build(x, z); },
+    // share of the sun that the terrain lets through to (x, z)
+    shadeAt(x, z) {
+      const px = x - centre.x, pz = z - centre.y, i = Math.min(N - 1, Math.max(1, Math.round(ringAt(Math.hypot(px, pz), N, Rmax, NEAR))));
+      return shade[i * M + ((Math.round(Math.atan2(pz, px) / 6.283185307 * M) + M) % M)];
+    },
+    // Re-centre the fine part of the grid under the player once they have walked far enough: a few milliseconds per
+    // picture, or at once after a jump.
+    follow(x, z) {
+      const d = Math.hypot(x - centre.x, z - centre.y);
+      if (d > 200) { job = null; for (const _ of work(x, z)); swap(x, z); return; }
+      if (!job && d > 30) job = { x, z, it: work(x, z) };
+      if (!job) return;
+      const t = performance.now();
+      while (performance.now() - t < 2.5) if (job.it.next().done) { swap(job.x, job.z); job = null; return; }
+    },
     dispose() { geo.dispose(); mat.dispose(); },
   };
 }
@@ -464,14 +564,14 @@ export function createTerrain(spec, hf, low) {
 // dispersion, omega = sqrt(g k)) plus scrolling noise ripples. Shading: Schlick Fresnel between the water body colour
 // (absorption makes deep water dark and shallow water show the bottom) and the reflected sky, evaluated with the same
 // scattering model as the dome; a sharp sun glint plus a broader sheen; foam where the water gets shallow.
-export function createWater(spec, hf, level, Rmax, low, colors, atmoU) {
+export function createWater(spec, hf, level, Rmax, low, colors, atmoU, cloudU = {}) {
   const N = low ? 60 : 90, M = low ? 96 : 128;
   const radii = ringRadii(N, Rmax, 3);
   const geo = polarGrid(N, M);
   const depthA = new Float32Array(N * M);
   geo.setAttribute('depth', new THREE.BufferAttribute(depthA, 1));
   const u = {
-    ...atmoU, ...THREE.UniformsLib.fog,
+    ...atmoU, ...cloudU, ...THREE.UniformsLib.fog,
     uTime: { value: 0 }, uAmp: { value: spec.kind === 'ocean' ? 1 : 0.35 },
     uDeep: { value: colors.water.clone() }, uShallow: { value: colors.shallow },
   };
@@ -517,6 +617,7 @@ export function createWater(spec, hf, level, Rmax, low, colors, atmoU) {
       #include <fog_pars_fragment>
       ${GLSL_NOISE}
       ${ATMO_GLSL}
+      ${low ? '' : CLOUD_GLSL + CLOUD_SKY_GLSL}
       uniform vec3 uDeep, uShallow;
       varying float vDepth; varying vec3 vWP;
       ${WAVES}
@@ -540,14 +641,16 @@ export function createWater(spec, hf, level, Rmax, low, colors, atmoU) {
         #ifdef WATER_LOW
           vec3 sky = mix(uSkyHor, uSkyZen, smoothstep(0.0, 0.5, R.y));
         #else
-          vec3 T; vec3 sky = atmoSky(normalize(R + vec3(0.0, 0.02, 0.0)), T);
+          vec3 T; vec3 Rs = normalize(R + vec3(0.0, 0.02, 0.0)), sky = atmoSky(Rs, T);
+          vec4 cl = cloudSky(Rs); sky = sky * cl.a + cl.rgb;
         #endif
+        ${low ? 'const float sunVis = 1.0;' : 'float sunVis = cloudSun(vWP);'}
         // sun: sharp glint plus a broader sheen (roughness of the unresolved ripples)
         float rs = max(dot(R, uSunDir), 0.0);
-        vec3 spec = uSunG * (pow(rs, 900.0) * 60.0 + pow(rs, 60.0) * 0.8 * fd + pow(rs, 8.0) * 0.06);
+        vec3 spec = sunVis * uSunG * (pow(rs, 900.0) * 60.0 + pow(rs, 60.0) * 0.8 * fd + pow(rs, 8.0) * 0.06);
         // water body: light scattered back from below, bluer with depth; the bottom shows through in the shallows
         float k = 1.0 - exp(-vDepth * 0.35);
-        vec3 body = mix(uShallow, uDeep, k) * (uSkyAmb * 0.9 + uSunG * max(uSunDir.y, 0.0) * 0.35);
+        vec3 body = mix(uShallow, uDeep, k) * (uSkyAmb * 0.9 + sunVis * uSunG * max(uSunDir.y, 0.0) * 0.35);
         vec3 col = mix(body, sky, fres) + spec;
         // foam: a band along the shore that breathes with the swell, broken up by noise
         #ifdef WATER_LOW

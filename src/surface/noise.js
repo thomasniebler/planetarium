@@ -1,6 +1,8 @@
 // Deterministic randomness for the surface worlds: a seeded PRNG, an integer hash, value noise and fBm on the CPU
 // (terrain heights, collisions, placement) plus a GLSL twin used only for shading detail (it need not match exactly).
 
+import * as THREE from 'three';
+
 export function rng(seed) {
   let a = (seed >>> 0) || 0x9e3779b9;
   return () => {
@@ -45,6 +47,23 @@ export function ridged(x, z, s, oct = 4) {
   return sum / norm;
 }
 
+// Mountains with the look of running water: an fBm whose finer octaves are damped wherever the coarser ones are already
+// steep (after I. Quilez), which leaves smooth valley floors and sharp, branching crests. In [0, 1].
+export function eroded(x, z, s, oct = 7) {
+  let sum = 0, amp = 0.5, dx = 0, dz = 0;
+  for (let i = 0; i < oct; i++) {
+    const xi = Math.floor(x), zi = Math.floor(z), fx = x - xi, fz = z - zi, si = s + i * 73;
+    const u = fx * fx * fx * (fx * (fx * 6 - 15) + 10), v = fz * fz * fz * (fz * (fz * 6 - 15) + 10);
+    const du = 30 * fx * fx * (fx - 1) * (fx - 1), dv = 30 * fz * fz * (fz - 1) * (fz - 1);
+    const a = hash(xi, zi, si), b = hash(xi + 1, zi, si) - a, c = hash(xi, zi + 1, si) - a, d = hash(xi + 1, zi + 1, si) - a - b - c;
+    dx += du * (b + d * v); dz += dv * (c + d * u);
+    sum += amp * (a + b * u + c * v + d * u * v) / (1 + dx * dx + dz * dz);
+    amp *= 0.5;
+    const nx = 1.6 * x - 1.2 * z + 5.3; z = 1.2 * x + 1.6 * z - 8.1; x = nx;      // turned by 37 degrees and doubled
+  }
+  return Math.min(1, sum * 1.45);
+}
+
 export const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // GLSL: hash without sin() (stable on SwiftShader), value noise, 3-octave fBm, Voronoi F1/F2.
@@ -75,6 +94,9 @@ vec3 sbump(vec3 pos, vec3 n, float h) {
 }
 `;
 
+// How much of the sun reaches this point (terrain in the way, clouds): a factor on the light of the sun only.
+const SUN_LINE = 'getDirectionalLightInfo( directionalLight, directLight );';
+
 // Inject code into a built-in material (Lambert/Phong) and give it a unique program cache key.
 export function patchMaterial(mat, key, p) {
   mat.customProgramCacheKey = () => key;
@@ -82,6 +104,7 @@ export function patchMaterial(mat, key, p) {
     Object.assign(sh.uniforms, p.uniforms || {});
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\n${p.vertexPars || ''}`)
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${p.vertexNormal || ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${p.vertexBegin || ''}`)
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
         vec4 sWorld = vec4(transformed, 1.0);
@@ -95,6 +118,11 @@ export function patchMaterial(mat, key, p) {
       .replace('#include <color_fragment>', `#include <color_fragment>\n${p.fragColor || ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${p.fragNormal || ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${p.fragEmissive || ''}`);
+    if (p.fragSpecular) sh.fragmentShader = sh.fragmentShader.replace('#include <specularmap_fragment>', `#include <specularmap_fragment>\n${p.fragSpecular}`);
+    if (p.sunVis) {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>',
+        THREE.ShaderChunk.lights_fragment_begin.replace(SUN_LINE, `${SUN_LINE}\ndirectLight.color *= ${p.sunVis};`));
+    }
     mat.userData.shader = sh;
   };
   return mat;

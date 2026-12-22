@@ -45,6 +45,8 @@ export function atmosphereParams(spec) {
   if (on && kind === 'city') tauM += 0.03;
   if (on && kind === 'lava') tauM += 0.25;
   tauM = Math.min(tauM, 3);
+  // fine dust scatters the light many times over: a dusty sky is about as bright as the ground under it (rover images)
+  const dusty = on && kind === 'desert' ? 1 : 0;
   const hmx = Math.max(1e-3, ...haze);
   const albedo = haze.map((v) => clamp(0.35 + 0.65 * v / hmx, 0, 1));
   // dust grains much larger than the wavelength: strongly forward-scattering, more so at short wavelengths
@@ -53,9 +55,12 @@ export function atmosphereParams(spec) {
   // hazy atmosphere like Titan's mostly absorbs the colours it does not scatter (tholins eat the blue), so its
   // extinction is closer to grey and the sky stays the colour of its haze instead of turning complementary.
   const grey = clamp((tauR0 - 0.7) / 0.8, 0, 0.9);
-  const tauRx = spec3.map((v) => tauR0 * (v + (1 - v) * grey));
+  // Ozone takes a little orange and green out of long paths through Earth-like air: without it a low sun turns the sky
+  // olive instead of orange and pink.
+  const ozone = on && ['terran', 'ocean', 'city'].includes(kind) ? tauR0 / 0.27 : 0;
+  const tauRx = spec3.map((v, i) => tauR0 * (v + (1 - v) * grey) + ozone * [0.012, 0.04, 0.002][i]);
   return {
-    on, column, Hs,
+    on, column, Hs, dusty,
     tauR: new THREE.Vector3(spec3[0] * tauR0, spec3[1] * tauR0, spec3[2] * tauR0),
     tauRx: new THREE.Vector3(...tauRx),
     tauMsca: new THREE.Vector3(albedo[0] * tauM, albedo[1] * tauM, albedo[2] * tauM),
@@ -77,7 +82,7 @@ export function atmosphereUniforms() {
     uTauMs: { value: new THREE.Vector3() },
     uTauMx: { value: 0 },
     uMieG: { value: new THREE.Vector3(0.75, 0.75, 0.75) },
-    uHs: { value: 8000 },
+    uHs: { value: 8000 }, uDusty: { value: 0 },
     uAtmOn: { value: 0 },
     uNightSky: { value: new THREE.Vector3(0.002, 0.0025, 0.004) },
     uSunG: { value: new THREE.Color(1, 1, 1) },          // direct sunlight at the ground (set by the surface each frame)
@@ -96,6 +101,7 @@ export function applyAtmosphere(u, prm, sunDir, sunCol, alive) {
   u.uTauMx.value = prm.tauMext;
   u.uMieG.value.copy(prm.gM);
   u.uHs.value = prm.Hs;
+  u.uDusty.value = prm.dusty;
   u.uAtmOn.value = prm.on ? 1 : 0;
 }
 
@@ -104,7 +110,7 @@ export const SKY_E = 1.7;   // sky radiance per unit sun colour (sun-lit white g
 // GLSL twin of the model. atmoScatter(dir, mR, mM, out T) returns the in-scattered radiance along a path whose
 // Rayleigh / Mie optical lengths are mR / mM zenith-units; T receives the path transmittance.
 export const ATMO_GLSL = /* glsl */`
-uniform vec3 uSunDir, uSunE, uTauR, uTauRx, uTauMs, uMieG, uNightSky, uSunG, uSkyAmb, uSkyZen, uSkyHor; uniform float uTauMx, uHs, uAtmOn;
+uniform vec3 uSunDir, uSunE, uTauR, uTauRx, uTauMs, uMieG, uNightSky, uSunG, uSkyAmb, uSkyZen, uSkyHor; uniform float uTauMx, uHs, uAtmOn, uDusty;
 float atmoAirmass(float c) {
   c = clamp(c, 0.0, 1.0);
   float zd = degrees(acos(c));
@@ -131,7 +137,7 @@ vec3 atmoScatter(vec3 d, float mR, float mM, out vec3 T) {
   // multiple scattering (very rough): an isotropic share of the scattered light, stronger in thick atmospheres
   float thick = clamp(dot(uTauR + uTauMs, vec3(0.333)), 0.0, 3.0);
   vec3 sunTz = exp(-(uTauRx + vec3(uTauMx)) * 1.2) * smoothstep(-0.2, 0.05, uSunDir.y);
-  L += uSunE * sunTz * (tR + 0.4 * tMs) * one * (0.12 + 0.18 * thick) * max(0.15, uSunDir.y + 0.15);
+  L += uSunE * sunTz * (tR + (0.4 + 0.5 * uDusty) * tMs) * one * (0.12 + 0.18 * thick + 0.6 * uDusty) * clamp(uSunDir.y + 0.15, 0.15, 1.2 - 0.65 * uDusty);
   L += uNightSky * (1.0 - T) * 3.0;
   return L * uAtmOn;
 }
@@ -176,7 +182,7 @@ export function skyRadianceJS(prm, sunDir, sunCol, alive, d, noAureole = false) 
     const E = sunCol[c] * SKY_E * alive;
     let L = E * sunT * ph * one;
     const sunTz = Math.exp(-(tx[c] + prm.tauMext) * 1.2) * smz;
-    L += E * sunTz * (tR + 0.4 * tMs) * one * (0.12 + 0.18 * thick) * Math.max(0.15, sunDir.y + 0.15);
+    L += E * sunTz * (tR + (0.4 + 0.5 * prm.dusty) * tMs) * one * (0.12 + 0.18 * thick + 0.6 * prm.dusty) * clamp(sunDir.y + 0.15, 0.15, 1.2 - 0.65 * prm.dusty);
     out[c] = L;
   }
   return [out, T];

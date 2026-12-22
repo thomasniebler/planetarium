@@ -1,0 +1,43 @@
+// The parts of the detailed surfaces that can be checked without a graphics card
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { eroded } from '../src/surface/noise.js';
+import { weather } from '../src/surface/clouds.js';
+import { atmosphereParams } from '../src/surface/atmosphere.js';
+import { createNearMap } from '../src/surface/cover.js';
+
+test('eroded relief: repeatable, within 0..1, without jumps', () => {
+  let lo = 1, hi = 0;
+  for (let i = 0; i < 4000; i++) {
+    const x = (i * 0.618) % 40 - 20, z = (i * 0.377) % 40 - 20, h = eroded(x, z, 5);
+    assert.ok(h >= 0 && h <= 1);
+    assert.equal(h, eroded(x, z, 5));
+    assert.ok(Math.abs(eroded(x + 1e-5, z, 5) - h) < 1e-3);
+    lo = Math.min(lo, h); hi = Math.max(hi, h);
+  }
+  assert.ok(hi - lo > 0.4, 'valleys and peaks');
+});
+
+test('weather follows the air: cumulus only where there is Earth-like air, none in a vacuum or in thick haze', () => {
+  const w = (kind, pressureBar, more) => { const s = { kind, pressureBar, g: 9.8, tempK: 280, seed: 9, colors: { ground: [1, 1, 1], sky: [0.3, 0.5, 0.9], haze: [0.8, 0.8, 0.9] }, ...more }; return weather(s, atmosphereParams(s)); };
+  assert.ok(w('terran', 1).cover > 0 && w('ocean', 1).cover > 0);
+  assert.deepEqual([w('rock', 0).cover, w('rock', 0).veil], [0, 0]);
+  const mars = w('desert', 0.006, { g: 3.7, tempK: 210 }); assert.equal(mars.cover, 0); assert.ok(mars.veil > 0);
+  const titan = w('ice', 1.47, { g: 1.35, tempK: 94 }); assert.deepEqual([titan.cover, titan.veil], [0, 0]);
+  // an ice cap on a living world lies under that world's sky
+  assert.ok(w('ice', 1, { airKind: 'terran' }).cover > 0);
+  assert.ok(w('terran', 1).top > w('terran', 1).base);
+});
+
+test('the travelling height map holds the right height everywhere around the walker, also after walking and jumping', () => {
+  const H = (x, z) => 3 * x - 2 * z, ok = (x) => (x > 5 ? null : 1), map = createNearMap(H, ok), d = map.tex.image.data, n = map.tex.image.width;
+  const mod = (a) => ((a % n) + n) % n;
+  let x = 0, z = 0;
+  for (const [dx, dz] of [[0, 0], [3, 0], [-7, 2], [0.4, -9], [13, 13], [-400, 90], [-1, 0]]) {
+    x += dx; z += dz; map.update(x, z);
+    for (let i = -50; i <= 50; i += 5) for (let j = -50; j <= 50; j += 5) {
+      const ti = Math.round(x / 0.75) + i, tj = Math.round(z / 0.75) + j, k = 4 * (mod(tj) * n + mod(ti)), wx = (ti + 0.5) * 0.75, wz = (tj + 0.5) * 0.75;
+      assert.ok(Math.abs(d[k] - H(wx, wz)) < 1e-3); assert.equal(d[k + 1], wx > 5 ? 0 : 1);
+    }
+  }
+});
