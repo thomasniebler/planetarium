@@ -41,14 +41,14 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal }) {
   addEventListener('keyup', (e) => keys.delete(e.code), { signal });
   addEventListener('blur', () => keys.clear(), { signal });
   let drag = null;
-  dom.addEventListener('pointerdown', (e) => { if (!st.on) return; drag = [e.clientX, e.clientY]; }, { signal });
+  dom.addEventListener('pointerdown', (e) => { if (!st.on || drag) return; drag = [e.clientX, e.clientY, e.pointerId]; }, { signal });
   dom.addEventListener('pointermove', (e) => {
-    if (!st.on || !drag) return;
+    if (!st.on || drag?.[2] !== e.pointerId) return;
     const k = (camera.fov * Math.PI) / 180 / dom.clientHeight;
     turn((e.clientX - drag[0]) * k, (e.clientY - drag[1]) * k, 0);
-    drag = [e.clientX, e.clientY]; st.aim = -1; st.far = null; st.hold = 0;
+    drag = [e.clientX, e.clientY, e.pointerId]; st.aim = -1; st.far = null; st.hold = 0;
   }, { signal });
-  addEventListener('pointerup', () => { drag = null; }, { signal });
+  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { if (drag?.[2] === e.pointerId) drag = null; }, { signal });
   dom.addEventListener('wheel', (e) => { if (!st.on) return; e.preventDefault(); st.throttle = Math.max(-0.3, Math.min(1, st.throttle - Math.sign(e.deltaY) * 0.1)); }, { passive: false, signal });
 
   // the body whose gravity rules here: the smallest sphere of influence (a (m/M)^0.4) that contains the ship

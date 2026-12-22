@@ -208,8 +208,9 @@ export function createCar({ scene, low, camera, hooks }) {
     if (!S.driving) return idle;
     if (S.out) return idle;
     if (S.script) { const c = S.script; c.t -= dt; if (c.t <= 0) S.script = null; return c; }
-    const f = has(K, 'KeyW', 'ArrowUp') - has(K, 'KeyS', 'ArrowDown'), r = has(K, 'KeyD', 'ArrowRight') - has(K, 'KeyA', 'ArrowLeft'), air = !!W.phys.state.air && W.phys.state.air.t > 0.15;
-    return { throttle: f, steer: r, handbrake: !!has(K, 'Space'), boost: !!has(K, 'ShiftLeft', 'ShiftRight'), ...(air && has(K, 'Space') && { pitch: f, roll: r }) };   // in the air Space frees the gyros for tricks
+    const cl = (v) => Math.max(-1, Math.min(1, v)), T = S.stick;   // keys and the thumb stick add up
+    const f = cl(has(K, 'KeyW', 'ArrowUp') - has(K, 'KeyS', 'ArrowDown') + (T?.throttle ?? 0)), r = cl(has(K, 'KeyD', 'ArrowRight') - has(K, 'KeyA', 'ArrowLeft') + (T?.steer ?? 0)), air = !!W.phys.state.air && W.phys.state.air.t > 0.15;
+    return { throttle: f, steer: r, brake: T && f <= 0 && has(K, 'Space') ? 1 : 0, handbrake: !!has(K, 'Space'), boost: !!has(K, 'ShiftLeft', 'ShiftRight'), ...(air && has(K, 'Space') && { pitch: f, roll: r }) };   // in the air Space frees the gyros for tricks
   }
 
   function throwDust(dt, s, a) {
@@ -390,6 +391,7 @@ export function createCar({ scene, low, camera, hooks }) {
       const d = Math.hypot(x - W.phys.state.p[0], z - W.phys.state.p[2]); S.script = null; S.mem = {}; S.goal = { x, z, stop, follow, t: follow ? Math.min(25, 8 + d / 12) : 20 + d / 6 };
       return { distM: Math.round(d), seconds: Math.round(d / 25 + 3) };
     },
+    stick(c) { if (c.throttle || c.steer) this.keyDown(); S.stick = c; },   // { throttle, steer } from a thumb
     keyDown() { if (S.goal && S.driving) S.goal = null; S.script = null; },
     // someone on foot walks round it
     block(p) {

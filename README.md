@@ -186,6 +186,12 @@ or dwarf planet – and on to other stars and land on their planets too.
   with its Kirkwood gaps, Jupiter's Trojans, the plutinos in 3:2 resonance with Neptune, the cold and hot classical Kuiper belt,
   the scattered disc and the inner Oort cloud (GPU particles on Kepler orbits; *Solar system → View → Asteroid & Kuiper belts*).
 
+### Phones and tablets
+
+`src/touch.js`: a thumb stick, a free area to look around, and buttons that press the same keys as a keyboard, so each action is written once.
+Only buttons that do something at this place are shown. A mouse takes them away again; `?touch=1` or `?touch=0` settles it. On small screens
+the viewpoints and the settings wait behind *Menu*, and surfaces use smaller cloud and ground textures.
+
 ### Scripting API (for agents, and later multiplayer)
 
 The page exposes `window.planetarium`. Everything in and out is plain JSON, so the same calls and events can later travel over

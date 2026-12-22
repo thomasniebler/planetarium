@@ -38,14 +38,14 @@ export function createShip({ camera, dom, state }) {
   addEventListener('keyup', (e) => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
   let drag = null;
-  dom.addEventListener('pointerdown', (e) => { if (!state.on) return; drag = [e.clientX, e.clientY]; try { dom.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ } });
+  dom.addEventListener('pointerdown', (e) => { if (!state.on || drag) return; drag = [e.clientX, e.clientY, e.pointerId]; try { dom.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ } });
   dom.addEventListener('pointermove', (e) => {
-    if (!state.on || !drag) return;
+    if (!state.on || drag?.[2] !== e.pointerId) return;
     const k = (camera.fov * Math.PI) / 180 / dom.clientHeight; // drag the sky: it follows the pointer
     turn((e.clientX - drag[0]) * k, (e.clientY - drag[1]) * k, 0);
-    drag = [e.clientX, e.clientY]; aim = null;
+    drag = [e.clientX, e.clientY, e.pointerId]; aim = null;
   });
-  const release = () => { drag = null; };
+  const release = (e) => { if (drag?.[2] === e.pointerId) drag = null; };   // a second finger may be on a button
   dom.addEventListener('pointerup', release); dom.addEventListener('pointercancel', release);
   dom.addEventListener('wheel', (e) => { if (!state.on) return; e.preventDefault(); if (state.drive === 'cruise') cruiseThrottle(-Math.sign(e.deltaY) * 0.1); else throttle(-Math.max(-300, Math.min(300, e.deltaY)) * 0.0025); }, { passive: false });
 
