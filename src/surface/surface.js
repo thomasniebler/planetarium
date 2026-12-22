@@ -157,7 +157,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     const out = [{ x: ship.position.x, z: ship.position.z, r: SHIP_R + 1.5 }], near = (o) => Math.hypot(o.x - S.pos.x, o.z - S.pos.z) < 420;
     for (const r of rocksOf(world)) if (r.s > 0.35 && near(r)) out.push({ x: r.x, z: r.z, r: r.s });
     for (const t of world.trees?.list ?? []) if (near(t)) out.push({ x: t.x, z: t.z, r: 0.5 });
-    for (const b of world.towers?.list ?? []) if (near(b)) out.push({ x: b.x, z: b.z, r: Math.hypot(b.w, b.d) / 2 });
+    for (const t of world.towers?.parks?.list ?? []) if (near(t)) out.push({ x:t.x,z:t.z,r:t.r+0.2 });
+    for (const b of world.towers?.list ?? []) if (b.alive && near(b)) out.push({ x: b.x, z: b.z, r: Math.hypot(b.w, b.d) / 2 });
     return out;
   }
 
@@ -1409,6 +1410,12 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
       }
     }
     if (w.towers) {
+      for (const t of w.towers.parks?.list ?? []) {
+        const dx=p.x-t.x, dz=p.z-t.z, d=Math.hypot(dx,dz), r=t.r+0.3;
+        if(d<r && p.y<t.y+t.h) {
+          p.x=t.x+(d>1e-6?dx/d:1)*r; p.z=t.z+(d>1e-6?dz/d:0)*r;
+        }
+      }
       for (const b of w.towers.list) {
         if (!b.alive || b.anim >= 0) continue;
         const hx = b.w / 2 + 0.3, hz = b.d / 2 + 0.3, lx = p.x - b.x, lz = p.z - b.z;

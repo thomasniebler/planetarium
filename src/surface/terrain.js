@@ -242,17 +242,18 @@ const KIND_FRAG = {
     hd = (n3 - 0.5) * 0.08 * fade + (n2 - 0.5) * 0.35 + (tuft - 0.5) * 0.03 * fade * (1.0 - rockF) + (n4 - 0.5) * 0.01
       + rockF * (strata - 0.5) * 0.3;`,
   city: `
-    vec2 cell = wp.xz / 52.0;
+    vec2 pz = wp.xz - uHome;
+    vec2 cell = pz / 52.0;  // same translated grid as city.js
     vec2 fc = abs(fract(cell + 0.5) - 0.5) * 52.0;      // distance from street centre lines
     float fcm = min(fc.x, fc.y);
     float street = 1.0 - smoothstep(5.5, 5.6, fcm);
     float kerb = smoothstep(5.4, 5.6, fcm) * (1.0 - smoothstep(5.8, 6.0, fcm));
-    vec2 pz = wp.xz - uHome; float r = length(pz);
+    float r = length(pz);
     float plaza = smoothstep(46.0, 45.0, r);
     // plaza: concentric rings of stone setts with radial joints, a mosaic ring and a darker inner disc
     #ifdef TLOW
       // LOW: square setts (no atan per pixel), same palette
-      vec2 sq = wp.xz / 1.6;
+      vec2 sq = pz / 1.6;
       vec2 se = abs(fract(sq) - 0.5);
       float jointP = smoothstep(0.44, 0.5, max(se.x, se.y)) * fade;
       float tone = sh21(floor(sq));
@@ -273,11 +274,11 @@ const KIND_FRAG = {
     stone = mix(stone, mix(vec3(0.46, 0.4, 0.3), vec3(0.33, 0.24, 0.2), step(0.5, fract(ang * 16.0 / 6.2832 + tone * 0.0))),
       smoothstep(0.8, 0.2, abs(r - 22.0)));
     // sidewalks: square slabs; streets: asphalt with dashed lane lines
-    vec2 tile = abs(fract(wp.xz / 2.0) - 0.5);
+    vec2 tile = abs(fract(pz / 2.0) - 0.5);
     float grout = smoothstep(0.46, 0.5, max(tile.x, tile.y)) * fade;
     vec3 walk = vec3(0.5, 0.5, 0.52) * (0.95 + 0.1 * n2);
     vec3 asphalt = vec3(0.09, 0.095, 0.11) * (0.85 + 0.3 * n2 + 0.1 * n3);
-    float dash = (1.0 - smoothstep(0.08, 0.14, fcm)) * step(0.5, fract((fc.x < fc.y ? wp.z : wp.x) / 6.0));
+    float dash = (1.0 - smoothstep(0.08, 0.14, fcm)) * step(0.5, fract((fc.x < fc.y ? pz.y : pz.x) / 6.0));
     asphalt = mix(asphalt, vec3(0.85, 0.8, 0.6), dash * 0.8);
     col = mix(walk * (1.0 - 0.22 * grout), asphalt, street);
     col = mix(col, vec3(0.7, 0.7, 0.72), kerb);
@@ -285,7 +286,7 @@ const KIND_FRAG = {
     col *= 0.92 + 0.12 * n2;
     float ring = smoothstep(0.6, 0.0, abs(r - 30.0)) * plaza;
     glow += vec3(0.5, 0.8, 1.0) * ring * (0.25 + 0.9 * (1.0 - uDay));
-    float lane = street * (1.0 - plaza) * (1.0 - smoothstep(0.1, 0.4, fcm)) * step(0.5, fract(dot(wp.xz, vec2(1.0)) / 6.0));
+    float lane = street * (1.0 - plaza) * (1.0 - smoothstep(0.1, 0.4, fcm)) * step(0.5, fract(dot(pz, vec2(1.0)) / 6.0));
     glow += vec3(1.0, 0.8, 0.4) * lane * (0.05 + 0.6 * (1.0 - uDay));
     // warm pools of light under the plaza lamps at night (14 lamps on a 38 m circle)
     #ifdef TLOW

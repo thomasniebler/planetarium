@@ -38,6 +38,7 @@ export function createCar({ scene, low, camera, hooks }) {
     const g = new Map(), w = W.world, R = (o) => addTo(g, o, Math.max(o.r ?? 0, o.hx ?? 0, o.hz ?? 0) + 1);
     for (const r of w.rocks?.list ?? []) if (r.s > 0.12) R(rockSolid(r));
     for (const b of w.towers?.list ?? []) if (Math.hypot(b.x - W.at[0], b.z - W.at[1]) < 1500) R({ x: b.x, z: b.z, hx: b.w / 2, hz: b.d / 2, top: b.y + b.h, ref: b, what: 'tower', alive: () => b.alive && b.anim < 0 });
+    for (const t of w.towers?.parks?.list ?? []) R({ x:t.x,z:t.z,r:t.r,top:t.y+t.h,what:'park tree',alive:()=>true });
     const [hx, hz] = w.towers?.home ?? [0, 0];
     if (w.plaza) {                                               // lamps, planters and benches (createPlaza in props.js)
       for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; R({ x: hx + Math.cos(a) * 38, z: hz + Math.sin(a) * 38, r: 0.1, what: 'lamp', alive: () => true }); }
