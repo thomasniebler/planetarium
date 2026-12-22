@@ -3,10 +3,17 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HARD, REACH, WHEEL_R } from './car-physics.js';
-import { glowTexture } from './sky.js';
 
+const LAMPS = 170;             // brightness of the headlights: by night the ground ahead looks like it does on a dull day
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
+
+// light scattered in the eye: falls off steeply, so that it has no visible rim against the night
+function glareTexture() {
+  const n = 64, d = new Uint8Array(n * n * 4).fill(255);
+  for (let i = 0; i < n * n; i++) { const r = Math.hypot(i % n - 31.5, Math.floor(i / n) - 31.5) / 32, f = Math.max(0, 1 - r); d[4 * i + 3] = 255 * f * f * f / (1 + 12 * r * r); }
+  const t = new THREE.DataTexture(d, n, n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+}
 
 // ---- shapes ---------------------------------------------------------------------------------------------------------
 const bare = (g) => { const h = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(h.attributes)) if (!['position', 'normal', 'uv'].includes(k)) h.deleteAttribute(k); return h; };
@@ -170,13 +177,17 @@ export function createCarModel(low) {
   podG.push(box(1.02, 0.085, 0.07, 0, 1.315, -0.012));
   add(podG, M.carbon); add(lensG, M.lens);
   add([box(0.6, 0.035, 0.02, 0, 0.36, 1.83, -0.2), ...[-1, 1].map((s) => box(0.16, 0.05, 0.03, s * 0.36, 0.36, 1.78, -0.2, s * 0.3))], M.tail);
-  const halos = [];
+  // the glare one sees when looking into the lamps: nothing from behind, so that it never veils the driver's own view
+  const halos = [], glare = { k: 0 };
   if (!low) for (const [x, y, z, w] of [[-0.27, 0.06, -2.05, 1], [0.27, 0.06, -2.05, 1], [0, 1.315, -0.1, 1.5]]) {
-    const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xcfe2ff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: glareTexture(), color: 0xcfe2ff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
+    h.onBeforeRender = (r, sc, cam) => { t1.setFromMatrixPosition(cam.matrixWorld).sub(t2.setFromMatrixPosition(h.matrixWorld)).normalize(); h.material.opacity = 0.8 * glare.k * Math.max(0, -t1.dot(t2.setFromMatrixColumn(root.matrixWorld, 2))) ** 3; };
     h.position.set(x, y, z); h.scale.set(w, w * 0.7, 1); h.visible = false; root.add(h); halos.push(h);
   }
-  const spot = new THREE.SpotLight(0xe8f0ff, 0, 260, 0.62, 0.7, 1.25);
-  spot.position.set(0, 1.0, -1.6); spot.target.position.set(0, -1.1, -20); spot.visible = false; root.add(spot, spot.target);
+  // Pointed just under the horizon with a soft rim: the ground close by sits in the rim and is lit steeply, the far ground
+  // sits in the middle and is lit at a grazing angle, which together gives an even carpet of light.
+  const spot = new THREE.SpotLight(0xe8f0ff, 0, 260, 0.5, 1, 1.1);
+  spot.position.set(0, 1.0, -1.6); spot.target.position.set(0, 0.2, -20); spot.visible = false; root.add(spot, spot.target);
 
   // --- the booster and its flame
   const bell = new THREE.LatheGeometry([[0.05, 0], [0.07, 0.05], [0.12, 0.16], [0.155, 0.3], [0.165, 0.32]].map(([r, y]) => new THREE.Vector2(r, y)), low ? 14 : 28);
@@ -324,8 +335,8 @@ export function createCarModel(low) {
       flagG.attributes.position.needsUpdate = true;
       // lights and flame
       const L = o.lights ?? 0; M.lens.color.setScalar(0.35 + 5 * L); M.tail.color.setRGB(o.braking ? 5 : 0.35 + 0.9 * L, o.braking ? 0.3 : 0.02, 0.02);
-      for (const h of halos) { h.visible = L > 0.05; h.material.opacity = 0.35 * L; }
-      spot.visible = !!o.spot; spot.intensity = 1900 * L;
+      glare.k = L; for (const h of halos) h.visible = L > 0.05;
+      spot.visible = !!o.spot; spot.intensity = LAMPS * L;
       flame.visible = (o.boost ?? 0) > 0.02; flameM.uniforms.uT.value = o.t; flameM.uniforms.uP.value = o.boost ?? 0; flameM.uniforms.uVac.value = o.air > 0.02 ? 0 : 1;
       DIRT.uDirt.value = o.dirt ?? 0;
     },
