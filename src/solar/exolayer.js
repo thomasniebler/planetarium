@@ -14,6 +14,7 @@ import { EQ2SCENE } from '../galaxy/skymath.js';
 import { ellipsePoint } from '../galaxy/planetmath.js';
 import { systemLayout } from '../galaxy/exoplanets.js';
 import { worldOf, starColour } from '../galaxy/exoworlds.js';
+import { readSiteOf } from './landing.js';
 
 export const U = 1e5;
 const LOG_V = '#include <common>\n#include <logdepthbuf_pars_vertex>\n';
@@ -179,6 +180,8 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
     // fly from rel (AU, scene axes, from the star), looking along quat (scene axes)
     startPilot(rel, quat) { pilot.enter([rel.x, rel.y, rel.z], quat); },
     takeoffFrom(i, up, km) { pilot.takeoff(i, up, km); },
+    // what the map shows round a landing site on body i (see site.js)
+    readSite: (i, up) => readSiteOf(bake, sim, bodies[i], i, up),
     stopPilot() { pilot?.leave(); },
     // the ship relative to the star (AU, scene axes)
     shipFromStar: (out) => { const P = pilot.position([0, 0, 0]); return out.set(P[0], P[1], P[2]); },
@@ -215,7 +218,8 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
         b.group.position.set(tmp.x * U - origin[0], tmp.y * U - origin[1], tmp.z * U - origin[2]);
         b.group.scale.setScalar(sim.radius[i] * U);
         b.group.visible = !!sim.alive[i] && !(i === 0 && starGone);
-        b.mesh.rotation.y += dt * 0.02;
+        // the spin is for show (a turn in five minutes); it dies away on approach, so that one lands where one was heading
+        b.mesh.rotation.y += dt * 0.02 * (i === pilot.state.nearest ? Math.max(0, Math.min(1, pilot.state.alt / sim.radius[i] / 2.5 - 0.2)) : 1);
         if (b.orbit) { b.orbit.position.copy(light.position); b.orbit.visible = !!sim.alive[i]; }
         if (b.glow) {
           b.glow.visible = !starGone; b.glow.position.copy(b.group.position);

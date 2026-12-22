@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { fbm, ridged, noise, hash, smooth, GLSL_NOISE, patchMaterial } from './noise.js';
 import { ATMO_GLSL } from './atmosphere.js';
+import { groundRange, gridAt } from '../solar/site.js';
 
 
 function craters(x, z, s, S, dens) {
@@ -27,6 +28,7 @@ function craters(x, z, s, S, dens) {
 }
 
 // Returns { H(x,z) height incl. curvature, raw(x,z), aux(x,z) 0..1 (lava glow), water: level|null, h0 }
+// spec.site.map (optional, see src/solar/site.js): the planet's map around the site, whose large shapes the ground follows
 export function heightField(spec) {
   const kind = spec.kind, s = (spec.seed | 0) % 100000;
   const R = Math.max(1000, spec.radiusKm * 1000);
@@ -35,6 +37,10 @@ export function heightField(spec) {
   const vx = Math.cos(vAng) * vDist, vz = Math.sin(vAng) * vDist;   // lava world volcano
   const islandR = 70 + 45 * hash(7, 8, s);
   let raw, aux = () => 0, water = null;
+  const map = spec.site?.map ?? null, sea = !!map && spec.site.hasSea;
+  // the map's height at (x, z): above the sea if there is one in sight, else relative to the site
+  const base = !map || sea ? 0 : gridAt(map, map.height, 0, 0);
+  const F = map ? (x, z) => gridAt(map, map.height, x, z) - base : () => 0;
 
   if (kind === 'rock') {
     raw = (x, z) => {
@@ -60,12 +66,13 @@ export function heightField(spec) {
       const r = Math.hypot(x, z);
       const m = ridged(x / 1100, z / 1100, s + 3, 4);
       return 1.2 * fbm(x / 110, z / 110, s, 3) + 7 * fbm(x / 800, z / 800, s + 1, 3)
-        + smooth(700, 3800, r) * 520 * m * m;
+        + smooth(700, 3800, r) * (map?.cap ? 90 : 520) * m * m;   // an ice cap is a sheet, not a mountain range
     };
   } else if (kind === 'lava') {
+    const wide = map ? 0.5 + 2 * map.heat : 1;   // more rivers where the map glows
     const chan = (x, z) => {
       const w = 0.9 * fbm(x / 900, z / 900, s + 30, 2);
-      return 1 - smooth(0.015, 0.07, Math.abs(fbm(x / 420 + w, z / 420 - w, s + 21, 3)));
+      return 1 - smooth(0.015 * wide, 0.07 * wide, Math.abs(fbm(x / 420 + w, z / 420 - w, s + 21, 3)));
     };
     const cone = (x, z) => {
       const dv = Math.hypot(x - vx, z - vz);
@@ -92,8 +99,11 @@ export function heightField(spec) {
   } else if (kind === 'terran') {
     raw = (x, z) => {
       const r = Math.hypot(x, z), m = ridged(x / 4200, z / 4200, s + 3, 4);
-      return 2.5 * fbm(x / 80, z / 80, s, 3) + 20 * fbm(x / 450, z / 450, s + 2, 4) + 55 * fbm(x / 2200, z / 2200, s + 4, 3)
-        + smooth(1500, 7000, r) * 750 * m * m;
+      const small = 2.5 * fbm(x / 80, z / 80, s, 3), hills = 20 * fbm(x / 450, z / 450, s + 2, 4) + 55 * fbm(x / 2200, z / 2200, s + 4, 3);
+      if (!map) return small + hills + smooth(1500, 7000, r) * 750 * m * m;
+      // mountains where the map has them; low, even land towards the sea, so that the coast stays where it is
+      const mt = Math.max(0, gridAt(map, map.rugged, x, z)), inland = sea ? smooth(0, 150, F(x, z)) : 1;
+      return small + hills * (0.12 + 0.88 * inland) + smooth(1500, 7000, r) * (90 + 1300 * mt) * inland * m * m;
     };
   } else if (kind === 'city') {
     raw = (x, z) => 1.2 * fbm(x / 900, z / 900, s, 2);
@@ -101,6 +111,14 @@ export function heightField(spec) {
     raw = () => -1e6;
   }
 
+  if (map && spec.kind !== 'gas') {
+    const local = raw;
+    if (spec.kind === 'ocean') raw = (x, z) => Math.max(local(x, z), F(x, z));   // land in sight across the water
+    else if (sea && spec.kind === 'terran') {
+      const lift = Math.max(0, 4 - local(0, 0) - F(0, 0));                       // the ship never stands in the surf
+      raw = (x, z) => local(x, z) + F(x, z) + lift * Math.exp(-(x * x + z * z) / 90000);
+    } else raw = (x, z) => local(x, z) + F(x, z);
+  }
   const h0 = raw(0, 0);
   // Flatten a landing pad around the origin (the ship and the player stand there).
   const flat = (x, z) => smooth(18, 70, Math.hypot(x, z));
@@ -109,7 +127,7 @@ export function heightField(spec) {
     return h0 + (raw(x, z) - h0) * t - (x * x + z * z) / (2 * R);
   };
   if (kind === 'terran') {
-    water = h0 - 3 - 5 * hash(9, 9, s);
+    water = sea ? 0 : h0 - 3 - 5 * hash(9, 9, s);
   }
   const auxF = (x, z) => aux(x, z) * flat(x, z);
   return { H, raw, aux: auxF, water, h0, R };
@@ -332,6 +350,16 @@ export function terrainMaterial(spec, low) {
   const c = spec.colors || {};
   const kind = KIND_FRAG[spec.kind] ? spec.kind : 'rock';
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  // the planet's map around the site: how the ground's colour changes with distance (texels hold a third of the factor)
+  const map = spec.site?.map ?? null;
+  let tint = null;
+  if (map) {
+    const px = new Uint8Array(4 * map.n * map.n).fill(255);
+    for (let i = 0; i < map.n * map.n; i++) for (let k = 0; k < 3; k++) px[4 * i + k] = Math.round(map.tint[3 * i + k] * 85);
+    tint = new THREE.DataTexture(px, map.n, map.n);
+    tint.minFilter = tint.magFilter = THREE.LinearFilter; tint.needsUpdate = true;
+    mat.addEventListener('dispose', () => tint.dispose());
+  }
   const u = {
     uC1: { value: new THREE.Color().fromArray(c.ground || [0.5, 0.5, 0.5]) },
     uC2: { value: new THREE.Color().fromArray(c.ground2 || c.ground || [0.4, 0.4, 0.4]) },
@@ -342,14 +370,18 @@ export function terrainMaterial(spec, low) {
     uHot: { value: Math.min(1, Math.max(0, ((spec.tempK || 200) - 300) / 900)) },
     uSunCol: { value: new THREE.Color(1, 1, 1) },
     uSunDirW: { value: new THREE.Vector3(0, 1, 0) },
+    tMap: { value: tint }, uMapHalf: { value: map?.half ?? 1 },
   };
   mat.userData.u = u;
-  if (low) mat.defines = { TLOW: '' };
-  patchMaterial(mat, 'terrain-' + kind + (low ? '-low' : ''), {
+  mat.defines = { ...(low && { TLOW: '' }), ...(map && { SITE_MAP: '' }) };
+  patchMaterial(mat, 'terrain-' + kind + (low ? '-low' : '') + (map ? '-map' : ''), {
     uniforms: u,
     ...TERRAIN_GLSL,
     fragPars: `${GLSL_NOISE}
       uniform vec3 uC1; uniform vec3 uC2; uniform float uTime; uniform float uDay; uniform float uWater; uniform vec2 uWind; uniform float uHot;
+      #ifdef SITE_MAP
+        uniform sampler2D tMap; uniform float uMapHalf;
+      #endif
       uniform vec3 uSunCol; uniform vec3 uSunDirW;
       varying float vAux; varying vec3 vWP; varying vec3 vWN;
       #ifdef TLOW
@@ -378,6 +410,9 @@ export function terrainMaterial(spec, low) {
       #endif
       vec3 col = uC1; float hd = 0.0; vec3 glow = vec3(0.0);
       ${KIND_FRAG[kind]}
+      #ifdef SITE_MAP
+        col *= 3.0 * texture2D(tMap, vec2(wp.x, -wp.z) / uMapHalf * 0.5 + 0.5).rgb;
+      #endif
       // cavity darkening: hollows in the bump field get less sky light
       col *= 0.85 + 0.15 * smoothstep(-0.15, 0.1, hd);
       diffuseColor.rgb = col;`,
@@ -389,7 +424,7 @@ export function terrainMaterial(spec, low) {
 
 export function createTerrain(spec, hf, low) {
   const N = low ? 84 : 128, M = low ? 112 : 168;
-  const Rmax = Math.min(40000, Math.max(500, Math.sqrt(2 * hf.R * 160) * 1.3));
+  const Rmax = groundRange(hf.R);
   const radii = ringRadii(N, Rmax, 2.2);
   const geo = polarGrid(N, M);
   const aux = new Float32Array(N * M);

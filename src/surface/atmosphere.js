@@ -24,10 +24,11 @@ export function atmosphereParams(spec) {
   const c = spec.colors || {};
   const p = spec.pressureBar || 0, g = Math.max(0.05, spec.g || 9.81);
   const on = !!c.sky && p > 0.001;
+  const kind = spec.airKind ?? spec.kind;   // the air is the planet's, whatever the ground at the site (site.js)
   // column mass relative to Earth's (p / g): what sets the optical depth of a well-mixed gas
   const column = (p / g) / (1.013 / 9.81);
   // scale height H = R T / (M g) with a rough molar mass (hydrogen for giants, CO2 for desert worlds, N2 otherwise)
-  const M = spec.kind === 'gas' ? 0.0023 : spec.kind === 'desert' ? 0.044 : 0.029;
+  const M = kind === 'gas' ? 0.0023 : kind === 'desert' ? 0.044 : 0.029;
   const Hs = clamp(8.314 * (spec.tempK || 250) / (M * g), 2500, 60000);
   const sky = c.sky || [0, 0, 0], haze = c.haze || sky;
   // "Rayleigh" spectrum from the sky colour, sharpened (real Rayleigh goes as lambda^-4, a colour swatch is softer)
@@ -36,18 +37,18 @@ export function atmosphereParams(spec) {
   // Nitrogen-oxygen air (Earth-like, ocean and city worlds) is pulled halfway to a true lambda^-4 spectrum, so red is
   // scattered clearly less than green. With a swatch where red ~ green the low sun turns khaki instead of orange and
   // the whole sky goes sepia.
-  if (['terran', 'ocean', 'city'].includes(spec.kind)) spec3 = spec3.map((v, i) => 0.5 * v + 0.5 * [0.14, 0.36, 1][i]);
+  if (['terran', 'ocean', 'city'].includes(kind)) spec3 = spec3.map((v, i) => 0.5 * v + 0.5 * [0.14, 0.36, 1][i]);
   const tauR0 = on ? clamp(0.27 * Math.pow(column, 0.7), 0.02, 4.5) : 0;
   // Mie / dust: a little everywhere there is air, a lot on desert worlds and in thick hazy atmospheres
   let tauM = on ? 0.05 * Math.sqrt(column) : 0;
-  if (on && spec.kind === 'desert') tauM += 0.3;
-  if (on && spec.kind === 'city') tauM += 0.03;
-  if (on && spec.kind === 'lava') tauM += 0.25;
+  if (on && kind === 'desert') tauM += 0.3;
+  if (on && kind === 'city') tauM += 0.03;
+  if (on && kind === 'lava') tauM += 0.25;
   tauM = Math.min(tauM, 3);
   const hmx = Math.max(1e-3, ...haze);
   const albedo = haze.map((v) => clamp(0.35 + 0.65 * v / hmx, 0, 1));
   // dust grains much larger than the wavelength: strongly forward-scattering, more so at short wavelengths
-  const gM = spec.kind === 'desert' ? [0.62, 0.7, 0.84] : [0.72, 0.74, 0.76];
+  const gM = kind === 'desert' ? [0.62, 0.7, 0.84] : [0.72, 0.74, 0.76];
   // Thin, clean air scatters without absorbing (Rayleigh: extinction = scattering, so the low sun reddens). A thick
   // hazy atmosphere like Titan's mostly absorbs the colours it does not scatter (tholins eat the blue), so its
   // extinction is closer to grey and the sky stays the colour of its haze instead of turning complementary.
