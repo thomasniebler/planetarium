@@ -13,6 +13,7 @@
   <div id="flight-controls" hidden aria-label="Ship controls">
     <button id="ship-view" type="button" aria-pressed="true" title="Toggle ship view (V)">Ship view</button>
     <button id="ship-weapon" type="button" aria-pressed="false" title="Toggle galaxy weapon (Y)">Laser</button>
+    <button id="ship-beacon" type="button" aria-pressed="false" title="Toggle Earth beacon (U)">Beacon</button>
     <button id="ship-fire" type="button" title="Fire (Space)">Fire</button>
   </div>
   <div id="top" class="hud">
@@ -21,6 +22,7 @@
     <div class="date" id="date"></div>
     <div class="sub" id="speed"></div>
     <div class="sub" id="event" role="status"></div>
+    <div id="beacon-status" class="sub" hidden aria-label="Earth light beacon status"></div>
   </div>
   <div id="dock">
     <div id="gravity" role="group" aria-label="Gravity here" hidden></div>

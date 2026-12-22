@@ -10,7 +10,9 @@ import { discoverWorlds } from '../world-discovery.js';
 import { distanceText, planetName } from '../catalogue-search.js';
 import { installCommands } from '../commands.js';
 import { openExperiment } from '../solar/experiment-panel.js';
-import { cameraPause, orbitOwner, novaYears } from './clocks.js';
+import { createEarthBeacon } from './earth-beacon.js';
+import { LIGHT_RANGE_LY } from './lightcone.js';
+import { cameraPause, orbitOwner, novaYears, flightYears } from './clocks.js';
 import { evidence } from './evidence.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -61,6 +63,7 @@ const M31V = m31Velocity(GALAXIES);
 const KPC_MLY = 3261.56 / 1e6; // million light-years per kpc
 
 const params = {
+  beaconExp: 0,
   evidence: true,
   friction: true, mwMass: 1, m31Mass: 1, gravity: 1, thrown: null,
   m31Tangential: Number(query.get('vt') ?? Math.round(M31V.tangential)),
@@ -134,6 +137,7 @@ const glowTex = (() => {
 })();
 const labelRoot = document.getElementById('labels');
 const bursts = createGalaxyBursts(scene, glowTex, LOW);
+const beacon = createEarthBeacon(scene, rel);
 const galaxyVisibility = name => bursts.visibility(name);
 let shipView = null, showShip = true, galaxyWeapon = false;
 const flightControls = document.getElementById('flight-controls');
@@ -903,6 +907,9 @@ fShip.add(craft, 'lapseExp', LAPSE_MIN, 7, 0.01).name('Time-lapse: 10^x years/s'
 fShip.add(craft, 'relativity').name('Relativistic view');
 fShip.add({ stop: () => ship.stop() }, 'stop').name('Full stop');
 const fLight = gui.addFolder('Light and time');
+fLight.add({ go: () => launchBeacon() }, 'go').name('Launch Earth light beacon');
+fLight.add(params, 'beaconExp', -4, 3, 0.1).name('Beacon playback: 10^x years/s');
+fLight.add({ clear: () => clearBeacon() }, 'clear').name('Clear Earth beacon');
 fLight.add(params, 'lightTime').name('Light travel time');
 fLight.add({ go: () => explode() }, 'go').name('Blow up the selected star (B)');
 fLight.add(params, 'novaExp', -4, 4, 0.01).name('Supernova clock: 10^x years/s');
@@ -967,6 +974,7 @@ const PHONE = Math.min(innerWidth, innerHeight) < 500;
 if (innerWidth < 700 || PHONE || matchMedia('(pointer: coarse)').matches) gui.close();
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || onSurface) return; // on foot: src/surface has the keys
+  if (craft.on && e.code === 'KeyU' && !e.ctrlKey && !e.metaKey && !e.altKey) { if (!e.repeat) toggleBeacon(); return; }
   if (craft.on && e.code === 'KeyV') { toggleShipView(); return; }
   if (craft.on && e.key.toLowerCase() === 'y') { toggleWeapon(); return; }
   if (craft.local) { // among the planets: W/S/Q/E, arrows, wheel and drag are pilot.js's
@@ -1014,6 +1022,52 @@ const timeEl = document.getElementById('date'), speedEl = document.getElementByI
 const flashEl = document.getElementById('flash');
 const eventEl = document.getElementById('event'), helpEl = document.getElementById('help'), creditsEl = document.getElementById('credits');
 const HELP_SPACE = helpEl.textContent;
+const beaconStatus = document.getElementById('beacon-status');
+function clearBeacon() {
+  beacon.reset(); beaconStatus.hidden = true;
+  document.getElementById('ship-beacon').setAttribute('aria-pressed', 'false');
+}
+function launchBeacon() {
+  if (onSurface || sight.on || (halo?.t ?? 0) > 0.02 || params.rewind > 0) {
+    toast('Use the present-day space or ship view for this local light experiment.'); return;
+  }
+  const i = solar.sim.index.get('Earth');
+  if (!solar.sim.alive[i]) { toast('Earth is gone. Restore the Solar system to launch a beacon.'); return; }
+  const offset = solar.bodyAU(i, new THREE.Vector3()).sub(solar.bodyAU(0, new THREE.Vector3()))
+    .applyQuaternion(SOLAR_Q).multiplyScalar(AU_KPC);
+  if (camera.position.distanceTo(sunWorld.clone().add(offset)) / LY_KPC > LIGHT_RANGE_LY) {
+    toast('Fly within 1,000 light-years of Earth for the local inertial beacon model.'); return;
+  }
+  beacon.launch(offset, sunWorld, camera.position, new Date(solar.dateMs()).toISOString().slice(0,10));
+  beaconStatus.hidden = false;
+  beaconStatus.textContent = 'Earth beacon emitted · Waiting for the front…';
+  document.getElementById('ship-beacon').setAttribute('aria-pressed','true');
+  toast('Earth beacon emitted. Follow the cyan light front and watch for reception.', 6);
+}
+function toggleBeacon() { if (beacon.active) clearBeacon(); else launchBeacon(); }
+document.getElementById('ship-beacon').onclick = toggleBeacon;
+function updateBeacon(dt) {
+  if (!beacon.active) return;
+  // Free camera, warp and cruise are fictional observer paths. In physical interstellar
+  // flight the front advances with exactly the coordinate clock used by the ship.
+  const physical = craft.on && !craft.local && ['sublight','engine'].includes(craft.drive);
+  const mode = physical ? 'Coordinate time' : 'Playback / fictional flight';
+  if ((halo?.t ?? 0) > 0.02 || params.rewind > 0 || sight.on || onSurface) { clearBeacon(); return; }
+  const rate = physical ? flightYears(dt,craft) : dt * 10 ** params.beaconExp;
+  const b = beacon.update(sunWorld, camera.position, rate, mode);
+  if (b.expired) {
+    beaconStatus.textContent = 'Earth beacon · Outside the local model (1,000 ly / 2,000 years). Clear or relaunch.';
+    return;
+  }
+  const old = b.emissionOffset < 0 ? 'Awaiting the front' : 'Inside the light front';
+  const seenDate = new Date(Date.parse(b.date) + b.emissionOffset * 31557600000).toISOString().slice(0,10);
+  const last = b.last ? ' · Last ' + b.last.kind + ' at +' + fmtYears(b.last.time) + ' (' + b.count + ' crossings)' : '';
+  if (hudTick <= 0 || b.hits.length) beaconStatus.textContent = 'Earth beacon ' + b.date + ' · ' + mode + ' · ' + old +
+    '\nFront ' + fmtLy(b.age) + ' · Earth emitter ' + fmtLy(b.distance) + ' away · Earth seen ~' + seenDate + last;
+  for (const e of b.hits) {
+    emitApi('beacon-crossing', { kind:e.kind, years:e.time, distanceLy:e.distanceLy, mode });
+  }
+}
 const modeBtns = [...document.querySelectorAll('#modes button[data-mode]')] // not the Manual button;
 modeBtns.forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 function searchDetail({ name, item, planet }) {
@@ -1037,7 +1091,7 @@ function searchDetail({ name, item, planet }) {
 }
 const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => b.name), ...GOTO.slice(1), ...FOCI.slice(1)], {
   mode: setMode, experiment: openExperiment,
-  sky: () => sky, distance: searchDetail,
+  sky: () => sky, distance: searchDetail, beacon: launchBeacon,
   discover(filter, scope) {
     if (!exo || !sky) return { entries: [], note: 'Loading the catalogue…' };
     const origin = sceneToEq(camera.position.clone().sub(sunWorld).multiplyScalar(1000).toArray());
@@ -1602,6 +1656,7 @@ function frame(now, xrFrame) {
   }
 
   tripFrame();
+  updateBeacon(dtReal);
 
   // Simulated particles stand in for a whole galaxy. Close to the Sun, where real stars are known, they step aside.
   const dSunKpc = camera.position.distanceTo(sunWorld);
@@ -1835,7 +1890,7 @@ touch = createTouch({
   move: (x, y) => { if (onSurface) surface?.stick(x, y); }, look: (dx, dy) => { if (onSurface) surface?.look(dx, dy); },
   state() {
     if (onSurface) { const c = surface?.active ? surface.can : {}; return { mode: surface?.rover?.driving ? 'drive' : 'walk', use: c.use, takeoff: c.takeoff, call: c.callrover, carrying: c.drop }; }
-    if (craft.on) return { mode: 'ship', local: !!craft.local, near: !!craft.local && LL().pilot.state.nearest > 0, weapon: galaxyWeapon ? 'Pulse' : 'Laser' };
+    if (craft.on) return { mode: 'ship', local: !!craft.local, near: !!craft.local && LL().pilot.state.nearest > 0, weapon: galaxyWeapon ? 'Pulse' : 'Laser', beacon: beacon.active };
     return { mode: sight.on ? 'earth' : 'space', paused: params.paused };
   },
 });

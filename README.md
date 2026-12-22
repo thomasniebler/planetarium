@@ -31,6 +31,21 @@ accuracy or establish chaos.
 
 See [the experiment roadmap](https://github.com/thomasniebler/planetarium/issues/12) for the visual comparison and replay work.
 
+## Earth light beacon
+
+Use **Beacon** (U, or More → Beacon on touch devices) while aboard the ship, or search for **Launch Earth light beacon**.
+The dated emission originates at Earth's modelled position when launched. The cyan spherical
+front expands at c in a local inertial frame anchored to the Sun. The HUD reports the radius,
+distance, retarded Earth date and reception/overtaking events. It uses the same coordinate
+time as the sublight and constant-acceleration flight modes; cruise, warp and camera movement
+are fictional paths with their own playback rate under Light and time. On a surface playback
+is suspended. Relaunch or clear via the same control.
+
+The calculation is local to 1,000 light-years and 2,000 elapsed years. It ignores moving emitters,
+gravitational delay and expansion. Between animation frames the observer follows a straight
+segment; both crossings can be recorded when a fictional superluminal path enters and exits the front.
+The latest 64 crossing events are kept by the model, with the most recent event and total count in the HUD.
+
 ## Space Detective and a bounded research agent
 
 Open **Experiments → Space Detective** to infer a planet's period from simulated stellar photometry.
