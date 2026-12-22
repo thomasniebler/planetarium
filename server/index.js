@@ -22,7 +22,8 @@ export function createLive(options = {}) {
     req.on('data', (d) => { body += d; if (body.length > 2 * o.bytes) { answer(413); req.destroy(); } });
     req.on('end', async () => {
       let m = null; try { m = JSON.parse(body); } catch { /* not ours */ }
-      const { text, why } = await o.remarks.remark(addressOf(req) ?? 'someone', m); answer(why === 'unknown' ? 400 : 200, text ? { text } : { text: null, why });
+      // (whatever goes wrong with one request must not end the service for everyone)
+      try { const { text, why } = await o.remarks.remark(addressOf(req) ?? 'someone', m); answer(why === 'unknown' ? 400 : 200, text ? { text } : { text: null, why }); } catch (e) { console.error(e); answer(500); }
     });
   });
   http.requestTimeout = 10000;
@@ -53,7 +54,8 @@ export function createLive(options = {}) {
       const now = performance.now(); left = Math.min(o.burst, left + (now - last) / 1000 * o.perSecond) - 1; last = now;
       if (left < 0) return ws.close(1008, 'too many messages');
       let m = null; if (!binary) try { m = JSON.parse(data); } catch { /* not ours */ }
-      if (!rooms.hear(p, m)) ws.close(1008, 'not understood');
+      let ours = false; try { ours = rooms.hear(p, m); } catch (e) { console.error(e); }
+      if (!ours) ws.close(1008, 'not understood');
     });
     ws.on('close', () => {
       rooms.exit(p); if (!address) return;

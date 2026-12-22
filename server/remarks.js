@@ -31,12 +31,13 @@ How they sound:
 - I said I would be back after tea. I am a slow drinker.
 - We measure our city not in towers but in conversations.`;
 
+const listed = (list, k) => typeof k === 'string' && Object.hasOwn(list, k);
 const whole = (v, most) => Number.isInteger(v) && v >= 0 && v <= most;
 // what the page says has happened, or null if any of it is not from our lists
 export function situation(m) {
-  if (!m || typeof m !== 'object' || !Object.hasOwn(EVENTS, m.event) || !Object.hasOwn(STANCES, m.stance) || typeof m.name !== 'string' || m.name.length > 60 || !NAME.test(m.name)) return null;
+  if (!m || typeof m !== 'object' || !listed(EVENTS, m.event) || !listed(STANCES, m.stance) || typeof m.name !== 'string' || m.name.length > 60 || !NAME.test(m.name)) return null;
   const { event, stance, name, visits = 1, days = null, deeds = {}, beliefs = [] } = m;
-  if (!whole(visits, 1e5) || visits < 1 || days !== null && !whole(days, 90) || !deeds || typeof deeds !== 'object' || !Array.isArray(beliefs) || beliefs.length > 3 || !beliefs.every((b) => Object.hasOwn(BELIEFS, b))) return null;
+  if (!whole(visits, 1e5) || visits < 1 || days !== null && !whole(days, 90) || !deeds || typeof deeds !== 'object' || !Array.isArray(beliefs) || beliefs.length > 3 || !beliefs.every((b) => listed(BELIEFS, b))) return null;
   if (Object.entries(deeds).some(([k, n]) => !Object.hasOwn(DEEDS, k) || !whole(n, 80))) return null;
   return { event, stance, name, visits, days, deeds, beliefs };
 }
