@@ -15,6 +15,7 @@ JSON both ways, one room per body. Names are rolled by the service, and there is
 | `{ t: 'at', u: [x, y, z], h, yaw, doing, ship? }` | the direction on the globe's map, metres above the ground there, heading (radians from the map's north), `walk`, `drive` or `fly`, the place of the ship |
 | `{ t: 'emote', what }` | one of a fixed list (`EMOTES`) |
 | `{ t: 'leave' }`, `{ t: 'who' }` | leave the room; how many are where |
+| `{ t: 'where', mode, star?, near?, u?, rel?, pc? }` | where in the universe (`src/net/whereabouts.js` says what the fields mean); told to everybody who has said the same of themselves |
 
 | From the service | |
 |---|---|
@@ -23,6 +24,7 @@ JSON both ways, one room per body. Names are rolled by the service, and there is
 | `{ t: 'came', … }`, `{ t: 'left', id }`, `{ t: 'emote', id, what }` | others in the room |
 | `{ t: 'at', players }` | everyone who moved, at most ten times a second |
 | `{ t: 'who', online, rooms }` | |
+| `{ t: 'sky', all?, at, gone? }` | who is somewhere else in the universe now, about once a second; `all`: everybody, once at the start; `gone`: who has left |
 
 Limits: pages from our own address only, 200 connections, 12 per visitor's address (if the proxy names it), 24 people per room, 512 bytes and
 15 messages a second. Whoever sends anything else is disconnected.
