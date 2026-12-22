@@ -2,6 +2,7 @@
 // &tex=mars|exo_terran|.. &lat=..&lon=.. [&tseed=..&tint=r,g,b]: the ground at that spot of a painted globe, with the
 // globe's map of the surroundings (0.12 radii each way) as an inset
 // &place[=x,z][&at=glockner]: measured ground round Würzburg or another place, x m east and z m south of its centre (default: where one starts)
+// &people=murrak|ikkar|..: who lives in the city; &seed=..: other animals (24 of them)
 // (optional &yaw=..&pitch=.. &low=1 &sun=x,y,z). Simulates the main page: blows up sky bodies when they are shot.
 import * as THREE from 'three';
 import { createSurface } from './surface.js';
@@ -132,8 +133,11 @@ async function go(k) {
     const { field } = heightField(spec), R = field.R, m = findMountain(field, n([0.4, 0.3, -0.8]));
     if (m) { field.setPads([landingPad(field, m.u)]); const frame = createFrame([[R, 0, 0], [0, R, 0], [0, 0, R]], m.u), [x, , z] = frame.at(m.summit.u); spec.ground = { field, frame }; spec.view = { yaw: Math.atan2(-x, -z), pitch: 0.12 }; console.log('[mountain]', JSON.stringify(m.summit), Math.round(Math.hypot(x, z))); }
   }
+  if (q.has('tex') && k === 'earth') spec.at = { lat: +(q.get('lat') ?? 0), lon: (+(q.get('lon') ?? 0) + 360) % 360 - 180 };      // (which animals live there)
   if (q.has('sun')) spec.sun.dir = n(q.get('sun').split(',').map(Number));
   if (q.has('yaw')) spec.view = { yaw: +q.get('yaw'), pitch: +(q.get('pitch') || 0) };
+  if (q.has('people')) spec.people = q.get('people');
+  if (q.has('seed')) { spec.seed = +q.get('seed'); spec.life = { ...spec.life, aliens: 24 }; }
   if (q.has('night')) spec.sun.dir = n([0.5, -0.3, 0.2]);
   const ms = surface.enter(spec);
   console.log(`[enter] ${k} ${ms.toFixed(0)} ms`);

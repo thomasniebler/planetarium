@@ -12,7 +12,7 @@ const SECTIONS = [
       <li><b>Fly through space</b> – a free camera. Drag to turn, scroll to zoom from the moons out to the cosmic web, click any name to fly there.</li>
       <li><b>View from Earth</b> – the sky as you would see it from a place on Earth, today (E).</li>
       <li><b>Spaceship</b> – take the controls where the camera is (F).</li>
-      <li><b>On foot</b> – start in Würzburg, in the vineyards above the town, next to your ship, with a crate to deliver to Mars. A ship that comes down within 60 km lands there too. Hills, river, woods and buildings there are real; so are the mountains round the Grossglockner, with their road (N on foot, or search for “mountains”); the rest of the Earth has its real continents and mountains, with made-up detail.</li>
+      <li><b>On foot</b> – start in Würzburg, in the vineyards above the town, next to your ship, with a crate to deliver to Mars. A ship that comes down within 60 km lands there too. Hills, river, woods, buildings, streets, tracks and bridges there are real, the people, cars and trains on them are made up: walk up to someone and press E. Elsewhere you meet animals that live in the region. The mountains round the Grossglockner are real, too, with their road (N on foot, or search for “mountains”). The rest of the Earth has its real continents and mountains, with made-up detail.</li>
     </ul>
     <p>Three quick things to try: press <b>On foot</b> and walk to the crate; open <i>Real sky → Fly to the nearest life</i>;
     or select a star and press <b>B</b>.</p>
@@ -130,11 +130,17 @@ const SECTIONS = [
       <li>Surfaces are made from what is known – size, mass, temperature: gas giants, lava worlds, deserts, ice, oceans and
         Earth-like worlds, with plants coloured by their star's light. What you see from above is what you land on: ice on the
         cap, an island in the sea, desert or green land. Details smaller than the globe shows are made up, and so is the weather.</li>
-      <li><b>Life:</b> about one star in five has a world with animals: herds of grazers, runners, armoured crawlers, gliders in
-        the wind, drifting bells on gas giants. They are invented, but built and moved by real rules: strong gravity makes them stout, weak gravity
-        tall, and it decides how fast they walk and run. Come slowly and they get used to you; press E near one for its field notes and its opinion of you. A few habitable worlds are planet-wide
-        cities, home of the <i>Order of the Slow Lantern</i> – tall, robed, kind and wiser than you. They offer tea and riddles.
-        They remember you: tea and a slow rover make them come over, a laser makes them keep away, and they say so on your next visit. This is kept
+      <li><b>Life:</b> about one star in five has a world with animals: herds of grazers, runners, armoured crawlers, long-legged giants, colossi, small hoppers, gliders in
+        the wind, drifting bells on gas giants. No two worlds have the same ones. They are invented, but built and moved by real rules: strong gravity makes them stout, weak gravity
+        tall, and it decides how fast they walk and run. Come slowly and they get used to you; press E near one for its field notes and its opinion of you.</li>
+      <li><b>Some bite:</b> on about seven worlds in ten something hunts, and you are slower than it. The stalker creeps up while you look away,
+        the spider waits, the serpent comes out of the grass, and the colossi do not like to be crowded. In the ship, next to it and in the rover you are safe; a shot helps too.
+        Whoever is caught wakes up at the ship.</li>
+      <li><b>Souvenirs:</b> E next to a baby kidnaps it, G puts it down again. It follows you, comes along to other worlds and is still there next time (kept in this browser). Its mother has views on this.</li>
+      <li><b>City worlds:</b> a few habitable worlds are planet-wide cities, each with a people of its own (all invented): the robed <i>Order of the Slow Lantern</i> (TRAPPIST-1 e),
+        the Murrak, clerks on four legs (Kepler-442 b), the Myco, who are one mushroom (TOI-715 b), the eight-armed Ool (Wolf 1069 b), the small Pip, who find things (Kepler-296 e),
+        and the Ikkar, hunters with spears (GJ 1061 d): say hello with E before they lose patience.
+        They all remember you: tea and a slow rover make them come over, a laser makes them keep away, and they say so on your next visit. This is kept
         in your browser only and fades within 90 days; <i>Forget me</i> in the menu deletes it at once.</li>
       <li><b>Finding them:</b> <i>Real sky → Fly to the nearest life</i> takes the camera to the nearest star with life; press F when
         you arrive and fly down. From Earth the nearest is Toliman (α Centauri B), 4.3 light-years away.</li>

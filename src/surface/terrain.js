@@ -383,7 +383,7 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
   };
   const u = {
     ...clip, ...far, ...(kind === 'city' && field && planOf(field).uniforms),
-    ...(real && { tPhotoN: { value: photo(real.photoNear) }, tPhotoF: { value: photo(real.photoFar) }, uPhoto: { value: new THREE.Vector4(spec.place.ox, spec.place.oz, real.near.half, real.far.half) } }),
+    ...(real && { tPhotoN: { value: photo(real.photoNear) }, tPhotoF: { value: photo(real.photoFar) }, uPhoto: { value: new THREE.Vector4(spec.place.ox, spec.place.oz, real.near.half, real.far.half) }, tPave: { value: null }, uPave: { value: new THREE.Vector4() }, uPaveK: { value: new THREE.Vector2() } }),
     uC1: { value: new THREE.Color().fromArray((low ? (v) => v : natural)(c.ground || [0.5, 0.5, 0.5])) },
     uC2: { value: new THREE.Color().fromArray((low || spec.kind !== 'ocean' ? (v) => v : natural)(c.ground2 || c.ground || [0.4, 0.4, 0.4])) },
     uTime: { value: 0 },
@@ -418,7 +418,13 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
         uniform sampler2D tMap; uniform float uMapHalf; uniform vec2 uMapO;
       #endif
       #ifdef PLACE   // the ground's true colour, from a satellite: share of light reflected
-        uniform sampler2D tPhotoN, tPhotoF; uniform vec4 uPhoto;
+        uniform sampler2D tPhotoN, tPhotoF, tPave; uniform vec4 uPhoto, uPave; uniform vec2 uPaveK;
+        // the streets (earth/bridges.js): how much of one is here, lines on it, what it is made of
+        vec3 paveAt(vec2 p) {
+          if (uPaveK.x == 0.0) return vec3(0.0); p += uPhoto.xy; vec2 a = (p - uPave.xy) / uPaveK.x, b = (p - uPave.zw) / uPaveK.y;
+          vec4 q = max(abs(a.x), abs(a.y)) < 0.985 ? vec4(a, 0.0, 1.0) : vec4(b, 0.5, step(max(abs(b.x), abs(b.y)), 0.985));
+          return texture2D(tPave, vec2(q.x * 0.25 + 0.25 + q.z, q.y * 0.5 + 0.5)).rgb * q.w;
+        }
         vec3 photoAt(vec2 p) {
           p += uPhoto.xy; vec2 a = abs(p) / uPhoto.z; vec2 q = vec2(p.x, -p.y) * 0.5;
           vec3 f = texture2D(tPhotoF, q / uPhoto.w + 0.5).rgb, n = texture2D(tPhotoN, q / uPhoto.z + 0.5).rgb;
@@ -488,6 +494,15 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
         snowK = smoothstep(0.3, 0.46, min(seen.r, seen.g)) * smoothstep(0.86, 0.98, 1.38 * seen.b / max(seen.r, 0.01)) * smoothstep(0.62, 0.4, slope); col = mix(col, vec3(0.86, 0.9, 0.96) * (0.9 + 0.12 * n1), snowK);
         bareK = max(1.0 - green, snowK); col = mix(madeUp, col, inK);
       #endif
+      #ifdef PLACE
+        vec3 pv = paveAt(wp.xz); float paved = smoothstep(0.1, 0.75, pv.r) * mix(1.0, 0.75 + 0.35 * n2, step(0.2, pv.b)), setts = smoothstep(0.6, 0.95, pv.b);
+        vec3 street = mix(mix(vec3(0.085, 0.081, 0.075), vec3(0.2, 0.175, 0.14), smoothstep(0.15, 0.5, pv.b)), vec3(0.19, 0.17, 0.15), setts) * (0.82 + 0.36 * svn(wp.xz * 0.9)) * (0.9 + 0.2 * mix(0.5, svn(wp.xz * 14.0), clamp(1.0 - fw * 9.0, 0.0, 1.0)));
+        vec2 sq = wp.xz * vec2(7.0, 7.0); sq.x += 0.5 * mod(floor(sq.y), 2.0); street *= 1.0 - 0.45 * setts * clamp(1.0 - fw * 10.0, 0.0, 1.0) * smoothstep(0.36, 0.48, max(abs(fract(sq.x) - 0.5), abs(fract(sq.y) - 0.5)));
+        street = mix(street, vec3(0.55), smoothstep(0.6, 0.95, pv.g)); street = mix(street, vec3(0.045, 0.036, 0.03), smoothstep(0.12, 0.34, pv.g) * (1.0 - smoothstep(0.5, 0.7, pv.g)));
+        #ifdef TLOW
+          col = mix(col, street, paved);
+        #endif
+      #endif
       #ifdef SITE_MAP
         col *= 3.0 * texture2D(tMap, vec2(wp.x - uMapO.x, uMapO.y - wp.z) / uMapHalf * 0.5 + 0.5).rgb;
       #endif
@@ -517,6 +532,9 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
       }
       if (snowK > 0.0) { float s = snowK * (1.0 - cliff); gN *= 1.0 - 0.75 * s; gd.zw = mix(gd.zw, vec2(1.0), 0.8 * s); hue.rgb = mix(hue.rgb, vec3(1.0), s); }
       col *= mix(vec3(1.0), clamp(hue.rgb, 0.5, 1.6), hueK) * gd.z * mix(0.45, 1.0, gd.w);
+      #ifdef PLACE
+        col = mix(col, street * mix(0.8, 1.0, gd.w), paved); gN *= 1.0 - 0.75 * paved; hd *= 1.0 - paved;
+      #endif
       hd *= ${kind === 'rock' ? '0.8' : kind === 'desert' ? '0.6' : '0.5'} * (1.0 - smoothstep(150.0, 900.0, dist));   // far away it would only sparkle
       // sunlight that gets here: not behind a mountain, not under a cloud, not down between the stones
       // roughness of the scan, smoothed by water or ice; further away slopes too small to see add to it

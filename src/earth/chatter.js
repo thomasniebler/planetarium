@@ -1,0 +1,27 @@
+// What people on the Earth say to a visitor from space, and what one thinks about its animals. All of it invented.
+export const SAYS = {
+  walk: ['“Grüß Gott.” In Franconia that already counts as a long conversation.', '“Is that your rocket? You can\'t leave that there. The street sweeper comes on Thursday.”', '“From space, you say. And where do you live *properly*?”',
+    '“I\'m only out for the dog.” There is no dog. Neither of you mentions it.', '“Straight on, then left at the church.” You had not asked. There are many churches.', '“You need a hat for up there. You\'ll catch your death.”',
+    '“Bassd scho.” (Franconian, roughly: this is the greatest thing I have ever seen.)', '“My brother-in-law went to space once. Well, Nuremberg.”', '“Ah, an alien. We had one in 1987, he runs the ice cream parlour now.”'],
+  wine: ['“Sit down, have a Silvaner. You\'re not flying today, are you?” You look at the rocket. The rocket looks away.', '“The bottle is flat so that it doesn\'t roll away. The people who drink it are harder to secure.”', '“This slope is called Stein, the wine tastes of stone, and we charge extra for that.”',
+    '“In space nobody can hear you clink.”', '“They say wine is constant sunlight held together by water. This one is held together by tax law.”', '“Net gschimpft is globt gnuch.” (Not complaining is praise enough. The wine has just been given five stars.)'],
+  bridge: ['“That\'s how it works: you get a glass, you stand on the bridge, you look at the river. We have been working on improvements since 1543.”', '“Brückenschoppen. A quarter litre of wine with a bridge under it. NASA has nothing like it.”', '“The gentleman in stone is Saint Kilian. He came from abroad too, and look how that ended.”',
+    '“There\'s a deposit on the glass. There is no deposit on you, so please don\'t fall in.”', '“I only came for one glass. That was in spring.”'],
+  gawk: ['“Does it run on diesel?”', '“What does it do on a hundred kilometres?” You work it out. They wish you had not.', '“Is that thing insured?”', '“Can I take a picture? Could you step out of it, please?”', '“My son is studying aerospace engineering. He says it cannot fly like this.”', '“We thought it was the new bus stop.”',
+    '“I\'ve already rung the public order office. Nothing personal, I do that every day.”'],
+  sit: ['“This is my bench.” There are 1,100 benches on the map. This one is taken.', '“Sit down. We are looking at the river. It has been doing that for a while.”', '“They used to land more quietly.”'],
+  ride: ['*ding ding* “Rocket on the cycle path! Typical!”', '“Can\'t stop! It\'s an e-bike and I don\'t know how!”'],
+  car: ['“HONK.” The driver would like you to know that this is a road.', 'The driver winds down the window: “Is there a queue, or are you just an alien?”', 'The driver points at the road, then at you, then at the sky. A complete sentence.', '“I have right of way!” The driver is correct and will tell everyone at dinner.'],
+  tram: ['*ding* The tram has been on this route since 1892. It is not going around you.'],
+  flee: ['“Not the hat!”', '“I\'m telling the mayor!”', '“That was MY vineyard!”', '“And I had just sat down!”'],
+};
+export const ZAPPED = ['The laser recognises a taxpayer and switches itself off. The taxpayer runs all the same.', 'The laser politely declines: this one has a dentist appointment on Thursday.', 'Fizz. The beam gives them a light tan. They will complain in writing.', 'The safety catch reads “not in front of the wine”. Everyone runs anyway.'];
+export const ZAPPED_CAR = ['The beam leaves a scratch in the paint. The owner would have preferred to be vaporised.', 'You have shot a car. The car passes its inspection regardless.', 'A tiny dent. Forty forms.'];
+export const ZAPPED_ANIMAL = ['The laser is not certified for use on real animals. The {a} leaves without waiting for the certificate.', 'Click. The safety catch knows the Washington Convention by heart. The {a} runs.', 'You miss on purpose. The {a} remembers your face.'];
+export const TICKET = ['A slip of paper appears on the ship\'s fin: “Parking without a permit, 15 €. Vehicle type: other.”', 'A slip of paper appears on the ship\'s fin: “Vehicle exceeds the permitted height by 11 m. Please move it, or lower Germany.”', 'Somebody has put a parking disc against the landing leg. It is set to “arrival: from above”.'];
+export const PASTIME = {
+  cow: 'It has been chewing the same thought since this morning.', sheep: 'It tells its neighbour about you. The neighbour was not going to ask.', roe: 'It is standing perfectly still, so you cannot see it.', ibex: 'It regards your ladder as an insult.', zebra: 'White with black stripes, it says, and the subject is closed.',
+  wildebeest: 'It is somewhere between two appointments, 1,500 km apart.', elephant: 'It will remember you. It has not decided what as.', indian: 'It has seen better rockets, and says so with one ear.', giraffe: 'It is the only one here who could look in through your window.', lion: 'It opens one eye, estimates your calorific value and closes it again.',
+  camel: 'It looks down on you. It would do so if you were taller, too.', bison: 'It snorts. Please do not take a selfie with it; people have tried.', caribou: 'It asks you not to mention December.', bear: 'You are 70 kg, slow and salty. It has noticed.', guanaco: 'It is thinking about spitting, and wants you to know that.', horse: 'It cannot be ridden, was never ridden, and would like that on record.',
+  penguin: 'It is holding an egg on its feet and a grudge.', ant: '',
+};
