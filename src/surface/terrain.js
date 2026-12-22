@@ -231,8 +231,10 @@ const KIND_FRAG = {
     // distant hillsides read as forest canopy (dark, mottled) where the forest noise says so
     float forest = smoothstep(0.52, 0.62, n0 * 0.6 + n1 * 0.4) * smoothstep(500.0, 1500.0, dist);
     col = mix(col, uC1 * vec3(0.4, 0.5, 0.4) * (0.7 + 0.6 * n1), forest);
-    vec3 rockC = mix(uC2, vec3(dot(uC2, vec3(0.33))), 0.4) * (0.7 + 0.35 * strata);
+    vec3 rockC = mix(uC2, vec3(dot(uC2, vec3(0.33))), 0.4 + 0.45 * smoothstep(0.7, 1.0, alt / uSnow)) * (0.7 + 0.35 * strata);
     float rockF = smoothstep(0.2, 0.42, slope + (n2 - 0.5) * 0.12);
+    // above the trees the meadows thin out into rubble
+    bareK = smoothstep(0.62, 0.92, alt / uSnow + (n1 - 0.5) * 0.3); col = mix(col, rockC * (0.85 + 0.3 * n2), bareK * 0.9);
     col = mix(col, rockC, rockF);
     col = mix(col, vec3(0.5, 0.45, 0.34) * (0.85 + 0.2 * n2), smoothstep(1.6, 0.5, above));      // beach
     col = mix(col, col * 0.6, smoothstep(0.4, -0.2, above));                                    // wet
@@ -240,7 +242,7 @@ const KIND_FRAG = {
     col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(0.9, 0.95, 1.0), smoothstep(150.0, 2500.0, dist) * 0.45);
     #ifndef PLACE
       float snow = smoothstep(uSnow, uSnow + 90.0, alt + n1 * 60.0) * smoothstep(0.6, 0.3, slope);
-      col = mix(col, vec3(0.92, 0.94, 0.98), snow);
+      col = mix(col, vec3(0.92, 0.94, 0.98), snow); snowK = snow;
     #endif
     hd = (n3 - 0.5) * 0.08 * fade + (n2 - 0.5) * 0.35 + (tuft - 0.5) * 0.03 * fade * (1.0 - rockF) + (n4 - 0.5) * 0.01
       + rockF * (strata - 0.5) * 0.3;`,
@@ -478,14 +480,19 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
         float strata = svn(vec2(alt * 0.45 + n1 * 2.5 + n2 * 0.4, wp.x * 0.002 + wp.z * 0.002));
       #endif
       vec3 col = uC1; float hd = 0.0; vec3 glow = vec3(0.0);
+      float bareK = 0.0, snowK = 0.0;   // rubble instead of plants, and how much snow lies on it all
       ${KIND_FRAG[kind]}
       #ifdef PLACE
+        vec2 pe = abs(wp.xz + uPhoto.xy) / uPhoto.w; float inK = 1.0 - smoothstep(0.62, 0.97, max(pe.x, pe.y) + 0.12 * (n1 - 0.5)); vec3 madeUp = col; float made = snowK;
         vec3 seen = (photoAt(wp.xz) * vec3(1.45, 1.32, 1.05) + vec3(0.004, 0.003, 0.0));
         float green = smoothstep(0.86, 1.06, seen.g / max(seen.r, 0.004));
         // at one's feet grass and earth in the tone of the picture, further away the picture itself
         vec3 bare = seen * (0.75 + 0.5 * n2);
         vec3 feet = mix(bare, col * clamp(0.55 + 9.0 * seen.g, 0.6, 1.4), green);
         col = mix(feet, seen * (0.85 + 0.3 * n1) / ${low ? '1.0' : ALBEDO[kind].toFixed(2)}, smoothstep(60.0, 500.0, dist));
+        // what is white in the picture is snow and ice, and whiter than the picture can show; on a glacier it is cracked
+        snowK = smoothstep(0.3, 0.46, min(seen.r, seen.g)) * smoothstep(0.86, 0.98, 1.38 * seen.b / max(seen.r, 0.01)) * smoothstep(0.62, 0.4, slope); col = mix(col, vec3(0.86, 0.9, 0.96) * (0.9 + 0.12 * n1), snowK);
+        bareK = max(1.0 - green, snowK); col = mix(madeUp, col, inK);
       #endif
       #ifdef PLACE
         vec3 pv = paveAt(wp.xz); float paved = smoothstep(0.1, 0.75, pv.r) * mix(1.0, 0.75 + 0.35 * n2, step(0.2, pv.b)), setts = smoothstep(0.6, 0.95, pv.b);
@@ -501,7 +508,7 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
       #endif
       ${low ? '' : `
       col *= ${ALBEDO[kind].toFixed(2)};
-      float mB = clamp(${det.mask}, 0.0, 1.0), cliff = smoothstep(${det.steep[0].toFixed(2)}, ${det.steep[1].toFixed(2)}, slope + (n2 - 0.5) * 0.12);
+      float mB = clamp(max(${det.mask}, bareK), 0.0, 1.0), cliff = smoothstep(${det.steep[0].toFixed(2)}, ${det.steep[1].toFixed(2)}, slope + (n2 - 0.5) * 0.12);
       // near by the ground has depth, and its stones throw shadows on one another
       vec2 gp = wp.xz; float dug = 1.0, reliefK = uRelief * (1.0 - smoothstep(9.0, 16.0, dist)) * (1.0 - cliff);
       if (reliefK > 0.01) {
@@ -523,6 +530,7 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
         gN = mix(gN, cN, cliff); gd.z = mix(gd.z, cbr, cliff); gd.w = mix(gd.w, cop, cliff);
         if (hueK > 0.0) hue = mix(hue, gcliffhue(tCR, wp, wn, ${det.size[2].toFixed(1)}), cliff);
       }
+      if (snowK > 0.0) { float s = snowK * (1.0 - cliff); gN *= 1.0 - 0.75 * s; gd.zw = mix(gd.zw, vec2(1.0), 0.8 * s); hue.rgb = mix(hue.rgb, vec3(1.0), s); }
       col *= mix(vec3(1.0), clamp(hue.rgb, 0.5, 1.6), hueK) * gd.z * mix(0.45, 1.0, gd.w);
       #ifdef PLACE
         col = mix(col, street * mix(0.8, 1.0, gd.w), paved); gN *= 1.0 - 0.75 * paved; hd *= 1.0 - paved;
@@ -538,7 +546,11 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
         vec3 fq = uFarM * wp + uFarO; vec3 seenFar = texture2D(tFar, fq.xy / fq.z * 0.5 + 0.5).rgb * uFarK.z;
         // (the map's colours are purer than any ground is: they come in slowly, on the way up)
         const vec3 LUM = vec3(0.3, 0.59, 0.11); seenFar = mix(col * clamp(dot(seenFar, LUM) / max(dot(col, LUM), 0.004), 0.3, 3.0), seenFar, 0.25 + 0.75 * smoothstep(log(uFarK.y), log(uFarK.y * 40.0), log(dist)));
-        seenFar *= 0.8 + 0.4 * wide; float farK = smoothstep(uFarK.x, uFarK.y, dist);
+        seenFar *= 0.8 + 0.4 * wide; seenFar = mix(seenFar, col, max(snowK, 0.6 * smoothstep(0.16, 0.4, slope)));     // (the globe's picture is too coarse for peaks)
+        float farK = smoothstep(uFarK.x, uFarK.y, dist);
+        #ifdef PLACE
+          farK *= mix(1.0, smoothstep(log(4e4), log(2e5), log(dist)), inK);
+        #endif
         #ifdef CLIP
           // open water, until the real sheet of it takes over close by (uSink)
           float seaK = ${['terran', 'ocean', 'desert', 'ice', 'city'].includes(kind) ? 'smoothstep(0.4, -0.6, vAux) * (1.0 - uSink)' : '0.0'};

@@ -189,6 +189,13 @@ or dwarf planet – and on to other stars and land on their planets too.
   75,000 pieces of buildings with their true footprint. Heights of buildings are measured or tagged for a third of them and estimated for the rest; walls,
   windows, roof shapes and single trees are invented. The page draws water at one level, so the landscape is shifted smoothly, by up to 44 m
   far away and 2 m near the town, to make up for the fall of the river. More places: `tools/earth/build-place.py` and `PLACES` in `src/earth/data.js`.
+  The second measured place is the **Grossglockner** (3,798 m; `?alps`, N on foot, or fly there: one lands where one likes): heights every 12.5 m in a square of 16 km and every 131 m to 42 km,
+  the Pasterze glacier and the snow of 10 September 2023 from a satellite's picture, and the course of the Grossglockner High Alpine Road and its neighbours. How the asphalt looks, crags smaller than the
+  measured grid and single trees are invented; tunnels are missing (the road goes over the top), and so are the houses. One starts on the Kaiser-Franz-Josefs-Höhe. `tools/earth/build-mountains.py`, `src/earth/road.js`.
+- **High mountains** (`src/surface/mountains.js`): worlds with solid ground have ranges up to about 3,000 m above their valleys, with ridges, side valleys and, where it is cold enough, glaciers; none on city
+  worlds and on bodies under 60 km radius. Each point is computed on its own (gullies are stripes along the slope, large ones first), so a mountain is the same for every visitor and from every side.
+  They are invented; on the Earth they only stand where the real map is rugged, and on the real airless worlds they are worn round. The highest point of each range square has a name (invented, and not
+  serious), an iron cross and a summit book (`src/surface/summits.js`). The line on the screen shows your height and the way to the next summit. N, or *Real sky → To the high mountains*, takes you to the foot of the highest one near by.
 - **Life on Earth** (`src/earth/life.js` and its neighbours): in Würzburg cars, trams, trains, ships, walkers and cyclists move on the real network of
   39,000 pieces of street, path, track and river from the map; street lamps, benches and bridges stand where they really stand (heights of bridges are
   estimated). Who drives or walks where, parked cars, timetables and everything anyone says are invented. Elsewhere there are herds of animals that live in
@@ -295,6 +302,7 @@ planetarium.drive({ throttle: 1, steer: 0.3, boost: true, seconds: 3 })   // in 
 planetarium.drive({ x: 400, z: -250 })   // it drives there by itself: metres east and south of the ship
 planetarium.standAt(28, 86.9) // on foot anywhere on the Earth (degrees north, east)
 planetarium.findLife()        // camera to the nearest star with aliens or a city world
+await planetarium.mountains() // on foot below the highest mountain near by, else the Grossglockner; where().at.summit: the way up
 planetarium.travel('Proxima Centauri') // from anywhere to anywhere; resolves on arrival, rejects if you steer away or set another target
 planetarium.gravity()         // { ms2, g, sources: [{ name, ms2, share }], tidalMs2 }
 planetarium.goTo('Starman')   // the Tesla Roadster; travel, aim and fire work on it too
@@ -331,7 +339,7 @@ planetarium.events()          // the last 200 events
 - Works without a GPU: detects CPU rendering and lowers texture size and resolution automatically
 - Sizes are magnified by default ("Body size ×"); set it to 1 for true scale.
 
-URL options: `?walk` (start on foot in Würzburg; `?walk=28,86.9`: anywhere on the Earth, degrees north and east), `?focus=Saturn`, `?tex=0.5` (texture scale), `?quality=low|high`, `?speed=1` (log10 days/s), `?paused`,
+URL options: `?walk` (start on foot in Würzburg; `?walk=28,86.9`: anywhere on the Earth, degrees north and east), `?alps` (start below the Grossglockner), `?focus=Saturn`, `?tex=0.5` (texture scale), `?quality=low|high`, `?speed=1` (log10 days/s), `?paused`,
 `?sun2` (second Sun), `?oops`, `?revenge`, `?focus=Starman`, `?meteors=one|all`, `?iau=7`, `?sky`, `?lat=…&lon=…`, `?swarm` (with `?scenario=1…4`, `?period=long`, `?algo=NH`, `?metric=…`).
 
 ## Milky Way
@@ -480,7 +488,9 @@ Data and image credits:
   SRTM: NASA; EU-DEM: produced using Copernicus data and information funded by the European Union); coastlines: Natural Earth (`world-atlas`).
   Würzburg: contains modified Copernicus Sentinel data 2025 (Sentinel-2, 12 June 2025); land cover © ESA WorldCover project 2021 / contains modified Copernicus Sentinel
   data (2021) processed by ESA WorldCover consortium, CC BY 4.0; buildings © OpenStreetMap contributors, [Overture Maps Foundation](https://overturemaps.org), ODbL
-  (`public/earth/wuerzburg/buildings.bin` is a derived database under the ODbL). Made by `tools/earth/`; licences: `public/earth/LICENSE.txt`.
+  (`public/earth/wuerzburg/buildings.bin` is a derived database under the ODbL).
+  Grossglockner: heights from the Terrain Tiles on AWS (Austria: © offene Daten Österreichs, Digitales Geländemodell, CC BY 3.0 AT; around it EU-DEM); contains modified Copernicus Sentinel data 2023
+  (Sentinel-2, 10 September 2023); land cover as above; roads © OpenStreetMap contributors, Overture Maps Foundation, ODbL (`public/earth/glockner/roads.bin` is a derived database under the ODbL). Made by `tools/earth/`; licences: `public/earth/LICENSE.txt`.
 - Ground and rock of the surface worlds: scans of real ground from [Poly Haven](https://polyhaven.com) (CC0):
   forrest_ground_01, dry_ground_rocks, gravelly_sand, moon_01, rock_face_03, cliff_side, snow_03, dark_rock_02, rocks_ground_02
   and rock_boulder_dry. Their relief, shading, roughness and play of colours are real places on Earth; the colour of each world

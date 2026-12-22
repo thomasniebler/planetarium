@@ -29,7 +29,7 @@ export function buttonsFor(s) {
       ['Space', 'Jump'], ['KeyF', 'Laser', { look: true }],
       s.use && ['KeyE', s.use, { now: true }], s.takeoff && ['KeyT', 'Take off', { now: true }],
       s.call && ['KeyV', 'Call rover', { more: true }], s.callship && ['KeyB', 'Call ship', { more: true }], s.carrying && ['KeyG', 'Drop', { more: true }],
-      ['KeyH', 'Drink', { more: true }], ['KeyP', 'You know', { more: true }], ['KeyM', 'Sound', { more: true }]].filter(Boolean);
+      ['KeyN', 'Mountains', { more: true }], ['KeyH', 'Drink', { more: true }], ['KeyP', 'You know', { more: true }], ['KeyM', 'Sound', { more: true }]].filter(Boolean);
     case 'drive': return [
       ['ShiftLeft', 'Boost', { hold: true }], ['Space', 'Brake', { hold: true }], ['KeyE', 'Get out'],
       s.takeoff && ['KeyT', 'Take off', { now: true }],

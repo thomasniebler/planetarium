@@ -5,6 +5,7 @@
 // The map only holds large shapes (on a planet the size of the Earth down to about 30 km). Everything smaller is
 // made up to suit (src/surface/terrain.js).
 import { TEX } from '../textures.js';
+import { snowLine, SNOW } from '../surface/mountains.js';
 
 const N = 64;
 const SAND = [0.75, 0.72, 0.55];                     // the map's own beach colour
@@ -134,7 +135,8 @@ export function applySite(spec, site) {
   if (out.kind === 'terran' && mountain > 0.4) info.what = 'mountains';
   if (out.kind === 'terran') out.life.plants = Math.max(0, 1 - 0.8 * mountain - 0.8 * dry);
   // where snow lies all year, roughly: 5.3 km up in the tropics, 2.9 km in the Alps, at sea level near the poles (above the sea)
-  if (near.real) { info.snowM = Math.max(60, 5300 * (1 - Math.min(1, Math.max(0, (Math.abs(site.lat) - 30) / 45))) ** 1.5);
+  if (living) info.snowM = snowLine(Math.sin(site.lat * Math.PI / 180), near.real ? SNOW.real : SNOW.made);
+  if (near.real) {
     if (out.kind === 'terran' && info.snowM - Math.max(0, height[(n >> 1) * n + (n >> 1)]) < 100) { out.kind = 'ice'; out.tempK = 262; out.life.plants = 0; info.what = 'snow'; c.ground = [0.93, 0.95, 0.98]; c.ground2 = [0.8, 0.86, 0.93]; tint.fill(1); }
   }
   info.map = { n, half: near.half * R, height, tint };

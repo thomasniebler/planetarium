@@ -35,7 +35,8 @@ export async function loadGlobe() {
 
 // ---- places ------------------------------------------------------------------------------------------------------------
 // Flat squares centred on a point, x east and z south in metres, rows from north to south.
-const PLACES = [{ dir: 'wuerzburg', lat: 49.79, lon: 9.93 }];
+// room: how far from its edge the fine map is good for landing, m; open: one lands where one likes, not at its start
+export const PLACES = [{ dir: 'wuerzburg', lat: 49.79, lon: 9.93, room: 4000 }, { dir: 'glockner', lat: 47.08, lon: 12.77, room: 700, open: true }];
 const R = 6371000, rad = Math.PI / 180;
 
 // metres east and south of a place's centre
@@ -52,11 +53,11 @@ export function pointAt(place, x, z) {
   return { lat: lat / rad, lon: place.lon + Math.atan2(Math.sin(az) * Math.sin(d) * Math.cos(a), Math.cos(d) - Math.sin(a) * Math.sin(lat)) / rad };
 }
 // the place whose fine map covers (lat, lon) with some room around it, or null
-export function placeNear(lat, lon, roomM = 4000) {
-  return PLACES.find((p) => { const o = offsetFrom(p, lat, lon); return Math.max(Math.abs(o.x), Math.abs(o.z)) < 8000 - roomM; }) ?? null;
+export function placeNear(lat, lon) {
+  return PLACES.find((p) => { const o = offsetFrom(p, lat, lon); return Math.max(Math.abs(o.x), Math.abs(o.z)) < 8000 - p.room; }) ?? null;
 }
 // the place that a ship coming down at (lat, lon) can still steer to, or null
-export const placeInReach = (lat, lon, m = 60000) => PLACES.find((p) => { const o = offsetFrom(p, lat, lon); return Math.hypot(o.x, o.z) < m; }) ?? null;
+export const placeInReach = (lat, lon, m = 60000) => PLACES.map((p) => { const o = offsetFrom(p, lat, lon); return { p, d: Math.hypot(o.x, o.z) }; }).filter((q) => q.d < m).sort((a, b) => a.d - b.d)[0]?.p ?? null;
 // where to land in a place, and where to look first
 export function placeStart(place) {
   const s = place.start, [x, y] = s.lookAt;
@@ -70,16 +71,17 @@ export function loadPlace(dir = PLACES[0].dir) {
 }
 async function readPlace(dir) {
   const info = await (await get(`${dir}/place.json`)).json(), f = `${dir}/`;
-  const [[near], [far], [cover], photoNear, photoFar, buildings] = await Promise.all([
+  const [[near], [far], [cover], photoNear, photoFar, buildings, roads] = await Promise.all([
     numbers(f + 'height-near.bin', info.near.n), numbers(f + 'height-far.bin', info.far.n), numbers(f + 'cover.bin', info.coverN),
-    picture(f + 'photo-near.jpg'), picture(f + 'photo-far.jpg'), get(f + 'buildings.bin').then((r) => r.arrayBuffer()).then(inflate)]);
-  return makePlace({ ...info, dir }, { near, far, cover, photoNear, photoFar, buildings });
+    picture(f + 'photo-near.jpg'), picture(f + 'photo-far.jpg'), info.houses === false ? null : get(f + 'buildings.bin').then((r) => r.arrayBuffer()).then(inflate), info.roads ? numbers(f + 'roads.bin', info.roads.n, 2) : null]);
+  return makePlace({ ...info, dir }, { near, far, cover, photoNear, photoFar, buildings, roads });
 }
 
-export const COVER = { other: 0, trees: 1, meadow: 2, field: 3, town: 4, water: 5, shrubs: 6 };
-export function makePlace(info, { near, far, cover, buildings, photoNear = null, photoFar = null }) {
+export const COVER = { other: 0, trees: 1, meadow: 2, field: 3, town: 4, water: 5, shrubs: 6, ice: 7 };
+export function makePlace(info, { near, far, cover, buildings = null, roads = null, photoNear = null, photoFar = null }) {
   const grid = (g, a) => ({ half: g.halfM, n: g.n, a: Float32Array.from(a, (v) => v * g.stepM) });
-  const place = { ...info, water: info.waterM, near: grid(info.near, near), far: grid(info.far, far), cover, photoNear, photoFar, houses: readHouses(buildings) };
+  const place = { ...info, water: info.waterM, near: grid(info.near, near), far: grid(info.far, far), cover, photoNear, photoFar, houses: buildings ? readHouses(buildings) : [] };
+  place.roads = roads ? readRoads(info.roads, roads, place) : null;
   const N = info.coverN, cell = 2 * info.near.halfM / N;
   // which squares of the cover map have a building on them
   const built = place.built = new Uint8Array(N * N);
@@ -102,6 +104,39 @@ function readHouses(bytes) {
       a: -v.getUint8(o + 7) / 256 * Math.PI, kind: v.getUint8(o + 8) });
   }
   return out;
+}
+
+// Roads as points about 8 m apart: [{ x, z, h }], h: the height of the ground along the road, evened out so that one can
+// drive there. info.lines: how many points each of them has; x, z: half metres from the map's corner
+export const ROAD = { half: 3.4, bank: 13 };     // m: half the width, and how far the ground around is brought to its height
+function readRoads(info, [xs, zs], place) {
+  const at = placeAt(place, 0, 0), out = []; let o = 0;
+  for (const n of info.lines) {
+    const line = []; for (let i = 0; i < n; i++, o++) line.push({ x: xs[o] / 2 - 8192, z: zs[o] / 2 - 8192, h: 0 });
+    const raw = line.map((p) => at.height(p.x, p.z));
+    line.forEach((p, i) => { let s = 0, w = 0; for (let k = -6; k <= 6; k++) if (i + k >= 0 && i + k < n) { const q = 7 - Math.abs(k); s += q * raw[i + k]; w += q; } p.h = s / w; });
+    line[0].h = raw[0]; line[n - 1].h = raw[n - 1];                    // (where the next one goes on)
+    out.push(line);
+  }
+  return out;
+}
+// The nearest road to a point: (x, z) -> { d: metres to its middle, h } or null further away than its bank
+export function roadFinder(roads) {
+  if (!roads) return null;
+  const C = 32, grid = new Map(), key = (i, j) => i * 4096 + j, hit = { d: 0, h: 0 };
+  for (const l of roads) for (let i = 0; i + 1 < l.length; i++) {
+    const a = l[i], b = l[i + 1], r = ROAD.bank;
+    for (let p = Math.floor((Math.min(a.x, b.x) - r) / C); p <= (Math.max(a.x, b.x) + r) / C; p++) for (let q = Math.floor((Math.min(a.z, b.z) - r) / C); q <= (Math.max(a.z, b.z) + r) / C; q++) { const k = key(p, q); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([a, b]); }
+  }
+  return (x, z) => {
+    const near = grid.get(key(Math.floor(x / C), Math.floor(z / C))); if (!near) return null;
+    let best = ROAD.bank;
+    for (const [a, b] of near) {
+      const dx = b.x - a.x, dz = b.z - a.z, t = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(x - a.x - t * dx, z - a.z - t * dz);
+      if (d < best) { best = d; hit.h = a.h + t * (b.h - a.h); }
+    }
+    hit.d = best; return best < ROAD.bank ? hit : null;
+  };
 }
 
 // Smooth (Catmull-Rom) lookup in one of the height grids; at the edge the last value goes on

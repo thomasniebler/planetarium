@@ -18,6 +18,7 @@ import { terrainMaterial, landingPad, planOf } from './terrain.js';
 import { localGround, plainPlace } from './localground.js';
 import { createDeck } from './deck.js';
 import { smooth } from './noise.js';
+import { findMountain } from './summits.js';
 import { sunAtGroundJS } from './atmosphere.js';
 
 const BLEND = [0.03, 0.06];                           // in radii: all ours .. only the globe
@@ -39,7 +40,7 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
   function open(p) {
     if (planet?.key === p.key) return;
     close(); planet = p; back = invertRows(p.globe);
-    const plan = { kind: p.kind, living: p.living, seed: p.seed, R: p.R };
+    const plan = { kind: p.kind, living: p.living, seed: p.seed, R: p.R, real: p.real };
     field = createField(plan); ground = createGround(field, plan);
     queue = p.map ? ['0', '1', '2', '3', '4', '5'] : [];
   }
@@ -69,9 +70,9 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
 
   // A stay in one frame: what it is like there, and the ground drawn from there.
   function settle(u, { landing = false, east = null } = {}) {
-    const frame = createFrame(planet.globe, u, east ?? mul(planet.globe, cross([0, 1, 0], u))), R = planet.R, far = planet.cover ? null : farView(frame, 0);
+    const l = field.local?.weight(u) > 0 ? field.local : null, frame = createFrame(planet.globe, u, (east ?? (l && mul(planet.globe, l.axes.e))) ?? mul(planet.globe, cross([0, 1, 0], u))), R = planet.R, far = planet.cover ? null : farView(frame, 0);
     const view = far && { tFar: { value: far.rt.texture }, uFarM: { value: far.M }, uFarO: { value: far.O }, uFarK: { value: new THREE.Vector3(Math.min(5000, 0.1 * R), Math.min(20000, 0.3 * R), 1.05) } };
-    const spec = { ...planet.specAt(frame, landing), ground: { field, frame, planet, far: view } }, w = { frame, spec, far, clouds: null, landing, set: null, compiled: !renderer.compileAsync, height: null };
+    const spec = { ...planet.specAt(frame, landing), ground: { field, frame, planet, far: view } }, w = { frame, spec, far, clouds: null, landing, local: l, set: null, compiled: !renderer.compileAsync, height: null };
     if (!planet.gas) {
       w.set = drawn(frame, spec, view);
     }
@@ -142,7 +143,7 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
       const near = Math.min(7000, 0.05 * R), level = Math.hypot(pos[0] - cur.frame.x0, pos[2] - cur.frame.z0), down = -dot(v3.toArray(), up);
       if (cur.landing) { if (level > Math.max(4 * alt, 900, cur.far0 ?? 0) || alt > 1.7 * near) leaveSite(); if (cur) cur.far0 = cur.far0 && Math.min(cur.far0, 1.2 * level + 900); }
       else if (alt < near && p.throttle > 0.02 && down > 0.12) next = land(down);
-      else if (level > Math.max(0.02 * R, 5 * alt) + Math.min(3000, 0.003 * R)) next = settle(u);
+      else if (level > Math.max(0.02 * R, 5 * alt) + Math.min(3000, 0.003 * R) || (field.local && cur.local !== field.local && field.local.weight(u) > 0)) next = settle(u);
     }
     cur.set?.update(pos[0], pos[2], Math.max(alt, 2), vel[0], vel[2]); planOf(field)?.update(cur.frame, pos[0], pos[2]);
     stage(dt);
@@ -280,6 +281,8 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
     get debug() { return { cur, next, site, field, queue, ground, steady, pos, deck, vel, cloudU }; },
     materials: () => [cur?.set?.material.userData.u, next?.set?.material.userData.u],
     draw() { render(); },
+    // the high mountains nearest to u: { summit, u: a place at its foot } or null (summits.js)
+    mountain(p, u) { close(); open(p); loadAll(); const m = findMountain(field, u, (v) => { want(v, 20000); loadAll(); }); close(); return m; },
     // straight to the ground at u, without a flight: everything at once. Returns what enter() wants
     direct(p, u, { place = null, east = false } = {}) {
       close(); open(p); if (place) setPlace(place); u = plaza(u, 13) ?? u; want(u, 20000); loadAll();

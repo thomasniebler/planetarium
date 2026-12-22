@@ -38,7 +38,7 @@ export function planetOf({ bake, b, key, kind, spec, start = null }) {
   b.mesh.updateWorldMatrix(true, false);
   const def = b.def, m = b.mesh.matrixWorld.elements, k = def.radiusKm * 1000 / b.group.scale.x, gas = kind === 'gas', living = kind === 'terran' || kind === 'ocean', it = painted(def);
   return {
-    key, kind, living, gas, seed: Math.round((def.seed ?? 1) * 1000), R: Math.max(1000, def.radiusKm * 1000), globe: [0, 1, 2].map((r) => [m[r] * k, m[4 + r] * k, m[8 + r] * k]),
+    key, kind, living, gas, real: !def.world, seed: Math.round((def.seed ?? 1) * 1000), R: Math.max(1000, def.radiusKm * 1000), globe: [0, 1, 2].map((r) => [m[r] * k, m[4 + r] * k, m[8 + r] * k]),
     map: hasGroundMap(def, kind), cover: gas ? -1500 : COVER[def.tex] ?? 0, cloudMap: !!b.clouds, cloudTurn: b.clouds ? b.clouds.rotation.y - b.mesh.rotation.y : 0,
     readGrid: (tile) => readGrid(bake, def, tile, living), view: (at, half, n, mode) => bake.view(it, at, half, n, mode),
     specAt: (frame, landing) => spec(frame, landing, readSite(bake, def, siteAxes((v) => v, frame.u0, frame.bx))), start,

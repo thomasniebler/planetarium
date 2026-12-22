@@ -36,7 +36,7 @@ import { createSound, PULSARS } from './sound.js';
 import { createVR } from './vr.js';
 import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView, eqDir, solarToScene } from './skymath.js';
 import { createSolarSystem, U as SOLAR_U } from '../solar/system.js';
-import { solarSpec } from '../solar/landing.js';
+import { daylightAt, solarSpec } from '../solar/landing.js';
 import { siteLatLon } from '../solar/site.js';
 import { from as readyFrom, waitAt } from '../surface/descent-limits.js';
 import { invertRows, heightAbove } from '../surface/frame.js';
@@ -905,6 +905,7 @@ skyReady.then(() => { // the 88 names arrive with the catalogue; fill the menu i
 });
 fSky.add({ go: () => standHere() }, 'go').name('Sky from the selected star (L)');
 fSky.add({ go: () => goToLife() }, 'go').name('Fly to the nearest life');
+fSky.add({ go: () => toMountains() }, 'go').name('To the high mountains');
 fSky.add(params, 'constellations').name('Constellation figures');
 fSky.add(params, 'exo').name('Stars with planets');
 fSky.add(params, 'photos').name('Photographs');
@@ -1116,6 +1117,7 @@ function searchDetail({ name, item, planet }) {
 }
 const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => b.name), ...GOTO.slice(1), ...FOCI.slice(1)], {
   extra: [
+    { label: 'High mountains · here, or the Grossglockner on Earth', aliases: ['Mountains', 'Grossglockner', 'Großglockner', 'Alps', 'Alpen', 'Berge'], run: () => toMountains() },
     { label: 'Oops · delete the Sun (or put it back)', aliases: ['Ups', 'Oops'], run: () => oops() },
     { label: 'Pluto’s revenge (invented)', aliases: ['Pluto’s revenge', 'Revenge'], run: () => plutosRevenge() },
     { label: 'Forget me · the city peoples lose their memory of you', aliases: ['Forget me', 'Delete memory'], run: () => forgetMe() },
@@ -1188,7 +1190,7 @@ function fillCredits() {
     <p>Galaxies and quasars beyond the neighbourhood: <a href="https://www.sdss.org/" target="_blank" rel="noopener">Sloan Digital Sky Survey</a>, Data Release 17. Microwave background: NASA / WMAP Science Team (nine-year map).</p>
     <p>Milky Way band: NASA/Goddard Space Flight Center Scientific Visualization Studio, <a href="https://svs.gsfc.nasa.gov/4851" target="_blank" rel="noopener">Deep Star Maps 2020</a>.</p>
     <p>Photographs (CC BY 4.0): ${sky.photoCredits.map((p) => `<a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.name)}</a> – ${esc(p.credit)}`).join('; ')}.</p>
-    <p>The Earth: NASA <a href="https://visibleearth.nasa.gov/collection/1484/blue-marble" target="_blank" rel="noopener">Blue Marble</a>; heights from <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (NASA, NOAA, USGS; EU-DEM, produced using Copernicus data and information funded by the European Union); coastlines: Natural Earth. Würzburg: buildings © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, Overture Maps Foundation (ODbL); land cover © ESA WorldCover 2021 (CC BY 4.0); contains modified Copernicus Sentinel data 2025.</p>
+    <p>The Earth: NASA <a href="https://visibleearth.nasa.gov/collection/1484/blue-marble" target="_blank" rel="noopener">Blue Marble</a>; heights from <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (NASA, NOAA, USGS; EU-DEM, produced using Copernicus data and information funded by the European Union); coastlines: Natural Earth. Würzburg: buildings © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, Overture Maps Foundation (ODbL); land cover © ESA WorldCover 2021 (CC BY 4.0); contains modified Copernicus Sentinel data 2025. Grossglockner: heights © offene Daten Österreichs, Digitales Geländemodell (CC BY 3.0 AT); roads and land cover as in Würzburg; contains modified Copernicus Sentinel data 2023.</p>
     <p class="note">The five large galaxies are a simulation. Everything else here is measured, and shown for today only.</p>`;
 }
 function updateHud() {
@@ -1443,11 +1445,15 @@ function planetFor(layer, i) {
   return L.planet(i, {
     // near a place with measured ground it is that ground, and a ship that comes down close to one goes to its landing spot
     start: earth ? (u) => {
-      const { lat, lon } = siteLatLon(u), goal = placeInReach(lat, lon - 180); if (!goal || measured?.dir !== goal.dir) return goal && measuring ? undefined : null;
+      const { lat, lon } = siteLatLon(u), goal = placeInReach(lat, lon - 180), here = placeNear(lat, lon - 180); if (!goal || measured?.dir !== goal.dir) return goal && measuring ? undefined : null;
+      if (goal.open && here) return { u };             // (in the mountains there is room everywhere)
       const s = placeStart(measured); return { u: onMap(s.lat, s.lon) };
     } : null,
     spec(frame, landing, map) {
       const up = unit(frame.O), more = { tally, map, frame, ...(exo && { host: exoHost.name, sunName: exoHost.name, sunColor: exoLayer.starColor() }) };
+      if (earth && measured && !landing) {        // seen from the air: the measured ground in its true colours
+        const { lat, lon } = siteLatLon(frame.u0), o = offsetFrom(measured, lat, lon - 180); if (Math.hypot(o.x, o.z) < 40000) more.place = placeAt(measured, o.x, o.z);
+      }
       if (landing && !exo) {
         const name = BODIES[i].name; more.missions = MISSIONS.filter((m) => m.where === name && !m.done);
         more.pickups = earth && !MISSIONS[0].done && !carrying.includes('crate') ? ['crate'] : [];
@@ -1476,13 +1482,20 @@ function descend(dt) {
   const d = surface?.descent, layer = L === solar ? 'sun' : 'exo', R = L.radiusAU(i), key = L.planetKey(i);
   if (d?.planet && (d.planet.key !== key || heldAt !== L.sim.t + (L.t ?? 0))) endDescent();       // another planet, or another date
   const p = d?.planet ?? planetFor(layer, i), back = invertRows(p.globe), m = st.rel.map((v) => v * AU_M), high = heightAbove(back, m) / AU_M;
-  if (d && !d.planet && high < readyFrom(R, 1 / AU_KM)) { L.hold = true; heldAt = L.sim.t + (L.t ?? 0); d.open(p); if (layer === 'sun' && i === solar.EARTH) { if (measured) d.setPlace(measured); else measure().then((q) => { if (q && surface.descent.planet === p) d.setPlace(q); }); } }
+  if (d && !d.planet && high < readyFrom(R, 1 / AU_KM)) { L.hold = true; heldAt = L.sim.t + (L.t ?? 0); d.open(p); if (layer === 'sun' && i === solar.EARTH) { measureBelow(p, st.rel, back); } }
   else if (d?.planet && high > 1.3 * readyFrom(R, 1 / AU_KM)) { endDescent(); return; }
+  if (d?.planet && layer === 'sun' && i === solar.EARTH) measureBelow(p, st.rel, back);
   const as = (v) => ({ pos: v.rel.map((x) => x * AU_M), quat: v.quat, fov: viewFov, throttle: st.throttle, hands: st.hands });
   pl.surf = { body: i, floor: d?.there ? 0 : waitAt(R), least: 3 / AU_M,
     height: (rel) => { const v = rel.map((x) => x * AU_M); return (d?.planet ? d.heightOver(v) : heightAbove(back, v)) / AU_M; },
     guide: (v, t, speed) => { const to = d?.guide(as(v), t, speed * AU_M); return to && { ...to, rel: to.pos.map((x) => x / AU_M), speed: to.speed / AU_M }; } };
   if (d?.planet) ground = d.fly(as({ rel: st.rel, quat: pl.quat }), dt) ?? ground;
+}
+// the measured ground that is nearest to the ship, once it comes near enough for it to be seen
+function measureBelow(p, rel, back) {
+  const d = surface.descent, u = unit(back.map((r) => r[0] * rel[0] + r[1] * rel[1] + r[2] * rel[2])), { lat, lon } = siteLatLon(u), goal = placeInReach(lat, lon - 180, 170000);
+  if (!goal || measuring || d.landing) return; if (measured?.dir === goal.dir) { d.setPlace(measured); return; }
+  measure(goal.dir).then((q) => { if (q && surface.descent.planet === p && !d.landing) d.setPlace(q); });
 }
 let heldAt = null;
 function endDescent() {
@@ -1490,7 +1503,7 @@ function endDescent() {
   for (const L of [solar, exoLayer]) if (L) { if (L.hold) L.hold = false; if (L.pilot?.surf) L.pilot.surf = null; }
 }
 // On foot at once, without a flight. u: the place on the body's map; token: whoever goes elsewhere in the meantime wins
-async function landOn(i, u, layer = craft.local === 'exo' ? 'exo' : 'sun', { token = {} } = {}) {
+async function landOn(i, u, layer = craft.local === 'exo' ? 'exo' : 'sun', { token = {}, top = null } = {}) {
   landing = token;
   const { lat, lon } = siteLatLon(u), near = layer === 'sun' && i === solar.EARTH ? placeNear(lat, lon - 180) : null;
   const [place] = await Promise.all([near && measure(near.dir), layer === 'sun' && i === solar.EARTH && solar.earthMaps, readySurface()]);
@@ -1498,8 +1511,29 @@ async function landOn(i, u, layer = craft.local === 'exo' ? 'exo' : 'sun', { tok
   const L = layer === 'exo' ? exoLayer : solar;
   endDescent(); L.settle(); L.hold = true; heldAt = L.sim.t + (L.t ?? 0);
   const spec = surface.descent.direct(planetFor(layer, i), u, { place, east: !!place });
+  if (top) { const f = spec.ground.frame, [x, , z] = f.at(top.u), d = Math.hypot(x - f.x0, z - f.z0); spec.view = { yaw: Math.atan2(f.x0 - x, f.z0 - z), pitch: 0.5 * Math.atan((top.m - spec.ground.field.height(u)) / d) }; }
   onSurface = { layer, body: i, up: unit(spec.ground.frame.O), u: spec.ground.frame.u0, spec };   // (a city's ground begins at the nearest plaza)
   pack(); surface.enter(spec); onFoot();
+}
+// To the foot of the highest mountain near by: on the world one stands on or is close to, else on the Earth, where that is
+// the measured ground round the Grossglockner
+async function toMountains() {
+  const st = craft.local && !onSurface ? LL().pilot.state : null, layer = onSurface?.layer ?? (craft.local === 'exo' ? 'exo' : 'sun');
+  const i = onSurface?.body ?? (st && st.nearest > 0 && st.alt < 30 * LL().radiusAU(st.nearest) ? st.nearest : solar.EARTH), earth = layer === 'sun' && i === solar.EARTH;
+  if (craft.local === 'exo' && !onSurface && !(st?.nearest > 0)) { toast('Fly up to one of the planets first. Mountains are attached to planets.', 5); return false; }
+  if (earth) {
+    leaveSurface(); if (craft.on) setShip(false); toast('To the Grossglockner, 3,798 m: measured ground, and the real High Alpine Road. If it is night there, the clock is put forward to the next day.', 7);
+    const token = landing = {}, p = await measure('glockner'); if (token !== landing || !p) return false; const s = placeStart(p); startOnEarth({ lat: s.lat, lon: s.lon }, { day: true }); return true;
+  }
+  const token = landing = {}, L = layer === 'exo' ? exoLayer : solar, name = bodyName(i); await readySurface(); if (token !== landing || L.sim.defs[i].guest || !L.sim.alive[i]) return false;
+  const p = planetFor(layer, i), from = onSurface ? surface.spot : unit(st.rel.map((_, k) => invertRows(p.globe)[k].reduce((s, v, q) => s + v * st.rel[q], 0)));
+  if (p.gas || p.kind === 'city' || p.R < 60000) { toast(p.gas ? `${name} has no ground, so its mountains are strictly theoretical.` : p.kind === 'city' ? `${name} was flattened for the city. The mountains are in the foundations now.` : `${name} is too small for mountains. It is more of a mountain itself.`, 6); return false; }
+  leaveSurface(); const m = surface.descent.mountain(p, from);
+  if (!m) { toast(`No high mountains found on ${name}.`, 5); landOn(i, from, layer, { token }); return false; }
+  if (layer === 'sun' && !solar.owns) solar.take(new THREE.Vector3(1, 1, 1));
+  await landOn(i, m.u, layer, { token, top: m.summit });
+  toast(`${m.summit.name} (invented), ${Math.round(m.summit.m).toLocaleString('en')} m. ${p.kind === 'ice' ? 'The ice is hard as rock and the view is free.' : 'The shape is made up; how it was made follows real mountains.'} The rover climbs further than you would think.`, 9);
+  return true;
 }
 // 'lat,lon' or { lat, lon } -> { lat, lon }, or null if that is no place on the Earth
 function earthPoint(v) {
@@ -1653,6 +1687,8 @@ function liftOff() {
 function handleSurface(ev) {
   if (!ev) return;
   if (ev.type === 'takeoff' && ev.soft) liftOff();
+  else if (ev.type === 'mountains') toMountains();
+  else if (ev.type === 'summit') { const { type, ...top } = ev; emitApi('summit', { body: bodyName(onSurface.body), ...top }); }
   else if (ev.type === 'takeoff') { const w = leaveSurface(); resumeShipAt(w); emitApi('takeoff', { body: bodyName(w.body) }); }
   else if (ev.type === 'jump') { const { type, ...jump } = ev; emitApi('jump', { body: bodyName(onSurface.body), ...jump }); }
   else if (ev.type === 'remark') { const { type, ...said } = ev; emitApi('remark', { body: bodyName(onSurface.body), ...said }); }
@@ -1685,7 +1721,7 @@ function resumeShipAt({ layer, body: i, up }) {
 }
 // the astronaut's day starts in Würzburg, next to the ship, with a crate for Mars
 // to: another place on the Earth, { lat, lon } in degrees
-async function startOnEarth(to = null) {
+async function startOnEarth(to = null, { day = false } = {}) {   // day: not at night, the clock is put forward for that
   if (craft.on) setShip(false);
   if (sight.on) setEarth(false);
   const token = landing = {};
@@ -1695,6 +1731,7 @@ async function startOnEarth(to = null) {
   if (token !== landing) return;
   solar.settle();         // (time went on while the maps were loading)
   const at = p ? placeStart(p) : to ?? { lat: 49.79, lon: 9.93 };
+  if (day) { const e = 3 * solar.EARTH, q = solar.sim.pos, now = solar.dateMs(), t = daylightAt(now, at.lat, at.lon, [q[0] - q[e], q[2] - q[e + 2], q[e + 1] - q[1]]); if (t !== now) solar.setDate(t); }
   landOn(solar.EARTH, onMap(at.lat, at.lon), 'sun', { token });
 }
 function surfaceFrame(dt) {
@@ -2167,6 +2204,7 @@ const { api, emit: emitApi } = createApi({
   say: (text) => toast(text, 6),
   standAt(lat, lon) { const to = earthPoint({ lat, lon }); if (!to) return false; leaveSurface(); startOnEarth(to); return true; },
   findLife: () => goToLife(),
+  mountains: () => toMountains(),
 });
 window.planetarium = api;
 touch = createTouch({
@@ -2197,6 +2235,7 @@ start().then(() => skyReady).then(() => {
   if (query.has('throw')) throwAndromeda();
   if (query.has('trip')) travel(sky?.find(query.get('trip'))?.name ?? query.get('trip')); // ?trip=Proxima Centauri: all the way from the planets
   if (visitors && query.has('meet')) followInvitation();
+  else if (query.has('alps')) toMountains();        // ?alps: start on foot below the Grossglockner
   else if (query.has('walk')) startOnEarth(earthPoint(query.get('walk'))); // ?walk: start on foot in Würzburg
 });
 renderer.setAnimationLoop(frame);   // not requestAnimationFrame: a headset brings its own frame clock

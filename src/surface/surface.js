@@ -34,6 +34,8 @@ import { toGlobe } from '../net/place.js';
 import { AFTER } from './waves.js';
 import { swimFloor, diveStep } from './dive.js';
 import { createTown } from '../earth/town.js';
+import { createRoads } from '../earth/road.js';
+import { summitIn, squaresNear, summitText, createCross } from './summits.js';
 import { createLife, waysFor } from '../earth/life.js';
 import { COVER } from '../earth/data.js';
 
@@ -320,7 +322,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     S.origin = to === S.home ? [to.x0, to.z0] : far ? [S.origin[0] + Math.round(m[0][3]), S.origin[1] + Math.round(m[2][3])] : S.origin;
     for (const v of [S.pos, S.spawn, camera.position]) v.applyMatrix4(M); S.vel.applyQuaternion(Q); S.yaw = yaw;
     S.lean = (S.lean ?? new THREE.Quaternion()).premultiply(Q.clone().multiply(seen).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(S.pitch, S.yaw, 0, 'YXZ')).invert()));
-    for (const o of [ship, w.town?.group, w.life?.town, ...S.items.map((i) => i.mesh)]) if (o) { o.position.applyMatrix4(M); o.quaternion.premultiply(Q); o.updateMatrixWorld(true); }
+    for (const o of [ship, w.town?.group, w.life?.town, w.roads, ...tops.list.map((t) => t.cross), ...S.items.map((i) => i.mesh)]) if (o) { o.position.applyMatrix4(M); o.quaternion.premultiply(Q); o.updateMatrixWorld(true); }
     if (S.incoming) S.incoming.to.applyMatrix4(M);
     sky.turn(Q); S.spec.sun = { ...S.spec.sun, dir: sky.sunDir.toArray() };
     w.terrain.carry(m); w.terrain.setSun(S.spec.sun.dir); w.water?.carry(m); w.trees?.carry(m); w.near?.carry(m, far); w.towers?.carry(S.pos.x, S.pos.z);
@@ -340,6 +342,37 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     const u = S.hf.frame.place(s.x, s.y, s.z), l = Math.hypot(...u), t = way(S.hf.frame, placeUnder(S.hf.frame, S.pos.x, S.pos.z), u.map((v) => v / l)); return { m: t.m, left: turn(t.x, t.z) };
   }
   const farAs = (m) => (m < 1000 ? `${Math.round(m)} m` : `${m < 1e5 ? (m / 1000).toFixed(1) : Math.round(m / 1000).toLocaleString('en')} km`);
+  // ---- summits (summits.js) --------------------------------------------------------------------------------------------------
+  // Once a second: which are near, a cross on each, and who has just arrived on one. One square is searched at a time.
+  const tops = { at: null, todo: [], list: [], near: null, been: new Set() };
+  const fell = (t) => { t.cross?.removeFromParent(); t.cross?.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); t.cross = null; };
+  function clearTops() { tops.list.forEach(fell); tops.at = tops.near = null; tops.todo = []; tops.list = []; tops.been.clear(); }
+  function topsNear() {
+    const f = S.hf.frame, field = S.hf.field, u = placeUnder(f, S.pos.x, S.pos.z), away = (v) => Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2]) * S.hf.R;
+    if (!tops.at || away(tops.at) > 1500) {
+      tops.at = u; const p = field.local?.weight(u) > 0.5 ? field.local.place : null, ax = p && field.local.axes;
+      const known = p ? (p.peaks ?? []).map((q) => ({ ...q, id: q.name, page: q.name.length % 12, u: unitOf(ax.c.map((c, k) => c + (q.x * ax.e[k] - q.y * ax.s[k]) / S.hf.R)) })) : null;
+      const keep = known ?? squaresNear(u, S.hf.R, 9000), ids = new Set(keep.map((q) => q.id ?? q.slice(0, 3).join('/')));
+      tops.list.filter((t) => !ids.has(t.id)).forEach(fell); tops.list = tops.list.filter((t) => ids.has(t.id)); const have = new Set(tops.list.map((t) => t.id));
+      if (known) { tops.list.push(...known.filter((q) => !have.has(q.id))); tops.todo = []; } else tops.todo = keep.filter((q) => !have.has(q.slice(0, 3).join('/')));
+    }
+    const q = tops.todo.shift(); if (q) { const t = summitIn(field, q[0], q[1], q[2]); if (t) tops.list.push(t); }
+    tops.near = null;
+    for (const t of tops.list) {
+      t.d = away(t.u); const [x, , z] = f.at(t.u); t.x = x; t.z = z; if (!tops.near || t.d < tops.near.d) tops.near = t;
+      if (t.d < 4000 && !t.cross) t.cross = createCross(); if (!t.cross) continue;
+      t.cross.visible = t.d < 6000; if (!t.cross.parent) { S.world.group.add(t.cross); } t.cross.position.set(x, S.hf.H(x, z) - 0.05, z);
+    }
+    const t = tops.near; if (!t || t.d > 7 || tops.been.has(t.id)) return;
+    tops.been.add(t.id); say(summitText(S.spec, t), 11); S.events.push({ type: 'summit', name: t.name, heightM: Math.round(t.m), invented: !!t.made });
+  }
+  const unitOf = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
+  const heightHere = () => S.hf.H(S.pos.x, S.pos.z) - S.hf.frame.sag(S.pos.x, S.pos.z);
+  function summitWay() {
+    const t = tops.near; if (!t || S.spec.kind === 'gas') return null;
+    const a = Math.atan2(-(t.x - S.pos.x), -(t.z - S.pos.z)) - (car.driving ? car.yaw() : S.yaw); return { name: t.name, invented: !!t.made, heightM: Math.round(t.m), distM: Math.round(t.d), left: Math.atan2(Math.sin(a), Math.cos(a)), x: t.x, z: t.z };
+  }
+
   // S.far: what has been said already
   function milestones(m) {
     const half = Math.PI * S.hf.R; if (S.spec.kind === 'gas' || S.incoming) return;
@@ -407,7 +440,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
 
   // Is (x, z) a spot where plants can grow? Returns the ground height there, or null.
   function fertile(x, z, minAbove = 0.6) {
-    const lies = coverAt(x, z); if (lies === COVER.water || (lies !== null && builtAt(x, z))) return null;
+    const lies = coverAt(x, z); if (lies === COVER.water || lies === COVER.ice || (lies === COVER.other && !S.world.place.place.houses.length) || (lies !== null && builtAt(x, z))) return null;
     const h = S.hf.H(x, z), w = S.hf.water === null ? null : waterAt(x, z);
     if (w !== null && h < w + minAbove) return null;
     if (S.world.life && !S.back && S.world.life.paved(x, z)) return null;
@@ -425,7 +458,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       spec, hf: S.hf, low: LOW, count, windK: windStrength(spec), at: [S.pos.x, S.pos.z],
       ...(!LOW && { ground: world.terrain.mesh.material.userData.u, cloudU, shade: world.terrain.shadeAt }),
       // where the land-cover map has woods; elsewhere a tree here and there, more of them in gardens
-      woods: (x, z, name) => { const c = coverAt(x, z); return c === null ? null : { [COVER.trees]: 1, [COVER.town]: 0.09, [COVER.shrubs]: name === 'bush' ? 0.5 : 0.03, [COVER.meadow]: 0.03 }[c] ?? 0.004; },
+      woods: (x, z, name) => { const c = coverAt(x, z); return c === null ? null : { [COVER.trees]: 1, [COVER.town]: 0.09, [COVER.shrubs]: name === 'bush' ? 0.5 : 0.03, [COVER.meadow]: 0.03 }[c] ?? (world.place.place.houses.length ? 0.004 : 0); },
       placeOk(x, z) {
         if (Math.hypot(x - ship.position.x, z - ship.position.z) < 12) return null;
         const y = fertile(x, z, isOcean ? 2.2 : 0.6); return y !== null && dice(x, z) < greenAt(x, z, y) ? y : null;
@@ -519,7 +552,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
     });
     if (car.here) car.leave();
-    others?.clear(); trap.stop(); ship.visible = false; S.items = [];
+    clearTops(); others?.clear(); trap.stop(); ship.visible = false; S.items = [];
     w.terrain?.dispose(); w.water?.dispose(); w.creatures?.dispose(); w.trees?.dispose(); w.near?.dispose(); w.town?.dispose(); w.life?.dispose(); w.towers?.dispose(); w.air?.dispose(); w.signs?.dispose(); w.planting?.dispose(); S.ride = null;
     S.world = null;
   }
@@ -619,6 +652,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       yield;
       if (spec.kind === 'city') { yield* buildCity(world, spec, now); yield; }
       if (spec.place) { world.town = createTown({ at: spec.place, H: S.hf.H, low: LOW, cloudU, seed: 7 }); world.group.add(world.town.group); yield; }
+      if (spec.place?.place.roads) { world.roads = createRoads({ at: spec.place, H: S.hf.H, low: LOW, cloudU }); world.group.add(world.roads); yield; }
       if (spec.name === 'Earth') { world.life = createLife({ spec, low: LOW, cloudU, shadows: SHADOWS, site: whereOnEarth, collide: spec.place ? (p) => { if (!S.back) S.world.town.collide(p); } : null, seed: 11 + Math.floor(Math.random() * 1e6) }); world.group.add(world.life.group); }
       const wd = world.terrain.mesh.material.userData.u.uWind.value;
       wd.set(Math.cos(hash(1, 2, spec.seed % 100000) * 6.28), Math.sin(hash(1, 2, spec.seed % 100000) * 6.28));
@@ -918,6 +952,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (!down || e.repeat) return;
     if (e.code === 'KeyO' && trap.object()) return;
     if (e.code === 'KeyM') { hud?.toggleSound?.(); return; }
+    if (e.code === 'KeyN') { S.events.push({ type: 'mountains' }); return; }
     if (visitors?.key(e.code)) return;
     if (car.driving) {
       car.keyDown();
@@ -1468,7 +1503,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       trap.update(dt, car.driving ? car.motion() : null);
     }
     landShip(dt); for (const k of wd.skins) drift(k, dt);
-    if ((S.look -= dt) < 0) { S.look = 1; explore(); if (!S.glide && !S.lift) { const m = shipWay().m; ship.visible = m < 60000; milestones(m); } }
+    if ((S.look -= dt) < 0) { S.look = 1; explore(); if (S.world?.terrain && !S.glide && !S.lift) topsNear(); if (!S.glide && !S.lift) { const m = shipWay().m; ship.visible = m < 60000; milestones(m); } }
     if (!S.fresh || Math.hypot(S.pos.x - S.fresh.x, S.pos.z - S.fresh.z) > 60) { S.fresh = { x: S.pos.x, z: S.pos.z }; wd.creatures.setObstacles(obstaclesOf(wd)); }
     if (spec.kind !== 'gas') S.hf.h0 += (groundAt(S.pos.x, S.pos.z) - S.hf.h0) * Math.min(1, dt / 8);     // (heights of the air count from the ground around)
     moveView(dt); meet(dt);
@@ -1632,14 +1667,15 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       keys.push('P dump', 'H drink');
       if (car.here && car.dist(S.pos) > 7) keys.push('V call the rover');
     }
-    const to = shipWay(), away = to.m > 60 && !S.incoming; if (away) keys.push('B call the ship');
-    const at = here();
+    const to = shipWay(), away = to.m > 60 && !S.incoming; if (away) keys.push('B call the ship'); if (s.kind !== 'gas' && s.kind !== 'city') keys.push('N high mountains');
+    const at = here(), top = summitWay(), arrow = (left) => '↑↖←↙↓↘→↗'[(Math.round(left / (Math.PI / 4)) + 8) % 8];
     const ms = (s.missions || []).map((m) => `${S.done.has(m.id) ? '&#10003;' : '&#9744;'} ${m.text}`).join('<br>');
     const html = `<b>${s.name}</b>${s.host ? ` · ${s.host}` : ''}<br>`
       + `g ${TX.num(s.g)} m/s² (${TX.num(s.g / 9.81)}×) · ${TX.C(s.tempK)} °C · ${TX.fmtP(s.pressureBar)}<br>`
       + `Carrying: ${S.inventory.length ? S.inventory.join(', ') : 'nothing'}<br>`
       + (pets.count ? `Kidnapped: ${pets.names()}<br>` : '')
-      + (away ? `Ship: ${farAs(to.m)} ${'↑↖←↙↓↘→↗'[(Math.round(to.left / (Math.PI / 4)) + 8) % 8]}${at ? ` · ${at.text}` : ''}<br>` : '')
+      + (away ? `Ship: ${farAs(to.m)} ${arrow(to.left)}${at ? ` · ${at.text}` : ''}<br>` : '')
+      + (top && top.distM < 12000 ? `Height ${(10 * Math.round(heightHere() / 10)).toLocaleString('en')} m · ${top.name}${top.invented ? ' (invented)' : ''} ${top.heightM.toLocaleString('en')} m${top.distM > 7 ? `, ${farAs(top.distM)} ${arrow(top.left)}` : ''}<br>` : '')
       + (ms ? `${ms}<br>` : '')
       + (S.mind ? `<small>${people().folk} (invented) ${THINK[S.mind.stance]}</small><br>` : '')
       + (document.body.classList.contains('touch') ? '' : `<small>${keys.join(' · ')}</small><br>`)
@@ -1824,7 +1860,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     },
     get rover() { const i = car.info(), f = trap.record; return i && f.count ? { ...i, fines: f } : i; },
     // where one is on the planet (degrees), and the ship from here: metres over the ground, degrees to the right
-    get at() { const h = here(); if (!S.active) return null; const w = shipWay(); return { ...(h && { lat: +h.lat.toFixed(4), lon: +h.lon.toFixed(4) }), what: S.spec.site?.what ?? S.spec.kind, ship: { distM: Math.round(w.m), bearingDeg: Math.round(-w.left * 180 / Math.PI) } }; },
+    get at() { const h = here(); if (!S.active) return null; const w = shipWay(), t = summitWay(); return { ...(h && { lat: +h.lat.toFixed(4), lon: +h.lon.toFixed(4) }), what: S.spec.site?.what ?? S.spec.kind, ...(S.spec.kind !== 'gas' && { heightM: Math.round(heightHere()), summit: t && { name: t.name, invented: t.invented, heightM: t.heightM, distM: t.distM, bearingDeg: Math.round(-t.left * 180 / Math.PI), x: Math.round(t.x), z: Math.round(t.z) } }), ship: { distM: Math.round(w.m), bearingDeg: Math.round(-w.left * 180 / Math.PI) } }; },
     get active() { return S.active; },
     get inventory() { return S.inventory; },
     set inventory(v) { S.inventory = Array.isArray(v) ? v : []; updatePanel(true); },
