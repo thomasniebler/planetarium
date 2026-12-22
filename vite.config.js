@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+  server: { proxy: { '/live': { target: 'http://localhost:8765', ws: true } } },      // npm start --prefix server
   build: {
     rolldownOptions: {
       input: {

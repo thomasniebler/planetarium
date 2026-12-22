@@ -1,18 +1,31 @@
 // The planetarium's meeting point: a small WebSocket service. It passes on who is where and keeps nothing: no database,
-// no files, no log of visitors. See README.md in this folder for the messages and for how to run it.
+// no log of visitors (the only file holds what the language model cost today). See README.md in this folder for the messages and for how to run it.
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { createRooms } from './rooms.js';
+import { createRemarks, createPurse } from './remarks.js';
 
-const HOUSE = { path: '/live', origins: ['https://planetarium.thomas-niebler.de'], most: 200, mostPerAddress: 12, bytes: 512, perSecond: 15, burst: 45, tickMs: 100, pingMs: 30000, backlog: 65536 };
+const HOUSE = { path: '/live', origins: ['https://planetarium.thomas-niebler.de'], most: 200, mostPerAddress: 12, bytes: 512, perSecond: 15, burst: 45, tickMs: 100, pingMs: 30000, backlog: 65536, remarks: null };
 
 export function createLive(options = {}) {
   const o = { ...HOUSE, ...options }, rooms = createRooms(), addresses = new Map();
   const http = createServer((req, res) => {
-    const ok = req.method === 'GET' && req.url === `${o.path}/health`;
-    res.writeHead(ok ? 200 : 404, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(ok ? JSON.stringify({ ok: true, online: rooms.size, rooms: rooms.rooms }) : '{}');
+    const answer = (code, body = {}) => { if (!res.headersSent) res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body)); };
+    if (req.method === 'GET' && req.url === `${o.path}/health`) return answer(200, { ok: true, online: rooms.size, rooms: rooms.rooms, remarks: !!o.remarks });
+    if (req.method !== 'POST' || req.url !== `${o.path}/remark` || !o.remarks) return answer(404);
+    if (!o.origins.includes(req.headers.origin)) return answer(403);
+    // one of the Lanternfolk is asked for a word (remarks.js)
+    let body = ''; req.setEncoding('utf8'); req.on('error', () => {});
+    req.on('data', (d) => { body += d; if (body.length > 2 * o.bytes) { answer(413); req.destroy(); } });
+    req.on('end', async () => {
+      let m = null; try { m = JSON.parse(body); } catch { /* not ours */ }
+      const { text, why } = await o.remarks.remark(addressOf(req) ?? 'someone', m); answer(why === 'unknown' ? 400 : 200, text ? { text } : { text: null, why });
+    });
   });
+  http.requestTimeout = 10000;
   const wss = new WebSocketServer({ noServer: true, maxPayload: o.bytes, perMessageDeflate: false, clientTracking: true });
   // The proxy in front adds the visitor's address at the end of this header. Without a proxy nothing is known, and only the total counts
   // (an address from inside the house is another proxy's, not a visitor's: it would count everyone as one)
@@ -59,7 +72,15 @@ export function createLive(options = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const origins = process.env.ORIGINS?.split(',').map((s) => s.trim()).filter(Boolean), live = createLive(origins?.length ? { origins } : {});
-  const port = await live.listen(Number(process.env.PORT) || 8765); console.log(`listening on port ${port}`);
+  const origins = process.env.ORIGINS?.split(',').map((s) => s.trim()).filter(Boolean), env = process.env;
+  try { process.loadEnvFile(join(homedir(), '.planetarium-live.env')); } catch { /* no such file: no key, no remarks */ }
+  // the key stays on this machine; without one the Lanternfolk keep to their fixed sentences
+  let remarks = null;
+  if (env.ANTHROPIC_API_KEY) {
+    const { default: Anthropic } = await import('@anthropic-ai/sdk');
+    remarks = createRemarks({ client: new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }), purse: createPurse({ limit: Math.min(1, Number(env.DAILY_USD ?? 1) || 0), file: env.SPENT_FILE ?? join(homedir(), '.planetarium-live-spent.json') }) });
+  }
+  const live = createLive({ ...(origins?.length && { origins }), remarks });
+  const port = await live.listen(Number(process.env.PORT) || 8765); console.log(`listening on port ${port}, remarks ${remarks ? 'on' : 'off'}`);
   for (const s of ['SIGTERM', 'SIGINT']) process.once(s, () => live.close().then(() => process.exit(0)));
 }
