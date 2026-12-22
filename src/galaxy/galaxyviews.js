@@ -174,7 +174,7 @@ export async function createGalaxyViews({ sky, rel }) {
   return {
     views,
     // fade: how much of today's sky is shown (simulated galaxies: fadeNear, the others fadeFar)
-    update({ camera, fadeNear, fadeFar, show, pxScale, pixelRatio }) {
+    update({ camera, fadeNear, fadeFar, show, pxScale, pixelRatio, visibility = () => 1 }) {
       const cam = sky.state.camLocal;
       const fwd = sceneToEq(camera.getWorldDirection(tmp).toArray());
       const camUp = sceneToEq(up.set(0, 1, 0).applyQuaternion(camera.quaternion).toArray());
@@ -195,13 +195,13 @@ export async function createGalaxyViews({ sky, rel }) {
         v.opacity += ((v.texture ? want : 0) - v.opacity) * 0.15;
         if (v.opacity < 0.002) v.opacity = want > 0 ? v.opacity : 0;
         const vis = v.opacity > 0.002;
-        v.meshes.forEach((mh) => { mh.visible = vis; mh.material.uniforms.uOpacity.value = 0.85 * v.opacity * mh.userData.gain; });
+        v.meshes.forEach((mh) => { mh.visible = vis; mh.material.uniforms.uOpacity.value = 0.85 * v.opacity * mh.userData.gain * visibility(v.name); });
         if (vis && !v.disc) billboard(v.meshes[0], v.center, v.R, rel, dc, v.north, camUp);
         if (v.bulge) {
           // strongest edge-on, where the disc itself is only a line
           const edge = 1 - Math.abs(rel[0] * v.normal[0] + rel[1] * v.normal[1] + rel[2] * v.normal[2]) / dc;
           v.bulge.visible = vis;
-          if (vis) { billboard(v.bulge, v.center, 0.16 * v.R, rel, dc, v.north, camUp); v.bulge.material.uniforms.uOpacity.value = 0.9 * v.opacity * edge * edge; }
+          if (vis) { billboard(v.bulge, v.center, 0.16 * v.R, rel, dc, v.north, camUp); v.bulge.material.uniforms.uOpacity.value = 0.9 * v.opacity * edge * edge * visibility(v.name); }
         }
         if (v.simulated) out[v.name] = v.opacity;
       }
@@ -214,10 +214,10 @@ export async function createGalaxyViews({ sky, rel }) {
         dw.points.visible = dw.glow.visible = want > 0.002;
         if (dw.points.visible) {
           billboard(dw.glow, l, 3 * dw.a, [l[0] - cam[0], l[1] - cam[1], l[2] - cam[2]], dc, dw.north, camUp);
-          dw.glow.material.uniforms.uOpacity.value = 0.22 * want;
+          dw.glow.material.uniforms.uOpacity.value = 0.22 * want * visibility(dw.it.name);
         }
         const u = dw.points.material.uniforms;
-        u.uOpacity.value = want; u.uScale.value = pxScale; u.uPx.value = pixelRatio;
+        u.uOpacity.value = want * visibility(dw.it.name); u.uScale.value = pxScale; u.uPx.value = pixelRatio;
       }
       return out; // how much each simulated galaxy is replaced by its photo
     },
