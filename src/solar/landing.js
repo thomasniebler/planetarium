@@ -4,7 +4,9 @@
 // thin nitrogen air as measured by New Horizons and Voyager 2).
 // The sky above a landing site is worked out from the simulation: where the Sun and every other body are seen from
 // that spot, how large, and how much of each is lit.
+import { Matrix3, Vector3 } from 'three';
 import { MSUN_KG } from '../bodies.js';
+import { applySite, readSite, siteAxes } from './site.js';
 
 const G = 6.674e-11;
 // name: [kind, tempK, pressureBar, ground, ground2, sky, haze]
@@ -55,10 +57,18 @@ export function localFrame(pole, up) {
   return { east, up, north, toLocal: (v) => [dot(v, east), dot(v, up), -dot(v, north)] };
 }
 
+// The map round a site, read with the globe turned the way it is drawn right now. b: the layer's body ({ def, mesh })
+export function readSiteOf(bake, sim, b, i, up) {
+  b.mesh.updateWorldMatrix(true, false);
+  const q = sim.pole[i], back = new Matrix3().setFromMatrix4(b.mesh.matrixWorld).invert(), v = new Vector3();
+  return readSite(bake, b.def, siteAxes((a) => v.set(...a).applyMatrix3(back).toArray(), up, localFrame([q[0], q[2], -q[1]], up).east));
+}
+
 // sim: the physics (the Solar system's, or a planetary system's stand-in with the same fields: see exolayer.js);
 // i: the body; up: unit vector from its centre to the landing site (layer axes, see pilot.js).
 // A body may bring its own description as def.world ({ kind, tempK, pressureBar, colors, life, real }).
-export function solarSpec(sim, i, up, { missions = [], pickups = [], tally, host = 'Sun', sunColor = [1, 0.97, 0.9], sunName = 'Sun' } = {}) {
+// map: what the planet's map shows at the site (site.js), or nothing for generic ground of the body's kind.
+export function solarSpec(sim, i, up, { missions = [], pickups = [], tally, host = 'Sun', sunColor = [1, 0.97, 0.9], sunName = 'Sun', map = null } = {}) {
   const defs = sim.defs, def = defs[i], ww = def.world;
   const w = ww ? [ww.kind, ww.tempK, ww.pressureBar, ww.colors.ground, ww.colors.ground2, ww.colors.sky, ww.colors.haze]
     : W[def.name] ?? ['rock', 150, 0, hex(def.color), hex(def.color)];
@@ -83,15 +93,15 @@ export function solarSpec(sim, i, up, { missions = [], pickups = [], tally, host
     if (defs[j].ring) b.ring = { inner: defs[j].ring.inner, outer: defs[j].ring.outer, normal: frame.toLocal(pole(j)) };
     bodies.push(b);
   }
-  return {
-    name: def.name, host, seed: Math.round((def.seed ?? i) * 1000) + Math.round(up[0] * 97 + up[1] * 31),
+  return applySite({
+    name: def.name, host, bodySeed: def.seed ?? i, seed: Math.round((def.seed ?? i) * 1000) + Math.round(up[0] * 97 + up[1] * 31),
     kind: w[0], radiusKm: def.radiusKm, g, tempK: w[1], pressureBar: w[2],
     colors: { ground: w[3], ground2: w[4], sky: w[5] ?? null, haze: w[6] ?? null },
     sun: { dir: frame.toLocal(unit(sunV)), color: sunColor, angularDiameterDeg: 2 * Math.asin(Math.min(1, sim.radius[0] / sunD)) * DEG, name: sunName },
     sky: { bodies, starSeed: 7 },
     life: ww?.life ?? { aliens: 0, wise: 0, cityDensity: 0 },
     missions, pickups, real: !ww, tally,
-  };
+  }, map);
 }
 
 // Würzburg on the Earth at a given time: the unit vector from the Earth's centre (layer axes). The Earth turns once

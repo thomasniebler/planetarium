@@ -325,7 +325,7 @@ function showMode() {
 }
 const setMode = (mode) => {
   const w = leaveSurface();
-  if (mode === 'walk') { if (w) landOn(w.body, w.up, w.layer); else startOnEarth(); return; }
+  if (mode === 'walk') { if (w) landOn(w.body, w.up, w.layer, w); else startOnEarth(); return; }
   if (w) resumeShipAt(w);
   if (mode === 'earth') setEarth(true); else if (mode === 'ship') setShip(true); else { setEarth(false); setShip(false); }
 };
@@ -1107,16 +1107,17 @@ function handlePilot(ev) {
     toast(`You flew into ${bodyName(ev.body)}. At thousands of degrees on the surface (and millions inside) the ship lasted no time at all. A new one waits at a safer distance.`, 8);
   } else if (ev.type === 'land') { emitApi('land', { body: bodyName(ev.body), system: exoHost?.name ?? 'Sun' }); landOn(ev.body, ev.up); }
 }
-function landOn(i, up, layer = craft.local === 'exo' ? 'exo' : 'sun') {
+// generic: ground of the body's kind, whatever its map shows there
+function landOn(i, up, layer = craft.local === 'exo' ? 'exo' : 'sun', { generic = false } = {}) {
   if (layer === 'exo') {
     const sc = exoLayer.starColor();
-    enterSurface(solarSpec(exoLayer.sim, i, up, { tally, host: exoHost.name, sunName: exoHost.name, sunColor: sc }), { layer, body: i, up });
+    enterSurface(solarSpec(exoLayer.sim, i, up, { tally, host: exoHost.name, sunName: exoHost.name, sunColor: sc, map: exoLayer.readSite(i, up) }), { layer, body: i, up });
     return;
   }
   const name = BODIES[i].name;
   const here = MISSIONS.filter((m) => m.where === name && !m.done);
   const pickups = name === 'Earth' && !MISSIONS[0].done && !carrying.includes('crate') ? ['crate'] : [];
-  enterSurface(solarSpec(solar.sim, i, up, { missions: here, pickups, tally }), { layer, body: i, up });
+  enterSurface(solarSpec(solar.sim, i, up, { missions: here, pickups, tally, map: generic ? null : solar.readSite(i, up) }), { layer, body: i, up, generic });
 }
 async function enterSurface(spec, where) {
   onSurface = { ...where, spec };
@@ -1174,17 +1175,14 @@ function startOnEarth() {
   if (sight.on) setEarth(false);
   ensureToday(); solar.resetSim();
   const e = solar.EARTH;
-  landOn(e, siteOnEarth(solar.dateMs()));
+  // (the globe's continents are made up, so Würzburg may lie in the sea there)
+  landOn(e, siteOnEarth(solar.dateMs()), 'sun', { generic: true });
 }
 function surfaceFrame(dt) {
   const ev = surface.update(dt);
   handleSurface(ev);
   if (!onSurface) return; // just took off
   surface.render();
-  if (craft.on && !vr.state.presenting) {
-    shipView ??= createShipView();
-    shipView.render(renderer, camera.aspect, dtReal, showShip, shipInfo?.thrust);
-  }
   if (hudTick-- <= 0) {
     const s = onSurface.spec;
     timeEl.textContent = `On ${s.name ?? 'the surface'}`;
@@ -1501,6 +1499,7 @@ const { api, emit: emitApi } = createApi({
       near: st && st.nearest >= 0 ? bodyName(st.nearest) : null,
       altKm: st ? st.alt * AU_KM : null, speedKmS: st ? st.speed * AU_KM : null, throttle: st?.throttle ?? null,
       onSurface: onSurface ? (onSurface.spec.name ?? bodyName(onSurface.body)) : null,
+      site: onSurface?.spec.site ? { what: onSurface.spec.site.what, lat: +onSurface.spec.site.lat.toFixed(2), lon: +onSurface.spec.site.lon.toFixed(2) } : null,
       focus: realFocus?.name ?? params.focus, carrying: [...(onSurface && surface ? surface.inventory : carrying)], tally: { ...tally, ...(onSurface && surface?.tally) },
       missions: MISSIONS.map((m) => ({ id: m.id, text: m.text, done: !!m.done })),
       nearby: onSurface && surface ? surface.nearby(60).slice(0, 12) : null,
