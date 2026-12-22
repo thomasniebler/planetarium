@@ -4,6 +4,7 @@
 // Measured: orbit sizes, periods, eccentricities, planet sizes or masses. Not measured for most systems, and drawn
 // by assumption: how the orbits are tilted and turned (transiting planets are known to be edge-on as seen from the
 // Sun), and where on its orbit each planet is today. For the Sun everything is real.
+import { daysAt } from '../solar/spin.js';
 import * as THREE from 'three';
 import { REL_GLSL } from './relativity.js';
 import { starMaterial, markerMaterial, markerPoints } from './realsky.js';
@@ -145,7 +146,7 @@ export async function createExoplanets({ scene, sky, rel, sunPlanets = true }) {
     sg.setAttribute('aTemp', new THREE.BufferAttribute(Float32Array.of(it.teff ?? sys.teff ?? 5800), 1));
     const star = new THREE.Points(sg, starMaterial(rel)); star.frustumCulled = false; star.renderOrder = 6; sysGroup.add(star);
     const days = orbits.map((o) => o.days).filter(Boolean);
-    Object.assign(active, { it, basis: [ex, ey, n], orbits, dots, star, t: 0, rate: sys.real ? 0 : Math.min(...days, 1e9) / 12, outer: Math.max(...orbits.map((o) => o.a), sys.hz ? sys.hz[1] : 0) });
+    Object.assign(active, { it, basis: [ex, ey, n], orbits, dots, star, t: daysAt(), rate: sys.real ? 0 : Math.min(...days, 1e9) / 12, outer: Math.max(...orbits.map((o) => o.a), sys.hz ? sys.hz[1] : 0) });
   }
 
   const layouts = new WeakMap();
@@ -155,11 +156,12 @@ export async function createExoplanets({ scene, sky, rel, sunPlanets = true }) {
     state, hosts,
     // the system's clock as the ship's view left it, so that its planets do not jump when the free camera takes over
     setTime(it, days) { if (active?.it === it) active.t = days; else pendingTime = { it, days }; },
-    advance(dt) {
-      if (active && sysGroup.visible) active.t += active.rate * dt;
+    // live: someone flies there, so the clock runs in real time
+    advance(dt, live = false) {
+      if (active && sysGroup.visible) active.t += live ? dt / 86400 : active.rate * dt;
     },
     planetLocal(host, planet) {
-      // Before arrival the renderer starts the system at t=0. Cache the same seeded layout for search.
+      // Before arrival the renderer starts the system at today's date. Cache the same seeded layout for search.
       let model = active?.it === host ? active : layouts.get(host);
       if (!model) {
         model = systemLayout(host);
@@ -167,7 +169,7 @@ export async function createExoplanets({ scene, sky, rel, sunPlanets = true }) {
       }
       const orbit = model.orbits.find(o => o.p === planet);
       if (!orbit) return host.local;
-      const [x, y, z] = orbitXYZ(orbit, model.t ?? 0);
+      const [x, y, z] = orbitXYZ(orbit, model.t ?? daysAt());
       const [ex, ey, n] = model.basis;
       return host.local.map((v, j) => v + (ex[j] * x + ey[j] * y + n[j] * z) * AU_PC);
     },

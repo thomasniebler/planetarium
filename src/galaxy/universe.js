@@ -55,6 +55,7 @@ import { luminosity, starMass } from './starsystems.js';
 import * as gravity from './gravity.js';
 import { createMilkyWayDetail } from './mwdetail.js';
 import { createApi } from '../api.js';
+import { daysAt } from '../solar/spin.js';
 import { ODDITIES, oddityIndex } from '../solar/oddities.js';
 
 const QUALITY = Number(query.get('n') ?? (LOW ? 0.35 : 1));
@@ -635,7 +636,7 @@ function followAhead(dt, show) {
   }
   if (want !== exoAhead) {
     dropAhead();
-    if (want) { readyExo().build(want, exo.state.active === want.name ? exo.state.t : 0); exoAhead = want; }
+    if (want) { readyExo().build(want, exo.state.active === want.name ? exo.state.t : daysAt()); exoAhead = want; }
   }
   if (!exoAhead) return false;
   sky.world(exoAhead, exoWorld);
@@ -646,7 +647,7 @@ let passing = null; // the star system the ship is flying past
 
 function enterExoShip(host, from = null) {
   readyExo();
-  if (exoLayer.it !== host) exoLayer.build(host, exo.state.active === host.name ? exo.state.t : 0);
+  if (exoLayer.it !== host) exoLayer.build(host, exo.state.active === host.name ? exo.state.t : daysAt());
   const arriving = !from && craft.on && !craft.local && shipInfo, here = !course || course.it === host;
   exoHost = host; sky.world(host, exoWorld); sky.setStarMag(host, 99);
   if (from) exoLayer.takeoffFrom(from.body, from.up, 2);
@@ -1484,7 +1485,7 @@ async function landOn(i, u, layer = craft.local === 'exo' ? 'exo' : 'sun', { tok
   const [place] = await Promise.all([near && measure(near.dir), layer === 'sun' && i === solar.EARTH && solar.earthMaps, readySurface()]);
   if (token !== landing || onSurface) return;
   const L = layer === 'exo' ? exoLayer : solar;
-  endDescent(); L.hold = true; heldAt = L.sim.t + (L.t ?? 0);
+  endDescent(); L.settle(); L.hold = true; heldAt = L.sim.t + (L.t ?? 0);
   const spec = surface.descent.direct(planetFor(layer, i), u, { place, east: !!place });
   onSurface = { layer, body: i, up: unit(spec.ground.frame.O), u, spec };
   pack(); surface.enter(spec); onFoot();
@@ -1569,7 +1570,7 @@ async function startOnEarth(to = null) {
   const p = to ? null : await measure();
   await Promise.all([solar.earthMaps, readySurface()]);
   if (token !== landing) return;
-  solar.turnEarth();      // (time went on while the maps were loading)
+  solar.settle();         // (time went on while the maps were loading)
   const at = p ? placeStart(p) : to ?? { lat: 49.79, lon: 9.93 };
   landOn(solar.EARTH, onMap(at.lat, at.lon), 'sun', { token });
 }
@@ -1675,7 +1676,7 @@ function frame(now, xrFrame) {
   meter.tick(raw);
   showOops();
   const dtReal = Math.min(raw / 1000, 0.1);
-  exo?.advance(dtReal);
+  exo?.advance(dtReal, craft.on);
   bursts.update(dtReal, camera);
   const galaxyRunning = ready && orbitOwner(solar.owns, params.paused, sight.on, craft) === 'galaxy';
   if (galaxyRunning) {

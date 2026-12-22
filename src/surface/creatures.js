@@ -121,6 +121,8 @@ function sculptLater(genome, options, done) {
 export function createCreatures({ spec, H, low, platformR, greet, ok = () => true, atmoU, cloudU, obstacles = [], hf = null }) {
   let gone = false;
   const group = new THREE.Group(), R = rng(spec.seed * 3 + 11), list = [], species = [], own = [], gas = spec.kind === 'gas', g = Math.max(0.3, spec.g);
+  // the species go by the planet, so whoever lands elsewhere on it meets the same ones; who stands where goes by the place
+  const kin = { ...spec, seed: spec.species?.seed ?? spec.seed, colors: spec.species?.colors ?? spec.colors };
   const nAliens = Math.min(low ? 14 : 34, spec.life?.aliens || 0), nWise = Math.min(low ? 7 : 12, spec.life?.wise || 0);
 
   // ---- where one can walk
@@ -131,7 +133,7 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
   const steep = (x, z, a, d) => Math.abs(H(x + Math.sin(a) * d, z + Math.cos(a) * d) - H(x, z)) > 0.75 * d;
 
   function addSpecies(plan, i) {
-    const G = genome(spec, i, plan), opt = { low, seed: spec.seed * 11 + i }, s = createSpecies(G, opt), q = rng(spec.seed * 17 + i), pickOf = (a) => a[Math.floor(q() * a.length)];
+    const G = genome(kin, i, plan), opt = { low, seed: kin.seed * 11 + i }, s = createSpecies(G, opt), q = rng(kin.seed * 17 + i), pickOf = (a) => a[Math.floor(q() * a.length)];
     s.mat = skinMaterial(s, { atmoU, cloudU, low }); s.name = pickOf(GENUS) + pickOf(ENDING) + ' ' + pickOf(EPITHET); s.color = new THREE.Color(...s.genome.colours.side); s.accent = new THREE.Color(...s.genome.colours.back);
     species.push(s); own.push(s, s.mat);
     sculptLater(G, opt, (d) => { if (gone) return; s.fill(d); for (const c of list) if (c.sp === s && c.alive) c.obj.visible = true; }); return s;
@@ -148,7 +150,7 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
   // ---- animals
   let floaters = null;
   if (nAliens && gas) {
-    floaters = createFloaters(spec, atmoU); own.push(floaters); const name = GENUS[Math.floor(R() * 10)] + 'medusa ' + EPITHET[Math.floor(R() * 9)], nG = Math.max(1, Math.round(nAliens * 0.3));
+    floaters = createFloaters(kin, atmoU); own.push(floaters); const Q = rng(kin.seed * 19 + 7), name = GENUS[Math.floor(Q() * 10)] + 'medusa ' + EPITHET[Math.floor(Q() * 9)], nG = Math.max(1, Math.round(nAliens * 0.3));
     for (let i = 0; i < nAliens - nG; i++) {
       const size = i === 0 ? 1.5 : 0.7 + 3.2 * R() * R(), a = R() * Math.PI * 2, d = platformR + 5 + size * 2 + R() * 70, obj = floaters.make(R() * 6), [x, z] = i === 0 ? greet.floater : [Math.cos(a) * d, Math.sin(a) * d];
       obj.scale.setScalar(size); obj.position.set(x, i === 0 ? 8.5 : -8 + R() * 32, z); group.add(obj);
@@ -177,7 +179,7 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
   }
   // ---- the Lanternfolk
   if (nWise) {
-    const lantern = lanternParts(); own.push(lantern); const robes = [0, 1, 2].slice(0, low ? 1 : 3).map((i) => genome(spec, i, 'person')), base = addSpecies('person', 0);
+    const lantern = lanternParts(); own.push(lantern); const robes = [0, 1, 2].slice(0, low ? 1 : 3).map((i) => genome(kin, i, 'person')), base = addSpecies('person', 0);
     // one body for all, robes dyed differently
     const mats = robes.map((q) => { const m = skinMaterial(base, { atmoU, cloudU, low }); m.color.setRGB(...q.colours.cloth.map((v, j) => v / base.genome.colours.cloth[j])); own.push(m); return m; });
     for (let i = 0; i < nWise; i++) {

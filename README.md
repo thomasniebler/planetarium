@@ -270,6 +270,8 @@ planetarium.events()          // the last 200 events
 ## Solar system
 
 - Real gravity between the Sun, 8 planets and 12 moons, starting from today's planet positions
+- Every globe is turned by the date, so a place has the same time of day for everyone; moons keep their near side towards their
+  planet. Only the Earth's rotation is measured, the starting angle of the others is chosen
 - Tweak the physics live: Sun gravity, gravitational constant, mass of any body, time speed and direction
 - Bodies that touch merge (momentum is conserved). Push the Sun's gravity "over 9000" and the inner planets fall in;
   when the Earth arrives, the Sun explodes. That last part is not physics.
