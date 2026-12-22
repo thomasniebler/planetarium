@@ -9,10 +9,22 @@ import { Body, walkSpeed, runSpeed, wrap } from './creature-motion.js';
 import { skinMaterial } from './creature-skin.js';
 import { createFloaters } from './creature-floaters.js';
 
-export const ALIEN_LAST = [
-  'The animal drops where it stood. The others are already running.', 'It goes down without a sound.', 'It falls. Nothing on this world had ever done it any harm before you.',
+// The animals look real; what they say does not have to.
+const ALIEN_LAST = [
+  'Blorp!', 'Tell my 14 mothers I loved them. Most of them.', 'Worth it for the view!', 'I was two days from retirement!',
+  'Not the antennae!', 'Pfffft.', 'My insurance covers lasers, right? RIGHT?', 'Squee!', 'I regret nothing. Except standing here.',
+  'You could have just said hello!', 'Wheee—', 'I am made of 70% confetti, it turns out.', 'Rude!', 'Ow, my everything!',
+  'Bloop bleep. (This is very offensive in my language.)', 'I left the stove on anyway.',
+  'I evolved for four billion years for THIS?', 'My field notes said “harmless”. They meant me.',
 ];
-const FLOATER_LAST = ['The bell tears, the warm gas is gone in a second, and the rest sinks into the clouds.'];
+const FLOATER_LAST = ['Pfffffffffffft.', 'I was told there would be no sharp objects.', 'Well, that lets the air out of my plans.', 'Tell the wind it was nothing personal.'];
+const ALIEN_HELLO = [
+  'It blinks at you with {eyes} and offers you a pebble.', 'It says “blip?” and pats your boot.',
+  'It sniffs your spacesuit and sneezes glitter.', 'It hums a tune that sounds suspiciously like your ringtone.',
+  'It tries to trade you a very small rock for your entire ship.', 'It does a little dance. You are not sure it is friendly. It is.',
+  'It is taking field notes about you, too. They are not flattering.',
+];
+const FLOATER_HELLO = ['It waves. Or it is the wind. With this many tentacles it is hard to tell.', 'It hums a tune that sounds suspiciously like your ringtone.', 'It has no brain and has never once been worried.'];
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
 const GENUS = ['Vela', 'Toro', 'Ombra', 'Lithe', 'Cauda', 'Sela', 'Noctu', 'Pelta', 'Hali', 'Gravi'], ENDING = ['therium', 'saura', 'poda', 'ceras', 'nax', 'dromus'], EPITHET = ['placida', 'velox', 'solitaria', 'gregalis', 'robusta', 'gracilis', 'curiosa', 'vagans', 'montana'];
 
@@ -61,6 +73,8 @@ export function fieldNote(c, g) {
   return `${sp.name} (invented species): ${what}, ${size}, about ${n(kg)} kg, ${COUNT[G.eyes]} eyes.${L ? ` In this gravity it walks at ${n(walkSpeed(g, L) * 3.6)} km/h and runs at ${n(runSpeed(g, L) * 3.6)}.` : ''}`;
 }
 export const lastWords = (c, pick) => pick(c.sp.genome ? ALIEN_LAST : FLOATER_LAST);
+const eyesOf = (n) => (n === 1 ? 'its one eye' : n === 2 ? 'both eyes' : `all ${COUNT[n]} eyes`);
+export const greeting = (c, pick) => pick(c.sp.genome ? ALIEN_HELLO : FLOATER_HELLO).replace('{eyes}', eyesOf(c.sp.genome?.eyes));
 
 // Bones are worked out in creature-motion.js; three.js only has to hand the finished matrices to the graphics card.
 const NOBONE = new THREE.Bone();

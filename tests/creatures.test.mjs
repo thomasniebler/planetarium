@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { muscle, distance, buildSkin } from '../src/surface/creature-mesh.js';
 import { genome, sculpt, createSpecies, volume } from '../src/surface/creature-plans.js';
 import { Body, bend, walkSpeed, runSpeed, dutyFactor, footfalls } from '../src/surface/creature-motion.js';
-import { createCreatures, fieldNote } from '../src/surface/creatures.js';
+import { createCreatures, fieldNote, greeting, lastWords } from '../src/surface/creatures.js';
 import { rng } from '../src/surface/noise.js';
 
 const spec = (o = {}) => ({ seed: 442, kind: 'terran', g: 9.81, pressureBar: 1, colors: { ground: [0.3, 0.4, 0.2], ground2: [0.4, 0.35, 0.3] }, life: { aliens: 20, wise: 0 }, ...o });
@@ -85,4 +85,11 @@ test('gas giants have drifting bells and gliders, city worlds the Lanternfolk', 
   for (let i = 0; i < 300; i++) { gas.update(1 / 30, i / 30, { x: 0, y: 0, z: 0 }, 20); city.update(1 / 30, i / 30, { x: 5, y: 0, z: 0 }, 9.81); }
   assert.ok(gas.list.some((c) => c.floater) && gas.list.some((c) => c.circle) && gas.list.every((c) => Number.isFinite(c.obj.position.y) && c.obj.position.y > -100));
   assert.equal(city.list.length, 6); assert.ok(city.list.every((c) => c.kind === 'wise' && c.name && c.lantern)); gas.dispose(); city.dispose();
+});
+
+test('the jokes are complete: no placeholder is left, for animals with any number of eyes and for drifters', () => {
+  const all = (say, c) => { const out = []; let n = 1; for (let i = 0; i < n; i++) out.push(say(c, (a) => { n = a.length; return a[i]; })); return out; };
+  const beings = [{ sp: {} }, ...[1, 2, 3, 4, 6, 8].map((eyes) => ({ sp: { genome: { eyes } } }))];
+  for (const c of beings) for (const line of [...all(greeting, c), ...all(lastWords, c)]) assert.doesNotMatch(line, /[{}]|undefined/, line);
+  assert.ok(all(lastWords, beings[1]).includes('Tell my 14 mothers I loved them. Most of them.'));
 });

@@ -15,7 +15,7 @@ import { createCloudSky } from './clouds.js';
 import { createNearMap, createGrass, createStones } from './cover.js';
 import { createTrees } from './vegetation.js';
 import { createForest, createPlanting } from './trees.js';
-import { createCreatures, raySphere, fieldNote, lastWords, WISE_HELLO, WISE_TALK, WISE_LAST, WISE_MISS, WISE_NAME } from './creatures.js';
+import { createCreatures, raySphere, fieldNote, greeting, lastWords, WISE_HELLO, WISE_TALK, WISE_LAST, WISE_MISS, WISE_NAME } from './creatures.js';
 import { createParticles, createBeam, createScorches, createFader } from './fx.js';
 import * as TX from './texts.js';
 import { createCar, carRange } from './car.js';
@@ -52,7 +52,8 @@ function rayAABB(o, d, minX, minY, minZ, maxX, maxY, maxZ) {
 
 export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } = {}) {
   const LOW = low ?? detectLow(renderer);
-  const say = (text, s = 4) => hud?.say?.(text, s);
+  let sayEnd = 0;           // S.t when the last message has been read; key hints wait for it
+  const say = (text, s = 4) => { sayEnd = S.t + s; hud?.say?.(text, s); };
 
   // ---- persistent scene objects ------------------------------------------------------------------------------------
   const scene = new THREE.Scene();
@@ -449,7 +450,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
       scene.fog = new THREE.FogExp2(0x000000, dens);
     } else scene.fog = null;
 
-    S.active = true; S.t = 0;
+    S.active = true; S.t = 0; sayEnd = 0; S.hint = ''; S.hintDue = false;
     resize();
     applyLight();
     clouds?.setup(spec, S.atm, 0);
@@ -683,6 +684,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     return true;
   }
 
+  // drifters never come down to the platform, so they are read from further away
+  const nearestAnimal = () => nearest(S.world.creatures.list, 7, (c) => c.kind === 'alien') ?? nearest(S.world.creatures.list, 25, (c) => c.floater);
   function nearest(list, maxD, filter = () => true) {
     let best = null, bd = maxD;
     for (const c of list) {
@@ -728,8 +731,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
       say(`${w.name}: “${line}”`, 7);
       return true;
     }
-    const a = nearest(cl, 7, (c) => c.kind === 'alien');
-    if (a) { say(fieldNote(a, S.spec.g), 9); return true; }
+    const a = nearestAnimal();
+    if (a) { say(`${fieldNote(a, S.spec.g)} ${greeting(a, pick)}`, 11); return true; }
     if (quiet) return false;
     if (nearShip()) { say('Your trusty ship. Press T to take off.', 3); return false; }
     sayOnce('nothing', 'Nothing to interact with here. Walk up to things (crate, beings) and press E.', 3, 3);
@@ -875,9 +878,9 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
       case 'alien': {
         const c = best.ref; w.creatures.kill(c);
         const cp = p.clone();
-        puff(cp, [c.sp.color, c.sp.accent, 0x777777], 26, 1.2, 1.2, 0.5);
+        puff(cp, [c.sp.color, c.sp.accent, 0xffffff, 0xffee55, 0xff66cc, 0x66ddff], 160, 4, 4, 0.9); // confetti
         T.creatures++;
-        say(lastWords(c, pick), 4);
+        say(`“${lastWords(c, pick)}” *poof*`, 4);
         scare(cp, 30);
         break;
       }
@@ -886,7 +889,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
         const cp = c.obj.position.clone(); cp.y += 1.4;
         puff(cp, [0xfff4d6, 0xffd27a, 0xbfe6ff, 0xffffff], 220, 2.2, 5, 1.2);
         T.sages++;
-        say(`${c.name}: “${pick(WISE_LAST)}”`, 6);
+        say(`${c.name}: “${pick(WISE_LAST)}” *poof*`, 6);
         break;
       }
       case 'rock': {
@@ -1145,9 +1148,10 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     if (it) hint = `E: pick up the ${it.id}`;
     else if (!car.driving && car.dist(S.pos) >= 3.4) {
       if (nearest(wd.creatures.list, 4.5, (c) => c.kind === 'wise')) hint = 'E: talk';
-      else if (nearest(wd.creatures.list, 7, (c) => c.kind === 'alien')) hint = 'E: field notes';
+      else if (nearestAnimal()) hint = 'E: field notes';
     }
-    if (hint !== S.hint) { S.hint = hint; if (hint) say(hint, 2.5); updatePanel(true); }
+    if (hint !== S.hint) { S.hint = hint; S.hintDue = !!hint; updatePanel(true); }
+    if (S.hintDue && S.t >= sayEnd) { S.hintDue = false; hud?.say?.(hint, 2.5); }
     // greetings from the Lanternfolk
     for (const c of wd.creatures.list) {
       if (c.kind === 'wise' && c.alive && !c.hello && c.obj.position.distanceTo(S.pos) < 7) {

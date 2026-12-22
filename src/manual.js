@@ -116,7 +116,7 @@ const SECTIONS = [
         cap, an island in the sea, desert or green land. Details smaller than the globe shows are made up, and so is the weather.</li>
       <li><b>Life:</b> about one star in five has a world with animals: herds of grazers, runners, armoured crawlers, gliders in
         the wind, drifting bells on gas giants. They are invented, but built and moved by real rules: strong gravity makes them stout, weak gravity
-        tall, and it decides how fast they walk and run. Come slowly and they get used to you; press E near one for its field notes. A few habitable worlds are planet-wide
+        tall, and it decides how fast they walk and run. Come slowly and they get used to you; press E near one for its field notes and its opinion of you. A few habitable worlds are planet-wide
         cities, home of the <i>Order of the Slow Lantern</i> – tall, robed, kind and wiser than you. They offer tea and riddles.</li>
       <li><b>Finding them:</b> <i>Real sky → Fly to the nearest life</i> takes the camera to the nearest star with life; press F when
         you arrive and fly down. From Earth the nearest is Toliman (α Centauri B), 4.3 light-years away.</li>
