@@ -31,8 +31,14 @@ import { research } from './solar/research-client.js';
 //   planetarium.minds()            → what the Lanternfolk (invented) remember of you, for every city world you have visited:
 //                                    [{ world, visits, first, last, deeds, trust, fear, curiosity, stance, beliefs }]; kept in this browser, fades in 90 days
 //   planetarium.forgetMe()         → they forget all of it
+//   planetarium.join()             → be seen by, and see, others on the same world (asks the visitor first; so far only with ?live in the address)
+//   planetarium.leave()            → alone again
+//   planetarium.players()          → { on, me, room, online, rooms: { 'Sun/Mars': 2 }, players: [{ name, doing, distM }] }; near ones are in where().nearby too, so walkTo('visitor') works
+//   planetarium.invite()           → a link that leads to where you stand; null if others cannot come there
+//   planetarium.emote('wave')      → a gesture: wave, hello, follow, look, tea, thanks, sorry, oops, bye (keys 1 to 9)
 //   planetarium.say('hello')       → a line on the screen
-//   planetarium.on('land', cb)     → events: land, takeoff, jump, arrive, destroyed, supernova, mission, system, say, oops, revenge, fine, objection, remark (a Lanterner said something: name, text, about, stance, ai: true if a language model wrote it)
+//   planetarium.on('land', cb)     → events: land, takeoff, jump, arrive, destroyed, supernova, mission, system, say, oops, revenge, fine, objection, remark (a Lanterner said something: name, text, about, stance, ai: true if a language model wrote it),
+//                                    visitors (online, name), room, came, left, emote (name, what)
 export function createApi(adapter) {
   const listeners = new Map();
   const log = [];
@@ -83,6 +89,11 @@ export function createApi(adapter) {
     revenge: () => adapter.revenge(),
     minds: () => adapter.minds(),
     forgetMe: () => adapter.forgetMe(),
+    join: () => adapter.join(),
+    leave: () => adapter.leave(),
+    players: () => adapter.players(),
+    invite: () => adapter.invite(),
+    emote: (what) => adapter.emote(String(what)),
     say(text) { adapter.say(String(text)); emit('say', { text: String(text) }); },
     on(type, cb) { (listeners.get(type) ?? listeners.set(type, new Set()).get(type)).add(cb); return () => listeners.get(type)?.delete(cb); },
     once,

@@ -1,6 +1,6 @@
 # The meeting point
 
-A small WebSocket service for several visitors in one universe. **The page does not use it yet.** It passes on who is where and
+A small WebSocket service for several visitors in one universe. The page uses it only with `?live` in the address, and only after the visitor has agreed. It passes on who is where and
 keeps nothing about visitors: no database, no log. Addresses are only counted in memory, while someone is connected.
 
 `rooms.js` holds the rules (no network), `index.js` the connections. Tests: `tests/server.test.mjs` in the main folder.
@@ -12,7 +12,7 @@ JSON both ways, one room per body. Names are rolled by the service, and there is
 | From the page | |
 |---|---|
 | `{ t: 'join', room: 'Sun/Mars', pose? }` | enter a room (and leave the last one) |
-| `{ t: 'at', u: [x, y, z], h, yaw, doing }` | the direction on the globe, metres above its mean radius, heading, `walk`, `drive` or `fly` |
+| `{ t: 'at', u: [x, y, z], h, yaw, doing, ship? }` | the direction on the globe's map, metres above the ground there, heading (radians from the map's north), `walk`, `drive` or `fly`, the place of the ship |
 | `{ t: 'emote', what }` | one of a fixed list (`EMOTES`) |
 | `{ t: 'leave' }`, `{ t: 'who' }` | leave the room; how many are where |
 

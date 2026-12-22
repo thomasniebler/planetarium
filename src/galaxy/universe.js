@@ -56,6 +56,9 @@ import * as gravity from './gravity.js';
 import { createMilkyWayDetail } from './mwdetail.js';
 import { createApi } from '../api.js';
 import { createMinds } from '../surface/minds.js';
+import { createVisitors } from '../net/visitors.js';
+import { EMOTES } from '../net/emotes.js';
+import { readInvitation, beside } from '../net/place.js';
 import { createVoice, CONSENT } from '../surface/voice.js';
 import { daysAt } from '../solar/spin.js';
 import { ODDITIES, oddityIndex } from '../solar/oddities.js';
@@ -1507,12 +1510,52 @@ if (voice) {
   const folkAI = { on: voice.on };
   gui.add(folkAI, 'on').name('Lanternfolk speak (AI)').onChange((v) => { voice.on = v && window.confirm(CONSENT); if (folkAI.on !== voice.on) { folkAI.on = voice.on; gui.controllersRecursive().forEach((c) => c.object === folkAI && c.updateDisplay()); } });
 }
+// Other visitors (src/net): being tried out, so only with ?live in the address, and only after a yes
+const visitors = query.has('live') ? createVisitors({
+  url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/live`, toast, emit: (type, d) => emitApi(type, d), near: () => (onSurface && surface?.others) || [],
+  here() {
+    if (!onSurface || !surface?.active) return null; const { layer, body: i } = onSurface, kind = onSurface.spec.kind, name = bodyName(i);
+    if (kind === 'city' || kind === 'gas') return { why: `Other visitors cannot be met on ${name} yet: ${kind === 'gas' ? 'everyone has a platform of their own.' : 'the streets are still laid out anew for everyone.'}` };
+    if (!asEverybodySees(layer)) return { why: 'You are in a universe of your own making now. The others are in the one where that did not happen.' };
+    return { host: layer === 'exo' ? exoHost.name : 'Sun', name, u: surface.spot };
+  },
+}) : null;
+// nothing blown up and no other gravity: otherwise it is a parallel universe. The date does not count. The page's clock runs
+// ahead while one looks at the planets, the ground does not change with it, and only the light may differ between visitors
+function asEverybodySees(layer) {
+  const L = layer === 'exo' ? exoLayer : solar, s = L.sim; if (s.gMult !== undefined && s.gMult !== 1) return false;
+  for (let i = 0; i < s.n; i++) if (!s.defs[i].guest && (!s.alive[i] || (s.massMult?.[i] ?? 1) !== 1)) return false;
+  return layer === 'exo' || (!solar.sunGone && !solar.angry);
+}
+if (visitors) {
+  const f = gui.addFolder('Other visitors (being tried out)'), v = { on: visitors.on, gesture: '–', invite: () => visitors.share(), who: () => visitors.tell() };
+  f.add(v, 'on').name('See other visitors').onChange((on) => { visitors.turn(on); v.on = visitors.on; refreshGui(); });
+  f.add(v, 'gesture', ['–', ...EMOTES.map((e) => e.id)]).name('Gesture (keys 1 to 9)').onChange((g) => { if (g === '–') return; if (!visitors.emote(g)) toast('A gesture needs a world to stand on, a connection, and a moment since the last one.', 4); v.gesture = '–'; refreshGui(); });
+  f.add(v, 'invite').name('Invite someone here (copy link)'); f.add(v, 'who').name('Who is where');
+  visitors.changed = () => { v.on = visitors.on; refreshGui(); };
+}
+// ?live&meet=Sun/Mars&at=x,y,z: someone has sent a link to where they stand. Ask, go there, and land a few steps away
+async function followInvitation() {
+  const to = readInvitation(query); if (!to) { toast('That invitation leads nowhere. Ask for a new one.', 6); return; }
+  if (!visitors.on) visitors.turn(true);
+  if (to.host === 'Sun') {
+    const i = BODIES.findIndex((b) => b.name === to.name); if (i < 1) { toast('That invitation leads nowhere. Ask for a new one.', 6); return; }
+    toast(`You are invited to ${to.name}.`, 6); const token = landing = {}; await readySurface(); if (token !== landing) return;
+    ensureToday(); solar.resetSim(); landOn(i, beside(to.u, BODIES[i].radiusKm * 1000), 'sun', { token }); return;
+  }
+  if (!sky.find(to.host)) { toast(`You are invited to ${to.name}, but nobody here has heard of that star.`, 6); return; }
+  toast(`You are invited to ${to.name}. That is not next door, so here comes the scenic route.`, 8);
+  try { await api.travel(sky.find(to.host).name); } catch { return; }       // (whoever steers away has other plans)
+  const i = craft.local === 'exo' && exoHost?.name === to.host ? exoLayer.sim.index.get(to.name) : undefined;
+  if (i === undefined || i < 1) { toast(`There is no ${to.name} here.`, 6); return; }
+  landOn(i, beside(to.u, exoLayer.sim.defs[i].radiusKm * 1000), 'exo');
+}
 function forgetMe() {
   const gone = minds.forget(); surface?.forgotten();
   toast(gone ? 'Forgotten. The Lanternfolk look at you with friendly, empty curiosity. Nothing about you is left in this browser\'s memory of them.' : 'They have forgotten you for now, but this browser did not let the stored memory be deleted.', 7);
   return gone;
 }
-const readySurface = () => (surfaceLoading ??= import('../surface/surface.js').then((m) => (surface = m.createSurface({ renderer, hud: surfaceHud, low: LOW, minds, voice, ...(PHONE && { texSize: 512, cloudSize: { width: 1920, height: 576 } }) }))));   // a small screen, and less memory
+const readySurface = () => (surfaceLoading ??= import('../surface/surface.js').then((m) => (surface = m.createSurface({ renderer, hud: surfaceHud, low: LOW, minds, voice, visitors, ...(PHONE && { texSize: 512, cloudSize: { width: 1920, height: 576 } }) }))));   // a small screen, and less memory
 function pack() {
   surface.inventory.length = 0; surface.inventory.push(...carrying);
   if (surface.tally) Object.assign(surface.tally, tally);
@@ -1536,7 +1579,7 @@ function unpack() { carrying = [...surface.inventory]; if (surface.tally) Object
 function liftOff() {
   const { layer, body: i } = onSurface, d = surface.descent, at = d.liftoff(), L = layer === 'exo' ? exoLayer : solar;
   if (document.pointerLockElement) document.exitPointerLock();      // the pilot steers with the free mouse
-  unpack(); surface.inventory.length = 0; onSurface = null;
+  unpack(); surface.alone(); surface.inventory.length = 0; onSurface = null;
   labelRoot.style.display = params.labels ? '' : 'none'; document.body.classList.remove('surface');
   if (sight.on) setEarth(false);
   if (layer === 'sun' && !solar.owns) solar.take(new THREE.Vector3(1, 1, 1));
@@ -2051,6 +2094,11 @@ const { api, emit: emitApi } = createApi({
   revenge: () => plutosRevenge(),
   minds: () => minds.list(),
   forgetMe: () => forgetMe(),
+  join: () => !!visitors?.turn(true),
+  leave: () => { visitors?.turn(false); return !!visitors; },
+  players: () => visitors?.list() ?? null,
+  invite: () => visitors?.invite() ?? null,
+  emote: (what) => !!visitors?.emote(what),
   say: (text) => toast(text, 6),
   standAt(lat, lon) { const to = earthPoint({ lat, lon }); if (!to) return false; leaveSurface(); startOnEarth(to); return true; },
   findLife: () => goToLife(),
@@ -2083,6 +2131,7 @@ start().then(() => skyReady).then(() => {
   if (query.has('boom')) { const id = setInterval(() => { if (flyTo === null) { clearInterval(id); explode(); } }, 300); } // once the camera has arrived
   if (query.has('throw')) throwAndromeda();
   if (query.has('trip')) travel(sky?.find(query.get('trip'))?.name ?? query.get('trip')); // ?trip=Proxima Centauri: all the way from the planets
-  if (query.has('walk')) startOnEarth(earthPoint(query.get('walk'))); // ?walk: start on foot in Würzburg
+  if (visitors && query.has('meet')) followInvitation();
+  else if (query.has('walk')) startOnEarth(earthPoint(query.get('walk'))); // ?walk: start on foot in Würzburg
 });
 renderer.setAnimationLoop(frame);   // not requestAnimationFrame: a headset brings its own frame clock

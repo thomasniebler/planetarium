@@ -26,6 +26,8 @@ import * as TX from './texts.js';
 import { createCar } from './car.js';
 import { createSpeedTrap } from './speedtrap.js';
 import { createDescent } from './descent.js';
+import { createOthers, HULL } from './others.js';
+import { toGlobe } from '../net/place.js';
 import { AFTER } from './waves.js';
 import { swimFloor, diveStep } from './dive.js';
 import { createTown } from '../earth/town.js';
@@ -64,7 +66,7 @@ function rayAABB(o, d, minX, minY, minZ, maxX, maxY, maxZ) {
   return t0;
 }
 
-export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, minds = createMinds(), voice = null } = {}) {
+export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, minds = createMinds(), voice = null, visitors = null } = {}) {
   const LOW = low ?? detectLow(renderer);
   let sayEnd = 0;           // S.t when the last message has been read; key hints wait for it
   const say = (text, s = 4) => { sayEnd = S.t + s; hud?.say?.(text, s); };
@@ -122,6 +124,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     fell(t) { t.alive = false; S.world.trees.kill(t); }, crush: (r) => crush(r), houses: (...a) => town.solids(...a), trap: () => trap.at, ranOver() { trap.destroy(); say(TRAP_DOWN, 6); },
   } });
   const trap = createSpeedTrap({ scene, low: LOW, hooks: { say, puff: (...a) => puff(...a), H: (x, z) => S.world.terrain.meshAt(x, z), photo, event: (e) => S.events.push(e) } });
+
+  const others = visitors && createOthers({ scene, low: LOW, net: visitors.live, H: (x, z) => groundAt(x, z) });      // the other visitors, if one has agreed to that
 
   const S = {
     active: false, spec: null, hf: null, world: null, t: 0, yaw: 0, pitch: 0,
@@ -482,7 +486,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
     });
     if (car.here) car.leave();
-    trap.stop(); ship.visible = false; S.items = [];
+    others?.clear(); trap.stop(); ship.visible = false; S.items = [];
     w.terrain?.dispose(); w.water?.dispose(); w.creatures?.dispose(); w.trees?.dispose(); w.near?.dispose(); w.town?.dispose();
     S.world = null;
   }
@@ -840,6 +844,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (!down || e.repeat) return;
     if (e.code === 'KeyO' && trap.object()) return;
     if (e.code === 'KeyM') { hud?.toggleSound?.(); return; }
+    if (visitors?.key(e.code)) return;
     if (car.driving) {
       car.keyDown();
       switch (e.code) {
@@ -1373,7 +1378,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if ((S.look -= dt) < 0) { S.look = 1; explore(); if (!S.glide && !S.lift) { const m = shipWay().m; ship.visible = m < 60000; milestones(m); } }
     if (!S.fresh || Math.hypot(S.pos.x - S.fresh.x, S.pos.z - S.fresh.z) > 60) { S.fresh = { x: S.pos.x, z: S.pos.z }; wd.creatures.setObstacles(obstaclesOf(wd)); if (wd.traffic) wd.traffic.position.set(S.pos.x, S.hf.h0 - S.sill, S.pos.z); }
     if (spec.kind !== 'gas') S.hf.h0 += (groundAt(S.pos.x, S.pos.z) - S.hf.h0) * Math.min(1, dt / 8);     // (heights of the air count from the ground around)
-    moveView(dt);
+    moveView(dt); meet(dt);
     pistol.visible = !car.driving && !S.glide && !S.lift;
     liveWorld(dt);
     if (S.sunTurned > 0.035) { S.sunTurned = 0; clouds?.sunMoved(); buildEnvironment(); }
@@ -1436,6 +1441,14 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     }
     applyLight();
     clouds?.update(S.t);
+  }
+  // Other visitors: tell them where I am, and draw them where they are. Heights count from the ground, which is the same
+  // for all but for the levelled spot under everyone's own ship.
+  function meet(dt) {
+    if (!others) return; const net = visitors.live; if (!net.on || !net.room) { if (others.size) others.clear(); return; }
+    const f = S.hf.frame, driving = car.driving, p = driving ? car.position(tmpV) : S.pos, at = toGlobe(f, p.x, p.z, driving ? car.yaw() : S.yaw), s = f.place(ship.position.x, ship.position.y, ship.position.z), l = Math.hypot(...s), mine = s.map((v) => v / l);
+    if (!S.glide && !S.lift) net.move({ ...at, h: Math.max(0, p.y - groundAt(p.x, p.z) - (driving ? HULL : 0)), doing: driving ? 'drive' : 'walk', ...(!S.incoming && { ship: mine }) });
+    others.update(dt, { frame: f, g: S.spec.g, camera, mine: { u: at.u, ship: mine } });
   }
   // the site as a whole, seen or not
   function show(on) { S.world.group.visible = ship.visible = on; if (car.here) car.root.visible = on; }
@@ -1621,6 +1634,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     for (const it of S.items) if (it.alive && it.resting) out.push({ what: 'item', id: it.id, p: it.mesh.position });
     if (trap.at) out.push({ what: 'speed camera', id: 'speedcamera', p: trap.at });
     S.world.creatures.list.forEach((c, k) => { if (c.alive) out.push({ what: c.kind === 'wise' ? 'sage' : 'alien', id: `${c.kind}-${k}`, name: c.name ?? c.sp.name, p: c.obj ? c.obj.position : c.mesh.position }); });
+    for (const o of others?.list() ?? []) out.push({ what: 'visitor', id: `visitor-${o.id}`, name: o.name, p: o.p });
     return out;
   }
   function nearby(max = 200) {
@@ -1690,7 +1704,10 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     getPost: () => (POST ? (post ??= createPost(renderer, atmoU, cloudU, clouds?.field)) : null), cabin, arrive, render: () => render(true) });
 
   const api = {
-    enter, leave, forgotten, descent, update, render, resize, takeoff, camera, skyBodyGone, control, act, nearby, walkTo, drive, stick, look,
+    enter, leave, forgotten, get others() { return others?.list() ?? []; }, alone() { others?.clear(); },
+    // the place where one stands, as a direction on the globe
+    get spot() { return S.active ? placeUnder(S.hf.frame, S.pos.x, S.pos.z) : null; },
+    descent, update, render, resize, takeoff, camera, skyBodyGone, control, act, nearby, walkTo, drive, stick, look,
     // what can be done right here: use = what E would do, in a word or two (null: nothing)
     get can() {
       const h = S.hint ?? '', use = car.driving ? 'Get out' : /drive/.test(h) ? 'Drive' : /pick up/.test(h) ? 'Pick up' : /talk/.test(h) ? 'Talk' : /notes/.test(h) ? 'Look' : null;
