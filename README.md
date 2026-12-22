@@ -173,6 +173,10 @@ or dwarf planet – and on to other stars and land on their planets too.
   the laser and the cargo case are in `ship.js`. The weather, like the plants, is made up; which kinds of cloud there can be follows from the
   air. Below about 28 frames per second the page thins out grass and stones and lowers the resolution of the scene in three steps.
   `?quality=low` (automatic without a graphics card) keeps the simple version.
+- **Water** (`src/surface/waves.js`, `terrain.js`): a shared crest-shaped wave spectrum drives geometry and reflections at the local
+  gravity, with calm lakes, stronger open-ocean swell, shore foam, capillary ripples and depth-dependent light attenuation.
+  The surface reflects the analytic sky and clouds, not the actual surrounding geometry. The approximation is local; it does not simulate
+  currents, underwater caustics or fluid dynamics. Low quality uses three swell components instead of six.
 - **The real Earth** (`src/earth/`): the globe shows NASA's Blue Marble with measured relief and coastlines, turned to where it is at the
   simulated date and time (faster than about one turn in 12 seconds it only keeps turning). Made up are the clouds and the edge of the Arctic sea ice.
   Wherever you land, continents, coasts and the height of the land are true down to about 20 km; everything smaller is invented, as on the other planets.
