@@ -127,6 +127,7 @@ async function go(k) {
     Object.assign(spec, { place: placeAt(p, x, z), site: { what: 'place', name: p.name }, view: { yaw: Math.atan2(x - s.lookAt[0], s.lookAt[1] + z), pitch: -0.06 } });
   }
   if (q.has('tex')) spec = await atSite(spec);
+  if (q.has('tex') && k === 'earth') spec.at = { lat: +(q.get('lat') ?? 0), lon: (+(q.get('lon') ?? 0) + 360) % 360 - 180 };      // (which animals live there)
   if (q.has('sun')) spec.sun.dir = n(q.get('sun').split(',').map(Number));
   if (q.has('yaw')) spec.view = { yaw: +q.get('yaw'), pitch: +(q.get('pitch') || 0) };
   if (q.has('night')) spec.sun.dir = n([0.5, -0.3, 0.2]);
