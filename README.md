@@ -241,6 +241,11 @@ or dwarf planet – and on to other stars and land on their planets too.
 Only buttons that do something at this place are shown. A mouse takes them away again; `?touch=1` or `?touch=0` settles it. On small screens
 the viewpoints and the settings wait behind *Menu*, and surfaces use smaller cloud and ground textures.
 
+### Meeting others (in preparation)
+
+`server/` holds a small WebSocket service that tells visitors who else is on the same body. The page does not use it yet.
+Messages, limits and how to run it: [server/README.md](server/README.md).
+
 ### Scripting API (for agents, and later multiplayer)
 
 The page exposes `window.planetarium`. Everything in and out is plain JSON, so the same calls and events can later travel over

@@ -1,0 +1,9 @@
+{
+  "name": "planetarium-server",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node index.js" },
+  "dependencies": { "ws": "8.23.4" }
+}
