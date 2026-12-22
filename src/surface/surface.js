@@ -17,6 +17,7 @@ import { createForest } from './trees.js';
 import { createCreatures, raySphere, ALIEN_LAST, ALIEN_HELLO, WISE_HELLO, WISE_TALK, WISE_LAST, WISE_MISS, WISE_NAME } from './creatures.js';
 import { createParticles, createBeam, createScorches, createFader } from './fx.js';
 import * as TX from './texts.js';
+import { createCar, carRange } from './car.js';
 
 const EYE = 1.7;            // m
 const JUMP_V = 2.5;         // m/s take-off speed, same legs on every world
@@ -100,6 +101,10 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   overlay.add(pistol, osun, ohemi, osun.target);
   const fader = createFader();
   overlay.add(fader);
+  const car = createCar({ scene, low: LOW, camera, hooks: {
+    say, sayOnce: (...a) => sayOnce(...a), puff: (...a) => puff(...a), soundOn: () => !!hud?.soundOn?.(), event: (e) => S.events.push(e),
+    fell(t) { t.alive = false; S.world.trees.kill(t); },
+  } });
 
   const S = {
     active: false, spec: null, hf: null, world: null, t: 0, yaw: 0, pitch: 0,
@@ -354,7 +359,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     const shipXZ = gas ? D.clone().multiplyScalar(15) : new THREE.Vector3();
     if (gas) { S.pos.set(0, 0, 0); S.pitch = Math.min(S.pitch, -0.2); } else S.pos.copy(D).multiplyScalar(-15);
     const at = (f, r) => [S.pos.x + F.x * f + Rt.x * r, S.pos.z + F.z * f + Rt.z * r];
-    const anchors = [[shipXZ.x, shipXZ.z], [S.pos.x, S.pos.z], at(3.5, 1.2)];
+    const carAt = at(10, 0.6), anchors = [[shipXZ.x, shipXZ.z], [S.pos.x, S.pos.z], at(3.5, 1.2), carAt];
 
     // ground / platform
     if (spec.kind === 'gas') {
@@ -407,6 +412,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     // player
     S.pos.y = floorAt(S.pos.x, S.pos.z);
     if (spec.kind !== 'gas') buildGroundCover(world, spec);
+    car.enter({ spec, hf: S.hf, world, ship, x: carAt[0], z: carAt[1], yaw: S.yaw + 2.2 });
     S.spawn.copy(S.pos);
     S.vel.set(0, 0, 0); S.grounded = true; S.gEff = spec.g; S.fall = 0; S.flash = 0;
     S.done = new Set(); S.events = []; S.keys.clear(); S.ctrl = null; S.goal = null; S.swimSaid = false; S.edgeSaid = 0;
@@ -437,8 +443,10 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
 
   function leave() {
     if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
+    car.leave();
     disposeWorld();
     S.active = false;
+    camera.fov = 70;
     scene.fog = null;
     sky.clear();
     S.items = [];
@@ -583,7 +591,22 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     if (down) S.keys.add(e.code); else S.keys.delete(e.code);
     if (/^(Space|ArrowUp|ArrowDown|ArrowLeft|ArrowRight)$/.test(e.code)) e.preventDefault();
     if (!down || e.repeat) return;
+    if (e.code === 'KeyM') { hud?.toggleSound?.(); return; }
+    if (car.driving) {
+      car.keyDown();
+      switch (e.code) {
+        case 'KeyF': fire(); break;
+        case 'KeyE': car.getOut(); break;
+        case 'KeyC': car.nextView(); break;
+        case 'KeyL': car.toggleLights(S.day); break;
+        case 'KeyR': car.reset(); break;
+        case 'KeyT': takeoff(); break;
+        default:
+      }
+      return;
+    }
     switch (e.code) {
+      case 'KeyV': callCar(); break;
       case 'KeyF': fire(); break;
       case 'KeyE': interact(); break;
       case 'KeyG': dropItem(); break;
@@ -596,6 +619,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   }
   function onMouseMove(e) {
     if (!S.active || !locked()) return;
+    if (car.driving) { car.mouse(e.movementX, e.movementY); return; }
     S.yaw -= e.movementX * 0.0022;
     S.pitch = Math.max(-1.5, Math.min(1.5, S.pitch - e.movementY * 0.0022));
   }
@@ -612,7 +636,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
 
   // ---- actions -------------------------------------------------------------------------------------------------------
   function jump() {
-    if (!S.active || !S.grounded || S.fall > 0) return false;
+    if (!S.active || !S.grounded || S.fall > 0 || car.driving) return false;
     const g = S.spec.g, vEsc = Math.sqrt(2 * g * S.hf.R);
     const capped = JUMP_V / g > MAX_APEX_T || JUMP_V >= vEsc;
     S.gEff = capped ? JUMP_V / MAX_APEX_T : g;
@@ -628,6 +652,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   function takeoff() {
     if (!S.active) return false;
     if (!nearShip()) { sayOnce('far', 'Walk back to your ship (within 6 m) to take off.', 3, 3); return false; }
+    if (car.driving && S.vel.length() > 2) { sayOnce('far', 'Stop first, then take off.', 3, 3); return false; }
     S.events.push({ type: 'takeoff' });
     return true;
   }
@@ -643,8 +668,22 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     return best;
   }
 
+  function board() {
+    if (!S.active || car.driving || car.dist(S.pos) > 3.4 || !car.board()) return false;
+    S.keys.clear(); S.goal = S.ctrl = null; S.vel.set(0, 0, 0); updatePanel(true);
+    return true;
+  }
+  // the car comes by itself
+  function callCar() {
+    if (!S.active || !car.here || car.driving) return false;
+    if (car.dist(S.pos) < 7) { sayOnce('carhere', 'The rover is right here. E gets in.', 2.5, 3); return false; }
+    say(`You whistle. ${Math.round(car.dist(S.pos))} m away, the rover pricks up its antenna.`, 4);
+    return car.driveTo(S.pos.x, S.pos.z, 5, true);
+  }
+
   function interact(quiet = false) {
     if (!S.active) return false;
+    if (car.driving) return car.getOut();
     const it = nearest(S.items, 2.6, (i) => i.resting);
     if (it) {
       it.alive = false; it.mesh.visible = false;
@@ -654,6 +693,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
       updatePanel(true);
       return true;
     }
+    if (board()) return true;
     const cl = S.world.creatures.list;
     const w = nearest(cl, 4.5, (c) => c.kind === 'wise');
     if (w) {
@@ -670,7 +710,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   }
 
   function dropItem() {
-    if (!S.active) return false;
+    if (!S.active || car.driving) return false;
     if (!S.inventory.length) { sayOnce('noitem', 'You are not carrying anything.', 2, 2); return false; }
     const id = S.inventory.pop();
     const fwd = new THREE.Vector3(-Math.sin(S.yaw), 0, -Math.cos(S.yaw));
@@ -690,7 +730,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   function puff(p, colors, n, speed, life = 3, up = 0.8) { particles.burst(p, n, speed, colors, groundAt(p.x, p.z), life, up); }
 
   function dump() {
-    if (!S.active || S.fall > 0) return false;
+    if (!S.active || S.fall > 0 || car.driving) return false;
     if (S.spec.kind === 'gas' && Math.hypot(S.pos.x, S.pos.z) > PLATFORM_R) return false;
     const m = (S.spec.missions || []).find((x) => x.action === 'poop' && !S.done.has(x.id));
     const text = TX.poopText(S.spec, { swimming: S.swimming });
@@ -704,7 +744,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   }
 
   function drink() {
-    if (!S.active || S.fall > 0) return false;
+    if (!S.active || S.fall > 0 || car.driving) return false;
     const m = (S.spec.missions || []).find((x) => x.action === 'drink' && !S.done.has(x.id));
     say(TX.drinkText(S.spec), 9);
     const p = camera.position.clone().add(new THREE.Vector3(0, -0.25, 0).addScaledVector(camera.getWorldDirection(tmpV), 1.0));
@@ -719,12 +759,14 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   function fire() {
     if (S.fireCD > 0 || !S.active) return false;
     S.fireCD = 0.18; S.recoil = 1;
-    camera.position.set(S.pos.x, S.pos.y + EYE, S.pos.z);   // keys arrive between frames: aim where the player looks now
-    camera.rotation.set(S.pitch, S.yaw, 0);
+    if (!car.driving) {
+      camera.position.set(S.pos.x, S.pos.y + EYE, S.pos.z);   // keys arrive between frames: aim where the player looks now
+      camera.rotation.set(S.pitch, S.yaw, 0);
+    }
     camera.updateMatrixWorld();
     const dir = camera.getWorldDirection(new THREE.Vector3());
     ray.set(camera.position.clone(), dir);
-    const muzzle = new THREE.Vector3(0.12, -0.1, -0.52).applyMatrix4(camera.matrixWorld);
+    const muzzle = car.driving ? car.muzzle(new THREE.Vector3()) : new THREE.Vector3(0.12, -0.1, -0.52).applyMatrix4(camera.matrixWorld);
     let best = { t: 6000, kind: null };
     const consider = (t, kind, ref) => { if (t !== null && t < best.t) best = { t, kind, ref }; };
     const w = S.world;
@@ -948,7 +990,10 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     S.fireCD -= dt;
     const K = S.keys, spec = S.spec;
     // look with arrow keys (no pointer lock needed)
-    const look = 1.6 * dt;
+    const look = 1.6 * dt, riding = car.driving;
+    if (riding) {
+      car.position(S.pos); car.velocity(S.vel); S.pos.y = groundAt(S.pos.x, S.pos.z); S.yaw = car.yaw(); S.grounded = true; S.swimming = false;
+    } else {
     if (K.has('ArrowLeft')) S.yaw += look;
     if (K.has('ArrowRight')) S.yaw -= look;
     if (K.has('ArrowUp')) S.pitch = Math.min(1.5, S.pitch + look);
@@ -993,9 +1038,10 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
       if (S.pos.y - fl < 0.6 && fl > -1e8) S.pos.y = fl;        // stick to the ground walking downhill
       else { S.grounded = false; S.gEff = spec.g; }
     }
+    }
     // swimming?
     const w = S.hf.water;
-    S.swimming = w !== null && groundAt(S.pos.x, S.pos.z) < w - EYE + 0.25 && S.grounded;
+    S.swimming = !riding && w !== null && groundAt(S.pos.x, S.pos.z) < w - EYE + 0.25 && S.grounded;
     if (S.swimming && !S.swimSaid) {
       S.swimSaid = true;
       say(`You're swimming in ${spec.name}'s ${spec.kind === 'ocean' ? 'ocean' : 'lake'}. Water temperature: ${TX.C(spec.tempK)} °C.`, 5);
@@ -1022,11 +1068,23 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     }
 
     const wd = S.world;
-    wd.terrain?.follow(S.pos.x, S.pos.z);
-    wd.water?.follow(S.pos.x, S.pos.z);
-    camera.position.set(S.pos.x, S.pos.y + EYE, S.pos.z);
-    camera.rotation.set(S.pitch, S.yaw, 0);
-    camera.updateMatrixWorld();
+    if (riding) {               // the fine ground has to be ready where the car will be
+      const v = car.ahead(tmpV);
+      wd.terrain?.follow(tmpV.x, tmpV.z, 2.5 + Math.min(2, v * 0.05), 30 - Math.min(20, v * 0.5));
+      wd.water?.follow(tmpV.x, tmpV.z);
+    } else {
+      wd.terrain?.follow(S.pos.x, S.pos.z);
+      wd.water?.follow(S.pos.x, S.pos.z);
+      camera.position.set(S.pos.x, S.pos.y + EYE, S.pos.z);
+      camera.rotation.set(S.pitch, S.yaw, 0);
+      camera.updateMatrixWorld();
+    }
+    if (car.here) {
+      car.update(dt, K, S.pos, { sun, hemi, sunDir: sky.sunDir, day: S.day ?? 1 }, renderer.domElement.height * (POST ? DETAIL_STEPS[S.detail].scale : 1));
+      const at = car.done();
+      if (at) { S.pos.set(at.x, floorAt(at.x, at.z), at.z); S.vel.set(0, 0, 0); S.yaw = at.yaw; S.pitch = -0.05; S.grounded = true; S.gEff = spec.g; S.keys.clear(); updatePanel(true); }
+    }
+    pistol.visible = !car.driving;
     wd.cover?.update(camera.position.x, camera.position.y, camera.position.z, S.t);
     wd.trees?.update(S.t, S.pos.x, S.pos.z);
     placeSun();
@@ -1056,9 +1114,10 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     // hints
     let hint = '';
     if (nearShip()) hint = 'T: take off';
-    const it = nearest(S.items, 2.6, (i) => i.resting);
+    if (car.driving) hint = 'E: get out'; else if (car.dist(S.pos) < 3.4) hint = 'E: drive the rover';
+    const it = car.driving ? null : nearest(S.items, 2.6, (i) => i.resting);
     if (it) hint = `E: pick up the ${it.id}`;
-    else if (nearest(wd.creatures.list, 4.5, (c) => c.kind === 'wise')) hint = 'E: talk';
+    else if (!car.driving && car.dist(S.pos) >= 3.4 && nearest(wd.creatures.list, 4.5, (c) => c.kind === 'wise')) hint = 'E: talk';
     if (hint !== S.hint) { S.hint = hint; if (hint) say(hint, 2.5); updatePanel(true); }
     // greetings from the Lanternfolk
     for (const c of wd.creatures.list) {
@@ -1077,6 +1136,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     // ship
     const dx = p.x - ship.position.x, dz = p.z - ship.position.z, d = Math.hypot(dx, dz);
     if (d < SHIP_R && p.y < ship.position.y + 11) { p.x = ship.position.x + dx / (d || 1) * SHIP_R; p.z = ship.position.z + dz / (d || 1) * SHIP_R; }
+    car.block(p);
     const w = S.world;
     if (w.rocks) {
       for (const r of w.rocks.list) {
@@ -1101,7 +1161,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
       if (r > lim && p.y > -0.5 && p.y < 1.1 && !inGate && Math.hypot(ox, oz) <= lim + 0.01) { p.x *= lim / r; p.z *= lim / r; }
     } else {
       // keep explorers within a sensible distance of the ship (the terrain patch is finite)
-      const lim = Math.min(2500, S.world.terrain.Rmax * 0.25), r = Math.hypot(p.x, p.z);
+      const lim = car.here ? carRange(S.world.terrain.Rmax) : Math.min(2500, S.world.terrain.Rmax * 0.25), r = Math.hypot(p.x, p.z);
       if (r > lim) {
         p.x *= lim / r; p.z *= lim / r;
         sayOnce('edge', `Your suit's tether to the ship maxes out at ${Math.round(lim)} m. Mission control prefers you within shouting distance.`, 5, 10);
@@ -1112,10 +1172,13 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   function updatePanel(force) {
     if (!S.active) return;
     const s = S.spec, T = S.tally;
-    const keys = ['WASD walk', 'Shift run', 'Space jump', 'F/click zap'];
+    const keys = car.driving ? ['WASD drive', 'Shift booster', 'Space handbrake', 'C view', 'L lights', 'R upright', 'M sound', 'F/click zap'] : ['WASD walk', 'Shift run', 'Space jump', 'F/click zap'];
     if (S.hint) keys.unshift(`<b>${S.hint}</b>`);
-    if (S.inventory.length) keys.push('G drop');
-    keys.push('P dump', 'H drink');
+    if (!car.driving) {
+      if (S.inventory.length) keys.push('G drop');
+      keys.push('P dump', 'H drink');
+      if (car.here && car.dist(S.pos) > 7) keys.push('V call the rover');
+    }
     const ms = (s.missions || []).map((m) => `${S.done.has(m.id) ? '&#10003;' : '&#9744;'} ${m.text}`).join('<br>');
     const html = `<b>${s.name}</b>${s.host ? ` · ${s.host}` : ''}<br>`
       + `g ${TX.num(s.g)} m/s² (${TX.num(s.g / 9.81)}×) · ${TX.C(s.tempK)} °C · ${TX.fmtP(s.pressureBar)}<br>`
@@ -1185,6 +1248,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   // Scripting API (window.planetarium): walk as if keys were held, for `seconds`, then stop by itself.
   function control({ forward = 0, right = 0, turn = 0, jump: jmp = false, seconds = 1 } = {}) {
     if (!S.active) return false;
+    if (car.driving) return car.drive({ throttle: forward, steer: right || turn / 45, seconds });
     const cl = (v) => Math.max(-1, Math.min(1, +v || 0));
     S.ctrl = { forward: cl(forward), right: cl(right), turn: +turn || 0, t: Math.max(0, +seconds || 0) };
     if (jmp) jump();
@@ -1194,6 +1258,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   // What is around: the ship, things to pick up, beings – with distance (m) and bearing (degrees, + = to the right)
   function things() {
     const out = [{ what: 'ship', id: 'ship', p: ship.position }];
+    if (car.here && !car.driving) out.push({ what: 'rover', id: 'rover', p: car.position(new THREE.Vector3()) });
     for (const it of S.items) if (it.alive && it.resting) out.push({ what: 'item', id: it.id, p: it.mesh.position });
     S.world.creatures.list.forEach((c, k) => { if (c.alive) out.push({ what: c.kind === 'wise' ? 'sage' : 'alien', id: `${c.kind}-${k}`, name: c.name, p: c.obj ? c.obj.position : c.mesh.position }); });
     return out;
@@ -1212,9 +1277,17 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     const all = things().map((t) => ({ ...t, d: Math.hypot(t.p.x - S.pos.x, t.p.z - S.pos.z) })).sort((a, b) => a.d - b.d);
     const t = all.find((x) => x.id === target) ?? all.find((x) => x.what === target);
     if (!t) return false;
-    const stop = t.what === 'ship' ? 4.5 : 1.6;
+    if (car.driving) return { id: t.id, ...car.driveTo(t.p.x, t.p.z, t.what === 'ship' ? 5.5 : 5) };
+    const stop = t.what === 'ship' ? 4.5 : t.what === 'rover' ? 2.6 : 1.6;
     S.goal = { x: t.p.x, z: t.p.z, stop, t: t.d / Math.max(0.5, walkSpeed()) * 2 + 2 };
     return { id: t.id, distM: Math.round(t.d * 10) / 10, seconds: Math.round(t.d / Math.max(0.5, walkSpeed()) * 10) / 10 };
+  }
+
+  // on board: hold the pedals and the wheel for a while, or go to a point (metres east and south of the ship)
+  function drive(o = {}) {
+    if (!S.active || !car.driving) return false;
+    if (o.x !== undefined || o.z !== undefined) return car.driveTo(+o.x || 0, +o.z || 0, 6);
+    return car.drive(o);
   }
 
   // Same actions as the keys/click. 'use' = E, falling back to whatever completes a mission here, then G (drop).
@@ -1223,6 +1296,12 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     switch (what) {
       case 'shoot': return fire();
       case 'takeoff': return takeoff();
+      case 'board': return board();
+      case 'getout': return car.getOut();
+      case 'callrover': return !!callCar();
+      case 'view': return car.driving && !!car.nextView();
+      case 'lights': if (!car.driving) return false; car.toggleLights(S.day); return true;
+      case 'upright': return car.driving && car.reset();
       case 'jump': return jump();
       case 'drop': return dropItem();
       case 'poop': case 'dump': return dump();
@@ -1246,7 +1325,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   }
 
   const api = {
-    enter, leave, update, render, resize, camera, skyBodyGone, control, act, nearby, walkTo,
+    enter, leave, update, render, resize, camera, skyBodyGone, control, act, nearby, walkTo, drive,
+    get rover() { return car.info(); },
     get active() { return S.active; },
     get inventory() { return S.inventory; },
     set inventory(v) { S.inventory = Array.isArray(v) ? v : []; updatePanel(true); },
@@ -1256,7 +1336,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     // dev/test hooks
     _debug: {
       state: S, fire, jump, interact, dropItem, dump, drink,
-      setDetail,
+      setDetail, car,
       setView(yaw, pitch) { S.yaw = yaw; S.pitch = pitch; },
       info: () => ({ pos: S.pos.toArray(), vel: S.vel.toArray(), grounded: S.grounded, enterMs: S.enterMs, day: S.day,
         alive: S.world?.creatures.list.filter((c) => c.alive).length, tally: { ...S.tally }, inventory: [...S.inventory] }),

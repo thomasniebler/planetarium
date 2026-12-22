@@ -326,7 +326,7 @@ function showMode() {
   flightControls.hidden = mode !== 'ship';
   document.body.classList.toggle('earth', sight.on); document.body.classList.toggle('ship', craft.on);
   modeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
-  helpEl.textContent = { earth: HELP_EARTH, ship: craft.local ? HELP_LOCAL : HELP_SHIP, space: HELP_SPACE, walk: HELP_WALK }[mode];
+  helpEl.textContent = { earth: HELP_EARTH, ship: craft.local ? HELP_LOCAL : HELP_SHIP, space: HELP_SPACE, walk: surface?.rover?.driving ? HELP_DRIVE : HELP_WALK }[mode];
   refreshGui();
 }
 const setMode = (mode) => {
@@ -1071,6 +1071,7 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
 skyReady.then(refreshSearch);
 const HELP_EARTH = 'drag: look around · wheel: zoom in · click a name: turn to it · E or Esc: back into space · ?: manual';
 const HELP_SHIP = 'W / S or wheel: faster / slower · drag or arrows: steer · Q / E: roll · click a name: turn towards it · J: fly there by itself · space: fire · Y: switch weapon · V: ship view · X: stop · G: next drive · , / . : time-lapse · R: relativistic view · Esc: leave the ship · ?: manual';
+const HELP_DRIVE = 'W A S D or arrow keys: drive · Shift: booster · Space: handbrake; in the air, with W A S D: tricks · C: view · L: lights · R: upright · F or click: laser · E: get out · ?: manual';
 const HELP_WALK = 'click: look with the mouse (Esc frees it) · W A S D: walk · Shift: run · space: jump · F or click: laser · E: pick up / talk · G: drop · H: drink · P: you know · T at the ship: take off · ?: manual';
 const HELP_LOCAL = 'W / S or wheel: throttle · Shift: boost · drag or arrows: steer · Q / E: roll · click a name (a planet or a star): turn towards it · J: fly there by itself · L: land on the nearest body · space: fire · Y: switch weapon · V: ship view · X: stop · Esc: leave the ship · ?: manual';
 let shipInfo = null;
@@ -1233,7 +1234,7 @@ const tally = { galaxies: 0, creatures: 0, sages: 0, buildings: 0, rocks: 0, tre
 const gravityPanel = createGravityPanel(document.getElementById('gravity'));
 let carrying = [];                 // what the astronaut has with them, from world to world
 let surface = null, surfaceLoading = null, onSurface = null, surfacePanel = '';
-const surfaceHud = { say: (text, seconds = 5) => toast(text, seconds), setPanel: (html) => { surfacePanel = html; } };
+const surfaceHud = { say: (text, seconds = 5) => toast(text, seconds), setPanel: (html) => { surfacePanel = html; }, soundOn: () => params.sound, toggleSound: () => setSound(!params.sound) };
 
 // on board, close over a planet: it fills the view, and the stars' names would float on top of it
 const planetBelow = () => { if (!craft.local) return false; const L = LL(), st = L.pilot.state; return st.nearest > 0 && st.alt < 0.6 * L.radiusAU(st.nearest); };
@@ -1343,6 +1344,7 @@ function leaveSurface() {
 function handleSurface(ev) {
   if (!ev) return;
   if (ev.type === 'takeoff') { const w = leaveSurface(); resumeShipAt(w); emitApi('takeoff', { body: bodyName(w.body) }); }
+  else if (ev.type === 'jump') { const { type, ...jump } = ev; emitApi('jump', { body: bodyName(onSurface.body), ...jump }); }
   else if (ev.type === 'shootSky') {
     const sim = onSurface.layer === 'exo' ? exoLayer.sim : solar.sim;
     const i = ev.target === 'star' ? 0 : sim.index.get(ev.target);
@@ -1388,6 +1390,7 @@ function surfaceFrame(dt) {
     speedEl.textContent = todo.length ? `To do: ${todo.map((m) => m.text).join(' · ')}` : 'Bucket list complete';
     eventEl.textContent = performance.now() < toastUntil ? toastText : '';
     infoEl.innerHTML = surfacePanel;
+    const help = surface.rover?.driving ? HELP_DRIVE : HELP_WALK; if (helpEl.textContent !== help) helpEl.textContent = help;
     gravityPanel.show({ g: s.g, a: [0, -s.g, 0], sources: [{ name: s.name ?? 'this world', g: s.g, share: 1 }], hole: null }, null, 'You stand on the ground: this is your weight.');
     hudTick = 10;
   }
@@ -1797,6 +1800,7 @@ const { api, emit: emitApi } = createApi({
       missions: MISSIONS.map((m) => ({ id: m.id, text: m.text, done: !!m.done })),
       gravity: api.gravity(), course: trip ? trip.name : course?.name ?? null,
       nearby: onSurface && surface ? surface.nearby(60).slice(0, 12) : null,
+      rover: (onSurface && surface?.rover) || null,
     };
   },
   goTo(name) { if (onSurface) return false; if (craft.on) setShip(false); setFocus(name); return true; },
@@ -1814,6 +1818,7 @@ const { api, emit: emitApi } = createApi({
   walk(move) { return !!(onSurface && surface?.control?.(move)); },
   act(what) { return !!(onSurface && surface?.act?.(what)); },
   walkTo(what) { return (onSurface && surface?.walkTo(what)) || false; },
+  drive(how) { return (onSurface && surface?.drive(how)) || false; },
   say: (text) => toast(text, 6),
   findLife: () => goToLife(),
 });

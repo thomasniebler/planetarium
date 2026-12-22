@@ -546,15 +546,23 @@ export function createTerrain(spec, hf, low, env = null) {
       const px = x - centre.x, pz = z - centre.y, i = Math.min(N - 1, Math.max(1, Math.round(ringAt(Math.hypot(px, pz), N, Rmax, NEAR))));
       return shade[i * M + ((Math.round(Math.atan2(pz, px) / 6.283185307 * M) + M) % M)];
     },
+    // height of the ground as it is drawn at (x, z): between the grid's points it can differ a little from H
+    meshAt(x, z) {
+      const px = x - centre.x, pz = z - centre.y, p = geo.attributes.position.array, fi = Math.min(N - 1.001, ringAt(Math.hypot(px, pz), N, Rmax, NEAR)), i = Math.floor(fi);
+      let fj = Math.atan2(pz, px) / 6.283185307 * M; if (fj < 0) fj += M;
+      const j = Math.floor(fj) % M, jn = (j + 1) % M, v = fj - Math.floor(fj), h = (a, b) => p[3 * (a * M + b) + 1];
+      const u = (Math.hypot(px, pz) - radii[i]) / (radii[i + 1] - radii[i]);
+      return (h(i, j) * (1 - v) + h(i, jn) * v) * (1 - u) + (h(i + 1, j) * (1 - v) + h(i + 1, jn) * v) * u;
+    },
     // Re-centre the fine part of the grid under the player once they have walked far enough: a few milliseconds per
-    // picture, or at once after a jump.
-    follow(x, z) {
+    // picture, or at once after a jump. A fast vehicle asks for the place where it will be, earlier and with more time.
+    follow(x, z, ms = 2.5, off = 30) {
       const d = Math.hypot(x - centre.x, z - centre.y);
-      if (d > 200) { job = null; for (const _ of work(x, z)); swap(x, z); return; }
-      if (!job && d > 30) job = { x, z, it: work(x, z) };
+      if (d > 200 + 8 * off) { job = null; for (const _ of work(x, z)); swap(x, z); return; }
+      if (!job && d > off) job = { x, z, it: work(x, z) };
       if (!job) return;
       const t = performance.now();
-      while (performance.now() - t < 2.5) if (job.it.next().done) { swap(job.x, job.z); job = null; return; }
+      while (performance.now() - t < ms) if (job.it.next().done) { swap(job.x, job.z); job = null; return; }
     },
     dispose() { geo.dispose(); mat.dispose(); },
   };
@@ -674,18 +682,22 @@ export function createWater(spec, hf, level, Rmax, low, colors, atmoU, cloudU = 
   mesh.frustumCulled = false;
   mesh.renderOrder = 2;
   const centre = new THREE.Vector2(1e9, 1e9);
-  function build(cx, cz) {
-    centre.set(cx, cz);
-    const p = geo.attributes.position.array;
+  // worked out into spare arrays, ring by ring, and swapped in when complete
+  const PW = new Float32Array(N * M * 3), DW = new Float32Array(N * M);
+  function* build(cx, cz) {
+    const p = PW;
     for (let i = 0; i < N; i++) {
       for (let j = 0; j < M; j++) {
         const k = i * M + j, t = j / M * Math.PI * 2;
         const x = cx + radii[i] * Math.cos(t), z = cz + radii[i] * Math.sin(t);
         const curv = (x * x + z * z) / (2 * hf.R);
         p[3 * k] = x; p[3 * k + 1] = level - curv; p[3 * k + 2] = z;
-        depthA[k] = i > N - 6 ? 50 : level - curv - hf.H(x, z);
+        DW[k] = i > N - 6 ? 50 : level - curv - hf.H(x, z);
       }
+      yield;
     }
+    centre.set(cx, cz);
+    geo.attributes.position.array.set(PW); depthA.set(DW);
     geo.attributes.position.needsUpdate = true;
     geo.attributes.depth.needsUpdate = true;
     // keep only the triangles that touch water: the rest would be hidden under the land anyway, and with a
@@ -700,10 +712,17 @@ export function createWater(spec, hf, level, Rmax, low, colors, atmoU, cloudU = 
     geo.setIndex(idx);
     geo.computeBoundingSphere();
   }
-  build(0, 0);
+  for (const _ of build(0, 0));
+  let job = null;
   return {
     mesh,
-    follow(x, z) { if (Math.hypot(x - centre.x, z - centre.y) > 45) build(x, z); },
+    follow(x, z, ms = 2) {
+      const d = Math.hypot(x - centre.x, z - centre.y);
+      if (d > 400) { job = null; for (const _ of build(x, z)); return; }
+      if (!job && d > 45) job = build(x, z);
+      const t = performance.now();
+      while (job && performance.now() - t < ms) if (job.next().done) job = null;
+    },
     dispose() { geo.dispose(); mat.dispose(); },
   };
 }

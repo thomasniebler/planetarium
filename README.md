@@ -146,6 +146,12 @@ or dwarf planet – and on to other stars and land on their planets too.
   are drawn by the ten thousand (`cover.js`, `trees.js`). The weather, like the plants, is made up; which kinds of cloud there can be follows from the
   air. Below about 28 frames per second the page thins out grass and stones and lowers the resolution of the scene in three steps.
   `?quality=low` (automatic without a graphics card) keeps the simple version.
+- **Rover**: a buggy waits next to the ship wherever there is solid ground (not on gas giants). E gets in and out, WASD or the arrow keys drive,
+  Shift fires the booster, Space is the handbrake (held in the air, with WASD: flips and rolls; S alone dives), C changes the view (behind, cockpit,
+  wheel), L the lights, R puts it back on its wheels, V calls it to you. Speed is limited by the real air (about 60 km/h in the soup of
+  Venus, over 300 on the Moon), jumps by the real gravity, grip by the ground; it floats. The rover is invented, and so are the thrusters that
+  press it down where gravity is too weak for tyres (on the Moon no wheel could push harder than 1.6 m/s²). You can drive up to 10 km from
+  the ship. The physics is in `src/surface/car-physics.js`, without any graphics, and tested on its own.
 - **On foot**: WASD walks, Shift runs, Space jumps (as high as the real gravity allows – a jump on Phobos lasts minutes, so
   courtesy thrusters help), click the view for mouse look. F or a click fires the laser pistol, E picks up or talks, G drops,
   P takes a dump, H drinks, T takes off when you stand next to the ship. Gas giants get a floating platform over the clouds
@@ -186,11 +192,14 @@ planetarium.aim('Io'); planetarium.throttle(0.5); planetarium.stop(); planetariu
 planetarium.walk({ forward: 1, turn: 20, seconds: 3 })   // on a surface
 planetarium.walkTo('ship')    // walk to something listed in where().nearby (an id or a kind: ship, crate, sage, alien)
 planetarium.act('shoot' | 'use' | 'takeoff')
+planetarium.act('board' | 'getout' | 'callrover' | 'view' | 'lights' | 'upright')   // the rover; its state: where().rover
+planetarium.drive({ throttle: 1, steer: 0.3, boost: true, seconds: 3 })   // in the rover; also brake, handbrake
+planetarium.drive({ x: 400, z: -250 })   // it drives there by itself: metres east and south of the ship
 planetarium.findLife()        // camera to the nearest star with aliens or a city world
 planetarium.travel('Proxima Centauri') // from anywhere to anywhere; resolves on arrival, rejects if you steer away or set another target
 planetarium.gravity()         // { ms2, g, sources: [{ name, ms2, share }], tidalMs2 }
 planetarium.say('hello')
-planetarium.on('land', (ev) => …) // land, takeoff, arrive, interrupted, destroyed, supernova, mission, system, say ('*' for all)
+planetarium.on('land', (ev) => …) // land, takeoff, jump, arrive, interrupted, destroyed, supernova, mission, system, say ('*' for all)
 planetarium.events()          // the last 200 events
 ```
 
