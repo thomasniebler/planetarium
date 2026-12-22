@@ -316,7 +316,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   // how far it is over the ground, m, and in which direction (radians to the left of where one looks)
   function shipWay() {
     const s = ship.position, dx = s.x - S.pos.x, dz = s.z - S.pos.z, d = Math.hypot(dx, dz), turn = (x, z) => { const a = Math.atan2(-x, -z) - (car.driving ? car.yaw() : S.yaw); return Math.atan2(Math.sin(a), Math.cos(a)); };
-    if (d < 0.05 * S.hf.R || S.spec.kind === 'gas') return { m: d, left: turn(dx, dz) };
+    if ((d < 0.05 * S.hf.R && s.y > S.pos.y - S.hf.R) || S.spec.kind === 'gas') return { m: d, left: turn(dx, dz) };
     const u = S.hf.frame.place(s.x, s.y, s.z), l = Math.hypot(...u), t = way(S.hf.frame, placeUnder(S.hf.frame, S.pos.x, S.pos.z), u.map((v) => v / l)); return { m: t.m, left: turn(t.x, t.z) };
   }
   const farAs = (m) => (m < 1000 ? `${Math.round(m)} m` : `${m < 1e5 ? (m / 1000).toFixed(1) : Math.round(m / 1000).toLocaleString('en')} km`);
@@ -326,11 +326,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     if (S.far < 2 && m > 0.95 * half) { S.far = 2; say('The far side of the world. You could not be further from the ship, and every direction is the way back.', 6); }
     else if (S.far < 1 && m > Math.min(10000, 0.3 * half)) { S.far = 1; say(`Your suit's tether to the ship maxed out at ${farAs(m)} and has quietly let go. Mission control prefers you within shouting distance. B calls the ship.`, 6); }
   }
-  // it comes by itself and lands close by
-  function callShip() {
-    if (!S.active || S.lift || S.glide || S.incoming) return false;
-    if (S.spec.kind === 'gas') { sayOnce('shiphere', 'The ship stays put: this platform has one parking space.', 3, 4); return false; }
-    const d = shipWay().m; if (d < 40) { sayOnce('shiphere', 'The ship is right here. It is the tall one.', 2.5, 3); return false; }
+  // level, dry and free ground close by: where the ship stands on it, or null
+  function parking() {
     let best = null, score = 0.35;
     const rocks = rocksOf(S.world).filter((r) => r.alive && r.s > 0.35), H = S.hf.H, town_ = S.world.town;
     for (let k = 0; k < 90; k++) {
@@ -338,9 +335,17 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
       const near = (o, r) => Math.hypot(o.x - x, o.z - z) < r; if (rocks.some((r) => near(r, r.s + 3)) || S.world.trees?.list.some((t) => near(t, 5)) || car.dist({ x, z }) < 7 || S.world.towers?.list.some((b) => Math.abs(b.x - x) < b.w / 2 + 5 && Math.abs(b.z - z) < b.d / 2 + 5) || (town_ && town.solids(x, z, 7).length)) continue;
       const lean = Math.max(...[[2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]].map(([p, q]) => Math.abs(H(x + p, z + q) - h))) / 2.5; if (lean < score) { score = lean; best = [x, h, z]; if (lean < 0.06) break; }
     }
-    if (!best) { sayOnce('shipno', 'The ship finds nowhere level and dry to land here. Try a little further on.', 4, 4); return false; }
+    return best && new THREE.Vector3(best[0], Math.max(...[[2.4, 0], [-2.4, 0], [0, 2.4], [0, -2.4]].map(([p, q]) => H(best[0] + p, best[2] + q))) - 0.02, best[2]);
+  }
+  // it comes by itself and lands close by
+  function callShip() {
+    if (!S.active || S.lift || S.glide || S.incoming) return false;
+    if (S.spec.kind === 'gas') { sayOnce('shiphere', 'The ship stays put: this platform has one parking space.', 3, 4); return false; }
+    const d = shipWay().m; if (d < 40) { sayOnce('shiphere', 'The ship is right here. It is the tall one.', 2.5, 3); return false; }
+    const to = parking();
+    if (!to) { sayOnce('shipno', 'The ship finds nowhere level and dry to land here. Try a little further on.', 4, 4); return false; }
     say(`You press the remote. ${farAs(d)} away, two lights blink, and the ship is on its way.`, 5);
-    S.incoming = { t: 0, T: 7, to: new THREE.Vector3(best[0], Math.max(...[[2.4, 0], [-2.4, 0], [0, 2.4], [0, -2.4]].map(([p, q]) => H(best[0] + p, best[2] + q))) - 0.02, best[2]), high: Math.min(600, 0.05 * S.hf.R) }; ship.position.copy(S.incoming.to); ship.position.y += S.incoming.high; ship.quaternion.setFromEuler(new THREE.Euler(0, S.yaw + 0.6, 0)); ship.visible = true; car.again();
+    S.incoming = { t: 0, T: 7, to, high: Math.min(600, 0.05 * S.hf.R) }; ship.position.copy(S.incoming.to); ship.position.y += S.incoming.high; ship.quaternion.setFromEuler(new THREE.Euler(0, S.yaw + 0.6, 0)); ship.visible = true; car.again();
     return { distM: Math.round(d), seconds: S.incoming.T };
   }
   function landShip(dt) {
@@ -854,10 +859,15 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
 
   function nearShip() { return !S.incoming && Math.hypot(S.pos.x - ship.position.x, S.pos.z - ship.position.z) < 6 && S.fall === 0; }
 
-  function takeoff() {
+  // now: from wherever one is (the Spaceship button); a ship that is far away is fetched
+  function takeoff(now = false) {
     if (!S.active) return false;
-    if (!nearShip()) { sayOnce('far', 'Walk back to your ship (within 6 m) to take off.', 3, 3); return false; }
-    if (car.driving && S.vel.length() > 2) { sayOnce('far', 'Stop first, then take off.', 3, 3); return false; }
+    if (now && !S.lift && S.spec.kind !== 'gas' && (S.incoming || shipWay().m > 60)) {
+      const to = parking() ?? S.incoming?.to ?? new THREE.Vector3(S.pos.x, Math.max(S.hf.H(S.pos.x, S.pos.z), waterAt(S.pos.x, S.pos.z)), S.pos.z);
+      S.incoming = null; ship.position.copy(to); ship.quaternion.setFromEuler(new THREE.Euler(0, S.yaw + 0.6, 0)); ship.visible = true;
+    }
+    if (!now && !nearShip()) { sayOnce('far', 'Walk back to your ship (within 6 m) to take off.', 3, 3); return false; }
+    if (!now && car.driving && S.vel.length() > 2) { sayOnce('far', 'Stop first, then take off.', 3, 3); return false; }
     if (S.lift) return true;
     // back into the seat: the camera goes up to the ship's window, and then the ship takes over
     S.keys.clear(); S.goal = S.ctrl = null; S.glide = null; stick(0, 0);
@@ -1588,7 +1598,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     getPost: () => (POST ? (post ??= createPost(renderer, atmoU, cloudU, clouds?.field)) : null), cabin, arrive, render: () => render(true) });
 
   const api = {
-    enter, leave, descent, update, render, resize, camera, skyBodyGone, control, act, nearby, walkTo, drive, stick, look,
+    enter, leave, descent, update, render, resize, takeoff, camera, skyBodyGone, control, act, nearby, walkTo, drive, stick, look,
     // what can be done right here: use = what E would do, in a word or two (null: nothing)
     get can() {
       const h = S.hint ?? '', use = car.driving ? 'Get out' : /drive/.test(h) ? 'Drive' : /pick up/.test(h) ? 'Pick up' : /talk/.test(h) ? 'Talk' : /notes/.test(h) ? 'Look' : null;

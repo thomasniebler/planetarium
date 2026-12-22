@@ -341,7 +341,7 @@ export function createCar({ scene, low, camera, hooks }) {
       dust.carry(go); tracks.carry(go); W.trees = W.boulders = null; W.at = [s.p[0], s.p[2]]; fillGrid();
     },
     // the ground is of another kind from here on; and: things have been put up or taken away
-    ground(spec) { if (W) { W.spec = spec; paint(spec); } }, again() { if (W) { W.trees = W.boulders = null; fillGrid(); } },
+    ground(spec) { if (W) { W.spec = spec; paint(spec); W.phys.setKind(spec.kind); } }, again() { if (W) { W.trees = W.boulders = null; fillGrid(); } },
     // it stands somewhere else now, dropped from `up` metres
     put(x, z, yaw, up = 0) { if (!W) return false; W.world.terrain && gather(x, z, 8); W.phys.place(x, z, yaw, up); W.trackOn = false; for (let i = 0; i < 4; i++) tracks.lift(i); return true; },
     // the driver's seat has come to rest and the driver wants out: where to stand

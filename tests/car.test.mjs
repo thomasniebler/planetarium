@@ -75,3 +75,8 @@ test('planetarium.drive passes the pedals on', () => {
   assert.equal(api.drive({ throttle: 1, seconds: 2 }), true); api.drive();
   assert.deepEqual(got, [{ throttle: 1, seconds: 2 }, {}]);
 });
+
+test('the ground may change on the way: from grass onto ice it takes far longer to stop', () => {
+  const stop = (kind) => { const car = createCarPhysics({ g: 9.81, ground: flat, kind: 'terran' }); car.place(0, 0, 0); for (let t = 0; t < 5; t += DT) car.update(DT, { throttle: 1, steer: 0 }); car.setKind(kind); const from = Math.hypot(car.state.p[0], car.state.p[2]); for (let t = 0; t < 20 && car.state.speed > 0.3; t += DT) car.update(DT, { throttle: 0, steer: 0, brake: 1 }); return Math.hypot(car.state.p[0], car.state.p[2]) - from; };
+  const grass = stop('terran'), ice = stop('ice'); assert.ok(grass > 5 && ice > 1.4 * grass, `${grass} m, ${ice} m`);
+});

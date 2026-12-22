@@ -343,7 +343,7 @@ function showMode() {
 }
 const setMode = (mode) => {
   landing = null;
-  if (mode === 'ship' && onSurface && surface?.descent.canFly) { liftOff(); return; }
+  if (mode === 'ship' && onSurface && surface?.active && surface.descent.canFly) { surface.takeoff(true); return; }
   const w = leaveSurface();
   if (mode === 'walk') { if (w) landOn(w.body, w.u, w.layer); else startOnEarth(); return; }
   if (w) resumeShipAt(w);
@@ -1517,6 +1517,7 @@ function unpack() { carrying = [...surface.inventory]; if (surface.tally) Object
 // the astronaut sits in the ship again, and it rises from where it stands
 function liftOff() {
   const { layer, body: i } = onSurface, d = surface.descent, at = d.liftoff(), L = layer === 'exo' ? exoLayer : solar;
+  if (document.pointerLockElement) document.exitPointerLock();      // the pilot steers with the free mouse
   unpack(); surface.inventory.length = 0; onSurface = null;
   labelRoot.style.display = params.labels ? '' : 'none'; document.body.classList.remove('surface');
   if (sight.on) setEarth(false);
@@ -1525,6 +1526,7 @@ function liftOff() {
   craft.on = true; craft.local = layer === 'exo' ? 'exo' : 'sun'; controls.enabled = false; flyTo = null; flyDir = null; shipInfo = null; rel.uBeta.value = 0; viewFov = 60;
   L.hold = true; heldAt = L.sim.t + (L.t ?? 0);
   if (layer === 'sun') { pause.resume(); showClock(); }
+  descend(0);      // (the pilot needs the real ground at once: whoever came without a flight would be set down again)
   showMode(); emitApi('takeoff', { body: bodyName(i) });
 }
 function handleSurface(ev) {

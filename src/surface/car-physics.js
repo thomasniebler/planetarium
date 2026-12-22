@@ -32,7 +32,7 @@ export const topSpeed = (rho) => Math.min(V_MAX, rho > 0 ? Math.cbrt(2 * POWER *
 // solids(x, z, r): the things near by that one can hit: { x, z, r } posts and rocks, { x, z, hx, hz } boxes; top: their height
 export function createCarPhysics({ g, rho = 0, kind = 'rock', ground, water = null, planetR = 1e9, solids = () => [], onHit = () => {} }) {
   const press = Math.max(0, PRESS - g), load = Math.max(g, PRESS), K = MASS * load / (4 * SAG), C = 2 * 0.42 * Math.sqrt(K * MASS / 4);
-  const mu0 = GRIP[kind] ?? 0.9, crr = ROLLING[kind] ?? 0.03, fallG = Math.max(g, LIGHT_G);
+  let mu0 = GRIP[kind] ?? 0.9, crr = ROLLING[kind] ?? 0.03; const fallG = Math.max(g, LIGHT_G);
   const s = {
     p: [0, 0, 0], v: [0, 0, 0], w: [0, 0, 0], q: [0, 0, 0, 1],
     wheels: HARD.map(() => ({ comp: SAG, load: 0, touch: false, steer: 0, spin: 0, turn: 0, slip: 0, at: [0, 0, 0], n: [0, 1, 0] })),
@@ -259,6 +259,8 @@ export function createCarPhysics({ g, rho = 0, kind = 'rock', ground, water = nu
 
   return {
     state: s, load, press, out, topSpeed: topSpeed(rho),
+    // from here on the ground is of another kind
+    setKind(k) { mu0 = GRIP[k] ?? 0.9; crr = ROLLING[k] ?? 0.03; },
     // yaw: 0 looks to -z, turning left; stands still on its wheels
     place(x, z, yaw = 0, height = 0) {
       const h = Math.max(ground(x, z), sea(x, z) - 0.2);
