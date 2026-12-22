@@ -34,6 +34,7 @@ import { toGlobe } from '../net/place.js';
 import { AFTER } from './waves.js';
 import { swimFloor, diveStep } from './dive.js';
 import { createTown } from '../earth/town.js';
+import { createLife, waysFor } from '../earth/life.js';
 import { COVER } from '../earth/data.js';
 
 const EYE = 1.7;            // m
@@ -124,7 +125,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   overlay.add(fader);
   const car = createCar({ scene, low: LOW, camera, hooks: {
     say, sayOnce: (...a) => sayOnce(...a), puff: (...a) => puff(...a), soundOn: () => !!hud?.soundOn?.(), event: (e) => S.events.push(e), pushed: (c) => pushed(c),
-    fell(t) { t.alive = false; S.world.trees.kill(t); }, crush: (r) => crush(r), houses: (...a) => town.solids(...a), trap: () => trap.at, ranOver() { trap.destroy(); say(TRAP_DOWN, 6); },
+    fell(t) { t.alive = false; S.world.trees.kill(t); }, crush: (r) => crush(r), houses: (...a) => [...town.solids(...a), ...(S.world.life?.solids(...a) ?? [])], trap: () => trap.at, ranOver() { trap.destroy(); say(TRAP_DOWN, 6); },
   } });
   const trap = createSpeedTrap({ scene, low: LOW, hooks: { say, puff: (...a) => puff(...a), H: (x, z) => S.world.terrain.meshAt(x, z), photo, event: (e) => S.events.push(e) } });
 
@@ -153,7 +154,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   const bareAt = (x, z) => (S.spec.kind === 'gas' ? groundAt(x, z) : S.hf.H(x, z));
   const waterAt = (x, z) => (S.spec.kind === 'gas' || S.hf.water === null ? -1e9 : S.hf.waterAt(x, z));
   function floorAt(x, z) {
-    const h = groundAt(x, z), w = waterAt(x, z);
+    const h = groundAt(x, z), w = waterAt(x, z), deck = S.back ? null : S.world?.life?.deck(x, z, S.pos.y); if (deck > Math.max(h, w)) return deck;       // on a bridge
     if (h >= w - EYE + 0.25) return h;
     // swimming: the eye rides on the waves, or is S.dive metres under them, but keeps off the bottom
     return swimFloor(w - EYE + 0.25, h, renderer.xr.isPresenting ? 0 : S.world?.water?.lift?.(x, z) ?? 0, S.dive, EYE);
@@ -319,13 +320,13 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     S.origin = to === S.home ? [to.x0, to.z0] : far ? [S.origin[0] + Math.round(m[0][3]), S.origin[1] + Math.round(m[2][3])] : S.origin;
     for (const v of [S.pos, S.spawn, camera.position]) v.applyMatrix4(M); S.vel.applyQuaternion(Q); S.yaw = yaw;
     S.lean = (S.lean ?? new THREE.Quaternion()).premultiply(Q.clone().multiply(seen).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(S.pitch, S.yaw, 0, 'YXZ')).invert()));
-    for (const o of [ship, w.town?.group, ...S.items.map((i) => i.mesh)]) if (o) { o.position.applyMatrix4(M); o.quaternion.premultiply(Q); o.updateMatrixWorld(true); }
+    for (const o of [ship, w.town?.group, w.life?.town, ...S.items.map((i) => i.mesh)]) if (o) { o.position.applyMatrix4(M); o.quaternion.premultiply(Q); o.updateMatrixWorld(true); }
     if (S.incoming) S.incoming.to.applyMatrix4(M);
     sky.turn(Q); S.spec.sun = { ...S.spec.sun, dir: sky.sunDir.toArray() };
     w.terrain.carry(m); w.terrain.setSun(S.spec.sun.dir); w.water?.carry(m); w.trees?.carry(m); w.near?.carry(m, far); w.towers?.carry(S.pos.x, S.pos.z);
     if (w.rocks) { const p = new THREE.Vector3(), x = new THREE.Matrix4(); for (const r of w.rocks.list) { p.set(r.x, r.y, r.z).applyMatrix4(M); r.x = p.x; r.y = p.y; r.z = p.z; if (r.alive) { r.mesh.getMatrixAt(r.i, x); r.mesh.setMatrixAt(r.i, x.setPosition(p)); } } for (const o of w.rocks.meshes) { o.instanceMatrix.needsUpdate = true; o.computeBoundingSphere(); } }
     for (const b of w.boulders) b.carry(m);
-    w.creatures.carry(m, turned); particles.carry(go); scorches.carry(M); beam.hide(); car.carry(m, Q); trap.carry(M, Q);
+    w.creatures.carry(m, turned); w.life?.carry(m, turned); particles.carry(go); scorches.carry(M); beam.hide(); car.carry(m, Q); trap.carry(M, Q);
     for (const k of w.skins) { const u = k.ground.userData.u; if (u.uPhoto) { const q = atHome(S.pos.x, S.pos.z); u.uPhoto.value.x = w.place.ox + q[0] - S.pos.x; u.uPhoto.value.y = w.place.oz + q[1] - S.pos.z; } }
     descent.reframe(to);
     S.sunTurned += 2 * Math.acos(Math.min(1, Math.abs(Q.w)));
@@ -409,6 +410,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     const lies = coverAt(x, z); if (lies === COVER.water || (lies !== null && builtAt(x, z))) return null;
     const h = S.hf.H(x, z), w = S.hf.water === null ? null : waterAt(x, z);
     if (w !== null && h < w + minAbove) return null;
+    if (S.world.life && !S.back && S.world.life.paved(x, z)) return null;
     if (h - S.hf.frame.sag(x, z) > 0.75 * (S.spec.site?.snowM ?? 2600)) return null;       // above the tree line
     const e = 1.5, sl = Math.hypot(S.hf.H(x + e, z) - h, S.hf.H(x, z + e) - h) / e;
     return sl > 0.55 ? null : h;
@@ -518,7 +520,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     });
     if (car.here) car.leave();
     others?.clear(); trap.stop(); ship.visible = false; S.items = [];
-    w.terrain?.dispose(); w.water?.dispose(); w.creatures?.dispose(); w.trees?.dispose(); w.near?.dispose(); w.town?.dispose(); w.towers?.dispose(); w.air?.dispose(); w.signs?.dispose(); w.planting?.dispose(); S.ride = null;
+    w.terrain?.dispose(); w.water?.dispose(); w.creatures?.dispose(); w.trees?.dispose(); w.near?.dispose(); w.town?.dispose(); w.life?.dispose(); w.towers?.dispose(); w.air?.dispose(); w.signs?.dispose(); w.planting?.dispose(); S.ride = null;
     S.world = null;
   }
 
@@ -538,7 +540,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (S.world) disposeWorld();
     spec = S.spec = { ...spec, colors: colorsFor(spec), g: Math.max(1e-4, spec.g || 9.81), pressureBar: spec.pressureBar || 0 };
     S.hf = heightField(spec); S.home = S.hf.frame; S.back = null; S.origin = [0, 0]; S.sunTurned = 0; S.lean = null; S.incoming = null; S.fresh = null;
-    S.atm = atmosphereParams(spec); S.air = 1;
+    S.atm = atmosphereParams(spec); S.air = 1; waysFor(spec);
     sky.setup(spec, spec.colors);
     atmoU.uEye.value.set(0, 1, 0, 0); atmoU.uRp.value = S.hf.R;
     // fog (aerial perspective) only where there is real air
@@ -617,6 +619,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       yield;
       if (spec.kind === 'city') { yield* buildCity(world, spec, now); yield; }
       if (spec.place) { world.town = createTown({ at: spec.place, H: S.hf.H, low: LOW, cloudU, seed: 7 }); world.group.add(world.town.group); yield; }
+      if (spec.name === 'Earth') { world.life = createLife({ spec, low: LOW, cloudU, shadows: SHADOWS, site: whereOnEarth, collide: spec.place ? (p) => { if (!S.back) S.world.town.collide(p); } : null, seed: 11 + Math.floor(Math.random() * 1e6) }); world.group.add(world.life.group); }
       const wd = world.terrain.mesh.material.userData.u.uWind.value;
       wd.set(Math.cos(hash(1, 2, spec.seed % 100000) * 6.28), Math.sin(hash(1, 2, spec.seed % 100000) * 6.28));
     }
@@ -839,7 +842,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     }
     const tu = S.world?.towers?.mat.userData.u;
     if (tu) tu.uDay.value = day;
-    S.world?.town?.setDay(day);
+    S.world?.town?.setDay(day); S.world?.life?.setDay(day);
     if (S.world?.plaza) S.world.plaza.userData.setNight(1 - day);
   }
   // Image-based light for the shiny things (ship, pistol, deck): the current sky, pre-filtered (normal quality only).
@@ -1062,6 +1065,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     }
     const a = nearestAnimal();
     if (a) { say(`${fieldNote(a, S.spec.g)} ${greeting(a, pick)}`, 11); return true; }
+    const local = S.world.life?.near(S.pos); if (local) { S.met = (S.met ?? 0) + 1; say(`${S.world.life.talk(local)}${S.met === 1 && local.kind === 'person' ? ' (The streets, rails, benches and bridges here are real. The people and what they say are made up.)' : ''}`, local.kind === 'animal' ? 11 : 8); return true; }
     if (takeLift()) return true;
     if (quiet) return false;
     if (nearShip()) { say('Your trusty ship. Press T to take off.', 3); return false; }
@@ -1152,6 +1156,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     }
     if (trap.at) consider(raySphere(ray, tmpV.copy(trap.at).setY(trap.at.y + 2.3), 0.5), 'trap');
     if (w.town) consider(town.raycast(ray.origin, dir, best.t), 'house');
+    const soul = w.life?.raycast(ray, best.t); if (soul) consider(soul.t, 'local', soul);
     for (const it of S.items) if (it.alive) consider(raySphere(ray, it.mesh.position, 0.45), 'item', it);
     for (let k = 0; k < 4; k++) consider(raySphere(ray, tmpV.set(ship.position.x, ship.position.y + 1.6 + k * 2.4, ship.position.z), 1.5), 'ship');
     if (S.spec.kind === 'gas') {
@@ -1205,7 +1210,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   }
 
   function scare(p, r) {
-    S.world.creatures.startle(p, r, 6);
+    S.world.creatures.startle(p, r, 6); S.world.life?.scare(p, r);
   }
 
   function hit(best, p, dir) {
@@ -1248,6 +1253,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
         scare(p, 20);
         break;
       }
+      case 'local': puff(p, [0xffffff, 0xffee88, 0x99ddff], 30, 2, 1.2, 0.3); say(w.life.shot(best.ref, p), 6); break;
       case 'trap': trap.destroy(); say(TRAP_DOWN, 6); break;
       case 'house':
         puff(p, [0xffcc66, 0xffffff, 0xff8844], 25, 3, 1.2, 0.3);
@@ -1345,7 +1351,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   }
   function setDetail(k) {
     S.detail = Math.max(0, Math.min(DETAIL_STEPS.length - 1, k)); if (env) env.relief.value = S.detail ? 0 : 1;
-    for (const k of S.world?.skins ?? []) k.cover?.setDensity(DETAIL_STEPS[S.detail].cover); S.world?.trees?.setDensity?.(DETAIL_STEPS[S.detail].cover);
+    for (const k of S.world?.skins ?? []) k.cover?.setDensity(DETAIL_STEPS[S.detail].cover); S.world?.trees?.setDensity?.(DETAIL_STEPS[S.detail].cover); S.world?.life?.setDensity(DETAIL_STEPS[S.detail].cover);
   }
 
   function update(dt) {
@@ -1416,7 +1422,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     }
     // swimming?
     const w = waterAt(S.pos.x, S.pos.z);
-    S.swimming = !riding && groundAt(S.pos.x, S.pos.z) < w - EYE + 0.25 && S.grounded;
+    S.swimming = !riding && groundAt(S.pos.x, S.pos.z) < w - EYE + 0.25 && S.grounded && S.pos.y < w + 0.5;       // (not on a bridge)
     if (S.swimming && !S.swimSaid) {
       S.swimSaid = true;
       say(`You're swimming in ${spec.name}'s ${spec.kind === 'ocean' ? 'ocean' : 'lake'}. Water temperature: ${TX.C(spec.tempK)} °C.`, 5);
@@ -1492,7 +1498,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       else if (wd.creatures.wild && nearest(wd.creatures.list, 20, (c) => c.kind === 'wise')) hint = 'E: say hello, politely';
       else if (nearest(wd.creatures.list, 4.5, (c) => c.kind === 'wise')) hint = 'E: talk';
       else if (nearestAnimal()) hint = 'E: field notes';
-      else hint = ride()?.hint ?? hint;
+      else { const local = wd.life?.near(S.pos); hint = local ? (local.kind === 'animal' ? 'E: field notes' : 'E: talk') : ride()?.hint ?? hint; }
     }
     if (hint !== S.hint) { S.hint = hint; S.hintDue = !!hint; updatePanel(true); }
     if (S.hintDue && S.t >= sayEnd) { S.hintDue = false; hud?.say?.(hint, 2.5); }
@@ -1519,7 +1525,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       for (const b of wd.boulders) b.update(S.pos.x, S.pos.z);
       wd.towers?.update(S.pos.x, S.pos.z);
       wd.trees?.update(S.t, S.pos.x, S.pos.z);
-      wd.creatures.update(dt, S.t, S.pos, spec.g, S.day);
+      wd.creatures.update(dt, S.t, S.pos, spec.g, S.day); if (wd.life) liven(dt, alt);
       updateItems(dt);
       updateTowers(dt);
       particles.update(dt, spec.g, spec.pressureBar > 0.001 ? 1.5 * Math.min(2, Math.sqrt(spec.pressureBar)) : 0);
@@ -1531,6 +1537,17 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     }
     applyLight();
     clouds?.update(S.t);
+  }
+  // Life on Earth (earth/life.js). Its streets arrive a little later than the ground, which then gets a picture of them
+  const whereOnEarth = () => { const h = here() ?? S.spec.at ?? (S.spec.place ? { lat: 49.79, lon: 9.93 } : null); return h && { lat: h.lat, lon: h.lon, kind: S.world?.skins[0]?.spec.kind ?? S.spec.kind }; };
+  function liven(dt, alt) {
+    const w = S.world, L = w.life, v = car.driving ? car.motion() : null, note = L.update(dt, { x: S.pos.x, y: S.pos.y, z: S.pos.z, yaw: S.yaw, driving: car.driving }, { H: S.hf.H, waterAt, eye: camera.position, gaze: camera.getWorldDirection(tmpV2), home: !S.back, ship: alt < 5 && !S.incoming && !S.lift && ship.visible ? ship.position : null, speed: v ? Math.hypot(...v.v) : 0, day: S.day });
+    if (note && S.active && S.t >= sayEnd) say(note, 6);
+    if (L.pave()) {
+      const first = !L.painted; L.painted = true; for (const k of w.skins) { const u = k.ground.userData.u; if (!u.tPave) continue; u.tPave.value = L.paving.tex; u.uPave.value.copy(L.paving.at); u.uPaveK.value.set(...L.span); }
+      if (first) w.near?.refresh();
+      for (const tr of w.trees?.list ?? []) if (tr.alive && Math.hypot(tr.x - S.pos.x, tr.z - S.pos.z) < 420 && L.paved(tr.x, tr.z, 0.8)) { tr.alive = false; w.trees.kill(tr); }
+    }
   }
   // Other visitors: tell them where I am, and draw them where they are. Heights count from the ground, which is the same
   // for all but for the levelled spot under everyone's own ship.
@@ -1571,6 +1588,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     car.block(p);
     const w = S.world;
     if (w.town) town.collide(p);
+    w.life?.push(p);
     w.creatures?.collide(p);
     {
       for (const r of rocksOf(w)) {
@@ -1720,6 +1738,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (car.here && !car.driving) out.push({ what: 'rover', id: 'rover', p: car.position(new THREE.Vector3()) });
     for (const it of S.items) if (it.alive && it.resting) out.push({ what: 'item', id: it.id, p: it.mesh.position });
     if (trap.at) out.push({ what: 'speed camera', id: 'speedcamera', p: trap.at });
+    out.push(...S.world.life?.around() ?? []);
     S.world.creatures.list.forEach((c, k) => { if (c.alive) out.push({ what: c.kind === 'wise' ? 'sage' : 'alien', id: `${c.kind}-${k}`, name: c.name ?? c.sp.name, ...(c.young && { young: true }), ...(c.pet && { yours: true }), ...((c.hunter || c.sp.genome?.defends || c.kind === 'wise' && S.world.creatures.wild) && { dangerous: true }), p: c.obj ? c.obj.position : c.mesh.position }); });
     for (const o of others?.list() ?? []) out.push({ what: 'visitor', id: `visitor-${o.id}`, name: o.name, p: o.p });
     return out;
