@@ -143,7 +143,8 @@ or dwarf planet – and on to other stars and land on their planets too.
   and haze), the city worlds, and the start in Würzburg (the Earth's continents on the globe are made up).
   At normal quality the ground has close-up textures (stones, sand, turf, bedrock) painted by the graphics card on the first landing
   (`src/surface/groundtex.js`), worlds with air have clouds that drift and cast shadows (`clouds.js`), and grass, stones and trees
-  are drawn by the ten thousand (`cover.js`, `trees.js`). The weather, like the plants, is made up; which kinds of cloud there can be follows from the
+  are drawn by the ten thousand (`cover.js`, `trees.js`; twigs and bark are photographs, the trees themselves invented). The lander,
+  the laser and the cargo case are in `ship.js`. The weather, like the plants, is made up; which kinds of cloud there can be follows from the
   air. Below about 28 frames per second the page thins out grass and stones and lowers the resolution of the scene in three steps.
   `?quality=low` (automatic without a graphics card) keeps the simple version.
 - **Rover**: a buggy waits next to the ship wherever there is solid ground (not on gas giants). E gets in and out, WASD or the arrow keys drive,
@@ -361,6 +362,9 @@ Data and image credits:
 - Galaxy photographs: Digitized Sky Survey 2 (STScI/NASA), Pan-STARRS1 and the DESI Legacy Imaging Surveys, via
   CDS hips2fits; built by `python3 tools/sky/build-galaxies.py` (needs numpy, scipy, Pillow). Sources per galaxy in
   `public/sky/galaxies.json`.
+- Twigs and bark on the trees of the surface worlds: photographs from [EZ-Tree](https://github.com/dgreenheck/ez-tree)
+  by Daniel Greenheck, MIT (bark originally from Poly Haven, CC0, and TextureCan); built by `python3 tools/surface/build-foliage.py`
+  (needs numpy, scipy, Pillow). Licence: `public/surface/LICENSE.txt`.
 - Sky survey used for checking positions: Digitized Sky Survey (STScI/NASA), served by CDS Strasbourg.
 
 ### Spaceship

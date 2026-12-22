@@ -84,7 +84,7 @@ export function createGrass({ spec, near, ground, windK, cloudU }) {
   const sea = spec.kind === 'ocean', map = !!ground.tMap.value;
   const group = new THREE.Group(), meshes = [];
   // two belts: thick and fine at one's feet, thinner and coarser further out
-  for (const [n, side, blades, segs, wide, seed] of [[15000, 26, 6, 4, 1, 3], [21000, 88, 5, 2, 2.1, 7]]) {
+  for (const [n, side, blades, segs, wide, seed] of [[42000, 30, 13, 4, 0.9, 3], [42000, 92, 7, 2, 2.6, 7]]) {
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
     patchMaterial(mat, `grass-${side}${sea ? '-sea' : ''}${map ? '-map' : ''}`, {
       uniforms: u,
@@ -98,15 +98,16 @@ export function createGrass({ spec, near, ground, windK, cloudU }) {
         float n0 = svn(gxz * 0.0021), n1 = sfbm(gxz * 0.012), patchy = svn(gxz * 0.13) * 0.6 + svn(gxz * 0.47) * 0.4;
         // each tuft has its own distance at which it disappears, so the meadow thins out instead of ending
         float size = smoothstep(1.0, 0.86, gd / (0.45 + 0.55 * dice.x)) * step(0.99, gnd.y) * smoothstep(0.24, 0.5, patchy + 0.12 * dice.y);
-        size *= mix(1.0, 0.62, smoothstep(0.7, 0.8, svn(gxz * 0.09) * 0.7 + svn(gxz * 0.4) * 0.3));      // worn spots of the ground texture
+        ${side > 50 ? 'size *= smoothstep(6.0, 13.0, distance(gxz, uEye.xz));' : ''}                                    // (coarse blades: not at one's feet)
+        size *= mix(1.0, 0.62, smoothstep(0.76, 0.84, svn(gxz * 0.09) * 0.7 + svn(gxz * 0.4) * 0.3));      // worn spots of the ground texture
         float gh = size * (0.13 + 0.2 * dice.y * dice.y + 0.22 * smoothstep(0.45, 0.85, patchy)) * blade.z;
         float gt = position.y, turn = blade.y + dice.z * 6.283;
         vec2 gdir = vec2(cos(turn), sin(turn));
         // bend: each blade its own way, all of them with the gusts that run over the meadow
         float gust = svn(gxz * 0.07 - vec2(uTime * 0.9, uTime * 0.5)), ripple = sin(uTime * 3.1 + gxz.x * 1.7 + gxz.y * 1.3 + dice.w * 6.0);
-        vec2 lean = gdir * (0.25 + 0.55 * blade.w) + vec2(0.85, 0.5) * uWindK * (gust * 0.9 + 0.12 * ripple);
+        vec2 lean = gdir * (0.12 + 0.5 * blade.w * blade.w) + vec2(0.85, 0.5) * uWindK * (gust * 0.9 + 0.12 * ripple);
         vec2 off = lean * gt * gt * gh;
-        float gw = (0.0045 + 0.004 * dice.w) * ${wide.toFixed(1)} * (1.0 - 0.75 * gt) * size * (1.0 + 1.4 * gd);
+        float gw = (0.0017 + 0.0019 * dice.w) * ${wide.toFixed(1)} * (1.0 - 0.75 * gt) * size * (1.0 + 1.4 * gd);
         vec2 at = gxz + position.xz * size * ${(1 + wide * 0.35).toFixed(2)} + off + vec2(-gdir.y, gdir.x) * blade.x * gw;
         vec3 gP = vec3(at.x, nearAt(gxz + position.xz * size).x - 0.015 + gt * gh * (1.0 - 0.28 * dot(lean, lean) * gt), at.y);
         objectNormal = normalize(vec3(gdir.x * 0.5 + blade.x * -gdir.y * 0.35, 1.0, gdir.y * 0.5 + blade.x * gdir.x * 0.35));
@@ -139,7 +140,7 @@ export function createGrass({ spec, near, ground, windK, cloudU }) {
 
 // ---- stones --------------------------------------------------------------------------------------------------------
 // Pebbles to knee-high blocks, many small and few large ones, lying in drifts.
-export function createStones({ spec, near, rockU, cloudU, count = 4200, dens = 1 }) {
+export function createStones({ spec, near, rockU, cloudU, count = 9000, dens = 1 }) {
   const side = 64, sharp = spec.kind === 'ice' || spec.kind === 'lava';   // (small ones are broken pieces: always with flat faces)
   const u = { tNear: { value: near.tex }, uEye: { value: new THREE.Vector3() }, ...rockU, ...cloudU };
   const PLACE = `
