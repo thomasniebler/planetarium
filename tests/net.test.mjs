@@ -76,6 +76,11 @@ test('no connection before a yes; afterwards it is remembered, tried again when 
   assert.equal(make(() => store).on, true); l.on = false; assert.ok(made[2].closed); assert.equal(box.size, 0); made[2].onclose(); assert.equal(waits.length, 2); assert.doesNotThrow(() => { make(() => { throw new Error('blocked'); }).on = true; });
 });
 
+test('a place told before the service has let us in is passed on once it has', () => {
+  const sent = [], l = createLive({ url: 'x', now: () => 0, Socket: class { constructor() { this.readyState = 1; l0 = this; } send(m) { sent.push(JSON.parse(m)); } close() {} } }); const hear = (m) => l0.onmessage({ data: JSON.stringify(m) });
+  l.join('Sun/Mars'); l.on = true; hear({ t: 'hi', id: 1, name: 'A' }); l.move(AT); assert.deepEqual(sent.map((m) => m.t), ['join']); hear({ t: 'here', room: 'Sun/Mars', players: [] }); assert.deepEqual(sent.at(-1), { t: 'at', ...AT }); l.on = false;
+}); let l0;
+
 test('asking first, own universes, full worlds and invitations', async () => {
   let answer = false, at = { host: 'Sun', name: 'Mars', u: [0, 0, 1] }; const said = [], asked = [], ls = new Map(), log = [], players = new Map(), copied = [];
   const live = { players, on: false, me: { name: 'A' }, room: null, who: null, listen: (k, f) => ls.set(k, f), join(r) { if (r !== this.room) log.push(r); this.room = r; }, leave() { if (this.room) log.push(null); this.room = null; }, emote: () => true, ask() {} };

@@ -18,9 +18,10 @@ export function createLive({ url, Socket = globalThis.WebSocket, now = () => per
     if (at.u) { p.track.push({ t: now(), u: at.u, h: at.h, yaw: at.yaw, doing: at.doing }); if (p.track.length > 12) p.track.shift(); p.ship = at.ship ?? null; }
     return p;
   }
+  const tell = () => { if (say({ t: 'at', ...pose })) { sent = JSON.stringify(pose); sentAt = now(); } };
   const hear = {
     hi(m) { me = { id: m.id, name: m.name }; emit('status', { online: true, name: m.name }); if (room) say({ t: 'join', room, ...(pose && { pose }) }); },
-    here(m) { tries = 0; players.clear(); if (m.room !== room) return; inside = true; full = false; for (const p of m.players) put(p); emit('here', { room: m.room, players: m.players.length }); },
+    here(m) { tries = 0; players.clear(); if (m.room !== room) return; inside = true; full = false; if (pose) tell(); for (const p of m.players) put(p); emit('here', { room: m.room, players: m.players.length }); },
     full(m) { players.clear(); if (m.room !== room) return; inside = false; if (!full) emit('full', { room }); full = true; }, came(m) { if (inside) emit('came', put(m)); }, at(m) { for (const p of m.players) if (players.has(p.id)) put(p); },
     left(m) { const p = players.get(m.id); players.delete(m.id); if (p) emit('left', p); }, emote(m) { const p = players.get(m.id); if (p) { p.emote = { what: m.what, t: now() }; emit('emote', { player: p, what: m.what }); } },
     who(m) { tries = 0; who = { online: m.online, rooms: m.rooms }; if (full && room) say({ t: 'join', room, ...(pose && { pose }) }); emit('who', who); },       // (perhaps someone has left)
@@ -46,7 +47,7 @@ export function createLive({ url, Socket = globalThis.WebSocket, now = () => per
     // where I am; as often as one likes, it is sent when it has changed, ten times a second at most
     move(p) {
       if (!room || !on || now() - sentAt < BEAT) return; pose = { u: p.u.map(near), h: +p.h.toFixed(2), yaw: +p.yaw.toFixed(2), doing: p.doing, ...(p.ship && { ship: p.ship.map(near) }) };
-      const s = JSON.stringify(pose); if (!inside || s === sent) return; if (say({ t: 'at', ...pose })) { sent = s; sentAt = now(); }
+      if (inside && JSON.stringify(pose) !== sent) tell();
     },
     emote(what) { if (!inside || now() - emoteAt < 1200 || !say({ t: 'emote', what })) return false; emoteAt = now(); return true; },
     ask() { return say({ t: 'who' }); },
