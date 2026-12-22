@@ -185,11 +185,13 @@ or dwarf planet – and on to other stars and land on their planets too.
   windows, roof shapes and single trees are invented. The page draws water at one level, so the landscape is shifted smoothly, by up to 44 m
   far away and 2 m near the town, to make up for the fall of the river. More places: `tools/earth/build-place.py` and `PLACES` in `src/earth/data.js`.
 - **Rover**: a buggy waits next to the ship wherever there is solid ground (not on gas giants). E gets in and out, WASD or the arrow keys drive,
-  Shift fires the booster, Space is the handbrake (held in the air, with WASD: flips and rolls; S alone dives), C changes the view (behind, cockpit,
+  Shift fires the booster, Space brakes all four wheels (held in the air, with WASD: flips and rolls; S alone dives), C changes the view (behind, cockpit,
   wheel), L the lights, R puts it back on its wheels, V calls it to you. Speed is limited by the real air (about 60 km/h in the soup of
   Venus, over 300 on the Moon), jumps by the real gravity, grip by the ground; it floats. The rover is invented, and so are the thrusters that
   press it down where gravity is too weak for tyres (on the Moon no wheel could push harder than 1.6 m/s²). There is no limit
-  to how far you can drive. The physics is in `src/surface/car-physics.js`, without any graphics, and tested on its own.
+  to how far you can drive. Ground-only fictional stability assistance damps lateral slip and yaw, and reduces speed in sharp turns.
+  Ordinary braking still follows grip; `planetarium.drive({handbrake:true})` deliberately disables stability assistance.
+  The physics is in `src/surface/car-physics.js`, without any graphics, and tested on its own.
 - **On foot**: WASD walks, Shift runs, Space jumps (as high as the real gravity allows – a jump on Phobos lasts minutes, so
   courtesy thrusters help), click the view for mouse look. F or a click fires the laser pistol, E picks up or talks, G drops,
   P takes a dump, H drinks, T takes off when you stand next to the ship. Gas giants get a floating platform over the clouds

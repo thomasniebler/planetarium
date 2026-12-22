@@ -102,11 +102,11 @@ const SECTIONS = [
     </table>
     <h4>The rover</h4>
     <p>It waits next to the ship on every world with solid ground. Walk up to it and press E. How fast it gets depends on the real air
-    (about 60 km/h on Venus, over 300 on the Moon), how far it jumps on the real gravity. It also floats.</p>
+    (about 60 km/h on Venus, over 300 on the Moon), how far it jumps on the real gravity. It also floats. Ground-only stability assistance holds the direction you steer; sharp turns reduce speed automatically.</p>
     <table>
       <tr><td>W A S D or arrow keys</td><td>drive, brake and reverse, steer</td></tr>
       <tr><td>Shift</td><td>booster</td></tr>
-      <tr><td>Space</td><td>handbrake; held in the air, with W A S D: flips and rolls</td></tr>
+      <tr><td>Space</td><td>all-wheel brake; held in the air, with W A S D: flips and rolls</td></tr>
       <tr><td>S in the air</td><td>dive back to the ground</td></tr>
       <tr><td>C</td><td>view: behind, cockpit, wheel</td></tr>
       <tr><td>L / R</td><td>lights / back on its wheels</td></tr>

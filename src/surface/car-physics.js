@@ -5,7 +5,8 @@
 // Real: gravity, free flight, air drag (density from the ideal gas law), grip = friction x load, buoyancy.
 // Invented: the car, and its thrusters. On light worlds they press it to the ground, for with the Moon's gravity alone no
 // tyre can push harder than 1.3 m/s². They only work at the ground, so a jump is as long as it really would be –
-// except on worlds so light that one would not come down for minutes.
+// except on worlds so light that one would not come down for minutes. On the ground, the invented thrusters also
+// stabilise yaw and lateral slip for predictable game controls. Explicit handbrake deliberately disables this aid.
 
 export const MASS = 950;                  // kg
 export const WHEEL_R = 0.45;              // m
@@ -27,6 +28,14 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const airDensity = (spec) => (spec.pressureBar || 0) * 1e5 * (spec.kind === 'desert' ? 0.044 : 0.029) / (8.314 * Math.max(30, spec.tempK || 280));
 // speed at which the motor can only just keep up with the air, m/s
 export const topSpeed = (rho) => Math.min(V_MAX, rho > 0 ? Math.cbrt(2 * POWER * 0.85 / (rho * CDA)) : V_MAX);
+
+// Keyboard and touch use the same service brake. Air tricks keep their brake
+// modifier; a rear-wheel lock is now only an explicit scripted handbrake.
+export function manualDrive({ throttle = 0, steer = 0, brake = false, boost = false, air = false } = {}) {
+  const f = clamp(throttle, -1, 1), r = clamp(steer, -1, 1);
+  return { throttle: f, steer: r, brake: brake && !air ? 1 : 0,
+    handbrake: false, boost: !!boost && !brake, ...(air && brake && { pitch: f, roll: r }) };
+}
 
 // ground(x, z): height; water: null, a level (falling away as the world curves, planetR in m), or a function of the place
 // solids(x, z, r): the things near by that one can hit: { x, z, r } posts and rocks, { x, z, hx, hz } boxes; top: their height
@@ -74,18 +83,29 @@ export function createCarPhysics({ g, rho = 0, kind = 'rock', ground, water = nu
     const vf = dot(s.v, fwd), sp = Math.hypot(...s.v);
     F.fill(0); T.fill(0);
 
-    // steering: as far as the tyres can follow at this speed, and a little further
-    const most = Math.min(0.58, Math.atan(2.54 * mu0 * load * 1.1 / Math.max(1, vf * vf)) + 0.008), want = clamp(c.steer, -1, 1) * most;
-    s.steer += clamp(want - s.steer, -2.6 * dt, 2.6 * dt);
+    // Use total speed in the ground plane, rather than only forward speed: when
+    // sliding sideways the old limit increased steering lock, amplifying a spin.
+    const sideSpeed = dot(s.v, right), planarSpeed = Math.hypot(vf, sideSpeed);
+    const input = clamp(c.steer || 0, -1, 1), assisted = !c.handbrake;
+    const most = Math.min(0.60, Math.atan(2.54 * mu0 * load * 0.92 / Math.max(1, planarSpeed ** 2)));
+    const want = input * most;
+    s.steer += clamp(want - s.steer, -5.0 * dt, 5.0 * dt);
 
-    // --- wheels
+    // Full steering at racing speed should slow the car progressively, not
+    // demand more lateral grip than the ground can supply. Straight-line top
+    // speed and braking on different surfaces still use the real tyre model.
     let touching = 0; const lie = [0, 0, 0];
-    const thr = clamp(c.throttle, -1, 1), reverse = thr < 0 && vf < 1.5, braking = Math.max(clamp(c.brake || 0, 0, 1), thr < 0 && !reverse ? -thr : 0);
-    const top = Math.min(1, Math.max(0, (V_MAX - Math.abs(vf)) / 6));
+    const thr = clamp(c.throttle, -1, 1), reverse = thr < 0 && vf < 1.5;
+    const bend = assisted && vf > 0 && s.touching > 1 ? Math.abs(input) : 0;
+    const tightSpeed = 7 + 7 * Math.sqrt(mu0 * load / 9.81);
+    const cornerSpeed = V_MAX - (V_MAX - Math.min(V_MAX, tightSpeed)) * Math.sqrt(bend);
+    const cornerBrake = bend > 0 ? clamp((planarSpeed - cornerSpeed) / 9, 0, 0.85) : 0;
+    const braking = Math.max(clamp(c.brake || 0, 0, 1), thr < 0 && !reverse ? -thr : 0, cornerBrake);
+    const top = Math.min(1, Math.max(0, (cornerSpeed - planarSpeed) / 6));
     const drive = braking ? 0 : (reverse ? (vf > -12 ? thr * 0.6 : 0) : thr * top) * Math.min(MASS * load * 1.05, POWER / Math.max(4, Math.abs(vf)));
     for (let i = 0; i < 4; i++) {
       const W = s.wheels[i], hp = out(HARD[i]), front = i < 2;
-      W.steer = front ? s.steer : -s.steer * 0.22 * clamp(1 - vf / 14, 0, 1);         // all four steer when slow
+      W.steer = front ? s.steer : -s.steer * 0.22 * clamp(1 - Math.abs(vf) / 14, 0, 1);         // all four steer when slow
       const cx = s.p[0] + hp[0] - up[0] * REACH, cy = s.p[1] + hp[1] - up[1] * REACH, cz = s.p[2] + hp[2] - up[2] * REACH;
       const h = ground(cx, cz), old = W.comp;
       W.touch = false; W.load = 0; W.slip = 0;
@@ -173,15 +193,28 @@ export function createCarPhysics({ g, rho = 0, kind = 'rock', ground, water = nu
     if (!wet && up[1] > 0.4 && (touching || (over < 0.35 && !(s.air?.t > 0.3)))) { const h = (press + Math.min(HUG, sp * 0.12)) * (touching ? 0.4 + 0.15 * touching : 1); for (let k = 0; k < 3; k++) F[k] -= up[k] * MASS * h; }
     const drag = 0.5 * rho * CDA * sp;
     for (let k = 0; k < 3; k++) F[k] -= drag * s.v[k];
-    s.boosting = !!c.boost && s.fuel > 0.02 && !(s.empty && s.fuel < 0.25);
+    s.boosting = !!c.boost && !braking && !(bend > 0 && planarSpeed >= cornerSpeed - 4) && s.fuel > 0.02 && !(s.empty && s.fuel < 0.25);
     s.empty = s.boosting ? false : s.empty || s.fuel <= 0.02;
     if (s.boosting && vf < V_MAX * 1.15) for (let k = 0; k < 3; k++) F[k] += fwd[k] * MASS * BOOST;
     s.fuel = clamp(s.fuel + (s.boosting ? -dt / 4.5 : dt / 9), 0, 1);
 
-    // --- on the ground the gyros only hold against tipping over
+    // --- ground stability: bounded fictional thruster forces, separate from the
+    // tyre forces. Keep the nose and direction of travel together, and stop
+    // rotation when the player centres the wheel. No aid for intentional drift,
+    // free flight, or floating; ordinary brakes still depend on surface grip.
     if (touching && up[1] > 0.2) {
       const e = cross(up, lie.map((x) => x / touching)), wy = dot(s.w, up);
       for (let k = 0; k < 3; k++) T[k] += INERTIA[1] * (9 * e[k] - 1.2 * (s.w[k] - up[k] * wy));
+      if (assisted && touching >= 2 && !wet) {
+        const nl = Math.hypot(...lie) || 1, n = lie.map(x => x / nl);
+        const b0 = cross(fwd, n), bl = Math.hypot(...b0) || 1, b = b0.map(x => x / bl);
+        const lateral = dot(s.v, b), speed = dot(s.v, fwd);
+        const yawTarget = -speed * Math.tan(s.steer) * (1 + 0.22 * clamp(1 - Math.abs(speed) / 14, 0, 1)) / 2.54;
+        const contact = Math.min(1, touching / 3);
+        const correction = clamp(-lateral * 5.5, -2.2 * mu0 * load, 2.2 * mu0 * load) * MASS * contact;
+        const yawCorrection = clamp((yawTarget - dot(s.w, n)) * 18, -8, 8) * INERTIA[1] * contact;
+        for (let k = 0; k < 3; k++) { F[k] += b[k] * correction; T[k] += n[k] * yawCorrection; }
+      }
     }
 
     // --- in the air: gyros turn the car, and right it for the landing when left alone
