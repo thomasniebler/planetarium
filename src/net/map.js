@@ -16,7 +16,8 @@ export function createMap({ root, live, know, toScreen, here, distance, go }) {
     const list = document.createElement('ul');
     for (const [p, d, way] of rows) {
       const li = document.createElement('li'), who = document.createElement('div'); who.append(text('b', p.name), text('span', d)); li.append(who);
-      if (way) { const b = text('button', way.look ? 'Look' : 'Go there'); b.type = 'button'; b.dataset.id = p.id; b.setAttribute('aria-label', `${b.textContent}: ${p.name}`); b.onclick = () => { dlg.close(); go(way, p); }; li.append(b); }
+      if (way) { const b = text('button', way.look ? 'Look' : 'Go there'); b.type = 'button'; b.dataset.id = p.id; b.setAttribute('aria-label', `${b.textContent}: ${p.name}`); b.onclick = () => { const q = live.everyone.get(p.id), to = q && wayTo(q, know); dlg.close(); if (to) go(to, q); };       // (where they are now, not when the list was drawn)
+        li.append(b); }
       list.append(li);
     }
     const note = !live.on ? 'Switch on “See other visitors” in the panel first.' : !live.me ? 'No connection to the meeting point. The page keeps trying.' : `You are ${live.me.name}.${people.length ? '' : ' You have the universe to yourself. It is roomy.'}`;
