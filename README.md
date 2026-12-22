@@ -40,10 +40,10 @@ Under **Real sky (today)** toggle the provenance notes for model assumptions, cl
 - Free flight advances the Solar integrator near the Sun and the galaxy model farther out. Leaving the Solar
   camera automatically pauses a running model. Returning resumes only that automatic pause. A manual pause
   survives the handoff. Earth view holds the orbit models still.
-- Interstellar flight freezes those models. Each entry starts a new Earth-frame clock including stops.
+- Interstellar flight freezes those models. The cruise drive runs in real time everywhere. On the other drives each entry starts a new Earth-frame clock including stops.
   Journey clocks accumulate only moving time, in Earth and ship frames respectively, including partial braking steps.
   Local cruise uses real seconds. On foot the surface has its own update loop.
-- Supernova age uses the flight clock rate aboard ship. Elsewhere playback has its own speed and can hurry
+- Supernova age uses the flight clock rate aboard ship, except on the cruise drive between the stars. There and elsewhere playback has its own speed and can hurry
   while waiting for the flash, even with orbits paused. With light travel enabled the observed age is the
   source age minus the current light delay. Satellite swarm playback keeps its separate January 2011 epoch.
 
@@ -78,6 +78,17 @@ or dwarf planet – and on to other stars and land on their planets too.
 
 - **Bucket list**: bring the crate from Earth to Mars, take a dump on Jupiter (from a floating platform – gas giants have no
   ground), have a drink on Pluto. Progress is in the HUD.
+- **From orbit to the stars, without a cut.** Click a name (a moon, a star, the black hole, a galaxy) and hold W, or press J and the ship flies there
+  by itself: Earth to Proxima Centauri in about 40 seconds, to Sagittarius A* in about a minute. The *cruise drive* (not physics) has one
+  rule at every scale: each second it can cover the distance to the nearest thing, or on course to whichever is closer, where it set
+  out or its target (`src/galaxy/journey.js`). Around a star things appear as they get large enough in the sky: comet cloud, outer belt, orbits and
+  planets, and near a planet its moons. Speed, throttle, course and view are handed over at the edge of a system. G still switches to the drives below that keep to the speed of light.
+- **Gravity here**: a gauge with the gravity acting on you, summed over planets, moons, the nearest stars, Sagittarius A* and the galaxies
+  as wholes (`src/galaxy/gravity.js`), with its sources and direction. Newton, except at the black hole: there it is the acceleration needed to
+  hover in the Schwarzschild metric, GM/r² / √(1 − r_s/r). Most stars' masses are estimated from their brightness and colour.
+- **Belts and moons of other stars** are invented, seeded by the star, and labelled so. Measured (ALMA) are the outer belts of
+  [Fomalhaut](https://arxiv.org/abs/1705.05867), [ε Eridani](https://arxiv.org/abs/2610.00462), [τ Ceti](https://arxiv.org/abs/1607.02513), [HR 8799](https://arxiv.org/abs/1603.04853),
+  [Vega](https://arxiv.org/abs/2006.16257), [β Pictoris](https://arxiv.org/abs/1902.04081), [AU Microscopii](https://arxiv.org/abs/1904.00027), [61 Virginis](https://arxiv.org/abs/1705.01944), [HD 10647](https://arxiv.org/abs/2106.05975), [HD 206893](https://arxiv.org/abs/2101.08849) and [HD 95086](https://arxiv.org/abs/1709.10129); their tilt follows the planets here, not the measurement.
 - **Ship inside a star system** (F near the planets, or T next to the ship on a surface): W/S or the wheel is the throttle, drag or the arrows steer,
   clicking a name turns the nose towards it, L lands on the nearest body, X stops, Space fires the laser, Esc leaves the ship.
   The drive is a *cruise drive, not physics*: its top speed is your height above the nearest surface per second (×8 with Shift), so
@@ -89,7 +100,7 @@ or dwarf planet – and on to other stars and land on their planets too.
   courtesy thrusters help), click the view for mouse look. F or a click fires the laser pistol, E picks up or talks, G drops,
   P takes a dump, H drinks, T takes off when you stand next to the ship. Gas giants get a floating platform over the clouds
   (mind the gap). Harmless cartoon aliens live on the living worlds; they wander, get curious and run when shots land close.
-- **Other stars**: fly the interstellar ship (out beyond 3,000 AU) to a star with known planets; within 2,000 AU its system takes
+- **Other stars**: the same drive goes on to the stars (see *From orbit to the stars* below); within 2,000 AU of one its system takes
   over – its planets on their measured orbits, at their true sizes. Their surfaces are invented from what is known
   (mass, radius, temperature): gas giants, lava worlds, deserts, ice, ocean and Earth-like worlds with plants coloured by their
   star's light. Six habitable-zone worlds are planet-wide cities (GJ 1061 d, Kepler-442 b, Wolf 1069 b, TOI-715 b,
@@ -126,8 +137,10 @@ planetarium.walk({ forward: 1, turn: 20, seconds: 3 })   // on a surface
 planetarium.walkTo('ship')    // walk to something listed in where().nearby (an id or a kind: ship, crate, sage, alien)
 planetarium.act('shoot' | 'use' | 'takeoff')
 planetarium.findLife()        // camera to the nearest star with aliens or a city world
+planetarium.travel('Proxima Centauri') // from anywhere to anywhere; resolves on arrival
+planetarium.gravity()         // { ms2, g, sources: [{ name, ms2, share }], tidalMs2 }
 planetarium.say('hello')
-planetarium.on('land', (ev) => …) // land, takeoff, destroyed, supernova, mission, system, say ('*' for all)
+planetarium.on('land', (ev) => …) // land, takeoff, arrive, destroyed, supernova, mission, system, say ('*' for all)
 planetarium.events()          // the last 200 events
 ```
 
@@ -213,7 +226,7 @@ clicked.
 
 ### The black hole
 
-Zoom into the Galactic centre (*Go to → Sagittarius A\**), or *Fly there in the spaceship* (or `?hole`), which takes the ship to Sagittarius A*, 4.3 million solar masses. Every pixel is a
+Zoom into the Galactic centre (*Go to → Sagittarius A\**), or *Black hole → Fly there from here* (the ship flies all the way; `?hole` starts there), to Sagittarius A*, 4.3 million solar masses. Every pixel is a
 light ray traced through the Schwarzschild metric: the shadow is 2.6 Schwarzschild radii wide, the sky behind it is
 bent into an Einstein ring, and the gas disc shows its far side folded over the top. The side of the disc turning
 towards you is brighter and bluer (Doppler), the inner edge redder (gravity). The HUD shows how much slower your
@@ -332,7 +345,7 @@ arrow keys steer, Q/E roll, clicking a name turns the nose towards it, Space or 
 
 URL options: `?focus=Pillars of Creation` (any name in the scene, or a galaxy), `?earth`, `?look=Orion` (Earth view turned to it),
 `?fov=20`, `?horizon`, `?lat=…&lon=…`, `?time=2026-12-24T20:00Z`, `?run` (start with time running), `?speed=2` (log10 Myr/s),
-`?lg` (start out among the galaxies), `?ship` (start in the spaceship), `?boom` (blow up the focused star), `?light=0`, `?hole` or `?hole=6` (at the black hole, distance in
+`?lg` (start out among the galaxies), `?ship` (start in the spaceship), `?trip=Proxima Centauri` (the flight there from the planets), `?boom` (blow up the focused star), `?light=0`, `?hole` or `?hole=6` (at the black hole, distance in
 Schwarzschild radii), `?disk=0`, `?from=Sirius` (the sky from that star), `?web` (cosmic web), `?rewind=0.8`, `?throw`, `?t=4500` (jump ahead, Myr), `?vt=57` (Andromeda's sideways speed), `?dist=400`, `?n=0.5`, `?paused`.
 
 ## Satellite swarm

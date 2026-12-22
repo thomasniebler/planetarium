@@ -2,12 +2,18 @@
 // orbits (Kepler ellipses; the planets do not pull on each other here), for the ship to fly among and land on.
 // It is drawn like the Solar system: a second pass with its own camera, in layer units (U per AU), centred on the ship.
 // Layer axes are the page's scene axes, so following the page's camera needs no turning.
+// It is built while its star is still far off and follows the page's camera until the ship is among the planets. What
+// there is comes out of the dark on the way in, each thing once it is large enough in the sky: the comet cloud, the
+// belts, the orbits and planets, and close to a planet its moons. Belts and moons are invented unless measured (debris.js).
 //
 // For the pilot and the landing (pilot.js, landing.js) it offers a stand-in for the Solar system's physics with the
 // same fields (pos, alive, mass, parent, radius, pole, defs …). Positions are stored the way the physics stores
 // them (layer (x, y, z) = physics (x, z, -y)), so the same code works for both.
 import * as THREE from 'three';
 import { createPilot } from './pilot.js';
+import { createBelts, ringRows } from './belts.js';
+import { createDots, smooth } from './dots.js';
+import { beltsOf, moonsOf } from '../galaxy/debris.js';
 import { createBaker, TEX } from '../textures.js';
 import { AU_KM, MSUN_KG } from '../bodies.js';
 import { EQ2SCENE } from '../galaxy/skymath.js';
@@ -55,7 +61,7 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
   const sphere = LOW ? new THREE.SphereGeometry(1, 64, 32) : new THREE.SphereGeometry(1, 128, 64);
   const bake = createBaker(renderer), glowTex = glowTexture();
   const origin = [0, 0, 0];
-  let it = null, layout = null, t = 0, bodies = [], bakeQueue = [], sim = null, pilot = null, starGone = false;
+  let it = null, layout = null, t = 0, bodies = [], bakeQueue = [], sim = null, pilot = null, starGone = false, belts = null, beltList = [], dots = null, listeners = null, glow = 0;
   const flashes = [];
 
   // --- the system ---------------------------------------------------------------------------------
@@ -67,6 +73,7 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
       if (b.glow) { scene.remove(b.glow); b.glow.material.dispose(); }
       b.label.remove();
     }
+    belts?.dispose(); dots?.dispose(); listeners?.abort(); belts = dots = listeners = null; beltList = []; glow = 0;
     bodies = []; bakeQueue = []; it = null; sim = null; starGone = false;
     pilot?.leave();
   }
@@ -82,11 +89,21 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
       defs.push({ name: w.name, color: toHex(w.tint), radiusKm: w.radiusEarth * EARTH_KM, world: w, orbit: o, tex: w.tex, tint: w.tint, seed: (o.phase * 1000) % 97,
         clouds: w.clouds, lights: w.lights, bump: 0.02, ring: w.ring });
     }
+    // invented moons, after all the planets; index of the planet each goes round
+    for (let i = 1, np = defs.length; i < np; i++) {
+      const { orbit: o, world: pw } = defs[i];
+      for (const m of moonsOf(sys, o.p[0], { a: o.a, e: o.e, radiusEarth: pw.radiusEarth, massEarth: pw.massEarth })) {
+        const w = worldOf(sys, [m.name, o.a, o.days, 0, m.radiusEarth, m.massEarth, o.p[6] ?? null], cities);
+        w.life = { aliens: 0, wise: 0, cityDensity: 0 }; // life is counted by planets (findLife)
+        w.moon = true;
+        defs.push({ name: w.name, color: toHex(w.tint), radiusKm: w.radiusEarth * EARTH_KM, world: w, moon: m, parent: i, tex: w.tex, tint: w.tint, seed: (m.phase * 1000) % 97, clouds: w.clouds, lights: false, bump: 0.03 });
+      }
+    }
     const n = defs.length, [ex, ey, nn] = layout.basis.map(col);
     sim = {
       n, defs, t: 0, pos: new Float64Array(3 * n), vel: new Float64Array(3 * n), alive: new Uint8Array(n).fill(1),
       mass: Float64Array.from(defs, (d, i) => (i === 0 ? sys.mass ?? 1 : d.world.massEarth * MEARTH)),
-      parent: Int32Array.from(defs, (d, i) => (i === 0 ? -1 : 0)), isMoon: new Uint8Array(n),
+      parent: Int32Array.from(defs, (d, i) => (i === 0 ? -1 : d.parent ?? 0)), isMoon: Uint8Array.from(defs, (d) => (d.moon ? 1 : 0)),
       radius: Float64Array.from(defs, (d) => d.radiusKm / AU_KM),
       pole: defs.map(() => [nn[0], -nn[2], nn[1]]), // physics axes: the orbits' normal
       index: new Map(defs.map((d, i) => [d.name, i])),
@@ -101,10 +118,11 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
       } else {
         b.mesh = new THREE.Mesh(sphere, new THREE.MeshStandardMaterial({ color: new THREE.Color(...def.tint), roughness: 1 }));
         bakeQueue.push(b);
-        // the orbit, in the orbit's plane (ex, ey), around the star
-        const pts = [];
+        // the orbit, in the orbits' plane (ex, ey), around the star or the planet
+        const pts = [], { a, e = 0, turn = 0 } = def.orbit ?? def.moon;
+        b.size = a;
         for (let k = 0; k <= 256; k++) {
-          const [x, y] = ellipsePoint(def.orbit.a, def.orbit.e, (k / 256) * 2 * Math.PI), c = Math.cos(def.orbit.turn), s = Math.sin(def.orbit.turn);
+          const [x, y] = ellipsePoint(a, e, (k / 256) * 2 * Math.PI), c = Math.cos(turn), s = Math.sin(turn);
           const u = x * c - y * s, v = x * s + y * c;
           pts.push((ex[0] * u + ey[0] * v) * U, (ex[1] * u + ey[1] * v) * U, (ex[2] * u + ey[2] * v) * U);
         }
@@ -119,13 +137,18 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
       }
       group.add(b.mesh); scene.add(group);
       const el = document.createElement('div');
-      el.className = 'label'; el.style.display = 'none';
-      el.innerHTML = `<i style="background:${def.color}"></i>${def.name}${def.world ? ` <span class="kind">${def.world.kind === 'city' ? 'city world' : ''}</span>` : ''}`;
-      el.addEventListener('click', () => { if (sim.alive[i]) pilot.aimAt(i); });
+      el.className = def.moon ? 'label moon' : 'label'; el.style.display = 'none';
+      el.innerHTML = `<i style="background:${def.color}"></i>${def.name}${def.world ? ` <span class="kind">${[def.world.kind === 'city' ? 'city world' : '', def.moon ? 'invented moon' : sys.invented ? 'invented' : ''].filter(Boolean).join(', ')}</span>` : ''}`;
+      el.addEventListener('click', () => { if (sim.alive[i]) (pilot.state.on ? pilot.aimAt(i) : null); });
       labelRoot.appendChild(el); b.label = el;
       return b;
     });
-    pilot = createPilot({ sim, bodies, camera, dom: renderer.domElement, landable: (i) => i > 0 });
+    listeners = new AbortController();
+    pilot = createPilot({ sim, bodies, camera, dom: renderer.domElement, landable: (i) => i > 0, signal: listeners.signal });
+    dots = createDots(scene, defs.map((d) => new THREE.Color(d.color).lerp(new THREE.Color(0xffffff), 0.35)));
+    beltList = beltsOf(sys);
+    const turn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...ex), new THREE.Vector3(...nn), new THREE.Vector3(...ey).negate()));
+    belts = createBelts({ scene, U, LOW, rows: ringRows(beltList, [...sys.name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7), LOW ? 0.4 : 1), mass: sys.mass ?? 1, turn });
     place();
   }
   // where everything is at time t (days)
@@ -133,9 +156,10 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
     const [ex, ey] = layout.basis.map(col), p = sim.pos;
     p[0] = p[1] = p[2] = 0; // the star stays put (its wobble is far smaller than anything shown)
     for (let i = 1; i < sim.n; i++) {
-      const o = bodies[i].def.orbit, [x, y] = ellipsePoint(o.a, o.e, o.phase + (2 * Math.PI * t) / o.days), c = Math.cos(o.turn), s = Math.sin(o.turn);
+      const { orbit, moon, parent = 0 } = bodies[i].def, o = orbit ?? { e: 0, turn: 0, ...moon }, j = 3 * parent; // planets come before their moons
+      const [x, y] = ellipsePoint(o.a, o.e, o.phase + (2 * Math.PI * t) / o.days), c = Math.cos(o.turn), s = Math.sin(o.turn);
       const u = x * c - y * s, v = x * s + y * c, sx = ex[0] * u + ey[0] * v, sy = ex[1] * u + ey[1] * v, sz = ex[2] * u + ey[2] * v;
-      p[3 * i] = sx; p[3 * i + 1] = -sz; p[3 * i + 2] = sy; // stored like the physics: layer (x, y, z) = (x, z, -y)
+      p[3 * i] = p[j] + sx; p[3 * i + 1] = p[j + 1] - sz; p[3 * i + 2] = p[j + 2] + sy; // stored like the physics: layer (x, y, z) = (x, z, -y)
     }
   }
   const layerPos = (i, out) => out.set(sim.pos[3 * i], sim.pos[3 * i + 2], -sim.pos[3 * i + 1]);
@@ -170,6 +194,9 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
     get sim() { return sim; },
     get pilot() { return pilot; },
     get pilotEvent() { const e = pilotEvent; pilotEvent = null; return e; },
+    get belts() { return beltList; },
+    get glow() { return glow; }, // how far this layer's star has replaced the catalogue's point of light
+    get t() { return t; },
     get painting() { return bakeQueue.length; },
     build, clear,
     name: (i) => sim.defs[i].name,
@@ -177,7 +204,7 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
     bodyAU: (i, out) => layerPos(i, out),
     radiusAU: (i) => sim.radius[i],
     // fly from rel (AU, scene axes, from the star), looking along quat (scene axes)
-    startPilot(rel, quat) { pilot.enter([rel.x, rel.y, rel.z], quat); },
+    startPilot(rel, quat, carry) { pilot.enter([rel.x, rel.y, rel.z], quat, carry); },
     takeoffFrom(i, up, km) { pilot.takeoff(i, up, km); },
     stopPilot() { pilot?.leave(); },
     // the ship relative to the star (AU, scene axes)
@@ -191,11 +218,26 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
       scene.add(flashes[flashes.length - 1].s);
       if (i === 0) { starGone = true; light.intensity = 0; return []; }
       sim.alive[i] = 0; bodies[i].label.style.display = 'none';
-      return [];
+      const moons = [];
+      for (let m = 1; m < sim.n; m++) if (sim.parent[m] === i && sim.alive[m]) { sim.alive[m] = 0; moons.push(sim.defs[m].name); } // on rails, they cannot fly on
+      return moons;
     },
-    step(dt) {
+    // following the page's camera: rel (AU from the star, scene axes); time: the system's clock (days), if another view keeps it
+    follow(rel, quat, fov, dt, time = null) {
+      if (!it) return;
+      t = time ?? t + dt / 86400;
+      place();
+      origin[0] = rel.x * U; origin[1] = rel.y * U; origin[2] = rel.z * U;
+      let gap = Infinity;
+      for (let i = 0; i < sim.n; i++) gap = Math.min(gap, Math.abs(layerPos(i, tmp).distanceTo(rel) - sim.radius[i]));
+      camera.position.set(0, 0, 0); camera.quaternion.copy(quat); camera.fov = fov;
+      camera.near = Math.max(1e-10, Math.min(1e-3, gap * U * 0.3)); camera.far = 1e11;
+      camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    },
+    step(dt, fov = camera.fov) {
       if (!it) return;
       t += dt / 86400; // real time
+      camera.fov = fov;
       place();
       pilotEvent = pilot.update(dt) ?? pilotEvent;
       const P = pilot.position([0, 0, 0]);
@@ -204,24 +246,36 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
       camera.near = Math.max(1e-10, Math.min(1e-3, pilot.state.alt * U * 0.3)); camera.far = 1e10;
       camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     },
-    layout(dt, { labels = true } = {}) {
+    // plain: only the bodies and belts (the free camera's view draws orbits, dots and names itself)
+    layout(dt, { labels = true, plain = false, fade = 1, showBelts = true } = {}) {
       if (!it) return;
-      if (bakeQueue.length) paintNext();
-      const w = innerWidth, h = innerHeight;
+      const w = innerWidth, h = innerHeight, dist = Math.hypot(origin[0], origin[1], origin[2]) / U; // from the star, AU
+      const pxPerRad = h / 2 / Math.tan((camera.fov * Math.PI) / 360);
+      if (bakeQueue.length && dist < 3000) paintNext();
+      // the catalogue keeps positions in 32 bits: the further the star from the Sun, the earlier this layer's own must take over
+      const near = Math.max(150, Math.hypot(...it.local) * 206265 * 1.2e-7 * 100);
+      glow = (1 - smooth(Math.log(near), Math.log(4 * near), Math.log(dist))) * fade;
       layerPos(0, tmp); light.position.set(tmp.x * U - origin[0], tmp.y * U - origin[1], tmp.z * U - origin[2]);
       bodies.forEach((b) => {
         const i = b.i;
         layerPos(i, tmp);
         b.group.position.set(tmp.x * U - origin[0], tmp.y * U - origin[1], tmp.z * U - origin[2]);
         b.group.scale.setScalar(sim.radius[i] * U);
-        b.group.visible = !!sim.alive[i] && !(i === 0 && starGone);
+        b.group.visible = !!sim.alive[i] && !(i === 0 && starGone) && glow > 0.003;
+        const away = b.group.position.length() / U;
         b.mesh.rotation.y += dt * 0.02;
-        if (b.orbit) { b.orbit.position.copy(light.position); b.orbit.visible = !!sim.alive[i]; }
+        if (b.orbit) {
+          const f = plain && !b.def.moon ? 0 : fade * smooth(0.01, 0.06, b.size / away);
+          if (b.def.moon) { layerPos(b.def.parent, tmp2); b.orbit.position.set(tmp2.x * U - origin[0], tmp2.y * U - origin[1], tmp2.z * U - origin[2]); } else b.orbit.position.copy(light.position);
+          b.orbit.visible = !!sim.alive[i] && f > 0.003; b.orbit.material.opacity = (b.def.moon ? 0.28 : 0.4) * f;
+          dots.set(i, b.group.position, { orbit: b.size, radius: sim.radius[i], dist: away, pxPerRad, on: !!sim.alive[i] && !(plain && !b.def.moon) });
+        } else dots.set(i, b.group.position, { orbit: 0, radius: 1, dist: 1, pxPerRad, on: false });
         if (b.glow) {
-          b.glow.visible = !starGone; b.glow.position.copy(b.group.position);
+          b.glow.visible = !starGone && glow > 0.003; b.glow.material.opacity = glow; b.glow.position.copy(b.group.position);
           b.glow.scale.setScalar(Math.max(sim.radius[0] * U * 8, b.group.position.length() * 0.05));
         }
-        let show = labels && b.group.visible;
+        // names: a planet once it stands clear of its star, a moon once it stands clear of its planet
+        let show = labels && b.group.visible && i > 0 && (b.size / away) * pxPerRad > 14 && !(plain && !b.def.moon); // (the star's own name comes from the sky)
         if (show) {
           tmp2.copy(b.group.position).project(camera);
           show = tmp2.z < 1 && Math.abs(tmp2.x) < 1.05 && Math.abs(tmp2.y) < 1.05;
@@ -229,12 +283,27 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
         }
         b.label.style.display = show ? '' : 'none';
       });
+      dots.commit(renderer.getPixelRatio());
+      belts.update({ t, sun: light.position, dist, fade, pixelRatio: renderer.getPixelRatio(), show: showBelts });
       for (let k = flashes.length - 1; k >= 0; k--) {
         const f = flashes[k]; f.age += dt;
         layerPos(f.i, tmp); f.s.position.set(tmp.x * U - origin[0], tmp.y * U - origin[1], tmp.z * U - origin[2]);
         f.s.scale.setScalar(f.size * U * (0.3 + f.age * 2)); f.s.material.opacity = Math.max(0, 1 - f.age / 3);
         if (f.age > 3) { scene.remove(f.s); f.s.material.dispose(); flashes.splice(k, 1); }
       }
+    },
+    // the bodies big enough on screen to hide the names behind them: [x, y, radius px, index, distance] (as system.js)
+    discs(out) {
+      if (!it) return out;
+      const pxPerRad = innerHeight / 2 / Math.tan((camera.fov * Math.PI) / 360);
+      for (const b of bodies) {
+        if (!b.group.visible) continue;
+        const dist = b.group.position.length(), R = sim.radius[b.i] * U, r = dist > R ? (R / Math.sqrt(dist * dist - R * R)) * pxPerRad : Infinity;
+        if (r < 4) continue;
+        tmp2.copy(b.group.position).project(camera);
+        if (tmp2.z < 1) out.push([(tmp2.x * 0.5 + 0.5) * innerWidth, (-tmp2.y * 0.5 + 0.5) * innerHeight, r, b.i, dist]);
+      }
+      return out;
     },
     hideLabels() { bodies.forEach((b) => { b.label.style.display = 'none'; }); },
     resize() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); },

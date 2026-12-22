@@ -135,9 +135,12 @@ export async function createExoplanets({ scene, sky, rel, sunPlanets = true }) {
   }
 
   const layouts = new WeakMap();
+  let pendingTime = null;
   const state = { active: null, daysPerSecond: 0, shown: 0, get t() { return active?.t ?? 0; } };
   return {
     state, hosts,
+    // the system's clock as the ship's view left it, so that its planets do not jump when the free camera takes over
+    setTime(it, days) { if (active?.it === it) active.t = days; else pendingTime = { it, days }; },
     advance(dt) {
       if (active && sysGroup.visible) active.t += active.rate * dt;
     },
@@ -168,7 +171,7 @@ export async function createExoplanets({ scene, sky, rel, sunPlanets = true }) {
         sysGroup.visible = false; state.active = null; state.shown = 0;
         return [];
       }
-      if (active?.it !== it) { if (active?.it) sky.setStarMag(active.it, null); build(it); }
+      if (active?.it !== it) { if (active?.it) sky.setStarMag(active.it, null); build(it); if (pendingTime?.it === it) active.t = pendingTime.days; pendingTime = null; }
       sysGroup.visible = true; state.active = it.name;
       sky.setStarMag(it, 99);
       const [ex, ey, n] = active.basis, s = AU_PC * PC;

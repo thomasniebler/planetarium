@@ -47,7 +47,7 @@ export function createSStars({ scene, sgr }) {
   const toEq = (p) => [0, 1, 2].map((k) => (p[0] * north[k] + p[1] * east[k] + p[2] * los[k]) * AU_PC); // AU in sky frame -> pc
   const E = EQ2SCENE;
   const group = new THREE.Group();
-  group.matrixAutoUpdate = false; group.visible = false; group.renderOrder = 6;
+  group.matrixAutoUpdate = false; group.visible = false; // no renderOrder here: on a group it would put the orbits in front of the black hole
   scene.add(group);
 
   const lines = S_STARS.map((el) => {

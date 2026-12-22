@@ -9,6 +9,8 @@
 //   planetarium.aim('Mars')        → in a star system: turn the nose towards a body
 //   planetarium.flyTo('Mars')      → aim and full throttle; the drive slows down near the ground
 //   planetarium.land('Mars')       → the same, and the promise resolves on landing ({ body })
+//   planetarium.travel('Proxima Centauri') → from anywhere to anywhere, without a cut; resolves on arrival ({ name })
+//   planetarium.gravity()          → { ms2, g, sources: [{ name, ms2, share }], tidalMs2 }: the gravity acting here
 //   planetarium.stop()             → engines off
 //   planetarium.fire()             → the laser, straight ahead
 //   planetarium.walk({ forward, right, turn, jump, seconds }) → on a surface: walk for a while
@@ -16,7 +18,7 @@
 //   planetarium.act('shoot' | 'use' | 'takeoff') → on a surface: the same as the keys
 //   planetarium.findLife()         → the camera flies to the nearest star with aliens or a city world: { star, distLy, worlds }
 //   planetarium.say('hello')       → a line on the screen
-//   planetarium.on('land', cb)     → events: land, takeoff, destroyed, supernova, mission, system, say
+//   planetarium.on('land', cb)     → events: land, takeoff, arrive, destroyed, supernova, mission, system, say
 export function createApi(adapter) {
   const listeners = new Map();
   const log = [];
@@ -43,6 +45,11 @@ export function createApi(adapter) {
       if (!api.flyTo(name)) throw new Error(`${name}: not a body in this star system (or not on board)`);
       return once('land', (ev) => ev.body === adapter.resolve(String(name)), timeoutMs);
     },
+    async travel(name, timeoutMs = 600000) {
+      if (!adapter.travel(String(name))) throw new Error(`${name}: nothing to fly to`);
+      return once('arrive', () => true, timeoutMs);
+    },
+    gravity: () => adapter.gravity(),
     throttle: (v) => adapter.throttle(Number(v)),
     stop: () => adapter.throttle(0),
     fire: () => adapter.fire(),

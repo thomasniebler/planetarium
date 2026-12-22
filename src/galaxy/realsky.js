@@ -587,6 +587,21 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
       const i = best.deep, P = deepStars.pos;
       return { key: `gaia${i}`, deep: i, local: [P[3 * i], P[3 * i + 1], P[3 * i + 2]], absMag: deepStars.mag[i], T: deepStars.temp[i], dPc: Math.sqrt(bd) };
     },
+    // the k stars nearest to `at` among all drawn, nearest first (same fields as nearestStar)
+    starsNear(at, k) {
+      const best = [], n = near.geometry.attributes.aMag.count - 1;
+      const look = (P, count, deep) => {
+        for (let i = 0; i < count; i++) {
+          const dx = P[3 * i] - at[0], dy = P[3 * i + 1] - at[1], dz = P[3 * i + 2] - at[2], d2 = dx * dx + dy * dy + dz * dz;
+          if (best.length < k || d2 < best[best.length - 1][0]) { best.push([d2, i, deep]); best.sort((a, b) => a[0] - b[0]); if (best.length > k) best.pop(); }
+        }
+      };
+      look(sPos, Math.min(NK, n), false);
+      if (deepStars) look(deepStars.pos, deepStars.n, true);
+      return best.map(([d2, i, deep]) => (deep
+        ? { key: `gaia${i}`, deep: i, local: [deepStars.pos[3 * i], deepStars.pos[3 * i + 1], deepStars.pos[3 * i + 2]], absMag: deepStars.mag[i], T: deepStars.temp[i], dPc: Math.sqrt(d2) }
+        : { key: `hip${i}`, index: i, local: starLocal(i), absMag: sMag[i] / 100, T: starTemp(i), dPc: Math.sqrt(d2) }));
+    },
     // all drawn stars within maxPc of `at`, nearest first (same fields as nearestStar)
     starsWithin(at, maxPc) {
       const out = [], m2 = maxPc * maxPc, n = near.geometry.attributes.aMag.count - 1;

@@ -10,19 +10,21 @@
 // Positions are kept in AU (doubles) in the layer's axes: physics (x, y, z) -> (x, z, -y).
 import * as THREE from 'three';
 import { AU_KM } from '../bodies.js';
+import { CRUISE_RATE, CRUISE_BOOST } from '../galaxy/journey.js';
 
 const KM = 1 / AU_KM;
 const TURN_KEYS = { ArrowLeft: [1, 0, 0], ArrowRight: [-1, 0, 0], ArrowUp: [0, 1, 0], ArrowDown: [0, -1, 0], KeyQ: [0, 0, 1], KeyE: [0, 0, -1] };
 const MIN_SPEED = 0.03 * KM;   // AU/s: 30 m/s, the final touch-down
-const RATE = 1.0;              // heights per second at full throttle
-const BOOST = 8;
 
-export function createPilot({ sim, bodies, camera, dom, landable }) {
+export function createPilot({ sim, bodies, camera, dom, landable, signal }) {
+  // signal: an AbortSignal that takes the listeners away again (other stars' systems come and go)
   const n = sim.n;
   const quat = new THREE.Quaternion(), q = new THREE.Quaternion(), m = new THREE.Matrix4();
   const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
   const fwd = new THREE.Vector3(), tmp = new THREE.Vector3(), up = new THREE.Vector3();
-  const st = { on: false, ref: 0, rel: [0, 0, 0], throttle: 0, speed: 0, vmax: 0, alt: Infinity, nearest: 0, aim: -1, boost: false, events: [] };
+  const st = { on: false, ref: 0, rel: [0, 0, 0], throttle: 0, speed: 0, vmax: 0, alt: Infinity, nearest: 0, aim: -1, boost: false, events: [],
+    far: null,   // course for something outside this system: (out) => its place (AU, layer axes)
+    hold: 0 };   // on course for a body: stop this far from its centre (AU; 0: fly right down)
   const keys = new Set();
   const radius = (i) => bodies[i].radiusAU;
   const bodyPos = (i, out) => { const p = sim.pos; out[0] = p[3 * i]; out[1] = p[3 * i + 2]; out[2] = -p[3 * i + 1]; return out; };
@@ -35,19 +37,19 @@ export function createPilot({ sim, bodies, camera, dom, landable }) {
   addEventListener('keydown', (e) => {
     if (!st.on || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.ctrlKey || e.metaKey) return;
     if (e.code in TURN_KEYS || e.code === 'KeyW' || e.code === 'KeyS' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') { keys.add(e.code); e.preventDefault(); }
-  });
-  addEventListener('keyup', (e) => keys.delete(e.code));
-  addEventListener('blur', () => keys.clear());
+  }, { signal });
+  addEventListener('keyup', (e) => keys.delete(e.code), { signal });
+  addEventListener('blur', () => keys.clear(), { signal });
   let drag = null;
-  dom.addEventListener('pointerdown', (e) => { if (!st.on) return; drag = [e.clientX, e.clientY]; });
+  dom.addEventListener('pointerdown', (e) => { if (!st.on) return; drag = [e.clientX, e.clientY]; }, { signal });
   dom.addEventListener('pointermove', (e) => {
     if (!st.on || !drag) return;
     const k = (camera.fov * Math.PI) / 180 / dom.clientHeight;
     turn((e.clientX - drag[0]) * k, (e.clientY - drag[1]) * k, 0);
-    drag = [e.clientX, e.clientY]; st.aim = -1;
-  });
-  addEventListener('pointerup', () => { drag = null; });
-  dom.addEventListener('wheel', (e) => { if (!st.on) return; e.preventDefault(); st.throttle = Math.max(-0.3, Math.min(1, st.throttle - Math.sign(e.deltaY) * 0.1)); }, { passive: false });
+    drag = [e.clientX, e.clientY]; st.aim = -1; st.far = null; st.hold = 0;
+  }, { signal });
+  addEventListener('pointerup', () => { drag = null; }, { signal });
+  dom.addEventListener('wheel', (e) => { if (!st.on) return; e.preventDefault(); st.throttle = Math.max(-0.3, Math.min(1, st.throttle - Math.sign(e.deltaY) * 0.1)); }, { passive: false, signal });
 
   // the body whose gravity rules here: the smallest sphere of influence (a (m/M)^0.4) that contains the ship
   function dominant(p) {
@@ -85,9 +87,9 @@ export function createPilot({ sim, bodies, camera, dom, landable }) {
   const P = [0, 0, 0];
   const api = {
     state: st, quat,
-    // p: absolute position (AU, layer axes), orientation: layer axes
-    enter(p, orientation) {
-      st.on = true; quat.copy(orientation); st.throttle = 0; st.speed = 0; st.aim = -1; keys.clear();
+    // p: absolute position (AU, layer axes), orientation: layer axes; carry: throttle and speed (AU/s) it arrives with
+    enter(p, orientation, { throttle = 0, speed = 0 } = {}) {
+      st.on = true; quat.copy(orientation); st.throttle = throttle; st.speed = speed; st.aim = -1; st.far = null; st.hold = 0; if (!throttle) keys.clear();
       st.ref = -1; rebase(p); if (st.ref < 0) st.ref = 0;
       altitude(p);
     },
@@ -101,10 +103,13 @@ export function createPilot({ sim, bodies, camera, dom, landable }) {
       // nose up, with "up" on screen along any horizontal direction
       const side = Math.abs(up.y) < 0.9 ? Y : X;
       quat.setFromRotationMatrix(m.lookAt(new THREE.Vector3(), up, tmp.copy(side).cross(up).cross(up).negate()));
-      st.throttle = 0.25; st.speed = MIN_SPEED; st.aim = -1;
+      st.throttle = 0.25; st.speed = MIN_SPEED; st.aim = -1; st.far = null; st.hold = 0;
     },
     stop() { st.throttle = 0; st.speed = 0; },
-    aimAt(i) { st.aim = i; },
+    aimAt(i, hold = 0) { st.aim = i; st.far = null; st.hold = hold; },
+    aimFar(getter) { st.aim = -1; st.far = getter; st.hold = 0; },
+    // still held down when the ship changes hands: W and Shift keep working across the border
+    keys,
     position: (out) => abs(out),
     forward: (out) => out.set(0, 0, -1).applyQuaternion(quat),
     // a laser shot along the nose: the body hit (its disc, or at least 0.25° round its centre), or -1
@@ -127,15 +132,15 @@ export function createPilot({ sim, bodies, camera, dom, landable }) {
       const rate = 0.9 * dt;
       for (const code of keys) {
         const t = TURN_KEYS[code];
-        if (t) { turn(t[0] * rate, t[1] * rate, t[2] * rate * 1.3); if (t[0] || t[1]) st.aim = -1; }
+        if (t) { turn(t[0] * rate, t[1] * rate, t[2] * rate * 1.3); if (t[0] || t[1]) { st.aim = -1; st.far = null; st.hold = 0; } }
       }
       if (keys.has('KeyW')) st.throttle = Math.min(1, st.throttle + 0.8 * dt);
       if (keys.has('KeyS')) st.throttle = Math.max(-0.3, st.throttle - 0.8 * dt);
       st.boost = keys.has('ShiftLeft') || keys.has('ShiftRight');
       if (!sim.alive[st.ref]) { abs(P); st.ref = -1; rebase(P); } // the body we moved with is gone (-1: rebase must not return early)
       abs(P);
-      if (st.aim >= 0 && sim.alive[st.aim]) { // swing the nose round to the target
-        bodyPos(st.aim, B);
+      if (st.far || (st.aim >= 0 && sim.alive[st.aim])) { // swing the nose round to the target
+        if (st.far) st.far(B); else bodyPos(st.aim, B);
         tmp.set(B[0] - P[0], B[1] - P[1], B[2] - P[2]);
         // the body we are close to is in the way (the target is below its horizon): climb at 45° towards the target first
         const nb = st.nearest;
@@ -155,7 +160,11 @@ export function createPilot({ sim, bodies, camera, dom, landable }) {
         quat.slerp(q, 1 - Math.exp(-4 * dt));
       }
       const h = altitude(P);
-      st.vmax = Math.max(MIN_SPEED, Math.max(h, 0) * RATE * (st.boost ? BOOST : 1));
+      st.vmax = Math.max(MIN_SPEED, Math.max(h, 0) * CRUISE_RATE * (st.boost ? CRUISE_BOOST : 1));
+      if (st.hold && st.aim >= 0 && sim.alive[st.aim]) {
+        bodyPos(st.aim, B);
+        st.vmax = Math.min(st.vmax, Math.max(0, Math.hypot(B[0] - P[0], B[1] - P[1], B[2] - P[2]) - st.hold) * CRUISE_RATE * (st.boost ? CRUISE_BOOST : 1));
+      }
       const target = st.throttle * st.vmax;
       st.speed += (target - st.speed) * (1 - Math.exp(-3 * dt));
       st.speed = Math.max(-st.vmax, Math.min(st.vmax, st.speed));
