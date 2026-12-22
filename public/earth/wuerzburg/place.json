@@ -1,0 +1,1 @@
+{"name": "W\u00fcrzburg", "lat": 49.79, "lon": 9.93, "waterM": 171.0, "near": {"halfM": 8000, "n": 640, "stepM": 0.2}, "far": {"halfM": 42000, "n": 560, "stepM": 1}, "coverN": 1600, "start": {"x": -400, "y": 1850, "lookAt": [0, 200]}}
