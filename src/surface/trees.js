@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { rng, fbm, patchMaterial, GLSL_NOISE } from './noise.js';
 import { ALBEDO, natural } from './terrain.js';
 import { CLOUD_GLSL } from './clouds.js';
-import { SPECIES } from './vegetation.js';
+import { SPECIES, lowTrees } from './vegetation.js';
+import { createCells } from './travel.js';
 
 const NEAR = 95;           // m up to which trees are drawn in full
 
@@ -210,10 +211,11 @@ function forestMaterial(windK, ground, cloudU) {
 }
 
 // Same interface as createTrees in vegetation.js. ground: the terrain's uniforms (sun); shade(x, z): sun not blocked
-// On land the woods go on for ever: they are worked out in square cells around the walker, always the same ones.
-const CELL = 240, REACH = 1560;
-export function createForest({ spec, R, placeOk, count, windK, ground, cloudU, shade = () => 1, woods = null }) {
-  const isOcean = spec.kind === 'ocean', k0 = ALBEDO.terran;
+// The woods go on for ever: they are dealt out in squares all over the planet (createCells in travel.js) and worked out
+// around the walker, always the same ones. low: the simple trees of vegetation.js, fewer and not so far.
+const CELL = 240;
+export function createForest({ spec, hf, placeOk, count, windK, ground, cloudU, shade = () => 1, woods = null, low = false, at = [0, 0] }) {
+  const isOcean = spec.kind === 'ocean', k0 = ALBEDO.terran, REACH = low ? 620 : 1560, squares = createCells(hf, CELL), seed = (hf.field.p.seed | 0) % 100000, R = rng(seed + 41);
   const g = new THREE.Color().fromArray(natural(isOcean ? spec.colors.ground2 : spec.colors.ground)), hsl = g.getHSL({});
   const leaf = new THREE.Color().setHSL(hsl.h, Math.min(0.8, hsl.s), Math.max(0.06, hsl.l * 0.72) * k0 * 1.5);
   const bark = new THREE.Color(0.2, 0.15, 0.11).lerp(new THREE.Color().fromArray(spec.colors.ground2), 0.15);
@@ -221,26 +223,29 @@ export function createForest({ spec, R, placeOk, count, windK, ground, cloudU, s
   if (isOcean) kinds = [['palm', 0.4], ['palm', 0.35], ['palm', 0.25], ['bush', 0.8]];
   else if (spec.real === false) kinds = [['lantern', 0.16], ...(R() < 0.5 ? [['oak', 0.35], ['ash', 0.3]] : [['conifer', 0.35], ['conifer', 0.3]]), ['bush', 0.4]];
   else kinds = [['oak', 0.2], ['ash', 0.17], ['birch', 0.13], ['conifer', 0.25], ['conifer', 0.25], ['bush', 0.45]];
-  const mat = forestMaterial(windK, ground, cloudU);
+  const simple = low ? lowTrees(spec, R, seed, windK) : null; if (low) kinds = simple.kinds;
+  const mat = low ? simple.mat : forestMaterial(windK, ground, cloudU);
   const total = kinds.reduce((a, k) => a + k[1], 0), list = [], meshes = [];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0);
   const built = kinds.map(([name, w], k) => {
-    const s = KINDS[name](spec.seed * 31 + k * 977, leaf.clone().offsetHSL((k - 2) * 0.006, 0, 0), bark), cap = Math.ceil(count * w / total * (isOcean ? 1 : 2.2));
+    const s = low ? simple.build(name, k) : KINDS[name](seed * 31 + k * 977, leaf.clone().offsetHSL((k - 2) * 0.006, 0, 0), bark), cap = Math.ceil(count * w / total * 2.2);
     const pair = [s.near, s.far].map((geo, far) => {
       const m = new THREE.InstancedMesh(geo, mat, cap);
       m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3 * cap), 3);
-      m.castShadow = !far; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; meshes.push(m);
+      m.castShadow = !far && !low; m.receiveShadow = !low; m.frustumCulled = false; m.count = 0; meshes.push(m);
       return m;
     });
     return { name, w: w / total, s, pair, cap };
   });
-  // one tree of kind b, or null where it does not grow; r: its own dice
-  function plant(b, x, z, r) {
+  // one tree of kind b, or null where it does not grow; r: its own dice; X, Z, f: where it is on the planet (its cube face)
+  function plant(b, x, z, r, X, Z, f) {
     const { name, s } = b;
     // woods with clearings, conifers rather on one side of them, a few trees on their own
-    if (woods) { if (r() > woods(x, z, name)) return null; }
+    const wooded = woods?.(x, z, name) ?? null;               // (where a map knows)
+    if (wooded !== null) { if (r() > wooded) return null; }
     else if (!isOcean) {
-      const wood = fbm(x / 300, z / 300, spec.seed + 77, 3) + (name === 'conifer' ? 0.12 : -0.02) * Math.sign(fbm(x / 700, z / 700, spec.seed + 5, 2));
+      const s = seed + f * 1009;
+      const wood = fbm(X / 300, Z / 300, s + 77, 3) + (name === 'conifer' ? 0.12 : -0.02) * Math.sign(fbm(X / 700, Z / 700, s + 5, 2));
       if (wood < -0.02 + 0.12 * r() && r() > 0.035) return null;
     }
     const y = placeOk(x, z);
@@ -251,32 +256,22 @@ export function createForest({ spec, R, placeOk, count, windK, ground, cloudU, s
     return { x, z, y, b, h: s.height * sc, cy: y + s.crownY * sc, cs: s.crownR * sc * 0.6, alive: true, d: r(), m: m4.toArray(), c: [c * (0.9 + 0.22 * warm), c, c * (1.02 - 0.12 * warm)] };
   }
   const cells = new Map(), gone = new Set(), per = count * CELL * CELL / (Math.PI * REACH * REACH) * 2.2;   // (more than half of the tries fail)
-  function fill(i, j) {
-    const r = rng((spec.seed * 7919 + i * 92821 + j * 68917) | 0), own = [];
-    built.forEach((b, k) => {
-      for (let n = 0, m = Math.floor(per * b.w + r()); n < m; n++) {
-        const x = (i + r()) * CELL, z = (j + r()) * CELL, t = plant(b, x, z, r);
-        if (t && !gone.has(t.id = `${i},${j},${k},${n}`)) own.push(t);
+  const wet = (c) => { for (let a = 0.1; a < 1; a += 0.27) for (let b = 0.1; b < 1; b += 0.27) { const q = squares.spot(c, a, b); if (q && hf.H(q[0], q[1], 20) > hf.waterAt(q[0], q[1]) - 3) return false; } return true; };
+  function fill(c) {
+    const r = rng((seed * 7919 + c.i * 92821 + c.j * 68917 + c.f * 15485863) | 0), own = [], much = per * squares.share(c);
+    if (!isOcean || !wet(c)) built.forEach((b, k) => {
+      for (let n = 0, m = Math.floor(much * b.w + r()); n < m; n++) {
+        const q = squares.spot(c, r(), r()), t = q && plant(b, q[0], q[1], r, q[2], q[3], c.f);
+        if (t && !gone.has(t.id = `${c.id},${k},${n}`)) own.push(t);
       }
     });
-    cells.set(`${i},${j}`, { i, j, own });
+    cells.set(c.id, { x: c.x, z: c.z, own });
   }
-  const away = (i, j, x, z) => Math.hypot((i + 0.5) * CELL - x, (j + 0.5) * CELL - z);
-  // cells still missing around (x, z), nearest first
-  function missing(x, z) {
-    const n = Math.ceil(REACH / CELL), ci = Math.floor(x / CELL), cj = Math.floor(z / CELL), out = [];
-    for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) if (away(i, j, x, z) < REACH && !cells.has(`${i},${j}`)) out.push([i, j]);
-    return out.sort((a, b) => away(...a, x, z) - away(...b, x, z));
-  }
-  if (isOcean) {
-    const own = [];
-    for (const b of built) for (let i = 0; i < b.cap; i++) for (let tries = 0; tries < 14; tries++) {
-      const a = R() * Math.PI * 2, d = 12 + R() * 48, t = plant(b, Math.cos(a) * d, Math.sin(a) * d, R);
-      if (t) { own.push(t); break; }
-    }
-    cells.set('0,0', { own });
-  } else for (const c of missing(0, 0)) fill(...c);
-  let bx = 0, bz = 0, share = 1, todo = [];
+  // squares still missing around (x, z), nearest first
+  const missing = (x, z) => squares.near(x, z, REACH).filter((c) => !cells.has(c.id));
+  for (const c of missing(...at)) fill(c);
+  const move = (o, m) => { const { x, z } = o, y = o.y ?? 0; o.px = x; o.pz = z; o.x = m[0][0] * x + m[0][1] * y + m[0][2] * z + m[0][3]; o.z = m[2][0] * x + m[2][1] * y + m[2][2] * z + m[2][3]; };
+  let fresh = false, [bx, bz] = at, share = 1, todo = [];
   function sort(x, z) {       // which trees are near enough to be drawn in full
     bx = x; bz = z; list.length = 0;
     for (const { pair } of built) pair[0].count = pair[1].count = 0;
@@ -290,24 +285,31 @@ export function createForest({ spec, R, placeOk, count, windK, ground, cloudU, s
     }
     for (const m of meshes) for (const a of [m.instanceMatrix, m.instanceColor]) { a.clearUpdateRanges(); a.addUpdateRange(0, m.count * a.itemSize); a.needsUpdate = true; }
   }
-  sort(0, 0);
+  sort(bx, bz);
   return {
     meshes, list, mat,
+    // over into another frame (carry in travel.js)
+    carry(m) {
+      for (const c of cells.values()) {
+        move(c, m); for (const t of c.own) { const y = t.y; move(t, m); t.y = m[1][0] * t.px + m[1][1] * y + m[1][2] * t.pz + m[1][3]; t.cy += t.y - y; t.m[12] = t.x; t.m[13] += t.y - y; t.m[14] = t.z; }
+      }
+      const p = { x: bx, z: bz }; move(p, m); sort(p.x, p.z); todo = missing(p.x, p.z);
+    },
     kill(t) { t.alive = false; gone.add(t.id); sort(bx, bz); },
     setDensity(k) { share = 0.35 + 0.65 * k; sort(bx, bz); },
     update(time, x, z) {
       mat.userData.u.uTime.value = time;
       const moved = Math.hypot(x - bx, z - bz) > 12;
-      if (moved && !isOcean) {
-        for (const [k, c] of cells) if (away(c.i, c.j, x, z) > REACH + CELL) cells.delete(k);
+      if (moved) {
+        for (const [k, c] of cells) if (Math.hypot(c.x - x, c.z - z) > REACH + CELL) cells.delete(k);
         todo = missing(x, z);
       }
-      // new cells a little at a time
+      // new squares a little at a time
       const t0 = performance.now();
-      while (todo.length && performance.now() - t0 < 1.5) fill(...todo.shift());
-      if (moved) sort(x, z);
+      while (todo.length && performance.now() - t0 < 1.5) { fill(todo.shift()); fresh = true; }
+      if (moved || (fresh && !todo.length)) { sort(x, z); fresh = false; }
     },
-    dispose() { for (const { s } of built) { s.near.dispose(); s.far.dispose(); } mat.dispose(); },
+    dispose() { for (const { s } of built) { s.near.dispose(); if (s.far !== s.near) s.far.dispose(); } mat.dispose(); },
   };
 }
 

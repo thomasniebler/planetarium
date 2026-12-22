@@ -16,9 +16,6 @@ const VIEWS = ['chase', 'cockpit', 'wheel'];
 const LOOSE = { rock: [0.9, 0.75], desert: [1, 0.85], ice: [0.55, 0.45], lava: [0.55, 0.4], terran: [0.3, 0.55], ocean: [0.45, 0.7], city: [0.02, 0] };
 const PUSHED = ['leaps aside at the last moment.', 'gets out of the way, and lets you hear what it thinks of you.', 'dodges you by a hair.'];
 
-// how far from the ship one may drive, m
-export const carRange = (Rmax) => Math.min(10000, Rmax * 0.25);
-
 // hooks: say(text, s), sayOnce(key, text, s, cooldown), puff(point, colours, n, speed, life, up), soundOn(), fell(tree)
 export function createCar({ scene, low, camera, hooks }) {
   let model = null;
@@ -40,13 +37,14 @@ export function createCar({ scene, low, camera, hooks }) {
   function fillGrid() {
     const g = new Map(), w = W.world, R = (o) => addTo(g, o, Math.max(o.r ?? 0, o.hx ?? 0, o.hz ?? 0) + 1);
     for (const r of w.rocks?.list ?? []) if (r.s > 0.12) R(rockSolid(r));
-    for (const b of w.towers?.list ?? []) if (Math.hypot(b.x, b.z) < 9000) R({ x: b.x, z: b.z, hx: b.w / 2, hz: b.d / 2, top: b.y + b.h, ref: b, what: 'tower', alive: () => b.alive && b.anim < 0 });
+    for (const b of w.towers?.list ?? []) if (Math.hypot(b.x - W.at[0], b.z - W.at[1]) < 1500) R({ x: b.x, z: b.z, hx: b.w / 2, hz: b.d / 2, top: b.y + b.h, ref: b, what: 'tower', alive: () => b.alive && b.anim < 0 });
+    const [hx, hz] = w.towers?.home ?? [0, 0];
     if (w.plaza) {                                               // lamps, planters and benches (createPlaza in props.js)
-      for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; R({ x: Math.cos(a) * 38, z: Math.sin(a) * 38, r: 0.1, what: 'lamp', alive: () => true }); }
-      for (let i = 0; i < 10; i++) for (const [a, d, r] of [[(i + 0.5) / 10, 26, 1.6], [(i + 1) / 10, 27, 0.6]]) { const t = a * Math.PI * 2, x = Math.cos(t) * d, z = Math.sin(t) * d; R({ x, z, r, top: W.hf.H(x, z) + 1, what: 'bench', alive: () => true }); }
+      for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; R({ x: hx + Math.cos(a) * 38, z: hz + Math.sin(a) * 38, r: 0.1, what: 'lamp', alive: () => true }); }
+      for (let i = 0; i < 10; i++) for (const [a, d, r] of [[(i + 0.5) / 10, 26, 1.6], [(i + 1) / 10, 27, 0.6]]) { const t = a * Math.PI * 2, x = hx + Math.cos(t) * d, z = hz + Math.sin(t) * d; R({ x, z, r, top: W.hf.H(x, z) + 1, what: 'bench', alive: () => true }); }
     }
     R({ x: W.ship.position.x, z: W.ship.position.z, r: 2.6, top: W.ship.position.y + 11, what: 'ship', alive: () => true });
-    W.grid = g;
+    W.grid = g; W.city = w.towers?.version;
   }
 
   // The forest travels along, so only the trees near by are sorted in, again after every 30 m.
@@ -58,45 +56,18 @@ export function createCar({ scene, low, camera, hooks }) {
     for (const t of W.world.trees?.list ?? []) if (Math.abs(t.x - x) < TREES && Math.abs(t.z - z) < TREES) addTo(g, { x: t.x, z: t.z, r: t.h < 2.4 ? 0.1 : 0.16 + t.h * 0.012, top: t.y + t.h, ref: t, what: 'tree', breaks: t.h < 2.4 ? 0.1 : t.h < 6 ? 11 : 0, cost: t.h < 2.4 ? 0.02 : 0.18, alive: () => t.alive }, 1);
   }
 
-  // ---- boulders along the way: beyond the rocks round the landing site the ground would be bare
-  function createBoulders() {
-    const rocks = W.world.rocks; if (!rocks || rocks.list.length < 60) return null;
-    const cap = 90, near = low ? 260 : 420, big = low ? 500 : 900, cellM = 80, meshes = rocks.geos.map((g) => {
-      const m = new THREE.InstancedMesh(g, rocks.mat, cap); m.count = 0; m.frustumCulled = false; m.castShadow = m.receiveShadow = !low; m.userData.shared = true;
-      m.setColorAt(0, col.setRGB(1, 1, 1)); W.world.group.add(m); return m;
-    });
-    const seed = W.spec.seed % 100000, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), E = new THREE.Euler(), gone = new Set();
-    let bx = 1e9, bz = 1e9;
-    return {
-      list: [], meshes, gone,
-      update(x, z) {
-        if (Math.hypot(x - bx, z - bz) < 40) return false;
-        bx = x; bz = z; this.list = []; for (const m of meshes) m.count = 0;
-        const n = Math.ceil(big / cellM), ci = Math.floor(x / cellM), cj = Math.floor(z / cellM);
-        for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) for (let k = 0; k < 3; k++) {
-          const h = (a) => hash(i * 3 + k, j, seed + a), px = (i + h(1)) * cellM, pz = (j + h(2)) * cellM, d = Math.hypot(px - x, pz - z), id = `${i},${j},${k}`;
-          if (h(3) > 0.45 || Math.hypot(px, pz) < 420 || gone.has(id)) continue;
-          const s0 = 0.25 + 3.2 * h(4) ** 5 + (h(5) > 0.96 ? 3 : 0), far = s0 > 1.6 ? big : near, s = s0 * smooth(far, far * 0.82, d);
-          if (s < 0.05) continue;
-          const y0 = W.hf.H(px, pz); if (y0 < W.hf.waterAt(px, pz) + 0.3) continue;
-          const mesh = meshes[Math.floor(h(6) * meshes.length)], at = mesh.count; if (at >= cap) continue; mesh.count++;
-          const y = y0 - s * 0.25; mesh.setMatrixAt(at, m4.compose(v3.set(px, y, pz), q.setFromEuler(E.set(h(7) * 0.5, h(8) * 6.28, h(9) * 0.5)), v4.set(s * (0.8 + 0.4 * h(10)), s, s * (0.8 + 0.4 * h(11)))));
-          const c = 0.75 + 0.35 * h(12); mesh.setColorAt(at, col.setRGB(c, c, c));
-          this.list.push({ x: px, y, z: pz, s, alive: true, i: at, mesh, id });
-        }
-        for (const m of meshes) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
-        this.grid = new Map(); for (const r of this.list) addTo(this.grid, rockSolid(r), r.s + 1);
-        return true;
-      },
-    };
+  // the boulders along the way (boulders.js), sorted in again whenever others are there
+  function nearRocks() {
+    const all = W.world.boulders ?? [], v = all.reduce((a, b) => a + b.version, all.length * 1e6); if (W.boulders?.v === v) return;
+    const g = W.boulders = new Map(); g.v = v; for (const b of all) for (const r of b.list) if (r.alive) addTo(g, rockSolid(r), r.s + 1);
   }
 
   // the few that matter in this picture
   function gather(x, z, reach) {
-    W.near = []; W.bumps = []; nearTrees(x, z);
-    if (W.world.town) W.near.push(...W.world.town.solids(x, z, reach));
+    W.near = []; W.bumps = []; nearTrees(x, z); nearRocks(); W.at = [x, z]; if (W.city !== W.world.towers?.version) fillGrid();
+    if (W.world.town) W.near.push(...hooks.houses(x, z, reach));
     const seen = new Set();
-    for (const g of [W.grid, W.trees, W.boulders?.grid]) if (g) for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((z - reach) / CELL); j <= Math.floor((z + reach) / CELL); j++) {
+    for (const g of [W.grid, W.trees, W.boulders]) if (g) for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((z - reach) / CELL); j <= Math.floor((z + reach) / CELL); j++) {
       for (const o of g.get(key(i, j)) ?? []) {
         if (seen.has(o) || !o.alive()) continue; seen.add(o);
         if (Math.hypot(Math.max(0, Math.abs(o.x - x) - (o.hx ?? o.r)), Math.max(0, Math.abs(o.z - z) - (o.hz ?? o.r))) > reach) continue;
@@ -115,7 +86,7 @@ export function createCar({ scene, low, camera, hooks }) {
     if (e.what === 'broke') {
       const o = e.solid, r = o.ref; r.alive = false;
       if (o.what === 'rock') {
-        r.mesh.setMatrixAt(r.i, new THREE.Matrix4().makeScale(0, 0, 0)); r.mesh.instanceMatrix.needsUpdate = true; if (r.id) W.boulders.gone.add(r.id);
+        hooks.crush(r);
         hooks.puff(v3.set(o.x, o.top, o.z).clone(), [W.stoneC, W.stoneC.clone().multiplyScalar(0.6)], 50, 4 + r.s * 3, 3, 0.7);
         cam.shake = Math.max(cam.shake, 0.5); sound.knock(0.7);
         hooks.sayOnce('carrock', 'Crunch. That was a rock. It is several rocks now.', 3, 40);
@@ -133,21 +104,26 @@ export function createCar({ scene, low, camera, hooks }) {
       : `Bang! That was ${Math.round(e.speed * 3.6)} km/h worth of impact. The frame holds, your dignity does not.`, 4, 6);
   }
 
+  // the colours of the dust and the stones on this ground
+  function paint(spec) {
+    const al = (ALBEDO[spec.kind] ?? 0.8) * (spec.kind === 'city' ? 0.6 : 1), g = spec.colors.ground, g2 = spec.colors.ground2, k = spec.kind === 'terran' ? 1 : 0.35;       // on green land: the soil
+    dustC.setRGB(g[0] * (1 - k) + g2[0] * k, g[1] * (1 - k) + g2[1] * k, g[2] * (1 - k) + g2[2] * k).multiplyScalar(al * 1.5);            // fine dust is paler than the ground it comes from
+    dustC.lerp(col.setScalar(dustC.r * 0.4 + dustC.g * 0.5 + dustC.b * 0.1), 0.12);
+    leafC.fromArray(spec.kind === 'ocean' ? g2 : g); W.stoneC = new THREE.Color().fromArray(g2);
+    model.setDirtColor(dustC.clone().multiplyScalar(0.62));
+  }
+
   // ---- arriving and leaving ------------------------------------------------------------------------------------------
   function enter({ spec, hf, world, ship, x, z, yaw }) {
     leave();
     if (spec.kind === 'gas') return;     // nothing to drive on
     if (!model) { model = createCarModel(low); }
     const rho = airDensity(spec);
-    W = { spec, hf, world, ship, rho, near: [], bumps: [], range: carRange(world.terrain.Rmax), t: 0, warn: 0 };
+    W = { spec, hf, world, ship, rho, near: [], bumps: [], at: [x, z], t: 0, warn: 0 };
     W.phys = createCarPhysics({ g: spec.g, rho, kind: spec.kind, ground, water: hf.water === null ? null : hf.waterAt, solids: () => W.near, onHit });
-    const al = (ALBEDO[spec.kind] ?? 0.8) * (spec.kind === 'city' ? 0.6 : 1), g = spec.colors.ground, g2 = spec.colors.ground2, k = spec.kind === 'terran' ? 1 : 0.35;       // on green land: the soil
-    dustC.setRGB(g[0] * (1 - k) + g2[0] * k, g[1] * (1 - k) + g2[1] * k, g[2] * (1 - k) + g2[2] * k).multiplyScalar(al * 1.5);            // fine dust is paler than the ground it comes from
-    dustC.lerp(col.setScalar(dustC.r * 0.4 + dustC.g * 0.5 + dustC.b * 0.1), 0.12);
-    leafC.fromArray(spec.kind === 'ocean' ? g2 : g); W.stoneC = new THREE.Color().fromArray(g2);
-    model.setDirtColor(dustC.clone().multiplyScalar(0.62));
+    paint(spec);
     tracks.uniforms.uCol.value.setRGB(0.42, 0.4, 0.4);
-    fillGrid(); W.boulders = createBoulders();
+    fillGrid();
     dust.clear(); tracks.clear();
     dust.uniforms.uG.value = Math.max(0.05, spec.g); dust.uniforms.uDrag.value = rho > 0.002 ? Math.min(9, 1.2 + 3 * Math.sqrt(rho)) : 0;
     const wa = hash(1, 2, spec.seed % 100000) * 6.28, wind = rho > 0.002 ? Math.min(2.2, 1.2 + rho) : 0; dust.uniforms.uWind.value.set(Math.cos(wa) * wind, 0, Math.sin(wa) * wind);
@@ -159,7 +135,6 @@ export function createCar({ scene, low, camera, hooks }) {
   function leave() {
     if (!W) return;
     scene.remove(model.root, dust.obj, tracks.mesh);
-    for (const m of W.boulders?.meshes ?? []) { W.world.group.remove(m); m.dispose(); }
     W = null; S.driving = false; gauge.show(false); sound.update(false, null);
   }
   const dist = (p) => (W ? Math.hypot(W.phys.state.p[0] - p.x, W.phys.state.p[2] - p.z) : 1e9);
@@ -314,15 +289,8 @@ export function createCar({ scene, low, camera, hooks }) {
     const phys = W.phys, s = phys.state, before = s.speed, c = controls(K, dt, player);
     const asleep = !S.driving && !S.goal && !s.wet && s.touching === 4 && Math.hypot(...s.v) < 0.03 && W.t > 2;
     if (!asleep) {
-      W.boulders?.update(s.p[0], s.p[2]);
       gather(s.p[0], s.p[2], 6 + Math.hypot(...s.v) * Math.min(dt, 0.12) * 1.5);
       phys.update(dt, c);
-      // the edge of the world as far as it goes
-      const r = Math.hypot(s.p[0], s.p[2]);
-      if (r > W.range) {
-        const nx = s.p[0] / r, nz = s.p[2] / r, out = s.v[0] * nx + s.v[2] * nz; s.p[0] = nx * W.range; s.p[2] = nz * W.range; if (out > 0) { s.v[0] -= out * nx; s.v[2] -= out * nz; }
-        hooks.sayOnce('edge', `${num(W.range / 1000)} km from the ship: its beacon is as faint as mission control allows. Turn round, or fly to another spot.`, 5, 10);
-      }
       S.km += Math.abs(s.speed) * dt / 1000;
       const [loose] = LOOSE[W.spec.kind] ?? [0.5];
       S.dirt = s.wet ? Math.max(0, S.dirt - dt * 0.4) : Math.min(0.85, S.dirt + Math.abs(s.speed) * dt * 0.00035 * loose);
@@ -363,7 +331,19 @@ export function createCar({ scene, low, camera, hooks }) {
 
   return {
     enter, leave, update, board, getOut, reset, dist,
-    get here() { return !!W; }, get driving() { return S.driving; }, get view() { return S.view; }, get root() { return model?.root; }, get range() { return W?.range ?? 0; },
+    get here() { return !!W; }, get driving() { return S.driving; }, get view() { return S.view; }, get root() { return model?.root; },
+    // over into another frame (carry in travel.js)
+    carry(m, turn) {
+      if (!W) return;
+      const s = W.phys.state, go = (p) => m.map((r) => r[0] * p[0] + r[1] * p[1] + r[2] * p[2] + r[3]), to = (v) => { const p = go([v.x, v.y, v.z]); v.set(p[0], p[1], p[2]); };
+      s.p = go(s.p); if (s.air) s.air.from = go(s.air.from); for (const k of ['v', 'w']) s[k] = v3.fromArray(s[k]).applyQuaternion(turn).toArray(); s.q = q0.fromArray(s.q).premultiply(turn).normalize().toArray(); W.phys.axes();
+      to(cam.pos); if (S.goal && !S.goal.follow) { v3.set(S.goal.x, W.hf.H(S.goal.x, S.goal.z), S.goal.z); to(v3); S.goal.x = v3.x; S.goal.z = v3.z; }
+      dust.carry(go); tracks.carry(go); W.trees = W.boulders = null; W.at = [s.p[0], s.p[2]]; fillGrid();
+    },
+    // the ground is of another kind from here on; and: things have been put up or taken away
+    ground(spec) { if (W) { W.spec = spec; paint(spec); } }, again() { if (W) { W.trees = W.boulders = null; fillGrid(); } },
+    // it stands somewhere else now, dropped from `up` metres
+    put(x, z, yaw, up = 0) { if (!W) return false; W.world.terrain && gather(x, z, 8); W.phys.place(x, z, yaw, up); W.trackOn = false; for (let i = 0; i < 4; i++) tracks.lift(i); return true; },
     // the driver's seat has come to rest and the driver wants out: where to stand
     done() {
       if (!S.driving || !S.out || Math.hypot(...W.phys.state.v) > 0.6 || W.phys.state.air) return null;
@@ -389,7 +369,12 @@ export function createCar({ scene, low, camera, hooks }) {
     },
     driveTo(x, z, stop = 6, follow = false) {
       if (!W) return false;
-      const d = Math.hypot(x - W.phys.state.p[0], z - W.phys.state.p[2]); S.script = null; S.mem = {}; S.goal = { x, z, stop, follow, t: follow ? Math.min(25, 8 + d / 12) : 20 + d / 6 };
+      let d = Math.hypot(x - W.phys.state.p[0], z - W.phys.state.p[2]);
+      if (follow && d > 900) {             // from the other side of the planet: it appears behind the next hill
+        const a = Math.random() * 6.28; for (let k = 0; k < 12; k++) { const b = a + k * 0.524, X = x + Math.cos(b) * 170, Z = z + Math.sin(b) * 170; if (W.hf.H(X, Z) > W.hf.waterAt(X, Z) || k === 11) { this.put(X, Z, Math.atan2(X - x, Z - z), 0.5); break; } }
+        d = 170;
+      }
+      S.script = null; S.mem = {}; S.goal = { x, z, stop, follow, t: follow ? Math.min(25, 8 + d / 12) : 20 + d / 6 };
       return { distM: Math.round(d), seconds: Math.round(d / 25 + 3) };
     },
     stick(c) { if (c.throttle || c.steer) this.keyDown(); S.stick = c; },   // { throttle, steer } from a thumb

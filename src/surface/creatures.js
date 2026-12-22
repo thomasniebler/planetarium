@@ -4,6 +4,7 @@
 // On city worlds the Lanternfolk (the Order of the Slow Lantern) walk among the towers: tall, robed and unreasonably kind.
 import * as THREE from 'three';
 import { rng } from './noise.js';
+import { createCells } from './travel.js';
 import { genome, createSpecies, sculpt } from './creature-plans.js';
 import { Body, walkSpeed, runSpeed, wrap } from './creature-motion.js';
 import { skinMaterial } from './creature-skin.js';
@@ -116,14 +117,16 @@ function sculptLater(genome, options, done) {
 }
 
 // obstacles: [{ x, z, r }] that nobody walks through (rocks, trees, towers, the ship)
-export function createCreatures({ spec, H, low, platformR, greet, ok = () => true, atmoU, cloudU, obstacles = [] }) {
+// hf: a view of the ground (terrain.js): with it, there are others of them wherever one goes
+export function createCreatures({ spec, H, low, platformR, greet, ok = () => true, atmoU, cloudU, obstacles = [], hf = null }) {
   let gone = false;
   const group = new THREE.Group(), R = rng(spec.seed * 3 + 11), list = [], species = [], own = [], gas = spec.kind === 'gas', g = Math.max(0.3, spec.g);
   const nAliens = Math.min(low ? 14 : 34, spec.life?.aliens || 0), nWise = Math.min(low ? 7 : 12, spec.life?.wise || 0);
 
   // ---- where one can walk
   const CELL = 12, grid = new Map(), key = (i, j) => i * 73856093 ^ j * 19349663;
-  for (const o of obstacles) for (let i = Math.floor((o.x - o.r) / CELL); i <= Math.floor((o.x + o.r) / CELL); i++) for (let j = Math.floor((o.z - o.r) / CELL); j <= Math.floor((o.z + o.r) / CELL); j++) { const k = key(i, j); (grid.get(k) ?? grid.set(k, []).get(k)).push(o); }
+  const setObstacles = (all) => { grid.clear(); for (const o of all) for (let i = Math.floor((o.x - o.r) / CELL); i <= Math.floor((o.x + o.r) / CELL); i++) for (let j = Math.floor((o.z - o.r) / CELL); j <= Math.floor((o.z + o.r) / CELL); j++) { const k = key(i, j); (grid.get(k) ?? grid.set(k, []).get(k)).push(o); } };
+  setObstacles(obstacles);
   const free = (x, z, r) => { for (const o of grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []) if ((o.x - x) ** 2 + (o.z - z) ** 2 < (o.r + r) ** 2) return false; return ok(x, z); };
   const steep = (x, z, a, d) => Math.abs(H(x + Math.sin(a) * d, z + Math.cos(a) * d) - H(x, z)) > 0.75 * d;
 
@@ -181,6 +184,45 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
       let x, z; if (i === 0) [x, z] = greet.wise; else for (let k = 0; k < 12; k++) { const a = R() * Math.PI * 2, d = 7 + R() * 30; x = Math.cos(a) * d; z = Math.sin(a) * d; if (free(x, z, 0.5)) break; }
       const c = addBody(base, 'wise', x, z, 0.93 + 0.13 * R(), { name: wiseName(R), talk: Math.floor(R() * 9), speak: 0, radius: 0.45 }); c.cloth.material = mats[i % mats.length]; c.lantern = lantern.make(); c.obj.add(c.lantern); c.swing = 0;
     }
+  }
+
+  // ---- everywhere else: herds have their grounds all over the planet, in some of the squares of 260 m. The animals there
+  // are at most these many; whoever is left far behind is, seen from in front, another one.
+  const grounds = hf && !gas ? createCells(hf, 260) : null; let since = 0;
+  function settle(c, x, z) {
+    if (c.body) { c.body.dead = false; c.body.settled = false; c.body.fallT = 0; c.body.speed = 0; c.body.put(x, z, Math.random() * 6.28); }
+    c.obj.position.set(x, c.body ? c.body.y : c.obj.position.y, z); c.obj.visible = c.sp.ready; c.home.set(x, z); c.alive = true; c.goal = null; c.flee = 0; c.alert = c.calm = c.still = 0; c.from = null; c.greeter = false; c.hello = 0; c.vy = 0;
+  }
+  function roam(player) {
+    const d = (x, z) => Math.hypot(x - player.x, z - player.z), herds = new Set(list.map((c) => c.herd).filter(Boolean));
+    const lost = [...herds].filter((h) => h.members.every((c) => d(c.obj.position.x, c.obj.position.z) > 330));
+    if (lost.length) {
+      const taken = [...herds].filter((h) => !lost.includes(h));
+      for (const q of grounds.near(player.x, player.z, 320)) {
+        if (!lost.length) break; if (q.d < 150 || grounds.dice(q, 81) > 0.34) continue;
+        const at = grounds.spot(q, 0.2 + 0.6 * grounds.dice(q, 82), 0.2 + 0.6 * grounds.dice(q, 83)); if (!at || !free(at[0], at[1], 2) || d(at[0], at[1]) < 140 || taken.some((h) => Math.hypot(h.home.x - at[0], h.home.y - at[1]) < 130)) continue;
+        const h = lost.shift(); h.x = at[0]; h.z = at[1]; h.home.set(...at); h.wait = 20 + 40 * Math.random(); taken.push(h);
+        for (const c of h.members) { let x = at[0], z = at[1]; for (let k = 0; k < 12; k++) { const a = Math.random() * 6.28, e = h.spread * Math.sqrt(Math.random()) * (1 + 0.1 * k), X = at[0] + Math.cos(a) * e, Z = at[1] + Math.sin(a) * e; if (free(X, Z, 1)) { x = X; z = Z; break; } } settle(c, x, z); }
+      }
+    }
+    for (const c of list) {
+      if (c.circle && Math.hypot(c.circle.x - player.x, c.circle.z - player.z) > 420) {
+        const a = Math.random() * 6.28, x = player.x + Math.cos(a) * 260, z = player.z + Math.sin(a) * 260; c.circle.x = x; c.circle.z = z; settle(c, x + c.circle.r, z); c.y = undefined;
+      } else if (c.kind === 'wise' && d(c.obj.position.x, c.obj.position.z) > 170) for (let k = 0; k < 6; k++) {
+        const a = Math.random() * 6.28, e = 60 + 60 * Math.random(), x = player.x + Math.cos(a) * e, z = player.z + Math.sin(a) * e; if (free(x, z, 0.6)) { settle(c, x, z); break; }
+      }
+    }
+  }
+  // over into another frame. m: the matrix (carry in travel.js), turn: by how much the heading changes
+  function carry(m, turn) {
+    const v = new THREE.Vector3(), move = (o) => { const { x, y, z } = o; o.x = m[0][0] * x + m[0][1] * y + m[0][2] * z + m[0][3]; o.y = m[1][0] * x + m[1][1] * y + m[1][2] * z + m[1][3]; o.z = m[2][0] * x + m[2][1] * y + m[2][2] * z + m[2][3]; };
+    const flat = (o, z = 'z') => { if (!o) return; v.set(o.x, 0, o[z]); v.y = gas ? 0 : hf.frame.sag(v.x, v.z); const x = m[0][0] * v.x + m[0][2] * v.z + m[0][3]; o[z] = m[2][0] * v.x + m[2][2] * v.z + m[2][3]; o.x = x; };
+    for (const h of new Set(list.map((c) => c.herd))) if (h) { flat(h); flat(h.home, 'y'); }
+    for (const c of list) {
+      const p = c.obj.position, y = p.y; move(p); if (c.floater) { move(c.home); continue; } flat(c.home, 'y'); flat(c.goal); flat(c.circle); if (c.from) move(c.from); if (c.y !== undefined) c.y += p.y - y;
+      const b = c.body; b.x = p.x; b.y = p.y; b.z = p.z; b.yaw += turn; for (const l of b.legs) { move(l.foot); move(l.from); move(l.to); } c.obj.rotation.y = b.yaw;
+    }
+    const l = { x: last.x, y: 0, z: last.z }; move(l); last.x = l.x; last.z = l.z;
   }
 
   // ---- behaviour
@@ -257,10 +299,11 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
 
   function update(dt, t, player, _g, day = 1) {
     if (last.known && dt > 0) last.v += (Math.min(30, Math.hypot(player.x - last.x, player.z - last.z) / dt) - last.v) * Math.min(1, dt * 4); last.x = player.x; last.z = player.z; last.known = true;
+    if (grounds && (since += dt) > 1) { since = 0; roam(player); }
     floaters?.update(t); for (const s of species) s.mat.userData.u.uDayC.value = day;
     for (const herd of new Set(list.map((c) => c.herd))) {        // the herd as a whole moves on now and then
       if (!herd || (herd.wait -= dt) > 0) continue; herd.wait = 35 + 60 * Math.random();
-      for (let k = 0; k < 8; k++) { const a = Math.random() * 6.28, d = 10 + 22 * Math.random(), x = herd.x + Math.cos(a) * d, z = herd.z + Math.sin(a) * d; if (Math.hypot(x - herd.home.x, z - herd.home.y) < 70 && Math.hypot(x, z) > 12 && free(x, z, 2)) { herd.x = x; herd.z = z; for (const m of herd.members) m.wait = Math.min(m.wait, 8 * Math.random()); break; } }
+      for (let k = 0; k < 8; k++) { const a = Math.random() * 6.28, d = 10 + 22 * Math.random(), x = herd.x + Math.cos(a) * d, z = herd.z + Math.sin(a) * d; if (Math.hypot(x - herd.home.x, z - herd.home.y) < 70 && free(x, z, 2)) { herd.x = x; herd.z = z; for (const m of herd.members) m.wait = Math.min(m.wait, 8 * Math.random()); break; } }
     }
     for (const c of list) {
       const p = c.obj.position;
@@ -309,7 +352,7 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
   }
   function kill(c) { c.alive = false; if (c.kind === 'wise') c.obj.visible = false; else if (c.body) c.body.dead = true; }
 
-  return { group, list, update, raycast, collide, startle, kill, get ready() { return species.every((s) => s.ready); }, dispose() { gone = true; own.forEach((x) => x.dispose()); } };
+  return { group, list, update, carry, setObstacles, raycast, collide, startle, kill, get ready() { return species.every((s) => s.ready); }, dispose() { gone = true; own.forEach((x) => x.dispose()); } };
 }
 
 export function raySphere(ray, c, r) {

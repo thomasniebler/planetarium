@@ -155,6 +155,12 @@ or dwarf planet – and on to other stars and land on their planets too.
   planet (`field.js`), drawn as nested grids from the horizon down to half a metre (`clipmap.js`, worked out in a worker), the same ground one then walks on.
   Clouds are marched through in the round, from above as from below (`cloudvolume.js`); on Venus and Titan one sinks through closed cloud or haze. On the last
   kilometre the ship rights itself and sets down; steer, or throttle back, to go somewhere else.
+- **Round the whole planet**: walk or drive as far as you like; the ground goes on, up to where you started. Every few kilometres (every 44 m on
+  Phobos) everything near by is described anew from the place where you are, with a small turn of the scene that is not seen (`src/surface/travel.js`). Up is up
+  everywhere, and the Sun stands where it stands at that place. Boulders, trees and herds are dealt out in fixed squares over the
+  planet, so they are there again when you come back (`boulders.js`, `trees.js`). On worlds with a living map (the Earth, Earth-like planets) the country changes on the way as the map says:
+  forest thins out into steppe and desert, green gives way to snow, over a kilometre or two. A city world's streets go on round the planet (`city.js`).
+  The facts panel shows how far and in which direction the ship is, and where you are; **B** calls the ship and it lands close by (invented, like its opinion of its parking).
 - **On the ground**: real gravity (from mass and radius), temperature and air
   pressure of that body, the Sun and the other bodies in the sky at their real size and phase. The ground itself is generated, and
   follows the globe's map (`src/solar/globemap.js`, `site.js`): ice on a polar cap, an island in the sea, desert,
@@ -178,8 +184,8 @@ or dwarf planet – and on to other stars and land on their planets too.
   Shift fires the booster, Space is the handbrake (held in the air, with WASD: flips and rolls; S alone dives), C changes the view (behind, cockpit,
   wheel), L the lights, R puts it back on its wheels, V calls it to you. Speed is limited by the real air (about 60 km/h in the soup of
   Venus, over 300 on the Moon), jumps by the real gravity, grip by the ground; it floats. The rover is invented, and so are the thrusters that
-  press it down where gravity is too weak for tyres (on the Moon no wheel could push harder than 1.6 m/s²). You can drive up to 10 km from
-  the ship. The physics is in `src/surface/car-physics.js`, without any graphics, and tested on its own.
+  press it down where gravity is too weak for tyres (on the Moon no wheel could push harder than 1.6 m/s²). There is no limit
+  to how far you can drive. The physics is in `src/surface/car-physics.js`, without any graphics, and tested on its own.
 - **On foot**: WASD walks, Shift runs, Space jumps (as high as the real gravity allows – a jump on Phobos lasts minutes, so
   courtesy thrusters help), click the view for mouse look. F or a click fires the laser pistol, E picks up or talks, G drops,
   P takes a dump, H drinks, T takes off when you stand next to the ship. Gas giants get a floating platform over the clouds
@@ -233,6 +239,7 @@ planetarium.aim('Io'); planetarium.throttle(0.5); planetarium.stop(); planetariu
 planetarium.walk({ forward: 1, turn: 20, seconds: 3 })   // on a surface
 planetarium.walkTo('ship')    // walk to something listed in where().nearby (an id or a kind: ship, crate, sage, alien)
 planetarium.act('shoot' | 'use' | 'takeoff')
+planetarium.act('callship')             // on the ground: the ship comes to you; where().at: your place, and the way to the ship
 planetarium.act('board' | 'getout' | 'callrover' | 'view' | 'lights' | 'upright')   // the rover; its state: where().rover
 planetarium.drive({ throttle: 1, steer: 0.3, boost: true, seconds: 3 })   // in the rover; also brake, handbrake
 planetarium.drive({ x: 400, z: -250 })   // it drives there by itself: metres east and south of the ship

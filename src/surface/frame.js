@@ -18,30 +18,35 @@ function invert(m) {
 
 // globe: rows of the matrix from the unit sphere (map axes) to the planet's true shape in metres, in the axes of the
 // scene around it. u: the place (map axes). east: a direction to take for x as far as it is level (default: any).
-export function createFrame(globe, u, east = null) {
+// at: what x and z are at that place (travel.js counts on from frame to frame)
+export function createFrame(globe, u, east = null, at = [0, 0]) {
   const back = invert(globe), u0 = unit(u), O = mul(globe, u0), Y = unit(mul(transpose(back), u0));
   let e = east && east.map((v, i) => v - dot(east, Y) * Y[i]);
   if (!e || Math.hypot(...e) < 1e-6) e = cross(Math.abs(Y[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], Y);
   const X = unit(e), Z = cross(X, Y);
-  return frameFrom({ u0, O, X, Y, Z, bx: mul(back, X), by: mul(back, Y), bz: mul(back, Z), R: Math.cbrt(Math.abs(dot(globe[0], cross(globe[1], globe[2])))) });
+  return frameFrom({ u0, O, X, Y, Z, bx: mul(back, X), by: mul(back, Y), bz: mul(back, Z), R: Math.cbrt(Math.abs(dot(globe[0], cross(globe[1], globe[2])))), x0: at[0], z0: at[1] });
 }
 
 // (from plain numbers: a frame that has been posted to a worker gets its functions back)
 export function frameFrom(data) {
-  const { u0, O, X, Y, Z, bx, by, bz } = data;
+  const { u0, O, X, Y, Z, bx, by, bz, x0 = 0, z0 = 0 } = data;
   const bxx = dot(bx, bx), bzz = dot(bz, bz), byy = dot(by, by), bxz = dot(bx, bz), bxy = dot(bx, by), byz = dot(by, bz), b0 = dot(u0, by);
-  // height of the bare globe at (x, z): 0 at the origin, negative around it. Past the horizon of the frame: its rim.
+  const inv = invert([0, 1, 2].map((k) => [bx[k], by[k], bz[k]]));
+  // height of the bare globe at (x, z): 0 at the frame's own place, negative around it. Past the horizon of the frame: its rim.
   function sag(x, z) {
+    x -= x0; z -= z0;
     const c = x * x * bxx + z * z * bzz + 2 * x * z * bxz, b = b0 + x * bxy + z * byz;
     return -c / (b + Math.sqrt(Math.max(0, b * b - byy * c)));
   }
   return {
     ...data, data, sag,
     // the place under a point of the frame (its direction on the map's sphere; length 1 on the bare globe)
-    place(x, y, z, out = [0, 0, 0]) { for (let k = 0; k < 3; k++) out[k] = u0[k] + x * bx[k] + y * by[k] + z * bz[k]; return out; },
+    place(x, y, z, out = [0, 0, 0]) { x -= x0; z -= z0; for (let k = 0; k < 3; k++) out[k] = u0[k] + x * bx[k] + y * by[k] + z * bz[k]; return out; },
+    // and back: where in the frame a place is, on the bare globe. u: length 1
+    at(u, out = [0, 0, 0]) { const a = u[0] - u0[0], b = u[1] - u0[1], c = u[2] - u0[2]; for (let k = 0; k < 3; k++) out[k] = inv[k][0] * a + inv[k][1] * b + inv[k][2] * c; out[0] += x0; out[2] += z0; return out; },
     // from metres round the planet's centre (scene axes) and back
-    toFrame(v, out = [0, 0, 0]) { const a = v[0] - O[0], b = v[1] - O[1], c = v[2] - O[2]; out[0] = a * X[0] + b * X[1] + c * X[2]; out[1] = a * Y[0] + b * Y[1] + c * Y[2]; out[2] = a * Z[0] + b * Z[1] + c * Z[2]; return out; },
-    fromFrame(p, out = [0, 0, 0]) { for (let k = 0; k < 3; k++) out[k] = O[k] + p[0] * X[k] + p[1] * Y[k] + p[2] * Z[k]; return out; },
+    toFrame(v, out = [0, 0, 0]) { const a = v[0] - O[0], b = v[1] - O[1], c = v[2] - O[2]; out[0] = a * X[0] + b * X[1] + c * X[2] + x0; out[1] = a * Y[0] + b * Y[1] + c * Y[2]; out[2] = a * Z[0] + b * Z[1] + c * Z[2] + z0; return out; },
+    fromFrame(p, out = [0, 0, 0]) { const a = p[0] - x0, b = p[1], c = p[2] - z0; for (let k = 0; k < 3; k++) out[k] = O[k] + a * X[k] + b * Y[k] + c * Z[k]; return out; },
     // turns only
     turnIn: (v) => [dot(v, X), dot(v, Y), dot(v, Z)],
   };

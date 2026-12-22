@@ -4,6 +4,10 @@ import assert from 'node:assert/strict';
 import { createFrame, invertRows, heightAbove, faceOf, onFace } from '../src/surface/frame.js';
 import { createField, gridSpan, TILES } from '../src/surface/field.js';
 import { createPatches } from '../src/surface/patch.js';
+import * as THREE from 'three';
+import { frameStep, nextFrame, carry, placeUnder, way, createCells } from '../src/surface/travel.js';
+import { createBoulders } from '../src/surface/boulders.js';
+import { building } from '../src/surface/city.js';
 import { from, waitAt } from '../src/surface/descent-limits.js';
 
 const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); }, near = (a, b, d, m) => assert.ok(Math.abs(a - b) <= d, `${m ?? ''} ${a}, expected ${b} ± ${d}`);
@@ -79,4 +83,58 @@ test('pieces: the edge of a grid is the next coarser grid, and what one walks on
 
 test('ground is made ready before the ship has to wait for it, also over small moons', () => {
   for (const R of [6000, 11000, 1.7e6, 6.4e6, 7e7]) assert.ok(from(R, 1000) > 2 * waitAt(R) && from(R, 1000) > 2000);
+});
+
+// ---- going round the planet (src/surface/travel.js) ----
+const plain = (R, kind = 'desert') => { const field = createField({ kind, living: false, seed: 11, R }), v = { R, field, frame: createFrame(ball(R), unit([0.2, 0.4, 0.9])) }; v.H = (x, z) => field.height(unit(v.frame.place(x, v.frame.sag(x, z), z))); v.waterAt = () => -1e9; return v; };
+
+test('from frame to frame: things stay on the ground, x and z count on, and start again before they get too large', () => {
+  for (const R of [11000, 1.7e6, 6.4e6]) {
+    const hf = plain(R), globe = ball(R), step = frameStep(R); let f = hf.frame, x = 0, wraps = 0;
+    for (let k = 0; k < 40; k++) {
+      x = f.x0 + step; const z = f.z0 + 5, g = nextFrame(globe, f, x, z), m = carry(f, g), y = f.sag(x + 30, z - 20), p = [x + 30, y + 2, z - 20], q = m.map((r) => r[0] * p[0] + r[1] * p[1] + r[2] * p[2] + r[3]);
+      const a = f.fromFrame(p), b = g.fromFrame(q); a.forEach((v, i) => near(b[i], v, 1e-6 * R + 1e-6));
+      const jump = Math.round((q[0] - p[0]) / 64012) * 64012; if (jump) wraps++;
+      near(q[0] - jump, p[0], 0.3, `R ${R}`); near(q[2], p[2], 0.3, `R ${R}`); near(q[1], g.sag(q[0], q[2]) + 2, 0.02, `R ${R}`);
+      assert.ok(Math.abs(g.x0) <= 32100, `x0 ${g.x0}`); f = g;
+    }
+    if (step * 40 > 40000) assert.ok(wraps > 0);
+  }
+});
+
+test('once round a small moon and back at the start', () => {
+  const R = 11000, globe = ball(R), start = createFrame(globe, unit([0.2, 0.4, 0.9])); let f = start, gone = 0; const step = frameStep(R);
+  while (gone < 2 * Math.PI * R - step / 2) { f = nextFrame(globe, f, f.x0 + step, f.z0); gone += step; }
+  const t = way(f, f.u0, start.u0); assert.ok(t.m < 1.5 * step, `${t.m} m from the start`);
+  const half = way(start, start.u0, start.u0.map((v) => -v)); near(half.m, Math.PI * R, 1);
+  const east = way(start, start.u0, placeUnder(start, 500, 0)); near(east.m, 500, 1); near(east.x, 1, 1e-3);
+});
+
+test('squares on the ground: the same spots with the same dice from wherever one comes, also at a corner of the cube', () => {
+  const R = 1.2e5;
+  for (const u of [unit([0.2, 0.4, 0.9]), unit([1, 1, 0.999]), unit([1, 0.02, 0.998])]) {
+    const a = plain(R), b = plain(R); a.frame = createFrame(ball(R), u); b.frame = nextFrame(ball(R), createFrame(ball(R), u, [0, 1, 0.3]), 300, -200);
+    const ca = createCells(a, 80), cb = createCells(b, 80), o = b.frame.toFrame(a.frame.fromFrame([0, 0, 0])), la = ca.near(0, 0, 400), lb = new Map(cb.near(o[0], o[2], 460).map((c) => [c.id, c]));
+    assert.ok(la.length > 60 && la.length < 160, `${la.length}`);
+    for (const c of la) {
+      const d = lb.get(c.id); assert.ok(d, c.id); assert.equal(ca.dice(c, 3), cb.dice(d, 3)); const s = ca.spot(c, 0.3, 0.7), t = cb.spot(d, 0.3, 0.7); assert.equal(!s, !t); if (!s) continue;
+      const q = b.frame.toFrame(a.frame.fromFrame([s[0], a.frame.sag(s[0], s[1]), s[1]])); near(q[0], t[0], 0.05); near(q[2], t[1], 0.05);
+    }
+  }
+});
+
+test('boulders: they stay where they are when one goes away and comes back; what was blown up stays gone', () => {
+  const hf = plain(3e6), geos = [new THREE.BoxGeometry(), new THREE.BoxGeometry()], b = createBoulders({ geos, mat: new THREE.MeshBasicMaterial(), hf, kind: 'rock', low: true });
+  const all = () => b.list.map((r) => `${r.id} ${r.x.toFixed(2)} ${r.z.toFixed(2)}`).sort();
+  b.update(0, 0); const first = all(), shot = b.list[0]; assert.ok(first.length > 10); b.kill(shot);
+  b.update(3000, 0); assert.ok(b.list.length > 10); b.update(0, 0); assert.deepEqual(all(), first.filter((r) => !r.startsWith(`${shot.id} `)));
+});
+
+test('a city: the same block is the same building, giants take four blocks, the plaza stays free', () => {
+  let n = 0, giants = 0;
+  for (let i = -30; i < 30; i++) for (let j = -30; j < 30; j++) {
+    const b = building(i, j, 77, 0.8); assert.deepEqual(b, building(i, j, 77, 0.8)); if (!b) continue; n++; giants += b.giant;
+    assert.ok(b.h > 5 && b.h < 2400 && Math.hypot(b.x, b.z) - Math.hypot(b.w, b.d) / 2 > 30, JSON.stringify(b));
+  }
+  assert.ok(n > 1500 && giants > 20, `${n} ${giants}`);
 });

@@ -53,6 +53,8 @@ export function createParticles(max) {
       g.attributes.position.needsUpdate = true;
       g.attributes.color.needsUpdate = true;
     },
+    // over into another frame (go: takes a point there)
+    carry(go) { for (let i = 0; i < n; i++) { const y = pos[3 * i + 1], p = go([pos[3 * i], y, pos[3 * i + 2]]); pos.set(p, 3 * i); ground[i] += p[1] - y; } },
     clear() { n = 0; g.setDrawRange(0, 0); },
   };
 }
@@ -80,6 +82,7 @@ export function createBeam() {
       impact.position.copy(to); impact.visible = true;
       impact.scale.setScalar(Math.min(40, 0.6 + L * 0.01));
     },
+    hide() { t = 0; g.visible = impact.visible = false; },
     update(dt) {
       if (t <= 0) return;
       t -= dt;
@@ -112,6 +115,7 @@ export function createScorches(max) {
       next = (next + 1) % max; mesh.count = Math.min(max, mesh.count + 1);
       mesh.instanceMatrix.needsUpdate = true;
     },
+    carry(m) { for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, m4); mesh.setMatrixAt(i, m4.premultiply(m)); } mesh.instanceMatrix.needsUpdate = true; },
     clear() { mesh.count = 0; next = 0; },
   };
 }

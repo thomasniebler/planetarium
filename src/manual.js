@@ -98,6 +98,7 @@ const SECTIONS = [
       <tr><td>P</td><td>you know</td></tr>
       <tr><td>T</td><td>take off (stand next to the ship)</td></tr>
       <tr><td>V</td><td>call the rover to you</td></tr>
+      <tr><td>B</td><td>call the ship to you, from anywhere on the planet (you can walk or drive all the way round)</td></tr>
     </table>
     <h4>The rover</h4>
     <p>It waits next to the ship on every world with solid ground. Walk up to it and press E. How fast it gets depends on the real air
@@ -194,7 +195,7 @@ planetarium.gravity()          // { ms2, g, sources, tidalMs2 } where you are
 planetarium.ship(true)         // board the ship
 await planetarium.land('Mars') // aim, fly, land
 planetarium.walkTo('ship')     // on foot: walk to something nearby
-planetarium.act('use')         // or 'shoot', 'takeoff', 'board', 'getout', 'callrover'
+planetarium.act('use')         // or 'shoot', 'takeoff', 'board', 'getout', 'callrover', 'callship'
 planetarium.drive({ throttle: 1, steer: 0.3, seconds: 3 }) // in the rover; or { x, z }: it drives there
 planetarium.standAt(28, 86.9)  // on foot anywhere on the Earth (degrees north, east)
 planetarium.findLife()         // to the nearest star with life

@@ -4,7 +4,7 @@
 // moves in a vacuum.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { rng, fbm, noise3, patchMaterial, GLSL_NOISE } from './noise.js';
+import { rng, noise3, patchMaterial, GLSL_NOISE } from './noise.js';
 
 // ---- geometry helpers ---------------------------------------------------------------------------------------------
 // Every part becomes non-indexed with position, normal, color, sway (0 = rigid .. 1 = moves freely) and glow.
@@ -215,60 +215,19 @@ export function vegetationMaterial(low, windK) {
   return mat;
 }
 
-// Build the trees of a world. placeOk(x, z) -> ground height or null. Returns { meshes, list, kill(t), update(t) }.
-export function createTrees({ spec, R, low, H, placeOk, count, windK, woods = null }) {
-  const kind = spec.kind, isOcean = kind === 'ocean';
-  const leaf = new THREE.Color().fromArray(isOcean ? spec.colors.ground2 : spec.colors.ground), hsl = {};
-  leaf.getHSL(hsl);
+// What the woods of trees.js are made of in LOW: { kinds: [[name, share]], mat, build(name, k) }. R: dice for the choice
+export function lowTrees(spec, R, seed, windK) {
+  const isOcean = spec.kind === 'ocean', leaf = new THREE.Color().fromArray(isOcean ? spec.colors.ground2 : spec.colors.ground), hsl = leaf.getHSL({});
   const leafC = new THREE.Color().setHSL(hsl.h, Math.min(0.85, hsl.s * 1.15 + 0.05), Math.max(0.12, hsl.l * 0.85));
   const bark = new THREE.Color(0.2, 0.14, 0.1).lerp(new THREE.Color().fromArray(spec.colors.ground2), 0.15);
-  let kinds;
-  if (isOcean) kinds = [['palm', 1], ['bush', 0.6]];
-  else if (spec.real === false) kinds = R() < 0.5 ? [['lantern', 0.6], ['broadleaf', 0.4], ['bush', 0.5]] : [['lantern', 0.7], ['conifer', 0.3], ['bush', 0.5]];
-  else kinds = [['broadleaf', 0.55], ['conifer', 0.45], ['bush', 0.6]];
-  const mat = vegetationMaterial(low, windK);
-  const variants = kinds.map(([name, w], k) => {
-    const SR = rng(spec.seed * 31 + k * 977);
-    const g = SPECIES[name](SR, low, name === 'conifer' ? leafC.clone().offsetHSL(0.02, 0, -0.04) : leafC, bark);
-    return { name, w, ...g };
-  });
-  const totalW = variants.reduce((a, v) => a + v.w, 0);
-  const meshes = [], list = [];
-  const counts = variants.map((v) => Math.round(count * v.w / totalW));
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
-  variants.forEach((v, k) => {
-    const n = counts[k];
-    const mesh = new THREE.InstancedMesh(v.geo, mat, Math.max(1, n));
-    mesh.castShadow = !low; mesh.receiveShadow = !low;
-    let used = 0;
-    for (let i = 0; i < n; i++) {
-      let x, z, y = null;
-      for (let tries = 0; tries < 16 && y === null; tries++) {
-        const a = R() * Math.PI * 2, d = isOcean ? 12 + R() * 45 : 16 + Math.pow(R(), 0.65) * 650;
-        x = Math.cos(a) * d; z = Math.sin(a) * d;
-        // forests: trees cluster where a large-scale noise says the soil is good
-        if (woods ? R() > woods(x, z, v.name) : !isOcean && fbm(x / 380, z / 380, spec.seed + 77, 2) < -0.15 + 0.3 * R() - 0.2) continue;
-        y = placeOk(x, z);
-      }
-      if (y === null) continue;
-      const s = v.name === 'bush' ? 0.7 + R() * 0.8 : 0.75 + R() * 0.65;
-      q.setFromAxisAngle(up, R() * Math.PI * 2);
-      mesh.setMatrixAt(used, m4.compose(new THREE.Vector3(x, y - 0.15 * s, z), q, new THREE.Vector3(s, s * (0.9 + R() * 0.25), s)));
-      mesh.setColorAt(used, col.setRGB(0.88 + 0.24 * R(), 0.88 + 0.24 * R(), 0.88 + 0.2 * R()));
-      list.push({ x, z, y, h: v.height * s, cy: y + v.crownY * s, cs: v.crownR * s * 0.55, alive: true, i: used, mesh });
-      used++;
-    }
-    mesh.count = used;
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.computeBoundingSphere();
-    meshes.push(mesh);
-  });
-  const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  const kinds = isOcean ? [['palm', 1], ['bush', 0.6]]
+    : spec.real === false ? (R() < 0.5 ? [['lantern', 0.6], ['broadleaf', 0.4], ['bush', 0.5]] : [['lantern', 0.7], ['conifer', 0.3], ['bush', 0.5]])
+      : [['broadleaf', 0.55], ['conifer', 0.45], ['bush', 0.6]];
   return {
-    meshes, list, mat,
-    kill(t) { t.mesh.setMatrixAt(t.i, zero); t.mesh.instanceMatrix.needsUpdate = true; },
-    update(time) { mat.userData.u.uTime.value = time; },
-    dispose() { variants.forEach((v) => v.geo.dispose()); mat.dispose(); },
+    kinds, mat: vegetationMaterial(true, windK),
+    build(name, k) {
+      const t = SPECIES[name](rng(seed * 31 + k * 977), true, name === 'conifer' ? leafC.clone().offsetHSL(0.02, 0, -0.04) : leafC, bark);
+      return { near: t.geo, far: t.geo, height: t.height, crownY: t.crownY, crownR: t.crownR };
+    },
   };
 }

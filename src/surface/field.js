@@ -251,6 +251,12 @@ export function createField(p) {
       let k = 1; for (const q of pads) k *= smooth(q.r0, q.r1, R * Math.hypot(u[0] - q.u[0], u[1] - q.u[1], u[2] - q.u[2]));
       return k * Math.max(channel(X, Z, s, g ? G[3] : 0.25), cone(X, Z, s).lake);
     },
+    // what the map says is there: shares of sea, ice and dry land, and how mountainous; null without a map
+    cover(u, out = { sea: 0, ice: 0, dry: 0, rugged: 0, high: 0 }) {
+      const f = faceOf(u); onFace(f, u, st); const x = st[0], y = st[1], g = gridFor(f, x, y, 0); if (!g) return null;
+      out.high = gridHeight(g, g.height, x, y); gridGround(g, x, y, G);
+      out.ice = smooth(0.4, 0.6, G[1]); const land = 1 - out.ice; out.sea = p.living ? smooth(-4, -40, out.high) * land : 0; out.dry = p.living ? smooth(0.35, 0.65, G[2]) * (land - out.sea) : 0; out.rugged = G[4]; return out;
+    },
     // level of open water at a place, m, or null where there cannot be any
     water(u) {
       if (local && local.weight(u) > 0.5) return local.water;
