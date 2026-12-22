@@ -325,5 +325,5 @@ export function createPlanting({ seed, leaf, windK, ground, cloudU, spots }) {
     });
     m.castShadow = m.receiveShadow = true; m.frustumCulled = false; group.add(m);
   }
-  return { group, update(t) { mat.userData.u.uTime.value = t; } };
+  return { group, update(t) { mat.userData.u.uTime.value = t; }, dispose() { for (const m of group.children) { m.geometry.dispose(); m.dispose(); } mat.dispose(); } };
 }

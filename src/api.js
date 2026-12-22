@@ -21,6 +21,7 @@ import { research } from './solar/research-client.js';
 //   planetarium.act('board' | 'getout' | 'callrover' | 'view' | 'lights' | 'upright') → the rover: get in (stand next to it), get out, call it, …
 //   planetarium.act('object')     → object to the last speeding fine from Mars while its letter is open; fines so far: where().rover.fines
 //   planetarium.act('callship')   → on the ground, far from the ship: it comes and lands close by; where().at has your place (lat, lon) and the way to the ship
+//   planetarium.act('lift')       → on a city world: the lift beside a landmark, up or down; down by a canal: the rescue that brings you up again
 //   planetarium.drive({ throttle, steer, brake, handbrake, boost, seconds }) → in the rover: pedals and wheel for a while (steer 1 = right)
 //   planetarium.drive({ x, z })    → in the rover: it drives there by itself (metres east and south of the ship); its state is in where().rover
 //   planetarium.standAt(28, 86.9) → on foot anywhere on the Earth (degrees north and east); false if that is no such place
@@ -28,7 +29,9 @@ import { research } from './solar/research-client.js';
 //   planetarium.goTo('Starman')    → the Tesla Roadster on its real orbit (travel, aim and fire work too); there is also a teapot
 //   planetarium.oops()             → deletes the Sun; oops(false) puts it back, without an argument: the other of the two
 //   planetarium.revenge()          → Pluto comes back with Jupiter's mass and flies at the Earth (invented)
-//   planetarium.minds()            → what the Lanternfolk (invented) remember of you, for every city world you have visited:
+//   planetarium.act('kidnap')      → next to a young animal: it is yours (where().pets), comes along to other worlds, and its herd is furious; 'putdown' sets it on its feet.
+//                                    Whoever may attack has dangerous: true in where().nearby; 'interact' within 20 m of the Ikkar is a greeting and saves your skin
+//   planetarium.minds()            → what the peoples of the city worlds (invented) remember of you, for every city world you have visited:
 //                                    [{ world, visits, first, last, deeds, trust, fear, curiosity, stance, beliefs }]; kept in this browser, fades in 90 days
 //   planetarium.forgetMe()         → they forget all of it
 //   planetarium.join()             → be seen by, and see, others on the same world (asks the visitor first; so far only with ?live in the address)
@@ -38,7 +41,7 @@ import { research } from './solar/research-client.js';
 //   planetarium.invite()           → a link that leads to where you stand; null if others cannot come there
 //   planetarium.emote('wave')      → a gesture: wave, hello, follow, look, tea, thanks, sorry, oops, bye (keys 1 to 9)
 //   planetarium.say('hello')       → a line on the screen
-//   planetarium.on('land', cb)     → events: land, takeoff, jump, arrive, destroyed, supernova, mission, system, say, oops, revenge, fine, objection, remark (a Lanterner said something: name, text, about, stance, ai: true if a language model wrote it),
+//   planetarium.on('land', cb)     → events: land, takeoff, jump, arrive, destroyed, supernova, mission, system, say, oops, revenge, fine, objection, lift (to: platform, plaza or rim), caught (by), kidnap (name, species), remark (a Lanterner said something: name, text, about, stance, ai: true if a language model wrote it),
 //                                    visitors (online, name), room, came, left, emote (name, what)
 export function createApi(adapter) {
   const listeners = new Map();

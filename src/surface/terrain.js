@@ -11,6 +11,9 @@ import { CLOUD_GLSL, CLOUD_SKY_GLSL } from './clouds.js';
 import { groundRange } from '../solar/site.js';
 import { createField } from './field.js';
 import { createFrame } from './frame.js';
+import { createPlan, PLAN_GLSL } from './city-map.js';
+import { ROAD_GLSL } from './city-bridges.js';
+import { WALL } from './boroughs.js';
 import { localGround, placeAxes } from './localground.js';
 
 
@@ -41,7 +44,7 @@ export function heightField(spec) {
     const R = Math.max(1000, spec.radiusKm * 1000), s = (spec.seed | 0) % 100000, a = hash(1, 2, s) * 6.28, z = hash(3, 4, s) * 1.4 - 0.7, r = Math.sqrt(1 - z * z);
     field = createField({ kind: spec.kind, living: spec.kind === 'terran' || spec.kind === 'ocean', seed: spec.seed, R });
     if (spec.place) { const l = localGround(spec.place.place, R), p = pointIn(spec.place, R); field.setLocal(l); frame = createFrame([[R, 0, 0], [0, R, 0], [0, 0, R]], p, l.axes.e); }
-    else frame = createFrame([[R, 0, 0], [0, R, 0], [0, 0, R]], [r * Math.cos(a), z, r * Math.sin(a)]);
+    else { const u = [r * Math.cos(a), z, r * Math.sin(a)]; frame = createFrame([[R, 0, 0], [0, R, 0], [0, 0, R]], field.boroughs?.where(u).b.u ?? u); }
     if (spec.kind !== 'gas') field.setPads([landingPad(field, frame.u0, !!spec.place)]);
   }
   return groundView(field, frame);
@@ -242,12 +245,17 @@ const KIND_FRAG = {
     hd = (n3 - 0.5) * 0.08 * fade + (n2 - 0.5) * 0.35 + (tuft - 0.5) * 0.03 * fade * (1.0 - rockF) + (n4 - 0.5) * 0.01
       + rockF * (strata - 0.5) * 0.3;`,
   city: `
-    vec2 pz = wp.xz - uHome;
-    vec2 cell = pz / 52.0;  // same translated grid as city.js
+    #ifdef TLOW
+      const float ROOFS = 1300.0;
+    #else
+      const float ROOFS = 3400.0;
+    #endif
+    vec4 own; vec2 ways; vec4 lie = cityPlan(wp.xz, own, ways); vec2 pz = lie.xy; float edge = lie.z;      // same grid as city.js
+    vec2 cell = pz / 52.0;
     vec2 fc = abs(fract(cell + 0.5) - 0.5) * 52.0;      // distance from street centre lines
-    float fcm = min(fc.x, fc.y);
-    float street = 1.0 - smoothstep(5.5, 5.6, fcm);
-    float kerb = smoothstep(5.4, 5.6, fcm) * (1.0 - smoothstep(5.8, 6.0, fcm));
+    float fcm = min(fc.x, fc.y), fine = 1.0 - smoothstep(1.5, 6.0, fw), soft = max(0.1, fw * 0.7);
+    float street = 1.0 - smoothstep(5.5, 5.5 + soft, fcm);
+    float kerb = smoothstep(5.4, 5.6, fcm) * (1.0 - smoothstep(5.8, 6.0, fcm)) * (1.0 - smoothstep(0.2, 0.8, fw));
     float r = length(pz);
     float plaza = smoothstep(46.0, 45.0, r);
     // plaza: concentric rings of stone setts with radial joints, a mosaic ring and a darker inner disc
@@ -276,18 +284,43 @@ const KIND_FRAG = {
     // sidewalks: square slabs; streets: asphalt with dashed lane lines
     vec2 tile = abs(fract(pz / 2.0) - 0.5);
     float grout = smoothstep(0.46, 0.5, max(tile.x, tile.y)) * fade;
-    vec3 walk = vec3(0.5, 0.5, 0.52) * (0.95 + 0.1 * n2);
-    vec3 asphalt = vec3(0.09, 0.095, 0.11) * (0.85 + 0.3 * n2 + 0.1 * n3);
-    float dash = (1.0 - smoothstep(0.08, 0.14, fcm)) * step(0.5, fract((fc.x < fc.y ? pz.y : pz.x) / 6.0));
-    asphalt = mix(asphalt, vec3(0.85, 0.8, 0.6), dash * 0.8);
+    vec3 walk = vec3(0.4, 0.4, 0.41) * (0.95 + 0.1 * n2);
+    vec3 asphalt = vec3(0.075, 0.08, 0.09) * (0.85 + 0.3 * n2 + 0.1 * n3);
+    float dash = (1.0 - smoothstep(0.08, 0.14, fcm)) * step(0.5, fract((fc.x < fc.y ? pz.y : pz.x) / 6.0)) * (1.0 - smoothstep(0.1, 0.4, fw));
+    asphalt = mix(asphalt, vec3(0.7, 0.68, 0.6), dash * 0.8);
+    // beyond the houses that are built (city.js) the blocks show their roofs
+    vec2 lot = floor(cell); float roof = sh21(lot + own.z * 91.0), roofs = smoothstep(ROOFS, 1.3 * ROOFS, dist);
+    vec3 top = mix(vec3(0.34, 0.33, 0.31), mix(vec3(0.16, 0.17, 0.19), vec3(0.13, 0.17, 0.08), step(0.86, roof)), step(0.55, roof)) * (0.7 + 0.6 * fract(roof * 17.0));
+    top = mix(vec3(0.24), top, 1.0 - smoothstep(18.0, 60.0, fw));
     col = mix(walk * (1.0 - 0.22 * grout), asphalt, street);
-    col = mix(col, vec3(0.7, 0.7, 0.72), kerb);
+    col = mix(col, vec3(0.6, 0.6, 0.62), kerb);
+    col = mix(col, mix(top, asphalt, street * 0.8), roofs);
+    float lane = dash * street * (1.0 - plaza);
+    vec3 lamps = vec3(1.0, 0.8, 0.4) * lane * (0.02 + 0.45 * (1.0 - uDay)) * fine;
+    // boulevards from plaza to plaza (the same paving as on the bridges)
+    if (ways.x < 14.0 + fw && ways.y > 40.0) {
+      vec3 bc; ${ROAD_GLSL('ways', 'bg', 'bc')} float on = smoothstep(13.0 + soft, 13.0, ways.x) * smoothstep(44.0, 48.0, r); col = mix(col, bc, on); lamps = mix(lamps, bg, on); street *= 1.0 - on; kerb *= 1.0 - on; grout *= 1.0 - on;
+    }
+    // the promenade along the rim
+    float rim = smoothstep(36.0 + soft, 36.0, edge) * lie.w; col = mix(col, vec3(0.47, 0.46, 0.44) * (0.92 + 0.12 * n2) * (1.0 - 0.2 * grout), rim * step(13.0, ways.x)); street *= 1.0 - rim;
     col = mix(col, stone * (1.0 - 0.3 * jointP), plaza);
     col *= 0.92 + 0.12 * n2;
     float ring = smoothstep(0.6, 0.0, abs(r - 30.0)) * plaza;
     glow += vec3(0.5, 0.8, 1.0) * ring * (0.25 + 0.9 * (1.0 - uDay));
-    float lane = street * (1.0 - plaza) * (1.0 - smoothstep(0.1, 0.4, fcm)) * step(0.5, fract(dot(pz, vec2(1.0)) / 6.0));
-    glow += vec3(1.0, 0.8, 0.4) * lane * (0.05 + 0.6 * (1.0 - uDay));
+    glow += lamps * (1.0 - plaza);
+    // seen from afar at night: a carpet of lights
+    glow += (vec3(1.0, 0.68, 0.34) * (0.05 + 0.5 * step(0.62, roof) * fract(roof * 31.0)) + vec3(0.6, 0.75, 1.0) * 0.4 * step(0.93, roof)) * roofs * (1.0 - uDay) * 0.35 * (1.0 - rim);
+    // down the wall to the canal: storeys behind a stone front, a terrace every eight of them; on the quay slabs again
+    float wall = smoothstep(${(WALL + 2).toFixed(1)}, ${(WALL - 1).toFixed(1)}, edge) * smoothstep(-2.0 - fw, 0.5, edge) * lie.w;
+    if (wall > 0.0) {
+      float hu = abs(wn.x) > abs(wn.z) ? wp.z : wp.x, up = alt - 3.0; vec2 wc = vec2(hu / 3.1, up / 3.6), wf = fract(wc), wi = floor(wc); float far = smoothstep(0.35, 1.3, max(fwidth(wc.x), fwidth(wc.y)));
+      float terr = step(fract(up / 28.8), 0.10), win = step(0.2, wf.x) * step(wf.x, 0.8) * step(0.24, wf.y) * step(wf.y, 0.84) * (1.0 - terr), lit = step(0.6, sh21(wi)); vec3 lampC = mix(vec3(1.0, 0.7, 0.36), vec3(0.75, 0.88, 1.0), step(0.75, sh21(wi + 9.0)));
+      vec3 front = mix(vec3(0.42, 0.38, 0.33), vec3(0.34, 0.35, 0.36), step(0.5, sh21(vec2(floor(hu / 24.8), 3.0)))) * (0.75 + 0.4 * svn(vec2(hu * 0.7, up * 0.06))); front = mix(front, vec3(0.5, 0.49, 0.46), terr);
+      vec3 wcol = mix(front, vec3(0.03, 0.04, 0.05), mix(win, 0.33, far)); col = mix(col, wcol, wall);
+      glow = mix(glow, lampC * mix(win * lit, 0.13, far) * (0.05 + 0.8 * (1.0 - uDay)), wall);
+    }
+    float quay = smoothstep(1.0, -1.0, edge) * lie.w; col = mix(col, vec3(0.36, 0.35, 0.33) * (0.9 + 0.2 * n2) * (1.0 - 0.25 * grout), quay); col = mix(col, vec3(0.05, 0.06, 0.05), smoothstep(0.8, -0.6, alt));
+    glow = mix(glow, vec3(1.0, 0.75, 0.45) * (1.0 - uDay) * 0.35 * exp(-pow(fract((pz.x + pz.y) / 30.0) - 0.5, 2.0) * 60.0) * step(-22.0, edge), quay);
     // warm pools of light under the plaza lamps at night (14 lamps on a 38 m circle)
     #ifdef TLOW
       glow += vec3(1.0, 0.75, 0.45) * col * exp(-(r - 37.5) * (r - 37.5) / 20.0) * 0.8 * (1.0 - uDay);
@@ -296,7 +329,7 @@ const KIND_FRAG = {
       float ld = length(pz - vec2(cos(la), sin(la)) * 38.0);
       glow += vec3(1.0, 0.75, 0.45) * col * exp(-ld * ld / 30.0) * 3.0 * (1.0 - uDay);
     #endif
-    hd = -grout * 0.01 - jointP * 0.01 + kerb * 0.06 - street * 0.04 + (n3 - 0.5) * 0.004 * fade;`,
+    hd = (-grout * 0.01 - jointP * 0.01 + kerb * 0.06 - street * 0.04) * fine + (n3 - 0.5) * 0.004 * fade;`,
 };
 
 // Close-up textures (groundtex.js) per kind: a base, a second one where the mask says so, bare rock where it is steep.
@@ -317,11 +350,15 @@ export const DETAIL = {
 // ice as hard as rock under a thick cold sky (Titan): sand and cobbles, never snow
 export const isHazyIce = (spec) => spec.kind === 'ice' && spec.tempK < 130 && spec.pressureBar > 0.1;
 
+// where the streets run (city-map.js): one for all the materials a city world's ground is drawn with
+const plans = new WeakMap();
+export function planOf(field) { if (!field?.boroughs) return null; let p = plans.get(field); if (!p) plans.set(field, p = createPlan(field)); return p; }
+
 // env (normal quality): { tex: groundTextures(), relief: { value: 0..1, how deep the ground near by is }, cloudU }
 // clip: for the pieces of clipmap.js: { clip, eye, mid, sink } (their uniforms); far: the globe's own picture of the
 // region, for the ground further away than one can tell its kind: { tFar, uFarM, uFarO, uFarK } (descent.js);
 // share: uniforms of another ground's material that this one has in common with it (the sun, say)
-export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground?.far ?? null, share = null } = {}) {
+export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground?.far ?? null, share = null, field = spec.ground?.field } = {}) {
   const c = spec.colors || {};
   const kind = KIND_FRAG[spec.kind] ? spec.kind : 'rock';
   const mat = low ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshPhongMaterial({ color: 0xffffff, specular: new THREE.Color(0.04, 0.04, 0.04) });
@@ -343,7 +380,7 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
     return t;
   };
   const u = {
-    ...clip, ...far,
+    ...clip, ...far, ...(kind === 'city' && field && planOf(field).uniforms),
     ...(real && { tPhotoN: { value: photo(real.photoNear) }, tPhotoF: { value: photo(real.photoFar) }, uPhoto: { value: new THREE.Vector4(spec.place.ox, spec.place.oz, real.near.half, real.far.half) }, tPave: { value: null }, uPave: { value: new THREE.Vector4() }, uPaveK: { value: new THREE.Vector2() } }),
     uC1: { value: new THREE.Color().fromArray((low ? (v) => v : natural)(c.ground || [0.5, 0.5, 0.5])) },
     uC2: { value: new THREE.Color().fromArray((low || spec.kind !== 'ocean' ? (v) => v : natural)(c.ground2 || c.ground || [0.4, 0.4, 0.4])) },
@@ -355,7 +392,7 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
     uSunCol: { value: new THREE.Color(1, 1, 1) },
     uSunDirW: { value: new THREE.Vector3(0, 1, 0) },
     uSkin: { value: 0 },
-    uHome: { value: new THREE.Vector2() }, uMapO: { value: new THREE.Vector2(spec.ground?.frame.x0 ?? 0, spec.ground?.frame.z0 ?? 0) },   // where the middle of the city's plaza and of the map are
+    uMapO: { value: new THREE.Vector2(spec.ground?.frame.x0 ?? 0, spec.ground?.frame.z0 ?? 0) },   // where the middle of the map is
     tMap: { value: tint }, uMapHalf: { value: map?.half ?? 1 },
     ...(!low && { tGA: env.tex.use(det.a), tGB: env.tex.use(det.b), tGR: env.tex.use(det.r ?? 'rock'), tCA: env.tex.use(`${det.a}-c`), tCB: env.tex.use(`${det.b}-c`), tCR: env.tex.use(`${det.r ?? 'rock'}-c`), uGW: { value: new THREE.Vector3(...det.w) }, uRelief: env.relief, ...env.cloudU }),
     ...share,
@@ -365,10 +402,10 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
   patchMaterial(mat, 'terrain-' + kind + (hazy ? '-hazy' : '') + (low ? '-low' : '') + (map ? '-map' : '') + (real ? '-place' : '') + (clip ? '-clip' : '-skin') + (far ? '-far' : ''), {
     uniforms: u,
     ...TERRAIN_GLSL,
-    fragPars: `${GLSL_NOISE}${GRASS_GLSL}
+    fragPars: `${GLSL_NOISE}${GRASS_GLSL}${kind === 'city' ? PLAN_GLSL : ''}
       ${low ? '' : `${GROUND_GLSL}${HUE_GLSL}${CLOUD_GLSL} uniform sampler2D tGA, tGB, tGR, tCA, tCB, tCR; uniform vec3 uGW; uniform float uRelief;`}
       varying float vShade, vAlt;
-      uniform vec3 uC1; uniform vec3 uC2; uniform float uTime; uniform float uDay; uniform vec2 uWind, uHome; uniform float uHot;
+      uniform vec3 uC1; uniform vec3 uC2; uniform float uTime; uniform float uDay; uniform vec2 uWind; uniform float uHot;
       #ifdef CLIP
         uniform vec4 uClip; uniform vec3 uMid; uniform float uSink;
       #endif
@@ -537,7 +574,7 @@ export function createTerrain(spec, hf, low, env = null, now = true) {
   geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N * M * 3).fill(0), 3));
   const cosT = new Float32Array(M), sinT = new Float32Array(M);
   for (let j = 0; j < M; j++) { cosT[j] = Math.cos(j / M * Math.PI * 2); sinT[j] = Math.sin(j / M * Math.PI * 2); }
-  const mat = terrainMaterial(spec, low, env);
+  const mat = terrainMaterial(spec, low, env, { field: hf.field });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;
   const centre = new THREE.Vector2(1e9, 1e9);

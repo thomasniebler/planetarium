@@ -56,6 +56,7 @@ import * as gravity from './gravity.js';
 import { createMilkyWayDetail } from './mwdetail.js';
 import { createApi } from '../api.js';
 import { createMinds } from '../surface/minds.js';
+import { peopleOf } from '../surface/peoples.js';
 import { createVisitors } from '../net/visitors.js';
 import { EMOTES } from '../net/emotes.js';
 import { readInvitation, beside, roomOf } from '../net/place.js';
@@ -474,7 +475,7 @@ function goToLife() {
   if (!f) { toast('No life found within 6,500 light-years of here.'); return null; }
   if (craft.on) setShip(false);
   setFocus(f.it.name);
-  toast(`Nearest life from here: ${f.it.name}, ${f.distLy < 10 ? f.distLy.toFixed(1) : Math.round(f.distLy)} light-years away – ${f.worlds.map((w) => `${w.planet} (${w.kind === 'city' ? 'a city world with the Order of the Slow Lantern' : `${w.aliens} kinds of aliens`})`).join(', ')}. When you arrive, press F to take the ship and fly down.`, 14);
+  toast(`Nearest life from here: ${f.it.name}, ${f.distLy < 10 ? f.distLy.toFixed(1) : Math.round(f.distLy)} light-years away – ${f.worlds.map((w) => `${w.planet} (${w.kind === 'city' ? `a city world, home of ${peopleOf({ name: w.planet }).name}` : `${w.aliens} kinds of aliens`})`).join(', ')}. When you arrive, press F to take the ship and fly down.`, 14);
   return { star: f.it.name, distLy: f.distLy, worlds: f.worlds };
 }
 // a star picked to look at (Go to, a click): without known planets it gets its invented ones
@@ -667,7 +668,7 @@ function enterExoShip(host, from = null) {
   const cityHere = worlds.filter((w) => w.kind === 'city').map((w) => w.name), lifeHere = worlds.filter((w) => w.kind !== 'city' && w.life.aliens > 0).map((w) => w.name);
   const belts = exoLayer.belts.filter((b) => b.kind !== 'cloud'), extra = ` Belts: ${belts.map(beltText).join('; ')}. Moons, where there are any, are invented.`;
   const n = sys.planets.length, what = `${n} ${sys.invented ? 'invented' : 'known'} planet${n === 1 ? '' : 's'}`;
-  const life = `${cityHere.length ? ` City world${cityHere.length > 1 ? 's' : ''} (home of the Order of the Slow Lantern): ${cityHere.join(', ')}.` : ''}${lifeHere.length ? ` Alive with aliens: ${lifeHere.join(', ')}.` : ''}`;
+  const life = `${cityHere.length ? ` City world${cityHere.length > 1 ? 's' : ''} (${cityHere.map((n) => `${n}, home of ${peopleOf({ name: n }).name}`).join('; ')}).` : ''}${lifeHere.length ? ` Alive with aliens: ${lifeHere.join(', ')}.` : ''}`;
   if (!from && here) toast(n ? `Reaching ${host.name}: ${what}, drawn at their true sizes.${extra}${life} Click a name to turn towards it; fly down to land. ${sys.invented ? '(No planets are known around this star: these are made up from its type, the same on every visit.)' : '(Their surfaces are invented: nobody knows what they look like.)'}`
     : `Arrived at ${host.name}. It has no planets${sys.invented ? ' (in this made-up universe; nothing is known about real ones here)' : ''}. Fly on to another star.`, 14);
   showMode(); emitApi('system', { star: host.name });
@@ -991,7 +992,7 @@ fView.add(params, 'paths').name('Galaxy paths');
 fView.add(params, 'labels').name('Labels').onChange((v) => { labelRoot.style.display = v ? '' : 'none'; });
 
 gui.add(params, 'sound').name('Sound (M)').onChange((v) => setSound(v));
-gui.add({ forget: () => forgetMe() }, 'forget').name('Forget me (Lanternfolk)');
+gui.add({ forget: () => forgetMe() }, 'forget').name('Forget me (city peoples)');
 const vr = createVR({ renderer, scene, camera });
 vr.state.onSupport = (ok) => { if (ok) fView.add({ go: () => vr.enter().catch((e) => toast(`VR did not start: ${e.message}`)) }, 'go').name('Enter VR (experimental)'); };
 const PHONE = Math.min(innerWidth, innerHeight) < 500;
@@ -1117,7 +1118,7 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
   extra: [
     { label: 'Oops · delete the Sun (or put it back)', aliases: ['Ups', 'Oops'], run: () => oops() },
     { label: 'Pluto’s revenge (invented)', aliases: ['Pluto’s revenge', 'Revenge'], run: () => plutosRevenge() },
-    { label: 'Forget me · the Lanternfolk lose their memory of you', aliases: ['Forget me', 'Delete memory'], run: () => forgetMe() },
+    { label: 'Forget me · the city peoples lose their memory of you', aliases: ['Forget me', 'Delete memory'], run: () => forgetMe() },
     ...(query.has('live') ? [{ label: 'Where everybody is · other visitors in the universe', aliases: ['Players', 'Visitors', 'Who is where'], run: () => playerMap.open() }] : []),
     ...ODDITIES.map(o => ({ label: 'Go to ' + o.title, name: o.name, aliases: [o.title, ...o.aliases], secret: !o.listed,
       detail: () => searchDetail({ name: o.name }), run: () => { setMode('space'); pendingPlanet = null; setFocus(o.name); } })),
@@ -1497,7 +1498,7 @@ async function landOn(i, u, layer = craft.local === 'exo' ? 'exo' : 'sun', { tok
   const L = layer === 'exo' ? exoLayer : solar;
   endDescent(); L.settle(); L.hold = true; heldAt = L.sim.t + (L.t ?? 0);
   const spec = surface.descent.direct(planetFor(layer, i), u, { place, east: !!place });
-  onSurface = { layer, body: i, up: unit(spec.ground.frame.O), u, spec };
+  onSurface = { layer, body: i, up: unit(spec.ground.frame.O), u: spec.ground.frame.u0, spec };   // (a city's ground begins at the nearest plaza)
   pack(); surface.enter(spec); onFoot();
 }
 // 'lat,lon' or { lat, lon } -> { lat, lon }, or null if that is no place on the Earth
@@ -1518,7 +1519,7 @@ const visitors = query.has('live') ? createVisitors({
   url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/live`, toast, emit: (type, d) => emitApi(type, d), near: () => (onSurface && surface?.others) || [], where: whereIAm, tellOf: (p) => describe(p, knowPlaces),
   here() {
     if (!onSurface || !surface?.active) return null; const { layer, body: i } = onSurface, kind = onSurface.spec.kind, name = bodyName(i);
-    if (kind === 'city' || kind === 'gas') return { why: `Other visitors cannot be met on ${name} yet: ${kind === 'gas' ? 'everyone has a platform of their own.' : 'the streets are still laid out anew for everyone.'}` };
+    if (kind === 'gas') return { why: `Other visitors cannot be met on ${name} yet: everyone has a platform of their own.` };
     if (!asEverybodySees(layer)) return { why: 'You are in a universe of your own making now. The others are in the one where that did not happen.' };
     return { host: layer === 'exo' ? exoHost.name : 'Sun', name, u: surface.spot };
   },
@@ -1611,7 +1612,7 @@ function followInvitation() {
 }
 function forgetMe() {
   const gone = minds.forget(); surface?.forgotten();
-  toast(gone ? 'Forgotten. The Lanternfolk look at you with friendly, empty curiosity. Nothing about you is left in this browser\'s memory of them.' : 'They have forgotten you for now, but this browser did not let the stored memory be deleted.', 7);
+  toast(gone ? 'Forgotten. The peoples of the cities look at you with friendly, empty curiosity. Nothing about you is left in this browser\'s memory of them.' : 'They have forgotten you for now, but this browser did not let the stored memory be deleted.', 7);
   return gone;
 }
 const readySurface = () => (surfaceLoading ??= import('../surface/surface.js').then((m) => (surface = m.createSurface({ renderer, hud: surfaceHud, low: LOW, minds, voice, visitors, ...(PHONE && { texSize: 512, cloudSize: { width: 1920, height: 576 } }) }))));   // a small screen, and less memory
@@ -1655,6 +1656,8 @@ function handleSurface(ev) {
   else if (ev.type === 'takeoff') { const w = leaveSurface(); resumeShipAt(w); emitApi('takeoff', { body: bodyName(w.body) }); }
   else if (ev.type === 'jump') { const { type, ...jump } = ev; emitApi('jump', { body: bodyName(onSurface.body), ...jump }); }
   else if (ev.type === 'remark') { const { type, ...said } = ev; emitApi('remark', { body: bodyName(onSurface.body), ...said }); }
+  else if (ev.type === 'caught' || ev.type === 'kidnap') { const { type, ...what } = ev; emitApi(type, { body: bodyName(onSurface.body), ...what }); }
+  else if (ev.type === 'lift') emitApi('lift', { body: bodyName(onSurface.body), to: ev.to });
   else if (ev.type === 'fine' || ev.type === 'objection') { const { type, ...fine } = ev; emitApi(type, { body: bodyName(onSurface.body), ...fine }); }
   else if (ev.type === 'shootSky') {
     const sim = onSurface.layer === 'exo' ? exoLayer.sim : solar.sim;
@@ -2129,6 +2132,7 @@ const { api, emit: emitApi } = createApi({
       missions: MISSIONS.map((m) => ({ id: m.id, text: m.text, done: !!m.done })),
       gravity: api.gravity(), course: trip ? trip.name : course?.name ?? null,
       nearby: onSurface && surface ? surface.nearby(60).slice(0, 12) : null,
+      pets: (onSurface && surface?.pets) || null,
       rover: (onSurface && surface?.rover) || null,
       at: (onSurface && surface?.active && surface.at) || null,
       can: (onSurface && surface?.active && surface.can) || null,

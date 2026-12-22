@@ -4,84 +4,23 @@
 // (weight grows with volume, the strength of a leg only with its cross-section), and the hide follows the ground.
 import * as THREE from 'three';
 import { rng } from './noise.js';
-import { muscle, distance, buildSkin } from './creature-mesh.js';
-
-export const KIND = { skin: 0, eye: 1, horn: 2, metal: 3, fin: 4, cloth: 5 };
-const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-const lerp = (a, b, t) => a + (b - a) * t;
-const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-
-// ---- the building kit -------------------------------------------------------------------------------------------------
-class Rig {
-  constructor() { this.bones = []; this.muscles = []; this.parts = []; this.legs = []; this.eyes = []; this.arms = []; this.wings = []; this.neck = []; this.tail = []; this.spine = []; }
-  bone(name, parent, x, y, z) { this.bones.push({ name, parent, p: [x, y, z] }); return this.bones.length - 1; }
-  at(b) { return this.bones[b].p; }
-  add(bone, a, b, ra, rb, o) { this.muscles.push(muscle(bone, a, b, ra, rb, o)); }
-  // both sides of the body at once
-  pair(bones, a, b, ra, rb, o) { for (const s of [1, -1]) this.add(Array.isArray(bones) ? bones[s > 0 ? 0 : 1] : bones, [s * a[0], a[1], a[2]], [s * b[0], b[1], b[2]], ra, rb, o); }
-  field(x, y, z) { let d = 1e3; for (const m of this.muscles) if (!m.carve) d = Math.min(d, distance(m, x, y, z)); return d; }
-  // a horn, claw, finger or feeler: a tapering tube along points (bone: one index, or one per point)
-  tube(bone, pts, rad, kind, { segs = 8, color = null } = {}) {
-    const position = [], normal = [], index = [], skin = [], t = V(0, 0, 0), u = V(0, 0, 0), w = V(0, 0, 0), n = V(0, 0, 0), ref = V(0, 0, 0);
-    const P = pts.map((p) => (p.isVector3 ? p : V(...p)));
-    P.forEach((q, i) => {
-      t.copy(P[Math.min(P.length - 1, i + 1)]).sub(P[Math.max(0, i - 1)]).normalize();
-      if (!i) ref.set(Math.abs(t.y) > 0.9 ? 1 : 0, Math.abs(t.y) > 0.9 ? 0 : 1, 0);
-      u.copy(ref).addScaledVector(t, -ref.dot(t)).normalize(); ref.copy(u); w.crossVectors(t, u);
-      for (let k = 0; k <= segs; k++) {
-        const a = k / segs * Math.PI * 2; n.copy(u).multiplyScalar(Math.cos(a)).addScaledVector(w, Math.sin(a));
-        position.push(q.x + n.x * rad[i], q.y + n.y * rad[i], q.z + n.z * rad[i]); normal.push(n.x, n.y, n.z); skin.push(Array.isArray(bone) ? bone[i] : bone);
-      }
-    });
-    for (let i = 0; i < P.length - 1; i++) for (let k = 0; k < segs; k++) { const a = i * (segs + 1) + k, b = a + segs + 1; index.push(a, a + 1, b, a + 1, b + 1, b); }
-    this.parts.push({ position, normal, index, skin, kind, color });
-  }
-  // part of a sphere: an eyeball (local = the direction from its centre, z = where it looks) or an eyelid
-  ball(bone, c, r, dir, kind, { cap = Math.PI, segs = 20, color = null } = {}) {
-    const position = [], normal = [], index = [], skin = [], local = [], q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), V(...dir).normalize()), n = V(0, 0, 0);
-    const rings = Math.max(5, Math.round(segs * 0.6 * cap / Math.PI));
-    for (let i = 0; i <= rings; i++) for (let k = 0; k <= segs; k++) {
-      const a = k / segs * Math.PI * 2, b = i / rings * cap; n.set(Math.cos(a) * Math.sin(b), Math.sin(a) * Math.sin(b), Math.cos(b));
-      local.push(n.x, n.y, n.z); n.applyQuaternion(q); position.push(c[0] + n.x * r, c[1] + n.y * r, c[2] + n.z * r); normal.push(n.x, n.y, n.z); skin.push(bone);
-    }
-    for (let i = 0; i < rings; i++) for (let k = 0; k < segs; k++) { const a = i * (segs + 1) + k, b = a + segs + 1; index.push(a, b, a + 1, a + 1, b, b + 1); }
-    this.parts.push({ position, normal, index, skin, local, kind, color });
-  }
-  // a thin skin between rays (sail, frill, tail fin): rows of points, all rows equally long; bones per row
-  web(rows, bones, color) {
-    const position = [], normal = [], index = [], skin = [], local = [], m = rows[0].length, a = V(0, 0, 0), b = V(0, 0, 0);
-    rows.forEach((row, i) => row.forEach((p, j) => {
-      position.push(...p); skin.push(bones[i]); local.push(i, j / (m - 1), 0);
-      a.fromArray(rows[Math.min(rows.length - 1, i + 1)][j]).sub(b.fromArray(rows[Math.max(0, i - 1)][j]));
-      const c = V(...row[Math.min(m - 1, j + 1)]).sub(b.fromArray(row[Math.max(0, j - 1)])); a.cross(c); if (a.length() < 1e-9) a.set(1, 0, 0); a.normalize(); normal.push(a.x, a.y, a.z);
-    }));
-    for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < m - 1; j++) { const q = i * m + j; index.push(q, q + 1, q + m, q + 1, q + m + 1, q + m); }
-    this.parts.push({ position, normal, index, skin, local, kind: KIND.fin, color });
-  }
-  // an eye that sits in the skin where the line from p along dir leaves the head, with an upper and a lower lid
-  eye(head, p, dir, r, { k = 0.4, sink = 0.28 } = {}) {
-    const d = V(...dir).normalize(); let t = 0;
-    for (let k = 0; k < 60; k++) { const f = this.field(p[0] + d.x * t, p[1] + d.y * t, p[2] + d.z * t); t += Math.max(r * 0.05, -f); if (f > 0) break; }
-    const c = [0, 1, 2].map((i) => p[i] + d.getComponent(i) * (t - r * sink)), back = (k) => [0, 1, 2].map((i) => c[i] - d.getComponent(i) * r * k);
-    this.add(head, back(0.45), back(0.41), r * 1.1, r * 1.1, { k: r * k });
-    const eye = this.bone('eye', head, ...c), b = this.bone('lid', head, ...c), b2 = this.bone('lid2', head, ...c), dv = d.toArray();
-    this.ball(eye, c, r, dv, KIND.eye, { segs: 24 });
-    this.ball(b, c, r * 1.07, dv, KIND.skin, { cap: 1.62, segs: 20 }); this.ball(b2, c, r * 1.05, dv, KIND.skin, { cap: 1.62, segs: 20 });
-    this.eyes.push({ eye, lid: b, lid2: b2, dir: d, axis: V(0, 1, 0).cross(d).normalize(), side: Math.sign(c[0]) || 1 });
-  }
-}
-
-const mixC = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-const hsl = (h, s, l) => { const c = new THREE.Color().setHSL(((h % 1) + 1) % 1, s, l); return [c.r, c.g, c.b]; };
+import { buildSkin } from './creature-mesh.js';
+import { Rig, KIND, V, clamp, lerp, smooth, mixC, hsl, biteWeights } from './creature-kit.js';
+import { serpent, murrak, ikkar, myco, ool, pip } from './creature-folk.js';
+export { KIND };
 
 // Hide colours: earthy versions of the ground the animal lives on, dark above and pale below (countershading), with a
 // stronger colour kept for the few places that are for show.
 function hideColours(R, spec) {
   const g = spec.colors?.ground2 ?? [0.4, 0.35, 0.3], g1 = spec.colors?.ground ?? g, hs = {};
   new THREE.Color().setRGB(...mixC(g, g1, R())).getHSL(hs);
-  const h = lerp(hs.h, [0.07, 0.09, 0.1, 0.06, 0.03][Math.floor(R() * 5)], 0.35 + 0.5 * R()), s = Math.min(0.42, 0.14 + 0.28 * R());
+  const h = lerp(hs.h, [0.07, 0.09, 0.1, 0.06, 0.03][Math.floor(R() * 5)], 0.5 + 0.45 * R()), s = Math.min(0.42, 0.14 + 0.28 * R());
   const l = 0.3 + 0.17 * R();
+  // some do not hide at all: pale ones, near-black ones, and those whose colours say "do not eat me"
+  const way = R(), t = R();
+  if (way > 0.8) { const a = [0.02, 0.09, 0.13, 0.55, 0.62][Math.floor(t * 5)], L = 0.3 + 0.12 * R(); return { back: hsl(a, 0.62, L * 0.8), side: hsl(a + 0.02, 0.66, L), belly: hsl(a + 0.05, 0.4, 0.55), mark: hsl(0.08, 0.3, 0.035), show: hsl(a + 0.45, 0.6, 0.35), horn: hsl(0.08, 0.2, 0.1), iris: hsl(0.12, 0.8, 0.4) }; }
+  if (way > 0.68) return { back: hsl(h, 0.12, 0.1), side: hsl(h, 0.14, 0.13), belly: hsl(h, 0.14, 0.24), mark: hsl(h + 0.02, 0.4, 0.42), show: hsl(0.01 + 0.1 * t, 0.7, 0.35), horn: hsl(0.09, 0.15, 0.5), iris: hsl(0.1 + 0.1 * t, 0.85, 0.42) };
+  if (way > 0.56) return { back: hsl(h, 0.14, 0.52), side: hsl(h, 0.1, 0.62), belly: hsl(h, 0.06, 0.74), mark: hsl(h + 0.5 * t, 0.25, 0.24), show: hsl(0.95 + 0.1 * t, 0.45, 0.45), horn: hsl(0.09, 0.1, 0.2), iris: hsl(0.55 + 0.1 * t, 0.6, 0.35) };
   return { back: hsl(h, s, l * 0.62), side: hsl(h + 0.012, s * 0.95, l), belly: hsl(h + 0.025, s * 0.55, Math.min(0.6, l * 1.45)), mark: hsl(h - 0.02, s * 0.9, R() < 0.65 ? l * 0.32 : Math.min(0.72, l * 1.9)),
     show: hsl(R() < 0.6 ? 0.03 + 0.07 * R() : 0.5 + 0.1 * R(), 0.5, 0.36), horn: hsl(0.09, 0.2, 0.26 + 0.24 * R()),
     iris: hsl([0.1, 0.13, 0.05, 0.3, 0.55][Math.floor(R() * 5)], 0.62, 0.3) };
@@ -105,17 +44,17 @@ function walker(g, R) {
 
   // neck: bends from its first direction to its last, thick at the shoulders
   const nN = g.neckN; let p = [0, yb + 0.05, zc + 0.08], parent = chest, prev = p;
-  const nr = (t) => lerp(br * 0.62, 0.125 * g.head + 0.008, Math.pow(t, 0.7)) * lerp(1, st, 0.4);
+  const nr = (t) => g.torso ? lerp(g.torso, g.torso * 0.94, t) * (1 - 0.58 * smooth(0.5, 0.95, t)) : lerp(br * 0.62, 0.125 * g.head + 0.008, Math.pow(t, 0.7)) * lerp(1, st, 0.4);
   for (let i = 0; i < nN; i++) {
     const b = r.bone('neck' + i, parent, ...X(...p)); r.neck.push(b); parent = b;
     const e = lerp(g.neck0, g.neck1, nN > 1 ? i / (nN - 1) : 1), q = [0, p[1] + Math.sin(e) * g.neck / nN, p[2] + Math.cos(e) * g.neck / nN];
-    r.add(b, X(...p), X(...q), nr(i / nN) * h, nr((i + 1) / nN) * h, { k: 0.08 * h, w: [0.78, 1.05, 1] });
-    if (i === 0) r.add(b, X(0, prev[1] - 0.12, prev[2] - 0.02), X(q[0], q[1] - 0.05, q[2]), br * 0.45 * h, nr(1 / nN) * 0.8 * h, { k: 0.1 * h, w: [0.7, 1, 1] });
+    r.add(b, X(...p), X(...q), nr(i / nN) * h, nr((i + 1) / nN) * h, { k: 0.08 * h, w: g.torso ? [1.12, 1, 0.9] : [0.78, 1.05, 1] });
+    if (i === 0 && !g.torso) r.add(b, X(0, prev[1] - 0.12, prev[2] - 0.02), X(q[0], q[1] - 0.05, q[2]), br * 0.45 * h, nr(1 / nN) * 0.8 * h, { k: 0.1 * h, w: [0.7, 1, 1] });
     prev = p; p = q;
   }
   const hs = g.head * 0.62 * h;                                   // head: s = its unit of length
   const hp = X(...p), H = (x, y, z) => [hp[0] + x * hs, hp[1] + y * hs, hp[2] + z * hs], head = r.bone('head', parent, ...hp), sn = g.snout, mw = g.muzzle;
-  r.head = head;
+  r.head = head; r.X = X; r.yb = yb; r.hs = hs;
   r.add(head, H(0, 0.04, 0.0), H(0, 0.03, 0.3), 0.2 * hs, 0.18 * hs, { k: 0.1 * hs, w: [0.88, 0.95, 1] });
   r.add(head, H(0, 0.0, 0.26), H(0, -0.055, 0.32 + sn), 0.155 * hs, 0.088 * hs, { k: 0.09 * hs, w: [mw, 0.95, 1] });
   r.add(head, H(0, -0.045, 0.3 + sn), H(0, -0.05, 0.34 + sn), 0.086 * hs, 0.08 * hs, { k: 0.05 * hs, w: [mw * 1.12, 0.85, 1] });
@@ -128,24 +67,35 @@ function walker(g, R) {
   r.pair(head, H(0.045 * mw, 0.0, 0.385 + sn), H(0.05 * mw, 0.012, 0.36 + sn), 0.02 * hs, 0.016 * hs, { carve: true, k: 0.012 * hs });
   const eyeAt = [[0.19, 0.06, 0.054], [0.33, 0.045, 0.034], [0.05, 0.1, 0.03]];
   for (let i = 0; i < g.eyes / 2; i++) for (const s of [1, -1]) r.eye(head, H(0, eyeAt[i][1], eyeAt[i][0]), [s, 0.16, i === 2 ? -0.1 : 0.42], eyeAt[i][2] * hs * g.eyeSize);
+  if (g.teeth) { r.weigh = biteWeights(head, jaw, hp, hs, -0.122, 0.2); r.maw = { at: hp, hs, y0: -0.122, z0: 0.2 }; }
+  if (g.teeth) for (const s of [1, -1]) for (let i = 0; i < 9; i++) {
+    const t = i / 8, z = 0.2 + (sn + 0.17) * t, x = s * (0.125 - 0.055 * t) * mw, L = g.teeth * (i === 7 || i === 3 ? 0.11 : 0.055 + 0.02 * (i % 2));
+    for (const [b, y, d] of [[head, -0.085, -1], [jaw, -0.13, 0.7]]) r.tube(b, [0, 0.5, 1].map((q) => H(x * (1.05 - 0.1 * q), y - 0.035 * t + d * L * q, z - 0.035 * q * q)), [0.017, 0.012, 0.001].map((v) => v * hs), KIND.horn, { segs: 6, color: [0.66, 0.62, 0.5] });
+  }
+  if (g.fangs) for (const s of [1, -1]) r.tube(jaw, [0, 0.3, 0.6, 0.85, 1].map((q) => H(s * (0.12 + 0.12 * Math.sin(q * 2.6)), -0.13 - 0.12 * q, 0.3 + sn + g.fangs * q)), [0.06, 0.055, 0.04, 0.02, 0.001].map((v) => v * hs), KIND.horn, { segs: 9, color: [0.06, 0.035, 0.03] });
+  if (g.ears) for (const s of [1, -1]) {
+    const rows = [], bs = []; for (let i = 0; i <= 10; i++) { const a = 0.35 + i / 10 * 1.0, L = g.ears * Math.pow(Math.sin(Math.PI * (i + 0.6) / 11.2), 0.7); bs.push(head); rows.push([0, 0.33, 0.66, 1].map((q) => H(s * (0.12 + L * q * Math.cos(a)), 0.12 + L * q * Math.sin(a), 0.02 - 0.25 * L * q))); }
+    r.web(rows, bs, mixC(g.colours.side, g.colours.show, 0.35));
+  }
   // tail
   const tN = g.tailN; p = [0, yb + 0.05, zp - br * 0.55]; parent = pelvis;
   for (let i = 0; i < tN; i++) {
     const b = r.bone('tail' + i, parent, ...X(...p)); r.tail.push(b); parent = b;
     const t = i / tN, e = lerp(g.tail0, g.tail1, t), q = [0, p[1] + Math.sin(e) * g.tail / tN, p[2] - Math.cos(e) * g.tail / tN];
-    const tr = (v) => lerp(g.tailR, 0.016, Math.pow(v, 0.75));
+    const tr = (v) => g.bulb ? g.tailR * Math.pow(Math.sin(Math.PI * clamp(0.12 + 0.86 * v, 0, 1)), 0.7) + 0.012 : lerp(g.tailR, 0.016, Math.pow(v, 0.75));
     r.add(b, X(...p), X(...q), tr(t) * h, tr((i + 1) / tN) * h, { k: (i ? 0.03 : 0.14) * h, w: [0.85, 1, 1] });
     p = q;
   }
+  if (g.club) { const e = X(...p), t = r.tail.at(-1); r.add(t, e, [e[0], e[1], e[2] - 0.12 * h], 0.13 * h * g.club, 0.1 * h * g.club, { k: 0.05 * h, w: [1.25, 0.8, 1] }); for (const s of [1, -1]) for (const q of [0, 0.12]) r.tube(t, [0, 0.5, 1].map((v) => [e[0] + s * (0.1 + 0.2 * v) * h * g.club, e[1] + 0.05 * v * h, e[2] - (q + 0.04 * v) * h]), [0.04, 0.028, 0.002].map((v) => v * h * g.club), KIND.horn, { segs: 7 }); }
   // legs, from the hind pair to the front pair
-  const lr = (0.8 + 0.4 * (st - 0.8)) * (g.sprawl ? 1.3 : 1), n = g.pairs;
+  const lr = (0.8 + 0.4 * (st - 0.8)) * (g.sprawl ? 1.3 : 1) * (g.thin ?? 1), n = g.pairs, far = g.reach ?? 1;
   for (let i = 0; i < n; i++) for (const s of [1, -1]) {
     const f = n > 1 ? i / (n - 1) : 0, front = n > 1 && f > 0.6, z = lerp(zp + 0.03, zc - 0.02, f), on = f < 0.3 ? pelvis : f > 0.7 ? chest : mid;
     let J;
     if (g.sprawl) {
-      const sp = lerp(-0.55, 0.5, f), o = (d) => [s * d * Math.cos(sp), s * 0, d * Math.sin(sp)], a = o(0.55), b = o(1.05), c = o(1.28);
+      const sp = lerp(-0.55, 0.5, f), o = (d) => [s * d * far * Math.cos(sp), 0, d * far * Math.sin(sp)], a = o(0.55), b = o(1.05), c = o(1.28);
       const x0 = s * br * W * 0.62;
-      J = [[x0, yb - 0.08, z], [x0 + a[0], yb + 0.32, z + a[2]], [x0 + b[0], 0.34, z + b[2]], [x0 + c[0], 0.05, z + c[2]], [x0 + c[0] * 1.13, 0.03, z + c[2] * 1.13]];
+      J = [[x0, yb - 0.08, z], [x0 + a[0], yb + 0.32 * far * far, z + a[2]], [x0 + b[0], 0.34, z + b[2]], [x0 + c[0], 0.05, z + c[2]], [x0 + c[0] * 1.13, 0.03, z + c[2] * 1.13]];
     } else {
       const x = s * br * W * 0.56;
       J = front ? [[x * 1.05, yb - 0.1, z], [x * 1.12, 0.6, z - 0.13], [x, 0.24, z + 0.03], [x, 0.05, z + 0.07], [x, 0.03, z + 0.18]]
@@ -191,9 +141,9 @@ function walker(g, R) {
   }
   // small arms of the two-legged ones, held against the breast
   if (n === 1 && g.arms) for (const s of [1, -1]) {
-    const a = [s * br * 0.66, yb - 0.1, zc - 0.02], b = [s * br * 0.85, yb - 0.3, zc - 0.05], c = [s * br * 0.62, yb - 0.32, zc + 0.16], d = [s * br * 0.6, yb - 0.4, zc + 0.22];
+    const A = g.armS ?? 1, a = [s * br * 0.66, yb - 0.1, zc - 0.02], b = [s * br * (0.85 + 0.3 * (A - 1)), yb - 0.1 - 0.2 * A, zc - 0.02 - 0.03 * A], c = [s * br * (0.62 + 0.3 * (A - 1)), yb - 0.1 - 0.22 * A, zc - 0.02 + 0.18 * A], d = [c[0], c[1] - 0.05 * A, c[2] + 0.05 * A];
     const u = r.bone('arm', chest, ...X(...a)), f = r.bone('fore', u, ...X(...b)), m = r.bone('hand', f, ...X(...c));
-    r.add(u, X(...a), X(...b), 0.06 * h, 0.04 * h, { k: 0.05 * h }); r.add(f, X(...b), X(...c), 0.04 * h, 0.024 * h, { k: 0.02 * h }); r.add(m, X(...c), X(...d), 0.026 * h, 0.018 * h, { k: 0.012 * h });
+    r.add(u, X(...a), X(...b), 0.06 * A * h, 0.04 * A * h, { k: 0.05 * h }); r.add(f, X(...b), X(...c), 0.04 * A * h, 0.024 * A * h, { k: 0.02 * h }); r.add(m, X(...c), X(...d), 0.026 * h, 0.018 * h, { k: 0.012 * h });
     for (let t = -1; t <= 1; t++) r.tube(m, [X(...d), X(d[0] + t * 0.018, d[1] - 0.05, d[2] + 0.035), X(d[0] + t * 0.024, d[1] - 0.1, d[2] + 0.03)], [0.014 * h, 0.01 * h, 0.001], KIND.horn, { segs: 6 });
     r.arms.push({ upper: u, fore: f, hand: m, side: s });
   }
@@ -353,7 +303,7 @@ function person(g) {
   };
   r.cloth = c;
   r.hidden = (x, y) => y > 0.24 && y < 1.82 && !(Math.abs(x) > 0.2 && y < 1.2);       // no skin under the robe that could poke through
-  r.hipH = 1.18; r.cell = 0.0165; r.fineCell = 0.0042; r.width = 0.3; r.height = 2.28; r.length = 0.5; r.headLen = 0.2; r.mouth = H(0, 0, 0.12);
+  r.robed = r.folk = true; r.hipH = 1.18; r.cell = 0.0165; r.fineCell = 0.0042; r.width = 0.3; r.height = 2.28; r.length = 0.5; r.headLen = 0.2; r.mouth = H(0, 0, 0.12);
   r.headBox = { lo: [-0.13, 2.0, -0.23], hi: [0.13, 2.34, 0.16] };
   r.paint = (x, y, z, nx, ny, nz) => {
     let col = mixC(g.colours.side, g.colours.belly, 0.35 * smooth(-0.4, 0.6, nz)); const ly = y - 2.07;
@@ -364,12 +314,28 @@ function person(g) {
 }
 
 // ---- species ---------------------------------------------------------------------------------------------------------
-// What a species of this world looks like. plan: 'walker', 'crawler', 'strider' or 'glider' (default: the dice decide).
+// Which kinds of animals a world has: { herds: up to three plans, no two alike, hunter: a plan or null }. The dice go by the
+// planet; what is too heavy for its gravity does not occur.
+export function ecology(spec, n = 20) {
+  const R = rng((spec.seed ?? 1) * 13 + 5), G = (spec.g || 9.81) / 9.81, pool = { strider: 3, walker: 2.2, crawler: 1.6, hopper: 1.8, stilt: G < 1.35 ? 1.7 : 0, titan: G < 1.6 ? 1.6 : 0 }, herds = [];
+  for (let k = 0; k < 3; k++) { let x = R() * Object.values(pool).reduce((a, b) => a + b); for (const [plan, w] of Object.entries(pool)) if (w && (x -= w) < 0) { herds.push(plan); pool[plan] = 0; break; } }
+  const danger = R(), who = ['stalker', 'spider', 'serpent'][Math.floor(R() * 3)];
+  return { herds, hunter: n >= 5 && danger < 0.72 ? who : null };
+}
+// What a species of this world looks like. plan: see PLANS (default: the dice decide).
 export function genome(spec, i = 0, plan = null) {
   const R = rng((spec.seed ?? 1) * 7 + i * 101), G = (spec.g || 9.81) / 9.81, u = (a, b) => a + (b - a) * R();
-  plan ??= ['walker', 'strider', 'crawler'][(Math.floor(rng((spec.seed ?? 1) * 13 + 5)() * 3) + i) % 3];
+  plan ??= ecology(spec).herds[i % 3];
   const stout = clamp(Math.pow(G, 0.45), 0.62, 1.7), tall = clamp(Math.pow(G, -0.3), 0.7, 1.6), c = hideColours(R, spec);
   const g = { plan, stout, colours: c, eyes: 2, eyeSize: u(1.05, 1.35), toes: 3, foot: 1, wide: 1, hump: 0, crest: 0, pattern: Math.floor(R() * 4), patternScale: u(0.7, 1.4), pupil: R() < 0.5 ? 1 : 0, glow: 0, armour: 0, tex: 0 };
+  // hunters do not look like what they hunt: black with embers, tiger, wasp, coral snake
+  if (['stalker', 'spider', 'serpent'].includes(plan)) {
+    const Q = rng((spec.seed ?? 1) * 23 + 3), t = Q(), way = Math.floor(Q() * 4), a = 0.02 + 0.09 * t;
+    g.colours = way === 0 ? { ...c, back: hsl(a, 0.2, 0.035), side: hsl(a, 0.2, 0.06), belly: hsl(a, 0.5, 0.2), mark: hsl(a, 0.85, 0.38), show: hsl(a, 0.85, 0.4), iris: hsl(0.12, 0.95, 0.5) }
+      : way === 1 ? { ...c, back: hsl(0.055, 0.7, 0.24), side: hsl(0.07, 0.68, 0.36), belly: hsl(0.1, 0.4, 0.65), mark: hsl(0.05, 0.4, 0.02), show: hsl(0.98, 0.7, 0.3), iris: hsl(0.22, 0.8, 0.42) }
+        : way === 2 ? { ...c, back: hsl(0.125, 0.75, 0.33), side: hsl(0.13, 0.75, 0.42), belly: hsl(0.13, 0.4, 0.6), mark: hsl(0.1, 0.3, 0.025), show: hsl(0.02, 0.8, 0.35), iris: hsl(0.0, 0.85, 0.35) }
+          : { ...c, back: hsl(0.985, 0.62, 0.15), side: hsl(0.0, 0.62, 0.23), belly: hsl(0.07, 0.35, 0.5), mark: hsl(0.1, 0.35, 0.03 + 0.5 * Math.round(t)), show: hsl(0.1, 0.8, 0.4), iris: hsl(0.14, 0.95, 0.48) };
+  }
   if (plan === 'walker') Object.assign(g, {
     h: u(0.85, 1.75) * tall, pairs: R() < 0.55 ? 3 : 2, zp: -u(0.5, 0.75), zc: u(0.5, 0.7), girth: u(0.29, 0.36), hump: u(0, 0.5), neck: u(0.8, 1.35), neckN: 5, neck0: u(0.3, 0.75), neck1: u(0.6, 1.1),
     head: u(0.62, 0.78), snout: u(0.24, 0.44), muzzle: u(0.75, 1.15), eyes: R() < 0.5 ? 4 : 2, tail: u(0.6, 1.2), tailN: 6, tail0: -0.5, tail1: -u(0.8, 1.3), tailR: 0.11, hoof: R() < 0.6, foot: u(1.05, 1.3),
@@ -380,14 +346,45 @@ export function genome(spec, i = 0, plan = null) {
   else if (plan === 'crawler') Object.assign(g, {
     eyeSize: u(0.9, 1.2), h: u(0.36, 0.62) * tall, pairs: R() < 0.6 ? 3 : 4, sprawl: true, zp: -u(1.0, 1.35), zc: u(0.85, 1.15), girth: u(0.42, 0.52), wide: u(1.35, 1.6), neck: 0.55, neckN: 3, neck0: 0.05, neck1: 0.1, head: u(1.25, 1.6), snout: u(0.12, 0.3), muzzle: u(1.1, 1.45),
     eyes: R() < 0.6 ? 6 : 4, tail: u(1.4, 2.4), tailN: 8, tail0: -0.12, tail1: -0.16, tailR: 0.27, hoof: false, foot: 1.25, horns: 3, armour: u(0.6, 1), spikes: R() < 0.5 ? u(0.4, 0.9) : 0 });
+  else if (plan === 'stilt') Object.assign(g, {        // very tall, very calm: feeds where nobody else can reach
+    h: u(2.5, 3.5) * Math.min(1.35, tall), pairs: R() < 0.4 ? 3 : 2, thin: 0.52, foot: 1.5, zp: -u(0.2, 0.28), zc: u(0.2, 0.3), girth: u(0.15, 0.19), neck: u(0.3, 0.75), neckN: 5, neck0: u(0.7, 1.1), neck1: u(0.3, 1.2), head: u(0.26, 0.34), snout: u(0.4, 0.75), muzzle: u(0.6, 0.8),
+    eyes: 2, tail: u(0.35, 0.6), tailN: 6, tail0: -0.9, tail1: -1.3, tailR: 0.05, hoof: false, horns: [0, 1, 2][Math.floor(R() * 3)], hornL: u(0.6, 1.4), hornCurl: u(0.5, 1.4), crest: R() < 0.5 ? u(0.6, 1.5) : 0, sail: R() < 0.35 ? u(0.12, 0.2) : 0, pattern: [1, 3, 2][Math.floor(R() * 3)], patternScale: u(0.5, 0.8), tex: 1 });
+  else if (plan === 'titan') Object.assign(g, {        // as heavy as legs can carry. Peaceful, as long as one keeps one's distance
+    h: u(1.9, 2.5) * Math.min(1.25, tall), stout: stout * 1.25, pairs: R() < 0.5 ? 3 : 2, foot: 1.35, zp: -u(0.6, 0.8), zc: u(0.55, 0.7), girth: u(0.42, 0.5), wide: 1.12, hump: u(0.2, 0.7), neck: u(0.35, 0.6), neckN: 4, neck0: 0.1, neck1: -0.15, head: u(0.72, 0.9), snout: u(0.3, 0.45), muzzle: u(1.0, 1.35),
+    eyes: R() < 0.5 ? 4 : 2, eyeSize: 0.7, tail: u(0.9, 1.3), tailN: 7, tail0: -0.35, tail1: -0.5, tailR: 0.2, hoof: false, toes: 4, horns: 2, armour: u(0.35, 0.7), frill: R() < 0.55 ? u(0.5, 0.75) : 0, club: R() < 0.6 ? u(0.9, 1.3) : 0, spikes: R() < 0.4 ? u(0.4, 0.7) : 0, tex: 1, defends: true });
+  else if (plan === 'hopper') Object.assign(g, {        // small, quick, everywhere, gone
+    h: u(0.26, 0.42) * tall, eyeSize: u(1.7, 2.1), pairs: 1, zp: -0.14, zc: u(0.3, 0.4), girth: u(0.27, 0.33), neck: u(0.3, 0.5), neckN: 3, neck0: 0.8, neck1: 1.1, head: u(0.95, 1.2), snout: u(0.12, 0.24), muzzle: u(0.7, 1), eyes: 2, tail: u(0.7, 1.7), tailN: 7, tail0: 0.3, tail1: u(-0.3, 0.7), tailR: 0.09, hoof: false, foot: 1.15,
+    arms: true, horns: 0, ears: R() < 0.7 ? u(0.5, 1.0) : 0, crest: R() < 0.4 ? u(0.4, 1) : 0, tex: 2 });
+  else if (plan === 'stalker') Object.assign(g, {        // creeps up, and does not like to be looked at
+    h: u(0.95, 1.25) * tall, eyeSize: 1.0, pairs: R() < 0.35 ? 3 : 2, zp: -u(0.65, 0.8), zc: u(0.6, 0.72), girth: u(0.25, 0.29), hump: u(0.15, 0.4), neck: u(0.42, 0.6), neckN: 4, neck0: 0.35, neck1: 0.05, head: u(0.88, 1.08), snout: u(0.4, 0.56), muzzle: u(0.8, 1.0), eyes: R() < 0.45 ? 6 : 4, tail: u(1.2, 1.7), tailN: 9, tail0: -0.1, tail1: -0.15, tailR: 0.12,
+    hoof: false, foot: 1.35, teeth: u(0.9, 1.3), spikes: R() < 0.55 ? u(0.35, 0.6) : 0, sail: 0, crest: R() < 0.4 ? u(0.5, 1) : 0, pupil: 0, hunts: true });
+  else if (plan === 'spider') Object.assign(g, {        // waits until someone comes close enough
+    h: u(0.75, 1.0) * Math.min(1.2, tall), eyeSize: 1.1, pairs: 4, sprawl: true, reach: u(1.25, 1.5), thin: 0.62, zp: -0.35, zc: 0.35, girth: u(0.27, 0.32), wide: 1.25, neck: 0.16, neckN: 2, neck0: 0, neck1: -0.1, head: u(0.8, 0.95), snout: 0.05, muzzle: 1.25, eyes: 6, tail: u(0.85, 1.1), tailN: 5, tail0: 0.25, tail1: -0.35, tailR: u(0.36, 0.44), bulb: true,
+    hoof: false, foot: 0.7, horns: 0, fangs: u(0.45, 0.65), armour: 0, spikes: 0, tex: 2, pupil: 1, hunts: true });
+  else if (plan === 'serpent') Object.assign(g, { h: u(0.9, 1.35) * Math.min(1.2, tall), girth: clamp(stout, 0.9, 1.25), eyes: 2, frill: R() < 0.6 ? u(0.5, 0.8) : 0, pupil: 0, pattern: [1, 2, 3][Math.floor(R() * 3)], hunts: true });
+  else if (plan === 'murrak') Object.assign(g, { h: 1.0, stout: 1.45, pairs: 2, zp: -0.5, zc: 0.42, girth: 0.3, neck: 0.85, neckN: 4, neck0: 1.2, neck1: 1.5, torso: 0.215, head: 0.74, snout: 0.2, muzzle: 1.25, eyes: 2, eyeSize: 1.15, tail: 0.5, tailN: 5, tail0: -0.8, tail1: -1.2, tailR: 0.07, hoof: true, foot: 1.3, horns: 1, hornL: 0.55, hornCurl: 2.2, pattern: 0, pupil: 1, tex: 1,
+    colours: { back: [0.13, 0.09, 0.075], side: [0.2, 0.14, 0.11], belly: [0.34, 0.26, 0.2], mark: [0.07, 0.05, 0.045], show: [0.3, 0.17, 0.12], horn: [0.45, 0.38, 0.28], iris: [0.35, 0.2, 0.05], cloth: [0.07, 0.17, 0.13] } });
+  else if (plan === 'ikkar') Object.assign(g, { h: 1.12, pairs: 1, zp: -0.12, zc: 0.4, girth: 0.19, neck: 0.62, neckN: 5, neck0: 0.9, neck1: 1.35, head: 0.72, snout: 0.42, muzzle: 0.62, eyes: 2, eyeSize: 1.2, tail: 1.35, tailN: 8, tail0: 0.02, tail1: 0, tailR: 0.15, hoof: false, arms: true, armS: 1.7, horns: 0, crest: 0.5, frill: 0.72, teeth: 0.7, pattern: 2, patternScale: 0.6, pupil: 0,
+    colours: { back: [0.045, 0.05, 0.075], side: [0.075, 0.1, 0.15], belly: [0.42, 0.36, 0.27], mark: [0.02, 0.022, 0.03], show: [0.55, 0.07, 0.025], horn: [0.08, 0.07, 0.065], iris: [0.65, 0.35, 0.02], cloth: [0.2, 0.05, 0.03] } });
+  else if (plan === 'myco') Object.assign(g, { h: 0.9, eyes: 2, pattern: 1, patternScale: 0.55, pupil: 0, tex: 2, colours: { back: [0.4, 0.06, 0.03], side: [0.5, 0.16, 0.06], belly: [0.66, 0.58, 0.45], mark: [0.72, 0.68, 0.58], show: [0.6, 0.5, 0.38], horn: [0.2, 0.12, 0.07], iris: [0.1, 0.06, 0.03], cloth: [0.3, 0.2, 0.1] } });
+  else if (plan === 'ool') Object.assign(g, { h: 1, sprawl: true, eyes: 2, pattern: 1, patternScale: 5, pupil: 1, glow: 1.6, tex: 2, colours: { back: [0.2, 0.055, 0.11], side: [0.3, 0.11, 0.14], belly: [0.55, 0.42, 0.42], mark: [0.1, 0.16, 0.3], show: [0.36, 0.1, 0.16], horn: [0.2, 0.1, 0.1], iris: [0.6, 0.45, 0.08], cloth: [0.1, 0.1, 0.1] } });
+  else if (plan === 'pip') Object.assign(g, { h: 0.5, eyes: 2, pattern: 0, patternScale: 0.4, pupil: 0, tex: 2, colours: { back: [0.2, 0.12, 0.06], side: [0.34, 0.22, 0.12], belly: [0.62, 0.52, 0.39], mark: [0.12, 0.07, 0.04], show: [0.55, 0.24, 0.2], horn: [0.1, 0.08, 0.06], iris: [0.32, 0.2, 0.04], cloth: [0.1, 0.2, 0.26] } });
   else if (plan === 'glider') Object.assign(g, { h: u(0.8, 1.5) * (spec.kind === 'gas' ? 1.7 : 1) });
   else if (plan === 'person') Object.assign(g, { h: 1, eyes: 2, pattern: 1, patternScale: 1.6, pupil: 2, glow: 0.5, tex: 2,
     colours: { back: [0.3, 0.33, 0.37], side: [0.42, 0.45, 0.48], belly: [0.56, 0.57, 0.57], mark: [0.22, 0.29, 0.36], show: [0.3, 0.17, 0.18], horn: [0.4, 0.4, 0.4], iris: [0.12, 0.065, 0.035], cloth: [[0.1, 0.13, 0.2], [0.26, 0.12, 0.07], [0.3, 0.26, 0.19]][i % 3] } });
   return g;
 }
 
-const PLANS = { walker, strider: walker, crawler: walker, glider, person };
-export function buildRig(g, seed = 1) { return PLANS[g.plan](g, rng(seed)); }
+const PLANS = { walker, strider: walker, crawler: walker, stilt: walker, titan: walker, hopper: walker, stalker: walker, spider: walker, serpent, glider, person, murrak: (g, R) => murrak(walker(g, R), g), ikkar: (g, R) => ikkar(walker(g, R), g), myco, ool, pip };
+// g.plan: the name of one of the plans above, or a function (g, dice) that builds a rig (not in a worker, then)
+export function buildRig(g, seed = 1) {
+  const r = (typeof g.plan === 'function' ? g.plan : PLANS[g.plan])(g, rng(seed)), m = r.maw, skin = r.paint; if (!m) return r;
+  r.paint = (x, y, z, nx, ny, nz) => {      // inside the mouth
+    const d = (y - m.at[1]) / m.hs - m.y0, t = smooth(m.z0 - 0.05, m.z0 + 0.03, (z - m.at[2]) / m.hs) * smooth(0.25, 0.6, d > 0 ? -ny : ny) * (Math.abs(d) < 0.035 ? 1 : 0), p = skin(x, y, z, nx, ny, nz);
+    return t > 0 ? { ...p, col: mixC(p.col, [0.3, 0.045, 0.045], t), mask: (p.mask ?? 0) * (1 - t) } : p;
+  };
+  return r;
+}
 
 function assemble(rig, skin, detail, only) {
   const A = { position: [], normal: [], color: [], aSkin: [], aLocal: [], skinIndex: [], skinWeight: [] }, index = [];
@@ -423,9 +420,9 @@ export function volume({ position: p, index }) {
 // The expensive half, plain arrays only, so that a worker can do it: { near, far, clothNear, clothFar, massKg }.
 export function sculpt(g, { low = false, seed = 1 } = {}) {
   const rig = buildRig(g, seed); rig.colours = g.colours;
-  const nBones = rig.bones.length, make = (cell, fine) => buildSkin({ muscles: rig.muscles, nBones, cell, fine: fine && rig.headBox, fineCell: rig.fineCell ? rig.fineCell * cell / rig.cell : cell / 2, shape: rig.shape });
+  const nBones = rig.bones.length, make = (cell, fine) => buildSkin({ muscles: rig.muscles, nBones, weigh: rig.weigh, cell, fine: fine && rig.headBox, fineCell: rig.fineCell ? rig.fineCell * cell / rig.cell : cell / 2, shape: rig.shape });
   const robe = (f) => rig.cloth && assemble(rig, buildSkin({ muscles: rig.cloth.muscles, nBones, cell: rig.cell * f, shape: rig.cloth.shape, weigh: rig.cloth.weigh, soft: 2 }), false, KIND.cloth);
-  const coarse = make(rig.cell * 1.8, !low || g.plan === 'person');
+  const coarse = make(rig.cell * 1.8, !low || Boolean(rig.folk));
   return { far: assemble(rig, coarse, false), near: low ? null : assemble(rig, make(rig.cell, true), true), clothFar: robe(1.7) ?? null, clothNear: low ? null : robe(1) ?? null, massKg: volume(coarse) * 1000 };
 }
 

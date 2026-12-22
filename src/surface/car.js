@@ -1,9 +1,11 @@
 // The rover on a surface: ties the physics (car-physics.js), the model, dust, tracks and sound to the world, and holds
 // the camera and the gauge. surface.js calls enter/leave/update and asks it to board or get out.
+import { DECK } from './boroughs.js';
+import { rise } from './city-bridges.js';
 import * as THREE from 'three';
 import { smooth, hash } from './noise.js';
 import { ALBEDO } from './terrain.js';
-import { createCarPhysics, airDensity, steerTo, topSpeed, manualDrive, LIGHT_G, PRESS } from './car-physics.js';
+import { gapTo, createCarPhysics, airDensity, steerTo, topSpeed, manualDrive, LIGHT_G, PRESS } from './car-physics.js';
 import { createCarModel } from './car-model.js';
 import { createDust, createTracks } from './car-fx.js';
 import { createCarSound } from './car-sound.js';
@@ -35,9 +37,13 @@ export function createCar({ scene, low, camera, hooks }) {
   }
   const rockSolid = (r) => ({ x: r.x, z: r.z, r: r.s * 0.8, top: r.y + r.s * 0.7, s: r.s, ref: r, what: 'rock', breaks: r.s < 1 ? 11 : 0, cost: 0.05 + 0.12 * r.s, alive: () => r.alive });
   function fillGrid() {
-    const g = new Map(), w = W.world, R = (o) => addTo(g, o, Math.max(o.r ?? 0, o.hx ?? 0, o.hz ?? 0) + 1);
+    const g = new Map(), w = W.world, R = (o) => addTo(g, o, (o.r ?? Math.hypot(o.hx, o.hz)) + 1);
     for (const r of w.rocks?.list ?? []) if (r.s > 0.12) R(rockSolid(r));
-    for (const b of w.towers?.list ?? []) if (Math.hypot(b.x - W.at[0], b.z - W.at[1]) < 1500) R({ x: b.x, z: b.z, hx: b.w / 2, hz: b.d / 2, top: b.y + b.h, ref: b, what: 'tower', alive: () => b.alive && b.anim < 0 });
+    for (const b of w.towers?.list ?? []) if (Math.hypot(b.x - W.at[0], b.z - W.at[1]) < 1500) R({ x: b.x, z: b.z, hx: b.w / 2, hz: b.d / 2, c: b.c, s: b.s, top: b.y + b.h, ref: b, what: 'tower', alive: () => b.alive && b.anim < 0 });
+    for (const m of w.towers?.marks.list ?? []) for (const o of [...m.feet, { x: m.lift.x, z: m.lift.z, r: 3 }]) if (Math.hypot(o.x - W.at[0], o.z - W.at[1]) < 1500) R({ ...o, top: m.y + (o.r > 3 ? m.h : 290), what: 'landmark', alive: () => true });
+    for (const b of w.towers?.bridges.list ?? []) if (Math.hypot(b.x + b.dx * b.len / 2 - W.at[0], b.z + b.dz * b.len / 2 - W.at[1]) < 1500) for (let k = 0, n = Math.ceil(b.len / 24); k < n; k++) for (const e of [-1, 1]) {     // parapets, piece by piece
+      const t = (k + 0.5) / n, h0 = rise(b, b.len * k / n), h1 = rise(b, b.len * (k + 1) / n); R({ x: b.x + b.dx * b.len * t - b.dz * e * (DECK - 0.1), z: b.z + b.dz * b.len * t + b.dx * e * (DECK - 0.1), hx: b.len / n / 2, hz: 0.2, c: b.dx, s: b.dz, top: Math.max(h0, h1) + 1.6, low: Math.min(h0, h1) - 2, what: 'parapet', alive: () => true });
+    }
     for (const t of w.towers?.parks?.list ?? []) R({ x:t.x,z:t.z,r:t.r,top:t.y+t.h,what:'park tree',alive:()=>true });
     const [hx, hz] = w.towers?.home ?? [0, 0];
     if (w.plaza) {                                               // lamps, planters and benches (createPlaza in props.js)
@@ -72,13 +78,13 @@ export function createCar({ scene, low, camera, hooks }) {
     for (const g of [W.grid, W.trees, W.boulders]) if (g) for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((z - reach) / CELL); j <= Math.floor((z + reach) / CELL); j++) {
       for (const o of g.get(key(i, j)) ?? []) {
         if (seen.has(o) || !o.alive()) continue; seen.add(o);
-        if (Math.hypot(Math.max(0, Math.abs(o.x - x) - (o.hx ?? o.r)), Math.max(0, Math.abs(o.z - z) - (o.hz ?? o.r))) > reach) continue;
+        if (gapTo(o, x, z) > reach) continue;
         (o.what === 'rock' && o.s < 0.5 ? W.bumps : W.near).push(o);
       }
     }
   }
   function ground(x, z) {                // with the stones one can drive over
-    let h = W.hf.H(x, z);
+    let h = W.hf.H(x, z); const city = W.world.towers; if (city) h = Math.max(h, city.deck(x, z, W.phys ? W.phys.state.p[1] : 1e9));
     for (const o of W.bumps) { const d2 = ((x - o.x) ** 2 + (z - o.z) ** 2) / (o.s * 0.9) ** 2; if (d2 < 1) h = Math.max(h, o.ref.y + o.s * 0.8 * Math.sqrt(1 - d2)); }
     return h;
   }
@@ -244,7 +250,7 @@ export function createCar({ scene, low, camera, hooks }) {
       p.x += nx * go + dx / d * 0.05; p.z += nz * go + dz / d * 0.05;
       if (c.flee !== undefined) c.flee = 5;
       if (v > 4 && c.kind === 'wise') hooks.pushed?.(c);
-      if (v > 4) hooks.sayOnce('carpush', c.kind === 'wise' ? `${c.name ?? 'The Lanterner'} is suddenly standing a step to the side. “You are in a hurry. To where, I wonder?”` : `The ${c.sp?.name ?? 'animal'} ${pick(PUSHED)}`, 4, 5);
+      if (v > 4) hooks.sayOnce('carpush', c.kind === 'wise' ? `${c.name ?? c.sp?.name ?? 'Somebody'} is suddenly standing a step to the side. “You are in a hurry. To where, I wonder?”` : `The ${c.sp?.name ?? 'animal'} ${pick(PUSHED)}`, 4, 5);
     }
   }
 

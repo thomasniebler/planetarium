@@ -159,7 +159,12 @@ or dwarf planet – and on to other stars and land on their planets too.
   Phobos) everything near by is described anew from the place where you are, with a small turn of the scene that is not seen (`src/surface/travel.js`). Up is up
   everywhere, and the Sun stands where it stands at that place. Boulders, trees and herds are dealt out in fixed squares over the
   planet, so they are there again when you come back (`boulders.js`, `trees.js`). On worlds with a living map (the Earth, Earth-like planets) the country changes on the way as the map says:
-  forest thins out into steppe and desert, green gives way to snow, over a kilometre or two. A city world's streets go on round the planet (`city.js`).
+  forest thins out into steppe and desert, green gives way to snow, over a kilometre or two.
+- **City worlds** (invented, `src/surface/boroughs.js`, `city*.js`): the whole planet is one city, cut by canals into boroughs about 2.5 km across. Each lies at a
+  height of its own, 80 to 200 m above the water, has its own street grid and a plaza with a landmark 400 m and more high. Boulevards lead from the plazas over
+  cable-stayed bridges, on foot or with the rover; canal walls are rows of houses down to the quay. Air traffic keeps to lanes above the canals and boulevards.
+  **E** at the glass tube beside a landmark takes the lift to a platform at 300 m (`planetarium.act('lift')`), and whoever falls into a canal can call the rescue there.
+  Everything follows from the planet's seed, so all visitors see the same city; ships come down on the plaza of the borough they fly to, invited visitors too.
   The facts panel shows how far and in which direction the ship is, and where you are; **B** calls the ship and it lands close by (invented, like its opinion of its parking).
 - **On the ground**: real gravity (from mass and radius), temperature and air
   pressure of that body, the Sun and the other bodies in the sky at their real size and phase. The ground itself is generated, and
@@ -207,18 +212,23 @@ or dwarf planet – and on to other stars and land on their planets too.
   courtesy thrusters help), click the view for mouse look. F or a click fires the laser pistol, E picks up or talks, G drops,
   P takes a dump, H drinks, T takes off when you stand next to the ship. Gas giants get a floating platform over the clouds
   (mind the gap). Invented animals live on the living worlds (see *Creatures* below).
-- **Creatures** (`src/surface/creature*.js`): every living world has up to three species of its own, plus gliders where the air is thick
+- **Creatures** (`src/surface/creature*.js`): every living world has up to three species of its own from six builds (grazers, runners, crawlers,
+  long-legged giants, colossi, hoppers), about seven in ten also have something that hunts (stalker, spider or serpent), plus gliders where the air is thick
   enough; gas giants have drifting bells. A species is a set of dice rolls turned into bones and muscles; the skin is the surface of
   the muscles' common distance field, sculpted in a worker so that a landing does not stutter. Nothing is a recorded animation: feet stay
   where they were put down and the joints follow (inverse kinematics). Real rules behind invented animals: legs get thicker with gravity
   (square-cube law), walking, running and stride length follow the Froude number v²/(gL) (Alexander 1976), and the weight in the
   field notes (E) is the volume of the body times the density of water. Herds graze, look up, get used to a slow visitor and bolt from shots.
+  Hunters creep up, charge and give up when out of breath; nobody is attacked at the ship, in the rover or right after landing, and whoever is caught
+  wakes up at the ship (event `caught`). Colossi defend their space and herds their young: a baby can be kidnapped (E, `act('kidnap')`), follows from then on
+  and is kept in `localStorage` (`src/surface/pets.js`).
   `world.creatures.startle(pos, radius, seconds)` makes them run, `collide(p)` keeps a walker out of their bodies.
 - **Other stars**: the same drive goes on to the stars (see *From orbit to the stars* below); within 2,000 AU of one its system takes
   over – its planets on their measured orbits, at their true sizes. Their surfaces are invented from what is known
   (mass, radius, temperature): gas giants, lava worlds, deserts, ice, ocean and Earth-like worlds with plants coloured by their
   star's light. Six habitable-zone worlds are planet-wide cities (GJ 1061 d, Kepler-442 b, Wolf 1069 b, TOI-715 b,
-  TRAPPIST-1 e, Kepler-296 e), home of the Order of the Slow Lantern: tall, robed, kind and wiser than you – they offer tea and riddles.
+  TRAPPIST-1 e, Kepler-296 e), each home of another invented people (`src/surface/peoples.js`): the robed Order of the Slow Lantern on TRAPPIST-1 e, the
+  Murrak (clerks on four legs), the Ikkar (hunters, who attack whoever does not say hello), the Ool (eight arms), the Myco (mushrooms) and the Pip (small, large ears).
   They remember a visitor (`src/surface/minds.js`): tea, talks, shots, felled towers and people pushed aside by the rover add up to trust, fear and
   curiosity, which decide whether they come over, keep away or turn their backs, and to beliefs ("Whoever comes by rover does not brake") that hold
   until someone shows them otherwise. The same people live at the same places on every visit. All of it is invented, stays in the
@@ -232,7 +242,7 @@ or dwarf planet – and on to other stars and land on their planets too.
   common, neighbouring orbits apart as in Kepler's multi-planet systems, and a rocky planet in the habitable zone for
   about 3 in 10 stars (published estimates: 1 to 5 in 10). Pick a star (*Go to* or a click) to see its system, or fly
   the ship within 2,000 AU of any star to fly among its planets and land. The facts panel and the arrival message say
-  "invented" for these. About one star in five has a world with aliens (or, rarely, a city world of the Order):
+  "invented" for these. About one star in five has a world with aliens (or, rarely, a city world):
   *Real sky → Fly to the nearest life* (or `planetarium.findLife()`) takes you to the nearest one – from Earth that is
   Toliman (α Centauri B), 4.3 light-years away.
 - **The laser hits everything.** Creatures, buildings, rocks; from orbit or from the ground, moons, planets and stars – the Sun
@@ -262,8 +272,8 @@ ship's place and gestures, to a small service that keeps none of it ([server/REA
   and `planetarium.follow(name)`) lists everybody. `src/net/whereabouts.js`: places in a form that does not depend on the page's own date (AU from
   the body near by, parsecs from the Sun between the stars), and only names that this page knows itself. `src/net/map.js`: marks and list.
 - *Invite someone here* copies a link that leads a few steps away from you, on other stars after the flight there.
-- Not yet: the ships of the others as models (they are marks), following someone between the stars, bumping into each other, seeing each other's laser, gas giants (everyone has a platform) and city worlds (the street grid
-  starts at everyone's own landing place). Whoever blows up a planet or changes gravity is in a universe of their own. The date is each visitor's own, so the light can differ.
+- Not yet: the ships of the others as models (they are marks), following someone between the stars, bumping into each other, seeing each other's laser, gas giants (everyone has a platform). Whoever blows up a planet or changes gravity is in
+  a universe of their own. The date is each visitor's own, so the light can differ.
 
 ### Scripting API (for agents, and later multiplayer)
 

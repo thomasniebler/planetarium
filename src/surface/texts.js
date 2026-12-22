@@ -1,4 +1,5 @@
 // Flavour texts with honest-ish physics: temperatures, pressures, boiling points, fall times, terminal velocities.
+import { peopleOf } from './peoples.js';
 
 export const C = (k) => Math.round(k - 273.15);
 const r1 = (x) => (Math.abs(x) >= 100 ? Math.round(x) : Math.abs(x) >= 10 ? x.toFixed(1) : Math.abs(x) >= 1 ? x.toFixed(2) : x.toPrecision(2));
@@ -67,7 +68,7 @@ export function poopText(spec, ctx) {
   }
   if (ctx.swimming) return 'Not in the ocean, please. The fish of this world have suffered enough already.';
   if (spec.kind === 'city') {
-    return 'A Lanterner appears, smiles, and hands you a little ticket: "Public facilities, three levels down." '
+    return `${peopleOf(spec).one} next to you smiles, and` + ' hands you a little ticket: "Public facilities, three levels down." '
       + 'You go there instead. Civilisation!';
   }
   if (p < TRIPLE) {
@@ -113,3 +114,8 @@ export const ROCK_ZAP = ['That rock had it coming. Probably.', 'Geology: 0, you:
 export const TREE_ZAP = ['Timber!', 'The tree poofs into a cloud of leaves. Treehuggers of this world unite.', 'Photosynthesis: cancelled.'];
 export const TOWER_ZAP = ['folds like a cheap cake.', 'collapses with a polite cartoon "fwump".', 'leans, thinks about it, and crumbles.',
   'sinks into its own foundations. Everyone inside had already left for tea.'];
+export const LANDMARK_ZAP = ['The {name} is listed, insured and older than your species. The beam apologises and goes round it.',
+  'Nothing. The {name} was built by the lowest bidder’s much more careful sister.', 'The {name} does not even flicker. Somewhere inside, a form is filled in about you.'];
+export const LIFT_UP = ['Going up. Floors 2 to 99: philosophy, haberdashery, mild regret.', 'Going up. The music in here has been the same song for 4,000 years. It is still in the intro.',
+  'Going up. In case of fire, please use the view.'];
+export const LIFT_DOWN = ['Going down. Please take your sense of scale with you.', 'Going down. There is a faster way through the gap in the railing. The Order advises against it, in writing.'];

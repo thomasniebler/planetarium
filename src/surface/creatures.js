@@ -1,11 +1,13 @@
 // Life on the surface: who lives here, where, and what they do all day. Herds graze and move on together, look up when
 // someone comes near, keep their distance or – the curious ones – come to have a sniff, and bolt when a shot lands close.
 // The bodies come from creature-plans.js, the way they move from creature-motion.js, the hide from creature-skin.js.
-// On city worlds the Lanternfolk (the Order of the Slow Lantern) walk among the towers: tall, robed and unreasonably kind.
+// Some hunt, and a visitor on foot is on the menu: they creep up while nobody looks, wait in ambush or come out of the grass.
+// Each city world has a people of its own (peoples.js); the young of one kind can be picked up, which their mothers mind.
 import * as THREE from 'three';
 import { rng } from './noise.js';
 import { createCells } from './travel.js';
-import { genome, createSpecies, sculpt } from './creature-plans.js';
+import { genome, ecology, createSpecies, sculpt } from './creature-plans.js';
+import { peopleOf, nameIn } from './peoples.js';
 import { Body, walkSpeed, runSpeed, wrap } from './creature-motion.js';
 import { skinMaterial } from './creature-skin.js';
 import { createFloaters } from './creature-floaters.js';
@@ -29,53 +31,30 @@ const FLOATER_HELLO = ['It waves. Or it is the wind. With this many tentacles it
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
 const GENUS = ['Vela', 'Toro', 'Ombra', 'Lithe', 'Cauda', 'Sela', 'Noctu', 'Pelta', 'Hali', 'Gravi'], ENDING = ['therium', 'saura', 'poda', 'ceras', 'nax', 'dromus'], EPITHET = ['placida', 'velox', 'solitaria', 'gregalis', 'robusta', 'gracilis', 'curiosa', 'vagans', 'montana'];
 
-export const WISE_NAME = 'the Order of the Slow Lantern';
-export const WISE_HELLO = [
-  'Welcome, traveller. We heard your ship land three districts away. It sounded brave.',
-  'Ah, a visitor. Sit, if you like. The bench is warm; we asked it nicely.',
-  'Hello. You look like someone who has come a long way to stand exactly here.',
-  'Greetings. Your boots carry dust from {n} worlds. That is a good number.',
-];
-export const WISE_TALK = [
-  'Would you like tea? It steeps at exactly the temperature of patience. (You sip it. It is perfect.)',
-  'A riddle: what has a horizon but no edge? — Every world you will ever stand on.',
-  'A riddle: what grows lighter the more of it you give away? — Kindness. Also, oddly, cargo.',
-  'Your landing was elegant. Well — confident. Confidence is a kind of elegance.',
-  'Here: a lantern-seed. Plant it nowhere; carry it everywhere. (It weighs nothing. Literally: we checked.)',
-  'We measure our city not in towers but in conversations. You are now in {m} of them.',
-  'The light you see from your home star left it eight minutes ago. Mine left me this morning. Same thing, really.',
-  'Shooting things is a way of asking a question. We find asking works too.',
-  'May your orbits be stable and your snacks un-squashed.',
-];
-export const WISE_LAST = [
-  'Ah. A lesson in impermanence. I will be back after tea.', 'I forgive you. Please check your safety catch.',
-  'A brief flash, as all things are. Be kind to the next one.', 'I become light. You become someone who did that. Think on it.',
-  'Oh! That tickled. Farewell, small one.', 'Every ending is a door. This one was a laser. Still a door.',
-  'No hard feelings. I have no feelings that are hard.',
-];
-export const WISE_MISS = [
-  'The Lanterner watches the scorch mark with interest. "Aim is a kind of attention," they say.',
-  '"You are practising," a Lanterner observes kindly. "Practise on the rock. It has volunteered."',
-];
-
-const SYL = ['ae', 'lo', 'ven', 'ti', 'ra', 'sul', 'mi', 'oth', 'ka', 'el', 'yr', 'nai', 'so', 'ren', 'il'];
-const wiseName = (R) => {
-  const n = () => { let s = ''; for (let i = 0, k = 2 + Math.floor(R() * 2); i < k; i++) s += SYL[Math.floor(R() * SYL.length)]; return s; };
-  const a = n(); return a[0].toUpperCase() + a.slice(1) + ' of the ' + ['Ninth Stair', 'Quiet Bridge', 'Long Noon', 'Second Kettle', 'Far Window', 'Low Tide', 'Patient Door', 'Third Echo', 'Open Umbrella'][Math.floor(R() * 9)];
-};
-
 // What a field guide would say. Every species is invented, and the note says so.
 export function fieldNote(c, g) {
   const sp = c.sp, G = sp.genome, kg = sp.massKg * c.size ** 3, L = sp.rig ? sp.rig.hipH * c.size : 0;
   const n = (v) => (v < 10 ? v.toFixed(1) : String(Math.round(v < 100 ? v : v / 10) * (v < 100 ? 1 : 10)));
   if (!G) return `${sp.name} (invented species): a drifter ${n(2 * c.size)} m across, all bell and tentacles, carried by the warmer gas inside it.`;
-  const what = { walker: `${COUNT[2 * G.pairs]}-legged grazer`, strider: 'two-legged runner', crawler: `${COUNT[2 * G.pairs]}-legged armoured crawler`, glider: 'glider' }[G.plan];
-  const size = G.plan === 'glider' ? `${n(5 * G.h * c.size)} m across the wings` : G.plan === 'crawler' ? `${n(sp.rig.length * c.size)} m long` : `${n(sp.height * c.size)} m tall`;
-  return `${sp.name} (invented species): ${what}, ${size}, about ${n(kg)} kg, ${COUNT[G.eyes]} eyes.${L ? ` In this gravity it walks at ${n(walkSpeed(g, L) * 3.6)} km/h and runs at ${n(runSpeed(g, L) * 3.6)}.` : ''}`;
+  const legs = COUNT[2 * G.pairs], what = { walker: `${legs}-legged grazer`, strider: 'two-legged runner', crawler: `${legs}-legged armoured crawler`, glider: 'glider', stilt: `${legs}-legged giant that browses where nobody else can reach`, titan: `${legs}-legged colossus, peaceful until crowded`,
+    hopper: 'small hopper that lives in flocks', stalker: `${legs}-legged hunter that creeps up while you look elsewhere`, spider: 'eight-legged hunter that waits', serpent: 'giant serpent' }[G.plan];
+  const size = G.plan === 'glider' ? `${n(5 * G.h * c.size)} m across the wings` : G.plan === 'crawler' || G.plan === 'serpent' ? `${n(sp.rig.length * c.size)} m long` : `${n(sp.height * c.size)} m tall`;
+  return `${c.young ? 'Young ' : ''}${sp.name} (invented species): ${what}, ${size}, about ${n(kg)} kg, ${COUNT[G.eyes]} eyes.${L ? ` In this gravity it walks at ${n(walkSpeed(g, L) * 3.6)} km/h and runs at ${n(runSpeed(g, L) * 3.6)}.` : ''}`;
 }
-export const lastWords = (c, pick) => pick(c.sp.genome ? ALIEN_LAST : FLOATER_LAST);
+const HUNTER_LAST = ['I only wanted to ask for directions.', 'In my defence, you looked delicious.', 'Tell my prey I said hi.', 'I had one job.', 'So THIS is the food chain.', 'Worth a try.'];
+const HUNTER_HELLO = ['It smiles. That is a lot of smile.', 'It has already read the field notes about you. They are short: “crunchy”.', 'It licks its {teeth}. Perhaps now is a good time to walk backwards.', 'You are closer than anyone who wrote this note.'];
+const TITAN_HELLO = ['It weighs you with its gaze. The result is not flattering.', 'It has not noticed you. That is the best case.'];
+// what one reads after having been caught
+export const CAUGHT = {
+  stalker: ['You looked away. It noticed. You wake up at your ship, slightly chewed, with a review: “Too much packaging.”', 'It carried you around for a while and then lost interest, like a cat. You wake up at your ship.', 'You were delicious for about four seconds. Then it reached the oxygen tank.'],
+  spider: ['You wake up at your ship, neatly wrapped. The silk is of excellent quality. You keep it.', 'It put you in the larder for later, next to a rock and another rover. You wriggled out. It pretended not to see.'],
+  serpent: ['It swallowed you whole and changed its mind. You wake up at your ship. You need a shower. Everyone within ten metres agrees.', 'There was light at the end of the tunnel. It was the other end. You wake up at your ship.'],
+  titan: ['You were not eaten. You were stepped aside. Aside turned out to be 200 metres away, next to your ship.', 'It did not mean it personally. It did not notice. You wake up at your ship, much flatter.'],
+  mother: ['You wake up at your ship with a footprint on your chest and a new respect for family values.', 'Nobody has ever been told off that loudly in a language without consonants. You wake up at your ship.'],
+};
+export const lastWords = (c, pick) => pick(c.sp.genome?.hunts ? HUNTER_LAST : c.sp.genome ? ALIEN_LAST : FLOATER_LAST);
 const eyesOf = (n) => (n === 1 ? 'its one eye' : n === 2 ? 'both eyes' : `all ${COUNT[n]} eyes`);
-export const greeting = (c, pick) => pick(c.sp.genome ? ALIEN_HELLO : FLOATER_HELLO).replace('{eyes}', eyesOf(c.sp.genome?.eyes));
+export const greeting = (c, pick) => pick(c.sp.genome?.hunts ? HUNTER_HELLO : c.sp.genome?.defends ? TITAN_HELLO : c.sp.genome ? ALIEN_HELLO : FLOATER_HELLO).replace('{eyes}', eyesOf(c.sp.genome?.eyes)).replace('{teeth}', c.sp.genome?.plan === 'spider' ? 'fangs' : 'teeth');
 
 // Bones are worked out in creature-motion.js; three.js only has to hand the finished matrices to the graphics card.
 const NOBONE = new THREE.Bone();
@@ -118,8 +97,10 @@ function sculptLater(genome, options, done) {
 
 // obstacles: [{ x, z, r }] that nobody walks through (rocks, trees, towers, the ship)
 // hf: a view of the ground (terrain.js): with it, there are others of them wherever one goes
-// mind(): what the Lanternfolk think of the visitor, { stance, rover } (minds.js): come, apart, away or calm, and whether to keep clear of the rover
-export function createCreatures({ spec, H, low, platformR, greet, ok = () => true, atmoU, cloudU, obstacles = [], hf = null, mind = () => null }) {
+// visitor(): { safe, fx, fz }: whether anyone may go for the visitor just now, and where they look; without it nobody does
+// tell(what, c): 'stalk', 'charge', 'miss', 'warn' (one of a people) and 'caught'
+// mind(): what the people here think of the visitor, { stance, rover } (minds.js): come, apart, away or calm, and whether to keep clear of the rover
+export function createCreatures({ spec, H, low, platformR, greet, ok = () => true, atmoU, cloudU, obstacles = [], hf = null, mind = () => null, visitor = () => ({ safe: true }), tell = () => {} }) {
   let gone = false;
   const group = new THREE.Group(), R = rng(spec.seed * 3 + 11), list = [], species = [], own = [], gas = spec.kind === 'gas', g = Math.max(0.3, spec.g);
   // the species go by the planet, so whoever lands elsewhere on it meets the same ones; who stands where goes by the place
@@ -133,8 +114,8 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
   const free = (x, z, r) => { for (const o of grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []) if ((o.x - x) ** 2 + (o.z - z) ** 2 < (o.r + r) ** 2) return false; return ok(x, z); };
   const steep = (x, z, a, d) => Math.abs(H(x + Math.sin(a) * d, z + Math.cos(a) * d) - H(x, z)) > 0.75 * d;
 
-  function addSpecies(plan, i) {
-    const G = genome(kin, i, plan), opt = { low, seed: kin.seed * 11 + i }, s = createSpecies(G, opt), q = rng(kin.seed * 17 + i), pickOf = (a) => a[Math.floor(q() * a.length)];
+  function addSpecies(plan, i, made = null) {
+    const G = made ?? genome(kin, i, plan), opt = { low, seed: kin.seed * 11 + i }, s = createSpecies(G, opt), q = rng(kin.seed * 17 + i), pickOf = (a) => a[Math.floor(q() * a.length)];
     s.mat = skinMaterial(s, { atmoU, cloudU, low }); s.name = pickOf(GENUS) + pickOf(ENDING) + ' ' + pickOf(EPITHET); s.color = new THREE.Color(...s.genome.colours.side); s.accent = new THREE.Color(...s.genome.colours.back);
     species.push(s); own.push(s, s.mat);
     sculptLater(G, opt, (d) => { if (gone) return; s.fill(d); for (const c of list) if (c.sp === s && c.alive) c.obj.visible = true; }); return s;
@@ -158,11 +139,16 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
       list.push({ kind: 'alien', obj, mesh: obj, floater: true, sp: { name, massKg: 0, color: new THREE.Color(0.6, 0.5, 0.45), accent: new THREE.Color(0.6, 0.3, 0.2), eyes: 0 }, size, home: obj.position.clone(), radius: size, height: size, flee: 0, alive: true, phase: R() * 10, near: true });
     }
     const sp = addSpecies('glider', 0); for (let i = 0; i < nG; i++) { const a = R() * 6.28, d = platformR + 22 + R() * 45; addBody(sp, 'alien', Math.cos(a) * d, Math.sin(a) * d, 0.8 + 0.4 * R(), { circle: { x: 0, z: 0, r: d, dir: R() < 0.5 ? 1 : -1 }, alt: 3 + R() * 16 }); }
+  } else if (nAliens && spec.kind === 'city') {
+    // what lives on crumbs between the towers
+    const sp = addSpecies('hopper', 3), herd = { x: greet.alien[0] + 6, z: greet.alien[1] + 6, home: new THREE.Vector2(greet.alien[0] + 6, greet.alien[1] + 6), wait: 20, members: [], spread: 7 };
+    for (let i = 0; i < Math.min(9, nAliens); i++) { let x = herd.x, z = herd.z; for (let t = 0; t < 14; t++) { const a = R() * 6.28, d = 2 + R() * (6 + t); x = herd.x + Math.cos(a) * d; z = herd.z + Math.sin(a) * d; if (free(x, z, 0.4)) break; } herd.members.push(addBody(sp, 'alien', x, z, 0.8 + 0.4 * R(), { herd, bold: R() < 0.5, grazer: true })); }
   } else if (nAliens) {
+    const eco = ecology(kin, nAliens);
     const air = spec.pressureBar > 0.3 && nAliens >= 8 ? Math.min(4, Math.round(nAliens / 7)) : 0, nG = nAliens - air, kinds = nG < 5 ? 1 : nG < 14 ? 2 : 3;
-    for (let i = 0; i < kinds; i++) addSpecies(null, i);
+    for (let i = 0; i < kinds; i++) addSpecies(eco.herds[i], i);
     for (let i = 0, left = nG; i < kinds; i++) {
-      const sp = species[i], n = i === kinds - 1 ? left : Math.max(1, Math.round(nG * [0.4, 0.35][i])); left -= n; const herds = n > 9 ? 2 : 1;
+      const sp = species[i], most = i === kinds - 1 ? left : Math.max(1, Math.round(nG * [0.4, 0.35][i])), n = Math.min(most, { titan: 4, stilt: 5 }[eco.herds[i]] ?? 99); left -= most; const herds = n > 9 ? 2 : 1;
       for (let h = 0; h < herds; h++) {
         let hx = greet.alien[0], hz = greet.alien[1], first = i === 0 && h === 0;
         // the first herd grazes behind its curious member, the others farther out
@@ -176,10 +162,22 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
         }
       }
     }
+    // the young of one kind, smaller than a cat, with a head they have yet to grow into: they stay with the first herd of their kind
+    const k = ['strider', 'walker', 'stilt', 'titan', 'crawler'].map((q) => species.findIndex((x) => x.genome.plan === q)).find((q) => q >= 0);
+    if (k !== undefined) {
+      const herd = list.find((c) => c.sp === species[k])?.herd, sp = addSpecies(null, 40, younger(species[k].genome)); sp.name = species[k].name;
+      if (herd) for (let i = 0; i < 3; i++) { let x = herd.x, z = herd.z; for (let t = 0; t < 14; t++) { const a = R() * 6.28, d = 1.5 + species[k].radius + R() * (2 + t * 0.5); x = herd.x + Math.cos(a) * d; z = herd.z + Math.sin(a) * d; if (free(x, z, 0.4)) break; } herd.members.push(addBody(sp, 'alien', x, z, 0.88 + 0.24 * R(), { herd, young: true, bold: R() < 0.6, grazer: true })); }
+    }
+    // who hunts here: they have a wide range and start out far away
+    if (eco.hunter) {
+      const sp = addSpecies(eco.hunter, 5);
+      for (let i = 0, n = eco.hunter === 'serpent' || nAliens < 9 ? 1 : 2; i < n; i++) for (let t = 0; t < 60; t++) { const a = R() * 6.28, d = (t < 40 ? 62 : 38) + R() * 50, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!free(x, z, 1.5)) continue; addBody(sp, 'alien', x, z, 0.9 + 0.2 * R(), { hunter: true, rest: 0, stalked: 0 }); break; }
+    }
     if (air) { const sp = addSpecies('glider', 7); for (let i = 0; i < air; i++) { const a = R() * 6.28, r = 26 + R() * 40; addBody(sp, 'alien', Math.cos(a) * 60, Math.sin(a) * 60, 0.75 + 0.5 * R(), { circle: { x: Math.cos(a) * 45, z: Math.sin(a) * 45, r, dir: i % 2 ? 1 : -1 }, alt: 13 + R() * 22 }); } }
   }
-  // ---- the Lanternfolk
-  const nameOf = (k) => wiseName(rng(kin.seed * 19 + k * 101 + 7)), quarters = hf && !gas && nWise ? createCells(hf, 18) : null, dead = new Set();
+  // ---- the people of a city world
+  const folk = peopleOf(kin.name ? kin : spec); let truce = 0, warned = -1;
+  const nameOf = (k) => nameIn(folk, rng(kin.seed * 19 + k * 101 + 7)), quarters = hf && !gas && nWise ? createCells(hf, 18) : null, dead = new Set();
   // who lives within reach of (x, z), nearest first, and is not here yet
   function homes(x, z, reach, from = 0) {
     if (!quarters) return [];
@@ -192,14 +190,15 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
     return out;
   }
   if (nWise) {
-    const lantern = lanternParts(); own.push(lantern); const robes = [0, 1, 2].slice(0, low ? 1 : 3).map((i) => genome(kin, i, 'person')), base = addSpecies('person', 0);
-    // one body for all, robes dyed differently
-    const mats = robes.map((q) => { const m = skinMaterial(base, { atmoU, cloudU, low }); m.color.setRGB(...q.colours.cloth.map((v, j) => v / base.genome.colours.cloth[j])); own.push(m); return m; });
+    const lantern = folk.id === 'lantern' ? lanternParts() : null; if (lantern) own.push(lantern); const robes = [0, 1, 2].slice(0, low ? 1 : 3).map((i) => genome(kin, i, 'person')), base = addSpecies(folk.plan, 20); base.name = folk.one;
+    // one body for all, dyed differently
+    const mates = [];
+    const mats = robes.map((q, i) => { const m = skinMaterial(base, { atmoU, cloudU, low }); if (lantern) m.color.setRGB(...q.colours.cloth.map((v, j) => v / base.genome.colours.cloth[j])); else m.color.setRGB(...[[1, 1, 1], [1.3, 0.95, 0.72], [0.72, 0.9, 1.25]][i]); mates.push(m); own.push(m); return m; });
     for (let i = 0; i < nWise; i++) {
       // one of them comes to every ship, the others live where they live: the same names at the same places on every visit
       const lives = i ? homes(0, 0, 60)[0] : null, who = lives ?? { id: `guest-${i}`, name: nameOf(i) };
       let x, z; if (i === 0) [x, z] = greet.wise; else if (lives) ({ x, z } = lives); else for (let k = 0; k < 12; k++) { const a = R() * Math.PI * 2, d = 7 + R() * 30; x = Math.cos(a) * d; z = Math.sin(a) * d; if (free(x, z, 0.5)) break; }
-      const c = addBody(base, 'wise', x, z, 0.93 + 0.13 * R(), { name: who.name, who: who.id, talk: Math.floor(R() * 9), speak: 0, radius: 0.45 }); c.cloth.material = mats[i % mats.length]; c.lantern = lantern.make(); c.obj.add(c.lantern); c.swing = 0;
+      const c = addBody(base, 'wise', x, z, 0.93 + 0.13 * R(), { name: who.name, who: who.id, talk: Math.floor(R() * 9), speak: 0, ...(lantern && { radius: 0.45 }) }); (lantern ? c.cloth : c.mesh).material = mats[i % mats.length]; if (c.cloth && !lantern) c.cloth.material = mats[(i + 1) % mats.length]; if (lantern) { c.lantern = lantern.make(); c.obj.add(c.lantern); c.swing = 0; }
     }
   }
 
@@ -223,6 +222,7 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
       }
     }
     for (const c of list) {
+      if (c.hunter && d(c.obj.position.x, c.obj.position.z) > 300) { for (let k = 0; k < 6; k++) { const a = Math.random() * 6.28, x = player.x + Math.cos(a) * 170, z = player.z + Math.sin(a) * 170; if (free(x, z, 2)) { settle(c, x, z); calmDown(c, 5); break; } } continue; }
       if (c.circle && Math.hypot(c.circle.x - player.x, c.circle.z - player.z) > 420) {
         const a = Math.random() * 6.28, x = player.x + Math.cos(a) * 260, z = player.z + Math.sin(a) * 260; c.circle.x = x; c.circle.z = z; settle(c, x + c.circle.r, z); c.y = undefined;
       } else if (c.kind === 'wise' && d(c.obj.position.x, c.obj.position.z) > 170) {
@@ -238,7 +238,7 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
     for (const h of new Set(list.map((c) => c.herd))) if (h) { flat(h); flat(h.home, 'y'); }
     for (const c of list) {
       const p = c.obj.position, y = p.y; move(p); if (c.floater) { move(c.home); continue; } flat(c.home, 'y'); flat(c.goal); flat(c.circle); if (c.from) move(c.from); if (c.y !== undefined) c.y += p.y - y;
-      const b = c.body; b.x = p.x; b.y = p.y; b.z = p.z; b.yaw += turn; for (const l of b.legs) { move(l.foot); move(l.from); move(l.to); } c.obj.rotation.y = b.yaw;
+      const b = c.body; b.x = p.x; b.y = p.y; b.z = p.z; b.yaw += turn; if (b.trail) for (const q of b.trail) { v.set(q[0], hf ? hf.frame.sag(q[0], q[1]) : 0, q[1]); q[0] = m[0][0] * v.x + m[0][1] * v.y + m[0][2] * v.z + m[0][3]; q[1] = m[2][0] * v.x + m[2][1] * v.y + m[2][2] * v.z + m[2][3]; } for (const l of b.legs) { move(l.foot); move(l.from); move(l.to); } c.obj.rotation.y = b.yaw;
     }
     const l = { x: last.x, y: 0, z: last.z }; move(l); last.x = l.x; last.z = l.z;
   }
@@ -262,9 +262,73 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
     return [a + Math.max(-1.2, Math.min(1.2, push)), slow];
   }
 
+  // ---- going for the visitor
+  let eye = { safe: true }, near = [];
+  function calmDown(c, rest = 0) { c.rage = 0; c.windup = 0; c.stalked = 0; c.nerve = 0; c.told = false; c.rest = rest; }
+  const snout = (c) => Math.max(0.5, (c.body.P[c.sp.rig.head].z + 0.8 * c.sp.rig.headLen) * c.size + (c.sp.rig.armed ? 0.8 : 0));      // how far the mouth (or the spear) is ahead of it
+  // at them, as fast as it goes, for as long as c.rage lasts; whoever has got out of reach when the jaws shut has been lucky
+  function attack(c, dt, player, dp, a) {
+    const reach = snout(c), v = Math.max(4.4, runSpeed(g, c.body.L) * (c.hunter ? 1.12 : 0.95));
+    want.look = look; want.head = 'run'; want.hurry = true; want.gape = 1; want.yaw = a; c.rage -= dt; c.goal = null;
+    if (dp < reach + 0.9) c.body.speed *= Math.exp(-14 * dt);      // digs its heels in, nose to nose
+    if (c.windup > 0) {
+      c.windup -= dt; want.strike = 1; want.speed = dp > reach + 0.8 ? v * 0.8 : 0;
+      if (c.windup <= 0) { if (dp < reach + 1.5) { calmDown(c, 30); for (const o of list) if (o.rage > 0 || o.hunter) calmDown(o, 25); warned = -1; c.bit = 0.7; tell('caught', c); } else { c.rest = 2.5; c.windup = 0; tell('miss', c); } }
+      return;
+    }
+    if (dp < reach + 1.9 && Math.abs(wrap(a - c.body.yaw)) < 0.9) { c.windup = 0.34; return; }
+    const s = steer(c, a, Math.min(dp, Math.max(3, v * 0.5))); if (s === null) { c.rage -= 3 * dt; return; }
+    want.yaw = s; want.speed = v * (Math.abs(wrap(s - c.body.yaw)) > 1 ? 0.4 : 1); if (c.rage <= 0) calmDown(c, c.hunter ? 16 : 6);
+  }
+  function rage(c, seconds) { if (!(c.rage > 0)) tell('charge', c); c.rage = seconds; c.flee = 0; c.rest = 0; startle(c.obj.position, 26, 5); }
+  // a hunter. The stalker freezes while it is looked at, the spider waits where it is, the serpent simply comes
+  function hunter(c, dt, player) {
+    const p = c.obj.position, b = c.body, dx = player.x - p.x, dz = player.z - p.z, dp = Math.hypot(dx, dz), a = Math.atan2(dx, dz), L = b.L, plan = c.sp.genome.plan, vw = walkSpeed(g, L);
+    Object.assign(want, { speed: 0, yaw: b.yaw, head: 'level', look: null, chew: false, hurry: false, low: 0, strike: 0, gape: 0, greet: 0 }); look.set(player.x, player.y + 1.3, player.z);
+    if (c.flee > 0) { c.flee -= dt; const f = c.from ?? player, s = steer(c, Math.atan2(p.x - f.x, p.z - f.z), 4); want.yaw = s ?? b.yaw + 2; want.speed = runSpeed(g, L); want.hurry = true; want.head = 'run'; if (c.flee <= 0) calmDown(c, 8); return; }
+    if (eye.safe && c.rage > 0) calmDown(c, 4);
+    if (c.rest > 0) c.rest -= dt; else if (c.rage > 0) { attack(c, dt, player, dp, a); return; }
+    const sees = { stalker: 58, spider: 24, serpent: 40 }[plan], jump = { stalker: 12, spider: 11, serpent: 10 }[plan] + c.radius * 0.5;
+    if (dp < sees && !(c.rest > 0)) {
+      if (eye.safe) {          // in the ship, in the rover: it has time
+        want.look = look; if (dp < 15) { const s = steer(c, a + Math.PI, 3); if (s !== null) { want.yaw = s; want.speed = vw; } } else if (Math.abs(wrap(a - b.yaw)) > 0.4) want.yaw = a; return;
+      }
+      c.stalked += dt; want.look = look; want.low = 1; want.head = 'stalk'; want.yaw = a;
+      if (!c.told && dp < 44) { c.told = true; tell('stalk', c); }
+      if (dp < jump * 0.55 || dp < jump && c.stalked > 1.5) { rage(c, plan === 'spider' ? 4 : 8); return; }
+      if (plan === 'spider') { want.yaw = Math.abs(wrap(a - b.yaw)) > 0.3 ? a : b.yaw; return; }
+      const seen = plan === 'stalker' && (eye.fx ?? 0) * -dx + (eye.fz ?? 0) * -dz > 0.72 * dp; c.nerve = Math.max(0, (c.nerve ?? 0) + (seen ? dt : -0.5 * dt));
+      if (seen && c.nerve < 9) { want.yaw = b.yaw; return; }          // it holds quite still. Perhaps it is a rock
+      const s = steer(c, a + (seen ? 0.9 * (c.hand ?? 1) : 0), Math.min(dp, 3)); if (s !== null) { want.yaw = s; want.speed = vw * (seen ? 0.8 : 1.5); } return;
+    }
+    if (dp >= sees) { c.stalked = Math.max(0, c.stalked - dt); if (dp > sees * 1.6) c.told = false; }
+    // its round
+    c.wait -= dt;
+    if (!c.goal) { if (plan === 'spider' ? c.wait < -25 : c.wait <= 0) { const q = Math.random() * 6.28, d = 12 + Math.random() * 45; c.goal = { x: c.home.x + Math.cos(q) * d, z: c.home.y + Math.sin(q) * d }; c.wait = 0; } else want.head = c.wait > 4 ? 'up' : 'level'; return; }
+    const gx = c.goal.x - p.x, gz = c.goal.z - p.z, d = Math.hypot(gx, gz), s = d < 1.5 ? null : steer(c, Math.atan2(gx, gz), Math.min(d, 2.5)); if (s === null || c.wait < -60) { c.goal = null; c.wait = 4 + Math.random() * 10; return; }
+    want.yaw = s; want.speed = vw * (Math.abs(wrap(s - b.yaw)) > 1 ? 0.4 : 1);
+  }
+  // whoever has been carried off runs after the visitor from then on, and rather likes it
+  function pet(c, dt, player) {
+    const p = c.obj.position, b = c.body, dx = player.x - p.x, dz = player.z - p.z, dp = Math.hypot(dx, dz);
+    Object.assign(want, { speed: 0, yaw: b.yaw, head: 'level', look: null, chew: false, hurry: false, low: 0, strike: 0, gape: 0, greet: 0 }); look.set(player.x, player.y + 1.6, player.z);
+    if (dp > 24) { for (let k = 0; k < 8; k++) { const q = Math.random() * 6.28, x = player.x + Math.cos(q) * 5, z = player.z + Math.sin(q) * 5; if (free(x, z, 0.3) || k === 7) { b.put(x, z, q); b.speed = 0; p.set(x, b.y, z); break; } } return; }      // it knows a short cut
+    const go = dp > (c.coming ? 1.7 : 3) + 0.4 * (c.nth ?? 0); c.coming = go; want.look = dp < 6 ? look : null;
+    if (go) { const a = steer(c, Math.atan2(dx, dz), Math.min(dp, 1)); if (a !== null) { want.yaw = a; want.speed = Math.min(1.3 * (dp - 1), 7) * (Math.abs(wrap(a - b.yaw)) > 1 ? 0.3 : 1); want.hurry = true; } }
+    else if (b.t % 23 > 14) { want.look = null; want.head = 'graze'; want.chew = true; } else if (Math.abs(wrap(Math.atan2(dx, dz) - b.yaw)) > 0.8) want.yaw = Math.atan2(dx, dz);
+  }
+
   function animal(c, dt, player) {
     const p = c.obj.position, b = c.body, dx = player.x - p.x, dz = player.z - p.z, dp = Math.hypot(dx, dz), L = b.L, vw = walkSpeed(g, L), vr = runSpeed(g, L);
-    Object.assign(want, { speed: 0, yaw: b.yaw, head: 'level', look: null, chew: false, hurry: false }); look.set(player.x, player.y + 1.6, player.z);
+    Object.assign(want, { speed: 0, yaw: b.yaw, head: 'level', look: null, chew: false, hurry: false, low: 0, strike: 0, gape: 0, greet: 0 }); look.set(player.x, player.y + 1.6, player.z);
+    // mothers whose young is gone, and giants that have been crowded
+    if (c.grief > 0) { c.grief -= dt; want.look = look; want.head = 'up'; want.gape = 1; want.yaw = Math.atan2(dx, dz); if (c.grief <= 0 && !eye.safe) { c.rest = 0; rage(c, 10); } return; }      // one long look first
+    if (c.rest > 0) c.rest -= dt; else if (c.rage > 0) { if (eye.safe) calmDown(c, 3); else { attack(c, dt, player, dp, Math.atan2(dx, dz)); return; } }
+    if (c.sp.genome.defends && !eye.safe && c.flee <= 0) {
+      const line = 5.5 + c.radius + 0.3 * c.sp.rig.length * c.size; c.nerve = Math.max(0, (c.nerve ?? 0) + (dp < line ? dt * (last.v > 3 ? 2 : 1) : -0.4 * dt));
+      if (dp < line * 1.25 && c.nerve > 0.2 && !(c.rest > 0)) { want.look = look; want.head = 'low'; want.yaw = Math.atan2(dx, dz); want.gape = Math.sin(b.t * 4) > 0 ? 1 : 0; if (!c.told) { c.told = true; tell('stalk', c); } if (c.nerve > 4) { rage(c, 5); } return; }
+      if (c.nerve <= 0) c.told = false;
+    }
     if (c.flee > 0) {
       c.flee -= dt; const from = c.from ?? player, h = c.herd; let ax = p.x - from.x, az = p.z - from.z; const l = Math.hypot(ax, az) || 1; ax /= l; az /= l;
       if (h) { let mx = 0, mz = 0; for (const m of h.members) { mx += Math.sin(m.body.yaw); mz += Math.cos(m.body.yaw); } ax += 0.5 * mx / h.members.length; az += 0.5 * mz / h.members.length; }
@@ -297,9 +361,23 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
     const mood = c.mood ??= Math.random(); if (mood < 0.68 && c.grazer) { want.head = 'graze'; want.chew = true; } else if (mood < 0.85) { want.head = 'level'; want.chew = true; } else want.head = 'up';
   }
 
+  // The Ikkar: whoever comes near and does not say who they are is told once, and then hunted. After a greeting (parley) all is well
+  const wild = () => folk.hostile && truce <= 0 && mind()?.stance !== 'come';
+  function warrior(c, dt, player) {
+    const p = c.obj.position, b = c.body, dx = player.x - p.x, dz = player.z - p.z, dp = Math.hypot(dx, dz), a = Math.atan2(dx, dz);
+    if (c.rest > 0) c.rest -= dt; if (eye.safe || !wild()) { if (c.rage > 0) calmDown(c); return false; }
+    if (dp > 34 || !near.includes(c)) { c.rage = 0; return false; }
+    Object.assign(want, { speed: 0, yaw: Math.abs(wrap(a - b.yaw)) > 0.25 ? a : b.yaw, head: 'up', look, chew: false, hurry: false, low: 0.5, strike: 0, gape: 0, greet: 0, speak: false }); look.set(player.x, player.y + 1.4, player.z);
+    if (c.rage > 0 && !(c.rest > 0)) { attack(c, dt, player, dp, a); return true; }
+    if (warned < 0 && dp < 17) { warned = 0; c.hello = 1; c.speak = 5; tell('warn', c); }
+    if (warned > 9 && dp < 24 && !(c.rest > 0)) { rage(c, 7); return true; }
+    if (dp > 9 + 3 * near.indexOf(c)) { const s = steer(c, a, 2.5); if (s !== null) { const [y, k] = crowd(c, s); want.yaw = y; want.speed = walkSpeed(g, b.L) * 1.2 * k; } } return true;
+  }
+  function parley() { if (!wild()) return false; truce = 600; warned = -1; for (const c of list) if (c.kind === 'wise') calmDown(c); return true; }
+
   function sage(c, dt, player) {
     const p = c.obj.position, b = c.body, dx = player.x - p.x, dz = player.z - p.z, dp = Math.hypot(dx, dz); c.speak = Math.max(0, (c.speak ?? 0) - dt);
-    Object.assign(want, { speed: 0, yaw: b.yaw, head: 'level', look: null, chew: false, hurry: false, greet: 0, speak: false }); look.set(player.x, player.y + 1.6, player.z);
+    Object.assign(want, { speed: 0, yaw: b.yaw, head: 'level', look: null, chew: false, hurry: false, greet: 0, speak: false, low: 0, strike: 0, gape: 0 }); look.set(player.x, player.y + 1.6, player.z);
     const m = mind(), stance = m?.stance ?? 'calm', slow = last.v < 1.7; c.tired = Math.max(0, (c.tired ?? 0) - dt);
     // the rover, or a visitor they are afraid of: off, looking back. Whoever keeps still or comes slowly may come closer after a while
     c.calm = Math.max(0, Math.min(1, c.calm + (dp < 16 && slow ? 0.08 : last.v > 3.2 ? -0.3 : 0) * dt));
@@ -334,6 +412,8 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
   function update(dt, t, player, _g, day = 1) {
     if (last.known && dt > 0) last.v += (Math.min(30, Math.hypot(player.x - last.x, player.z - last.z) / dt) - last.v) * Math.min(1, dt * 4); last.x = player.x; last.z = player.z; last.known = true;
     if (grounds && (since += dt) > 1) { since = 0; roam(player); }
+    eye = visitor() ?? { safe: true }; truce = Math.max(0, truce - dt); if (warned >= 0) { warned += dt; if (warned > 60) warned = -1; }
+    if (folk.hostile && nWise) near = list.filter((c) => c.kind === 'wise' && c.alive).map((c) => [c, Math.hypot(player.x - c.obj.position.x, player.z - c.obj.position.z)]).sort((a, b) => a[1] - b[1]).slice(0, 4).map((x) => x[0]);
     floaters?.update(t); for (const s of species) s.mat.userData.u.uDayC.value = day;
     for (const herd of new Set(list.map((c) => c.herd))) {        // the herd as a whole moves on now and then
       if (!herd || (herd.wait -= dt) > 0) continue; herd.wait = 35 + 60 * Math.random();
@@ -346,13 +426,16 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
         const f = t * 0.05 + c.phase; p.x = c.home.x + Math.sin(f) * 7; p.z = c.home.z + Math.cos(f * 0.8) * 7; p.y = c.home.y + Math.sin(f * 2.1) * 2.2; c.obj.rotation.set(0.12 * Math.sin(f * 3), f * 0.6, 0.12 * Math.cos(f * 2.3)); continue;
       }
       if (!c.alive && c.body.settled) continue;
+      if (c.held) { Object.assign(want, { speed: 0, yaw: c.body.yaw, head: 'level', look: c.body.t % 9 < 5 ? look.set(player.x, player.y + 1.7, player.z) : null, chew: false, hurry: false, low: 0, strike: 0, gape: 0, greet: 0 }); c.body.update(dt, want); c.pose.fresh = true; continue; }
       const d = Math.hypot(player.x - p.x, player.z - p.z); c.skip += dt; if (d > 110 && c.flee <= 0 && c.skip < 0.05) continue; const step = Math.min(0.12, c.skip); c.skip = 0;
       const b = c.body; b.x = p.x; b.z = p.z;                       // whoever pushed it (a vehicle, say) has moved it
-      if (!c.alive) b.dead = true; else if (c.kind === 'wise') sage(c, step, player); else if (c.circle) flyer(c, step, player); else animal(c, step, player);
+      if (!c.alive) b.dead = true;
+      else if (c.bit > 0) { c.bit -= step; b.speed *= 0.5; Object.assign(want, { speed: 0, yaw: b.yaw, strike: 1, gape: 1, head: 'run', look: look.set(player.x, player.y + 1.5, player.z) }); }
+      else if (c.kind === 'wise') { if (!folk.hostile || !warrior(c, step, player)) sage(c, step, player); } else if (c.pet) pet(c, step, player); else if (c.hunter) hunter(c, step, player); else if (c.circle) flyer(c, step, player); else animal(c, step, player);
       b.update(step, want); if (c.circle) { if (!c.alive) { c.vy = (c.vy ?? 0) - g * step * 0.5; c.y += c.vy * step; b.fallT = Math.min(1, b.fallT + step * 0.5); if (!gas && c.y < b.y + 0.3) { c.y = b.y + 0.3; b.settled = true; } if (c.y < -90) c.obj.visible = false, b.settled = true; } p.set(b.x, c.y, b.z); } else p.set(b.x, b.y, b.z);
       if (!c.alive && !c.circle && b.fallT >= 1) { if ((c.still = (c.still ?? 0) + step) > 2.5) b.settled = true; }
       c.obj.rotation.y = b.yaw; c.pose.fresh = true;
-      const near = d < (c.near ? 34 : 30) * Math.max(0.8, c.size) && !!c.sp.geos.near; if (near !== c.near) { c.near = near; c.mesh.geometry = near ? c.sp.geos.near : c.sp.geos.far; if (c.cloth) c.cloth.geometry = near ? c.sp.cloth.near : c.sp.cloth.far; }
+      const near = d < (c.near ? 34 : 30) * Math.max(0.8, c.size, c.sp.height * c.size / 2.4) && !!c.sp.geos.near; if (near !== c.near) { c.near = near; c.mesh.geometry = near ? c.sp.geos.near : c.sp.geos.far; if (c.cloth) c.cloth.geometry = near ? c.sp.cloth.near : c.sp.cloth.far; }
       if (c.lantern) { const arm = c.sp.rig.arms.find((x) => x.side > 0); b.point(arm.hand, c.sp.rig.palm, c.lantern.position); c.swing += (-b.speed * 0.12 - c.swing) * Math.min(1, step * 2); c.lantern.rotation.set(c.swing + 0.05 * Math.sin(b.t * 2.4), 0, 0.04 * Math.sin(b.t * 1.7)); }
     }
   }
@@ -360,34 +443,56 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
   // a loud or fast thing at pos: everyone within r (m) runs from it for about that many seconds, and their herd with them
   function startle(pos, r = 20, seconds = 6) {
     const from = { x: pos.x, y: pos.y, z: pos.z }, herds = new Set();
-    for (const c of list) if (c.alive && c.kind === 'alien' && Math.hypot(c.obj.position.x - pos.x, c.obj.position.z - pos.z) < r) { c.flee = Math.max(c.flee, seconds * (0.8 + 0.4 * Math.random())); c.from = from; c.calm = 0; if (c.herd) herds.add(c.herd); }
-    for (const h of herds) for (const m of h.members) if (m.alive && m.flee <= 0 && Math.hypot(m.obj.position.x - pos.x, m.obj.position.z - pos.z) < r * 2.5) { m.flee = seconds * (0.6 + 0.4 * Math.random()); m.from = from; }
+    for (const c of list) if (c.alive && c.kind === 'alien' && !c.pet && !(c.rage > 0) && Math.hypot(c.obj.position.x - pos.x, c.obj.position.z - pos.z) < r) { c.flee = Math.max(c.flee, seconds * (0.8 + 0.4 * Math.random())); c.from = from; c.calm = 0; if (c.herd) herds.add(c.herd); }
+    for (const h of herds) for (const m of h.members) if (m.alive && m.flee <= 0 && !(m.rage > 0) && Math.hypot(m.obj.position.x - pos.x, m.obj.position.z - pos.z) < r * 2.5) { m.flee = seconds * (0.6 + 0.4 * Math.random()); m.from = from; }
   }
 
   // the parts of a body that can be hit or bumped into, as balls in world space: fn(x, y, z, r)
   function balls(c, fn) {
     const p = c.obj.position; if (c.floater) { fn(p.x, p.y, p.z, c.size); return; }
     const { rig } = c.sp, b = c.body, s = Math.sin(b.yaw), k = Math.cos(b.yaw), at = (q, r, off = 0) => { const z = q.z, y = q.y + off; fn(p.x + (q.x * k + z * s) * c.size, p.y + y * c.size, p.z + (z * k - q.x * s) * c.size, r * c.size); };
-    if (c.kind === 'wise') { for (const y of [0.35, 0.8, 1.25, 1.65]) at({ x: 0, z: 0, y }, 0.27); at(b.P[rig.head], 0.17, 0.1); return; }
+    if (rig.snake) { rig.snake.bones.forEach((q, i) => at(b.P[q], Math.max(0.12, rig.snake.rad[i] * 1.1))); at(b.P[rig.head], 0.4 * rig.headLen); return; }
+    if (rig.robed) { for (const y of [0.35, 0.8, 1.25, 1.65]) at({ x: 0, z: 0, y }, 0.27); at(b.P[rig.head], 0.17, 0.1); return; }
     const w = c.circle ? 0.3 * c.sp.genome.h : rig.width * 1.15; rig.spine.forEach((q) => at(b.P[q], w)); at(tmp.copy(b.P[rig.spine[0]]).lerp(b.P[rig.spine[2]], 0.75), w);
     at(b.P[rig.head], 0.45 * rig.headLen, 0); rig.neck.forEach((q) => at(b.P[q], 0.3 * rig.headLen)); if (c.circle) for (const wing of rig.wings) for (const q of wing.chain) at(b.P[q], 0.3 * c.sp.genome.h);
   }
   function raycast(ray, maxT) {
     let best = null, bestT = maxT; const cen = new THREE.Vector3();
-    for (const c of list) if (c.alive) balls(c, (x, y, z, r) => { const t = raySphere(ray, cen.set(x, y, z), r); if (t !== null && t < bestT) { bestT = t; best = c; } });
+    for (const c of list) if (c.alive && !c.pet) balls(c, (x, y, z, r) => { const t = raySphere(ray, cen.set(x, y, z), r); if (t !== null && t < bestT) { bestT = t; best = c; } });
     return best ? { c: best, t: bestT } : null;
   }
   // nobody walks through an animal: moves the point p (feet of the walker) out of the bodies
   function collide(p, r = 0.3) {
     for (const c of list) {
-      if (!c.alive || c.floater || c.circle || Math.hypot(c.obj.position.x - p.x, c.obj.position.z - p.z) > c.radius + c.sp.rig.length * c.size) continue;
+      if (!c.alive || c.floater || c.circle || c.pet || Math.hypot(c.obj.position.x - p.x, c.obj.position.z - p.z) > c.radius + c.sp.rig.length * c.size) continue;
       balls(c, (x, y, z, q) => { if (y - q > p.y + 1.8 || y + q < p.y + 0.15) return; const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz), m = q + r; if (d < m) { p.x = x + dx / (d || 1) * m; p.z = z + dz / (d || 1) * m; } });
     }
   }
-  function kill(c) { c.alive = false; if (c.kind === 'wise') c.obj.visible = false; else if (c.body) c.body.dead = true; }
+  function kill(c) { c.alive = false; if (c.kind === 'wise') c.obj.visible = false; else if (c.body) c.body.dead = true; if (c.kind === 'wise' && folk.hostile) { truce = 0; warned = 8; } }
 
-  return { group, list, update, carry, setObstacles, raycast, collide, startle, kill, get ready() { return species.every((s) => s.ready); }, dispose() { gone = true; own.forEach((x) => x.dispose()); } };
+  // ---- the young: carried off, held, put down again. A record { genome, name, seed } is all that is needed to have it along elsewhere
+  function kidnap(c) {
+    if (!c.young || c.pet || !c.alive) return null; const herd = c.herd; c.pet = { genome: c.sp.genome, name: c.sp.name, size: c.size, seed: kin.seed * 11 + 40 };
+    if (herd) { herd.members = herd.members.filter((m) => m !== c); for (const m of herd.members) if (m.alive && !m.young && Math.hypot(m.obj.position.x - c.obj.position.x, m.obj.position.z - c.obj.position.z) < 45) { m.rest = 0; m.flee = 0; m.mother = true; m.grief = 1.6; } }
+    c.herd = null; c.flee = 0; tell('kidnap', c); return c;
+  }
+  function adopt(record, x, z, nth = 0) {
+    const sp = addSpecies(null, 41 + nth, record.genome); sp.name = record.name; const c = addBody(sp, 'alien', x, z, record.size ?? 1, { young: true, pet: record, nth, grazer: true }); return c;
+  }
+  // at: where the hand is (world), yaw: which way it faces; null: down on the ground at (x, z)
+  function hold(c, at, yaw = 0, x = 0, z = 0) {
+    const b = c.body; c.held = b.held = !!at; if (at) { b.x = at.x; b.y = at.y; b.z = at.z; b.yaw = yaw; b.speed = 0; c.obj.position.copy(at); c.obj.rotation.y = yaw; if (!c.near && c.sp.geos.near) { c.near = true; c.mesh.geometry = c.sp.geos.near; } c.mesh.frustumCulled = false; } else { b.put(x, z, yaw); c.obj.position.set(x, b.y, z); c.mesh.frustumCulled = true; }
+  }
+  // after a visitor has been caught, or has just come: whoever hunts begins again from afar
+  function scatter(p, r = 70) {
+    warned = -1; for (const c of list) { if (c.floater || c.circle || c.pet || !c.alive) continue; if (c.rage > 0 || c.hunter) calmDown(c, 12); const q = c.obj.position; if (!c.hunter && !c.mother || Math.hypot(q.x - p.x, q.z - p.z) > r) continue; c.mother = false; if (!c.hunter) continue; for (let k = 0; k < 20; k++) { const a = Math.random() * 6.28, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (free(x, z, 1.5)) { settle(c, x, z); calmDown(c, 12); break; } } }
+  }
+
+  return { folk: nWise ? folk : null, kidnap, adopt, hold, scatter, parley, get wild() { return Boolean(nWise && wild()); }, group, list, update, carry, setObstacles, raycast, collide, startle, kill, get ready() { return species.every((s) => s.ready); }, dispose() { gone = true; own.forEach((x) => x.dispose()); } };
 }
+
+// a young one of the kind g: a large head with large eyes on a small body
+const younger = (g) => { const h = Math.min(0.3, g.h * 0.24), pale = (c, t) => c.map((v) => v + (0.5 - v) * t); return { ...g, h, colours: { ...g.colours, back: pale(g.colours.back, 0.12), side: pale(g.colours.side, 0.22), belly: pale(g.colours.belly, 0.4) }, patternScale: g.patternScale * 1.9, young: true, defends: false, stout: g.stout * 0.95, neck: g.neck * 0.78, head: Math.max(0.95, g.head * 1.65), snout: g.snout * 0.62, eyes: 2, eyeSize: Math.max(1.5, g.eyeSize * 1.35), tail: g.tail * 0.8, horns: g.horns === 3 ? 3 : 0, spikes: 0, sail: 0, club: 0, armour: g.armour * 0.4, crest: g.crest * 0.35, frill: (g.frill ?? 0) * 0.5, tex: 2 }; };
 
 export function raySphere(ray, c, r) {
   const ox = ray.origin.x - c.x, oy = ray.origin.y - c.y, oz = ray.origin.z - c.z;

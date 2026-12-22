@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { createField } from './field.js';
 import { createFrame, invertRows, heightAbove } from './frame.js';
 import { createGround, createClipmap, clipUniforms } from './clipmap.js';
-import { terrainMaterial, landingPad } from './terrain.js';
+import { terrainMaterial, landingPad, planOf } from './terrain.js';
 import { localGround, plainPlace } from './localground.js';
 import { createDeck } from './deck.js';
 import { smooth } from './noise.js';
@@ -144,7 +144,7 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
       else if (alt < near && p.throttle > 0.02 && down > 0.12) next = land(down);
       else if (level > Math.max(0.02 * R, 5 * alt) + Math.min(3000, 0.003 * R)) next = settle(u);
     }
-    cur.set?.update(pos[0], pos[2], Math.max(alt, 2), vel[0], vel[2]);
+    cur.set?.update(pos[0], pos[2], Math.max(alt, 2), vel[0], vel[2]); planOf(field)?.update(cur.frame, pos[0], pos[2]);
     stage(dt);
     grown = Math.min(1, grown + dt / 0.8); fade = grown * (1 - smooth(BLEND[0], BLEND[1], high / R));   // (never all at once, however late it is)
     look(p, dt);
@@ -153,13 +153,15 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
   // the place to come down, where the nose meets the ground: at a measured place's own spot, or on ground made level
   function land(down) {
     const reach = Math.min(alt / down, 3.5 * alt), x = pos[0] + v3.x * reach, z = pos[2] + v3.z * reach, f = cur.frame;
-    const u = unit(f.place(x, f.sag(x, z), z)), s = planet.start?.(u), at = s?.u ?? u; if (s === undefined && planet.start) return null;     // (not known yet)
+    const u = unit(f.place(x, f.sag(x, z), z)), s = planet.start?.(u), at = plaza(u) ?? s?.u ?? u; if (s === undefined && planet.start) return null;     // (not known yet)
     want(at, 20000); loadAll();
     if (!planet.gas) ground.setPads([landingPad(field, at, !!s)]);
     const w = settle(at, { landing: true, east: s && field.local ? mul(planet.globe, field.local.axes.e) : null });
-    if (s) w.far0 = 90000;                       // (however far off that is)
+    if (s || field.boroughs) w.far0 = 90000;                       // (however far off that is)
     return w;
   }
+  // on a city world one comes down on the plaza of the borough. off: metres beside its middle (someone else may stand there)
+  function plaza(u, off = 0) { const B = field.boroughs; if (!B) return null; const a = Math.random() * 6.28; return B.spot(B.where(u).b, off * Math.cos(a), off * Math.sin(a)); }
   // the landing site is built while the ship comes down, and shows itself when it is complete
   function stage(dt) {
     if (!cur.landing) return;
@@ -265,7 +267,7 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
   }
 
   function close() {
-    drop(cur); drop(next); cur = next = null; tidy(); if (S.world && !S.active) disposeWorld(); ground?.dispose(); blendRT?.dispose(); blendRT = null;
+    drop(cur); drop(next); cur = next = null; tidy(); planOf(field)?.dispose(); if (S.world && !S.active) disposeWorld(); ground?.dispose(); blendRT?.dispose(); blendRT = null;
     if (deck) deck.mesh.visible = false;
     site = planet = field = ground = null; queue = []; fade = grown = 0; flying = false; alt = high = Infinity; rise = null; steady = 0; sheet = 0;
   }
@@ -280,7 +282,7 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
     draw() { render(); },
     // straight to the ground at u, without a flight: everything at once. Returns what enter() wants
     direct(p, u, { place = null, east = false } = {}) {
-      close(); open(p); if (place) setPlace(place); want(u, 20000); loadAll();
+      close(); open(p); if (place) setPlace(place); u = plaza(u, 13) ?? u; want(u, 20000); loadAll();
       if (!p.gas) ground.setPads([landingPad(field, u, !!place)]);
       cur = settle(u, { landing: true, east: east && field.local ? mul(p.globe, field.local.axes.e) : null }); cur.compiled = true;
       return cur.spec;
