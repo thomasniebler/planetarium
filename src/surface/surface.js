@@ -19,7 +19,8 @@ import { createBoulders } from './boulders.js';
 import { createCity } from './city.js';
 import { frameStep, nextFrame, placeUnder, carry, way } from './travel.js';
 import { createForest, createPlanting } from './trees.js';
-import { createCreatures, raySphere, fieldNote, greeting, lastWords, WISE_HELLO, WISE_TALK, WISE_LAST, WISE_MISS, WISE_NAME } from './creatures.js';
+import { createCreatures, raySphere, fieldNote, greeting, lastWords, CAUGHT } from './creatures.js';
+import { createPets } from './pets.js';
 import { createMinds, recall } from './minds.js';
 import { createParticles, createBeam, createScorches, createFader } from './fx.js';
 import * as TX from './texts.js';
@@ -599,7 +600,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       spec, H: groundAt, low: LOW, platformR: PLATFORM_R,
       greet: { alien: at(9, -2.5), wise: at(7, -1.5), floater: at(14, 2), ahead: (x, z) => (x - S.pos.x) * F.x + (z - S.pos.z) * F.z > 12 },
       ok: (x, z) => S.hf.H(x, z) > waterAt(x, z) + 0.4,
-      atmoU, cloudU, obstacles: obstaclesOf(world), hf: gas ? null : S.hf, mind: () => S.mind,
+      atmoU, cloudU, obstacles: obstaclesOf(world), hf: gas ? null : S.hf, mind: () => S.mind, visitor, tell: heard,
     });
     yield;
     world.group.add(world.creatures.group);
@@ -643,8 +644,46 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     S.panel = '';
     updatePanel(true);
     say(TX.welcome(S.spec), 7);
+    S.peace = 14; S.woken = null; pets.arrive();
     S.folk = S.spec.kind === 'city' ? { before: minds.visit(worldKey()), said: false, met: new Set(), told: 0 } : null; judge();
   }
+
+  // ---- those who hunt (creatures.js) -----------------------------------------------------------------------------------
+  const people = () => S.world.creatures.folk;
+  // nobody is attacked on the way in or out, at the ship, in the rover, under water or right after the last time
+  function visitor() {
+    return { safe: !S.active || Boolean(S.glide || S.lift || S.woken || S.incoming || car.driving || S.fall > 0) || S.dive > 0.05 || S.swimming || S.peace > 0 || nearShip(), fx: -Math.sin(S.yaw), fz: -Math.cos(S.yaw) };
+  }
+  function heard(what, c) {
+    const kg = Math.round(c.sp.massKg * c.size ** 3), who = c.sp.name;
+    if (what === 'stalk') sayOnce('stalk', c.sp.genome.defends ? `The ${who} has noticed you. It weighs ${kg} kg and you are standing in its living room. Back off slowly.` : c.sp.genome.plan === 'stalker' ? `Something is watching you: ${who}, ${kg} kg, no hobbies. It only comes closer while you look away.` : `You are not alone. ${who}, ${kg} kg, has not had breakfast.`, 5, 25);
+    else if (what === 'charge') sayOnce('charge', c.kind === 'wise' ? `${c.name}: “Time is up!” RUN!` : c.mother ? `The ${who} wants its baby back. RUN!` : `The ${who} is coming. RUN! (Or the ship, or the rover, or the laser.)`, 3, 8);
+    else if (what === 'miss') sayOnce('miss', c.kind === 'wise' ? `${c.name}: “Hold still, please.”` : 'Snap! That was the air next to you. The air did not survive.', 2.5, 4);
+    else if (what === 'warn') { S.folk?.met.add('warned'); if (S.folk) S.folk.said = true; say(pick(people().warn), 6); }
+    else if (what === 'kidnap') S.peace = 0;      // that settles it
+    else if (what === 'caught') caught(c);
+  }
+  // no health bar and no game over: it goes dark, and one wakes up at the ship with something to think about
+  function caught(c) {
+    if (S.woken) return; const kind = c.kind === 'wise' ? 'wise' : c.mother ? 'mother' : c.sp.genome.plan;
+    S.woken = { t: 0, text: pick(kind === 'wise' ? people().caught : CAUGHT[kind] ?? CAUGHT.stalker), by: c }; S.keys.clear(); S.goal = S.ctrl = null; S.vel.set(0, 0, 0);
+    S.events.push({ type: 'caught', by: c.name ?? c.sp.name });
+  }
+  function wake(dt) {
+    const w = S.woken; if (!w) return; const was = w.t; w.t += dt; S.keys.clear(); S.vel.x = S.vel.z = 0;
+    const u = fader.material.uniforms; u.uCol.value.setRGB(0.05 * Math.max(0, 1 - 2 * w.t), 0, 0); u.uA.value = w.t < 1.6 ? THREE.MathUtils.clamp((w.t - 0.35) / 0.3, 0, 1) : Math.max(0, 1 - (w.t - 1.6) / 1.4);
+    if (w.t < 0.65) { const b = w.by.body, p = b.toWorld(b.P[w.by.sp.rig.head], new THREE.Vector3()), dx = S.pos.x - p.x, dz = S.pos.z - p.z, a = Math.atan2(dx, dz) - S.yaw, k = Math.min(1, dt * 12); S.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * k; S.pitch += (THREE.MathUtils.clamp(Math.atan2(p.y - S.pos.y - EYE, Math.max(0.5, Math.hypot(dx, dz))), -1, 0.8) - S.pitch) * k; }      // one looks it in the eye
+    if (was < 0.9 && w.t >= 0.9) {
+      // to the ship, if that is within walking distance; otherwise whoever it was has simply gone
+      const d = shipWay().m; if (S.spec.kind === 'gas') S.pos.copy(S.spawn);
+      else if (d > 7 && d < 1500) { const a = Math.atan2(S.pos.x - ship.position.x, S.pos.z - ship.position.z); for (let k = 0; k < 16; k++) { const b = a + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.4, x = ship.position.x + Math.sin(b) * 5.2, z = ship.position.z + Math.cos(b) * 5.2; if (S.hf.H(x, z) > waterAt(x, z) + 0.2) { S.pos.set(x, floorAt(x, z), z); break; } } S.yaw = Math.atan2(S.pos.x - ship.position.x, S.pos.z - ship.position.z) + 2.4; }
+      S.grounded = true; S.pitch = 0.5; S.peace = 15; S.world.creatures.scatter(S.pos); say(w.text, 9);
+    }
+    if (w.t > 0.9) S.pitch += (0 - S.pitch) * Math.min(1, dt * 1.2);
+    if (w.t > 3) { S.woken = null; u.uA.value = 0; updatePanel(true); }
+  }
+  // the young one has carried off (pets.js)
+  const pets = createPets({ S, say, sayOnce, pick, floor: (x, z) => floorAt(x, z), eye: EYE, changed: () => updatePanel(true), driving: () => car.driving, free: (x, z) => S.spec.kind === 'gas' ? Math.hypot(x, z) < PLATFORM_R - 1 : S.hf.H(x, z) > waterAt(x, z) + 0.2 });
 
   // ---- what the Lanternfolk remember (minds.js) ----------------------------------------------------------------------
   const worldKey = () => `${S.spec.host ?? ''}/${S.spec.name}`;
@@ -656,9 +695,11 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   }
   function pushed(c) { deed('rover', c.name, true); }
   function remark(c, text, about, ai = false) { S.events.push({ type: 'remark', name: c.name, text, about, stance: S.mind?.stance ?? 'calm', ...(ai && { ai }) }); return text; }
+  // (it only knows the Lanternfolk: server/remarks.js)
+  const talks = () => Boolean(voice?.ready && people()?.id === 'lantern');
   // the same from a language model, if the visitor has agreed to that (voice.js): otherwise() has the fixed sentence for when nothing comes
   function aloud(c, event, otherwise = null) {
-    if (!S.folk || !voice?.ready) { otherwise?.(); return; }
+    if (!S.folk || !talks()) { otherwise?.(); return; }
     const folk = S.folk, w = minds.list().find((x) => x.world === worldKey()), days = folk.before ? Math.min(90, Math.max(0, Math.floor((Date.now() - folk.before.last) / 864e5))) : null;
     voice.remark({ event, name: c.name, stance: S.mind.stance, visits: w?.visits ?? 1, days, deeds: w?.deeds ?? {}, beliefs: S.mind.beliefs.map((b) => b.id) }).then((text) => {
       if (S.folk !== folk || !S.active || !c.alive) return;           // gone in the meantime
@@ -673,7 +714,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   }
   // whoever stands nearest has something to say about what just happened, a moment later
   function comment(event, but = null) {
-    if (!voice?.ready) return;
+    if (!talks()) return;
     const c = S.world.creatures.list.filter((q) => q.kind === 'wise' && q.alive && q !== but && q.obj.position.distanceTo(S.pos) < 30).sort((a, b) => a.obj.position.distanceTo(S.pos) - b.obj.position.distanceTo(S.pos))[0];
     if (c) aloud(c, event);
   }
@@ -974,16 +1015,18 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       return true;
     }
     if (board()) return true;
-    const cl = S.world.creatures.list;
+    if (pets.use()) return true;
+    const cl = S.world.creatures.list, folk = people();
+    if (S.world.creatures.wild && nearest(cl, 20, (c) => c.kind === 'wise') && S.world.creatures.parley()) { const c = nearest(cl, 20, (q) => q.kind === 'wise'); c.speak = 6; say(remark(c, pick(folk.truce), 'talk'), 7); deed('greeted', c.name, true); return true; }
     const w = nearest(cl, 4.5, (c) => c.kind === 'wise');
     if (w) {
       // every third time what they have learnt from this visitor, otherwise what they say to everyone
-      const learnt = S.folk ? minds.lessons(worldKey()) : [], k = (w.talk + S.talkN) % WISE_TALK.length, own = learnt.length > 0 && S.talkN % 3 === 1;
-      const line = own ? learnt[S.folk.told++ % learnt.length] : WISE_TALK[k].replace('{m}', String(S.talkN + 3));
+      const learnt = S.folk ? minds.lessons(worldKey(), folk.lessons) : [], k = (w.talk + S.talkN) % folk.talk.length, own = learnt.length > 0 && S.talkN % 3 === 1;
+      const line = own ? learnt[S.folk.told++ % learnt.length] : folk.talk[k].replace('{m}', String(S.talkN + 3));
       const plain = () => { w.speak = 6; say(`${w.name}: “${remark(w, line, own ? 'lesson' : 'talk')}”`, 7); };
       S.talkN++; w.speak = 4;
       // (tea and lessons stay what they are)
-      if (own || k === 0 || !voice?.ready) plain(); else { say(`${w.name} lifts the lantern and considers you.`, 3.5); aloud(w, 'talk', plain); }
+      if (own || k === 0 || !talks()) plain(); else { say(`${w.name} lifts the lantern and considers you.`, 3.5); aloud(w, 'talk', plain); }
       deed('greeted', w.name, true); if (!own && k === 0) deed('tea', w.name, true);
       return true;
     }
@@ -997,6 +1040,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
 
   function dropItem() {
     if (!S.active || car.driving) return false;
+    if (pets.drop()) return true;
     if (!S.inventory.length) { sayOnce('noitem', 'You are not carrying anything.', 2, 2); return false; }
     const id = S.inventory.pop();
     const fwd = new THREE.Vector3(-Math.sin(S.yaw), 0, -Math.cos(S.yaw));
@@ -1147,7 +1191,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
         const cp = c.obj.position.clone(); cp.y += 1.4;
         puff(cp, [0xfff4d6, 0xffd27a, 0xbfe6ff, 0xffffff], 220, 2.2, 5, 1.2);
         T.sages++;
-        say(`${c.name}: “${remark(c, pick(WISE_LAST), 'shot')}” *poof*`, 6);
+        say(`${c.name}: “${remark(c, pick(people().gone), 'shot')}” *poof*`, 6);
         deed('shot', c.name);
         break;
       }
@@ -1218,7 +1262,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
         const c = new THREE.Color().fromArray(S.spec.colors.ground);
         puff(p, [c, c.clone().multiplyScalar(0.7), 0xffaa44], 25, 1.8, 2, 1);
         scare(p, 15);
-        if (w.creatures.list.some((c2) => c2.kind === 'wise' && c2.alive && c2.obj.position.distanceTo(p) < 12)) sayOnce('wisemiss', pick(WISE_MISS), 5, 12);
+        if (w.creatures.list.some((c2) => c2.kind === 'wise' && c2.alive && c2.obj.position.distanceTo(p) < 12)) sayOnce('wisemiss', pick(people().miss), 5, 12);
         break;
       }
       default:
@@ -1347,7 +1391,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
         S.pos.copy(S.spawn); S.vel.set(0, 0, 0); S.grounded = true; S.fall = 0;
         fader.material.uniforms.uA.value = 0;
       }
-    } else if (S.flash <= 0) fader.material.uniforms.uA.value = 0;
+    } else if (S.flash <= 0 && !S.woken) fader.material.uniforms.uA.value = 0;
     // star death flash
     if (S.flash > 0) {
       S.flash -= dt;
@@ -1380,6 +1424,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (spec.kind !== 'gas') S.hf.h0 += (groundAt(S.pos.x, S.pos.z) - S.hf.h0) * Math.min(1, dt / 8);     // (heights of the air count from the ground around)
     moveView(dt); meet(dt);
     pistol.visible = !car.driving && !S.glide && !S.lift;
+    S.peace = Math.max(0, S.peace - dt); wake(dt); pets.update(camera);
     liveWorld(dt);
     if (S.sunTurned > 0.035) { S.sunTurned = 0; clouds?.sunMoved(); buildEnvironment(); }
     sky.update(dt, camera, S.starVis, bodyLight, S.t);
@@ -1400,7 +1445,9 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     const it = car.driving ? null : nearest(S.items, 2.6, (i) => i.resting);
     if (it) hint = `E: pick up the ${it.id}`;
     else if (!car.driving && car.dist(S.pos) >= 3.4) {
-      if (nearest(wd.creatures.list, 4.5, (c) => c.kind === 'wise')) hint = 'E: talk';
+      if (pets.hint()) hint = pets.hint();
+      else if (wd.creatures.wild && nearest(wd.creatures.list, 20, (c) => c.kind === 'wise')) hint = 'E: say hello, politely';
+      else if (nearest(wd.creatures.list, 4.5, (c) => c.kind === 'wise')) hint = 'E: talk';
       else if (nearestAnimal()) hint = 'E: field notes';
     }
     if (hint !== S.hint) { S.hint = hint; S.hintDue = !!hint; updatePanel(true); }
@@ -1410,8 +1457,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     for (const c of wd.creatures.list) {
       if (c.kind === 'wise' && c.alive && !c.hello && c.obj.position.distanceTo(S.pos) < earshot) {
         c.hello = 1; if ((S.sayCD.wisehello || 0) > S.t) continue;
-        const known = S.folk && !S.folk.said ? recall(S.folk.before, { now: Date.now(), name: c.name, pick }) : null; if (S.folk) S.folk.said = true;
-        sayOnce('wisehello', `${c.name} (${WISE_NAME}): “${remark(c, known ?? pick(WISE_HELLO).replace('{n}', String(2 + Math.floor(Math.random() * 6))), known ? 'memory' : 'hello')}”`, 7, 20);
+        const known = S.folk && !S.folk.said ? recall(S.folk.before, { now: Date.now(), name: c.name, pick, lines: people().remarks }) : null; if (S.folk) S.folk.said = true;
+        sayOnce('wisehello', `${c.name} (${people().name}): “${remark(c, known ?? pick(people().hello).replace('{n}', String(2 + Math.floor(Math.random() * 6))), known ? 'memory' : 'hello')}”`, 7, 20);
       }
     }
     S.panelT -= dt;
@@ -1534,9 +1581,10 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     const html = `<b>${s.name}</b>${s.host ? ` · ${s.host}` : ''}<br>`
       + `g ${TX.num(s.g)} m/s² (${TX.num(s.g / 9.81)}×) · ${TX.C(s.tempK)} °C · ${TX.fmtP(s.pressureBar)}<br>`
       + `Carrying: ${S.inventory.length ? S.inventory.join(', ') : 'nothing'}<br>`
+      + (pets.count ? `Kidnapped: ${pets.names()}<br>` : '')
       + (away ? `Ship: ${farAs(to.m)} ${'↑↖←↙↓↘→↗'[(Math.round(to.left / (Math.PI / 4)) + 8) % 8]}${at ? ` · ${at.text}` : ''}<br>` : '')
       + (ms ? `${ms}<br>` : '')
-      + (S.mind ? `<small>The Lanternfolk (invented) ${THINK[S.mind.stance]}</small><br>` : '')
+      + (S.mind ? `<small>${people().folk} (invented) ${THINK[S.mind.stance]}</small><br>` : '')
       + (document.body.classList.contains('touch') ? '' : `<small>${keys.join(' · ')}</small><br>`)
       + `<small>Colonial report: ${T.creatures} creatures, ${T.sages} sages, ${T.buildings} buildings, ${T.rocks + T.trees} rocks/trees, `
       + `${T.celestial} moons/planets, ${T.stars} stars</small>`;
@@ -1633,7 +1681,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (car.here && !car.driving) out.push({ what: 'rover', id: 'rover', p: car.position(new THREE.Vector3()) });
     for (const it of S.items) if (it.alive && it.resting) out.push({ what: 'item', id: it.id, p: it.mesh.position });
     if (trap.at) out.push({ what: 'speed camera', id: 'speedcamera', p: trap.at });
-    S.world.creatures.list.forEach((c, k) => { if (c.alive) out.push({ what: c.kind === 'wise' ? 'sage' : 'alien', id: `${c.kind}-${k}`, name: c.name ?? c.sp.name, p: c.obj ? c.obj.position : c.mesh.position }); });
+    S.world.creatures.list.forEach((c, k) => { if (c.alive) out.push({ what: c.kind === 'wise' ? 'sage' : 'alien', id: `${c.kind}-${k}`, name: c.name ?? c.sp.name, ...(c.young && { young: true }), ...(c.pet && { yours: true }), ...((c.hunter || c.sp.genome?.defends || c.kind === 'wise' && S.world.creatures.wild) && { dangerous: true }), p: c.obj ? c.obj.position : c.mesh.position }); });
     for (const o of others?.list() ?? []) out.push({ what: 'visitor', id: `visitor-${o.id}`, name: o.name, p: o.p });
     return out;
   }
@@ -1642,7 +1690,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     return things().map((t) => {
       const dx = t.p.x - S.pos.x, dz = t.p.z - S.pos.z, dist = Math.hypot(dx, dz);
       let b = (Math.atan2(-dx, -dz) - S.yaw) * 180 / Math.PI; b = -(((b + 540) % 360) - 180);
-      return { what: t.what, id: t.id, ...(t.name ? { name: t.name } : {}), distM: Math.round(dist * 10) / 10, bearingDeg: Math.round(b) };
+      return { what: t.what, id: t.id, ...(t.name ? { name: t.name } : {}), ...(t.dangerous && { dangerous: true }), ...(t.young && { young: true }), ...(t.yours && { yours: true }), distM: Math.round(dist * 10) / 10, bearingDeg: Math.round(b) };
     }).filter((t) => t.distM <= max).sort((a, b) => a.distM - b.distM);
   }
   // walk straight to a thing (an id or kind from nearby(): 'ship', 'crate', 'sage', 'alien-3' …), stopping next to it
@@ -1680,6 +1728,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       case 'object': return trap.object();
       case 'jump': return jump();
       case 'drop': return dropItem();
+      case 'kidnap': return pets.use();
+      case 'putdown': return pets.drop();
       case 'poop': case 'dump': return dump();
       case 'drink': return drink();
       case 'interact': case 'talk': case 'pickup': return interact();
@@ -1720,6 +1770,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     get inventory() { return S.inventory; },
     set inventory(v) { S.inventory = Array.isArray(v) ? v : []; updatePanel(true); },
     get tally() { return S.tally; },
+    get pets() { return pets.list(); },
     set tally(v) { Object.assign(S.tally, v); },
     low: LOW,
     // dev/test hooks

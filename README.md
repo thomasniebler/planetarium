@@ -202,18 +202,23 @@ or dwarf planet – and on to other stars and land on their planets too.
   courtesy thrusters help), click the view for mouse look. F or a click fires the laser pistol, E picks up or talks, G drops,
   P takes a dump, H drinks, T takes off when you stand next to the ship. Gas giants get a floating platform over the clouds
   (mind the gap). Invented animals live on the living worlds (see *Creatures* below).
-- **Creatures** (`src/surface/creature*.js`): every living world has up to three species of its own, plus gliders where the air is thick
+- **Creatures** (`src/surface/creature*.js`): every living world has up to three species of its own from six builds (grazers, runners, crawlers,
+  long-legged giants, colossi, hoppers), about seven in ten also have something that hunts (stalker, spider or serpent), plus gliders where the air is thick
   enough; gas giants have drifting bells. A species is a set of dice rolls turned into bones and muscles; the skin is the surface of
   the muscles' common distance field, sculpted in a worker so that a landing does not stutter. Nothing is a recorded animation: feet stay
   where they were put down and the joints follow (inverse kinematics). Real rules behind invented animals: legs get thicker with gravity
   (square-cube law), walking, running and stride length follow the Froude number v²/(gL) (Alexander 1976), and the weight in the
   field notes (E) is the volume of the body times the density of water. Herds graze, look up, get used to a slow visitor and bolt from shots.
+  Hunters creep up, charge and give up when out of breath; nobody is attacked at the ship, in the rover or right after landing, and whoever is caught
+  wakes up at the ship (event `caught`). Colossi defend their space and herds their young: a baby can be kidnapped (E, `act('kidnap')`), follows from then on
+  and is kept in `localStorage` (`src/surface/pets.js`).
   `world.creatures.startle(pos, radius, seconds)` makes them run, `collide(p)` keeps a walker out of their bodies.
 - **Other stars**: the same drive goes on to the stars (see *From orbit to the stars* below); within 2,000 AU of one its system takes
   over – its planets on their measured orbits, at their true sizes. Their surfaces are invented from what is known
   (mass, radius, temperature): gas giants, lava worlds, deserts, ice, ocean and Earth-like worlds with plants coloured by their
   star's light. Six habitable-zone worlds are planet-wide cities (GJ 1061 d, Kepler-442 b, Wolf 1069 b, TOI-715 b,
-  TRAPPIST-1 e, Kepler-296 e), home of the Order of the Slow Lantern: tall, robed, kind and wiser than you – they offer tea and riddles.
+  TRAPPIST-1 e, Kepler-296 e), each home of another invented people (`src/surface/peoples.js`): the robed Order of the Slow Lantern on TRAPPIST-1 e, the
+  Murrak (clerks on four legs), the Ikkar (hunters, who attack whoever does not say hello), the Ool (eight arms), the Myco (mushrooms) and the Pip (small, large ears).
   They remember a visitor (`src/surface/minds.js`): tea, talks, shots, felled towers and people pushed aside by the rover add up to trust, fear and
   curiosity, which decide whether they come over, keep away or turn their backs, and to beliefs ("Whoever comes by rover does not brake") that hold
   until someone shows them otherwise. The same people live at the same places on every visit. All of it is invented, stays in the
@@ -227,7 +232,7 @@ or dwarf planet – and on to other stars and land on their planets too.
   common, neighbouring orbits apart as in Kepler's multi-planet systems, and a rocky planet in the habitable zone for
   about 3 in 10 stars (published estimates: 1 to 5 in 10). Pick a star (*Go to* or a click) to see its system, or fly
   the ship within 2,000 AU of any star to fly among its planets and land. The facts panel and the arrival message say
-  "invented" for these. About one star in five has a world with aliens (or, rarely, a city world of the Order):
+  "invented" for these. About one star in five has a world with aliens (or, rarely, a city world):
   *Real sky → Fly to the nearest life* (or `planetarium.findLife()`) takes you to the nearest one – from Earth that is
   Toliman (α Centauri B), 4.3 light-years away.
 - **The laser hits everything.** Creatures, buildings, rocks; from orbit or from the ground, moons, planets and stars – the Sun
