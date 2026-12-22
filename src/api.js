@@ -28,10 +28,11 @@ export function createApi(adapter) {
     for (const cb of listeners.get(type) ?? []) try { cb(ev); } catch (e) { console.error(e); }
     for (const cb of listeners.get('*') ?? []) try { cb(ev); } catch (e) { console.error(e); }
   };
-  const once = (type, test = () => true, timeoutMs = 120000) => new Promise((resolve, reject) => {
+  const once = (type, test = () => true, timeoutMs = 120000, signal) => new Promise((resolve, reject) => {
     const cb = (ev) => { if (!test(ev)) return; off(); resolve(ev); };
     const timer = setTimeout(() => { off(); reject(new Error(`no ${type} within ${timeoutMs / 1000} s`)); }, timeoutMs);
     const off = () => { clearTimeout(timer); listeners.get(type)?.delete(cb); };
+    signal?.addEventListener('abort', off, { once: true }); // no longer wanted: forget it, without an answer
     (listeners.get(type) ?? listeners.set(type, new Set()).get(type)).add(cb);
   });
   const api = {
@@ -46,8 +47,12 @@ export function createApi(adapter) {
       return once('land', (ev) => ev.body === adapter.resolve(String(name)), timeoutMs);
     },
     async travel(name, timeoutMs = 600000) {
-      if (!adapter.travel(String(name))) throw new Error(`${name}: nothing to fly to`);
-      return once('arrive', () => true, timeoutMs);
+      const trip = adapter.travel(String(name)); // the journey's number: a later one must not answer for it
+      if (!trip) throw new Error(`${name}: nothing to fly to`);
+      let off;
+      const interrupted = new Promise((_, reject) => { off = api.on('interrupted', (ev) => { if (ev.trip === trip) reject(new Error(`the journey to ${name} was interrupted`)); }); });
+      const arrival = new AbortController();
+      try { return await Promise.race([once('arrive', (ev) => ev.trip === trip, timeoutMs, arrival.signal), interrupted]); } finally { off(); arrival.abort(); }
     },
     gravity: () => adapter.gravity(),
     throttle: (v) => adapter.throttle(Number(v)),

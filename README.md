@@ -151,10 +151,10 @@ planetarium.walk({ forward: 1, turn: 20, seconds: 3 })   // on a surface
 planetarium.walkTo('ship')    // walk to something listed in where().nearby (an id or a kind: ship, crate, sage, alien)
 planetarium.act('shoot' | 'use' | 'takeoff')
 planetarium.findLife()        // camera to the nearest star with aliens or a city world
-planetarium.travel('Proxima Centauri') // from anywhere to anywhere; resolves on arrival
+planetarium.travel('Proxima Centauri') // from anywhere to anywhere; resolves on arrival, rejects if you steer away or set another target
 planetarium.gravity()         // { ms2, g, sources: [{ name, ms2, share }], tidalMs2 }
 planetarium.say('hello')
-planetarium.on('land', (ev) => …) // land, takeoff, arrive, destroyed, supernova, mission, system, say ('*' for all)
+planetarium.on('land', (ev) => …) // land, takeoff, arrive, interrupted, destroyed, supernova, mission, system, say ('*' for all)
 planetarium.events()          // the last 200 events
 ```
 

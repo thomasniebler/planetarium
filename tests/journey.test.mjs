@@ -7,6 +7,7 @@ import * as g from '../src/galaxy/gravity.js';
 import { SGR_A } from '../src/galaxy/blackhole.js';
 import { beltsOf, moonsOf, MEASURED } from '../src/galaxy/debris.js';
 import { ringRows } from '../src/solar/belts.js';
+import { createApi } from '../src/api.js';
 import { createShip } from '../src/galaxy/spaceship.js';
 
 const near = (a, b, rel, msg) => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${msg ?? ''} ${a} vs ${b}`);
@@ -88,4 +89,13 @@ test('the ship takes over speed, throttle and place from the planets\' pilot', (
   near(ship.ship.speed, 2, 1e-9); near(ship.pos.z, -0.2, 1e-9); assert.ok(info.cruise && info.viewBeta === 0);
   near(ship.ship.coordinateYears, 0.1 / 31557600, 1e-9); // real time, whatever the time-lapse
   ship.stop(); ship.update(0.1); assert.equal(ship.ship.speed, 0);
+});
+test('a journey is answered by its own arrival only, and fails when another takes its place', async () => {
+  let n = 0; const { api, emit } = createApi({ travel: (name) => name !== 'nowhere' && ++n });
+  await assert.rejects(api.travel('nowhere'), /nothing to fly to/);
+  const vega = api.travel('Vega'); emit('interrupted', { name: 'Vega', trip: 1 });
+  const sun = api.travel('Sun'); let done = false; sun.then(() => { done = true; });
+  await assert.rejects(vega, /interrupted/);
+  emit('arrive', { name: 'Vega', trip: 1 }); await new Promise((r) => setImmediate(r)); assert.equal(done, false);
+  emit('arrive', { name: 'Sun', trip: 2 }); assert.equal((await sun).name, 'Sun');
 });

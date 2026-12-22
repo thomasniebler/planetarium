@@ -457,16 +457,20 @@ function ensureSystem(it) {
   if (!it || it.system || it.isSun || it.kind !== 'star' || it.index === undefined || !sky) return;
   giveSystem(it, { key: `hip${it.index}`, ...sky.starInfo(it.index) });
 }
-function nearestHost() {
-  if (!exo || !sky) return null;
-  const c = sky.state.camLocal, take = TAKE / 206264.806;
-  let best = null, bestD = take;
+function nearestKnown(maxPc = Infinity) { // among the stars with known planets
+  const c = sky.state.camLocal;
+  let host = null, dPc = maxPc;
   for (const h of exo.hosts) {
     if (h.isSun) continue;
     const d = Math.hypot(h.local[0] - c[0], h.local[1] - c[1], h.local[2] - c[2]);
-    if (d < bestD) { best = h; bestD = d; }
+    if (d < dPc) { host = h; dPc = d; }
   }
-  if (best) return best;
+  return host && { host, local: host.local, dPc };
+}
+function nearestHost() {
+  if (!exo || !sky) return null;
+  const c = sky.state.camLocal, take = TAKE / 206264.806, known = nearestKnown(take);
+  if (known) return known.host;
   const s = sky.nearestStar(c, take);
   return s ? hostOfStar(s) : null;
 }
@@ -487,7 +491,7 @@ function carryIn() {
 // course: where the nose points, when that lies outside the system the ship is in: { it (catalogue item or null), at(out) }.
 // trip: the autopilot (J, or planetarium.travel): full throttle to a target and stop in front of it. It ends when the ship
 // arrives, or as soon as somebody else steers or brakes.
-let course = null, trip = null, starCheck = 0, starNear = null, viewFov = 45;
+let course = null, trip = null, trips = 0, starCheck = 0, starNear = null, viewFov = 45;
 const cruiseFrom = new THREE.Vector3(), prevPos = new THREE.Vector3();
 const starWorld = new THREE.Vector3(), courseV = new THREE.Vector3();
 // the speed limit between the systems (kpc/s): see journey.js
@@ -531,7 +535,11 @@ function galaxyPoint(name, v) {
   const k = GALAXIES.findIndex((g) => g.name === name);
   return k >= 0 ? v.copy(gal[k].pos) : v.addVectors(gal[iMW].pos, gal[iM31].pos).multiplyScalar(0.5);
 }
-function endTrip() { trip = null; if (craft.local && LL()?.pilot) LL().pilot.state.hold = 0; }
+function endTrip(arrived = false) {
+  const ended = trip; trip = null;
+  if (ended && !arrived) emitApi('interrupted', { name: ended.name, trip: ended.id });
+  if (craft.local && LL()?.pilot) LL().pilot.state.hold = 0;
+}
 function setThrottle(v) { if (craft.local) LL().pilot.state.throttle = v; else ship.ship.throttle = v; }
 // Fly to a star, a planet or moon, the black hole, a nebula, a galaxy – from anywhere to anywhere, without a cut.
 function travel(name) {
@@ -546,25 +554,29 @@ function travel(name) {
     ensureToday(); setShip(true);
     if (!craft.on) return false;
   }
-  if (craft.drive !== 'cruise' && !craft.local) setDrive('cruise');
   const here = craft.local ? (craft.local === 'exo' && it === exoHost ? 0 : LL().sim.index.get(body ?? name)) : undefined;
-  trip = { name: it && !body ? it.name : name, body };
+  endTrip();
+  trip = { id: ++trips, name: it && !body ? it.name : name, body };
   if (here !== undefined && LL().sim.alive[here]) { course = null; LL().pilot.aimAt(here, holdAt(here)); }
-  else { ensureSystem(it); setCourse(it ? it.name : name, it); if (it) realFocus = it; else realFocus = null; params.focus = it ? '–' : name; params.goto = it && GOTO.includes(it.name) ? it.name : '–'; }
+  else {
+    if (craft.drive !== 'cruise') setDrive('cruise'); // also from among the planets: it is needed once the ship is out
+    ensureSystem(it); setCourse(it ? it.name : name, it); if (it) realFocus = it; else realFocus = null; params.focus = it ? '–' : name; params.goto = it && GOTO.includes(it.name) ? it.name : '–';
+  }
   setThrottle(1);
   toast(`On course for ${trip.name}. The ship speeds up as it leaves and slows down as it arrives. Steer or press X to take over.`, 7);
   refreshGui();
-  return true;
+  return trip.id;
 }
 function arrive() {
-  const { name } = trip;
-  endTrip(); setThrottle(0);
+  const { name, id } = trip;
+  endTrip(true); setThrottle(0);
   if (!craft.local) { ship.stop(); toast(name === SGR_NAME ? 'Hovering 30 Schwarzschild radii from Sagittarius A*. Watch the gravity as you go closer: W, slowly.' : `Arrived at ${name}.`, 9); }
-  emitApi('arrive', { name });
+  emitApi('arrive', { name, trip: id });
 }
 function tripFrame() {
+  if (course && craft.on && !(craft.local ? LL().pilot.state.far : ship.aiming)) course = null; // steered away by hand
   if (!trip) return;
-  if (!craft.on) { trip = null; return; }
+  if (!craft.on) { endTrip(); return; }
   if (craft.local) {
     const st = LL().pilot.state;
     if (st.aim < 0 && !st.far || st.throttle <= 0) { endTrip(); return; }
@@ -572,7 +584,7 @@ function tripFrame() {
       const P = LL().pilot.position([0, 0, 0]), B = LL().bodyAU(st.aim, tmpA);
       if (st.hold && Math.hypot(B.x - P[0], B.y - P[1], B.z - P[2]) < st.hold * 1.03) arrive();
     }
-  } else if (!ship.aiming || ship.ship.throttle <= 0 || craft.drive !== 'cruise') trip = null;
+  } else if (!ship.aiming || ship.ship.throttle <= 0 || craft.drive !== 'cruise') endTrip();
   else if (!(course.it?.isSun || course.it?.system)) {
     const hold = holdKpc();
     if (course.at(tmpA).distanceTo(camera.position) < hold * 1.03) arrive();
@@ -1522,7 +1534,10 @@ function frame(now, xrFrame) {
     if (sky && starCheck-- <= 0) { // the nearest star sets the pace between the systems
       starCheck = 10;
       starNear = sky.nearestStar(sky.state.camLocal);
-      passing = !course && starNear && starNear.dPc * 206265 < PASSING ? hostOfStar(starNear) : null;
+      // stars with planets are not always among the drawn ones, or stand at another measured distance there
+      const known = exo && nearestKnown(starNear?.dPc);
+      if (known) starNear = known;
+      passing = !course && starNear && starNear.dPc * 206265 < PASSING ? starNear.host ?? hostOfStar(starNear) : null;
     }
     prevPos.copy(camera.position);
     shipInfo = ship.update(dtReal);
