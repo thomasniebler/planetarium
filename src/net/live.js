@@ -10,7 +10,7 @@ export function between(a, b, k) { return { u: unit(a.u.map((v, i) => v + (b.u[i
 
 export function createLive({ url, Socket = globalThis.WebSocket, now = () => performance.now(), later = setTimeout, storage = () => null }) {
   const players = new Map(), listeners = new Map(), emit = (type, d) => { for (const cb of listeners.get(type) ?? []) cb(d); };
-  let on = false, ws = null, me = null, room = null, pose = null, sent = '', sentAt = -Infinity, emoteAt = -Infinity, tries = 0, who = null;
+  let on = false, ws = null, me = null, room = null, pose = null, sent = '', sentAt = -Infinity, emoteAt = -Infinity, tries = 0, who = null, inside = false, full = false;     // inside: the service has let us into the room
   try { on = storage()?.getItem(KEY) === 'yes'; } catch { /* blocked: ask again next time */ }
   const say = (m) => { if (ws?.readyState !== 1) return false; ws.send(JSON.stringify(m)); return true; };
   function put({ id, name, ...at }) {
@@ -20,17 +20,17 @@ export function createLive({ url, Socket = globalThis.WebSocket, now = () => per
   }
   const hear = {
     hi(m) { me = { id: m.id, name: m.name }; emit('status', { online: true, name: m.name }); if (room) say({ t: 'join', room, ...(pose && { pose }) }); },
-    here(m) { tries = 0; players.clear(); for (const p of m.players) put(p); emit('here', { room: m.room, players: m.players.length }); },
-    full(m) { emit('full', { room: m.room }); }, came(m) { emit('came', put(m)); }, at(m) { for (const p of m.players) if (players.has(p.id)) put(p); },
+    here(m) { tries = 0; players.clear(); if (m.room !== room) return; inside = true; full = false; for (const p of m.players) put(p); emit('here', { room: m.room, players: m.players.length }); },
+    full(m) { players.clear(); if (m.room !== room) return; inside = false; if (!full) emit('full', { room }); full = true; }, came(m) { if (inside) emit('came', put(m)); }, at(m) { for (const p of m.players) if (players.has(p.id)) put(p); },
     left(m) { const p = players.get(m.id); players.delete(m.id); if (p) emit('left', p); }, emote(m) { const p = players.get(m.id); if (p) { p.emote = { what: m.what, t: now() }; emit('emote', { player: p, what: m.what }); } },
-    who(m) { tries = 0; who = { online: m.online, rooms: m.rooms }; emit('who', who); },
+    who(m) { tries = 0; who = { online: m.online, rooms: m.rooms }; if (full && room) say({ t: 'join', room, ...(pose && { pose }) }); emit('who', who); },       // (perhaps someone has left)
   };
   function connect() {
     if (!on || ws) return; let s; try { s = new Socket(url); } catch { return; } ws = s;
     s.onmessage = (e) => { if (ws !== s) return; let m = null; try { m = JSON.parse(e.data); } catch { return; } if (m && typeof m.t === 'string' && Object.hasOwn(hear, m.t)) hear[m.t](m); };
     s.onerror = () => {};
     s.onclose = () => {
-      if (ws !== s) return; ws = null; const was = me; me = null; players.clear(); who = null; sent = ''; if (was || !tries) emit('status', { online: false });
+      if (ws !== s) return; ws = null; inside = full = false; const was = me; me = null; players.clear(); who = null; sent = ''; if (was || !tries) emit('status', { online: false });
       if (on) later(connect, Math.min(60000, 2000 * 2 ** tries++));       // again, after a longer and longer while
     };
   }
@@ -39,16 +39,16 @@ export function createLive({ url, Socket = globalThis.WebSocket, now = () => per
     players, get on() { return on; }, get me() { return me; }, get room() { return room; }, get who() { return who; },
     set on(v) {
       if (!!v === on) return; on = !!v; tries = 0; try { if (on) storage()?.setItem(KEY, 'yes'); else storage()?.removeItem(KEY); } catch { /* until the page closes */ }
-      if (on) connect(); else { const s = ws; ws = null; me = null; players.clear(); who = null; s?.close(); emit('status', { online: false }); }
+      if (on) connect(); else { const s = ws; ws = null; inside = full = false; me = null; players.clear(); who = null; s?.close(); emit('status', { online: false }); }
     },
-    join(name) { if (room === name) return; room = name; pose = null; sent = ''; players.clear(); say({ t: 'join', room }); },
-    leave() { if (!room) return; room = null; pose = null; players.clear(); say({ t: 'leave' }); },
+    join(name) { if (room === name) return; room = name; pose = null; sent = ''; inside = full = false; players.clear(); say({ t: 'join', room }); },
+    leave() { if (!room) return; room = null; pose = null; inside = full = false; players.clear(); say({ t: 'leave' }); },
     // where I am; as often as one likes, it is sent when it has changed, ten times a second at most
     move(p) {
       if (!room || !on || now() - sentAt < BEAT) return; pose = { u: p.u.map(near), h: +p.h.toFixed(2), yaw: +p.yaw.toFixed(2), doing: p.doing, ...(p.ship && { ship: p.ship.map(near) }) };
-      const s = JSON.stringify(pose); if (s === sent) return; if (say({ t: 'at', ...pose })) { sent = s; sentAt = now(); }
+      const s = JSON.stringify(pose); if (!inside || s === sent) return; if (say({ t: 'at', ...pose })) { sent = s; sentAt = now(); }
     },
-    emote(what) { if (!room || now() - emoteAt < 1200 || !say({ t: 'emote', what })) return false; emoteAt = now(); return true; },
+    emote(what) { if (!inside || now() - emoteAt < 1200 || !say({ t: 'emote', what })) return false; emoteAt = now(); return true; },
     ask() { return say({ t: 'who' }); },
     // where a player is right now, between the places heard of; null: not known yet
     at(p) {

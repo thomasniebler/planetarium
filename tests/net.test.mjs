@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WebSocket } from 'ws';
 import { createLive as createService } from '../server/index.js';
-import { EMOTES as SERVED, roomName } from '../server/rooms.js';
+import { EMOTES as SERVED, roomName, ROOM_MAX } from '../server/rooms.js';
 import { createLive, between } from '../src/net/live.js';
 import { EMOTES } from '../src/net/emotes.js';
 import { createVisitors } from '../src/net/visitors.js';
@@ -55,6 +55,13 @@ test('two pages see each other through the real service: places, ships, gestures
   assert.equal(a.emote('wave'), true); assert.equal(a.emote('wave'), false, 'not twice at once'); await until(() => p.emote?.what === 'wave');
   a.ask(); await until(() => a.who); assert.deepEqual(a.who, { online: 2, rooms: { 'Sun/Mars': 2 } });
   a.join('Sun/Moon'); await until(() => b.players.size === 0); assert.equal(a.players.size, 0); a.join('Sun/Mars'); await until(() => b.players.size === 1); a.on = false; await until(() => b.players.size === 0); assert.equal(a.me, null);
+});
+
+test('turned away from a full world: gone from the old one, silent, and let in once there is room', async (t) => {
+  const { page, service } = await two(t), a = page(), b = page(), stay = []; for (let i = 0; i < ROOM_MAX; i++) { const p = service.rooms.enter(() => {}); service.rooms.hear(p, { t: 'join', room: 'Sun/Mars' }); stay.push(p); }
+  let full = 0; a.listen('full', () => full++); for (const l of [a, b]) { l.join('Sun/Moon'); l.on = true; } await until(() => a.players.size === 1 && b.players.size === 1); a.move(AT); await until(() => [...b.players.values()][0].track.length);
+  a.join('Sun/Mars'); await until(() => full); assert.equal(b.players.size, 0, 'gone from the Moon'); a.move({ ...AT, h: 5 }); assert.equal(a.emote('wave'), false); a.ask(); await until(() => a.who); await new Promise((r) => setTimeout(r, 60)); assert.equal(full, 1, 'told once'); assert.equal(a.players.size, 0);
+  service.rooms.exit(stay[0]); a.ask(); await until(() => a.players.size === ROOM_MAX - 1); assert.equal(a.emote('wave'), true);
 });
 
 test('no connection before a yes; afterwards it is remembered, tried again when lost, and forgotten on switching off', () => {

@@ -50,8 +50,9 @@ export function createRooms() {
         case 'join': {
           const room = roomName(m.room), at = m.pose === undefined ? null : pose(m.pose); if (!room || m.pose !== undefined && !at) return false;
           if (p.room === room) return true;
+          leave(p);        // (in any case: whoever is turned away is nowhere, not still in the old room)
           if ((rooms.get(room)?.size ?? 0) >= ROOM_MAX) { p.send({ t: 'full', room }); return true; }
-          leave(p); p.room = room; p.pose = at; (rooms.get(room) ?? rooms.set(room, new Set()).get(room)).add(p);
+          p.room = room; p.pose = at; (rooms.get(room) ?? rooms.set(room, new Set()).get(room)).add(p);
           p.send({ t: 'here', room, players: [...rooms.get(room)].filter((q) => q !== p).map(seen) }); tell(room, { t: 'came', ...seen(p) }, p); return true;
         }
         case 'leave': leave(p); return true;
