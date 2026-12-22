@@ -4,6 +4,8 @@
 // away while on Earth it is ~4.7 km away for a 1.7 m eye height.
 import * as THREE from 'three';
 import { fbm, ridged, noise, hash, smooth, GLSL_NOISE, patchMaterial } from './noise.js';
+import { ATMO_GLSL } from './atmosphere.js';
+
 
 function craters(x, z, s, S, dens) {
   const cx = Math.floor(x / S), cz = Math.floor(z / S);
@@ -135,87 +137,195 @@ export function ringRadii(N, Rmax, near = 2.5) {
   return out;
 }
 
+// In LOW mode the two large-scale noises are evaluated per vertex (the grid is fine near the player), which saves
+// four noise lookups per pixel; the normal path does them per pixel so distant hills don't show the triangles.
 const TERRAIN_GLSL = {
-  vertexPars: 'attribute float aux; varying float vAux; varying vec3 vWP; varying vec3 vWN;',
-  vertexMain: 'vAux = aux; vWP = sWorld.xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);',
+  vertexPars: `attribute float aux; varying float vAux; varying vec3 vWP; varying vec3 vWN;
+    #ifdef TLOW
+      ${GLSL_NOISE.replace(/vec3 sbump[\s\S]*$/, '')}
+      varying vec2 vN01;
+    #endif`,
+  vertexMain: `vAux = aux; vWP = sWorld.xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);
+    #ifdef TLOW
+      vN01 = vec2(svn(sWorld.xz * 0.0021), sfbm(sWorld.xz * 0.012));
+    #endif`,
 };
 
-// Per-kind procedural albedo, bump height (hd, metres) and emission (glow). Runs per fragment: keep it short.
+// Per-kind procedural albedo `col`, bump height `hd` (metres, drives the per-pixel normal) and emission `glow`.
+// Shared inputs: wp (world position), wn (geometric normal), slope (0 flat .. 1 vertical), dist, fw (metres per pixel),
+// n0 (~500 m), n1 (~80 m), n2 (~2.5 m), n3 (~30 cm) and n4 (~9 cm, normal quality only) noise, all faded to 0.5
+// before they would alias, and `fade` (1 near .. 0 far). Rock faces get horizontal strata (wp.y based, so they never
+// stretch on cliffs the way a top-down texture would).
 const KIND_FRAG = {
   rock: `
-    col = mix(uC1, uC2, smoothstep(0.25, 0.75, n1));
-    col *= 0.82 + 0.3 * n2;
-    col = mix(col, uC2 * 0.75, smoothstep(0.2, 0.55, slope));
+    // regolith: grey with large dark maria-like patches, bright fresh ejecta around small craters, darker slopes
+    col = mix(uC1, uC2, smoothstep(0.3, 0.7, n0 * 0.6 + n1 * 0.4));
+    col *= 0.86 + 0.24 * n2;
     vec2 vo = svor(wp.xz * 0.08);
-    float q = vo.x / 0.38, cf = 1.0 - smoothstep(0.3, 1.2, fw * 0.08 * 8.0);
-    hd = ((q < 1.0 ? (q * q - 1.0) * 0.5 : 0.0) + 0.12 * exp(-(q - 1.0) * (q - 1.0) * 8.0)) * cf;
-    hd += (n3 - 0.5) * 0.08 * fade + (n2 - 0.5) * 0.15;
-    col *= 0.94 + 0.1 * smoothstep(0.6, 1.0, q) * cf;`,
+    float q = vo.x / 0.38, cf = 1.0 - smoothstep(0.3, 1.2, fw * 0.64);
+    float bowl = q < 1.0 ? (q * q - 1.0) * 0.5 : 0.0;
+    float rim = 0.12 * exp(-(q - 1.0) * (q - 1.0) * 8.0);
+    hd = (bowl + rim) * cf;
+    col *= 1.0 + (0.12 * smoothstep(1.6, 1.0, q) * smoothstep(0.85, 1.05, q) - 0.06 * smoothstep(1.0, 0.3, q)) * cf;
+    // small craters (40 cm .. 2 m) and scattered pebbles (two more Voronoi lookups: normal quality only)
+    #ifndef TLOW
+    vec2 vs = svor(wp.xz * 0.6 + 7.0);
+    float qs = vs.x / 0.35, cs = 1.0 - smoothstep(0.3, 1.0, fw * 4.0);
+    hd += (qs < 1.0 ? (qs * qs - 1.0) * 0.06 : 0.0) * cs;
+    float peb = (1.0 - smoothstep(0.05, 0.11, svor(wp.xz * 2.3).x)) * (1.0 - smoothstep(0.3, 1.0, fw * 14.0));
+    hd += peb * 0.025; col *= 1.0 - 0.25 * peb * step(0.5, svn(wp.xz * 2.3 + 3.0));
+    #endif
+    hd += (n2 - 0.5) * 0.15 + (n3 - 0.5) * 0.05 * fade + (n4 - 0.5) * 0.012;
+    col = mix(col, uC2 * (0.7 + 0.2 * strata), smoothstep(0.25, 0.6, slope));`,
   desert: `
-    col = mix(uC1, uC2, smoothstep(0.3, 0.7, n1));
+    // wind-blown dust over darker basaltic ground; dune ripples across the wind; pebble lag and layered rock faces
+    col = mix(uC1, uC2, smoothstep(0.35, 0.75, n1 * 0.7 + n0 * 0.3));
+    col = mix(col, uC1 * vec3(1.12, 1.05, 0.95), smoothstep(0.55, 0.8, n0) * 0.5);   // bright dust deposits
     col *= 0.88 + 0.22 * n2;
-    col = mix(col, uC2 * 0.8, smoothstep(0.25, 0.6, slope));
-    float rip = sin(dot(wp.xz, uWind) * 6.0 + n2 * 4.0);
-    hd = rip * 0.025 * fade + (n3 - 0.5) * 0.05 * fade + (n2 - 0.5) * 0.25;
-    col *= 0.96 + 0.06 * rip * fade;`,
+    float rip = sin(dot(wp.xz, uWind) * 6.0 + n2 * 4.0 + n3 * 1.5);
+    float ripF = 1.0 - smoothstep(0.05, 0.25, fw);
+    hd = rip * 0.025 * ripF + (n3 - 0.5) * 0.05 * fade + (n2 - 0.5) * 0.25 + (n4 - 0.5) * 0.01;
+    col *= 1.0 + 0.06 * rip * ripF;
+    #ifndef TLOW
+    vec2 pv = svor(wp.xz * 1.7);
+    float peb = (1.0 - smoothstep(0.08, 0.16, pv.x)) * step(0.55, svn(wp.xz * 0.21)) * (1.0 - smoothstep(0.3, 1.0, fw * 10.0));
+    hd += peb * 0.03; col = mix(col, uC2 * 0.55, peb * 0.8);
+    #endif
+    vec3 rockC = uC2 * (0.62 + 0.38 * strata) * vec3(0.95, 0.9, 0.88);
+    col = mix(col, rockC, smoothstep(0.22, 0.5, slope + (n2 - 0.5) * 0.15));`,
   ice: `
-    col = mix(uC1, uC2, smoothstep(0.35, 0.75, n1));
+    // nitrogen-ice plains in convection cells, darker tholin-stained troughs and slopes, glittering frost
+    col = mix(uC1, uC2, smoothstep(0.4, 0.8, n1 * 0.6 + n0 * 0.4));
     vec2 vo = svor(wp.xz * 0.018);
     float edge = vo.y - vo.x;
-    float tw = 0.03 + fw * 0.018 * 2.0;
-    float trough = (1.0 - smoothstep(0.0, tw, edge)) * (1.0 - smoothstep(0.5, 3.0, fw * 0.018 * 40.0)); // convection cells
-    col = mix(col, uC2 * 0.9, trough * 0.3);
-    col = mix(col, uC2 * 0.85, smoothstep(0.2, 0.55, slope));
-    hd = (n2 - 0.5) * 0.25 + (n3 - 0.5) * 0.05 * fade;
+    float tw = 0.03 + fw * 0.036;
+    float trough = (1.0 - smoothstep(0.0, tw, edge)) * (1.0 - smoothstep(0.5, 3.0, fw * 0.72));
+    col = mix(col, uC2 * 0.9, trough * 0.35);
+    col = mix(col, uC2 * (0.72 + 0.25 * strata), smoothstep(0.2, 0.55, slope));
+    hd = (n2 - 0.5) * 0.25 + (n3 - 0.5) * 0.05 * fade - trough * 0.3 + (n4 - 0.5) * 0.01;
     col *= 0.93 + 0.12 * n2;
-`,
+    float sp = step(0.985, sh21(floor(wp.xz * 24.0))) * (1.0 - smoothstep(4.0, 25.0, dist));
+    glow += uSunCol * sp * 0.6 * max(0.0, uSunDirW.y);`,
   lava: `
     col = mix(uC1, uC2, smoothstep(0.3, 0.7, n1)) * (0.75 + 0.4 * n2);
+    // ropy pahoehoe wrinkles on the cooled crust
+    float rope = sin(dot(wp.xz, vec2(0.8, 0.6)) * 9.0 + n2 * 9.0) * (1.0 - smoothstep(0.05, 0.2, fw)) * uHot;
     vec2 vo = svor(wp.xz * 0.11 + 3.0);
-    float cw = 0.03 + fw * 0.11 * 1.2;
-    float crack = (1.0 - smoothstep(0.0, cw, vo.y - vo.x)) * (1.0 - smoothstep(0.3, 1.5, fw * 0.11 * 6.0));
+    float cw = 0.03 + fw * 0.13;
+    float crack = (1.0 - smoothstep(0.0, cw, vo.y - vo.x)) * (1.0 - smoothstep(0.3, 1.5, fw * 0.66));
     crack *= 0.25 + 0.75 * uHot;          // cold volcanic moons (Io) only get faint fissures
-    hd = (n2 - 0.5) * 0.4 + (n3 - 0.5) * 0.06 * fade;
+    hd = (n2 - 0.5) * 0.4 + (n3 - 0.5) * 0.06 * fade + rope * 0.015 * fade + (n4 - 0.5) * 0.012 - crack * 0.08;
     float flow = svn(wp.xz * 0.06 + vec2(uTime * 0.05, -uTime * 0.03));
     float lava = smoothstep(0.35, 0.8, vAux);
     float hotZone = smoothstep(0.5 - 0.35 * uHot, 0.7 - 0.3 * uHot, n1);
     vec3 hot = mix(vec3(1.0, 0.18, 0.02), vec3(1.0, 0.6, 0.12), flow);
     col = mix(col, col * 0.55, crack);
     col = mix(col, vec3(0.05, 0.02, 0.01), lava);
-    glow += hot * crack * hotZone * (0.6 + 0.6 * uHot) + hot * lava * (1.6 + flow);
+    col = mix(col, uC2 * (0.6 + 0.3 * strata), smoothstep(0.3, 0.6, slope) * (1.0 - lava));
+    glow += hot * crack * hotZone * (0.9 + 1.4 * uHot) + hot * lava * (2.5 + 2.0 * flow);
     glow += vec3(0.5, 0.1, 0.02) * uHot * 0.06 * (1.0 - lava);
     hd += lava * (flow - 0.5) * 0.3;`,
   ocean: `
-    float wet = smoothstep(1.2, 0.2, wp.y - uWater);
-    col = mix(uC1, uC2, smoothstep(0.3, 0.75, n1)) * (0.85 + 0.25 * n2);
-    col = mix(col, uC1 * vec3(1.05, 0.98, 0.85), smoothstep(2.2, 0.8, wp.y - uWater));
-    col *= 1.0 - wet * 0.45;
-    hd = (n2 - 0.5) * 0.2 + (n3 - 0.5) * 0.05 * fade;`,
+    float above = wp.y - uWater;
+    float wet = smoothstep(0.9, 0.15, above);
+    col = mix(uC1, uC1 * vec3(0.92, 0.9, 0.85), smoothstep(0.3, 0.75, n1)) * (0.9 + 0.18 * n2);
+    // vegetation on the island's crown, sand at the shore, darker wet sand at the water line
+    float veg = smoothstep(2.5, 4.5, above + (n2 - 0.5) * 2.0) * (1.0 - smoothstep(0.25, 0.5, slope));
+    col = mix(col, uC2 * (0.75 + 0.4 * n3), veg * 0.85);
+    col *= 1.0 - wet * 0.42;
+    float rip = sin(dot(wp.xz, uWind) * 5.0 + n2 * 5.0) * (1.0 - smoothstep(0.05, 0.25, fw));
+    hd = (n2 - 0.5) * 0.15 + (n3 - 0.5) * 0.05 * fade + rip * 0.012 * (1.0 - veg) + (n4 - 0.5) * 0.008;`,
   terran: `
     float above = wp.y - uWater;
-    col = mix(uC1, uC1 * 0.65, smoothstep(0.3, 0.8, n1));
-    col *= 0.85 + 0.3 * n2;
-    col = mix(col, uC2, smoothstep(0.18, 0.45, slope));
-    col = mix(col, vec3(0.62, 0.57, 0.45), smoothstep(1.6, 0.6, above));
-    col = mix(col, vec3(0.92, 0.94, 0.98), smoothstep(380.0, 470.0, wp.y + n1 * 60.0) * smoothstep(0.6, 0.3, slope));
-    hd = (n3 - 0.5) * 0.12 * fade + (n2 - 0.5) * 0.4;
-    float tuft = svn(wp.xz * 3.0);
-    col *= 0.9 + 0.2 * tuft * fade;`,
+    // grass: lush and dry patches, dirt where it is worn; colours anchored on the world's ground colour
+    // three grass tones: deep (damp hollows), lush, and straw-coloured dry patches, blended by macro noise
+    vec3 lush = mix(uC1, uC2, 0.12) * vec3(0.9, 1.0, 0.82);
+    vec3 deep = uC1 * vec3(0.55, 0.7, 0.6);
+    vec3 dry = mix(uC1, uC2, 0.5) * vec3(1.35, 1.15, 0.75);
+    float dryness = smoothstep(0.36, 0.66, n1 * 0.55 + n0 * 0.45);
+    col = mix(mix(deep, lush, smoothstep(0.25, 0.5, n1)), dry, dryness * 0.85);
+    col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.8);                     // real grass is less saturated than a swatch
+    col = mix(col, col * vec3(1.12, 1.0, 0.75), smoothstep(0.55, 0.8, n2) * 0.4);   // small yellowing patches
+    col *= 0.78 + 0.34 * n2;
+    // blades at close range: streaky high-frequency variation and dark gaps between tufts
+    #ifdef TLOW
+      float tuft = svn(wp.xz * vec2(9.0, 3.0));
+      float dirt = 0.0;
+    #else
+      float tuft = svn(wp.xz * vec2(9.0, 3.0)) * 0.5 + svn(wp.xz * vec2(3.0, 9.0) + 5.0) * 0.5;
+      float dirt = smoothstep(0.7, 0.8, svn(wp.xz * 0.09) * 0.7 + n2 * 0.3);
+    #endif
+    col *= 0.82 + 0.3 * mix(0.5, tuft, fade);
+    col = mix(col, mix(uC2, uC1, 0.3) * (0.55 + 0.3 * n3), dirt * 0.6);
+    // distant hillsides read as forest canopy (dark, mottled) where the forest noise says so
+    float forest = smoothstep(0.52, 0.62, n0 * 0.6 + n1 * 0.4) * smoothstep(500.0, 1500.0, dist);
+    col = mix(col, uC1 * vec3(0.4, 0.5, 0.4) * (0.7 + 0.6 * n1), forest);
+    vec3 rockC = mix(uC2, vec3(dot(uC2, vec3(0.33))), 0.4) * (0.7 + 0.35 * strata);
+    float rockF = smoothstep(0.2, 0.42, slope + (n2 - 0.5) * 0.12);
+    col = mix(col, rockC, rockF);
+    col = mix(col, vec3(0.5, 0.45, 0.34) * (0.85 + 0.2 * n2), smoothstep(1.6, 0.5, above));      // beach
+    col = mix(col, col * 0.6, smoothstep(0.4, -0.2, above));                                    // wet
+    // distant meadows lose saturation and turn bluer-grey (finer than the air alone would do: unresolved shadows)
+    col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(0.9, 0.95, 1.0), smoothstep(150.0, 2500.0, dist) * 0.45);
+    float snow = smoothstep(380.0, 470.0, wp.y + n1 * 60.0) * smoothstep(0.6, 0.3, slope);
+    col = mix(col, vec3(0.92, 0.94, 0.98), snow);
+    hd = (n3 - 0.5) * 0.08 * fade + (n2 - 0.5) * 0.35 + (tuft - 0.5) * 0.03 * fade * (1.0 - rockF) + (n4 - 0.5) * 0.01
+      + rockF * (strata - 0.5) * 0.3;`,
   city: `
     vec2 cell = wp.xz / 52.0;
     vec2 fc = abs(fract(cell + 0.5) - 0.5) * 52.0;      // distance from street centre lines
-    float street = 1.0 - smoothstep(5.5, 6.5, min(fc.x, fc.y));
-    float plaza = smoothstep(46.0, 44.0, length(wp.xz));
+    float fcm = min(fc.x, fc.y);
+    float street = 1.0 - smoothstep(5.5, 5.6, fcm);
+    float kerb = smoothstep(5.4, 5.6, fcm) * (1.0 - smoothstep(5.8, 6.0, fcm));
+    float r = length(wp.xz);
+    float plaza = smoothstep(46.0, 45.0, r);
+    // plaza: concentric rings of stone setts with radial joints, a mosaic ring and a darker inner disc
+    #ifdef TLOW
+      // LOW: square setts (no atan per pixel), same palette
+      vec2 sq = wp.xz / 1.6;
+      vec2 se = abs(fract(sq) - 0.5);
+      float jointP = smoothstep(0.44, 0.5, max(se.x, se.y)) * fade;
+      float tone = sh21(floor(sq));
+      float ang = 0.0;
+    #else
+    float ringI = floor(r / 1.6);
+    float ang = atan(wp.z, wp.x);
+    float segs = max(6.0, floor(ringI * 6.28));
+    vec2 sett = vec2(fract(r / 1.6), fract(ang / 6.2832 * segs + ringI * 0.37));
+    vec2 se = abs(sett - 0.5);
+    float jointP = smoothstep(0.44, 0.5, max(se.x, se.y * 1.0)) * fade;
+    float tone = sh21(vec2(ringI, floor(ang / 6.2832 * segs + ringI * 0.37)));
+    #endif
+    // pale granite setts with a few darker and warmer stones, a slate-dark inner disc, a brass-and-terracotta mosaic ring
+    vec3 stone = mix(vec3(0.62, 0.63, 0.65), vec3(0.42, 0.43, 0.47), step(0.75, tone));
+    stone = mix(stone, vec3(0.6, 0.48, 0.4), step(0.93, tone)) * (0.92 + 0.12 * fract(tone * 7.0));
+    stone = mix(stone, vec3(0.2, 0.22, 0.26), smoothstep(12.5, 12.0, r));
+    stone = mix(stone, mix(vec3(0.75, 0.6, 0.32), vec3(0.55, 0.25, 0.18), step(0.5, fract(ang * 16.0 / 6.2832 + tone * 0.0))),
+      smoothstep(0.8, 0.2, abs(r - 22.0)));
+    // sidewalks: square slabs; streets: asphalt with dashed lane lines
     vec2 tile = abs(fract(wp.xz / 2.0) - 0.5);
-    float grout = smoothstep(0.47, 0.5, max(tile.x, tile.y));
-    col = mix(uC1, uC2 * 0.6, street * (1.0 - plaza));
-    col *= 0.9 + 0.15 * n2;
-    col = mix(col, col * 0.75, grout * fade * max(plaza, 1.0 - street));
-    float ring = smoothstep(0.6, 0.0, abs(length(wp.xz) - 30.0)) * plaza;
-    glow += vec3(0.5, 0.8, 1.0) * ring * (0.25 + 0.6 * (1.0 - uDay));
-    float lane = street * (1.0 - plaza) * (1.0 - smoothstep(0.1, 0.4, min(fc.x, fc.y))) * step(0.5, fract(dot(wp.xz, vec2(1.0)) / 6.0));
-    glow += vec3(1.0, 0.8, 0.4) * lane * (0.1 + 0.6 * (1.0 - uDay));
-    hd = -grout * 0.01 * fade;`,
+    float grout = smoothstep(0.46, 0.5, max(tile.x, tile.y)) * fade;
+    vec3 walk = vec3(0.5, 0.5, 0.52) * (0.95 + 0.1 * n2);
+    vec3 asphalt = vec3(0.09, 0.095, 0.11) * (0.85 + 0.3 * n2 + 0.1 * n3);
+    float dash = (1.0 - smoothstep(0.08, 0.14, fcm)) * step(0.5, fract((fc.x < fc.y ? wp.z : wp.x) / 6.0));
+    asphalt = mix(asphalt, vec3(0.85, 0.8, 0.6), dash * 0.8);
+    col = mix(walk * (1.0 - 0.22 * grout), asphalt, street);
+    col = mix(col, vec3(0.7, 0.7, 0.72), kerb);
+    col = mix(col, stone * (1.0 - 0.3 * jointP), plaza);
+    col *= 0.92 + 0.12 * n2;
+    float ring = smoothstep(0.6, 0.0, abs(r - 30.0)) * plaza;
+    glow += vec3(0.5, 0.8, 1.0) * ring * (0.25 + 0.9 * (1.0 - uDay));
+    float lane = street * (1.0 - plaza) * (1.0 - smoothstep(0.1, 0.4, fcm)) * step(0.5, fract(dot(wp.xz, vec2(1.0)) / 6.0));
+    glow += vec3(1.0, 0.8, 0.4) * lane * (0.05 + 0.6 * (1.0 - uDay));
+    // warm pools of light under the plaza lamps at night (14 lamps on a 38 m circle)
+    #ifdef TLOW
+      glow += vec3(1.0, 0.75, 0.45) * col * exp(-(r - 37.5) * (r - 37.5) / 20.0) * 0.8 * (1.0 - uDay);
+    #else
+      float la = (floor(ang / 6.2832 * 14.0 + 0.5)) / 14.0 * 6.2832;
+      float ld = length(wp.xz - vec2(cos(la), sin(la)) * 38.0);
+      glow += vec3(1.0, 0.75, 0.45) * col * exp(-ld * ld / 30.0) * 3.0 * (1.0 - uDay);
+    #endif
+    hd = -grout * 0.01 - jointP * 0.01 + kerb * 0.06 - street * 0.04 + (n3 - 0.5) * 0.004 * fade;`,
 };
 
 export function terrainMaterial(spec, low) {
@@ -230,25 +340,46 @@ export function terrainMaterial(spec, low) {
     uWater: { value: -1e6 },
     uWind: { value: new THREE.Vector2(1, 0) },
     uHot: { value: Math.min(1, Math.max(0, ((spec.tempK || 200) - 300) / 900)) },
+    uSunCol: { value: new THREE.Color(1, 1, 1) },
+    uSunDirW: { value: new THREE.Vector3(0, 1, 0) },
   };
   mat.userData.u = u;
+  if (low) mat.defines = { TLOW: '' };
   patchMaterial(mat, 'terrain-' + kind + (low ? '-low' : ''), {
     uniforms: u,
     ...TERRAIN_GLSL,
     fragPars: `${GLSL_NOISE}
       uniform vec3 uC1; uniform vec3 uC2; uniform float uTime; uniform float uDay; uniform float uWater; uniform vec2 uWind; uniform float uHot;
-      varying float vAux; varying vec3 vWP; varying vec3 vWN;`,
+      uniform vec3 uSunCol; uniform vec3 uSunDirW;
+      varying float vAux; varying vec3 vWP; varying vec3 vWN;
+      #ifdef TLOW
+        varying vec2 vN01;
+      #endif`,
     fragColor: `
       vec3 wp = vWP; vec3 wn = normalize(vWN);
       float slope = 1.0 - wn.y;
       float dist = length(vViewPosition);
       float fade = 1.0 - smoothstep(15.0, ${low ? '60.0' : '140.0'}, dist);
       float fw = length(fwidth(wp.xz));                 // metres per pixel: fade detail before it aliases
-      float n1 = sfbm(wp.xz * 0.012);
+      #ifdef TLOW
+        float n0 = vN01.x, n1 = vN01.y;
+      #else
+        float n0 = svn(wp.xz * 0.0021);
+        float n1 = sfbm(wp.xz * 0.012);
+      #endif
       float n2 = mix(0.5, svn(wp.xz * 0.4), 1.0 - smoothstep(0.6, 2.0, fw * 0.4));
       float n3 = mix(0.5, svn(wp.xz * 3.1), 1.0 - smoothstep(0.4, 1.5, fw * 3.1));
+      ${low ? 'float n4 = 0.5;' : 'float n4 = mix(0.5, svn(wp.xz * 11.0 + 3.7), 1.0 - smoothstep(0.4, 1.5, fw * 11.0));'}
+      // horizontal sedimentary / lava-flow layers for cliffs (wobbling a little with position); flat ground skips it
+      #ifdef TLOW
+        float strata = fract(wp.y * 0.45 + n1 * 2.5) * 0.6 + 0.2;
+      #else
+        float strata = svn(vec2(wp.y * 0.45 + n1 * 2.5 + n2 * 0.4, wp.x * 0.002 + wp.z * 0.002));
+      #endif
       vec3 col = uC1; float hd = 0.0; vec3 glow = vec3(0.0);
       ${KIND_FRAG[kind]}
+      // cavity darkening: hollows in the bump field get less sky light
+      col *= 0.85 + 0.15 * smoothstep(-0.15, 0.1, hd);
       diffuseColor.rgb = col;`,
     fragNormal: 'normal = sbump(-vViewPosition, normal, hd);',
     fragEmissive: 'totalEmissiveRadiance += glow;',
@@ -293,49 +424,113 @@ export function createTerrain(spec, hf, low) {
   };
 }
 
-// Water: same polar layout at a constant level (with curvature); waves from a few travelling sines in the shader.
-export function createWater(spec, hf, level, Rmax, low, colors) {
+// Water: same polar layout at a constant level (with curvature). Waves are a sum of travelling sines (deep-water
+// dispersion, omega = sqrt(g k)) plus scrolling noise ripples. Shading: Schlick Fresnel between the water body colour
+// (absorption makes deep water dark and shallow water show the bottom) and the reflected sky, evaluated with the same
+// scattering model as the dome; a sharp sun glint plus a broader sheen; foam where the water gets shallow.
+export function createWater(spec, hf, level, Rmax, low, colors, atmoU) {
   const N = low ? 60 : 90, M = low ? 96 : 128;
   const radii = ringRadii(N, Rmax, 3);
   const geo = polarGrid(N, M);
-  const mat = new THREE.MeshPhongMaterial({
-    color: colors.water, specular: 0x666666, shininess: 90, transparent: true, opacity: 0.9, depthWrite: true,
-  });
-  const u = { uTime: { value: 0 }, uSkyRefl: { value: colors.refl }, uAmp: { value: spec.kind === 'ocean' ? 1 : 0.35 } };
-  mat.userData.u = u;
+  const depthA = new Float32Array(N * M);
+  geo.setAttribute('depth', new THREE.BufferAttribute(depthA, 1));
+  const u = {
+    ...atmoU, ...THREE.UniformsLib.fog,
+    uTime: { value: 0 }, uAmp: { value: spec.kind === 'ocean' ? 1 : 0.35 },
+    uDeep: { value: colors.water.clone() }, uShallow: { value: colors.shallow },
+  };
   const WAVES = `
+    uniform float uTime; uniform float uAmp;
+    const vec4 WK = vec4(0.11, 0.23, 0.53, 1.37), WA = vec4(0.35, 0.16, 0.06, 0.02);
     vec2 wavesD(vec2 p, float t) {   // returns d(height)/dx, d(height)/dz
-      vec2 g = vec2(0.0);
-      vec4 k = vec4(0.11, 0.23, 0.53, 1.37), a = vec4(0.35, 0.16, 0.06, 0.02) * uAmp;
+      vec2 g = vec2(0.0); vec4 a = WA * uAmp;
       vec2 d0 = vec2(0.8, 0.6), d1 = vec2(-0.3, 0.95), d2 = vec2(0.95, -0.3), d3 = vec2(-0.7, -0.7);
-      g += d0 * a.x * k.x * cos(dot(p, d0) * k.x - t * sqrt(9.8 * k.x));
-      g += d1 * a.y * k.y * cos(dot(p, d1) * k.y - t * sqrt(9.8 * k.y));
-      g += d2 * a.z * k.z * cos(dot(p, d2) * k.z - t * sqrt(9.8 * k.z));
-      g += d3 * a.w * k.w * cos(dot(p, d3) * k.w - t * sqrt(9.8 * k.w));
+      g += d0 * a.x * WK.x * cos(dot(p, d0) * WK.x - t * sqrt(9.8 * WK.x));
+      g += d1 * a.y * WK.y * cos(dot(p, d1) * WK.y - t * sqrt(9.8 * WK.y));
+      g += d2 * a.z * WK.z * cos(dot(p, d2) * WK.z - t * sqrt(9.8 * WK.z));
+      g += d3 * a.w * WK.w * cos(dot(p, d3) * WK.w - t * sqrt(9.8 * WK.w));
       return g;
     }
     float wavesH(vec2 p, float t) {
-      vec4 k = vec4(0.11, 0.23, 0.53, 1.37), a = vec4(0.35, 0.16, 0.06, 0.02) * uAmp;
-      return a.x * sin(dot(p, vec2(0.8, 0.6)) * k.x - t * sqrt(9.8 * k.x)) + a.y * sin(dot(p, vec2(-0.3, 0.95)) * k.y - t * sqrt(9.8 * k.y))
-        + a.z * sin(dot(p, vec2(0.95, -0.3)) * k.z - t * sqrt(9.8 * k.z)) + a.w * sin(dot(p, vec2(-0.7, -0.7)) * k.w - t * sqrt(9.8 * k.w));
+      vec4 a = WA * uAmp;
+      return a.x * sin(dot(p, vec2(0.8, 0.6)) * WK.x - t * sqrt(9.8 * WK.x)) + a.y * sin(dot(p, vec2(-0.3, 0.95)) * WK.y - t * sqrt(9.8 * WK.y))
+        + a.z * sin(dot(p, vec2(0.95, -0.3)) * WK.z - t * sqrt(9.8 * WK.z)) + a.w * sin(dot(p, vec2(-0.7, -0.7)) * WK.w - t * sqrt(9.8 * WK.w));
     }`;
-  patchMaterial(mat, 'water' + (low ? '-low' : ''), {
-    uniforms: u,
-    vertexPars: `uniform float uTime; uniform float uAmp; varying vec3 vWP; ${WAVES}`,
-    vertexBegin: 'transformed.y += wavesH(position.xz, uTime);',
-    vertexMain: 'vWP = sWorld.xyz;',
-    fragPars: `${GLSL_NOISE} uniform float uTime; uniform float uAmp; uniform vec3 uSkyRefl; varying vec3 vWP; ${WAVES}`,
-    fragNormal: `
-      vec2 gw = wavesD(vWP.xz, uTime);
-      float fd = 1.0 - smoothstep(20.0, 150.0, length(vViewPosition));
-      gw += (vec2(svn(vWP.xz * 1.3 + uTime * 0.4), svn(vWP.zx * 1.1 - uTime * 0.3)) - 0.5) * 0.25 * fd * (0.3 + uAmp);
-      vec3 nW = normalize(vec3(-gw.x, 1.0, -gw.y));
-      normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);`,
-    fragEmissive: `
-      float fres = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 4.0);
-      totalEmissiveRadiance += uSkyRefl * (0.15 + 0.85 * fres);
-      diffuseColor.a = mix(0.75, 1.0, fres);`,
+  const mat = new THREE.ShaderMaterial({
+    uniforms: u, fog: true, transparent: true,
+    defines: low ? { WATER_LOW: 1 } : {},
+    vertexShader: /* glsl */`
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      #include <fog_pars_vertex>
+      attribute float depth; varying float vDepth; varying vec3 vWP;
+      ${WAVES}
+      void main() {
+        vec3 p = position;
+        // waves shoal and die out in very shallow water
+        p.y += wavesH(p.xz, uTime) * smoothstep(0.0, 1.5, depth);
+        vWP = (modelMatrix * vec4(p, 1.0)).xyz; vDepth = depth;
+        vec4 mvPosition = viewMatrix * vec4(vWP, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <logdepthbuf_vertex>
+        #include <fog_vertex>
+      }`,
+    fragmentShader: /* glsl */`
+      #include <common>
+      #include <logdepthbuf_pars_fragment>
+      #include <fog_pars_fragment>
+      ${GLSL_NOISE}
+      ${ATMO_GLSL}
+      uniform vec3 uDeep, uShallow;
+      varying float vDepth; varying vec3 vWP;
+      ${WAVES}
+      void main() {
+        #include <logdepthbuf_fragment>
+        // the water sheet runs under all the land too; bail out early there (depth is negative under dry ground)
+        if (vDepth < -0.3) discard;
+        vec3 V = cameraPosition - vWP; float dist = length(V); V /= dist;
+        vec2 gw = wavesD(vWP.xz, uTime) * smoothstep(0.0, 1.5, vDepth);
+        float fd = 1.0 - smoothstep(20.0, 180.0, dist);
+        vec2 q = vWP.xz;
+        gw += (vec2(svn(q * 1.3 + uTime * 0.4), svn(q.yx * 1.1 - uTime * 0.3)) - 0.5) * 0.22 * fd * (0.3 + uAmp);
+        #ifndef WATER_LOW
+          gw += (vec2(svn(q * 4.1 - uTime * 0.9), svn(q.yx * 3.7 + uTime * 0.8)) - 0.5) * 0.12 * fd * fd;
+        #endif
+        // far away the ripples average out: flatten the normal to avoid sparkly aliasing
+        vec3 n = normalize(vec3(-gw.x, 1.0, -gw.y) + vec3(0.0, smoothstep(300.0, 3000.0, dist) * 2.0, 0.0));
+        float nv = max(dot(n, V), 0.0);
+        float fres = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
+        vec3 R = reflect(-V, n); R.y = abs(R.y);
+        #ifdef WATER_LOW
+          vec3 sky = mix(uSkyHor, uSkyZen, smoothstep(0.0, 0.5, R.y));
+        #else
+          vec3 T; vec3 sky = atmoSky(normalize(R + vec3(0.0, 0.02, 0.0)), T);
+        #endif
+        // sun: sharp glint plus a broader sheen (roughness of the unresolved ripples)
+        float rs = max(dot(R, uSunDir), 0.0);
+        vec3 spec = uSunG * (pow(rs, 900.0) * 60.0 + pow(rs, 60.0) * 0.8 * fd + pow(rs, 8.0) * 0.06);
+        // water body: light scattered back from below, bluer with depth; the bottom shows through in the shallows
+        float k = 1.0 - exp(-vDepth * 0.35);
+        vec3 body = mix(uShallow, uDeep, k) * (uSkyAmb * 0.9 + uSunG * max(uSunDir.y, 0.0) * 0.35);
+        vec3 col = mix(body, sky, fres) + spec;
+        // foam: a band along the shore that breathes with the swell, broken up by noise
+        #ifdef WATER_LOW
+          float foamN = svn(q * 0.9 + uTime * 0.15);
+        #else
+          float foamN = svn(q * 0.9 + uTime * 0.15) * 0.6 + svn(q * 3.0 - uTime * 0.2) * 0.4;
+        #endif
+        // (only where waves break: a narrow, broken band on ocean shores, a faint fringe on lakes)
+        float swash = vDepth + 0.15 * uAmp * sin(uTime * 0.9 + q.x * 0.05);
+        float foam = smoothstep(0.35 * uAmp, 0.0, swash) * smoothstep(0.35, 0.65, foamN) * smoothstep(-0.2, 0.05, vDepth) * min(1.0, uAmp * 1.5);
+        col = mix(col, (uSunG * max(uSunDir.y, 0.1) * 0.8 + uSkyAmb) * 0.9, foam * 0.85);
+        float alpha = mix(mix(0.55, 0.97, smoothstep(0.0, 2.5, vDepth)), 1.0, max(fres, foam));
+        gl_FragColor = vec4(col, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
   });
+  mat.userData.u = u;
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;
   mesh.renderOrder = 2;
@@ -347,11 +542,23 @@ export function createWater(spec, hf, level, Rmax, low, colors) {
       for (let j = 0; j < M; j++) {
         const k = i * M + j, t = j / M * Math.PI * 2;
         const x = cx + radii[i] * Math.cos(t), z = cz + radii[i] * Math.sin(t);
-        p[3 * k] = x; p[3 * k + 1] = level - (x * x + z * z) / (2 * hf.R); p[3 * k + 2] = z;
+        const curv = (x * x + z * z) / (2 * hf.R);
+        p[3 * k] = x; p[3 * k + 1] = level - curv; p[3 * k + 2] = z;
+        depthA[k] = i > N - 6 ? 50 : level - curv - hf.H(x, z);
       }
     }
     geo.attributes.position.needsUpdate = true;
-    geo.computeVertexNormals();
+    geo.attributes.depth.needsUpdate = true;
+    // keep only the triangles that touch water: the rest would be hidden under the land anyway, and with a
+    // logarithmic depth buffer (no early depth test) every hidden water pixel would still cost a full shader run
+    const idx = [];
+    for (let i = 0; i < N - 1; i++) {
+      for (let j = 0; j < M; j++) {
+        const a = i * M + j, b = i * M + ((j + 1) % M), c = a + M, d = b + M;
+        if (Math.max(depthA[a], depthA[b], depthA[c], depthA[d]) > -0.5) idx.push(a, b, c, b, d, c);
+      }
+    }
+    geo.setIndex(idx);
     geo.computeBoundingSphere();
   }
   build(0, 0);
