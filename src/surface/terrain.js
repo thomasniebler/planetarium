@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { noise, hash, smooth, GLSL_NOISE, patchMaterial } from './noise.js';
 import { ATMO_GLSL } from './atmosphere.js';
-import { GROUND_GLSL } from './groundtex.js';
+import { GROUND_GLSL, HUE_GLSL } from './groundtex.js';
 import { WAVE_GLSL } from './waves.js';
 import { CLOUD_GLSL, CLOUD_SKY_GLSL } from './clouds.js';
 import { groundRange } from '../solar/site.js';
@@ -224,7 +224,7 @@ const KIND_FRAG = {
       float dirt = smoothstep(0.76, 0.84, svn(wp.xz * 0.09) * 0.7 + n2 * 0.3) * (1.0 - smoothstep(1.5, 6.0, fw));
     #endif
     col *= 0.82 + 0.3 * mix(0.5, tuft, fade);
-    col = mix(col, mix(uC2, uC1, 0.3) * vec3(0.4, 0.34, 0.27), dirt * 0.8);
+    col = mix(col, mix(uC2, uC1, 0.3) * vec3(0.4, 0.36, 0.31), dirt * 0.8);
     // distant hillsides read as forest canopy (dark, mottled) where the forest noise says so
     float forest = smoothstep(0.52, 0.62, n0 * 0.6 + n1 * 0.4) * smoothstep(500.0, 1500.0, dist);
     col = mix(col, uC1 * vec3(0.4, 0.5, 0.4) * (0.7 + 0.6 * n1), forest);
@@ -300,26 +300,32 @@ const KIND_FRAG = {
 };
 
 // Close-up textures (groundtex.js) per kind: a base, a second one where the mask says so, bare rock where it is steep.
-// size: metres per tile of the two; w: weight of the three sizes they are laid at; gloss: how much the sun glints.
-const DETAIL = {
-  rock: { a: 'regolith', b: 'stones', size: [3.1, 4.0], w: [1.0, 0.7, 0.5], mask: 'smoothstep(0.35, 0.65, n2 * 0.5 + n1 * 0.5)', steep: [0.2, 0.42], gloss: '0.0' },
-  desert: { a: 'sand', b: 'stones', r: 'strata', size: [2.5, 4.0], w: [0.9, 0.6, 0.5], mask: 'smoothstep(0.42, 0.58, svn(wp.xz * 0.045) * 0.65 + n2 * 0.35)', steep: [0.12, 0.3], gloss: '0.0' },
-  ice: { a: 'sand', b: 'rock', size: [2.6, 9.0], w: [0.6, 0.6, 0.6], mask: '0.3 * smoothstep(0.45, 0.7, n1)', steep: [0.16, 0.4], gloss: '0.25 + 0.5 * n2 + 30.0 * sp' },
-  lava: { a: 'stones', b: 'rock', size: [3.1, 7.5], w: [0.95, 0.8, 0.6], mask: '0.75 * smoothstep(0.45, 0.65, n1 * 0.6 + n2 * 0.4)', steep: [0.2, 0.45], gloss: '0.35' },
-  ocean: { a: 'sand', b: 'turf', size: [2.5, 2.0], w: [0.8, 0.5, 0.4], mask: 'veg', steep: [0.3, 0.5], gloss: 'wet * 0.8' },
-  terran: { a: 'turf', b: 'stones', size: [2.0, 4.0], w: [0.85, 0.5, 0.45], mask: 'max(dirt, smoothstep(1.8, 0.6, above))', steep: [0.13, 0.27], gloss: 'smoothstep(0.5, -0.1, above) * 0.7' },
-  city: { a: 'sand', b: 'sand', size: [2.4, 2.4], w: [0.35, 0.3, 0.2], mask: '0.0', steep: [2, 3], gloss: 'street * 0.15' },
+// size: metres per tile of the two and of the bare rock (as large as what was scanned); w: weight of the three sizes they
+// are laid at; wet: how far a film of water, ice or glass smooths the scan's own roughness; glint: added to the highlight;
+// deep: metres between the lowest and the highest of the two scans;
+// hue: how much of the scan's own play of colours the ground gets.
+export const DETAIL = {
+  rock: { a: 'regolith', b: 'stones', size: [3.1, 4.0, 2.7], w: [1.0, 0.7, 0.5], mask: 'smoothstep(0.35, 0.65, n2 * 0.5 + n1 * 0.5)', steep: [0.2, 0.42], deep: [0.05, 0.05], hue: 0.15, wet: '0.0' },
+  desert: { a: 'sand', b: 'stones', r: 'strata', size: [2.5, 4.0, 1.8], w: [0.9, 0.6, 0.5], mask: 'smoothstep(0.42, 0.58, svn(wp.xz * 0.045) * 0.65 + n2 * 0.35)', steep: [0.12, 0.3], deep: [0.02, 0.05], hue: 0.8, wet: '0.0' },
+  ice: { a: 'snow', b: 'rock', r: 'granite', size: [2.0, 2.7, 1.8], w: [0.45, 0.3, 0.3], mask: '0.3 * smoothstep(0.45, 0.7, n1)', steep: [0.16, 0.4], deep: [0.035, 0.03], hue: 0.4, wet: '0.35 + 0.4 * n2', glint: '30.0 * sp' },
+  hazy: { a: 'sand', b: 'scree', r: 'rock', size: [2.5, 2.0, 2.7], w: [0.6, 0.6, 0.6], mask: '0.5 * smoothstep(0.45, 0.7, n1)', steep: [0.16, 0.4], deep: [0.025, 0.08], hue: 0.25, wet: '0.3 * n2' },   // ice of a Titan: grains and cobbles as hard as rock, and damp
+  lava: { a: 'stones', b: 'basalt', r: 'basalt', size: [4.0, 2.0, 2.0], w: [0.95, 0.8, 0.6], mask: '0.75 * smoothstep(0.45, 0.65, n1 * 0.6 + n2 * 0.4)', steep: [0.2, 0.45], deep: [0.06, 0.05], hue: 0.5, wet: '0.5' },
+  ocean: { a: 'sand', b: 'turf', r: 'basalt', size: [2.5, 2.0, 2.0], w: [0.8, 0.5, 0.4], mask: 'veg', steep: [0.3, 0.5], deep: [0.02, 0.04], hue: 0.6, wet: 'wet * 0.85' },
+  terran: { a: 'turf', b: 'scree', size: [2.0, 2.0, 2.7], w: [0.85, 0.5, 0.45], mask: 'max(dirt, smoothstep(1.8, 0.6, above))', steep: [0.13, 0.27], deep: [0.04, 0.09], hue: 0.5, wet: 'smoothstep(0.5, -0.1, above) * 0.8' },
+  city: { a: 'sand', b: 'sand', size: [2.4, 2.4, 2.7], w: [0.35, 0.3, 0.2], mask: '0.0', steep: [2, 3], deep: [0.004, 0.004], hue: 0.4, wet: 'street * 0.4' },
 };
+// ice as hard as rock under a thick cold sky (Titan): sand and cobbles, never snow
+export const isHazyIce = (spec) => spec.kind === 'ice' && spec.tempK < 130 && spec.pressureBar > 0.1;
 
-// env (normal quality): { tex: groundTextures(), cloudU }
+// env (normal quality): { tex: groundTextures(), relief: { value: 0..1, how deep the ground near by is }, cloudU }
 // clip: for the pieces of clipmap.js: { clip, eye, mid, sink } (their uniforms); far: the globe's own picture of the
 // region, for the ground further away than one can tell its kind: { tFar, uFarM, uFarO, uFarK } (descent.js);
 // share: uniforms of another ground's material that this one has in common with it (the sun, say)
 export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground?.far ?? null, share = null } = {}) {
   const c = spec.colors || {};
   const kind = KIND_FRAG[spec.kind] ? spec.kind : 'rock';
-  const mat = low ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0xffffff, shininess: spec.kind === 'ice' ? 90 : 45 });
-  const det = DETAIL[kind];
+  const mat = low ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshPhongMaterial({ color: 0xffffff, specular: new THREE.Color(0.04, 0.04, 0.04) });
+  const hazy = isHazyIce(spec), det = DETAIL[hazy ? 'hazy' : kind];
   // the planet's map around the site: how the ground's colour changes with distance (texels hold a third of the factor)
   const map = spec.site?.map ?? null;
   let tint = null;
@@ -351,16 +357,16 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
     uSkin: { value: 0 },
     uHome: { value: new THREE.Vector2() }, uMapO: { value: new THREE.Vector2(spec.ground?.frame.x0 ?? 0, spec.ground?.frame.z0 ?? 0) },   // where the middle of the city's plaza and of the map are
     tMap: { value: tint }, uMapHalf: { value: map?.half ?? 1 },
-    ...(!low && { tGA: env.tex.use(det.a), tGB: env.tex.use(det.b), tGR: env.tex.use(det.r ?? 'rock'), uGW: { value: new THREE.Vector3(...det.w) }, ...env.cloudU }),
+    ...(!low && { tGA: env.tex.use(det.a), tGB: env.tex.use(det.b), tGR: env.tex.use(det.r ?? 'rock'), tCA: env.tex.use(`${det.a}-c`), tCB: env.tex.use(`${det.b}-c`), tCR: env.tex.use(`${det.r ?? 'rock'}-c`), uGW: { value: new THREE.Vector3(...det.w) }, uRelief: env.relief, ...env.cloudU }),
     ...share,
   };
   mat.userData.u = u; mat.userData.tint = tint;
   mat.defines = { ...mat.defines, ...(low && { TLOW: '' }), ...(map && { SITE_MAP: '' }), ...(real && { PLACE: '' }), ...(clip ? { CLIP: '' } : { SKIN: '' }), ...(far && { FAR: '' }) };
-  patchMaterial(mat, 'terrain-' + kind + (low ? '-low' : '') + (map ? '-map' : '') + (real ? '-place' : '') + (clip ? '-clip' : '-skin') + (far ? '-far' : ''), {
+  patchMaterial(mat, 'terrain-' + kind + (hazy ? '-hazy' : '') + (low ? '-low' : '') + (map ? '-map' : '') + (real ? '-place' : '') + (clip ? '-clip' : '-skin') + (far ? '-far' : ''), {
     uniforms: u,
     ...TERRAIN_GLSL,
     fragPars: `${GLSL_NOISE}${GRASS_GLSL}
-      ${low ? '' : `${GROUND_GLSL}${CLOUD_GLSL} uniform sampler2D tGA, tGB, tGR; uniform vec3 uGW;`}
+      ${low ? '' : `${GROUND_GLSL}${HUE_GLSL}${CLOUD_GLSL} uniform sampler2D tGA, tGB, tGR, tCA, tCB, tCR; uniform vec3 uGW; uniform float uRelief;`}
       varying float vShade, vAlt;
       uniform vec3 uC1; uniform vec3 uC2; uniform float uTime; uniform float uDay; uniform vec2 uWind, uHome; uniform float uHot;
       #ifdef CLIP
@@ -443,16 +449,34 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
       #endif
       ${low ? '' : `
       col *= ${ALBEDO[kind].toFixed(2)};
-      vec4 gd = mix(gdetail(tGA, wp.xz, ${det.size[0].toFixed(1)}, uGW), gdetail(tGB, wp.xz + 3.7, ${det.size[1].toFixed(1)}, uGW), clamp(${det.mask}, 0.0, 1.0));
+      float mB = clamp(${det.mask}, 0.0, 1.0), cliff = smoothstep(${det.steep[0].toFixed(2)}, ${det.steep[1].toFixed(2)}, slope + (n2 - 0.5) * 0.12);
+      // near by the ground has depth, and its stones throw shadows on one another
+      vec2 gp = wp.xz; float dug = 1.0, reliefK = uRelief * (1.0 - smoothstep(9.0, 16.0, dist)) * (1.0 - cliff);
+      if (reliefK > 0.01) {
+        const vec2 gs = vec2(${det.size[0].toFixed(1)}, ${det.size[1].toFixed(1)}); vec2 deep = reliefK * vec2(${det.deep[0].toFixed(3)}, ${det.deep[1].toFixed(3)}); float gh;
+        gp = grelief(tCA, tCB, gp, gs, mB, normalize(cameraPosition - wp), deep, fw, gh);
+        if (uSunDirW.y > 0.0) dug = mix(1.0, gshade(tCA, tCB, gp, gs, mB, uSunDirW, deep, fw, gh), reliefK);
+      }
+      // (only what is there is looked up: at the edges of these ifs its share is next to nothing, so no seam shows)
+      vec4 gA = vec4(0.0, 0.0, 1.0, 1.0), gB = gA, hA = vec4(1.0, 1.0, 1.0, 0.9), hB = hA; float hueK = ${det.hue.toFixed(2)} * (1.0 - smoothstep(120.0, 260.0, dist));
+      if (cliff < 0.999) {
+        if (mB < 0.999) { gA = gdetail(tGA, gp, ${det.size[0].toFixed(1)}, uGW); if (hueK > 0.0) hA = ghue(tCA, gp, ${det.size[0].toFixed(1)}); }
+        if (mB > 0.001) { gB = gdetail(tGB, gp + 3.7, ${det.size[1].toFixed(1)}, uGW * vec3(1.0, 0.7, 0.7)); if (hueK > 0.0) hB = ghue(tCB, gp + 3.7, ${det.size[1].toFixed(1)}); }
+      }
+      mB = clamp(mB + 1.6 * mB * (1.0 - mB) * (gB.w * gB.z - gA.w * gA.z), 0.0, 1.0);   // what stands out shows first
+      vec4 gd = mix(gA, gB, mB), hue = mix(hA, hB, mB);
       vec3 gN = vec3(-gd.x, 0.0, -gd.y);
-      float cbr, cop;
-      vec3 cN = gcliff(tGR, wp, wn, 7.0, cbr, cop);
-      float cliff = smoothstep(${det.steep[0].toFixed(2)}, ${det.steep[1].toFixed(2)}, slope + (n2 - 0.5) * 0.12);
-      gN = mix(gN, cN, cliff); gd.z = mix(gd.z, cbr, cliff); gd.w = mix(gd.w, cop, cliff);
-      col *= gd.z * mix(0.45, 1.0, gd.w);
+      if (cliff > 0.001) {
+        float cbr, cop; vec3 cN = gcliff(tGR, wp, wn, ${det.size[2].toFixed(1)}, cbr, cop);
+        gN = mix(gN, cN, cliff); gd.z = mix(gd.z, cbr, cliff); gd.w = mix(gd.w, cop, cliff);
+        if (hueK > 0.0) hue = mix(hue, gcliffhue(tCR, wp, wn, ${det.size[2].toFixed(1)}), cliff);
+      }
+      col *= mix(vec3(1.0), clamp(hue.rgb, 0.5, 1.6), hueK) * gd.z * mix(0.45, 1.0, gd.w);
       hd *= ${kind === 'rock' ? '0.8' : kind === 'desert' ? '0.6' : '0.5'} * (1.0 - smoothstep(150.0, 900.0, dist));   // far away it would only sparkle
       // sunlight that gets here: not behind a mountain, not under a cloud, not down between the stones
-      float sunVis = vShade * cloudSun(wp) * smoothstep(0.1, 0.75, gd.w);`}
+      // roughness of the scan, smoothed by water or ice; further away slopes too small to see add to it
+      float wetK = clamp(${det.wet}, 0.0, 1.0), rough = mix(mix(hue.a, 0.28, wetK), 0.95, 0.8 * (1.0 - wetK) * smoothstep(30.0, 300.0, dist));
+      float sunVis = dug * vShade * cloudSun(wp) * smoothstep(0.1, 0.75, gd.w);`}
       // cavity darkening: hollows in the bump field get less sky light
       col *= 0.85 + 0.15 * smoothstep(-0.15, 0.1, hd);
       #ifdef FAR
@@ -474,7 +498,7 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
       diffuseColor.rgb = col;`,
     fragNormal: `normal = sbump(-vViewPosition, normal, hd);
       ${low ? '' : 'normal = normalize(normal + mat3(viewMatrix) * gN);'}`,
-    ...(!low && { sunVis: 'sunVis', fragSpecular: `specularStrength = 0.25 * ${kind === 'ice' ? `(${det.gloss})` : `clamp(${det.gloss}, 0.0, 1.0)`};` }),
+    ...(!low && { sunVis: 'sunVis', fragSpecular: `specularStrength = gd.w * (1.0 + ${det.glint ?? '0.0'});`, fragShininess: '2.0 / max(rough * rough * rough * rough, 0.002) - 2.0 + 0.5' }),
     fragEmissive: 'totalEmissiveRadiance += glow;',
   });
   return mat;

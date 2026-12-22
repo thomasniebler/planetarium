@@ -437,8 +437,9 @@ Data and image credits:
   data (2021) processed by ESA WorldCover consortium, CC BY 4.0; buildings © OpenStreetMap contributors, [Overture Maps Foundation](https://overturemaps.org), ODbL
   (`public/earth/wuerzburg/buildings.bin` is a derived database under the ODbL). Made by `tools/earth/`; licences: `public/earth/LICENSE.txt`.
 - Ground and rock of the surface worlds: scans of real ground from [Poly Haven](https://polyhaven.com) (CC0):
-  forrest_ground_01, dry_ground_rocks, gravelly_sand, moon_01, rock_face_03 and cliff_side. Their relief, shading and
-  brightness are real places on Earth; colours and landscape are not (`tools/surface/build-ground.py`)
+  forrest_ground_01, dry_ground_rocks, gravelly_sand, moon_01, rock_face_03, cliff_side, snow_03, dark_rock_02, rocks_ground_02
+  and rock_boulder_dry. Their relief, shading, roughness and play of colours are real places on Earth; the colour of each world
+  as a whole and its landscape are not from them (`tools/surface/build-ground.py`)
 - Sky survey used for checking positions: Digitized Sky Survey (STScI/NASA), served by CDS Strasbourg.
 
 ### Spaceship

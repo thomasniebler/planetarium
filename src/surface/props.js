@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 import { rng, fbm3, GLSL_NOISE, patchMaterial } from './noise.js';
 import { glowTexture } from './sky.js';
-import { GROUND_GLSL } from './groundtex.js';
+import { GROUND_GLSL, HUE_GLSL } from './groundtex.js';
 import { CLOUD_GLSL } from './clouds.js';
-import { ALBEDO } from './terrain.js';
+import { ALBEDO, isHazyIce } from './terrain.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const C = (r, g, b) => new THREE.Color(r, g, b);
@@ -64,7 +64,7 @@ export function boulderGeometry(seed, sharp, detail) {
 // Normal quality: the close-up textures of groundtex.js in world space, dust on top, darker where it meets the ground.
 // vRk = (the stone's own number, height within the stone 0..1, sun not blocked by the terrain, metres per tile)
 export const ROCK_FRAG = {
-  fragPars: `${GLSL_NOISE}${GROUND_GLSL}${CLOUD_GLSL} uniform sampler2D tGA, tGR; uniform vec3 uC1, uC2; uniform float uAlb;
+  fragPars: `${GLSL_NOISE}${GROUND_GLSL}${HUE_GLSL}${CLOUD_GLSL} uniform sampler2D tGA, tGR, tCR; uniform vec3 uC1, uC2; uniform float uAlb;
     varying vec3 vWP; varying vec3 vWN; varying vec4 vRk;`,
   fragColor: `
     vec3 rn = normalize(vWN), rp = vWP + vRk.x * vec3(3.1, 7.7, 5.3);
@@ -74,7 +74,7 @@ export const ROCK_FRAG = {
     float top = smoothstep(0.45, 0.9, rn.y);
     rN = mix(rN, vec3(-rt.g, 0.0, -rt.b), top * 0.7) * 0.8;
     float big = svn(rp.xy * 1.7 + rp.z * 1.3);
-    vec3 col = mix(uC2, uC1, 0.25 + 0.4 * vRk.x + 0.25 * big) * (0.72 + 0.5 * fract(vRk.x * 7.7)) * mix(rbr, rt.r * 2.0, top * 0.6);
+    vec3 col = mix(uC2, uC1, 0.25 + 0.4 * vRk.x + 0.25 * big) * (0.72 + 0.5 * fract(vRk.x * 7.7)) * mix(rbr, rt.r * 2.0, top * 0.6) * mix(vec3(1.0), gcliffhue(tCR, rp, rn, vRk.w * 3.0).rgb, 0.6 - 0.4 * top);
     col = mix(col, uC1 * 1.05 * rt.r * 2.0, smoothstep(0.7, 0.97, rn.y) * 0.5);                // dust settled on top
     diffuseColor.rgb *= col * uAlb * mix(0.4, 1.0, vRk.y) * mix(0.55, 1.0, rop);
     float sunVis = vRk.z * cloudSun(vWP);`,
@@ -88,8 +88,9 @@ export function rockUniforms(spec, env) {
   const dry = spec.kind === 'desert';
   const c1 = living ? g.map((v) => 0.55 * l + 0.45 * v) : dry ? c.ground.map((v) => 0.35 * l + 0.62 * v) : c.ground;
   const c2 = living ? c1.map((v) => v * 0.6) : dry ? c.ground2.map((v) => 0.5 * l + 0.35 * v) : c.ground2;     // basalt under the dust
+  const hazy = isHazyIce(spec), stone = hazy ? 'rock' : { terran: 'granite', ice: 'granite', lava: 'basalt', ocean: 'basalt' }[spec.kind] ?? 'rock';
   return { uC1: { value: new THREE.Color().fromArray(c1) }, uC2: { value: new THREE.Color().fromArray(c2) }, uAlb: { value: living ? 0.6 : (ALBEDO[spec.kind] ?? 0.8) * 0.95 },
-    tGA: env.tex.use('sand'), tGR: env.tex.use('rock') };
+    tGA: env.tex.use(spec.kind === 'ice' && !hazy ? 'snow' : 'sand'), tGR: env.tex.use(stone), tCR: env.tex.use(`${stone}-c`) };
 }
 export function rockMaterialHQ(spec, env, sharp, rockU = rockUniforms(spec, env)) {
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: !!sharp });

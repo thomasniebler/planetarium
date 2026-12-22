@@ -6,6 +6,8 @@
 //
 // Each texel: r = brightness (0.5 = unchanged), g, b = slope dh/du, dh/dv (0.5 = flat, +-2 at the ends; the height is
 // measured in tile widths, so the slope is right at every scale), a = openness (dark in the gaps between the stones).
+// A second, smaller picture of each scan (<name>-c) holds what makes it a material: r, g = red and blue of its hue
+// against its own mean (0.5 = the same; the world's colour is multiplied in), b = height, a = roughness. Until it is there: no change, and quite rough.
 import * as THREE from 'three';
 import { GLSL_NOISE } from './noise.js';
 
@@ -150,7 +152,9 @@ export function groundTextures(renderer, size = 1024) {
   quad.geometry.dispose();
   // The painted textures are what a world starts with (and keeps, should a picture not load); scans of real ground
   // take their place as they arrive. Hence uniforms: { value: texture }, shared by all materials.
-  const u = Object.fromEntries(Object.entries({ ...set, regolith: set.stones, strata: set.rock }).map(([k, value]) => [k, { value }])), asked = new Set();
+  const plain = new THREE.DataTexture(new Uint8Array([128, 128, 255, 217]), 1, 1); plain.needsUpdate = true;
+  const u = Object.fromEntries(Object.entries({ ...set, regolith: set.stones, scree: set.stones, snow: set.sand, strata: set.rock, basalt: set.rock, granite: set.rock })
+    .flatMap(([k, value]) => [[k, { value }], [`${k}-c`, { value: plain }]])), asked = new Set();
   const lib = {
     use(name) {
       if (!asked.has(name)) {
@@ -167,6 +171,39 @@ export function groundTextures(renderer, size = 1024) {
   cache.set(renderer, lib);
   return lib;
 }
+
+// their hue (a factor on the colour) and roughness, at two sizes
+export const HUE_GLSL = /* glsl */`
+vec3 grgb(vec2 rb) { rb *= 2.0; return vec3(rb.x, (1.0 - 0.3 * rb.x - 0.11 * rb.y) / 0.59, rb.y); }
+vec4 gtint(vec4 a, vec4 b) { return vec4(grgb(a.rg) * mix(vec3(1.0), grgb(b.rg), 0.7), a.a); }
+vec4 ghue(sampler2D t, vec2 p, float size) { return gtint(texture2D(t, p / size), texture2D(t, (GR1 * p) / (size * 5.3) + 0.37)); }
+vec4 gcliffhue(sampler2D t, vec3 p, vec3 n, float size) {
+  vec2 bw = abs(n.xz); bw = pow(bw, vec2(3.0)); bw /= max(bw.x + bw.y, 1e-4);
+  return gtint(mix(texture2D(t, p.xy / size + 0.5), texture2D(t, p.zy / size), bw.x), mix(texture2D(t, p.xy / (size * 6.7) + 0.8), texture2D(t, p.zy / (size * 6.7) + 0.3), bw.x));
+}
+// Relief within an arm's reach of the camera: where the line of sight first meets the scanned heights. p: the place on a
+// flat ground, k: how much of the second scan lies there, V: towards the eye, deep: metres from the lowest to the highest
+// of each, fw: metres per pixel. Returns the place seen; h: its height, m (0: the top).
+float gheight(sampler2D a, sampler2D b, vec2 p, vec2 size, float k, vec2 deep, vec2 lod) {
+  return mix((textureLod(a, p / size.x, lod.x).b - 1.0) * deep.x, (textureLod(b, (p + 3.7) / size.y, lod.y).b - 1.0) * deep.y, k);
+}
+vec2 grelief(sampler2D a, sampler2D b, vec2 p, vec2 size, float k, vec3 V, vec2 deep, float fw, out float h) {
+  const float N = 9.0;
+  vec2 lod = max(vec2(0.0), log2(fw * 512.0 / size)), way = -V.xz / max(V.y, 0.22); float D = mix(deep.x, deep.y, k), y = 0.0, was = 0.0;
+  h = gheight(a, b, p, size, k, deep, lod);
+  for (float i = 1.0; i <= N; i++) {
+    if (h >= y) break;
+    was = h - y; y = -D * i / N; h = gheight(a, b, p - way * y, size, k, deep, lod);
+  }
+  float t = was < 0.0 ? clamp((h - y) / max(h - y - was, 1e-5), 0.0, 1.0) : 0.0;     // between the last two steps
+  y += t * D / N; h = min(h, 0.0); return p - way * y;
+}
+// share of the sun that the stones next to it leave to a place at height h
+float gshade(sampler2D a, sampler2D b, vec2 p, vec2 size, float k, vec3 S, vec2 deep, float fw, float h) {
+  vec2 lod = max(vec2(0.0), log2(fw * 512.0 / size)), way = S.xz / max(S.y, 0.12); float D = mix(deep.x, deep.y, k), over = 0.0;
+  for (float i = 1.0; i <= 5.0; i++) { float up = -h * i / 5.5; over = max(over, (gheight(a, b, p + way * up, size, k, deep, lod) - h - up) * (1.2 - i * 0.14)); }
+  return 1.0 - smoothstep(0.02, 0.22, over / D);
+}`;
 
 // Reading them: three sizes at once, turned against each other so that no repetition shows. The result is
 // (slope x, slope z, brightness factor, openness) for ground seen from above ...
