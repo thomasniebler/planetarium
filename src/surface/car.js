@@ -14,7 +14,7 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const VIEWS = ['chase', 'cockpit', 'wheel'];
 // how readily the ground gives dust, and how deep a track gets
 const LOOSE = { rock: [0.9, 0.75], desert: [1, 0.85], ice: [0.55, 0.45], lava: [0.55, 0.4], terran: [0.3, 0.55], ocean: [0.45, 0.7], city: [0.02, 0] };
-const PUSHED = ['Hey! Watch it!', 'Beep yourself!', 'I was standing there!', 'Wheee! Again!'];
+const PUSHED = ['leaps aside at the last moment.', 'gets out of the way, and lets you hear what it thinks of you.', 'dodges you by a hair.'];
 
 // how far from the ship one may drive, m
 export const carRange = (Rmax) => Math.min(10000, Rmax * 0.25);
@@ -260,10 +260,10 @@ export function createCar({ scene, low, camera, hooks }) {
       if (!cr.startle && c.flee !== undefined && c.kind !== 'wise' && p.distanceTo(ahead) < 8 + v * 0.5) c.flee = Math.max(c.flee, 2);
       const dx = p.x - s.p[0], dz = p.z - s.p[2], d = Math.hypot(dx, dz) || 1, r = 1.7 + (c.radius ?? 0.5);
       if (d >= r || Math.abs(p.y - s.p[1]) > 3) continue;
-      const cross = dx * s.v[2] - dz * s.v[0] > 0 ? 1 : -1, nx = cross * s.v[2] / v, nz = -cross * s.v[0] / v;     // out of the way sideways
-      p.x += nx * (r - d + 0.3) + dx / d * 0.05; p.z += nz * (r - d + 0.3) + dz / d * 0.05;
+      const cross = dx * s.v[2] - dz * s.v[0] > 0 ? 1 : -1, nx = cross * s.v[2] / v, nz = -cross * s.v[0] / v, go = Math.min(r - d + 0.3, 12 * dt + v * dt);     // out of the way sideways
+      p.x += nx * go + dx / d * 0.05; p.z += nz * go + dz / d * 0.05;
       if (c.flee !== undefined) c.flee = 5;
-      if (v > 4) hooks.sayOnce('carpush', c.kind === 'wise' ? `${c.name ?? 'The Lanterner'} is suddenly standing a step to the side. “You are in a hurry. To where, I wonder?”` : `“${pick(PUSHED)}”`, 4, 5);
+      if (v > 4) hooks.sayOnce('carpush', c.kind === 'wise' ? `${c.name ?? 'The Lanterner'} is suddenly standing a step to the side. “You are in a hurry. To where, I wonder?”` : `The ${c.sp?.name ?? 'animal'} ${pick(PUSHED)}`, 4, 5);
     }
   }
 
