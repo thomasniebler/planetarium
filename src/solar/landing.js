@@ -92,6 +92,7 @@ export function solarSpec(sim, i, up, { missions = [], pickups = [], tally, host
     name: def.name, host, bodySeed: def.seed ?? i, seed: Math.round((def.seed ?? i) * 1000) + Math.round(up[0] * 97 + up[1] * 31),
     kind: w[0], radiusKm: def.radiusKm, g, tempK: w[1], pressureBar: w[2],
     colors: { ground: w[3], ground2: w[4], sky: w[5] ?? null, haze: w[6] ?? null },
+    species: { seed: Math.round((def.seed ?? i) * 1000), colors: { ground: w[3], ground2: w[4] } },   // who lives here goes by the planet, not by the place
     sun: { dir: frame.toLocal(unit(sunV)), color: sunColor, angularDiameterDeg: 2 * Math.asin(Math.min(1, sim.radius[0] / sunD)) * DEG, name: sunName },
     sky: { bodies, starSeed: 7 },
     life: ww?.life ?? { aliens: 0, wise: 0, cityDensity: 0 },
