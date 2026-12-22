@@ -9,7 +9,7 @@ export function registry(names, { go, mode, experiment, sky, distance }) {
   const commands = [
     ...[['View from Earth', 'earth'], ['Fly through space', 'space'], ['Spaceship', 'ship'], ['On foot', 'walk']]
       .map(([label, id]) => ({ label, run: () => mode(id) })),
-    ...[['Jupiter experiment · Earth orbits', 'orbits'], ['Stellar flybys', 'flyby'], ['Civilizations · signals', 'signals']]
+    ...[['Jupiter experiment · Earth orbits', 'orbits'], ['Stellar flybys', 'flyby'], ['Civilizations · signals', 'signals'], ['Space Detective · exoplanet transits', 'transits'], ['Research agent · Jupiter mass sweep', 'research']]
       .map(([label, id]) => ({ label, run: () => experiment(id) })),
   ];
   let count, search;

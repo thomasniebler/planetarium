@@ -1,3 +1,6 @@
+import { setupTransits } from './transit-panel.js';
+import { setupResearch } from './research-panel.js';
+import { research } from './research-client.js';
 import { paintTrail } from './trails.js';
 import { setupFlybys, setupSignals } from './lab-panels.js';
 import { scenarioFromLink, scenarioLink } from './scenario.js';
@@ -17,11 +20,15 @@ const amplify = dialog.querySelector('#amplify');
 const switches = dialog.querySelectorAll('.lab-switch button');
 const cancelBatch = setupFlybys(dialog.querySelector('#flyby-lab'));
 const signals = setupSignals(dialog.querySelector('#signals-lab'));
+setupTransits(dialog.querySelector('#transits-lab'));
+const cancelResearch = setupResearch(dialog.querySelector('#research-lab'));
+window.planetariumResearch = research; // usable even when WebGL is unavailable
 let worker, samples;
 
 function leave() {
   cancel();
   cancelBatch();
+  cancelResearch();
   signals.leave();
 }
 
@@ -80,8 +87,9 @@ export function openExperiment(id) {
 }
 
 function load() {
-  if (location.hash === '#flybys' || location.hash === '#signals') {
-    select(switches[location.hash === '#flybys' ? 1 : 2]);
+  if (['#flybys', '#signals', '#transits', '#research'].includes(location.hash)) {
+    const id = { '#flybys': 'flyby', '#signals': 'signals', '#transits': 'transits', '#research': 'research' }[location.hash];
+    select(dialog.querySelector(`.lab-switch [aria-controls="${id}-lab"]`));
     show();
     return;
   }
@@ -103,7 +111,7 @@ dialog.querySelector('#close-experiment').addEventListener('click', () => dialog
 dialog.addEventListener('close', () => {
   leave();
   const url = new URL(location.href);
-  if (/^#(scenario(=|$)|flybys$|signals$)/.test(url.hash)) url.hash = '';
+  if (/^#(scenario(=|$)|flybys$|signals$|transits$|research$)/.test(url.hash)) url.hash = '';
   url.searchParams.delete('experiment');
   if (url.href !== location.href) history.replaceState(history.state, '', url.href);
 });

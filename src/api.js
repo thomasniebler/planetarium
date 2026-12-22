@@ -1,3 +1,5 @@
+import { research } from './solar/research-client.js';
+
 // window.planetarium: a small control API for scripts, tests and (later) agents or other players.
 // Everything going in and out is plain JSON – names, numbers, strings – so the same calls and the
 // same events can later travel over a network unchanged (multiplayer: one player's events are
@@ -37,6 +39,7 @@ export function createApi(adapter) {
   });
   const api = {
     version: 1,
+    research,
     where: () => adapter.where(),
     goTo: (name) => adapter.goTo(String(name)),
     ship: (on = true) => adapter.ship(!!on),

@@ -265,3 +265,7 @@ nav.scenes button.manual-btn { margin-left: 6px; border-style: dashed; }
   body:has(#flight-controls:not([hidden])) #gravity { bottom: 88px; } /* above the ship's buttons */
   body:has(#sky-card:not([hidden])) #gravity { bottom: 350px; }
 }
+
+#transit-chart { display: block; width: 100%; max-height: 36dvh; margin: 8px 0; background: #080f1c; border-radius: 6px; }
+#transits-lab label[for] { display: block; margin-top: 12px; }
+#transits-lab #period-value, #transits-lab #epoch-value { font-variant-numeric: tabular-nums; color: var(--accent); }
