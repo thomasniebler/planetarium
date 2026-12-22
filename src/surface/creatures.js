@@ -1,100 +1,20 @@
-// Creatures: harmless procedural cartoon aliens (wander, get curious, flee when you shoot near them, hop higher on
-// low-g worlds) and the Lanternfolk of the city worlds (the Order of the Slow Lantern): tall, pale-glowing porcelain
-// beings with a halo ring and a small floating lantern, who drift slowly, greet you, and are unreasonably kind.
+// Life on the surface: who lives here, where, and what they do all day. Herds graze and move on together, look up when
+// someone comes near, keep their distance or – the curious ones – come to have a sniff, and bolt when a shot lands close.
+// The bodies come from creature-plans.js, the way they move from creature-motion.js, the hide from creature-skin.js.
+// On city worlds the Lanternfolk (the Order of the Slow Lantern) walk among the towers: tall, robed and unreasonably kind.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { rng } from './noise.js';
-
-function painted(geo, color) {
-  const g = geo.index ? geo.toNonIndexed() : geo;
-  if (g !== geo) geo.dispose();
-  g.deleteAttribute('uv');
-  const n = g.attributes.position.count, c = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) c.set([color.r, color.g, color.b], 3 * i);
-  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
-  return g;
-}
-const at = (geo, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
-  geo.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z),
-    new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)));
-  return geo;
-};
-
-// One species = one merged geometry (body, eyes, legs, antennae with vertex colours) -> one draw call per creature.
-function speciesGeometry(R, base, float) {
-  const parts = [];
-  const hsl = {}; base.getHSL(hsl);
-  const body = new THREE.Color().setHSL((hsl.h + (R() - 0.5) * 0.5 + 1) % 1, 0.55 + 0.35 * R(), 0.45 + 0.2 * R());
-  const accent = new THREE.Color().setHSL((hsl.h + 0.5 + (R() - 0.5) * 0.3) % 1, 0.7, 0.55);
-  const shape = Math.floor(R() * 4);   // 0 blob, 1 capsule, 2 pear (cone), 3 wide flat
-  const H = 0.5 + R() * 0.9;           // body height (m)
-  const legH = float ? 0 : (R() < 0.25 ? 0 : 0.15 + R() * 0.35);
-  let bodyGeo, topY, rad;
-  if (shape === 0) { rad = H * 0.55; bodyGeo = at(new THREE.SphereGeometry(rad, 14, 10), 0, legH + rad, 0); topY = legH + 2 * rad; }
-  else if (shape === 1) { rad = H * 0.3; bodyGeo = at(new THREE.CapsuleGeometry(rad, H * 0.5, 4, 12), 0, legH + H * 0.55, 0); topY = legH + H * 1.1; }
-  else if (shape === 2) { rad = H * 0.45; bodyGeo = at(new THREE.SphereGeometry(rad, 14, 10), 0, legH + H * 0.5, 0, 0, 0, 0, 1, 1.35, 1); topY = legH + H * 1.1; }
-  else { rad = H * 0.7; bodyGeo = at(new THREE.SphereGeometry(rad, 16, 8), 0, legH + H * 0.3, 0, 0, 0, 0, 1, 0.55, 1); topY = legH + H * 0.7; }
-  parts.push(painted(bodyGeo, body));
-  // belly patch
-  parts.push(painted(at(new THREE.SphereGeometry(rad * 0.7, 10, 8), 0, legH + (topY - legH) * 0.42, rad * 0.38, 0, 0, 0, 1, 1, 0.6), accent));
-  // eyes (1..5) on the front, some on stalks
-  const eyes = 1 + Math.floor(R() * 5), stalks = R() < 0.35;
-  const eyeR = 0.06 + R() * 0.09 * (eyes === 1 ? 2 : 1);
-  for (let i = 0; i < eyes; i++) {
-    const a = eyes === 1 ? 0 : (i / (eyes - 1) - 0.5) * 1.4;
-    let ex = Math.sin(a) * rad * 0.8, ey = topY - rad * 0.35 - Math.abs(a) * 0.05, ez = Math.cos(a) * rad * 0.8;
-    if (stalks) {
-      ey = topY + 0.18; ex *= 0.6; ez *= 0.5;
-      parts.push(painted(at(new THREE.CylinderGeometry(0.02, 0.025, 0.3, 5), ex, topY + 0.02, ez), body));
-    }
-    parts.push(painted(at(new THREE.SphereGeometry(eyeR, 10, 8), ex, ey, ez), new THREE.Color(1, 1, 1)));
-    parts.push(painted(at(new THREE.SphereGeometry(eyeR * 0.5, 8, 6), ex * 1.04, ey, ez + eyeR * 0.65), new THREE.Color(0.02, 0.02, 0.03)));
-  }
-  // legs or tentacles
-  const legs = legH > 0 ? [2, 3, 4, 6][Math.floor(R() * 4)] : 0;
-  for (let i = 0; i < legs; i++) {
-    const a = i / legs * Math.PI * 2 + 0.3;
-    parts.push(painted(at(new THREE.CylinderGeometry(0.04, 0.06, legH + 0.1, 6), Math.cos(a) * rad * 0.5, legH / 2, Math.sin(a) * rad * 0.5), accent));
-    parts.push(painted(at(new THREE.SphereGeometry(0.08, 6, 4), Math.cos(a) * rad * 0.5, 0.03, Math.sin(a) * rad * 0.5 + 0.04, 0, 0, 0, 1, 0.5, 1.4), accent));
-  }
-  if (legH === 0 && !float) {   // tentacle skirt
-    for (let i = 0; i < 5; i++) {
-      const a = i / 5 * Math.PI * 2;
-      parts.push(painted(at(new THREE.ConeGeometry(0.07, 0.35, 5), Math.cos(a) * rad * 0.6, 0.12, Math.sin(a) * rad * 0.6, Math.PI, 0, 0), accent));
-    }
-  }
-  if (float) {                 // jellyfish-ish dangly bits for floaters
-    for (let i = 0; i < 6; i++) {
-      const a = i / 6 * Math.PI * 2;
-      parts.push(painted(at(new THREE.CylinderGeometry(0.02, 0.01, 1.2, 4), Math.cos(a) * rad * 0.5, -0.5, Math.sin(a) * rad * 0.5), accent));
-    }
-  }
-  // antennae with blobs
-  if (R() < 0.6) {
-    for (const sx of [-1, 1]) {
-      parts.push(painted(at(new THREE.CylinderGeometry(0.015, 0.02, 0.4, 4), sx * rad * 0.3, topY + 0.15, -rad * 0.1, 0, 0, sx * 0.4), body));
-      parts.push(painted(at(new THREE.SphereGeometry(0.06, 8, 6), sx * (rad * 0.3 + 0.08), topY + 0.34, -rad * 0.1), accent));
-    }
-  }
-  // a little smile
-  parts.push(painted(at(new THREE.TorusGeometry(rad * 0.25, 0.015, 4, 10, Math.PI), 0, topY - rad * 0.75, rad * 0.93, Math.PI, 0, 0), new THREE.Color(0.1, 0.03, 0.03)));
-  const geo = mergeGeometries(parts);
-  parts.forEach((p) => p.dispose());
-  geo.computeBoundingSphere();
-  return { geo, height: topY + (stalks ? 0.3 : 0), radius: Math.max(rad, topY / 2), eyes, color: body, accent, hop: 0.5 + R() };
-}
+import { genome, createSpecies, sculpt } from './creature-plans.js';
+import { Body, walkSpeed, runSpeed, wrap } from './creature-motion.js';
+import { skinMaterial } from './creature-skin.js';
+import { createFloaters } from './creature-floaters.js';
 
 export const ALIEN_LAST = [
-  'Blorp!', 'Tell my 14 mothers I loved them. Most of them.', 'Worth it for the view!', 'I was two days from retirement!',
-  'Not the antennae!', 'Pfffft.', 'My insurance covers lasers, right? RIGHT?', 'Squee!', 'I regret nothing. Except standing here.',
-  'You could have just said hello!', 'Wheee—', 'I am made of 70% confetti, it turns out.', 'Rude!', 'Ow, my everything!',
-  'Bloop bleep. (This is very offensive in my language.)', 'I left the stove on anyway.',
+  'The animal drops where it stood. The others are already running.', 'It goes down without a sound.', 'It falls. Nothing on this world had ever done it any harm before you.',
 ];
-export const ALIEN_HELLO = [
-  'It blinks at you with all {eyes} eyes and offers you a pebble.', 'It says "blip?" and pats your boot.',
-  'It sniffs your spacesuit and sneezes glitter.', 'It hums a tune that sounds suspiciously like your ringtone.',
-  'It tries to trade you a very small rock for your entire ship.', 'It does a little dance. You are not sure it is friendly. It is.',
-];
+const FLOATER_LAST = ['The bell tears, the warm gas is gone in a second, and the rest sinks into the clouds.'];
+const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+const GENUS = ['Vela', 'Toro', 'Ombra', 'Lithe', 'Cauda', 'Sela', 'Noctu', 'Pelta', 'Hali', 'Gravi'], ENDING = ['therium', 'saura', 'poda', 'ceras', 'nax', 'dromus'], EPITHET = ['placida', 'velox', 'solitaria', 'gregalis', 'robusta', 'gracilis', 'curiosa', 'vagans', 'montana'];
 
 export const WISE_NAME = 'the Order of the Slow Lantern';
 export const WISE_HELLO = [
@@ -125,166 +45,257 @@ export const WISE_MISS = [
   '"You are practising," a Lanterner observes kindly. "Practise on the rock. It has volunteered."',
 ];
 
-function wiseGeometry() {
-  const porcelain = new THREE.Color(0.86, 0.9, 0.95), gold = new THREE.Color(1.0, 0.82, 0.4), sash = new THREE.Color(0.35, 0.55, 0.8);
-  // a tall, slender, tapering body of turned porcelain (lathe profile), floating – no legs
-  const prof = [[0.0, 0.25], [0.18, 0.3], [0.32, 0.6], [0.28, 1.2], [0.2, 1.7], [0.24, 1.95], [0.18, 2.1], [0.0, 2.12]]
-    .map(([r, y]) => new THREE.Vector2(r, y));
-  const parts = [painted(new THREE.LatheGeometry(prof, 14), porcelain)];
-  // long smooth head (elongated egg) with two narrow gold eye slits
-  parts.push(painted(at(new THREE.SphereGeometry(0.17, 14, 10), 0, 2.38, 0, 0, 0, 0, 1, 1.45, 1), porcelain));
-  for (const sx of [-1, 1]) parts.push(painted(at(new THREE.BoxGeometry(0.085, 0.018, 0.04), sx * 0.065, 2.42, 0.15, 0, 0, sx * -0.15), gold));
-  // a diagonal sash of woven light (no robes)
-  parts.push(painted(at(new THREE.TorusGeometry(0.27, 0.03, 4, 18), 0, 1.25, 0, Math.PI / 2 + 0.5, 0, 0, 1, 1, 0.85), sash));
-  // slender arms
-  for (const sx of [-1, 1]) {
-    parts.push(painted(at(new THREE.CapsuleGeometry(0.045, 0.75, 3, 6), sx * 0.32, 1.45, 0.05, 0.2, 0, sx * 0.18), porcelain));
-  }
-  const geo = mergeGeometries(parts);
-  parts.forEach((p) => p.dispose());
-  return geo;
-}
-
 const SYL = ['ae', 'lo', 'ven', 'ti', 'ra', 'sul', 'mi', 'oth', 'ka', 'el', 'yr', 'nai', 'so', 'ren', 'il'];
 const wiseName = (R) => {
   const n = () => { let s = ''; for (let i = 0, k = 2 + Math.floor(R() * 2); i < k; i++) s += SYL[Math.floor(R() * SYL.length)]; return s; };
   const a = n(); return a[0].toUpperCase() + a.slice(1) + ' of the ' + ['Ninth Stair', 'Quiet Bridge', 'Long Noon', 'Second Kettle', 'Far Window'][Math.floor(R() * 5)];
 };
 
-export function createCreatures({ spec, H, low, platformR, greet, ok = () => true }) {
-  const group = new THREE.Group();
-  const R = rng(spec.seed * 3 + 11);
-  const list = [];
-  const float = spec.kind === 'gas';
-  const base = new THREE.Color().fromArray(spec.colors?.ground2 || spec.colors?.ground || [0.5, 0.5, 0.5]);
-  const nAliens = Math.min(low ? 20 : 40, spec.life?.aliens || 0);
-  const species = [];
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x222222 });
-  if (nAliens > 0) for (let i = 0, k = 1 + Math.floor(R() * 3); i < k; i++) species.push(speciesGeometry(rng(spec.seed * 7 + i * 101), base, float));
-  for (let i = 0; i < nAliens; i++) {
-    const sp = species[i % species.length];
-    const m = new THREE.Mesh(sp.geo, mat);
-    let x, z, y0 = 0;
-    if (i === 0 && !float) [x, z] = greet.alien;        // one friendly greeter in front of the landing site
-    else {
-      for (let k = 0; k < 12; k++) {
-        const a = R() * Math.PI * 2, d = float ? platformR + 6 + R() * 50 : 14 + Math.pow(R(), 0.8) * 180;
-        x = Math.cos(a) * d; z = Math.sin(a) * d;
-        if (float || ok(x, z)) break;
+// What a field guide would say. Every species is invented, and the note says so.
+export function fieldNote(c, g) {
+  const sp = c.sp, G = sp.genome, kg = sp.massKg * c.size ** 3, L = sp.rig ? sp.rig.hipH * c.size : 0;
+  const n = (v) => (v < 10 ? v.toFixed(1) : String(Math.round(v < 100 ? v : v / 10) * (v < 100 ? 1 : 10)));
+  if (!G) return `${sp.name} (invented species): a drifter ${n(2 * c.size)} m across, all bell and tentacles, carried by the warmer gas inside it.`;
+  const what = { walker: `${COUNT[2 * G.pairs]}-legged grazer`, strider: 'two-legged runner', crawler: `${COUNT[2 * G.pairs]}-legged armoured crawler`, glider: 'glider' }[G.plan];
+  const size = G.plan === 'glider' ? `${n(5 * G.h * c.size)} m across the wings` : G.plan === 'crawler' ? `${n(sp.rig.length * c.size)} m long` : `${n(sp.height * c.size)} m tall`;
+  return `${sp.name} (invented species): ${what}, ${size}, about ${n(kg)} kg, ${COUNT[G.eyes]} eyes.${L ? ` In this gravity it walks at ${n(walkSpeed(g, L) * 3.6)} km/h and runs at ${n(runSpeed(g, L) * 3.6)}.` : ''}`;
+}
+export const lastWords = (c, pick) => pick(c.sp.genome ? ALIEN_LAST : FLOATER_LAST);
+
+// Bones are worked out in creature-motion.js; three.js only has to hand the finished matrices to the graphics card.
+const NOBONE = new THREE.Bone();
+class Pose extends THREE.Skeleton {
+  constructor(matrices) { const n = matrices.length / 16; super(Array(n).fill(NOBONE), Array.from({ length: n }, () => new THREE.Matrix4())); this.src = matrices; this.fresh = true; }
+  update() { if (!this.fresh) return; this.boneMatrices.set(this.src); if (this.boneTexture) this.boneTexture.needsUpdate = true; this.fresh = false; }
+}
+function skinned(geo, mat, pose, r) {
+  const m = new THREE.SkinnedMesh(geo, mat); m.bindMode = THREE.DetachedBindMode; m.bind(pose, new THREE.Matrix4()); m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, r * 0.4, 0), r); return m;
+}
+
+function lanternParts() {
+  const metal = new THREE.MeshStandardMaterial({ color: 0x4a3a22, roughness: 0.42, metalness: 0.9 }), core = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.75, 0.6) });
+  const glass = new THREE.MeshStandardMaterial({ color: 0xffd9a0, roughness: 0.12, transparent: true, opacity: 0.28, emissive: 0xffa040, emissiveIntensity: 0.5, depthWrite: false });
+  const prof = [[0.0, -0.2], [0.05, -0.2], [0.056, -0.19], [0.05, -0.182], [0.0, -0.182]].map(([x, y]) => new THREE.Vector2(x, y)), top = [[0.0, -0.035], [0.012, -0.036], [0.02, -0.05], [0.052, -0.066], [0.05, -0.072], [0.0, -0.072]].map(([x, y]) => new THREE.Vector2(x, y));
+  const geos = { base: new THREE.LatheGeometry(prof, 20), top: new THREE.LatheGeometry(top, 20), bar: new THREE.CylinderGeometry(0.0022, 0.0022, 0.114, 6), ring: new THREE.TorusGeometry(0.018, 0.0022, 6, 20), core: new THREE.SphereGeometry(0.015, 12, 8), glass: new THREE.CylinderGeometry(0.04, 0.04, 0.11, 20, 1, true) };
+  return {
+    make() {
+      const g = new THREE.Group(), add = (k, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geos[k], m); o.position.set(x, y, z); g.add(o); return o; };
+      add('base', metal); add('top', metal); add('ring', metal, 0, -0.018); add('core', core, 0, -0.127).scale.y = 1.7; add('glass', glass, 0, -0.127);
+      for (let i = 0; i < 6; i++) add('bar', metal, Math.cos(i * 1.047) * 0.046, -0.127, Math.sin(i * 1.047) * 0.046);
+      return g;
+    },
+    dispose() { Object.values(geos).forEach((x) => x.dispose()); metal.dispose(); core.dispose(); glass.dispose(); },
+  };
+}
+
+// Bodies are sculpted in a worker, one after the other; without one (or if it fails) right here.
+let worker = null, jobs = new Map(), jobId = 0;
+function sculptLater(genome, options, done) {
+  const here = () => done(sculpt(genome, options));
+  if (typeof Worker === 'undefined' || worker === false) { here(); return; }
+  if (!worker) {
+    try { worker = new Worker(new URL('./creature-worker.js', import.meta.url), { type: 'module' }); } catch { worker = false; here(); return; }
+    worker.onmessage = ({ data: { id, d } }) => { const j = jobs.get(id); jobs.delete(id); j?.done(d); };
+    worker.onerror = () => { worker = false; const left = [...jobs.values()]; jobs = new Map(); left.forEach((j) => j.here()); };
+  }
+  jobs.set(++jobId, { done, here }); worker.postMessage({ id: jobId, genome, options });
+}
+
+// obstacles: [{ x, z, r }] that nobody walks through (rocks, trees, towers, the ship)
+export function createCreatures({ spec, H, low, platformR, greet, ok = () => true, atmoU, cloudU, obstacles = [] }) {
+  let gone = false;
+  const group = new THREE.Group(), R = rng(spec.seed * 3 + 11), list = [], species = [], own = [], gas = spec.kind === 'gas', g = Math.max(0.3, spec.g);
+  const nAliens = Math.min(low ? 14 : 34, spec.life?.aliens || 0), nWise = Math.min(low ? 7 : 12, spec.life?.wise || 0);
+
+  // ---- where one can walk
+  const CELL = 12, grid = new Map(), key = (i, j) => i * 73856093 ^ j * 19349663;
+  for (const o of obstacles) for (let i = Math.floor((o.x - o.r) / CELL); i <= Math.floor((o.x + o.r) / CELL); i++) for (let j = Math.floor((o.z - o.r) / CELL); j <= Math.floor((o.z + o.r) / CELL); j++) { const k = key(i, j); (grid.get(k) ?? grid.set(k, []).get(k)).push(o); }
+  const free = (x, z, r) => { for (const o of grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []) if ((o.x - x) ** 2 + (o.z - z) ** 2 < (o.r + r) ** 2) return false; return ok(x, z); };
+  const steep = (x, z, a, d) => Math.abs(H(x + Math.sin(a) * d, z + Math.cos(a) * d) - H(x, z)) > 0.75 * d;
+
+  function addSpecies(plan, i) {
+    const G = genome(spec, i, plan), opt = { low, seed: spec.seed * 11 + i }, s = createSpecies(G, opt), q = rng(spec.seed * 17 + i), pickOf = (a) => a[Math.floor(q() * a.length)];
+    s.mat = skinMaterial(s, { atmoU, cloudU, low }); s.name = pickOf(GENUS) + pickOf(ENDING) + ' ' + pickOf(EPITHET); s.color = new THREE.Color(...s.genome.colours.side); s.accent = new THREE.Color(...s.genome.colours.back);
+    species.push(s); own.push(s, s.mat);
+    sculptLater(G, opt, (d) => { if (gone) return; s.fill(d); for (const c of list) if (c.sp === s && c.alive) c.obj.visible = true; }); return s;
+  }
+  function addBody(sp, kind, x, z, size, more) {
+    const body = new Body(sp, { H, g, R, size }), pose = new Pose(body.matrices), r = Math.max(sp.height, sp.rig.length * 0.75, sp.rig.width) * 1.25;
+    const obj = new THREE.Group(), mesh = skinned(sp.geos.near ?? sp.geos.far, sp.mat, pose, r); obj.add(mesh); obj.scale.setScalar(size); obj.visible = sp.ready;
+    let cloth = null; if (sp.cloth.near || sp.cloth.far) obj.add(cloth = skinned(sp.cloth.near ?? sp.cloth.far, sp.mat, pose, r));
+    body.put(x, z, R() * Math.PI * 2); obj.position.set(x, body.y, z); group.add(obj);
+    const c = { kind, obj, mesh, cloth, pose, body, sp, size, home: new THREE.Vector2(x, z), goal: null, wait: R() * 12, flee: 0, from: null, alert: 0, calm: 0, bold: false, skip: 0, radius: sp.radius * size, height: sp.height * size, alive: true, hello: 0, near: true, ...more };
+    list.push(c); own.push({ dispose: () => pose.dispose() }); return c;
+  }
+
+  // ---- animals
+  let floaters = null;
+  if (nAliens && gas) {
+    floaters = createFloaters(spec, atmoU); own.push(floaters); const name = GENUS[Math.floor(R() * 10)] + 'medusa ' + EPITHET[Math.floor(R() * 9)], nG = Math.max(1, Math.round(nAliens * 0.3));
+    for (let i = 0; i < nAliens - nG; i++) {
+      const size = i === 0 ? 1.5 : 0.7 + 3.2 * R() * R(), a = R() * Math.PI * 2, d = platformR + 5 + size * 2 + R() * 70, obj = floaters.make(R() * 6), [x, z] = i === 0 ? greet.floater : [Math.cos(a) * d, Math.sin(a) * d];
+      obj.scale.setScalar(size); obj.position.set(x, i === 0 ? 8.5 : -8 + R() * 32, z); group.add(obj);
+      list.push({ kind: 'alien', obj, mesh: obj, floater: true, sp: { name, massKg: 0, color: new THREE.Color(0.6, 0.5, 0.45), accent: new THREE.Color(0.6, 0.3, 0.2), eyes: 0 }, size, home: obj.position.clone(), radius: size, height: size, flee: 0, alive: true, phase: R() * 10, near: true });
+    }
+    const sp = addSpecies('glider', 0); for (let i = 0; i < nG; i++) { const a = R() * 6.28, d = platformR + 22 + R() * 45; addBody(sp, 'alien', Math.cos(a) * d, Math.sin(a) * d, 0.8 + 0.4 * R(), { circle: { x: 0, z: 0, r: d, dir: R() < 0.5 ? 1 : -1 }, alt: 3 + R() * 16 }); }
+  } else if (nAliens) {
+    const air = spec.pressureBar > 0.3 && nAliens >= 8 ? Math.min(4, Math.round(nAliens / 7)) : 0, nG = nAliens - air, kinds = nG < 5 ? 1 : nG < 14 ? 2 : 3;
+    for (let i = 0; i < kinds; i++) addSpecies(null, i);
+    for (let i = 0, left = nG; i < kinds; i++) {
+      const sp = species[i], n = i === kinds - 1 ? left : Math.max(1, Math.round(nG * [0.4, 0.35][i])); left -= n; const herds = n > 9 ? 2 : 1;
+      for (let h = 0; h < herds; h++) {
+        let hx = greet.alien[0], hz = greet.alien[1], first = i === 0 && h === 0;
+        // the first herd grazes behind its curious member, the others farther out
+        for (let k = 0; k < 40; k++) { const a = R() * Math.PI * 2, d = first ? 24 + R() * 14 : 45 + R() * 110; const x = first ? greet.alien[0] * 1.0 + Math.cos(a) * d : Math.cos(a) * d, z = first ? greet.alien[1] + Math.sin(a) * d : Math.sin(a) * d; if (free(x, z, 3) && Math.hypot(x, z) > 14 && !(first && greet.ahead && !greet.ahead(x, z) && k < 30)) { hx = x; hz = z; break; } }
+        const herd = { x: hx, z: hz, home: new THREE.Vector2(hx, hz), wait: 15 + R() * 40, members: [], spread: (2.2 + 1.1 * Math.sqrt(n / herds)) * Math.max(1, sp.radius * 1.6) };
+        for (let k = Math.floor(h * n / herds); k < Math.floor((h + 1) * n / herds); k++) {
+          const greeter = first && k === 0; let x = greeter ? greet.alien[0] : hx, z = greeter ? greet.alien[1] : hz;
+          if (!greeter) for (let t = 0; t < 14; t++) { const a = R() * Math.PI * 2, d = herd.spread * Math.sqrt(R()) * (1 + t * 0.12), qx = hx + Math.cos(a) * d, qz = hz + Math.sin(a) * d; x = qx; z = qz; if (free(qx, qz, 1) && !herd.members.some((m) => Math.hypot(m.obj.position.x - qx, m.obj.position.z - qz) < 1.7 * (m.radius + sp.radius))) break; }
+          const young = !greeter && R() < 0.2, c = addBody(sp, 'alien', x, z, greeter ? 1 : young ? 0.45 + 0.15 * R() : 0.86 + 0.26 * R(), { herd, bold: greeter || (young ? R() < 0.4 : R() < 0.12), grazer: sp.genome.plan !== 'crawler' || R() < 0.5 });
+          herd.members.push(c); if (greeter) c.greeter = true;
+        }
       }
     }
-    if (float) { y0 = (i === 0 ? 3 : -6 + R() * 22); if (i === 0) [x, z] = greet.floater; }
-    m.position.set(x, float ? y0 : H(x, z), z);
-    m.rotation.y = R() * Math.PI * 2;
-    group.add(m);
-    list.push({
-      kind: 'alien', obj: m, sp, home: new THREE.Vector2(x, z), target: new THREE.Vector2(x, z), y0, speed: 0.6 + R() * 0.8,
-      phase: R() * 10, flee: 0, curious: 0, radius: sp.radius, height: sp.height, alive: true, wait: R() * 3, hello: 0,
-    });
+    if (air) { const sp = addSpecies('glider', 7); for (let i = 0; i < air; i++) { const a = R() * 6.28, r = 26 + R() * 40; addBody(sp, 'alien', Math.cos(a) * 60, Math.sin(a) * 60, 0.75 + 0.5 * R(), { circle: { x: Math.cos(a) * 45, z: Math.sin(a) * 45, r, dir: i % 2 ? 1 : -1 }, alt: 13 + R() * 22 }); } }
   }
-  // the Lanternfolk
-  const nWise = Math.min(12, spec.life?.wise || 0);
-  let wise = null;
-  if (nWise > 0) {
-    wise = { geo: wiseGeometry(), mat: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x8899aa, emissiveIntensity: 0.55 }),
-      halo: new THREE.TorusGeometry(0.32, 0.025, 6, 32), haloMat: new THREE.MeshBasicMaterial({ color: 0xffe9b0 }),
-      lantern: new THREE.IcosahedronGeometry(0.11, 1), lanternMat: new THREE.MeshBasicMaterial({ color: 0xffd27a }) };
+  // ---- the Lanternfolk
+  if (nWise) {
+    const lantern = lanternParts(); own.push(lantern); const robes = [0, 1, 2].slice(0, low ? 1 : 3).map((i) => genome(spec, i, 'person')), base = addSpecies('person', 0);
+    // one body for all, robes dyed differently
+    const mats = robes.map((q) => { const m = skinMaterial(base, { atmoU, cloudU, low }); m.color.setRGB(...q.colours.cloth.map((v, j) => v / base.genome.colours.cloth[j])); own.push(m); return m; });
     for (let i = 0; i < nWise; i++) {
-      const g = new THREE.Group();
-      g.add(new THREE.Mesh(wise.geo, wise.mat));
-      const halo = new THREE.Mesh(wise.halo, wise.haloMat); halo.position.y = 2.78; halo.rotation.x = Math.PI / 2 - 0.25;
-      const lantern = new THREE.Mesh(wise.lantern, wise.lanternMat); lantern.position.set(0.55, 1.6, 0.2);
-      g.add(halo, lantern);
-      const a = R() * Math.PI * 2, d = 7 + R() * 28;
-      const [x, z] = i === 0 ? greet.wise : [Math.cos(a) * d, Math.sin(a) * d];
-      g.position.set(x, H(x, z) + 0.15, z);
-      group.add(g);
-      list.push({
-        kind: 'wise', obj: g, halo, lantern, home: new THREE.Vector2(x, z), target: new THREE.Vector2(x, z), y0: 0.15, speed: 0.35,
-        phase: R() * 10, flee: 0, curious: 0, radius: 0.45, height: 2.7, alive: true, wait: R() * 5, hello: 0, name: wiseName(R), talk: Math.floor(R() * 9),
-      });
+      let x, z; if (i === 0) [x, z] = greet.wise; else for (let k = 0; k < 12; k++) { const a = R() * Math.PI * 2, d = 7 + R() * 30; x = Math.cos(a) * d; z = Math.sin(a) * d; if (free(x, z, 0.5)) break; }
+      const c = addBody(base, 'wise', x, z, 0.93 + 0.13 * R(), { name: wiseName(R), talk: Math.floor(R() * 9), speak: 0, radius: 0.45 }); c.cloth.material = mats[i % mats.length]; c.lantern = lantern.make(); c.obj.add(c.lantern); c.swing = 0;
     }
   }
 
-  const tmp = new THREE.Vector2();
-  const retarget = (c, r) => { const a = Math.random() * 6.28, d = Math.random() * r; c.target.set(c.home.x + Math.cos(a) * d, c.home.y + Math.sin(a) * d); };
-  function update(dt, t, player, g) {
-    for (const c of list) {
-      if (!c.alive) continue;
-      const o = c.obj, px = player.x - o.position.x, pz = player.z - o.position.z, dp = Math.hypot(px, pz);
-      let moving = false;
-      if (c.kind === 'alien') {
-        c.flee = Math.max(0, c.flee - dt);
-        if (c.flee > 0) {           // run away from the player
-          tmp.set(-px, -pz).normalize();
-          o.position.x += tmp.x * c.speed * 3.2 * dt; o.position.z += tmp.y * c.speed * 3.2 * dt;
-          o.rotation.y = Math.atan2(tmp.x, tmp.y); moving = true;
-        } else if (dp < 10) {      // curious: turn to look at the player, keep a polite distance
-          c.curious = Math.min(1, c.curious + dt);
-          const want = Math.atan2(px, pz);
-          o.rotation.y += Math.atan2(Math.sin(want - o.rotation.y), Math.cos(want - o.rotation.y)) * Math.min(1, dt * 3);
-          if (dp > 4) { o.position.x += px / dp * c.speed * 0.5 * dt; o.position.z += pz / dp * c.speed * 0.5 * dt; moving = true; }
-        } else {                   // wander between random spots around home
-          c.wait -= dt;
-          tmp.set(c.target.x - o.position.x, c.target.y - o.position.z);
-          if (tmp.length() < 0.5 || c.wait > 0) {
-            if (c.wait <= 0) { c.wait = 1 + Math.random() * 4; retarget(c, 12); }
-          } else {
-            tmp.normalize();
-            o.position.x += tmp.x * c.speed * dt; o.position.z += tmp.y * c.speed * dt;
-            o.rotation.y = Math.atan2(tmp.x, tmp.y); moving = true;
-          }
-        }
-        // cartoon hop: hop height ~ v^2/2g with a fixed take-off speed, so they bounce higher on low-g worlds
-        const hopV = 1.2 * c.sp.hop, period = Math.min(3, 2 * hopV / g + 0.15);
-        const ph = ((t + c.phase) % period) / period;
-        const hop = moving ? Math.min(2.5, hopV * hopV / (2 * g)) * 4 * ph * (1 - ph) : 0;
-        const squash = moving ? 1 + 0.12 * Math.sin(ph * Math.PI * 2) : 1 + 0.04 * Math.sin(t * 3 + c.phase);
-        if (c.kind === 'alien' && c.y0 !== 0) o.position.y = c.y0 + Math.sin(t * 0.7 + c.phase) * 0.6;   // floaters
-        else o.position.y = H(o.position.x, o.position.z) + hop;
-        o.scale.set(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash));
-      } else {                     // Lanternfolk: slow drifting, turn toward visitors, halo spins, lantern bobs
-        if (dp < 14) {
-          const want = Math.atan2(px, pz);
-          o.rotation.y += Math.atan2(Math.sin(want - o.rotation.y), Math.cos(want - o.rotation.y)) * Math.min(1, dt * 1.5);
-        } else {
-          c.wait -= dt;
-          tmp.set(c.target.x - o.position.x, c.target.y - o.position.z);
-          if (tmp.length() < 0.3 || c.wait > 0) {
-            if (c.wait <= 0) { c.wait = 4 + Math.random() * 8; retarget(c, 6); }
-          } else { tmp.normalize(); o.position.x += tmp.x * c.speed * dt; o.position.z += tmp.y * c.speed * dt; o.rotation.y = Math.atan2(tmp.x, tmp.y); }
-        }
-        o.position.y = H(o.position.x, o.position.z) + 0.15 + 0.06 * Math.sin(t * 0.9 + c.phase);
-        c.halo.rotation.z = t * 0.6 + c.phase;
-        c.lantern.position.set(Math.cos(t * 0.5 + c.phase) * 0.6, 1.6 + 0.12 * Math.sin(t * 1.3 + c.phase), Math.sin(t * 0.5 + c.phase) * 0.6);
+  // ---- behaviour
+  const look = new THREE.Vector3(), tmp = new THREE.Vector3(), want = {};
+  const last = { x: 0, z: 0, v: 0, known: false };
+  // the heading closest to a that leads somewhere
+  function steer(c, a, dist) {
+    const p = c.obj.position, r = Math.min(1.1, c.radius * 0.6);
+    for (const o of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 1.9, -1.9, 2.6]) { const b = a + o * (c.hand ?? 1); if (free(p.x + Math.sin(b) * dist, p.z + Math.cos(b) * dist, r) && free(p.x + Math.sin(b) * dist * 0.45, p.z + Math.cos(b) * dist * 0.45, r) && !steep(p.x, p.z, b, dist)) { if (o) c.hand = Math.sign(o) * (c.hand ?? 1); return b; } }
+    return null;
+  }
+  // someone in the way: slow down and turn aside
+  function crowd(c, a) {
+    let push = 0, slow = 1; const p = c.obj.position, fx = Math.sin(a), fz = Math.cos(a);
+    for (const o of c.herd?.members ?? list) {
+      if (o === c || !o.alive || o.floater) continue; const dx = o.obj.position.x - p.x, dz = o.obj.position.z - p.z, d = Math.hypot(dx, dz), reach = 1.25 * (c.radius + o.radius);
+      if (d > reach * 1.7 || d < 1e-3) continue; const ahead = (dx * fx + dz * fz) / d; if (ahead > 0.1) { push -= Math.sign(dx * fz - dz * fx) * (1 - d / (reach * 1.7)) * 1.3; if (d < reach) slow = Math.min(slow, 0.25); }
+    }
+    return [a + Math.max(-1.2, Math.min(1.2, push)), slow];
+  }
+
+  function animal(c, dt, player) {
+    const p = c.obj.position, b = c.body, dx = player.x - p.x, dz = player.z - p.z, dp = Math.hypot(dx, dz), L = b.L, vw = walkSpeed(g, L), vr = runSpeed(g, L);
+    Object.assign(want, { speed: 0, yaw: b.yaw, head: 'level', look: null, chew: false, hurry: false }); look.set(player.x, player.y + 1.6, player.z);
+    if (c.flee > 0) {
+      c.flee -= dt; const from = c.from ?? player, h = c.herd; let ax = p.x - from.x, az = p.z - from.z; const l = Math.hypot(ax, az) || 1; ax /= l; az /= l;
+      if (h) { let mx = 0, mz = 0; for (const m of h.members) { mx += Math.sin(m.body.yaw); mz += Math.cos(m.body.yaw); } ax += 0.5 * mx / h.members.length; az += 0.5 * mz / h.members.length; }
+      const a = steer(c, Math.atan2(ax, az), Math.max(4, vr * 0.7)); const [y, s] = crowd(c, a ?? b.yaw + 2); want.yaw = y; want.speed = vr * (0.82 + 0.18 * c.size) * Math.max(0.55, s) * (Math.abs(wrap(y - b.yaw)) > 1.2 ? 0.45 : 1); want.hurry = true; want.head = 'run';
+      if (c.flee <= 0) { c.from = null; c.alert = 6; if (h) { h.x = p.x; h.z = p.z; } c.goal = null; } return;
+    }
+    const wary = 9 + 9 * Math.min(1.4, L), close = 3.2 + 2.2 * Math.min(1.5, L) + c.radius, rushed = last.v > 3.2 && dp < wary;
+    if (dp < wary || c.greeter && dp < 26) {
+      // getting used to a visitor who keeps still or walks slowly takes about ten seconds
+      c.calm = Math.max(0, Math.min(1, c.calm + (rushed ? -0.6 : c.bold ? 0.3 : 0.09) * dt)); const reach = c.radius + 0.35 * c.sp.rig.length * c.size;
+      if (rushed && dp < close * 1.5 && !c.bold) { startle(player, 14, 2.5 + 2 * Math.random()); return; }
+      if (c.bold && !rushed) {
+        want.look = look; want.head = dp < 2.4 + reach ? 'sniff' : 'level'; want.yaw = Math.atan2(dx, dz);
+        const gap = 1.7 + reach; if (dp > gap + 0.5 || (c.step && dp > gap)) { c.step = true; const a = steer(c, want.yaw, 1.2 + c.radius); if (a !== null) { [want.yaw] = crowd(c, a); want.speed = vw * Math.min(0.8, 0.25 + 0.2 * (dp - gap)); } } else c.step = false;
+        if (Math.abs(wrap(want.yaw - b.yaw)) > 0.9) want.speed *= 0.35; else if (!c.step && Math.abs(wrap(want.yaw - b.yaw)) < 0.45) want.yaw = b.yaw; return;
       }
+      if (dp < close * (1 - 0.3 * c.calm)) { const a = steer(c, Math.atan2(-dx, -dz) + 0.5 * (c.hand ?? 1), 3); if (a !== null) { want.yaw = a; want.speed = vw * 1.25; } want.head = 'up'; want.look = look; return; }
+      if (c.calm < 0.75) { want.head = 'up'; want.look = look; c.alert = 1; return; }
+    } else c.calm = Math.max(0, c.calm - dt * 0.03);
+    if (c.alert > 0) { c.alert -= dt; want.head = 'up'; if (dp < 60) want.look = look; return; }
+    // the day's work: a few bites here, a few steps, a look around
+    const h = c.herd; c.wait -= dt;
+    if (c.goal) {
+      const gx = c.goal.x - p.x, gz = c.goal.z - p.z, d = Math.hypot(gx, gz), a = d < 0.6 + 0.4 * c.radius ? null : steer(c, Math.atan2(gx, gz), Math.min(d, 1.5 + c.radius));
+      if (a === null || c.wait < -40) { c.goal = null; c.wait = 5 + 14 * Math.random(); c.mood = Math.random(); }
+      else { const [y, s] = crowd(c, a); want.yaw = y; want.speed = vw * s * (d > h.spread * 1.6 ? 1.25 : 0.8) * (Math.abs(wrap(y - b.yaw)) > 1 ? 0.4 : 1); }
+      return;
+    }
+    if (c.wait <= 0) { const a = Math.random() * 6.28, far = Math.hypot(h.x - p.x, h.z - p.z) > h.spread; const d = far ? h.spread * Math.sqrt(Math.random()) : 1.5 + 3 * Math.random(); c.goal = far ? { x: h.x + Math.cos(a) * d, z: h.z + Math.sin(a) * d } : { x: p.x + Math.cos(b.yaw + a * 0.3) * d, z: p.z + Math.sin(b.yaw + a * 0.3) * d }; c.wait = 0; }
+    const mood = c.mood ??= Math.random(); if (mood < 0.68 && c.grazer) { want.head = 'graze'; want.chew = true; } else if (mood < 0.85) { want.head = 'level'; want.chew = true; } else want.head = 'up';
+  }
+
+  function sage(c, dt, player) {
+    const p = c.obj.position, b = c.body, dx = player.x - p.x, dz = player.z - p.z, dp = Math.hypot(dx, dz); c.speak = Math.max(0, (c.speak ?? 0) - dt);
+    Object.assign(want, { speed: 0, yaw: b.yaw, head: 'level', look: null, chew: false, hurry: false, greet: 0, speak: false }); look.set(player.x, player.y + 1.6, player.z);
+    if (dp < 13) { want.look = look; const a = Math.atan2(dx, dz); if (dp < 8 && Math.abs(wrap(a - b.yaw)) > 0.35) want.yaw = a; want.greet = c.speak > 0 || (c.hello && dp < 5.5 && b.t % 17 < 6) ? 1 : 0; want.speak = c.speak > 0; if (dp < 8) return; }
+    c.wait -= dt;
+    if (!c.goal) { if (c.wait <= 0) { const a = Math.random() * 6.28, d = 3 + Math.random() * 9; c.goal = { x: c.home.x + Math.cos(a) * d, z: c.home.y + Math.sin(a) * d }; c.wait = 0; } return; }
+    const gx = c.goal.x - p.x, gz = c.goal.z - p.z, d = Math.hypot(gx, gz), a = d < 0.6 ? null : steer(c, Math.atan2(gx, gz), Math.min(d, 1.4)); if (a === null || c.wait < -40) { c.goal = null; c.wait = 6 + Math.random() * 16; return; }
+    const [y, s] = crowd(c, a); want.yaw = y; want.speed = 0.62 * walkSpeed(g, b.L) * s * (Math.abs(wrap(y - b.yaw)) > 0.8 ? 0.3 : 1);
+  }
+
+  function flyer(c, dt, player) {
+    const b = c.body, o = c.circle, p = c.obj.position, a = Math.atan2(p.x - o.x, p.z - o.z), r = Math.hypot(p.x - o.x, p.z - o.z), v = 6.5 * Math.sqrt(c.sp.genome.h * c.size * Math.min(2, g / 9.81));
+    if (c.flee > 0) { c.flee -= dt; c.lift = Math.min(14, (c.lift ?? 0) + 4 * dt); } else c.lift = Math.max(0, (c.lift ?? 0) - 0.5 * dt);
+    Object.assign(want, { speed: v * (c.flee > 0 ? 1.5 : 1), yaw: a + o.dir * (Math.PI / 2 + Math.max(-0.8, Math.min(0.8, (r - o.r) * 0.06))), head: 'level', look: null, chew: false, hurry: true });
+    const alt = c.alt + c.lift + 2 * Math.sin(b.t * 0.13); c.y = c.y ?? (gas ? 0 : Math.max(H(p.x, p.z), H(o.x, o.z))) + alt; const floor = gas ? 0 : H(p.x, p.z), climb = Math.max(-1, Math.min(1, (floor + alt - c.y) * 0.25));
+    c.y += climb * 1.6 * dt; want.climb = climb; want.flap = c.flee > 0 ? 1 : Math.max(climb * 1.2, Math.sin(b.t * 0.37 + c.home.x) > 0.55 ? 0.7 : 0.05);
+  }
+
+  function update(dt, t, player, _g, day = 1) {
+    if (last.known && dt > 0) last.v += (Math.min(30, Math.hypot(player.x - last.x, player.z - last.z) / dt) - last.v) * Math.min(1, dt * 4); last.x = player.x; last.z = player.z; last.known = true;
+    floaters?.update(t); for (const s of species) s.mat.userData.u.uDayC.value = day;
+    for (const herd of new Set(list.map((c) => c.herd))) {        // the herd as a whole moves on now and then
+      if (!herd || (herd.wait -= dt) > 0) continue; herd.wait = 35 + 60 * Math.random();
+      for (let k = 0; k < 8; k++) { const a = Math.random() * 6.28, d = 10 + 22 * Math.random(), x = herd.x + Math.cos(a) * d, z = herd.z + Math.sin(a) * d; if (Math.hypot(x - herd.home.x, z - herd.home.y) < 70 && Math.hypot(x, z) > 12 && free(x, z, 2)) { herd.x = x; herd.z = z; for (const m of herd.members) m.wait = Math.min(m.wait, 8 * Math.random()); break; } }
+    }
+    for (const c of list) {
+      const p = c.obj.position;
+      if (c.floater) {
+        if (!c.alive) { if (c.obj.visible) { c.obj.scale.x *= 1 - 0.35 * dt; c.obj.scale.z = c.obj.scale.x; c.vy = (c.vy ?? 0) - 0.12 * g * dt; p.y += c.vy * dt; if (p.y < -70) c.obj.visible = false; } continue; }
+        const f = t * 0.05 + c.phase; p.x = c.home.x + Math.sin(f) * 7; p.z = c.home.z + Math.cos(f * 0.8) * 7; p.y = c.home.y + Math.sin(f * 2.1) * 2.2; c.obj.rotation.set(0.12 * Math.sin(f * 3), f * 0.6, 0.12 * Math.cos(f * 2.3)); continue;
+      }
+      if (!c.alive && c.body.settled) continue;
+      const d = Math.hypot(player.x - p.x, player.z - p.z); c.skip += dt; if (d > 110 && c.flee <= 0 && c.skip < 0.05) continue; const step = Math.min(0.12, c.skip); c.skip = 0;
+      const b = c.body; b.x = p.x; b.z = p.z;                       // whoever pushed it (a vehicle, say) has moved it
+      if (!c.alive) b.dead = true; else if (c.kind === 'wise') sage(c, step, player); else if (c.circle) flyer(c, step, player); else animal(c, step, player);
+      b.update(step, want); if (c.circle) { if (!c.alive) { c.vy = (c.vy ?? 0) - g * step * 0.5; c.y += c.vy * step; b.fallT = Math.min(1, b.fallT + step * 0.5); if (!gas && c.y < b.y + 0.3) { c.y = b.y + 0.3; b.settled = true; } if (c.y < -90) c.obj.visible = false, b.settled = true; } p.set(b.x, c.y, b.z); } else p.set(b.x, b.y, b.z);
+      if (!c.alive && !c.circle && b.fallT >= 1) { if ((c.still = (c.still ?? 0) + step) > 2.5) b.settled = true; }
+      c.obj.rotation.y = b.yaw; c.pose.fresh = true;
+      const near = d < (c.near ? 34 : 30) * Math.max(0.8, c.size) && !!c.sp.geos.near; if (near !== c.near) { c.near = near; c.mesh.geometry = near ? c.sp.geos.near : c.sp.geos.far; if (c.cloth) c.cloth.geometry = near ? c.sp.cloth.near : c.sp.cloth.far; }
+      if (c.lantern) { const arm = c.sp.rig.arms.find((x) => x.side > 0); b.point(arm.hand, c.sp.rig.palm, c.lantern.position); c.swing += (-b.speed * 0.12 - c.swing) * Math.min(1, step * 2); c.lantern.rotation.set(c.swing + 0.05 * Math.sin(b.t * 2.4), 0, 0.04 * Math.sin(b.t * 1.7)); }
     }
   }
 
-  // Ray vs. bounding spheres (body centre at half height). Returns { c, t } of the nearest hit.
+  // a loud or fast thing at pos: everyone within r (m) runs from it for about that many seconds, and their herd with them
+  function startle(pos, r = 20, seconds = 6) {
+    const from = { x: pos.x, y: pos.y, z: pos.z }, herds = new Set();
+    for (const c of list) if (c.alive && c.kind === 'alien' && Math.hypot(c.obj.position.x - pos.x, c.obj.position.z - pos.z) < r) { c.flee = Math.max(c.flee, seconds * (0.8 + 0.4 * Math.random())); c.from = from; c.calm = 0; if (c.herd) herds.add(c.herd); }
+    for (const h of herds) for (const m of h.members) if (m.alive && m.flee <= 0 && Math.hypot(m.obj.position.x - pos.x, m.obj.position.z - pos.z) < r * 2.5) { m.flee = seconds * (0.6 + 0.4 * Math.random()); m.from = from; }
+  }
+
+  // the parts of a body that can be hit or bumped into, as balls in world space: fn(x, y, z, r)
+  function balls(c, fn) {
+    const p = c.obj.position; if (c.floater) { fn(p.x, p.y, p.z, c.size); return; }
+    const { rig } = c.sp, b = c.body, s = Math.sin(b.yaw), k = Math.cos(b.yaw), at = (q, r, off = 0) => { const z = q.z, y = q.y + off; fn(p.x + (q.x * k + z * s) * c.size, p.y + y * c.size, p.z + (z * k - q.x * s) * c.size, r * c.size); };
+    if (c.kind === 'wise') { for (const y of [0.35, 0.8, 1.25, 1.65]) at({ x: 0, z: 0, y }, 0.27); at(b.P[rig.head], 0.17, 0.1); return; }
+    const w = c.circle ? 0.3 * c.sp.genome.h : rig.width * 1.15; rig.spine.forEach((q) => at(b.P[q], w)); at(tmp.copy(b.P[rig.spine[0]]).lerp(b.P[rig.spine[2]], 0.75), w);
+    at(b.P[rig.head], 0.45 * rig.headLen, 0); rig.neck.forEach((q) => at(b.P[q], 0.3 * rig.headLen)); if (c.circle) for (const wing of rig.wings) for (const q of wing.chain) at(b.P[q], 0.3 * c.sp.genome.h);
+  }
   function raycast(ray, maxT) {
-    let best = null, bestT = maxT;
-    const cen = new THREE.Vector3();
-    for (const c of list) {
-      if (!c.alive) continue;
-      const r = c.kind === 'wise' ? 0.5 : c.radius;
-      // two spheres for tall beings
-      const n = c.kind === 'wise' ? 3 : 1;
-      for (let k = 0; k < n; k++) {
-        cen.copy(c.obj.position); cen.y += c.kind === 'wise' ? 0.6 + k * 0.85 : c.height * 0.5 - (c.y0 && c.kind === 'alien' ? 0 : 0);
-        const t = raySphere(ray, cen, r);
-        if (t !== null && t < bestT) { bestT = t; best = c; }
-      }
-    }
+    let best = null, bestT = maxT; const cen = new THREE.Vector3();
+    for (const c of list) if (c.alive) balls(c, (x, y, z, r) => { const t = raySphere(ray, cen.set(x, y, z), r); if (t !== null && t < bestT) { bestT = t; best = c; } });
     return best ? { c: best, t: bestT } : null;
   }
-
-  function dispose() {
-    species.forEach((s) => s.geo.dispose());
-    mat.dispose();
-    if (wise) { wise.geo.dispose(); wise.mat.dispose(); wise.halo.dispose(); wise.haloMat.dispose(); wise.lantern.dispose(); wise.lanternMat.dispose(); }
+  // nobody walks through an animal: moves the point p (feet of the walker) out of the bodies
+  function collide(p, r = 0.3) {
+    for (const c of list) {
+      if (!c.alive || c.floater || c.circle || Math.hypot(c.obj.position.x - p.x, c.obj.position.z - p.z) > c.radius + c.sp.rig.length * c.size) continue;
+      balls(c, (x, y, z, q) => { if (y - q > p.y + 1.8 || y + q < p.y + 0.15) return; const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz), m = q + r; if (d < m) { p.x = x + dx / (d || 1) * m; p.z = z + dz / (d || 1) * m; } });
+    }
   }
-  return { group, list, update, raycast, dispose };
+  function kill(c) { c.alive = false; if (c.kind === 'wise') c.obj.visible = false; else if (c.body) c.body.dead = true; }
+
+  return { group, list, update, raycast, collide, startle, kill, get ready() { return species.every((s) => s.ready); }, dispose() { gone = true; own.forEach((x) => x.dispose()); } };
 }
 
 export function raySphere(ray, c, r) {

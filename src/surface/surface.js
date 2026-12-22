@@ -14,7 +14,7 @@ import { createCloudSky } from './clouds.js';
 import { createNearMap, createGrass, createStones } from './cover.js';
 import { createTrees } from './vegetation.js';
 import { createForest } from './trees.js';
-import { createCreatures, raySphere, ALIEN_LAST, ALIEN_HELLO, WISE_HELLO, WISE_TALK, WISE_LAST, WISE_MISS, WISE_NAME } from './creatures.js';
+import { createCreatures, raySphere, fieldNote, lastWords, WISE_HELLO, WISE_TALK, WISE_LAST, WISE_MISS, WISE_NAME } from './creatures.js';
 import { createParticles, createBeam, createScorches, createFader } from './fx.js';
 import * as TX from './texts.js';
 
@@ -129,6 +129,15 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   function colorsFor(spec) {
     const c = spec.colors || {};
     return { sky: c.sky, haze: c.haze, ground: c.ground || [0.5, 0.5, 0.5], ground2: c.ground2 || c.ground || [0.4, 0.4, 0.4] };
+  }
+
+  // what the creatures walk around
+  function obstaclesOf(world) {
+    const out = [{ x: ship.position.x, z: ship.position.z, r: SHIP_R + 1.5 }], near = (o) => Math.hypot(o.x, o.z) < 400;
+    for (const r of world.rocks?.list ?? []) if (r.s > 0.35 && near(r)) out.push({ x: r.x, z: r.z, r: r.s });
+    for (const t of world.trees?.list ?? []) if (near(t)) out.push({ x: t.x, z: t.z, r: 0.5 });
+    for (const b of world.towers?.list ?? []) if (near(b)) out.push({ x: b.x, z: b.z, r: Math.hypot(b.w, b.d) / 2 });
+    return out;
   }
 
   function buildRocks(world, spec, R, anchors) {
@@ -389,8 +398,9 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
 
     world.creatures = createCreatures({
       spec, H: groundAt, low: LOW, platformR: PLATFORM_R,
-      greet: { alien: at(9, -2.5), wise: at(7, -1.5), floater: at(14, 2) },
+      greet: { alien: at(9, -2.5), wise: at(7, -1.5), floater: at(14, 2), ahead: (x, z) => (x - S.pos.x) * F.x + (z - S.pos.z) * F.z > 12 },
       ok: (x, z) => S.hf.water === null || S.hf.H(x, z) > S.hf.water + 0.4,
+      atmoU, cloudU, obstacles: obstaclesOf(world),
     });
     world.group.add(world.creatures.group);
     world.creatures.group.traverse((o) => { if (o.isMesh) { o.castShadow = SHADOWS; o.receiveShadow = SHADOWS; } });
@@ -658,11 +668,12 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     const w = nearest(cl, 4.5, (c) => c.kind === 'wise');
     if (w) {
       const line = WISE_TALK[(w.talk + S.talkN++) % WISE_TALK.length].replace('{m}', String(S.talkN + 2));
+      w.speak = 6;
       say(`${w.name}: “${line}”`, 7);
       return true;
     }
-    const a = nearest(cl, 3.5, (c) => c.kind === 'alien');
-    if (a) { say(pick(ALIEN_HELLO).replace('{eyes}', String(a.sp.eyes)), 4); return true; }
+    const a = nearest(cl, 7, (c) => c.kind === 'alien');
+    if (a) { say(fieldNote(a, S.spec.g), 9); return true; }
     if (quiet) return false;
     if (nearShip()) { say('Your trusty ship. Press T to take off.', 3); return false; }
     sayOnce('nothing', 'Nothing to interact with here. Walk up to things (crate, beings) and press E.', 3, 3);
@@ -797,29 +808,27 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   }
 
   function scare(p, r) {
-    for (const c of S.world.creatures.list) {
-      if (c.alive && c.kind === 'alien' && c.obj.position.distanceTo(p) < r) c.flee = 5 + Math.random() * 3;
-    }
+    S.world.creatures.startle(p, r, 6);
   }
 
   function hit(best, p, dir) {
     const T = S.tally, w = S.world;
     switch (best.kind) {
       case 'alien': {
-        const c = best.ref; c.alive = false; c.obj.visible = false;
-        const cp = c.obj.position.clone(); cp.y += c.height * 0.5;
-        puff(cp, [c.sp.color, c.sp.accent, 0xffffff, 0xffee55, 0xff66cc, 0x66ddff], 160, 4, 4, 0.9);
+        const c = best.ref; w.creatures.kill(c);
+        const cp = p.clone();
+        puff(cp, [c.sp.color, c.sp.accent, 0x777777], 26, 1.2, 1.2, 0.5);
         T.creatures++;
-        say(`“${pick(ALIEN_LAST)}” *poof*`, 3.5);
+        say(lastWords(c, pick), 4);
         scare(cp, 30);
         break;
       }
       case 'wise': {
-        const c = best.ref; c.alive = false; c.obj.visible = false;
+        const c = best.ref; w.creatures.kill(c);
         const cp = c.obj.position.clone(); cp.y += 1.4;
         puff(cp, [0xfff4d6, 0xffd27a, 0xbfe6ff, 0xffffff], 220, 2.2, 5, 1.2);
         T.sages++;
-        say(`${c.name}: “${pick(WISE_LAST)}” *poof*`, 6);
+        say(`${c.name}: “${pick(WISE_LAST)}”`, 6);
         break;
       }
       case 'rock': {
@@ -1031,7 +1040,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     wd.trees?.update(S.t, S.pos.x, S.pos.z);
     placeSun();
 
-    wd.creatures.update(dt, S.t, S.pos, spec.g);
+    wd.creatures.update(dt, S.t, S.pos, spec.g, S.day);
     updateItems(dt);
     updateTowers(dt);
     particles.update(dt, spec.g, spec.pressureBar > 0.001 ? 1.5 * Math.min(2, Math.sqrt(spec.pressureBar)) : 0);
@@ -1059,6 +1068,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     const it = nearest(S.items, 2.6, (i) => i.resting);
     if (it) hint = `E: pick up the ${it.id}`;
     else if (nearest(wd.creatures.list, 4.5, (c) => c.kind === 'wise')) hint = 'E: talk';
+    else if (nearest(wd.creatures.list, 7, (c) => c.kind === 'alien')) hint = 'E: field notes';
     if (hint !== S.hint) { S.hint = hint; if (hint) say(hint, 2.5); updatePanel(true); }
     // greetings from the Lanternfolk
     for (const c of wd.creatures.list) {
@@ -1078,6 +1088,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     const dx = p.x - ship.position.x, dz = p.z - ship.position.z, d = Math.hypot(dx, dz);
     if (d < SHIP_R && p.y < ship.position.y + 11) { p.x = ship.position.x + dx / (d || 1) * SHIP_R; p.z = ship.position.z + dz / (d || 1) * SHIP_R; }
     const w = S.world;
+    w.creatures?.collide(p);
     if (w.rocks) {
       for (const r of w.rocks.list) {
         if (!r.alive || r.s < 0.5) continue;
@@ -1195,7 +1206,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   function things() {
     const out = [{ what: 'ship', id: 'ship', p: ship.position }];
     for (const it of S.items) if (it.alive && it.resting) out.push({ what: 'item', id: it.id, p: it.mesh.position });
-    S.world.creatures.list.forEach((c, k) => { if (c.alive) out.push({ what: c.kind === 'wise' ? 'sage' : 'alien', id: `${c.kind}-${k}`, name: c.name, p: c.obj ? c.obj.position : c.mesh.position }); });
+    S.world.creatures.list.forEach((c, k) => { if (c.alive) out.push({ what: c.kind === 'wise' ? 'sage' : 'alien', id: `${c.kind}-${k}`, name: c.name ?? c.sp.name, p: c.obj ? c.obj.position : c.mesh.position }); });
     return out;
   }
   function nearby(max = 200) {
