@@ -92,7 +92,7 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
     const s = at.place.start, here = Math.hypot(q.x - s.x, q.z + s.y) < 60, sx = here ? q.x : s.x, sz = here ? q.z : -s.y, a = here ? q.yaw : Math.atan2(s.lookAt[0] - sx, -s.lookAt[1] - sz), P = (f, r) => [sx + Math.sin(a) * f - Math.cos(a) * r, sz + Math.cos(a) * f + Math.sin(a) * r];
     // a wine tasting in the vineyard where one arrives
     for (const [f, r, n] of low ? [[11, -1, 3]] : [[10.5, -1.2, 4], [14, 2.6, 3], [15.5, -4.6, 5]]) { const [x, z] = P(f, r); things.push(['barrel', x, null, z, rnd() * 6, [0.02, 0.06, 0.025]]); circle(x, z, 0.95, n, ['drink', 'chat', 'drink', 'stand'], { glass: true, says: 'wine' }); }
-    if (!low) { const [x, z] = P(13, 7.5); bench(x, z, a, true); }
+    if (!low) { const [x, z] = P(13, 7.5); bench(x, z, a, true); for (const [f, r] of [[12.4, 1.2], [15.4, -2.4]]) { const [u, v] = P(f, r); things.push(['lamp', u, null, v, 0]); } }
     // a glass of wine on the old bridge
     const o = bridges.old; if (o && !low) for (let k = 0; k < 13; k++) { const m = along(o, o.len * (0.12 + 0.76 * (k + rnd() * 0.5) / 13), {}), side = (k % 2 ? 1 : -1) * (1.2 + rnd() * 0.4), x = m.x - m.dz * side, z = m.z + m.dx * side; circle(x, z, 0.65, 2 + Math.floor(rnd() * 3), ['drink', 'chat', 'stand'], { glass: true, says: 'bridge', y: m.y, deck: m.y }); }
     for (const s of bridges.statues) things.push(['saint', s.x, s.y + 1.5, s.z, s.yaw, STATUE]);
@@ -143,7 +143,7 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
   const paved = (x, z, more = 0.4) => !!W && !!W.at(x, z, more, (e) => e.cls !== 16);
 
   const ready = waysFor(spec)?.then((w) => { if (gone || !w) return; W = w; }) ?? null;
-  let q = null, homeNow = true, first = true, herdless = true;
+  let props = [], propsAt = null, parked = [], q = null, homeNow = true, first = true, herdless = true;
   const site3 = (p) => ({ x: p.x - ox, y: p.y, z: p.z - oz });
   const live3 = () => (homeNow ? people.filter((p) => !p.stone) : []);
   function build() {
@@ -169,7 +169,7 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
         const car = (k, ...a) => { if (seen(a[0], a[2])) fleet.put(CARS.has(k) && Math.hypot(a[0] - look.x, a[2] - look.z) > 70 ? `${k}:far` : k, ...a); };
         fleet.begin(); for (const o of traffic.cars) if (!o.under) car(o.kind, o.x, o.y, o.z, o.yaw, o.pitch, 0, o.paint, o.second, o.rolled); for (const T of traffic.trains) for (const c of T.cars) if (!c.under && seen(c.x, c.z, 15)) fleet.put(c.kind, c.x, c.y + (T.rail ? 0.02 : 0.15), c.z, c.yaw, c.pitch, 0, c.paint, c.second, c.rolled); for (const o of traffic.ships) if (seen(o.x, o.z, 60)) fleet.put(o.kind, o.x, o.y, o.z, o.yaw, 0, o.roll, o.paint, o.second);
         for (const p of people) if (p.bike) fleet.put('bike', p.x, p.y, p.z, p.yaw, p.pitch ?? 0, 0, p.top, p.low, p.rolled);
-        if (!low) { furnish(); for (const s of props) car(...s); } for (const s of things) { s[2] ??= HW(s[1], s[3]); if (Math.hypot(s[1] - q.x, s[3] - q.z) < 400) fleet.put(s[0], s[1], s[2], s[3], s[4], 0, 0, s[5]); } fleet.end();
+        if (!low) { furnish(); for (const s of props) { car(...s); if (s[0] === 'lamp' && day < 0.5) fleet.put('pool', s[1], s[2] + 0.12, s[3], 0); } } if (day < 0.5) for (const o of traffic.cars) if (Math.hypot(o.x - look.x, o.z - look.z) < 350 && seen(o.x, o.z, 20)) fleet.put('beam', o.x + Math.sin(o.yaw) * o.L * 0.5, o.y + 0.14, o.z + Math.cos(o.yaw) * o.L * 0.5, o.yaw, o.pitch); for (const s of things) { s[2] ??= HW(s[1], s[3]); if (Math.hypot(s[1] - q.x, s[3] - q.z) < 400) { fleet.put(s[0], s[1], s[2], s[3], s[4], 0, 0, s[5]); if (s[0] === 'lamp' && day < 0.5) fleet.put('pool', s[1], s[2] + 0.12, s[3], 0); } } fleet.end();
         for (const c of crowds.values()) if (c.home) c.draw(look, 420);
       }
       if (site() && herds.length < herdMax && (herdless || rnd() < dt * 0.5)) { herd(q, herdless); herdless = false; }
@@ -181,7 +181,7 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
     pave() { return !!paving && homeNow && paving.follow(q.x, q.z); },
     paved: (x, z, more) => paved(x + ox, z + oz, more),
     deck: (x, z, y) => (homeNow && bridges ? bridges.deck(x + ox, z + oz, y) : null),
-    setDay(d) { day = d; fleet?.setDay(d); },
+    setDay(d) { day = d; fleet?.setDay(d); for (const c of crowds.values()) if (c.home) c.setDay(d); },
     setDensity(k) { density = k; if (traffic) traffic.size = Math.round((low ? 16 : 130) * k); },
     // who one could talk to or look at from p, within r metres
     near(p, r = 3.2) {
@@ -196,7 +196,7 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
     raycast(ray, best) {
       let out = null; const O = ray.origin, D = ray.direction, ball = (x, y, z, r, hit) => { const ex = x - O.x, ey = y - O.y, ez = z - O.z, b = ex * D.x + ey * D.y + ez * D.z, c = ex * ex + ey * ey + ez * ez - b * b; if (b > 0 && c < r * r) { const k = b - Math.sqrt(r * r - c); if (k < best && k > 0) { best = k; out = { t: k, ...hit }; } } };
       for (const o of live3()) for (const y of [0.45, 1.0, 1.55]) ball(o.x - ox, o.y + y, o.z - oz, 0.34, { kind: 'person', ref: o }); for (const h of herds) for (const o of h.list) for (const s of [-0.35, 0, 0.35]) ball(o.x + Math.sin(o.yaw) * h.A.h * s, o.y + h.A.h * 0.7 * o.size, o.z + Math.cos(o.yaw) * h.A.h * s, h.A.h * 0.36 * o.size, { kind: 'animal', ref: o });
-      if (homeNow && traffic) { const all = [...traffic.cars, ...parked].map((o) => [o, o.L]).concat( ...traffic.trains.flatMap((T) => T.cars.map((c) => [c, c.l]))); for (const [o, L] of all) { const n = Math.ceil(L / 2.4); for (let k = 0; k < n; k++) { const s = (k + 0.5 - n / 2) * 2.2; ball(o.x - ox + Math.sin(o.yaw) * s, o.y + (L > 6 ? 1.7 : 0.8), o.z - oz + Math.cos(o.yaw) * s, L > 6 ? 1.6 : 0.95, { kind: 'vehicle', ref: o }); } } }
+      if (homeNow && traffic) { const all = [...traffic.cars, ...parked].map((o) => [o, o.L]).concat(traffic.trains.flatMap((T) => T.cars.map((c) => [c, c.l]))); for (const [o, L] of all) { const n = Math.ceil(L / 2.4); for (let k = 0; k < n; k++) { const s = (k + 0.5 - n / 2) * 2.2; ball(o.x - ox + Math.sin(o.yaw) * s, o.y + (L > 6 ? 1.7 : 0.8), o.z - oz + Math.cos(o.yaw) * s, L > 6 ? 1.6 : 0.95, { kind: 'vehicle', ref: o }); } } }
       return out;
     },
     // nobody is hurt on Earth: what happens instead
@@ -217,14 +217,13 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
   };
 
   // lamps and benches of the map, close by
-  var props, propsAt, parked = [];                                 // eslint-disable-line no-var
   function furnish() {
     if (propsAt && Math.hypot(propsAt.x - q.x, propsAt.z - q.z) < 60) return; propsAt = { x: q.x, z: q.z }; props = []; parked = []; const near = (s) => Math.hypot(s.x - q.x, s.z - q.z) < 320;
     for (const s of W.lamps) if (near(s)) props.push(['lamp', s.x, floor(s.x, s.z), s.z, 0]);
     // parked cars, along streets where people live (made up, but always the same ones)
     const o = {}; for (const e of W.near(q.x, q.z, 260, (k) => k.cls >= 3 && k.cls < 8 && !(k.flags & (BRIDGE | TUNNEL)) && k.len > 25)) for (const side of [-1, 1]) for (let s = 9, k = 0; s < e.len - 9; s += 6.3, k++) {
       const h = Math.abs(Math.sin(e.id * 12.9 + k * 78.2 + side * 3.7) * 43758.5) % 1; if (h > 0.42) continue; along(e, s, o); const off = side * (e.width / 2 + 0.95), x = o.x - o.dz * off, z = o.z + o.dx * off; if (Math.hypot(x - q.x, z - q.z) > 280 || at.built(x - ox, z - oz) || W.at(x, z, 0.6, (g) => g !== e && g.cls < 11)) continue;
-      const f = HW(x + o.dx * 1.3, z + o.dz * 1.3), b = HW(x - o.dx * 1.3, z - o.dz * 1.3), car = { kind: h < 0.2 ? 'hatch' : h < 0.37 ? 'estate' : 'van', x, z, y: (f + b) / 2, yaw: Math.atan2(o.dx, o.dz) + (side > 0 ? 0 : Math.PI), L: 4.7, v: 0 }; props.push([car.kind, x, car.y, z, car.yaw, Math.atan2(b - f, 2.6) * (side > 0 ? 1 : -1), 0, PAINTS[Math.floor(h * 997) % PAINTS.length], PAINTS[0], h * 9]); parked.push(car);
+      const f = HW(x + o.dx * 1.3, z + o.dz * 1.3), b = HW(x - o.dx * 1.3, z - o.dz * 1.3), car = { kind: h < 0.2 ? 'hatch' : h < 0.37 ? 'estate' : 'van', x, z, y: (f + b) / 2, yaw: Math.atan2(o.dx, o.dz) + (side > 0 ? 0 : Math.PI), L: 4.7, v: 0 }; props.push([car.kind, x, car.y, z, car.yaw, Math.atan2(b - f, 2.6) * (side > 0 ? 1 : -1), 0, PAINTS[Math.floor(h * 997) % PAINTS.length], [-1, 0, 0], h * 9]); parked.push(car);
     }
     for (const s of W.benches) if (near(s)) { const e = W.near(s.x, s.z, 12, (k) => k.cls < 15).map((k) => ({ k, ...nearest(k, s.x, s.z) })).sort((a, b) => a.d - b.d)[0], a = e ? along(e.k, e.s, {}) : null, yaw = a ? Math.atan2(a.x - s.x, a.z - s.z) : 0; props.push(['bench', s.x, floor(s.x, s.z), s.z, yaw]); if (!s.asked) { s.asked = true; if (rnd() < 0.3) stander(s.x, s.z, yaw, ['sit'], { says: 'sit' }); } }
   }

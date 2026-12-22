@@ -184,6 +184,11 @@ or dwarf planet – and on to other stars and land on their planets too.
   75,000 pieces of buildings with their true footprint. Heights of buildings are measured or tagged for a third of them and estimated for the rest; walls,
   windows, roof shapes and single trees are invented. The page draws water at one level, so the landscape is shifted smoothly, by up to 44 m
   far away and 2 m near the town, to make up for the fall of the river. More places: `tools/earth/build-place.py` and `PLACES` in `src/earth/data.js`.
+- **Life on Earth** (`src/earth/life.js` and its neighbours): in Würzburg cars, trams, trains, ships, walkers and cyclists move on the real network of
+  39,000 pieces of street, path, track and river from the map; street lamps, benches and bridges stand where they really stand (heights of bridges are
+  estimated). Who drives or walks where, parked cars, timetables and everything anyone says are invented. Elsewhere there are herds of animals that live in
+  the region (17 species with real sizes and facts, rough ranges, invented individuals). They graze, walk, and run when you come too close. E talks to people
+  and reads field notes. The laser hurts nobody here. You can walk over the bridges; the rover cannot yet. Map data: `tools/earth/fetch-ways.py`, `build-ways.py`.
 - **Rover**: a buggy waits next to the ship wherever there is solid ground (not on gas giants). E gets in and out, WASD or the arrow keys drive,
   Shift fires the booster, Space brakes all four wheels (held in the air, with WASD: flips and rolls; S alone dives), C changes the view (behind, cockpit,
   wheel), L the lights, R puts it back on its wheels, V calls it to you. Speed is limited by the real air (about 60 km/h in the soup of
@@ -272,7 +277,7 @@ planetarium.ship(true)        // board the ship
 await planetarium.land('Mars')// aim, full throttle, resolves on touchdown
 planetarium.aim('Io'); planetarium.throttle(0.5); planetarium.stop(); planetarium.fire()
 planetarium.walk({ forward: 1, turn: 20, seconds: 3 })   // on a surface ({ dive: 1 } goes down in water, -1 up)
-planetarium.walkTo('ship')    // walk to something listed in where().nearby (an id or a kind: ship, crate, sage, alien)
+planetarium.walkTo('ship')    // walk to something listed in where().nearby (an id or a kind: ship, crate, sage, alien, person, animal)
 planetarium.act('shoot' | 'use' | 'takeoff')
 planetarium.act('callship')             // on the ground: the ship comes to you; where().at: your place, and the way to the ship
 planetarium.act('board' | 'getout' | 'callrover' | 'view' | 'lights' | 'upright')   // the rover; its state: where().rover

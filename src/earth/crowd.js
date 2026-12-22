@@ -26,7 +26,7 @@ const SKINNING = /* glsl */`
 
 function material(name, plan, pose, low, cloudU) {
   const people = !ANIMALS[name], a = ANIMALS[name], mat = new THREE.MeshLambertMaterial({ color: 0xffffff }), m = (c) => new THREE.Color(...(c ?? [0, 0, 0]));
-  const h = a?.h ?? 1, u = { tPose: { value: pose }, uPose: { value: new THREE.Vector2(pose.image.width, pose.image.height) }, uH: { value: h }, uMark: { value: m(a?.coat.mark) }, uEye: { value: new THREE.Vector4(...(plan.eyes?.[0] ?? [0, 0, 0]), plan.eyes?.[1] ?? 1) }, uPattern: { value: a?.pattern ?? 0 }, ...(!low && cloudU) };
+  const h = a?.h ?? 1, u = { tPose: { value: pose }, uPose: { value: new THREE.Vector2(pose.image.width, pose.image.height) }, uH: { value: h }, uMark: { value: m(a?.coat.mark) }, uEye: { value: new THREE.Vector4(...(plan.eyes?.[0] ?? [0, 0, 0]), plan.eyes?.[1] ?? 1) }, uPattern: { value: a?.pattern ?? 0 }, uNight: { value: 0 }, ...(!low && cloudU) };
   patchMaterial(mat, `crowd-${people ? 'people' : 'animal'}${low ? '-low' : ''}`, {
     uniforms: u,
     vertexPars: `${SKINNING} varying vec4 vMat; varying vec3 vR, vRn, vWP, vTop, vLow, vSkinC, vHairC; varying float vAo, vSeed;`,
@@ -34,14 +34,14 @@ function material(name, plan, pose, low, cloudU) {
     vertexBegin: `vR = position; vMat = aMat; vAo = aBone.w; vTop = iTop; vLow = iLow; vSkinC = iSkin; vHairC = iHair; vSeed = fract(iSkin.x * 37.0 + iTop.y * 91.0 + iHair.z * 53.0);
       transformed = (bones * vec4(position, 1.0)).xyz; ${people ? 'if (aMat.x < -0.5 && iMove.w < 0.5) transformed = vec3(0.0);' : ''}`,
     vertexMain: 'vWP = sWorld.xyz;',
-    fragPars: `${GLSL_NOISE.replace(/vec3 sbump[\s\S]*$/, '')}${low ? '' : CLOUD_GLSL} varying vec4 vMat; varying vec3 vR, vRn, vWP, vTop, vLow, vSkinC, vHairC; varying float vAo, vSeed; uniform float uH; uniform vec3 uMark; uniform vec4 uEye; uniform int uPattern;`,
-    fragColor: people ? PEOPLE_FRAG : ANIMAL_FRAG,
+    fragPars: `${GLSL_NOISE.replace(/vec3 sbump[\s\S]*$/, '')}${low ? '' : CLOUD_GLSL} varying vec4 vMat; varying vec3 vR, vRn, vWP, vTop, vLow, vSkinC, vHairC; varying float vAo, vSeed; uniform float uH, uNight; uniform vec3 uMark; uniform vec4 uEye; uniform int uPattern;`,
+    fragColor: people ? PEOPLE_FRAG : ANIMAL_FRAG, fragEmissive: 'totalEmissiveRadiance += uNight * vAo * vec3(1.0, 0.72, 0.42) * diffuseColor.rgb;',
     ...(!low && { sunVis: 'cloudSun(vWP)' }),
   });
   mat.onBeforeCompile = ((was) => (sh) => { was(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= 0.35 + 0.65 * vAo * vAo; reflectedLight.directDiffuse *= mix(0.7, 1.0, vAo);'); })(mat.onBeforeCompile);
   const depth = new THREE.MeshDepthMaterial();
   depth.customProgramCacheKey = () => 'crowd-depth'; depth.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, { tPose: u.tPose, uPose: u.uPose }); sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${SKINNING}`).replace('#include <begin_vertex>', `vec3 transformed = (poseNow() * vec4(position, 1.0)).xyz; ${'if (aMat.x < -0.5 && iMove.w < 0.5) transformed = vec3(0.0);'}`); };
-  return { mat, depth };
+  mat.userData.u = u; return { mat, depth };
 }
 
 const PEOPLE_FRAG = /* glsl */`
@@ -112,6 +112,8 @@ export function createCrowd({ name, max, low = false, cloudU = {}, shadows = fal
   return {
     name, group, list, clips, stride: b.stride, runStride: b.runStride, height: b.height_m, get ready() { return meshes.some((m) => m.ready); },
     seconds: (c) => clips[c].seconds,
+    // at night the lamps of the town light them a little
+    setDay(d) { mat.userData.u.uNight.value = 0.16 * (1 - d); },
     // another movement, blended over from the one before
     play(o, clip, u = 0) { if (o.clip === clip) return; o.was = o.clip ? clips[o.clip].row + o.u * clips[o.clip].n : null; o.clip = clip; o.u = u; o.fade = o.was === null ? 0 : 1; },
     // eye: where one looks from, in the same coordinates

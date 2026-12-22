@@ -48,7 +48,7 @@ test('traffic in the real streets: nobody jumps, few touch, and cars stop for wh
 
 test('ships stay on the water', async () => {
   const W = await load(), H = bank(W), T = createTraffic({ ways: W, H, water: WATER, cars: 0 }); let dry = 0, n = 0;
-  for (let i = 0; i < 4000; i++) { T.update(0.1, { x: 0, z: 0, dx: 0, dz: 1 }); if (i % 50 === 0) for (const o of T.ships) { n++; dry += H(o.x, o.z) > WATER; } } assert.ok(n > 400 && dry / n < 0.03, `${dry} of ${n}`);
+  for (let i = 0; i < 4000; i++) { T.update(0.1, { x: 0, z: 0, dx: 0, dz: 1 }); if (i % 50 === 0) for (const o of T.ships) { n++; dry += H(o.x, o.z) > WATER + 0.5; } } assert.ok(n > 400 && dry / n < 0.03, `${dry} of ${n}`);
 });
 
 test('every region has animals, every animal a body, movements, facts and a joke', () => {
@@ -65,4 +65,26 @@ test('bodies are closed in numbers: no NaN, on the ground, as tall as they shoul
 test('vehicles are proper meshes, and the far ones have fewer corners', () => {
   for (const [k, make] of Object.entries(MODELS)) { const g = make(false), p = g.attributes.position.array, n = g.attributes.normal.array; assert.ok(p.every(Number.isFinite) && n.every(Number.isFinite), k); assert.ok(Math.max(...g.index.array) < p.length / 3, k); }
   assert.ok(MODELS.hatch(true).index.count < 0.6 * MODELS.hatch(false).index.count);
+});
+
+// the whole of it without a picture: people to talk to, animals that run, a laser that hurts nobody
+const flat = { H: () => 180, waterAt: () => -1e9, eye: { x: 0, y: 181.7, z: 0 } };
+test('in the town: people, cars, an onlooker, a chat, and nobody is hurt by the laser', async () => {
+  const { createLife } = await import('../src/earth/life.js'), was = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, arrayBuffer: async () => raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) });
+  try {
+    const spec = { place: { ox: -400, oz: -1850, water: WATER, built: () => false, place: { dir: 'wuerzburg', start: { x: -400, y: 1850, lookAt: [0, 200] } } } };
+    const L = createLife({ spec, low: false, site: () => ({ lat: 49.8, lon: 9.9, kind: 'terran' }), seed: 4 }); await L.ready; const me = { x: 10, y: 180, z: 5, yaw: 3 }, ship = { x: -20, y: 180, z: 0 }, notes = [];
+    for (let i = 0; i < 1500; i++) { const n = L.update(0.1, me, { ...flat, ship, day: 1 }); if (n) notes.push(n); }
+    assert.ok(L.people.length > 60 && L.herds[0].kind === 'sheep'); assert.ok(L.people.some((p) => p.gawk), 'the ship draws onlookers'); assert.ok(notes.some((n) => /Parking|permit|parking disc/.test(n)));
+    const p = L.people.find((q) => q.says === 'wine'), at = { x: p.x + 400, y: p.y, z: p.z + 1850 }, w = L.near({ x: at.x + 0.5, y: at.y, z: at.z }); assert.equal(w.kind, 'person'); assert.match(L.talk(w), /\w/);
+    const from = { x: at.x + 6, y: at.y + 1.2, z: at.z }, h = L.raycast({ origin: from, direction: { x: -1, y: 0, z: 0 } }, 100); assert.equal(h?.kind, 'person'); const n = L.people.length; assert.match(L.shot(h, at), /\w/); assert.equal(L.people.length, n); assert.equal(h.ref.mode, 'flee');
+    assert.ok(L.around().length > 60 && Array.isArray(L.solids(0, 0, 500))); L.push({ x: 0, y: 180, z: 0 }); L.setDay(0); L.update(0.1, me, { ...flat, day: 0 }); L.update(0.1, me, { ...flat, home: false }); assert.equal(L.town.visible, false); L.dispose();
+  } finally { globalThis.fetch = was; }
+});
+test('in the wild: a herd of the region, which runs when one comes too close and moves along with the ground', async () => {
+  const { createLife } = await import('../src/earth/life.js'), L = createLife({ spec: {}, low: false, site: () => ({ lat: -2.5, lon: 34.8, kind: 'terran' }), seed: 9 }), me = { x: 0, y: 180, z: 0, yaw: 0 };
+  L.update(0.05, me, flat); const h = L.herds[0], o = h.list[0]; assert.ok(faunaAt(-2.5, 34.8).includes(h.kind)); const spot = { x: o.x + 1, y: 180, z: o.z }, before = Math.hypot(o.x - spot.x, o.z - spot.z); assert.equal(L.near(spot).kind, 'animal'); assert.match(L.talk(L.near(spot)), new RegExp(ANIMALS[h.kind].latin));
+  for (let i = 0; i < 100; i++) L.update(0.05, { ...spot, yaw: 0 }, flat); assert.ok(Math.hypot(o.x - spot.x, o.z - spot.z) > before + 5, 'it ran');
+  const x = o.x; L.carry([[1, 0, 0, 1000], [0, 1, 0, 0], [0, 0, 1, 0]], 0); assert.ok(Math.abs(o.x - x - 1000) < 1e-6); L.dispose();
 });

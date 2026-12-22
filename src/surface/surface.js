@@ -1335,7 +1335,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     }
     // swimming?
     const w = waterAt(S.pos.x, S.pos.z);
-    S.swimming = !riding && groundAt(S.pos.x, S.pos.z) < w - EYE + 0.25 && S.grounded;
+    S.swimming = !riding && groundAt(S.pos.x, S.pos.z) < w - EYE + 0.25 && S.grounded && S.pos.y < w + 0.5;       // (not on a bridge)
     if (S.swimming && !S.swimSaid) {
       S.swimSaid = true;
       say(`You're swimming in ${spec.name}'s ${spec.kind === 'ocean' ? 'ocean' : 'lake'}. Water temperature: ${TX.C(spec.tempK)} °C.`, 5);

@@ -122,20 +122,31 @@ function material(low, cloudU) {
       else if (look == 1) { c = vec3(0.016, 0.02, 0.023); rough = 0.05; } else if (look == 2) { c = vec3(0.022); rough = 0.85; }
       else if (look == 3) { c = vec3(0.75); rough = 0.12; glowV = vec3(1.0, 0.9, 0.72) * (0.25 + 5.0 * night); } else if (look == 4) { c = vec3(0.35, 0.01, 0.008); rough = 0.2; glowV = vec3(1.0, 0.03, 0.02) * (0.05 + 1.6 * night); }
       else if (look == 5) { c = vec3(0.34, 0.35, 0.36); rough = 0.35; if (vLook.w > 0.0) c *= mix(0.3, 0.12 + 0.88 * smoothstep(0.2, 0.5, abs(fract(atan(vHub.y, vHub.x) * 0.7958) - 0.5) * 2.0), smoothstep(0.05, 0.02, fwidth(vHub.x))) ; } else if (look == 7) { c = vec3(0.66, 0.66, 0.64); rough = 0.45; } else if (look == 8) { c = vec3(0.25, 0.145, 0.075) * (0.75 + 0.5 * svn(vWP.xz * vec2(9.0, 7.0) + vWP.y * 31.0)); rough = 0.75; } else if (look == 9) { c = vSecond; rough = 0.5; }
+      if (vSecond.x < 0.0) glowV = vec3(0.0);          // parked, lights off
       diffuseColor.rgb = c;`,
-    fragEmissive: 'totalEmissiveRadiance += glowV;', ...(!plain && { sunVis: 'cloudSun(vWP)' }),
+    fragEmissive: 'totalEmissiveRadiance += glowV + diffuseColor.rgb * vec3(1.0, 0.72, 0.42) * 0.07 * (1.0 - uDay);', ...(!plain && { sunVis: 'cloudSun(vWP)' }),
   });
   const was = mat.onBeforeCompile; mat.onBeforeCompile = (sh) => { was(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;'); };
   return mat;
 }
 
+// light on the ground, at night: round under a lamp, a cone in front of a car
+function lightMaterial(uDay) {
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uDay }, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    vertexShader: '#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec2 vQ; varying float vBeam; attribute vec3 iPaint; void main() { vQ = uv; vBeam = normal.x; gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0);\n#include <logdepthbuf_vertex>\n}',
+    fragmentShader: '#include <common>\n#include <logdepthbuf_pars_fragment>\nvarying vec2 vQ; varying float vBeam; uniform float uDay; void main() {\n#include <logdepthbuf_fragment>\n float k; if (vBeam > 0.5) { float w = 0.18 + 0.8 * vQ.y; k = smoothstep(1.0, 0.2, abs(vQ.x) / w) * smoothstep(0.0, 0.12, vQ.y) * pow(1.0 - vQ.y, 1.5) * 0.5; } else { float d = length(vQ); k = pow(max(0.0, 1.0 - d), 1.6) * 0.32; } gl_FragColor = vec4(vec3(1.0, 0.74, 0.44) * k * (1.0 - uDay) * (vBeam > 0.5 ? vec3(1.0, 1.15, 1.5) : vec3(1.0)), 1.0); }' });
+  return mat;
+}
+function lightShape(beam) {
+  const g = new THREE.BufferGeometry(), P = beam ? [-6, 0, 0, 6, 0, 0, 6, 0, 24, -6, 0, 24] : [-9, 0, -9, 9, 0, -9, 9, 0, 9, -9, 0, 9]; g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(beam ? [-1, 0, 1, 0, 1, 1, -1, 1] : [-1, -1, 1, -1, 1, 1, -1, 1], 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: 4 }, () => [beam ? 1 : 0, 0, 0]).flat(), 3)); g.setIndex([0, 2, 1, 0, 3, 2]); return g;
+}
 const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e4 = new THREE.Euler(0, 0, 0, 'YXZ'), p4 = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), GREY = [0.4, 0.4, 0.4];
 // All vehicles of a scene: begin(), then put() for each of them, then end()
 export function createFleet({ low, cloudU = {}, shadows }) {
-  const group = new THREE.Group(), mat = material(low, cloudU), kinds = new Map();
+  const group = new THREE.Group(), mat = material(low, cloudU), glow = lightMaterial(mat.userData.u.uDay), kinds = new Map();
   const make = (kind, max) => {
-    const [name, far] = kind.split(':'), geo = MODELS[name](!!far), mesh = new THREE.InstancedMesh(geo, mat, max), I = {}; for (const [k, n] of [['iPaint', 3], ['iSecond', 3], ['iRoll', 1]]) { I[k] = new THREE.InstancedBufferAttribute(new Float32Array(max * n), n); I[k].setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k, I[k]); }
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.castShadow = mesh.receiveShadow = shadows; mesh.frustumCulled = false; group.add(mesh); const old = kinds.get(kind), K = { mesh, I, max, n: 0 }; if (old) { K.n = old.n; mesh.instanceMatrix.array.set(old.mesh.instanceMatrix.array); for (const k in I) I[k].array.set(old.I[k].array); group.remove(old.mesh); old.mesh.geometry.dispose(); old.mesh.dispose(); } kinds.set(kind, K); return K;
+    const [name, far] = kind.split(':'), light = name === 'pool' || name === 'beam', geo = light ? lightShape(name === 'beam') : MODELS[name](!!far), mesh = new THREE.InstancedMesh(geo, light ? glow : mat, max), I = {}; for (const [k, n] of [['iPaint', 3], ['iSecond', 3], ['iRoll', 1]]) { I[k] = new THREE.InstancedBufferAttribute(new Float32Array(max * n), n); I[k].setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k, I[k]); }
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.castShadow = mesh.receiveShadow = shadows && !light; mesh.frustumCulled = false; group.add(mesh); const old = kinds.get(kind), K = { mesh, I, max, n: 0 }; if (old) { K.n = old.n; mesh.instanceMatrix.array.set(old.mesh.instanceMatrix.array); for (const k in I) I[k].array.set(old.I[k].array); group.remove(old.mesh); old.mesh.geometry.dispose(); old.mesh.dispose(); } kinds.set(kind, K); return K;
   };
   return {
     group,
@@ -145,6 +156,6 @@ export function createFleet({ low, cloudU = {}, shadows }) {
     },
     end() { for (const K of kinds.values()) { K.mesh.count = K.n; K.mesh.visible = K.n > 0; if (!K.n) continue; K.mesh.instanceMatrix.needsUpdate = true; for (const a of Object.values(K.I)) a.needsUpdate = true; } },
     setDay(d) { mat.userData.u.uDay.value = d; },
-    dispose() { for (const K of kinds.values()) { K.mesh.geometry.dispose(); K.mesh.dispose(); } mat.dispose(); },
+    dispose() { for (const K of kinds.values()) { K.mesh.geometry.dispose(); K.mesh.dispose(); } mat.dispose(); glow.dispose(); },
   };
 }
