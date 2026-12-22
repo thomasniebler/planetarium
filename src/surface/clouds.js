@@ -23,11 +23,13 @@ float cloudSun(vec3 p) {
   return mix(1.0, texture2D(tCloudSun, q / ${TILE.toFixed(1)}).r, uCloudSun.z);
 }`;
 export const CLOUD_SKY_GLSL = /* glsl */`
-uniform sampler2D tCloudA, tCloudB; uniform vec4 uCloudDrift; uniform vec2 uCloudMix;
+uniform sampler2D tCloudA, tCloudB; uniform vec4 uCloudDrift; uniform vec2 uCloudMix; uniform float uCloudPack;
 vec4 cloudPano(sampler2D t, vec3 d, vec2 drift) {
   d = normalize(d - vec3(drift.x, 0.0, drift.y) * d.y);
   float e = asin(clamp(d.y, 0.0, 1.0)) / 1.5707963;
-  return texture2D(t, vec2(atan(d.z, d.x) / 6.2831853, pow(e, 0.6667)));
+  vec4 c = texture2D(t, vec2(atan(d.z, d.x) / 6.2831853, pow(e, 0.6667)));
+  if (uCloudPack > 0.5) { c.rgb *= c.rgb; c.rgb /= max(1.0 - c.rgb, 0.004); }   // 8-bit panorama, see createCloudSky
+  return c;
 }
 vec4 cloudSky(vec3 d) {
   if (uCloudMix.y < 0.5 || d.y <= 0.0) return vec4(0.0, 0.0, 0.0, 1.0);
@@ -76,7 +78,10 @@ export function weather(spec, prm) {
 
 export function createCloudSky(renderer, atmoU, { width = 2560, height = 768 } = {}) {
   const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true;
+  // Without a renderable half-float format the panoramas are 8-bit, with the light squeezed into 0..1.
+  const hdr = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
   const U = {
+    uCloudPack: { value: hdr ? 0 : 1 },
     tCloudSun: { value: white }, uCloudSun: { value: new THREE.Vector4() }, uCloudWay: { value: new THREE.Vector3() },
     tCloudA: { value: white }, tCloudB: { value: white }, uCloudDrift: { value: new THREE.Vector4() }, uCloudMix: { value: new THREE.Vector2() },
   };
@@ -195,6 +200,7 @@ export function createCloudSky(renderer, atmoU, { width = 2560, height = 768 } =
             light += through * a * (S * T + A);
             through *= 1.0 - a;
           }
+          ${hdr ? '' : 'light = sqrt(light / (1.0 + light));'}
           gl_FragColor = vec4(light, through);
         }`,
     });
@@ -210,7 +216,7 @@ export function createCloudSky(renderer, atmoU, { width = 2560, height = 768 } =
     });
     sunRT = new THREE.WebGLRenderTarget(512, 512, { depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearFilter });
     pano = [0, 1, 2].map(() => {
-      const rt = new THREE.WebGLRenderTarget(width, height, { depthBuffer: false, type: THREE.HalfFloatType, wrapS: THREE.RepeatWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+      const rt = new THREE.WebGLRenderTarget(width, height, { depthBuffer: false, type: hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, wrapS: THREE.RepeatWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
       rt.scissorTest = true;
       return { rt, t: 0 };
     });
