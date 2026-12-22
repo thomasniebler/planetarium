@@ -1,4 +1,5 @@
 // Flavour texts with honest-ish physics: temperatures, pressures, boiling points, fall times, terminal velocities.
+import { peopleOf } from './peoples.js';
 
 export const C = (k) => Math.round(k - 273.15);
 const r1 = (x) => (Math.abs(x) >= 100 ? Math.round(x) : Math.abs(x) >= 10 ? x.toFixed(1) : Math.abs(x) >= 1 ? x.toFixed(2) : x.toPrecision(2));
@@ -67,7 +68,7 @@ export function poopText(spec, ctx) {
   }
   if (ctx.swimming) return 'Not in the ocean, please. The fish of this world have suffered enough already.';
   if (spec.kind === 'city') {
-    return 'A Lanterner appears, smiles, and hands you a little ticket: "Public facilities, three levels down." '
+    return `${peopleOf(spec).one} next to you smiles, and` + ' hands you a little ticket: "Public facilities, three levels down." '
       + 'You go there instead. Civilisation!';
   }
   if (p < TRIPLE) {

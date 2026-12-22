@@ -59,17 +59,18 @@ const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eig
 export const away = (days) => (days < 1 ? 'Back so soon.' : `${WORDS[days] ?? days} day${days === 1 ? '' : 's'}.`);
 
 // The first words to someone who has been here before; null for a stranger. before: what visit() returned, name: who is speaking
-export function recall(before, { now, name = '', pick }) {
+// lines: the sentences of their people (peoples.js), if they are not the Lanternfolk
+export function recall(before, { now, name = '', pick, lines = null }) {
   if (!before) return null;
   const last = (what) => before.deeds.findLast((d) => d.what === what && fresh(d, now) > 0), shot = last('shot');
   const topic = before.deeds.some((d) => d.what === 'shot' && d.who === name && fresh(d, now) > 0) ? 'me' : shot ? 'shot' : ['tower', 'rover', 'tea'].find(last) ?? 'visit';
-  return pick(REMARKS[topic]).replace('{when}', away(Math.floor(Math.max(0, now - before.last) / DAY)))
-    .replace('{who}', shot?.who ?? 'Someone').replace('{tower}', last('tower')?.who ?? 'tower').replace('{n}', String(before.visits + 1));
+  return (lines ? lines[topic] : pick(REMARKS[topic])).replace('{when}', away(Math.floor(Math.max(0, now - before.last) / DAY)))
+    .replace('{who}', shot?.who ?? 'Someone').replace('{tower}', last('tower')?.who ?? 'tower').replaceAll('{n}', String(before.visits + 1));
 }
 // what they have learnt from all this, in their own words
-export function lessons(world, now) {
-  const { beliefs } = attitude(world, now), n = counts(world, now), out = beliefs.map((b) => LESSONS[b.id]);
-  if (n.rover >= 1.4 && !beliefs.some((b) => b.id === 'rovers')) out.push(LESSONS.unlearnt);
+export function lessons(world, now, lines = LESSONS) {
+  const { beliefs } = attitude(world, now), n = counts(world, now), out = beliefs.map((b) => lines[b.id]);
+  if (n.rover >= 1.4 && !beliefs.some((b) => b.id === 'rovers')) out.push(lines.unlearnt);
   return out;
 }
 
@@ -105,7 +106,7 @@ export function createMinds({ storage = () => null, now = Date.now } = {}) {
       load(); const w = open(key); w.deeds.push({ what, t: now(), ...(who ? { who: String(who) } : {}) }); w.deeds = w.deeds.slice(-MOST); w.last = now(); save(); return true;
     },
     mood: (key) => attitude(ram[key], now()),
-    lessons: (key) => lessons(ram[key], now()),
+    lessons: (key, lines) => lessons(ram[key], now(), lines),
     // everything, as plain JSON
     list() {
       load(); const r = (v) => Math.round(v * 100) / 100;

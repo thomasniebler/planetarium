@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { muscle, distance, buildSkin } from '../src/surface/creature-mesh.js';
-import { genome, sculpt, createSpecies, volume } from '../src/surface/creature-plans.js';
+import { genome, ecology, buildRig, sculpt, createSpecies, volume } from '../src/surface/creature-plans.js';
 import { Body, bend, walkSpeed, runSpeed, dutyFactor, footfalls } from '../src/surface/creature-motion.js';
 import { createCreatures, fieldNote, greeting, lastWords } from '../src/surface/creatures.js';
+import { people, PEOPLE_IDS, peopleOf, nameIn } from '../src/surface/peoples.js';
+import { readPets, writePets } from '../src/surface/pets.js';
 import { rng } from '../src/surface/noise.js';
 
 const spec = (o = {}) => ({ seed: 442, kind: 'terran', g: 9.81, pressureBar: 1, colors: { ground: [0.3, 0.4, 0.2], ground2: [0.4, 0.35, 0.3] }, life: { aliens: 20, wise: 0 }, ...o });
@@ -92,4 +94,70 @@ test('the jokes are complete: no placeholder is left, for animals with any numbe
   const beings = [{ sp: {} }, ...[1, 2, 3, 4, 6, 8].map((eyes) => ({ sp: { genome: { eyes } } }))];
   for (const c of beings) for (const line of [...all(greeting, c), ...all(lastWords, c)]) assert.doesNotMatch(line, /[{}]|undefined/, line);
   assert.ok(all(lastWords, beings[1]).includes('Tell my 14 mothers I loved them. Most of them.'));
+});
+
+// ---- peoples, hunters, the young
+const walkAbout = (s, o, seconds, each) => {
+  const log = [], player = { x: 0, y: 0, z: 0 }; let safe = false;
+  const w = world(s, { visitor: () => ({ safe, fx: 0, fz: 1 }), tell: (what, c) => log.push([what, c]), ...o });
+  for (let t = 0; t < seconds; t += 1 / 30) { const r = each?.(player, w, t); if (r !== undefined) safe = r; w.update(1 / 30, t, player, 9.81); }
+  for (const c of w.list) if (c.body) assert.ok(c.body.matrices.every(Number.isFinite), c.sp.name);
+  return { w, log, said: log.map((x) => x[0]) };
+};
+const hunted = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].map((seed) => [seed, ecology(spec({ seed }), 20).hunter]), withHunter = (who) => hunted.find((x) => x[1] === who)[0];
+
+test('every city world has a people of its own, with all its sentences', () => {
+  const homes = ['GJ 1061 d', 'Kepler-442 b', 'Wolf 1069 b', 'TOI-715 b', 'TRAPPIST-1 e', 'Kepler-296 e'], found = homes.map((name) => peopleOf({ name }).id);
+  assert.equal(new Set(found).size, 6); assert.deepEqual([...found].sort(), [...PEOPLE_IDS].sort()); assert.equal(peopleOf({}).id, 'lantern');
+  for (const id of PEOPLE_IDS) {
+    const p = people[id]; for (const k of ['hello', 'talk', 'gone', 'miss']) assert.ok(p[k].length > 1, `${id}.${k}`);
+    if (id !== 'lantern') { for (const k of ['me', 'shot', 'tower', 'rover', 'tea', 'visit']) assert.equal(typeof p.remarks[k], 'string', `${id}.${k}`); for (const k of ['rovers', 'lasers', 'tea', 'unlearnt']) assert.equal(typeof p.lessons[k], 'string', `${id}.${k}`); }
+    const names = Array.from({ length: 40 }, (_, i) => nameIn(p, rng(i))); assert.ok(names.every((n) => n.length > 3 && n.length < 40)); assert.ok(new Set(names).size > 15, id);
+    const g = genome(spec(), 0, p.plan), s = sculpt(g, { low: true }), n = s.far.position.length / 3; assert.ok(n > 1500 && n < 45000, `${id}: ${n}`); assert.ok(s.massKg > 5 && s.massKg < 1200, `${id}: ${s.massKg} kg`);
+  }
+});
+
+test('worlds differ: three different builds each, and most have something that hunts', () => {
+  const seen = new Set(); let hunters = 0;
+  for (let seed = 1; seed <= 300; seed++) { const e = ecology(spec({ seed })); assert.equal(new Set(e.herds).size, 3); seen.add(e.herds.join()); if (e.hunter) hunters++; }
+  assert.ok(seen.size > 60); assert.ok(hunters > 180 && hunters < 250); assert.equal(ecology(spec({ seed: withHunter('spider') }), 3).hunter, null);
+});
+
+for (const who of ['stalker', 'spider', 'serpent']) test(`a ${who} catches whoever stands about, but nobody in the ship or the rover`, () => {
+  const near = (p, w) => { const h = w.list.find((c) => c.hunter); if (!p.set) { p.set = true; p.x = h.obj.position.x + 9; p.z = h.obj.position.z; } };
+  const s = spec({ seed: withHunter(who) });
+  assert.ok(walkAbout(s, {}, 30, (p, w) => { near(p, w); }).said.includes('caught'));
+  const calm = walkAbout(s, {}, 30, (p, w) => { near(p, w); return true; }).said; assert.ok(!calm.includes('charge') && !calm.includes('caught'));
+});
+
+test('a hunter that has been shot at runs, and one can outlast it', () => {
+  const { said } = walkAbout(spec({ seed: withHunter('serpent') }), {}, 40, (p, w, t) => { const h = w.list.find((c) => c.hunter); if (!p.set) { p.set = true; p.x = h.obj.position.x + 14; p.z = h.obj.position.z; } p.x += 7 / 30; });
+  assert.ok(!said.includes('caught'));
+});
+
+test('the Ikkar warn, then attack; a greeting in time makes peace', () => {
+  const s = spec({ kind: 'city', name: 'GJ 1061 d', life: { aliens: 6, wise: 8 } });
+  const { said } = walkAbout(s, {}, 30); assert.equal(said[0], 'warn'); assert.ok(said.indexOf('charge') > 0 && said.includes('caught'));
+  const kind = walkAbout(s, {}, 30, (p, w, t) => { if (t > 4 && !p.done) { p.done = true; assert.equal(w.wild, true); assert.equal(w.parley(), true); assert.equal(w.wild, false); } }); assert.deepEqual(kind.said, ['warn']);
+});
+
+test('a kidnapped young one leaves the herd, which charges; it can be held, put down and follows', () => {
+  const { w, said } = walkAbout(spec({ seed: 18 }), {}, 40, (p, w, t) => {
+    if (!p.c) { p.c = w.list.find((c) => c.young); p.x = p.c.obj.position.x + 1; p.z = p.c.obj.position.z; assert.ok(p.c.sp.massKg < 80); assert.ok(w.kidnap(p.c)); assert.equal(w.kidnap(p.c), null); }
+    if (t < 3) w.hold(p.c, new THREE.Vector3(p.x, 1.3, p.z), t); else if (p.c.held) w.hold(p.c, null, 0, p.x + 1, p.z);
+    if (t > 12) p.x += 2 / 30; return t > 12;
+  });
+  assert.equal(said[0], 'kidnap'); assert.ok(said.includes('charge') && said.includes('caught'));
+  const pet = w.list.find((c) => c.pet); assert.ok(pet.obj.position.x > 20); assert.ok(!w.list.some((c) => c.herd?.members.includes(pet)));
+  const again = world(spec({ seed: 5 })).adopt(JSON.parse(JSON.stringify(pet.pet)), 2, 2); assert.equal(again.sp.name, pet.sp.name); assert.ok(again.pet && again.sp.genome.young);
+});
+
+test('pets survive the storage; what is not a pet does not', () => {
+  const box = new Map(), store = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v) }, g = { plan: 'strider', young: true, h: 0.3 };
+  assert.deepEqual(readPets(store), []); writePets(store, [{ genome: g, name: 'Velanax gregalis', nick: 'Kevin', size: 1, from: 'X' }]); assert.equal(readPets(store)[0].nick, 'Kevin');
+  for (const bad of ['{', '5', '[null,{"nick":"x"}]']) { box.set('planetarium.pets', bad); assert.deepEqual(readPets(store), []); }
+});
+
+test('a body can also be built by a function', () => {
+  const g = genome(spec(), 0, 'pip'), own = (q, R) => buildRig({ ...q, plan: 'pip' }, 1); assert.ok(sculpt({ ...g, plan: own }, { low: true }).massKg > 5);
 });
