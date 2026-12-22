@@ -89,7 +89,7 @@ test('landing on the real map elsewhere: true heights, snow line by latitude', (
   const flat = (m, rgb = [0.2, 0.25, 0.1], ground = [0, 0, 0, 0]) => ({ patch: (d, a, half, n) => ({ n, half, real: true, rgb: Float32Array.from({ length: 3 * n * n }, (_, i) => rgb[i % 3]), relief: new Float32Array(n * n).fill(m / 20000), ground: Float32Array.from({ length: 4 * n * n }, (_, i) => ground[i % 4]) }) });
   const land = (lat, lon, ...f) => applySite(base, readSite(flat(...f), { tex: 'earth', radiusKm: 6371 }, at(lat, lon + 180)));
   const alps = land(46, 8, 1800);
-  assert.equal(alps.kind, 'terran'); near(alps.site.map.height[0], 1800, 1, 'height'); near(alps.site.snowM, 1000, 300, 'snow line above the site');
+  assert.equal(alps.kind, 'terran'); near(alps.site.map.height[0], 1800, 1, 'height'); near(alps.site.snowM, 2800, 300, 'snow line above the sea');
   assert.equal(land(46, 8, 4000).site.what, 'snow');
   assert.equal(land(28, 87, 4500).kind, 'terran');
   assert.equal(land(68, 100, 600, [0.9, 0.9, 0.9], [0, 1, 0, 0]).site.what, 'snow');

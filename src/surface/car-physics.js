@@ -28,7 +28,7 @@ export const airDensity = (spec) => (spec.pressureBar || 0) * 1e5 * (spec.kind =
 // speed at which the motor can only just keep up with the air, m/s
 export const topSpeed = (rho) => Math.min(V_MAX, rho > 0 ? Math.cbrt(2 * POWER * 0.85 / (rho * CDA)) : V_MAX);
 
-// ground(x, z): height; water: level at the origin or null (falling away as the world curves, planetR in m)
+// ground(x, z): height; water: null, a level (falling away as the world curves, planetR in m), or a function of the place
 // solids(x, z, r): the things near by that one can hit: { x, z, r } posts and rocks, { x, z, hx, hz } boxes; top: their height
 export function createCarPhysics({ g, rho = 0, kind = 'rock', ground, water = null, planetR = 1e9, solids = () => [], onHit = () => {} }) {
   const press = Math.max(0, PRESS - g), load = Math.max(g, PRESS), K = MASS * load / (4 * SAG), C = 2 * 0.42 * Math.sqrt(K * MASS / 4);
@@ -57,7 +57,7 @@ export function createCarPhysics({ g, rho = 0, kind = 'rock', ground, water = nu
     const nx = h - ground(x + e, z), nz = h - ground(x, z + e), l = Math.hypot(nx, e, nz);
     return [nx / l, e / l, nz / l];
   }
-  const sea = (x, z) => (water === null ? -1e9 : water - (x * x + z * z) / (2 * planetR));
+  const sea = typeof water === 'function' ? water : (x, z) => (water === null ? -1e9 : water - (x * x + z * z) / (2 * planetR));
 
   // an impulse j along the unit vector n at r from the centre of mass
   function knock(n, r, j) {

@@ -53,7 +53,7 @@ export function applySite(spec, site) {
   if (!site) return spec;
   const { near, wide } = site, n = near.n, R = Math.max(1000, spec.radiusKm * 1000);
   const centre = (i) => Math.abs((i % n) - (n - 1) / 2) < 3 && Math.abs(Math.floor(i / n) - (n - 1) / 2) < 3;
-  const [sea, ice, dry, hot] = mean(near.ground, 4, centre);
+  const [sea, ice, dry] = mean(near.ground, 4, centre);
   // the ground's colour here, and a second one for contrast: the darker or the lighter part of the region around,
   // whichever differs more. Seas and glowing lava are not ground.
   const isGround = (p) => (i) => p.ground[4 * i] < 0.5 && p.ground[4 * i + 3] < 0.15 && (ice > 0.5) === (p.ground[4 * i + 1] > 0.5);
@@ -129,24 +129,10 @@ export function applySite(spec, site) {
   const mountain = rugged ? mean(rugged, 1, centre)[0] : 0;
   if (out.kind === 'terran' && mountain > 0.4) info.what = 'mountains';
   if (out.kind === 'terran') out.life.plants = Math.max(0, 1 - 0.8 * mountain - 0.8 * dry);
-  // where snow lies all year, roughly: 5.3 km up in the tropics, 2.9 km in the Alps, at sea level near the poles (measured from this map's zero)
-  if (near.real) { const zero = hasSea ? 0 : height[(n >> 1) * n + (n >> 1)]; info.snowM = Math.max(60, 5300 * (1 - Math.min(1, Math.max(0, (Math.abs(site.lat) - 30) / 45))) ** 1.5) - zero;
-    if (out.kind === 'terran' && info.snowM < 100) { out.kind = 'ice'; out.tempK = 262; out.life.plants = 0; info.what = 'snow'; c.ground = [0.93, 0.95, 0.98]; c.ground2 = [0.8, 0.86, 0.93]; tint.fill(1); }
+  // where snow lies all year, roughly: 5.3 km up in the tropics, 2.9 km in the Alps, at sea level near the poles (above the sea)
+  if (near.real) { info.snowM = Math.max(60, 5300 * (1 - Math.min(1, Math.max(0, (Math.abs(site.lat) - 30) / 45))) ** 1.5);
+    if (out.kind === 'terran' && info.snowM - Math.max(0, height[(n >> 1) * n + (n >> 1)]) < 100) { out.kind = 'ice'; out.tempK = 262; out.life.plants = 0; info.what = 'snow'; c.ground = [0.93, 0.95, 0.98]; c.ground2 = [0.8, 0.86, 0.93]; tint.fill(1); }
   }
-  info.map = { n, half: near.half * R, height, tint, rugged, heat: hot, cap: ice > 0.5 };
+  info.map = { n, half: near.half * R, height, tint };
   return out;
-}
-
-// Smooth (Catmull-Rom) lookup of one of the map's grids at x (east), z (south) metres from the site
-export function gridAt(map, a, x, z) {
-  const n = map.n, lim = n - 1.001;
-  const u = Math.min(lim, Math.max(0, ((x / map.half + 1) / 2) * n - 0.5)), v = Math.min(lim, Math.max(0, ((1 - z / map.half) / 2) * n - 0.5));
-  const i = Math.floor(u), j = Math.floor(v), w = (t) => [((2 - t) * t - 1) * t / 2, ((3 * t - 5) * t * t + 2) / 2, ((4 - 3 * t) * t + 1) * t / 2, ((t - 1) * t * t) / 2];
-  const wu = w(u - i), wv = w(v - j);
-  let s = 0;
-  for (let q = 0; q < 4; q++) {
-    const row = n * Math.min(n - 1, Math.max(0, j + q - 1));
-    for (let p = 0; p < 4; p++) s += wv[q] * wu[p] * a[row + Math.min(n - 1, Math.max(0, i + p - 1))];
-  }
-  return s;
 }

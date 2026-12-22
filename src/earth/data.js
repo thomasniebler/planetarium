@@ -73,7 +73,7 @@ async function readPlace(dir) {
   const [[near], [far], [cover], photoNear, photoFar, buildings] = await Promise.all([
     numbers(f + 'height-near.bin', info.near.n), numbers(f + 'height-far.bin', info.far.n), numbers(f + 'cover.bin', info.coverN),
     picture(f + 'photo-near.jpg'), picture(f + 'photo-far.jpg'), get(f + 'buildings.bin').then((r) => r.arrayBuffer()).then(inflate)]);
-  return makePlace(info, { near, far, cover, photoNear, photoFar, buildings });
+  return makePlace({ ...info, dir }, { near, far, cover, photoNear, photoFar, buildings });
 }
 
 export const COVER = { other: 0, trees: 1, meadow: 2, field: 3, town: 4, water: 5, shrubs: 6 };

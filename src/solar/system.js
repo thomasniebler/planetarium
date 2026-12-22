@@ -20,7 +20,8 @@ import { createBelts } from './belts.js';
 import { createPilot } from './pilot.js';
 import { createDots } from './dots.js';
 import { trueDistance } from '../galaxy/gravity.js';
-import { readSiteOf, siteOnEarth } from './landing.js';
+import { kindOf, siteOnEarth } from './landing.js';
+import { planetOf } from './globemap.js';
 import { loadGlobe } from '../earth/data.js';
 import { ODDITIES, oddityIndex, placeOddities } from './oddities.js';
 import { createRevenge } from './revenge.js';
@@ -674,7 +675,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
 
   // --- each frame ------------------------------------------------------------------------------
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), sunPos = new THREE.Vector3();
-  let lookOffset = null, pilotEvent = null;
+  let lookOffset = null, pilotEvent = null, hold = false, cloudTime = 0;
 
   // physics, and the camera if this layer owns it. run: whether the clock is running here
   // fov: the page's field of view (it widens on board)
@@ -685,9 +686,10 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   const tmpSpin = new THREE.Vector3(), qSpin = new THREE.Quaternion();
   function step(dtReal, run, fov = camera.fov) {
     if (owning && camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
-    timeUniform.value += dtReal;
+    timeUniform.value += dtReal; if (!hold) cloudTime += dtReal;
     let advanced = 0;
     // on board the planets move in real time: at the usual time-lapse they would not be there when the ship arrives
+    if (hold) run = false;   // close over a planet: everything stands still, or the ground would slide away below
     const days = pilot.state.on ? dtReal / 86400 : dtReal * Math.pow(10, params.speedExp) * (params.reverse ? -1 : 1);
     const angry = run && grudge.on && days > 0 && !!sim.alive[PLUTO] && !!sim.alive[EARTH];
     if (grudge.on && !(sim.alive[PLUTO] && sim.alive[EARTH])) grudge.stop();
@@ -786,7 +788,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       b.group.position.set(disp[3 * i] - origin[0], disp[3 * i + 1] - origin[1], disp[3 * i + 2] - origin[2]);
       b.group.scale.setScalar(R);
       b.mesh.rotation.y = b.spin;
-      if (b.clouds) b.clouds.rotation.y = b.spin + timeUniform.value * 0.004;
+      if (b.clouds) b.clouds.rotation.y = b.spin + cloudTime * 0.004;
       if (b.atmo) b.atmo.material.uniforms.uStrength.value = b.def.atmo.strength * sunShown;
       if (b.atmo) b.atmo.material.uniforms.uSunDir.value.copy(sunPos).sub(b.group.position).normalize();
       if (b.ring) {
@@ -959,6 +961,10 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       if (camera.fov !== fov || camera.aspect !== aspect) { camera.fov = fov; camera.aspect = aspect; camera.updateProjectionMatrix(); }
     },
     step, layout,
+    get hold() { return hold; }, set hold(v) { hold = v; },
+    // body i for src/surface/descent.js
+    planetKey: (i) => `sun/${i}`,
+    planet: (i, more) => planetOf({ bake, b: bodies[i], key: `sun/${i}`, kind: kindOf(BODIES[i]), ...more }),
     pilot,
     get pilotEvent() { const e = pilotEvent; pilotEvent = null; return e; },
     // where the camera is (AU, layer axes, same origin as bodyAU), with bodies drawn enlarged taken back to true size
@@ -981,8 +987,8 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     // straight up from the surface of body i (up: unit vector, layer axes)
     takeoffFrom(i, up, km) { owning = true; setPilot(true); computeDisplay(); pilot.takeoff(i, up, km); },
     stopPilot() { pilot.leave(); setPilot(false); if (owning) { camera.position.set(0, 0, 3 * radiusOf(target()) || U); controls.target.set(0, 0, 0); } },
-    // what the map shows round a landing site on body i (see site.js)
-    readSite: (i, up) => readSiteOf(bake, sim, bodies[i], i, up),
+    // at a place next to body i (rel: AU from its centre, layer axes)
+    placeShip(i, rel, quat, o) { owning = true; setPilot(true); computeDisplay(); pilot.place(i, rel, quat, o); },
     // the globe turned to where it is at the current date
     turnEarth() { const b = bodies[EARTH]; b.spin = b.mesh.rotation.y = earthSpin(); },
     earthMaps,             // settled when the Earth's maps are there, or are known not to come

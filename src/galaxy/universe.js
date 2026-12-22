@@ -36,7 +36,10 @@ import { createSound, PULSARS } from './sound.js';
 import { createVR } from './vr.js';
 import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView, eqDir, solarToScene } from './skymath.js';
 import { createSolarSystem, U as SOLAR_U } from '../solar/system.js';
-import { solarSpec, siteOnEarth } from '../solar/landing.js';
+import { solarSpec } from '../solar/landing.js';
+import { siteLatLon } from '../solar/site.js';
+import { from as readyFrom, waitAt } from '../surface/descent-limits.js';
+import { invertRows, heightAbove } from '../surface/frame.js';
 import { loadPlace, placeAt, placeNear, placeInReach, placeStart, offsetFrom } from '../earth/data.js';
 import { createExoLayer } from '../solar/exolayer.js';
 import { cityWorlds, worldOf } from './exoworlds.js';
@@ -340,8 +343,9 @@ function showMode() {
 }
 const setMode = (mode) => {
   landing = null;
+  if (mode === 'ship' && onSurface && surface?.descent.canFly) { liftOff(); return; }
   const w = leaveSurface();
-  if (mode === 'walk') { if (w) landOn(w.body, w.up, w.layer, w); else startOnEarth(); return; }
+  if (mode === 'walk') { if (w) landOn(w.body, w.u, w.layer); else startOnEarth(); return; }
   if (w) resumeShipAt(w);
   if (mode === 'earth') setEarth(true); else if (mode === 'ship') setShip(true); else { setEarth(false); setShip(false); }
 };
@@ -1408,55 +1412,94 @@ function handlePilot(ev) {
   if (ev.type === 'burn') {
     LL().pilot.takeoff(ev.body, ev.up, LL().radiusAU(ev.body) * AU_KM * 2);
     toast(`You flew into ${bodyName(ev.body)}. At thousands of degrees on the surface (and millions inside) the ship lasted no time at all. A new one waits at a safer distance.`, 8);
-  } else if (ev.type === 'land') { emitApi('land', { body: bodyName(ev.body), system: exoHost?.name ?? 'Sun' }); landOn(ev.body, ev.up, undefined, { steer: true }); }
-}
-// On the Earth the ground needs its maps first; near a place with measured ground (src/earth/data.js) it is that ground.
-// view: where to look first; steer: a ship that comes down close to such a place goes to its landing spot
-async function landOn(i, up, layer = craft.local === 'exo' ? 'exo' : 'sun', { view = null, steer = false, token = {} } = {}) {
-  if (layer === 'exo') {
-    const sc = exoLayer.starColor();
-    enterSurface(solarSpec(exoLayer.sim, i, up, { tally, host: exoHost.name, sunName: exoHost.name, sunColor: sc, map: exoLayer.readSite(i, up) }), { layer, body: i, up });
-    return;
+  } else if (ev.type === 'land') {
+    if (!surface?.descent.spec) return;           // (the ground is still being loaded: the ship waits above it)
+    emitApi('land', { body: bodyName(ev.body), system: exoHost?.name ?? 'Sun' });
+    const layer = craft.local === 'exo' ? 'exo' : 'sun', d = surface.descent;
+    onSurface = { layer, body: ev.body, up: ev.up, u: d.spec.ground.frame.u0, spec: null };
+    pack(); onSurface.spec = d.touchdown(); onFoot();
   }
-  const name = BODIES[i].name;
-  const here = MISSIONS.filter((m) => m.where === name && !m.done);
-  let place = null, map = null;
-  if (i === solar.EARTH) {
-    landing = token;
-    if (craft.on) solar.pilot.stop();
-    await solar.earthMaps;
-    map = solar.readSite(i, up);
-    const goal = steer && map && placeInReach(map.lat, map.lon - 180), p = goal && await loadPlace(goal.dir).catch(() => null);
-    if (p) {
-      const s = placeStart(p), to = siteOnEarth(solar.dateMs(), s.lat, s.lon), m = solar.readSite(i, to);
-      if (placeNear(m.lat, m.lon - 180) === goal) { up = to; map = m; view = s.view; }   // (not while the globe spins too fast to keep to the date)
-    }
-    const near = map && placeNear(map.lat, map.lon - 180);
-    if (near) {
-      const o = offsetFrom(near, map.lat, map.lon - 180);
-      place = await loadPlace(near.dir).then((p) => placeAt(p, o.x, o.z)).catch((e) => { console.warn('Measured ground not available:', e); return null; });
-    }
-    if (token !== landing || onSurface) return;
-  } else map = solar.readSite(i, up);
-  const pickups = name === 'Earth' && !MISSIONS[0].done && !carrying.includes('crate') ? ['crate'] : [];
-  enterSurface(solarSpec(solar.sim, i, up, { missions: here, pickups, tally, map, place, view }), { layer, body: i, up });
+}
+// The planet close below as the ground's builder (src/surface/descent.js) wants it: its map, its shape and how it is
+// turned right now, and what it is like at any place on it.
+const AU_M = AU_KM * 1000, RAD = Math.PI / 180, unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
+// degrees north and east -> the place on the Earth's map
+const onMap = (lat, lon) => { const a = lat * RAD, o = (lon + 180) * RAD; return [-Math.cos(o) * Math.cos(a), Math.sin(a), Math.sin(o) * Math.cos(a)]; };
+let measured = null, measuring = false;      // the measured ground, once it is loaded
+function planetFor(layer, i) {
+  const exo = layer === 'exo', L = exo ? exoLayer : solar, sim = L.sim, earth = !exo && i === solar.EARTH;
+  return L.planet(i, {
+    // near a place with measured ground it is that ground, and a ship that comes down close to one goes to its landing spot
+    start: earth ? (u) => {
+      const { lat, lon } = siteLatLon(u), goal = placeInReach(lat, lon - 180); if (!goal || measured?.dir !== goal.dir) return goal && measuring ? undefined : null;
+      const s = placeStart(measured); return { u: onMap(s.lat, s.lon) };
+    } : null,
+    spec(frame, landing, map) {
+      const up = unit(frame.O), more = { tally, map, frame, ...(exo && { host: exoHost.name, sunName: exoHost.name, sunColor: exoLayer.starColor() }) };
+      if (landing && !exo) {
+        const name = BODIES[i].name; more.missions = MISSIONS.filter((m) => m.where === name && !m.done);
+        more.pickups = earth && !MISSIONS[0].done && !carrying.includes('crate') ? ['crate'] : [];
+        const { lat, lon } = siteLatLon(frame.u0), near = earth && placeNear(lat, lon - 180);
+        if (near && measured?.dir === near.dir) {
+          const o = offsetFrom(near, lat, lon - 180), s = placeStart(measured); more.place = placeAt(measured, o.x, o.z);
+          const q = offsetFrom(near, s.lat, s.lon); if (Math.hypot(q.x - o.x, q.z - o.z) < 20) more.view = s.view;
+        }
+      }
+      const spec = solarSpec(sim, i, up, more);
+      if (!exo && solar.sunGone) { spec.sun.dir = [0, -1, 0]; for (const b of spec.sky.bodies) b.lit = 0; } // no Sun: night, everywhere
+      return spec;
+    },
+  });
+}
+const measure = (dir) => (measuring = true, loadPlace(dir)).then((p) => (measured = p)).catch((e) => { console.warn('Measured ground not available:', e); return null; }).finally(() => { measuring = false; });
+
+// Close over a planet the picture passes from its globe to its ground (surface.descent), and the ship flies by the height
+// of the real hills. fade: how much of the picture the ground has
+let ground = { fade: 0, alt: Infinity };
+function descend(dt) {
+  ground = { fade: 0, alt: Infinity };
+  const L = craft.local && !vr.state.presenting ? LL() : null, pl = L?.pilot, st = pl?.state, i = st?.nearest;
+  if (!L || !(i > 0) || i >= L.sim.n || st.ref !== i || !L.sim.alive[i] || L.sim.defs[i].guest || st.alt > 1.5 * L.radiusAU(i)) { endDescent(); return; }
+  readySurface();
+  const d = surface?.descent, layer = L === solar ? 'sun' : 'exo', R = L.radiusAU(i), key = L.planetKey(i);
+  if (d?.planet && (d.planet.key !== key || heldAt !== L.sim.t + (L.t ?? 0))) endDescent();       // another planet, or another date
+  const p = d?.planet ?? planetFor(layer, i), back = invertRows(p.globe), m = st.rel.map((v) => v * AU_M), high = heightAbove(back, m) / AU_M;
+  if (d && !d.planet && high < readyFrom(R, 1 / AU_KM)) { L.hold = true; heldAt = L.sim.t + (L.t ?? 0); d.open(p); if (layer === 'sun' && i === solar.EARTH) { if (measured) d.setPlace(measured); else measure().then((q) => { if (q && surface.descent.planet === p) d.setPlace(q); }); } }
+  else if (d?.planet && high > 1.3 * readyFrom(R, 1 / AU_KM)) { endDescent(); return; }
+  const as = (v) => ({ pos: v.rel.map((x) => x * AU_M), quat: v.quat, fov: viewFov, throttle: st.throttle, hands: st.hands });
+  pl.surf = { body: i, floor: d?.there ? 0 : waitAt(R), least: 3 / AU_M,
+    height: (rel) => { const v = rel.map((x) => x * AU_M); return (d?.planet ? d.heightOver(v) : heightAbove(back, v)) / AU_M; },
+    guide: (v, t, speed) => { const to = d?.guide(as(v), t, speed * AU_M); return to && { ...to, rel: to.pos.map((x) => x / AU_M), speed: to.speed / AU_M }; } };
+  if (d?.planet) ground = d.fly(as({ rel: st.rel, quat: pl.quat }), dt) ?? ground;
+}
+let heldAt = null;
+function endDescent() {
+  if (surface?.descent.planet && !onSurface) surface.descent.close();
+  for (const L of [solar, exoLayer]) if (L) { if (L.hold) L.hold = false; if (L.pilot?.surf) L.pilot.surf = null; }
+}
+// On foot at once, without a flight. u: the place on the body's map; token: whoever goes elsewhere in the meantime wins
+async function landOn(i, u, layer = craft.local === 'exo' ? 'exo' : 'sun', { token = {} } = {}) {
+  landing = token;
+  const { lat, lon } = siteLatLon(u), near = layer === 'sun' && i === solar.EARTH ? placeNear(lat, lon - 180) : null;
+  const [place] = await Promise.all([near && measure(near.dir), layer === 'sun' && i === solar.EARTH && solar.earthMaps, readySurface()]);
+  if (token !== landing || onSurface) return;
+  const L = layer === 'exo' ? exoLayer : solar;
+  endDescent(); L.hold = true; heldAt = L.sim.t + (L.t ?? 0);
+  const spec = surface.descent.direct(planetFor(layer, i), u, { place, east: !!place });
+  onSurface = { layer, body: i, up: unit(spec.ground.frame.O), u, spec };
+  pack(); surface.enter(spec); onFoot();
 }
 // 'lat,lon' or { lat, lon } -> { lat, lon }, or null if that is no place on the Earth
 function earthPoint(v) {
   const [lat, lon] = typeof v === 'string' ? (v.trim() ? v.split(',').map(Number) : []) : [v?.lat, v?.lon].map(Number);
   return Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
 }
-async function enterSurface(spec, where) {
-  if (where.layer === 'sun' && solar.sunGone) { spec.sun.dir = [0, -1, 0]; for (const b of spec.sky.bodies) b.lit = 0; } // no Sun: night, everywhere
-  onSurface = { ...where, spec };
-  if (!surface) {
-    surfaceLoading ??= import('../surface/surface.js').then((m) => m.createSurface({ renderer, hud: surfaceHud, low: LOW, ...(PHONE && { texSize: 512, cloudSize: { width: 1920, height: 576 } }) }));   // a small screen, and less memory
-    surface = await surfaceLoading;
-    if (onSurface?.spec !== spec) return;   // left again in the meantime
-  }
+const readySurface = () => (surfaceLoading ??= import('../surface/surface.js').then((m) => (surface = m.createSurface({ renderer, hud: surfaceHud, low: LOW, ...(PHONE && { texSize: 512, cloudSize: { width: 1920, height: 576 } }) }))));   // a small screen, and less memory
+function pack() {
   surface.inventory.length = 0; surface.inventory.push(...carrying);
   if (surface.tally) Object.assign(surface.tally, tally);
-  surface.enter(spec);
+}
+function onFoot() {
   solar.hideLabels(); exoLayer?.hideLabels(); labelRoot.style.display = 'none';
   document.body.classList.add('surface');
   showMode();
@@ -1464,19 +1507,30 @@ async function enterSurface(spec, where) {
 function leaveSurface() {
   if (!onSurface) return null;
   const where = onSurface;
-  if (surface) {   // (null while its code is still loading)
-    carrying = [...surface.inventory];
-    if (surface.tally) Object.assign(tally, surface.tally);
-    surface.leave();
-  }
-  onSurface = null;
+  unpack(); surface.leave();
+  onSurface = null; endDescent();
   labelRoot.style.display = params.labels ? '' : 'none';
   document.body.classList.remove('surface');
   return where;
 }
+function unpack() { carrying = [...surface.inventory]; if (surface.tally) Object.assign(tally, surface.tally); }
+// the astronaut sits in the ship again, and it rises from where it stands
+function liftOff() {
+  const { layer, body: i } = onSurface, d = surface.descent, at = d.liftoff(), L = layer === 'exo' ? exoLayer : solar;
+  unpack(); surface.inventory.length = 0; onSurface = null;
+  labelRoot.style.display = params.labels ? '' : 'none'; document.body.classList.remove('surface');
+  if (sight.on) setEarth(false);
+  if (layer === 'sun' && !solar.owns) solar.take(new THREE.Vector3(1, 1, 1));
+  L.placeShip(i, at.pos.map((v) => v / AU_M), at.quat, { throttle: 0.3 });
+  craft.on = true; craft.local = layer === 'exo' ? 'exo' : 'sun'; controls.enabled = false; flyTo = null; flyDir = null; shipInfo = null; rel.uBeta.value = 0; viewFov = 60;
+  L.hold = true; heldAt = L.sim.t + (L.t ?? 0);
+  if (layer === 'sun') { pause.resume(); showClock(); }
+  showMode(); emitApi('takeoff', { body: bodyName(i) });
+}
 function handleSurface(ev) {
   if (!ev) return;
-  if (ev.type === 'takeoff') { const w = leaveSurface(); resumeShipAt(w); emitApi('takeoff', { body: bodyName(w.body) }); }
+  if (ev.type === 'takeoff' && ev.soft) liftOff();
+  else if (ev.type === 'takeoff') { const w = leaveSurface(); resumeShipAt(w); emitApi('takeoff', { body: bodyName(w.body) }); }
   else if (ev.type === 'jump') { const { type, ...jump } = ev; emitApi('jump', { body: bodyName(onSurface.body), ...jump }); }
   else if (ev.type === 'shootSky') {
     const sim = onSurface.layer === 'exo' ? exoLayer.sim : solar.sim;
@@ -1509,12 +1563,12 @@ async function startOnEarth(to = null) {
   if (sight.on) setEarth(false);
   const token = landing = {};
   ensureToday(); solar.resetSim();
-  const e = solar.EARTH;
-  const [p] = await Promise.all([to ? null : loadPlace().catch(() => null), solar.earthMaps]);
+  const p = to ? null : await measure();
+  await Promise.all([solar.earthMaps, readySurface()]);
   if (token !== landing) return;
   solar.turnEarth();      // (time went on while the maps were loading)
   const at = p ? placeStart(p) : to ?? { lat: 49.79, lon: 9.93 };
-  landOn(e, siteOnEarth(solar.dateMs(), at.lat, at.lon), 'sun', { view: at.view, token });
+  landOn(solar.EARTH, onMap(at.lat, at.lon), 'sun', { token });
 }
 function surfaceFrame(dt) {
   const ev = surface.update(dt);
@@ -1654,6 +1708,7 @@ function frame(now, xrFrame) {
   const owner = orbitOwner(solar.owns, params.paused, sight.on, craft);
   const swarmReady = solar.step(dtReal, !galaxyRunning && (owner === 'solar' || owner === 'cruise'), viewFov);
   if (craft.local === 'sun') handlePilot(solar.pilotEvent);
+  if (onSurface) { surfaceFrame(dtReal); return; }   // just landed
   // another star's planets: arriving, flying among them, leaving
   if (craft.on && !craft.local && exo && sky && (exoCheck = (exoCheck + 1) % 15) === 0) {
     const goal = course?.it; // on course for a star, others on the way are only passed
@@ -1665,7 +1720,7 @@ function frame(now, xrFrame) {
   }
   if (craft.local === 'exo') {
     exoLayer.step(dtReal, viewFov);
-    handlePilot(exoLayer.pilotEvent);
+    handlePilot(exoLayer.pilotEvent); if (onSurface) { surfaceFrame(dtReal); return; }
     if (craft.local === 'exo' && exoLayer.shipFromStar(tmpA).length() > RELEASE) leaveExoShip();
   }
 
@@ -1736,6 +1791,7 @@ function frame(now, xrFrame) {
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   }
 
+  descend(dtReal);
   tripFrame();
   updateBeacon(dtReal);
 
@@ -1854,30 +1910,34 @@ function frame(now, xrFrame) {
   solar.scene.visible = solarShown;
   if (!solarShown && solarWasShown) solar.hideLabels();
   solarWasShown = solarShown;
-  solar.labels(solarShown && params.labels && dAU < 300 && !nearHole);
+  solar.labels(solarShown && params.labels && dAU < 300 && !nearHole && ground.fade < 0.5);
   // close to the Sun the layer's own Sun replaces the catalogue's point
   const hideSun = solarShown && dAU < 300;
   if (sky && hideSun !== sunHidden) { sunHidden = hideSun; sky.setStarMag(sky.find('Sun'), hideSun ? 99 : null); }
 
   // in a headset: the focus floats 1.5 m away; in the Earth view and on board only the head's turning counts
   vr.end(xrFrame, sight.on || craft.on ? 0 : camera.position.distanceTo(controls.target) / 1.5);
-  renderer.render(scene, camera);
-  if (solarShown) {
+  const covered = ground.fade >= 1;      // nothing but the ground, its air and its own sky
+  if (!covered) renderer.render(scene, camera);
+  if (solarShown && !covered) {
     renderer.autoClear = false; renderer.clearDepth();
     renderer.render(solar.scene, solar.camera);
     renderer.autoClear = true;
   }
   if (craft.local === 'exo' || exoAt) {
     const dStar = tmpA.subVectors(camera.position, exoWorld).length() / AU_KPC, plain = !craft.on;
-    exoLayer.layout(dtReal, { labels: params.labels && !nearHole, plain, showBelts: solar.params.belts, fade: 1 - smooth(Math.log(PREVIEW / 6), Math.log(PREVIEW), Math.log(dStar)) });
+    exoLayer.layout(dtReal, { labels: params.labels && !nearHole && ground.fade < 0.5, plain, showBelts: solar.params.belts, fade: 1 - smooth(Math.log(PREVIEW / 6), Math.log(PREVIEW), Math.log(dStar)) });
     if (craft.on) sky.setStarMag(exoLayer.it, exoLayer.glow > 0.5 || boom?.nova.item === exoLayer.it ? 99 : null);
-    renderer.autoClear = false; renderer.clearDepth();
-    renderer.render(exoLayer.scene, exoLayer.camera);
-    renderer.autoClear = true;
+    if (!covered) {
+      renderer.autoClear = false; renderer.clearDepth();
+      renderer.render(exoLayer.scene, exoLayer.camera);
+      renderer.autoClear = true;
+    }
   }
+  if (ground.fade > 0) surface.descent.draw();
   if (craft.on && !vr.state.presenting) {
     shipView ??= createShipView();
-    shipView.render(renderer, camera.aspect, dtReal, showShip, shipInfo?.thrust);
+    shipView.render(renderer, camera.aspect, dtReal, showShip, shipInfo?.thrust, 1 - smooth(120, 700, ground.alt));
   }
   if (hudTick-- <= 0) {
     updateGravity(fadeNear > 0.5, z);

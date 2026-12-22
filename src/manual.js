@@ -121,6 +121,8 @@ const SECTIONS = [
     <ul>
       <li>Select a star to see its planets and their orbits (zoom in).</li>
       <li>Fly the ship within 2,000 AU of any star to fly among its planets and land on them.</li>
+      <li>Landing is one flight: from orbit through the clouds to the ground, and back up with T. Near the ground the ship rights itself and
+        sets down; steer or throttle back if you would rather land elsewhere.</li>
       <li>Surfaces are made from what is known – size, mass, temperature: gas giants, lava worlds, deserts, ice, oceans and
         Earth-like worlds, with plants coloured by their star's light. What you see from above is what you land on: ice on the
         cap, an island in the sea, desert or green land. Details smaller than the globe shows are made up, and so is the weather.</li>

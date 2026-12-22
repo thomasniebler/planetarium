@@ -17,10 +17,10 @@ export function createShipView() {
   let pulse = 0, mode = false;
   return {
     fire(galaxy = false) { pulse = galaxy ? 0.45 : 0.23; mode = galaxy; },
-    render(renderer, aspect, dt, show, thrust = 0) {
+    render(renderer, aspect, dt, show, thrust = 0, away = 0) {   // away: 0..1, out of the picture while it lands
       if (camera.aspect !== aspect) { camera.aspect = aspect; camera.updateProjectionMatrix(); }
-      model.visible = show;
-      model.position.set(0, -6.1, -22 - Math.max(0, 1 - aspect) * 5);
+      model.visible = show && away < 1;
+      model.position.set(0, -6.1 - 16 * away, -22 - Math.max(0, 1 - aspect) * 5);
       model.userData.flame.material.color.setHex(thrust ? 0xffd17a : 0xff8050);
       pulse = Math.max(0, pulse - dt);
       beam.visible = pulse > 0;

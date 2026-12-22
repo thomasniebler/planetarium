@@ -34,7 +34,7 @@ function domeMaterial(atmoU, low, cloudU) {
       void main() {
         vDir = position;
         #ifdef SKY_LOW
-          vec3 d = normalize(position); d.y = max(d.y, 0.0); d = normalize(d);
+          vec3 d = normalize(position); if (uEye.w < 1.0) { d.y = max(d.y, 0.0); d = normalize(d); }
           vSky = atmoSky(d, vT);
         #endif
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
@@ -56,7 +56,8 @@ function domeMaterial(atmoU, low, cloudU) {
       #endif
       void main() {
         vec3 d = normalize(vDir);
-        vec3 dh = normalize(vec3(d.x, max(d.y, 0.0), d.z));
+        float lift = dot(d, uEye.xyz) + sqrt(2.0 * uEye.w / uRp);        // above the horizon, which sinks as one rises
+        vec3 dh = uEye.w < 1.0 ? normalize(vec3(d.x, max(d.y, 0.0), d.z)) : d;
         #ifdef SKY_LOW
           vec3 T = vT; vec3 col = vSky;
         #else
@@ -74,9 +75,9 @@ function domeMaterial(atmoU, low, cloudU) {
         col += sunC * T * (0.5 * exp(-ang / (uSunAng * 2.5)) + 0.03 * exp(-ang * 12.0));
         // tenuous atmosphere (e.g. Pluto): black sky with a thin blue haze ring at the limb
         float sunUp = 0.25 + 0.75 * smoothstep(-0.3, 0.1, uSunDir.y);
-        if (uThin > 0.0) col += uHaze * uThin * (exp(-abs(d.y) * 60.0) * 0.35 + exp(-abs(d.y) * 12.0) * 0.05) * sunUp * uAlive;
-        // below the horizon (only visible past the gas-giant platform's edge or on Phobos): fade into the ground
-        if (d.y < 0.0) col = mix(col, uGround * (0.02 + 0.3 * smoothstep(-0.1, 0.3, uSunDir.y) * uAlive) + col * 0.4, smoothstep(0.0, -0.1, d.y));
+        if (uThin > 0.0) col += uHaze * uThin * (exp(-abs(lift) * 60.0) * 0.35 + exp(-abs(lift) * 12.0) * 0.05) * sunUp * uAlive;
+        // below the horizon (only visible past the gas-giant platform's edge or on foot on Phobos): fade into the ground
+        if (lift < 0.0 && uEye.w < 1.0) col = mix(col, uGround * (0.02 + 0.3 * smoothstep(-0.1, 0.3, uSunDir.y) * uAlive) + col * 0.4, smoothstep(0.0, -0.1, lift));
         // nebula left over after the star is blown up
         if (uNebula > 0.0) {
           float rad = 0.03 + 0.45 * uNebula;

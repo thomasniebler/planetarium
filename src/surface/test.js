@@ -23,7 +23,7 @@ const hud = {
 };
 const surface = createSurface({ renderer, hud, low: q.has('low') ? q.get('low') === '1' : undefined,
   ...(q.has('tx') && { texSize: +q.get('tx') }), ...(q.has('cl') && { cloudSize: { width: 4 * q.get('cl'), height: +q.get('cl') } }) });
-window.surface = surface;
+window.surface = surface; window.renderer = renderer;
 
 const n = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
 // Directions: x = east, y = up, z = south.

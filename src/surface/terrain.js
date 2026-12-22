@@ -1,150 +1,50 @@
-// Terrain for the surface worlds: a CPU height function per world kind (used for the mesh, walking and placement)
-// and a polar-grid mesh centred on the player whose rings grow exponentially outwards (fine underfoot, coarse at the
-// horizon). The ground curves away as x^2 / 2R (the sagitta of a sphere of radius R), so Phobos has a horizon ~190 m
-// away while on Earth it is ~4.7 km away for a 1.7 m eye height.
+// The ground one stands on: a view of the planet's height field from the landing site (used for the mesh, walking and
+// placement), its material, and a polar-grid mesh centred on the player whose rings grow exponentially outwards (fine
+// underfoot, coarse at the horizon). The ground curves away with the globe, so Phobos has a horizon ~190 m away while on
+// Earth it is ~4.7 km away for a 1.7 m eye height.
 import * as THREE from 'three';
-import { fbm, ridged, eroded, noise, hash, smooth, GLSL_NOISE, patchMaterial } from './noise.js';
+import { noise, hash, smooth, GLSL_NOISE, patchMaterial } from './noise.js';
 import { ATMO_GLSL } from './atmosphere.js';
 import { GROUND_GLSL } from './groundtex.js';
 import { CLOUD_GLSL, CLOUD_SKY_GLSL } from './clouds.js';
-import { groundRange, gridAt } from '../solar/site.js';
+import { groundRange } from '../solar/site.js';
+import { createField } from './field.js';
+import { createFrame } from './frame.js';
+import { localGround, placeAxes } from './localground.js';
 
 
-function craters(x, z, s, S, dens) {
-  const cx = Math.floor(x / S), cz = Math.floor(z / S);
-  let h = 0;
-  for (let dj = -1; dj <= 1; dj++) {
-    for (let di = -1; di <= 1; di++) {
-      const i = cx + di, j = cz + dj;
-      if (hash(i, j, s) > dens) continue;
-      const r = S * (0.12 + 0.33 * hash(i, j, s + 37));
-      const dx = x - (i + hash(i, j, s + 11)) * S, dz = z - (j + hash(i, j, s + 23)) * S;
-      const q2 = (dx * dx + dz * dz) / (r * r);
-      if (q2 > 4) continue;
-      const q = Math.sqrt(q2);
-      // bowl (depth ~ a fifth of the diameter for fresh craters, softened) plus a raised rim
-      h += (q < 1 ? 0.22 * r * (q2 - 1) : 0) + 0.06 * r * Math.exp(-(q - 1) * (q - 1) * 9);
-    }
-  }
-  return h;
-}
-
-// Returns { H(x,z) height incl. curvature, raw(x,z), aux(x,z) 0..1 (lava glow), water: level|null, h0 }
-// spec.site.map (optional, see src/solar/site.js): the planet's map around the site, whose large shapes the ground follows
-export function heightField(spec) {
-  const kind = spec.kind, s = (spec.seed | 0) % 100000;
-  const R = Math.max(1000, spec.radiusKm * 1000);
-  const ang = hash(1, 2, s) * Math.PI * 2, ca = Math.cos(ang), sa = Math.sin(ang);
-  const vAng = hash(3, 4, s) * Math.PI * 2, vDist = 3200 + 1500 * hash(5, 6, s);
-  const vx = Math.cos(vAng) * vDist, vz = Math.sin(vAng) * vDist;   // lava world volcano
-  const islandR = 70 + 45 * hash(7, 8, s);
-  let raw, aux = () => 0, water = null;
-  const place = spec.place ?? null;
-  const map = spec.site?.map ?? null, sea = !!map && spec.site.hasSea;
-  // the map's height at (x, z): above the sea if there is one in sight, else relative to the site
-  const base = !map || sea ? 0 : gridAt(map, map.height, 0, 0);
-  const F = map ? (x, z) => gridAt(map, map.height, x, z) - base : () => 0;
-
-  if (place) {   // measured ground (src/earth/data.js); only the last metre is made up, and dies down at the water
-    raw = (x, z) => {
-      const h = place.height(x, z), k = place.water === null ? 1 : smooth(1, 5, h - place.water);
-      return k > 0 ? h + k * (0.7 * fbm(x / 60, z / 60, s, 3) + 0.12 * fbm(x / 9, z / 9, s + 1, 2)) : h;
-    };
-  } else if (kind === 'rock') {
-    raw = (x, z) => {
-      const r = Math.hypot(x, z);
-      return 5 * fbm(x / 160, z / 160, s, 4) + 30 * fbm(x / 1500, z / 1500, s + 7, 3)
-        + craters(x, z, s, 700, 0.4) + craters(x, z, s + 1, 170, 0.5) + craters(x, z, s + 2, 45, 0.55)
-        + craters(x, z, s + 4, 14, 0.4)
-        + smooth(1800, 8000, r) * 620 * eroded(x / 5200, z / 5200, s + 3, 5);
-    };
-  } else if (kind === 'desert') {
-    raw = (x, z) => {
-      const r = Math.hypot(x, z);
-      // transverse dunes: gentle windward slope, steep slip face, crests meandering with noise
-      const d = (x * ca + z * sa) / 48 + 1.4 * fbm(x / 260, z / 260, s + 5, 3);
-      const f = d - Math.floor(d);
-      let saw = f < 0.72 ? f / 0.72 : (1 - f) / 0.28; saw = saw * saw * (3 - 2 * saw);
-      const mask = smooth(-0.15, 0.35, fbm(x / 650, z / 650, s + 9, 3));
-      const mesa = smooth(0.35, 0.5, fbm(x / 2600, z / 2600, s + 13, 3)) * smooth(2000, 6000, r);
-      // hills cut by old channels, and tablelands whose edges drop in steps
-      const far = smooth(500, 4500, r), hill = far > 0 ? far * 330 * eroded(x / 3600, z / 3600, s + 17, 7) : 0;
-      return hill + 4.5 * mask * saw + 10 * fbm(x / 500, z / 500, s, 4) + 35 * fbm(x / 2500, z / 2500, s + 2, 3)
-        + craters(x, z, s + 3, 650, 0.18) + mesa * (230 + 16 * Math.sin(260 * mesa / 14));
-    };
-  } else if (kind === 'ice') {
-    raw = (x, z) => {
-      const r = Math.hypot(x, z);
-      const m = 0.55 * ridged(x / 1100, z / 1100, s + 3, 4) + 0.6 * eroded(x / 2300, z / 2300, s + 6, 6);
-      return 1.2 * fbm(x / 110, z / 110, s, 3) + 7 * fbm(x / 800, z / 800, s + 1, 3)
-        + smooth(700, 3800, r) * (map?.cap ? 90 : 520) * m * m;   // an ice cap is a sheet, not a mountain range
-    };
-  } else if (kind === 'lava') {
-    const wide = map ? 0.5 + 2 * map.heat : 1;   // more rivers where the map glows
-    const chan = (x, z) => {
-      const w = 0.9 * fbm(x / 900, z / 900, s + 30, 2);
-      return 1 - smooth(0.015 * wide, 0.07 * wide, Math.abs(fbm(x / 420 + w, z / 420 - w, s + 21, 3)));
-    };
-    const cone = (x, z) => {
-      const dv = Math.hypot(x - vx, z - vz);
-      let h = 950 * Math.pow(Math.max(0, 1 - dv / 3000), 1.7);
-      if (dv < 260) h -= (1 - dv / 260) * 140;
-      return h;
-    };
-    raw = (x, z) => 3.5 * fbm(x / 55, z / 55, s, 4) + 16 * fbm(x / 400, z / 400, s + 1, 3) - 3 * chan(x, z) + cone(x, z);
-    aux = (x, z) => Math.max(chan(x, z), smooth(330, 150, Math.hypot(x - vx, z - vz)));
-  } else if (kind === 'ocean') {
-    water = 0;
-    raw = (x, z) => {
-      const r = Math.hypot(x, z), rr = r + 22 * fbm(x / 70, z / 70, s, 3);
-      const isl = smooth(islandR, islandR * 0.3, rr);
-      // a few other islands far out
-      const S = 2600, i = Math.floor(x / S), j = Math.floor(z / S);
-      let far = 0;
-      if (hash(i, j, s + 5) < 0.35 && (i || j)) {
-        const d = Math.hypot(x - (i + 0.5) * S, z - (j + 0.5) * S), rad = 150 + 400 * hash(i, j, s + 6);
-        far = Math.max(0, 1 - d / rad); far = 70 * far * far * (1 + 0.4 * fbm(x / 90, z / 90, s + 8, 2));
-      }
-      return -10 - 25 * smooth(islandR, islandR * 5, r) + 16.5 * isl + 1.3 * fbm(x / 22, z / 22, s + 1, 3) * isl + far;
-    };
-  } else if (kind === 'terran') {
-    raw = (x, z) => {
-      const r = Math.hypot(x, z), m = eroded(x / 5200, z / 5200, s + 3, 8);
-      const small = 2.5 * fbm(x / 80, z / 80, s, 3), hills = 20 * fbm(x / 450, z / 450, s + 2, 4) + 55 * fbm(x / 2200, z / 2200, s + 4, 3);
-      if (!map) return small + hills + smooth(1200, 8000, r) * 1500 * m * Math.sqrt(m);
-      // mountains where the map has them; low, even land towards the sea, so that the coast stays where it is
-      const mt = Math.max(0, gridAt(map, map.rugged, x, z)), inland = sea ? smooth(0, 150, F(x, z)) : 1;
-      return small + hills * (0.12 + 0.88 * inland) + smooth(1500, 7000, r) * (180 + 2400 * mt) * inland * m * Math.sqrt(m);
-    };
-  } else if (kind === 'city') {
-    raw = (x, z) => 1.2 * fbm(x / 900, z / 900, s, 2);
-  } else { // gas: no ground at all (the platform is handled by the caller)
-    raw = () => -1e6;
-  }
-
-  if (map && spec.kind !== 'gas') {
-    const local = raw;
-    if (spec.kind === 'ocean') raw = (x, z) => Math.max(local(x, z), F(x, z));   // land in sight across the water
-    else if (sea) {
-      // dunes and drifts die down towards the shore (green land does that itself), or they would hold ponds of sea water
-      const shape = spec.kind === 'terran' ? local : (x, z) => local(x, z) * (0.12 + 0.88 * smooth(0, 150, F(x, z)));
-      const lift = Math.max(0, 4 - shape(0, 0) - F(0, 0));                       // the ship never stands in the surf
-      raw = (x, z) => shape(x, z) + F(x, z) + lift * Math.exp(-(x * x + z * z) / 90000);
-    } else raw = (x, z) => local(x, z) + F(x, z);
-  }
-  const h0 = raw(0, 0);
-  // Flatten a landing pad around the origin (the ship and the player stand there).
-  const flat = (x, z) => (place ? smooth(14, 32, Math.hypot(x, z)) : smooth(18, 70, Math.hypot(x, z)));
-  const H = (x, z) => {
-    const t = flat(x, z);
-    return h0 + (raw(x, z) - h0) * t - (x * x + z * z) / (2 * R);
+// The ground around a landing site, as a view of the planet's whole field (field.js) from the site's frame (frame.js):
+// H(x, z): its height, falling away as the globe curves; raw: height above the bare globe; waterAt: where open water
+// would stand at (x, z), or -1e9; aux: 0..1 molten rock; water: its level at the site, null where there is none.
+// The ship stands on level ground: a pad, made in the field when one comes down there.
+export function groundView(field, frame, cell = 0) {
+  const u = [0, 0, 0];
+  const at = (x, z, s) => { frame.place(x, s, z, u); const l = Math.hypot(u[0], u[1], u[2]); u[0] /= l; u[1] /= l; u[2] /= l; return u; };
+  return {
+    field, frame, R: frame.R, water: field.water(frame.u0), h0: field.height(frame.u0),
+    H(x, z, c = cell) { const s = frame.sag(x, z); return s + field.height(at(x, z, s), c); },
+    raw: (x, z) => field.height(at(x, z, frame.sag(x, z)), cell),
+    waterAt(x, z) { const s = frame.sag(x, z), w = field.water(at(x, z, s)); return w === null ? -1e9 : w + s; },
+    aux: (x, z) => field.glow(at(x, z, frame.sag(x, z))),
   };
-  if (place) water = place.water;
-  else if (sea) water = 0;   // whatever the ground is here: a desert or an ice cap can have a coast
-  else if (kind === 'terran') water = h0 - 3 - 5 * hash(9, 9, s);
-  const auxF = (x, z) => aux(x, z) * flat(x, z);
-  return { H, raw, aux: auxF, water, h0, R };
 }
+export function landingPad(field, u, place = false) {
+  const n = Math.hypot(...u), v = u.map((x) => x / n), h = field.height(v), w = field.water(v), wet = w !== null && h < w + 1.5;
+  return wet ? { u: v, h: w + 4.5, r0: 46, r1: 105, island: true } : { u: v, h, r0: place ? 14 : 18, r1: place ? 32 : 70 };
+}
+// spec.ground: { field, frame } of the planet (src/surface/descent.js); without it a planet is made up from the seed
+export function heightField(spec) {
+  let { field, frame } = spec.ground ?? {};
+  if (!field) {
+    const R = Math.max(1000, spec.radiusKm * 1000), s = (spec.seed | 0) % 100000, a = hash(1, 2, s) * 6.28, z = hash(3, 4, s) * 1.4 - 0.7, r = Math.sqrt(1 - z * z);
+    field = createField({ kind: spec.kind, living: spec.kind === 'terran' || spec.kind === 'ocean', seed: spec.seed, R });
+    if (spec.place) { const l = localGround(spec.place.place, R), p = pointIn(spec.place, R); field.setLocal(l); frame = createFrame([[R, 0, 0], [0, R, 0], [0, 0, R]], p, l.axes.e); }
+    else frame = createFrame([[R, 0, 0], [0, R, 0], [0, 0, R]], [r * Math.cos(a), z, r * Math.sin(a)]);
+    if (spec.kind !== 'gas') field.setPads([landingPad(field, frame.u0, !!spec.place)]);
+  }
+  return groundView(field, frame);
+}
+function pointIn(at, R) { const { c, e, s } = placeAxes(at.place); return c.map((v, k) => v + (at.ox * e[k] + at.oz * s[k]) / R); }
 
 // ---- mesh ----------------------------------------------------------------------------------------------------------
 
@@ -189,12 +89,25 @@ export function natural(c) {
 export const ALBEDO = { terran: 0.8, ocean: 0.62, desert: 0.44, rock: 0.8, ice: 0.85, lava: 1, city: 0.9 };
 
 const TERRAIN_GLSL = {
-  vertexPars: `attribute float aux; attribute float shade; varying float vAux; varying float vShade; varying vec3 vWP; varying vec3 vWN;
+  vertexPars: `attribute vec3 more; varying float vAux; varying float vShade; varying float vAlt; varying vec3 vWP; varying vec3 vWN;
+    #ifdef CLIP
+      attribute vec4 coarse; uniform vec4 uClip; uniform vec3 uEyeXZ; uniform float uSink; float clipK;   // see clipmap.js
+    #endif
     #ifdef TLOW
       ${GLSL_NOISE.replace(/vec3 sbump[\s\S]*$/, '')}
       varying vec2 vN01;
     #endif`,
-  vertexMain: `vAux = aux; vShade = shade; vWP = sWorld.xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);
+  vertexNormal: `
+    #ifdef CLIP
+      vec2 ce = abs((modelMatrix * vec4(position, 1.0)).xz - uEyeXZ.xy) / uClip.w;
+      clipK = max(smoothstep(0.56, 0.78, max(ce.x, ce.y)), uEyeXZ.z);
+      objectNormal = normalize(mix(objectNormal, coarse.xyz, clipK));
+    #endif`,
+  vertexBegin: `
+    #ifdef CLIP
+      transformed.y = mix(transformed.y, coarse.w, clipK) + uSink * max(min(more.x, 0.0), -30.0);
+    #endif`,
+  vertexMain: `vAux = more.x; vAlt = more.y; vShade = more.z; vWP = sWorld.xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);
     #ifdef TLOW
       vN01 = vec2(svn(sWorld.xz * 0.0021), sfbm(sWorld.xz * 0.012));
     #endif`,
@@ -211,7 +124,8 @@ const KIND_FRAG = {
     col = mix(uC1, uC2, smoothstep(0.3, 0.7, n0 * 0.6 + n1 * 0.4));
     col *= 0.86 + 0.24 * n2;
     vec2 vo = svor(wp.xz * 0.08);
-    float q = vo.x / 0.38, cf = 1.0 - smoothstep(0.3, 1.2, fw * 0.64);
+    float vr = 0.38 * (0.2 + 0.8 * vo.y * vo.y * vo.y), q = vo.x / vr, cf = vr / 0.38 * step(0.35, vo.y);   // (few large ones, many small, and gaps)
+    cf *= 1.0 - smoothstep(0.3, 1.2, fw * 0.64);
     float bowl = q < 1.0 ? (q * q - 1.0) * 0.5 : 0.0;
     float rim = 0.12 * exp(-(q - 1.0) * (q - 1.0) * 8.0);
     hd = (bowl + rim) * cf;
@@ -273,7 +187,7 @@ const KIND_FRAG = {
     glow += vec3(0.5, 0.1, 0.02) * uHot * 0.06 * (1.0 - lava);
     hd += lava * (flow - 0.5) * 0.3;`,
   ocean: `
-    float above = alt - uWater;
+    float above = vAux;
     float wet = smoothstep(0.9, 0.15, above);
     col = mix(uC1, uC1 * vec3(0.92, 0.9, 0.85), smoothstep(0.3, 0.75, n1)) * (0.9 + 0.18 * n2);
     // vegetation on the island's crown, sand at the shore, darker wet sand at the water line
@@ -283,7 +197,7 @@ const KIND_FRAG = {
     float rip = sin(dot(wp.xz, uWind) * 5.0 + n2 * 5.0) * (1.0 - smoothstep(0.05, 0.25, fw));
     hd = (n2 - 0.5) * 0.15 + (n3 - 0.5) * 0.05 * fade + rip * 0.012 * (1.0 - veg) + (n4 - 0.5) * 0.008;`,
   terran: `
-    float above = alt - uWater;
+    float above = vAux;
     // grass, with dirt where it is worn; colours anchored on the world's ground colour
     col = grassTone(uC1, uC2, n0, n1);
     col = mix(col, col * vec3(1.12, 1.0, 0.75), smoothstep(0.55, 0.8, n2) * 0.4);   // small yellowing patches
@@ -384,7 +298,9 @@ const DETAIL = {
 };
 
 // env (normal quality): { tex: groundTextures(), cloudU }
-export function terrainMaterial(spec, low, env) {
+// clip: for the pieces of clipmap.js: { clip, eye, mid, sink } (their uniforms); far: the globe's own picture of the
+// region, for the ground further away than one can tell its kind: { tFar, uFarM, uFarO, uFarK } (descent.js)
+export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground?.far ?? null } = {}) {
   const c = spec.colors || {};
   const kind = KIND_FRAG[spec.kind] ? spec.kind : 'rock';
   const mat = low ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0xffffff, shininess: spec.kind === 'ice' ? 90 : 45 });
@@ -406,12 +322,13 @@ export function terrainMaterial(spec, low, env) {
     return t;
   };
   const u = {
+    ...clip, ...far,
     ...(real && { tPhotoN: { value: photo(real.photoNear) }, tPhotoF: { value: photo(real.photoFar) }, uPhoto: { value: new THREE.Vector4(spec.place.ox, spec.place.oz, real.near.half, real.far.half) } }),
     uC1: { value: new THREE.Color().fromArray((low ? (v) => v : natural)(c.ground || [0.5, 0.5, 0.5])) },
     uC2: { value: new THREE.Color().fromArray((low || spec.kind !== 'ocean' ? (v) => v : natural)(c.ground2 || c.ground || [0.4, 0.4, 0.4])) },
     uTime: { value: 0 },
-    uDay: { value: 1 }, uCurve: { value: 1 / (2 * Math.max(1000, spec.radiusKm * 1000)) },
-    uWater: { value: -1e6 }, uSnow: { value: spec.site?.snowM ?? 380 },
+    uDay: { value: 1 }, 
+    uSnow: { value: spec.site?.snowM ?? 1700 },
     uWind: { value: new THREE.Vector2(1, 0) },
     uHot: { value: Math.min(1, Math.max(0, ((spec.tempK || 200) - 300) / 900)) },
     uSunCol: { value: new THREE.Color(1, 1, 1) },
@@ -420,14 +337,20 @@ export function terrainMaterial(spec, low, env) {
     ...(!low && { tGA: env.tex.use(det.a), tGB: env.tex.use(det.b), tGR: env.tex.use(det.r ?? 'rock'), uGW: { value: new THREE.Vector3(...det.w) }, ...env.cloudU }),
   };
   mat.userData.u = u;
-  mat.defines = { ...mat.defines, ...(low && { TLOW: '' }), ...(map && { SITE_MAP: '' }), ...(real && { PLACE: '' }) };
-  patchMaterial(mat, 'terrain-' + kind + (low ? '-low' : '') + (map ? '-map' : '') + (real ? '-place' : ''), {
+  mat.defines = { ...mat.defines, ...(low && { TLOW: '' }), ...(map && { SITE_MAP: '' }), ...(real && { PLACE: '' }), ...(clip && { CLIP: '' }), ...(far && { FAR: '' }) };
+  patchMaterial(mat, 'terrain-' + kind + (low ? '-low' : '') + (map ? '-map' : '') + (real ? '-place' : '') + (clip ? '-clip' : '') + (far ? '-far' : ''), {
     uniforms: u,
     ...TERRAIN_GLSL,
     fragPars: `${GLSL_NOISE}${GRASS_GLSL}
       ${low ? '' : `${GROUND_GLSL}${CLOUD_GLSL} uniform sampler2D tGA, tGB, tGR; uniform vec3 uGW;`}
-      varying float vShade;
-      uniform vec3 uC1; uniform vec3 uC2; uniform float uTime; uniform float uDay; uniform float uWater; uniform vec2 uWind; uniform float uHot, uCurve;
+      varying float vShade, vAlt;
+      uniform vec3 uC1; uniform vec3 uC2; uniform float uTime; uniform float uDay; uniform vec2 uWind; uniform float uHot;
+      #ifdef CLIP
+        uniform vec4 uClip; uniform vec3 uMid; uniform float uSink;
+      #endif
+      #ifdef FAR
+        uniform sampler2D tFar; uniform mat3 uFarM; uniform vec3 uFarO, uFarK;
+      #endif
       #ifdef SITE_MAP
         uniform sampler2D tMap; uniform float uMapHalf;
       #endif
@@ -446,7 +369,13 @@ export function terrainMaterial(spec, low, env) {
       #endif`,
     fragColor: `
       vec3 wp = vWP; vec3 wn = normalize(vWN);
-      float slope = 1.0 - wn.y, alt = wp.y + dot(wp.xz, wp.xz) * uCurve;   // height above the site's own sphere, not above its tangent plane
+      #ifdef CLIP
+        if (max(abs(wp.x - uClip.x), abs(wp.z - uClip.y)) < uClip.z) discard;   // the finer grid is there
+        vec3 upW = normalize(wp - uMid);
+      #else
+        const vec3 upW = vec3(0.0, 1.0, 0.0);
+      #endif
+      float slope = 1.0 - dot(wn, upW), alt = vAlt;   // height above the globe, not above the site's level
       float dist = length(vViewPosition);
       float fade = 1.0 - smoothstep(15.0, ${low ? '60.0' : '140.0'}, dist);
       float fw = length(fwidth(wp.xz));                 // metres per pixel: fade detail before it aliases
@@ -456,14 +385,21 @@ export function terrainMaterial(spec, low, env) {
         float n0 = svn(wp.xz * 0.0021);
         float n1 = mix(0.5, sfbm(wp.xz * 0.012), 1.0 - smoothstep(0.35, 1.0, fw * 0.045));
       #endif
+      #ifdef FAR
+        // from high up: patches of many sizes, not a carpet of the ones that suit a walk
+        vec2 fr = vec2(0.83 * wp.x - 0.56 * wp.z, 0.56 * wp.x + 0.83 * wp.z);
+        vec2 wq = wp.xz + 700.0 * (vec2(svn(fr * 0.0009), svn(fr * 0.0009 + 17.0)) - 0.5) + 160.0 * (vec2(svn(wp.xz * 0.0043), svn(wp.xz * 0.0043 + 31.0)) - 0.5); fr += wq - wp.xz;
+        float wide = 0.2 * svn(wp.xz * 0.00005) + 0.19 * svn(fr * 0.00013 + 3.0) + 0.17 * svn(wq * 0.00031 + 9.0) + 0.15 * svn(fr * 0.0008) + 0.12 * svn(wq * 0.0021) + 0.1 * mix(svn(fr * 0.0052), 0.5, smoothstep(0.5, 1.5, fw * 0.0052)) + 0.07 * mix(svn(wq * 0.013), 0.5, smoothstep(0.5, 1.5, fw * 0.013)), highK = smoothstep(250.0, 2500.0, dist);
+        n0 = mix(n0, 0.5 + 0.9 * (wide - 0.5), highK); n1 = mix(n1, 0.5 + 0.9 * (wide - 0.5), highK);
+      #endif
       float n2 = mix(0.5, svn(wp.xz * 0.4), 1.0 - smoothstep(0.6, 2.0, fw * 0.4));
       ${low ? 'float n3 = mix(0.5, svn(wp.xz * 3.1), 1.0 - smoothstep(0.4, 1.5, fw * 3.1));' : 'float n3 = 0.5;'}   // (normal quality: from the close-up textures below)
       float n4 = 0.5;
       // horizontal sedimentary / lava-flow layers for cliffs (wobbling a little with position); flat ground skips it
       #ifdef TLOW
-        float strata = fract(wp.y * 0.45 + n1 * 2.5) * 0.6 + 0.2;
+        float strata = fract(alt * 0.45 + n1 * 2.5) * 0.6 + 0.2;
       #else
-        float strata = svn(vec2(wp.y * 0.45 + n1 * 2.5 + n2 * 0.4, wp.x * 0.002 + wp.z * 0.002));
+        float strata = svn(vec2(alt * 0.45 + n1 * 2.5 + n2 * 0.4, wp.x * 0.002 + wp.z * 0.002));
       #endif
       vec3 col = uC1; float hd = 0.0; vec3 glow = vec3(0.0);
       ${KIND_FRAG[kind]}
@@ -492,6 +428,22 @@ export function terrainMaterial(spec, low, env) {
       float sunVis = vShade * cloudSun(wp) * smoothstep(0.1, 0.75, gd.w);`}
       // cavity darkening: hollows in the bump field get less sky light
       col *= 0.85 + 0.15 * smoothstep(-0.15, 0.1, hd);
+      #ifdef FAR
+        vec3 fq = uFarM * wp + uFarO; vec3 seenFar = texture2D(tFar, fq.xy / fq.z * 0.5 + 0.5).rgb * uFarK.z;
+        // (the map's colours are purer than any ground is: they come in slowly, on the way up)
+        const vec3 LUM = vec3(0.3, 0.59, 0.11); seenFar = mix(col * clamp(dot(seenFar, LUM) / max(dot(col, LUM), 0.004), 0.3, 3.0), seenFar, 0.25 + 0.75 * smoothstep(log(uFarK.y), log(uFarK.y * 40.0), log(dist)));
+        seenFar *= 0.8 + 0.4 * wide; float farK = smoothstep(uFarK.x, uFarK.y, dist);
+        #ifdef CLIP
+          // open water, until the real sheet of it takes over close by (uSink)
+          float seaK = ${['terran', 'ocean', 'desert', 'ice', 'city'].includes(kind) ? 'smoothstep(0.4, -0.6, vAux) * (1.0 - uSink)' : '0.0'};
+          col = mix(col, mix(vec3(0.012, 0.045, 0.07), seenFar, farK), seaK); hd *= 1.0 - seaK; glow *= 1.0 - farK * 0.5;
+        #endif
+        col = mix(col, seenFar, farK); hd *= 1.0 - farK;
+        ${low ? '' : 'gN *= 1.0 - farK;'}
+        #ifdef CLIP
+          ${low ? '' : 'gN *= 1.0 - seaK; sunVis = mix(sunVis, vShade, max(farK, seaK));'}
+        #endif
+      #endif
       diffuseColor.rgb = col;`,
     fragNormal: `normal = sbump(-vViewPosition, normal, hd);
       ${low ? '' : 'normal = normalize(normal + mat3(viewMatrix) * gN);'}`,
@@ -504,14 +456,14 @@ export function terrainMaterial(spec, low, env) {
 // Steps out from the player that a ring lies at (the inverse of ringRadii).
 const ringAt = (r, N, Rmax, near) => Math.log(r / near + 1) / Math.log(Rmax / near + 1) * (N - 1);
 
-export function createTerrain(spec, hf, low, env = null) {
+// now: false: the first picture of the ground is worked out bit by bit by follow(), too
+export function createTerrain(spec, hf, low, env = null, now = true) {
   const N = low ? 84 : 200, M = low ? 112 : 288, NEAR = 2.2;
   const Rmax = groundRange(hf.R);
   const radii = ringRadii(N, Rmax, NEAR);
   const geo = polarGrid(N, M);
-  const aux = new Float32Array(N * M), shade = new Float32Array(N * M).fill(1);
-  geo.setAttribute('aux', new THREE.BufferAttribute(aux, 1));
-  geo.setAttribute('shade', new THREE.BufferAttribute(shade, 1));
+  const more = new Float32Array(3 * N * M).fill(1);   // height above water or how molten, height above the globe, share of sun
+  geo.setAttribute('more', new THREE.BufferAttribute(more, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N * M * 3).fill(0), 3));
   const cosT = new Float32Array(M), sinT = new Float32Array(M);
   for (let j = 0; j < M; j++) { cosT[j] = Math.cos(j / M * Math.PI * 2); sinT[j] = Math.sin(j / M * Math.PI * 2); }
@@ -522,15 +474,16 @@ export function createTerrain(spec, hf, low, env = null) {
 
   // Everything is worked out ring by ring into spare arrays and swapped in when complete, so that a walking player
   // never waits for the whole ground at once.
-  const P = new Float32Array(N * M * 3), NN = new Float32Array(N * M * 3), AX = new Float32Array(N * M), SH = new Float32Array(N * M).fill(1);
+  const P = new Float32Array(N * M * 3), NN = new Float32Array(N * M * 3), AX = new Float32Array(3 * N * M).fill(1);
   const sd = new THREE.Vector3().fromArray(spec.sun?.dir ?? [0, 1, 0]).normalize(), sl = Math.hypot(sd.x, sd.z);
   const shaded = !low && sd.y > -0.05 && sl > 0.05, elev = sd.y / Math.max(sl, 1e-3);
   function* work(cx, cz) {
     for (let i = 0; i < N; i++) {
+      const cell = i > 0 && radii[i] - radii[i - 1] > 12 ? (radii[i] - radii[i - 1]) * 0.5 : 0;
       for (let j = 0; j < M; j++) {
-        const k = i * M + j, x = cx + radii[i] * cosT[j], z = cz + radii[i] * sinT[j];
-        P[3 * k] = x; P[3 * k + 1] = hf.H(x, z); P[3 * k + 2] = z;
-        AX[k] = spec.kind === 'lava' ? hf.aux(x, z) : 0;
+        const k = i * M + j, x = cx + radii[i] * cosT[j], z = cz + radii[i] * sinT[j], y = hf.H(x, z, cell);
+        P[3 * k] = x; P[3 * k + 1] = y; P[3 * k + 2] = z;
+        AX[3 * k] = spec.kind === 'lava' ? hf.aux(x, z) : hf.water === null ? 1e4 : y - hf.waterAt(x, z); AX[3 * k + 1] = y - hf.frame.sag(x, z);
       }
       yield;
     }
@@ -566,7 +519,7 @@ export function createTerrain(spec, hf, low, env = null) {
               + (P[3 * (ii * M + M + jj) + 1] * (1 - v) + P[3 * (ii * M + M + jn) + 1] * v) * u;
             top = Math.max(top, (h - y) / t);
           }
-          SH[k / 3] = smooth(-0.02, 0.02, elev - top);
+          AX[k + 2] = smooth(-0.02, 0.02, elev - top);
         }
         yield;
       }
@@ -574,17 +527,16 @@ export function createTerrain(spec, hf, low, env = null) {
   }
   function swap(cx, cz) {
     centre.set(cx, cz);
-    for (const [name, a] of [['position', P], ['normal', NN], ['aux', AX], ['shade', SH]]) { geo.attributes[name].array.set(a); geo.attributes[name].needsUpdate = true; }
+    for (const [name, a] of [['position', P], ['normal', NN], ['more', AX]]) { geo.attributes[name].array.set(a); geo.attributes[name].needsUpdate = true; }
   }
   let job = null;
-  for (const _ of work(0, 0));
-  swap(0, 0);
+  if (now) { for (const _ of work(0, 0)); swap(0, 0); } else job = { x: 0, z: 0, it: work(0, 0) };
   return {
-    mesh, Rmax,
+    mesh, Rmax, get ready() { return centre.x < 1e8; },
     // share of the sun that the terrain lets through to (x, z)
     shadeAt(x, z) {
       const px = x - centre.x, pz = z - centre.y, i = Math.min(N - 1, Math.max(1, Math.round(ringAt(Math.hypot(px, pz), N, Rmax, NEAR))));
-      return shade[i * M + ((Math.round(Math.atan2(pz, px) / 6.283185307 * M) + M) % M)];
+      return more[3 * (i * M + ((Math.round(Math.atan2(pz, px) / 6.283185307 * M) + M) % M)) + 2];
     },
     // height of the ground as it is drawn at (x, z): between the grid's points it can differ a little from H
     meshAt(x, z) {
@@ -598,7 +550,7 @@ export function createTerrain(spec, hf, low, env = null) {
     // picture, or at once after a jump. A fast vehicle asks for the place where it will be, earlier and with more time.
     follow(x, z, ms = 2.5, off = 30) {
       const d = Math.hypot(x - centre.x, z - centre.y);
-      if (d > 200 + 8 * off) { job = null; for (const _ of work(x, z)); swap(x, z); return; }
+      if (d > 200 + 8 * off && centre.x < 1e8) { job = null; for (const _ of work(x, z)); swap(x, z); return; }
       if (!job && d > off) job = { x, z, it: work(x, z) };
       if (!job) return;
       const t = performance.now();
@@ -612,7 +564,7 @@ export function createTerrain(spec, hf, low, env = null) {
 // dispersion, omega = sqrt(g k)) plus scrolling noise ripples. Shading: Schlick Fresnel between the water body colour
 // (absorption makes deep water dark and shallow water show the bottom) and the reflected sky, evaluated with the same
 // scattering model as the dome; a sharp sun glint plus a broader sheen; foam where the water gets shallow.
-export function createWater(spec, hf, level, Rmax, low, colors, atmoU, cloudU = {}) {
+export function createWater(spec, hf, Rmax, low, colors, atmoU, cloudU = {}, now = true) {
   const N = low ? 60 : 90, M = low ? 96 : 128;
   const radii = ringRadii(N, Rmax, 3);
   const geo = polarGrid(N, M);
@@ -730,9 +682,9 @@ export function createWater(spec, hf, level, Rmax, low, colors, atmoU, cloudU = 
       for (let j = 0; j < M; j++) {
         const k = i * M + j, t = j / M * Math.PI * 2;
         const x = cx + radii[i] * Math.cos(t), z = cz + radii[i] * Math.sin(t);
-        const curv = (x * x + z * z) / (2 * hf.R);
-        p[3 * k] = x; p[3 * k + 1] = level - curv; p[3 * k + 2] = z;
-        DW[k] = i > N - 6 ? 50 : level - curv - hf.H(x, z);
+        const level = hf.waterAt(x, z), cell = i > 0 ? (radii[i] - radii[i - 1]) * 0.4 : 0;
+        p[3 * k] = x; p[3 * k + 1] = level; p[3 * k + 2] = z;
+        DW[k] = level - hf.H(x, z, cell > 10 ? cell : 0);
       }
       yield;
     }
@@ -752,13 +704,13 @@ export function createWater(spec, hf, level, Rmax, low, colors, atmoU, cloudU = 
     geo.setIndex(idx);
     geo.computeBoundingSphere();
   }
-  for (const _ of build(0, 0));
   let job = null;
+  if (now) for (const _ of build(0, 0)); else job = build(0, 0);
   return {
-    mesh,
+    mesh, get ready() { return centre.x < 1e8; },
     follow(x, z, ms = 2) {
       const d = Math.hypot(x - centre.x, z - centre.y);
-      if (d > 400) { job = null; for (const _ of build(x, z)); return; }
+      if (d > 400 && centre.x < 1e8) { job = null; for (const _ of build(x, z)); return; }
       if (!job && d > 45) job = build(x, z);
       const t = performance.now();
       while (job && performance.now() - t < ms) if (job.next().done) job = null;

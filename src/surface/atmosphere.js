@@ -82,6 +82,8 @@ export function atmosphereUniforms() {
     uTauMs: { value: new THREE.Vector3() },
     uTauMx: { value: 0 },
     uMieG: { value: new THREE.Vector3(0.75, 0.75, 0.75) },
+    uEye: { value: new THREE.Vector4(0, 1, 0, 0) },      // straight up where the eye is, and how high it is (m)
+    uRp: { value: 6.4e6 },                               // radius of the globe, m
     uHs: { value: 8000 }, uDusty: { value: 0 },
     uAtmOn: { value: 0 },
     uNightSky: { value: new THREE.Vector3(0.002, 0.0025, 0.004) },
@@ -105,19 +107,24 @@ export function applyAtmosphere(u, prm, sunDir, sunCol, alive) {
   u.uAtmOn.value = prm.on ? 1 : 0;
 }
 
+// how much brighter one sees under a sky so thick that little light gets through it (Venus): eyes adapt
+export const gloom = (sun, sky) => clamp((0.5 / Math.max(1e-6, sun / Math.PI + sky)) ** 0.75, 1, 12);
+
 export const SKY_E = 1.7;   // sky radiance per unit sun colour (sun-lit white ground reads ~1.0 by comparison)
 
 // GLSL twin of the model. atmoScatter(dir, mR, mM, out T) returns the in-scattered radiance along a path whose
 // Rayleigh / Mie optical lengths are mR / mM zenith-units; T receives the path transmittance.
 export const ATMO_GLSL = /* glsl */`
-uniform vec3 uSunDir, uSunE, uTauR, uTauRx, uTauMs, uMieG, uNightSky, uSunG, uSkyAmb, uSkyZen, uSkyHor; uniform float uTauMx, uHs, uAtmOn, uDusty;
+uniform vec3 uSunDir, uSunE, uTauR, uTauRx, uTauMs, uMieG, uNightSky, uSunG, uSkyAmb, uSkyZen, uSkyHor; uniform float uTauMx, uHs, uAtmOn, uDusty, uRp; uniform vec4 uEye;
+float atmoSunAt = -9.0;   // height of the sun (sine) where the light is scattered, if that is not where the eye is
 float atmoAirmass(float c) {
   c = clamp(c, 0.0, 1.0);
   float zd = degrees(acos(c));
   return 1.0 / (c + 0.50572 * pow(max(96.07995 - zd, 1e-3), -1.6364));
 }
+float atmoSunY() { return atmoSunAt > -8.0 ? atmoSunAt : dot(uSunDir, uEye.xyz); }
 vec3 atmoSunT() {   // transmittance of the sunlight down to the scattering layer (with the planet's shadow at night)
-  float s = uSunDir.y;
+  float s = atmoSunY();
   // light reaching the air a few km up still arrives when the sun has just set at the ground
   float m = atmoAirmass(s + 0.06) * 0.8;
   return exp(-(uTauRx + vec3(uTauMx)) * m) * smoothstep(-0.16, 0.02, s);
@@ -136,15 +143,27 @@ vec3 atmoScatter(vec3 d, float mR, float mM, out vec3 T) {
   vec3 L = uSunE * sunT * ph * one;
   // multiple scattering (very rough): an isotropic share of the scattered light, stronger in thick atmospheres
   float thick = clamp(dot(uTauR + uTauMs, vec3(0.333)), 0.0, 3.0);
-  vec3 sunTz = exp(-(uTauRx + vec3(uTauMx)) * 1.2) * smoothstep(-0.2, 0.05, uSunDir.y);
-  L += uSunE * sunTz * (tR + (0.4 + 0.5 * uDusty) * tMs) * one * (0.12 + 0.18 * thick + 0.6 * uDusty) * clamp(uSunDir.y + 0.15, 0.15, 1.2 - 0.65 * uDusty);
+  vec3 sunTz = exp(-(uTauRx + vec3(uTauMx)) * 1.2) * smoothstep(-0.2, 0.05, atmoSunY());
+  L += uSunE * sunTz * (tR + (0.4 + 0.5 * uDusty) * tMs) * one * (0.12 + 0.18 * thick + 0.6 * uDusty) * clamp(atmoSunY() + 0.15, 0.15, 1.2 - 0.65 * uDusty);
   L += uNightSky * (1.0 - T) * 3.0;
   return L * uAtmOn;
 }
-// Sky radiance seen along direction d (ground level, looking out of the atmosphere).
+// Air along a line of sight that leaves the atmosphere, in zenith units: looking up from height h, or down past the globe's
+// edge and out again on the other side (scale height H).
+float atmoPath(float mu, float h, float H) {
+  float here = exp(-h / H);
+  if (mu >= 0.0) return atmoAirmass(mu) * here;
+  float low = (uRp + h) * sqrt(max(0.0, 1.0 - mu * mu)) - uRp;
+  return max(0.0, 2.0 * atmoAirmass(0.0) * exp(-max(low, 0.0) / H) - atmoAirmass(-mu) * here);
+}
+// Sky radiance seen along direction d (looking out of the atmosphere).
 vec3 atmoSky(vec3 d, out vec3 T) {
-  float m = atmoAirmass(d.y);
-  return atmoScatter(d, m, m, T);
+  float mu = dot(d, uEye.xyz), h = uEye.w;
+  if (h < 1.0) { float m = atmoAirmass(mu); return atmoScatter(d, m, m, T); }
+  if (mu < 0.0) atmoSunAt = dot(uSunDir, normalize(uEye.xyz - d * mu));   // where the line of sight is lowest
+  vec3 L = atmoScatter(d, atmoPath(mu, h, uHs), atmoPath(mu, h, uHs * 0.3), T);
+  atmoSunAt = -9.0;
+  return L;
 }
 // Aerial perspective for a surface point at distance dist (m) seen along d from height y0 to height y1.
 vec3 atmoAerial(vec3 d, float dist, float yAvg, out vec3 T) {
@@ -152,7 +171,18 @@ vec3 atmoAerial(vec3 d, float dist, float yAvg, out vec3 T) {
   float mR = dist / uHs * dens;
   // aerosols hug the ground: shorter scale height
   float mM = dist / (uHs * 0.3) * exp(-clamp(yAvg, -2000.0, 40000.0) / (uHs * 0.3));
-  return atmoScatter(d, mR, mM, T);
+  float h = uEye.w, k = smoothstep(800.0, 3000.0, h);
+  if (k > 0.0) {      // from up high: the air above the lower end, less what is above the higher end
+    vec3 q = uEye.xyz * (uRp + h) + d * dist; float l = length(q), h1 = max(l - uRp, 0.0); q /= l;
+    float m1 = -dot(d, q), m0 = -dot(d, uEye.xyz); bool up = h1 > h;
+    float a = up ? h : h1, b = up ? h1 : h, ma = atmoAirmass(max(up ? -m0 : m1, 0.0)), mb = atmoAirmass(max(up ? -m1 : m0, 0.0)), HM = uHs * 0.3;
+    mR = mix(mR, max(0.0, exp(-a / uHs) * ma - exp(-b / uHs) * mb), k);
+    mM = mix(mM, max(0.0, exp(-a / HM) * ma - exp(-b / HM) * mb), k);
+    atmoSunAt = mix(dot(uSunDir, uEye.xyz), dot(uSunDir, q), k);
+  }
+  vec3 L = atmoScatter(d, mR, mM, T);
+  atmoSunAt = -9.0;
+  return L;
 }
 `;
 
@@ -189,11 +219,11 @@ export function skyRadianceJS(prm, sunDir, sunCol, alive, d, noAureole = false) 
 }
 
 // Colour of the direct sunlight at the ground (after extinction along the sun's air mass).
-export function sunAtGroundJS(prm, sunDir, sunCol) {
+export function sunAtGroundJS(prm, sunDir, sunCol, thin = 1) {   // thin: share of the air that is above
   if (!prm.on) return sunCol.slice();
   const m = airmass(sunDir.y);
   const tx = prm.tauRx.toArray();
-  return sunCol.map((v, c) => v * Math.exp(-(tx[c] + prm.tauMext) * m));
+  return sunCol.map((v, c) => v * Math.exp(-(tx[c] + prm.tauMext) * m * thin));
 }
 
 function smoothstepJS(a, b, x) { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
