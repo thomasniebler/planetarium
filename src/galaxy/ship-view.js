@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createShip } from '../surface/props.js';
+import { createShip } from '../surface/ship.js';
 
 // A chase view composited in its own metre-sized scene. A camera-space offset
 // avoids subtracting metre distances from kpc coordinates and preserves aiming.

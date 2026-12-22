@@ -172,7 +172,13 @@ vec3 grassTone(vec3 c1, vec3 c2, float n0, float n1) {
   return mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.8);   // real grass is less saturated than a swatch
 }`;
 // Real ground is darker than the colour one would name it by: share of the light that comes back, relative to the swatch.
-export const ALBEDO = { terran: 0.8, ocean: 0.62, desert: 0.6, rock: 0.8, ice: 0.85, lava: 1, city: 0.9 };
+// Green as plants really are: the planets' map colours are too pure and too bright for a meadow at one's feet.
+export function natural(c) {
+  if (!(c[1] > c[0] && c[1] > c[2])) return c;
+  const l = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2], m = [1.3, 0.95, 0.66];
+  return c.map((v, i) => 0.62 * (l + (v - l) * 0.86) * m[i]);
+}
+export const ALBEDO = { terran: 0.8, ocean: 0.62, desert: 0.44, rock: 0.8, ice: 0.85, lava: 1, city: 0.9 };
 
 const TERRAIN_GLSL = {
   vertexPars: `attribute float aux; attribute float shade; varying float vAux; varying float vShade; varying vec3 vWP; varying vec3 vWN;
@@ -214,6 +220,7 @@ const KIND_FRAG = {
     // wind-blown dust over darker basaltic ground; dune ripples across the wind; pebble lag and layered rock faces
     col = mix(uC1, uC2, smoothstep(0.35, 0.75, n1 * 0.7 + n0 * 0.3));
     col = mix(col, uC1 * vec3(1.12, 1.05, 0.95), smoothstep(0.55, 0.8, n0) * 0.5);   // bright dust deposits
+    col = mix(vec3(dot(col, vec3(0.4, 0.45, 0.15))), col, 0.82) * vec3(0.98, 1.04, 1.0);      // dust is butterscotch, not orange
     col *= 0.88 + 0.22 * n2;
     float rip = sin(dot(wp.xz, uWind) * 6.0 + n2 * 4.0 + n3 * 1.5);
     float ripF = 1.0 - smoothstep(0.05, 0.25, fw);
@@ -242,8 +249,8 @@ const KIND_FRAG = {
     col = mix(uC1, uC2, smoothstep(0.3, 0.7, n1)) * (0.75 + 0.4 * n2);
     // ropy pahoehoe wrinkles on the cooled crust
     float rope = sin(dot(wp.xz, vec2(0.8, 0.6)) * 9.0 + n2 * 9.0) * (1.0 - smoothstep(0.05, 0.2, fw)) * uHot;
-    vec2 vo = svor(wp.xz * 0.11 + 3.0);
-    float cw = 0.03 + fw * 0.13;
+    vec2 vo = svor(wp.xz * 0.11 + 3.0 + 0.55 * (vec2(svn(wp.xz * 0.16), svn(wp.zx * 0.16 + 9.0)) - 0.5) + 0.3 * (vec2(svn(wp.xz * 0.6), svn(wp.zx * 0.6 + 5.0)) - 0.5) + 0.07 * (vec2(n2, svn(wp.zx * 2.3)) - 0.5));
+    float cw = 0.012 + 0.04 * svn(wp.xz * 0.9) * n1 + fw * 0.11;
     float crack = (1.0 - smoothstep(0.0, cw, vo.y - vo.x)) * (1.0 - smoothstep(0.3, 1.5, fw * 0.66));
     crack *= 0.25 + 0.75 * uHot;          // cold volcanic moons (Io) only get faint fissures
     hd = (n2 - 0.5) * 0.4 + (n3 - 0.5) * 0.06 * fade + rope * 0.015 * fade + (n4 - 0.5) * 0.012 - crack * 0.08;
@@ -279,10 +286,10 @@ const KIND_FRAG = {
       float dirt = 0.0;
     #else
       float tuft = svn(wp.xz * vec2(9.0, 3.0)) * 0.5 + svn(wp.xz * vec2(3.0, 9.0) + 5.0) * 0.5;
-      float dirt = smoothstep(0.7, 0.8, svn(wp.xz * 0.09) * 0.7 + n2 * 0.3) * (1.0 - smoothstep(1.5, 6.0, fw));
+      float dirt = smoothstep(0.76, 0.84, svn(wp.xz * 0.09) * 0.7 + n2 * 0.3) * (1.0 - smoothstep(1.5, 6.0, fw));
     #endif
     col *= 0.82 + 0.3 * mix(0.5, tuft, fade);
-    col = mix(col, mix(uC2, uC1, 0.3) * (0.55 + 0.3 * n3), dirt * 0.6);
+    col = mix(col, mix(uC2, uC1, 0.3) * vec3(0.4, 0.34, 0.27), dirt * 0.8);
     // distant hillsides read as forest canopy (dark, mottled) where the forest noise says so
     float forest = smoothstep(0.52, 0.62, n0 * 0.6 + n1 * 0.4) * smoothstep(500.0, 1500.0, dist);
     col = mix(col, uC1 * vec3(0.4, 0.5, 0.4) * (0.7 + 0.6 * n1), forest);
@@ -324,9 +331,9 @@ const KIND_FRAG = {
     #endif
     // pale granite setts with a few darker and warmer stones, a slate-dark inner disc, a brass-and-terracotta mosaic ring
     vec3 stone = mix(vec3(0.62, 0.63, 0.65), vec3(0.42, 0.43, 0.47), step(0.75, tone));
-    stone = mix(stone, vec3(0.6, 0.48, 0.4), step(0.93, tone)) * (0.92 + 0.12 * fract(tone * 7.0));
+    stone = mix(stone, vec3(0.5, 0.44, 0.38), step(0.93, tone)) * (0.92 + 0.12 * fract(tone * 7.0));
     stone = mix(stone, vec3(0.2, 0.22, 0.26), smoothstep(12.5, 12.0, r));
-    stone = mix(stone, mix(vec3(0.75, 0.6, 0.32), vec3(0.55, 0.25, 0.18), step(0.5, fract(ang * 16.0 / 6.2832 + tone * 0.0))),
+    stone = mix(stone, mix(vec3(0.46, 0.4, 0.3), vec3(0.33, 0.24, 0.2), step(0.5, fract(ang * 16.0 / 6.2832 + tone * 0.0))),
       smoothstep(0.8, 0.2, abs(r - 22.0)));
     // sidewalks: square slabs; streets: asphalt with dashed lane lines
     vec2 tile = abs(fract(wp.xz / 2.0) - 0.5);
@@ -383,8 +390,8 @@ export function terrainMaterial(spec, low, env) {
     mat.addEventListener('dispose', () => tint.dispose());
   }
   const u = {
-    uC1: { value: new THREE.Color().fromArray(c.ground || [0.5, 0.5, 0.5]) },
-    uC2: { value: new THREE.Color().fromArray(c.ground2 || c.ground || [0.4, 0.4, 0.4]) },
+    uC1: { value: new THREE.Color().fromArray((low ? (v) => v : natural)(c.ground || [0.5, 0.5, 0.5])) },
+    uC2: { value: new THREE.Color().fromArray((low || spec.kind !== 'ocean' ? (v) => v : natural)(c.ground2 || c.ground || [0.4, 0.4, 0.4])) },
     uTime: { value: 0 },
     uDay: { value: 1 }, uCurve: { value: 1 / (2 * Math.max(1000, spec.radiusKm * 1000)) },
     uWater: { value: -1e6 },
@@ -572,8 +579,8 @@ export function createWater(spec, hf, level, Rmax, low, colors, atmoU, cloudU = 
   geo.setAttribute('depth', new THREE.BufferAttribute(depthA, 1));
   const u = {
     ...atmoU, ...cloudU, ...THREE.UniformsLib.fog,
-    uTime: { value: 0 }, uAmp: { value: spec.kind === 'ocean' ? 1 : 0.35 },
-    uDeep: { value: colors.water.clone() }, uShallow: { value: colors.shallow },
+    uTime: { value: 0 }, uAmp: { value: spec.kind === 'ocean' ? 1 : 0.16 },
+    uDeep: { value: colors.water.clone() }, uShallow: { value: low || spec.kind === 'ocean' ? colors.shallow : new THREE.Color(0.055, 0.075, 0.05) },      // lakes: brown-green, not a lagoon
   };
   const WAVES = `
     uniform float uTime; uniform float uAmp;
@@ -629,9 +636,9 @@ export function createWater(spec, hf, level, Rmax, low, colors, atmoU, cloudU = 
         vec2 gw = wavesD(vWP.xz, uTime) * smoothstep(0.0, 1.5, vDepth);
         float fd = 1.0 - smoothstep(20.0, 180.0, dist);
         vec2 q = vWP.xz;
-        gw += (vec2(svn(q * 1.3 + uTime * 0.4), svn(q.yx * 1.1 - uTime * 0.3)) - 0.5) * 0.22 * fd * (0.3 + uAmp);
+        gw += (vec2(svn(q * 1.3 + uTime * 0.4), svn(q.yx * 1.1 - uTime * 0.3)) - 0.5) * 0.22 * fd * (0.05 + uAmp);
         #ifndef WATER_LOW
-          gw += (vec2(svn(q * 4.1 - uTime * 0.9), svn(q.yx * 3.7 + uTime * 0.8)) - 0.5) * 0.12 * fd * fd;
+          gw += (vec2(svn(q * 4.1 - uTime * 0.9), svn(q.yx * 3.7 + uTime * 0.8)) - 0.5) * 0.12 * fd * fd * (0.15 + 0.85 * uAmp);
         #endif
         // far away the ripples average out: flatten the normal to avoid sparkly aliasing
         vec3 n = normalize(vec3(-gw.x, 1.0, -gw.y) + vec3(0.0, smoothstep(300.0, 3000.0, dist) * 2.0, 0.0));

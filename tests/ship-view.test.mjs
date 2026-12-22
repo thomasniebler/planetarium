@@ -5,7 +5,7 @@ import { createShipView } from '../src/galaxy/ship-view.js';
 test('ship and pulse render in a separate camera pass, including when the model is hidden', t => {
   const nop = () => {};
   const ctx = { fillRect: nop, beginPath: nop, moveTo: nop, lineTo: nop, stroke: nop, arc: nop, fill: nop,
-    save: nop, translate: nop, rotate: nop, fillText: nop, restore: nop, createLinearGradient: () => ({ addColorStop: nop }) };
+    save: nop, translate: nop, rotate: nop, scale: nop, fillText: nop, restore: nop, createLinearGradient: () => ({ addColorStop: nop }) };
   const original = globalThis.document;
   globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
   t.after(() => { if (original === undefined) delete globalThis.document; else globalThis.document = original; });

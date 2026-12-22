@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { rng, hash, smooth } from './noise.js';
 import { heightField, createTerrain, createWater } from './terrain.js';
 import { createSky } from './sky.js';
-import { createShip, createPistol, createItem, rockGeometry, boulderGeometry, rockMaterial, rockMaterialHQ, rockUniforms, towerMaterial, createTraffic, createPlatform, createClouds,
+import { createShip, createPistol, createItem } from './ship.js';
+import { rockGeometry, boulderGeometry, rockMaterial, rockMaterialHQ, rockUniforms, towerMaterial, createTraffic, createPlatform, createClouds,
   createPlaza, PLATFORM_R, GATE } from './props.js';
 import { atmosphereParams, atmosphereUniforms, applyAtmosphere, skyRadianceJS, sunAtGroundJS, acesToSRGB, CHEAP_ACES_OK } from './atmosphere.js';
 import { createPost } from './post.js';
@@ -13,7 +14,7 @@ import { groundTextures } from './groundtex.js';
 import { createCloudSky } from './clouds.js';
 import { createNearMap, createGrass, createStones } from './cover.js';
 import { createTrees } from './vegetation.js';
-import { createForest } from './trees.js';
+import { createForest, createPlanting } from './trees.js';
 import { createCreatures, raySphere, ALIEN_LAST, ALIEN_HELLO, WISE_HELLO, WISE_TALK, WISE_LAST, WISE_MISS, WISE_NAME } from './creatures.js';
 import { createParticles, createBeam, createScorches, createFader } from './fx.js';
 import * as TX from './texts.js';
@@ -95,7 +96,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   const overlay = new THREE.Scene();
   const ocam = new THREE.PerspectiveCamera(70, 1, 0.01, 10);
   const pistol = createPistol(LOW);
-  pistol.scale.setScalar(0.42);
+  pistol.scale.setScalar(0.36);
   const osun = new THREE.DirectionalLight(0xffffff, 2.2), ohemi = new THREE.HemisphereLight(0xffffff, 0x222222, 0.8);
   overlay.add(pistol, osun, ohemi, osun.target);
   const fader = createFader();
@@ -180,12 +181,12 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     const isOcean = spec.kind === 'ocean';
     const count = isOcean ? Math.round(22 * (spec.life?.plants ?? 1)) : Math.round((LOW ? 170 : 420) * (spec.life?.plants ?? 1));
     const trees = (LOW ? createTrees : createForest)({
-      spec, R, low: LOW, H: S.hf.H, count: count * (LOW ? 1 : isOcean ? 1.6 : 6), windK: windStrength(spec),
+      spec, R, low: LOW, H: S.hf.H, count: Math.round(count * (LOW ? 1 : isOcean ? 2.2 : 22)), windK: windStrength(spec),
       ...(!LOW && { ground: world.terrain.mesh.material.userData.u, cloudU, shade: world.terrain.shadeAt }),
       placeOk: (x, z) => (Math.hypot(x, z) > 12 ? fertile(x, z, isOcean ? 2.2 : 0.6) : null),
     });
     for (const m of trees.meshes) world.group.add(m);
-    world.trees = trees;
+    world.trees = trees; trees.setDensity?.(DETAIL_STEPS[S.detail].cover);
   }
 
   // Wind sway scales with air density (none in vacuum, a gentle breeze on Earth, more on thick worlds).
@@ -302,6 +303,16 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     plaza.traverse((o) => { if (o.isMesh) { o.castShadow = SHADOWS && !o.userData.noShadow; o.receiveShadow = SHADOWS; } });
     world.group.add(plaza);
     world.plaza = plaza;
+    if (!LOW) {      // shrubs in the planters, trees around the plaza and along the pavements
+      const T = rng(spec.seed + 808), spots = { bush: [], ash: [], birch: [] };
+      for (let i = 0; i < 10; i++) { const a = (i + 0.5) / 10 * Math.PI * 2; for (let k = 0; k < 3; k++) { const x = Math.cos(a) * 26 + (T() - 0.5) * 1.5, z = Math.sin(a) * 26 + (T() - 0.5) * 1.5; spots.bush.push([x, S.hf.H(x, z) + 0.45, z, 0.7 + 0.35 * T()]); } }
+      for (let i = 0; i < 14; i++) { const a = (i + 0.5) / 14 * Math.PI * 2, x = Math.cos(a) * 40, z = Math.sin(a) * 40; if (Math.min(Math.abs(x), Math.abs(z)) > 8) spots.ash.push([x, S.hf.H(x, z), z, 0.5 + 0.12 * T()]); }
+      for (const s of [-1, 1]) for (const side of [-7.6, 7.6]) for (let d = 54; d < 230; d += 13) for (const flip of [0, 1]) {
+        const x = flip ? side : s * d, z = flip ? s * d : side; if (Math.abs(((flip ? z : x) + 26 + 5200) % 52 - 26) > 9 && T() < 0.85) spots[flip ? 'birch' : 'ash'].push([x, S.hf.H(x, z), z, 0.45 + 0.15 * T()]);
+      }
+      world.planting = createPlanting({ seed: spec.seed, leaf: new THREE.Color(0.1, 0.15, 0.045), windK: windStrength(spec), ground: world.terrain.mesh.material.userData.u, cloudU, spots });
+      world.group.add(world.planting.group);
+    }
   }
 
   function disposeWorld() {
@@ -384,7 +395,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     }
     ship.position.set(shipXZ.x, gas ? 0 : S.hf.H(0, 0) - 0.05, shipXZ.z);
     ship.rotation.y = R() * 6.28;
-    ship.userData.hull.color.set(0xd8dde6);
+    ship.userData.hull.color.set(0xffffff);
     S.shipZaps = 0;
 
     world.creatures = createCreatures({
@@ -519,10 +530,15 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   }
   // Image-based light for the shiny things (ship, pistol, deck): the current sky, pre-filtered (normal quality only).
   let pmrem = null, envRT = null;
-  const envScene = new THREE.Scene();
+  const envScene = new THREE.Scene(); let envGround = null;
   function buildEnvironment() {
     if (LOW) return;
-    if (!envScene.children.length) envScene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), sky.domeMaterial));
+    if (!envScene.children.length) {
+      envScene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), sky.domeMaterial));
+      envGround = new THREE.Mesh(new THREE.SphereGeometry(90, 24, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshBasicMaterial({ side: THREE.BackSide }));
+      envScene.add(envGround);
+    }
+    envGround.material.color.copy(hemi.groundColor).multiplyScalar(hemi.intensity / Math.PI);   // the lit ground, seen in shiny metal
     pmrem ??= new THREE.PMREMGenerator(renderer);
     const old = envRT;
     envRT = pmrem.fromScene(envScene, 0.03, 0.1, 1000);
@@ -851,8 +867,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
       }
       case 'item': {
         const it = best.ref; it.alive = false; it.mesh.visible = false;
-        puff(it.mesh.position, [0x9a6b3a, 0x7a5028, 0xc08a50, 0xffcc66], 90, 3.5, 4, 1);
-        say(it.id === 'crate' ? 'The crate explodes into planks and packing peanuts. Well, that\'s one way to deliver it.' : `The ${it.id} goes poof.`, 5);
+        puff(it.mesh.position, [0x8b8f90, 0x5a5d60, 0xc8cac8, 0xffcc66], 90, 3.5, 4, 1);
+        say(it.id === 'crate' ? 'The case bursts into sheet metal and packing peanuts. Well, that\'s one way to deliver it.' : `The ${it.id} goes poof.`, 5);
         break;
       }
       case 'ship': {
@@ -937,7 +953,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   }
   function setDetail(k) {
     S.detail = Math.max(0, Math.min(DETAIL_STEPS.length - 1, k));
-    S.world?.cover?.setDensity(DETAIL_STEPS[S.detail].cover);
+    S.world?.cover?.setDensity(DETAIL_STEPS[S.detail].cover); S.world?.trees?.setDensity?.(DETAIL_STEPS[S.detail].cover);
   }
 
   function update(dt) {
@@ -1040,18 +1056,19 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     clouds?.update(S.t);
     sky.update(dt, camera, S.starVis, bodyLight, S.t);
     if (sky.state.dead && !S.envDead && sky.state.deadT > 1) { clouds?.repaint(S.t); buildEnvironment(); }   // the star is gone: relight
+    wd.planting?.update(S.t);
     if (wd.water) wd.water.mesh.material.userData.u.uTime.value = S.t;
     if (wd.clouds) wd.clouds.update(S.t);
     if (wd.traffic) { wd.traffic.material.uniforms.uTime.value = S.t; wd.traffic.material.uniforms.uScale.value = renderer.domElement.height / 2; }
     if (wd.platform) wd.platform.userData.beacon.color.setRGB(S.t % 1.2 < 0.25 ? 1 : 0.25, 0.05, 0.03);
-    ship.userData.flame.material.color.setRGB(1, 0.55 + 0.15 * Math.sin(S.t * 31), 0.25);
+    ship.userData.flame.material.color.setRGB(0.02, 0.008, 0.004);      // engines off, still a little warm
 
     // pistol: walk bob + recoil
     S.recoil = Math.max(0, S.recoil - dt * 6);
     const bob = S.grounded ? Math.hypot(S.vel.x, S.vel.z) : 0;
-    pistol.position.set(0.15 + Math.sin(S.t * 6) * 0.004 * bob, -0.12 + Math.abs(Math.cos(S.t * 6)) * 0.005 * bob - S.recoil * 0.006, -0.4 + S.recoil * 0.03);
+    pistol.position.set(0.15 + Math.sin(S.t * 6) * 0.004 * bob, -0.128 + Math.abs(Math.cos(S.t * 6)) * 0.005 * bob - S.recoil * 0.006, -0.4 + S.recoil * 0.03);
     pistol.rotation.set(0.1 + S.recoil * 0.25, 0.2, 0);
-    pistol.userData.tipMat.color.setRGB(0.4 + S.recoil, 1, 0.8);
+    pistol.userData.tipMat.color.setRGB(0.05 + S.recoil, 0.16 + 1.4 * S.recoil, 0.13 + 1.1 * S.recoil);
 
     // hints
     let hint = '';

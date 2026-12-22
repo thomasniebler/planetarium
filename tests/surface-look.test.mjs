@@ -41,3 +41,11 @@ test('the travelling height map holds the right height everywhere around the wal
     }
   }
 });
+
+test('plant green is toned down, other ground colours are left alone', async () => {
+  const { natural } = await import('../src/surface/terrain.js');
+  const g = [0.22, 0.42, 0.14], n = natural(g);
+  assert.ok(n[1] > n[0] && n[0] > n[2], 'still green, leaning to yellow');
+  assert.ok(n[1] < 0.7 * g[1] && n[0] / n[1] > g[0] / g[1]);
+  assert.deepEqual(natural([0.62, 0.32, 0.17]), [0.62, 0.32, 0.17]);
+});
