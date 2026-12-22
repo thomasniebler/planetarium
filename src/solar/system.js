@@ -18,6 +18,8 @@ import { createEffects } from './effects.js';
 import { createMeteorLayer } from './meteors.js';
 import { createBelts } from './belts.js';
 import { createPilot } from './pilot.js';
+import { createDots } from './dots.js';
+import { trueDistance } from '../galaxy/gravity.js';
 import { readSiteOf } from './landing.js';
 
 export const U = 1e5;
@@ -233,6 +235,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
 
   // --- the ship, flown among the bodies at their true size (see pilot.js) ---------------------------
   const pilot = createPilot({ sim, bodies, camera, dom: renderer.domElement, landable: (i) => i !== 0 && !BODIES[i].guest });
+  const dots = createDots(scene, bodies.map((b) => b.color));
   let magBeforePilot = null;
   const beamGeo = new THREE.BufferGeometry();
   beamGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
@@ -240,7 +243,10 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   beam.frustumCulled = false; beam.visible = false; beam.renderOrder = 7; scene.add(beam);
   let beamAge = 9, beamFrom = null, beamTo = null; // AU, layer axes
   function setPilot(on) {
-    if (on && magBeforePilot === null) { magBeforePilot = params.magnification; params.magnification = 1; }
+    if (on && magBeforePilot === null) {
+      clearTrails(); // at the time-lapse before, a moon's trail was a zigzag right across its planet
+      magBeforePilot = params.magnification; params.magnification = 1;
+    }
     if (!on && magBeforePilot !== null) { params.magnification = magBeforePilot; magBeforePilot = null; }
     controls.enabled = !on && owning;
     refreshGui();
@@ -563,7 +569,9 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   let lookOffset = null, pilotEvent = null;
 
   // physics, and the camera if this layer owns it. run: whether the clock is running here
-  function step(dtReal, run) {
+  // fov: the page's field of view (it widens on board)
+  function step(dtReal, run, fov = camera.fov) {
+    if (owning && camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     timeUniform.value += dtReal;
     let advanced = 0;
     // on board the planets move in real time: at the usual time-lapse they would not be there when the ship arrives
@@ -671,7 +679,14 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       beam.geometry.attributes.position.needsUpdate = true;
       beam.material.opacity = 1 - beamAge / 0.3; beam.visible = true;
     } else beam.visible = false;
-    belts.update({ t: sim.t, sun: sunPos, fade: beltFade, pixelRatio: renderer.getPixelRatio(), show: params.belts });
+    belts.update({ t: sim.t, sun: sunPos, dist: dAU, fade: beltFade, pixelRatio: renderer.getPixelRatio(), show: params.belts });
+    const pxPerRad = innerHeight / 2 / Math.tan((camera.fov * Math.PI) / 360);
+    bodies.forEach((b) => {
+      const i = b.i, j = sim.parent[i], moon = sim.isMoon[i];
+      const orbit = i === 0 ? 0 : b.group.position.distanceTo(moon ? bodies[j].group.position : sunPos);
+      dots.set(i, b.group.position, { orbit, radius: radiusOf(i), dist: camera.position.distanceTo(b.group.position), pxPerRad, on: i > 0 && !!sim.alive[i] && !(i === EARTH && swarmOn) });
+    });
+    dots.commit(renderer.getPixelRatio());
     if (swarm) swarm.place(bodies[EARTH].group.position, radiusOf(EARTH), camera, labels, swarmReady);
     effects.update(paused ? 0 : dtReal, (i) => bodies[i].group.position, radiusOf(0));
     return dAU;
@@ -757,11 +772,22 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     step, layout,
     pilot,
     get pilotEvent() { const e = pilotEvent; pilotEvent = null; return e; },
-    // fly from where the camera is (rel: from the Sun, layer units; quat: layer axes)
-    startPilot(rel, quat) {
+    // where the camera is (AU, layer axes, same origin as bodyAU), with bodies drawn enlarged taken back to true size
+    truePosition(out) {
+      if (pilot.state.on) return out.fromArray(pilot.position([0, 0, 0]));
+      const f = owning ? focus : 0;
+      for (let k = 0; k < 3; k++) out.setComponent(k, origin[k] + camera.position.getComponent(k) - disp[3 * f + k]);
+      const d = out.length();
+      if (d > 0) out.multiplyScalar(trueDistance(d, radiusOf(f), magOf(f)) / d / U);
+      const p = sim.pos;
+      out.x += p[3 * f]; out.y += p[3 * f + 2]; out.z -= p[3 * f + 1];
+      return out;
+    },
+    // fly from where the camera is (rel: from the Sun, layer units; quat: layer axes; carry: see pilot.js)
+    startPilot(rel, quat, carry) {
       owning = true; setPilot(true); computeDisplay();
       const P = [0, 0, 0]; for (let k = 0; k < 3; k++) P[k] = disp[k] / U + rel.getComponent(k) / U;
-      pilot.enter(P, quat);
+      pilot.enter(P, quat, carry);
     },
     // straight up from the surface of body i (up: unit vector, layer axes)
     takeoffFrom(i, up, km) { owning = true; setPilot(true); computeDisplay(); pilot.takeoff(i, up, km); },

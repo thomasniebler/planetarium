@@ -77,10 +77,12 @@ uniform vec3 uSun;     // the Sun in layer coordinates
 uniform float uU;      // layer units per AU
 uniform float uPx;
 uniform float uFade;
+uniform float uDist;   // from the camera to the star, AU
+uniform float uN;      // √(star's mass): how much faster everything goes round
 varying vec3 vCol;
 void main(){
   float a=aOrb.x, e=aOrb.y, inc=aOrb.z, Om=aAng.x, w=aAng.y-aAng.x;
-  float n=0.01720209895/(a*sqrt(a));
+  float n=uN*0.01720209895/(a*sqrt(a));
   float M=mod(aAng.z-aAng.y+n*uT, 6.2831853);
   float E=M+e*sin(M);
   for(int k=0;k<6;k++) E-=(E-e*sin(E)-M)/(1.0-e*cos(E));
@@ -92,7 +94,11 @@ void main(){
   gl_Position=projectionMatrix*mv;
   #include <logdepthbuf_vertex>
   gl_PointSize=uPx*aCol.w;
-  vCol=aCol.rgb*uFade;
+  // each orbit comes out of the dark once it is wide enough in the sky: first the comet cloud, then the outer belt, then
+  // the asteroids. From far away they would all fall on one pixel and shine like a star.
+  // From deep inside a belt is all around, and only a faint background.
+  float wide=a/uDist;
+  vCol=aCol.rgb*uFade*smoothstep(0.02,0.15,wide)*(1.0-0.8*smoothstep(10.0,60.0,wide));
 }`;
 const FRAG = /* glsl */ `
 #include <logdepthbuf_pars_fragment>
@@ -103,8 +109,22 @@ void main(){
   gl_FragColor=vec4(vCol*(1.0-d2), 1.0);
 }`;
 
-export function createBelts({ scene, U, LOW }) {
-  const rows = populations(LOW ? 0.35 : 1);
+// The belts of another star (src/galaxy/debris.js) as the same kind of rows, in the plane of its planets
+export function ringRows(belts, seed, scale = 1) {
+  let s = seed >>> 0 || 1;
+  const r = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296), ray = (x) => x * Math.sqrt(-2 * Math.log(r() + 1e-12));
+  const look = { inner: [5000, 0.07, 6 * D, [0.62, 0.55, 0.48], 1.4], outer: [11000, 0.05, 5 * D, [0.74, 0.7, 0.74], 1.2], cloud: [4000, 0.4, 0, [0.6, 0.66, 0.78], 1.4] };
+  return belts.flatMap((b) => {
+    const [count, e, inc, col, size] = look[b.kind];
+    return Array.from({ length: Math.round(count * scale) }, () => {
+      const cloud = b.kind === 'cloud', a = cloud ? b.from * Math.pow(b.to / b.from, r()) : b.from + (b.to - b.from) * (r() + r()) / 2;
+      return [a, Math.min(ray(e), 0.9), cloud ? Math.acos(1 - 2 * r()) : ray(inc), r() * 2 * Math.PI, r() * 2 * Math.PI, r() * 2 * Math.PI, ...col.map((x) => x * (0.8 + 0.4 * r())), size];
+    });
+  });
+}
+
+// rows: other belts than the Solar system's; mass: of the star (Suns); turn: a rotation from the layer's axes to the belts'
+export function createBelts({ scene, U, LOW, rows = populations(LOW ? 0.35 : 1), mass = 1, turn = null }) {
   const g = new THREE.BufferGeometry(), n = rows.length;
   const orb = new Float32Array(3 * n), ang = new Float32Array(3 * n), col = new Float32Array(4 * n);
   rows.forEach((r, k) => { orb.set(r.slice(0, 3), 3 * k); ang.set(r.slice(3, 6), 3 * k); col.set(r.slice(6, 10), 4 * k); });
@@ -112,18 +132,21 @@ export function createBelts({ scene, U, LOW }) {
   g.setAttribute('aOrb', new THREE.BufferAttribute(orb, 3));
   g.setAttribute('aAng', new THREE.BufferAttribute(ang, 3));
   g.setAttribute('aCol', new THREE.BufferAttribute(col, 4));
-  const uniforms = { uT: { value: 0 }, uSun: { value: new THREE.Vector3() }, uU: { value: U }, uPx: { value: 1.6 }, uFade: { value: 1 } };
+  const uniforms = { uT: { value: 0 }, uSun: { value: new THREE.Vector3() }, uU: { value: U }, uPx: { value: 1.6 }, uFade: { value: 1 }, uDist: { value: 1 }, uN: { value: Math.sqrt(mass) } };
   const points = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   points.frustumCulled = false; points.renderOrder = 1;
+  if (turn) points.quaternion.copy(turn);
   scene.add(points);
   return {
     count: n,
-    // t: days since J2000; sun: the Sun's position in the layer; fade: 0..1; pixelRatio
-    update({ t, sun, fade, pixelRatio = 1, show = true }) {
-      uniforms.uT.value = t; uniforms.uSun.value.copy(sun);
+    // t: days since J2000; sun: the star's position in the layer; dist: from the camera to it (AU); fade: 0..1; pixelRatio
+    update({ t, sun, dist, fade, pixelRatio = 1, show = true }) {
+      uniforms.uT.value = t; uniforms.uDist.value = dist;
+      if (turn) points.position.copy(sun); else uniforms.uSun.value.copy(sun);
       uniforms.uFade.value = 0.95 * fade; uniforms.uPx.value = 1.6 * pixelRatio;
       points.visible = show && fade > 0.01;
     },
+    dispose() { scene.remove(points); g.dispose(); points.material.dispose(); },
   };
 }

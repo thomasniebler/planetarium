@@ -9,6 +9,8 @@
 //   planetarium.aim('Mars')        → in a star system: turn the nose towards a body
 //   planetarium.flyTo('Mars')      → aim and full throttle; the drive slows down near the ground
 //   planetarium.land('Mars')       → the same, and the promise resolves on landing ({ body })
+//   planetarium.travel('Proxima Centauri') → from anywhere to anywhere, without a cut; resolves on arrival ({ name })
+//   planetarium.gravity()          → { ms2, g, sources: [{ name, ms2, share }], tidalMs2 }: the gravity acting here
 //   planetarium.stop()             → engines off
 //   planetarium.fire()             → the laser, straight ahead
 //   planetarium.walk({ forward, right, turn, jump, seconds }) → on a surface: walk for a while
@@ -16,7 +18,7 @@
 //   planetarium.act('shoot' | 'use' | 'takeoff') → on a surface: the same as the keys
 //   planetarium.findLife()         → the camera flies to the nearest star with aliens or a city world: { star, distLy, worlds }
 //   planetarium.say('hello')       → a line on the screen
-//   planetarium.on('land', cb)     → events: land, takeoff, destroyed, supernova, mission, system, say
+//   planetarium.on('land', cb)     → events: land, takeoff, arrive, destroyed, supernova, mission, system, say
 export function createApi(adapter) {
   const listeners = new Map();
   const log = [];
@@ -26,10 +28,11 @@ export function createApi(adapter) {
     for (const cb of listeners.get(type) ?? []) try { cb(ev); } catch (e) { console.error(e); }
     for (const cb of listeners.get('*') ?? []) try { cb(ev); } catch (e) { console.error(e); }
   };
-  const once = (type, test = () => true, timeoutMs = 120000) => new Promise((resolve, reject) => {
+  const once = (type, test = () => true, timeoutMs = 120000, signal) => new Promise((resolve, reject) => {
     const cb = (ev) => { if (!test(ev)) return; off(); resolve(ev); };
     const timer = setTimeout(() => { off(); reject(new Error(`no ${type} within ${timeoutMs / 1000} s`)); }, timeoutMs);
     const off = () => { clearTimeout(timer); listeners.get(type)?.delete(cb); };
+    signal?.addEventListener('abort', off, { once: true }); // no longer wanted: forget it, without an answer
     (listeners.get(type) ?? listeners.set(type, new Set()).get(type)).add(cb);
   });
   const api = {
@@ -43,6 +46,15 @@ export function createApi(adapter) {
       if (!api.flyTo(name)) throw new Error(`${name}: not a body in this star system (or not on board)`);
       return once('land', (ev) => ev.body === adapter.resolve(String(name)), timeoutMs);
     },
+    async travel(name, timeoutMs = 600000) {
+      const trip = adapter.travel(String(name)); // the journey's number: a later one must not answer for it
+      if (!trip) throw new Error(`${name}: nothing to fly to`);
+      let off;
+      const interrupted = new Promise((_, reject) => { off = api.on('interrupted', (ev) => { if (ev.trip === trip) reject(new Error(`the journey to ${name} was interrupted`)); }); });
+      const arrival = new AbortController();
+      try { return await Promise.race([once('arrive', (ev) => ev.trip === trip, timeoutMs, arrival.signal), interrupted]); } finally { off(); arrival.abort(); }
+    },
+    gravity: () => adapter.gravity(),
     throttle: (v) => adapter.throttle(Number(v)),
     stop: () => adapter.throttle(0),
     fire: () => adapter.fire(),

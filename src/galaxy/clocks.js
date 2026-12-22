@@ -21,10 +21,11 @@ export function cameraPause(params) {
   };
 }
 
-export const flightYears = (seconds, craft) => seconds * (craft.local ? 1 / 31557600 : 10 ** craft.lapseExp);
+// The cruise drive runs in real time everywhere; only the physical drives and the warp have a time-lapse.
+export const flightYears = (seconds, craft) => seconds * (craft.local || craft.drive === 'cruise' ? 1 / 31557600 : 10 ** craft.lapseExp);
 
 export function novaYears(seconds, craft, nova, playbackExp) {
-  if (craft.on) return flightYears(seconds, craft);
+  if (craft.on && (craft.local || craft.drive !== 'cruise')) return flightYears(seconds, craft);
   const catchUp = nova.t > 0 && nova.seen < 0 ? Math.max(-nova.seen / 2, 0.15) : 0;
   return seconds * Math.max(10 ** playbackExp, catchUp);
 }

@@ -70,7 +70,7 @@ export async function createExoplanets({ scene, sky, rel, sunPlanets = true }) {
   if (sunPlanets) sunItem.system = { name: 'Sun', lum: 1, hz: habitableZone(1), real: true, planets: sol.map((p) => [p.name, p.a, p.days, p.e, p.radiusKm / 6371, null, null, null, -1]), sol };
   sunItem.flightPc = 4; // "Go to Sun" keeps its wide view; the system shows when zooming in
 
-  const marks = markerPoints(hosts.map((it) => ({ local: it.local, sizePc: 1e-4, minPx: 2.6, alpha: 0.3, col: [0.42, 1.0, 0.6] })), markerMaterial(rel));
+  const MARK = 0.3, marks = markerPoints(hosts.map((it) => ({ local: it.local, sizePc: 1e-4, minPx: 2.6, alpha: MARK, col: [0.42, 1.0, 0.6] })), markerMaterial(rel));
   marks.renderOrder = 3; sky.group.add(marks);
   // hosts too faint for the star catalogue, as stars
   const extra = fresh.filter((it) => !it.inCatalogue && Number.isFinite(it.absMag));
@@ -79,6 +79,20 @@ export async function createExoplanets({ scene, sky, rel, sunPlanets = true }) {
   g.setAttribute('aMag', new THREE.BufferAttribute(Float32Array.from(extra, (it) => it.absMag), 1));
   g.setAttribute('aTemp', new THREE.BufferAttribute(Float32Array.from(extra, (it) => it.teff), 1));
   const faint = new THREE.Points(g, starMaterial(rel)); faint.frustumCulled = false; faint.renderOrder = 6; sky.group.add(faint);
+
+  // A star drawn by its own system instead: its marker and its point here step aside. Their 32-bit positions are off by up
+  // to a hundredth of an AU even at the nearest stars, so close up they would jump about next to the real one.
+  let stoodIn = null;
+  function standIn(it) {
+    if (it === stoodIn) return;
+    const alpha = marks.geometry.attributes.aAlpha, mag = g.attributes.aMag;
+    for (const [x, on] of [[stoodIn, true], [it, false]]) {
+      const i = hosts.indexOf(x), j = extra.indexOf(x);
+      if (i >= 0) { alpha.array[i] = on ? MARK : 0; alpha.needsUpdate = true; }
+      if (j >= 0) { mag.array[j] = on ? x.absMag : 99; mag.needsUpdate = true; }
+    }
+    stoodIn = it;
+  }
 
   // --- one system, drawn to scale around its star -----------------------------------------------------------
   const lineMat = (color) => new THREE.ShaderMaterial({
@@ -135,9 +149,12 @@ export async function createExoplanets({ scene, sky, rel, sunPlanets = true }) {
   }
 
   const layouts = new WeakMap();
+  let pendingTime = null;
   const state = { active: null, daysPerSecond: 0, shown: 0, get t() { return active?.t ?? 0; } };
   return {
     state, hosts,
+    // the system's clock as the ship's view left it, so that its planets do not jump when the free camera takes over
+    setTime(it, days) { if (active?.it === it) active.t = days; else pendingTime = { it, days }; },
     advance(dt) {
       if (active && sysGroup.visible) active.t += active.rate * dt;
     },
@@ -156,19 +173,21 @@ export async function createExoplanets({ scene, sky, rel, sunPlanets = true }) {
     },
     counts: { planets, systems: data.systems.length },
     // focus: the selected item; camLocal: the camera in parsecs relative to the Sun; returns labels for the planets
-    update({ focus, camLocal, sunWorld, fade, show, pixelRatio, limit }) {
+    // own: a star that another layer draws up close (or null)
+    update({ focus, camLocal, sunWorld, fade, show, pixelRatio, limit, own = null }) {
       marks.visible = faint.visible = show && fade > 0.002;
       const mu = marks.material.uniforms; mu.uFade.value = fade; mu.uPx.value = pixelRatio;
       const fu = faint.material.uniforms; fu.uLimit.value = limit; fu.uPx.value = pixelRatio; fu.uFade.value = fade;
       const it = focus?.system ? focus : null;
       const dPc = it ? Math.hypot(it.local[0] - camLocal[0], it.local[1] - camLocal[1], it.local[2] - camLocal[2]) : Infinity;
       const want = it && show && fade > 0.5 && dPc < 400 * it.system.planets.reduce((m, p) => Math.max(m, p[1] ?? 0), it.system.hz?.[1] ?? 0.1) * AU_PC;
+      standIn(want ? it : own);
       if (!want) {
         if (active?.it && sysGroup.visible) sky.setStarMag(active.it, null);
         sysGroup.visible = false; state.active = null; state.shown = 0;
         return [];
       }
-      if (active?.it !== it) { if (active?.it) sky.setStarMag(active.it, null); build(it); }
+      if (active?.it !== it) { if (active?.it) sky.setStarMag(active.it, null); build(it); if (pendingTime?.it === it) active.t = pendingTime.days; pendingTime = null; }
       sysGroup.visible = true; state.active = it.name;
       sky.setStarMag(it, 99);
       const [ex, ey, n] = active.basis, s = AU_PC * PC;

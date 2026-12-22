@@ -30,6 +30,7 @@ const SECTIONS = [
       <tr><td>L</td><td>the sky as seen from the selected star</td></tr>
       <tr><td>B</td><td>blow up the selected star (supernova)</td></tr>
       <tr><td>F</td><td>take the spaceship</td></tr>
+      <tr><td>J</td><td>take the spaceship and fly to the selected thing by itself</td></tr>
       <tr><td>M</td><td>sound on / off</td></tr>
     </table>
     <p>Close to the Sun (within 2,000 AU) you are in the Solar system: real gravity between the Sun, the planets, their moons
@@ -37,23 +38,27 @@ const SECTIONS = [
     catalogue plus Gaia's stars within 50 parsecs, nebulae, star clusters, the Milky Way, and the galaxies of the Local Group
     and beyond. One clock runs everything: days per second near the planets, millions of years per second among the galaxies.</p>`],
   ['ship', 'The spaceship', `
-    <p>Press <b>F</b> (or the <b>Spaceship</b> button). Which drive you get depends on where you are.</p>
-    <h4>Among the stars: the interstellar ship</h4>
+    <p>Press <b>F</b> (or the <b>Spaceship</b> button). One drive takes you from an orbit to the edge of the system, on to the stars and to the black hole
+    in the centre of the Milky Way, without a stop in between. <b>Click a name</b> – a moon, a star, a galaxy – and the nose turns towards it;
+    then hold <b>W</b>, or press <b>J</b> and the ship flies there by itself. From Earth to Proxima Centauri takes about 40 seconds, to Sagittarius A* about a minute.</p>
+    <p>The <i>cruise drive</i> is <b>not physics</b>: every second it can cover as much as lies between you and the nearest thing (on course: the place you
+    left or your target). So it speeds up on the way out and slows down on the way in. What there is around a star comes out of the dark as you get
+    closer: first the comet cloud, then the outer belt, the orbits and planets, and near a planet its moons.</p>
+    <h4>Among the stars</h4>
     <table>
       <tr><td>W / S, wheel</td><td>faster / slower</td></tr>
       <tr><td>drag, arrows</td><td>steer; Q / E roll</td></tr>
       <tr><td>click a name</td><td>turn the nose towards it</td></tr>
-      <tr><td>G</td><td>next drive: sublight (up to 0.9999 c, real relativity) → engine with constant thrust → warp (fiction, labelled so)</td></tr>
-      <tr><td>, &nbsp;.</td><td>time-lapse slower / faster</td></tr>
+      <tr><td>G</td><td>next drive: cruise → sublight (up to 0.9999 c, real relativity) → engine with constant thrust → warp (fiction, labelled so)</td></tr>
+      <tr><td>, &nbsp;.</td><td>time-lapse slower / faster (not for the cruise drive, which runs in real time)</td></tr>
       <tr><td>R</td><td>relativistic view on / off (aberration and Doppler colours)</td></tr>
       <tr><td>Space</td><td>fire the laser: the brightest star within a degree of the nose goes supernova</td></tr>
       <tr><td>X</td><td>full stop</td></tr>
       <tr><td>Esc</td><td>leave the ship</td></tr>
     </table>
-    <h4>Inside a star system: the cruise drive</h4>
-    <p>Within 2,000 AU of any star the ship switches to its cruise drive, and the star's planets are drawn at their true sizes.
-    The cruise drive is <i>not physics</i>: its top speed is your height above the nearest surface per second, so trips take
-    seconds and every approach slows down by itself.</p>
+    <h4>Inside a star system</h4>
+    <p>Within 2,000 AU of any star it is always the cruise drive, and the star's planets are drawn at their true sizes. If you come in on
+    another drive, the cruise drive slows you down.</p>
     <table>
       <tr><td>W / S, wheel</td><td>throttle (Shift: ×8 boost)</td></tr>
       <tr><td>drag, arrows</td><td>steer; Q / E roll</td></tr>
@@ -64,7 +69,11 @@ const SECTIONS = [
       <tr><td>R</td><td>everything back to today (Solar system only)</td></tr>
       <tr><td>Esc</td><td>leave the ship</td></tr>
     </table>
-    <p>Fly far enough out (3,000 AU) and you are back on the interstellar drive.</p>`],
+    <h4>Gravity here</h4>
+    <p>The gauge shows the gravity acting on you right now, added up from everything around: planets, moons, stars, the black hole and the galaxies as
+    wholes. The white mark is Earth's surface; the scale runs in powers of ten, from the calm between the galaxies to the edge of a black hole. The arrow
+    points where it pulls. In orbit or falling you would not feel it; standing or hovering you do. Near Sagittarius A* it follows
+    general relativity: what an engine must push to hover, without limit towards the horizon. Its two metres from head to feet hardly matter there – the hole is so large that its tides are gentle.</p>`],
   ['walk', 'On foot', `
     <p>Touch down on a planet, moon or dwarf planet (or press L) and you get out. Gravity, temperature and air pressure are those
     of that body, and the Sun, the planets and the moons hang in the sky at their real size and phase.</p>
@@ -104,7 +113,7 @@ const SECTIONS = [
     <p>Choose <i>Experiments</i> in the toolbar to compare two Solar systems. Change Jupiter’s mass multiplier, choose a day and press <i>Compare</i>. Drag the day slider to replay. Magnification changes the drawing only. The share link opens the recipe in this same view. Under <i>Flybys</i>, run or cancel a batch and save its results. Under <i>Civilizations</i>, move through the years and reveal the source events to compare what happened with what Earth heard. Close the dialog to return to your flight.</p>
     <p>More ways to break things (all in the right-hand panel): <i>Solar system → Physics</i> – Sun gravity "over 9000",
     a second Sun flying through, the gravitational constant, any body's mass; <i>The universe</i> – gravity for the galaxies,
-    throw Andromeda at the Milky Way, rewind to the Big Bang; <i>Black hole</i> – visit Sagittarius A*.</p>
+    throw Andromeda at the Milky Way, rewind to the Big Bang; <i>Black hole</i> – fly to Sagittarius A* from wherever you are.</p>
     <p><b>R</b> (or <i>Back to today</i>) brings the Solar system back; <i>Undo the supernova</i> brings the star back.</p>`],
   ['panels', 'The panels', `
     <table>
@@ -122,8 +131,8 @@ const SECTIONS = [
     <table>
       <tr><td>Measured</td><td>positions, distances, brightness and colours of the stars; orbits of the planets, moons and dwarf planets; known exoplanets' orbits and sizes; galaxy positions and speeds; photographs</td></tr>
       <tr><td>Simulated</td><td>gravity in the Solar system (from today's positions), the Milky Way's stars, galaxy collisions, relativistic optics, gravity and pressure on surfaces, light travel time</td></tr>
-      <tr><td>Assumed</td><td>how known exoplanet orbits are tilted and where the planets are on them today (mostly not measured); star sizes from brightness and colour</td></tr>
-      <tr><td>Invented</td><td>planets of stars without known ones, every exoplanet's surface, life, cities, the Order; the ground on Solar-system bodies (the sky above it is real)</td></tr>
+      <tr><td>Assumed</td><td>the masses of most stars, for their gravity; how known exoplanet orbits are tilted and where the planets are on them today (mostly not measured); star sizes from brightness and colour</td></tr>
+      <tr><td>Invented</td><td>planets of stars without known ones, all moons and nearly all belts of other stars (measured: the outer belts of eleven stars, among them Fomalhaut, Vega, β Pictoris, ε Eridani, τ Ceti and HR 8799), every exoplanet's surface, life, cities, the Order; the ground on Solar-system bodies (the sky above it is real)</td></tr>
       <tr><td>Fiction</td><td>the cruise drive, the warp drive, the laser, the Sun exploding when shot</td></tr>
     </table>
     <p>The page says so where it matters: the facts panel and arrival messages mark invented planets, and the HUD labels the fictional drives.</p>`],
@@ -135,6 +144,7 @@ const SECTIONS = [
       <tr><td><code>?ship</code></td><td>start in the spaceship</td></tr>
       <tr><td><code>?earth&amp;look=Orion</code></td><td>the view from Earth, turned to Orion</td></tr>
       <tr><td><code>?from=Sirius</code></td><td>the sky as seen from Sirius</td></tr>
+      <tr><td><code>?trip=Proxima Centauri</code></td><td>the whole flight from the planets to a star, planet or galaxy</td></tr>
       <tr><td><code>?hole</code></td><td>at the black hole in the centre of the Milky Way</td></tr>
       <tr><td><code>?web</code></td><td>out at the cosmic web</td></tr>
       <tr><td><code>?quality=low|high</code></td><td>force the quality (low is chosen by itself on slow machines)</td></tr>
@@ -146,6 +156,8 @@ const SECTIONS = [
     Everything going in and out is plain JSON, so later the same calls can carry other players.</p>
     <pre>planetarium.where()            // where you are, what is nearby, missions
 planetarium.goTo('Vega')       // camera to anything by name
+await planetarium.travel('Proxima Centauri') // the ship flies there, from anywhere
+planetarium.gravity()          // { ms2, g, sources, tidalMs2 } where you are
 planetarium.ship(true)         // board the ship
 await planetarium.land('Mars') // aim, fly, land
 planetarium.walkTo('ship')     // on foot: walk to something nearby

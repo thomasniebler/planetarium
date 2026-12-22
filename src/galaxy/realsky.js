@@ -380,7 +380,9 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
     const domeOp = fadeNear * Math.max((earth && !away ? smooth(1.5, 9, ctx.fov) : (1 - smooth(150, 600, dSun)) * (away ? smooth(1.5, 9, ctx.fov) : 1)) * (show.milkyway ? 1 : 0), ctx.standIn ?? 0);
     dome.visible = domeOp > 0.002 && !!dome.material.uniforms.map.value;
     if (dome.visible) {
-      const r = camera.near * 50;
+      // Any size between the near and the far plane looks the same. It must not be tiny: the camera's place is rounded to
+      // about 1e-15 kpc (the origin is 8 kpc away), and on a sphere of 5e-12 kpc that shook the sky by several pixels.
+      const r = Math.sqrt(camera.near * camera.far);
       dome.matrix.set(
         E[0][0] * r, E[0][1] * r, E[0][2] * r, camera.position.x,
         E[1][0] * r, E[1][1] * r, E[1][2] * r, camera.position.y,
@@ -586,6 +588,21 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
       if (best.index !== undefined) { const i = best.index; return { key: `hip${i}`, index: i, local: starLocal(i), absMag: sMag[i] / 100, T: starTemp(i), dPc: Math.sqrt(bd) }; }
       const i = best.deep, P = deepStars.pos;
       return { key: `gaia${i}`, deep: i, local: [P[3 * i], P[3 * i + 1], P[3 * i + 2]], absMag: deepStars.mag[i], T: deepStars.temp[i], dPc: Math.sqrt(bd) };
+    },
+    // the k stars nearest to `at` among all drawn, nearest first (same fields as nearestStar)
+    starsNear(at, k) {
+      const best = [], n = near.geometry.attributes.aMag.count - 1;
+      const look = (P, count, deep) => {
+        for (let i = 0; i < count; i++) {
+          const dx = P[3 * i] - at[0], dy = P[3 * i + 1] - at[1], dz = P[3 * i + 2] - at[2], d2 = dx * dx + dy * dy + dz * dz;
+          if (best.length < k || d2 < best[best.length - 1][0]) { best.push([d2, i, deep]); best.sort((a, b) => a[0] - b[0]); if (best.length > k) best.pop(); }
+        }
+      };
+      look(sPos, Math.min(NK, n), false);
+      if (deepStars) look(deepStars.pos, deepStars.n, true);
+      return best.map(([d2, i, deep]) => (deep
+        ? { key: `gaia${i}`, deep: i, local: [deepStars.pos[3 * i], deepStars.pos[3 * i + 1], deepStars.pos[3 * i + 2]], absMag: deepStars.mag[i], T: deepStars.temp[i], dPc: Math.sqrt(d2) }
+        : { key: `hip${i}`, index: i, local: starLocal(i), absMag: sMag[i] / 100, T: starTemp(i), dPc: Math.sqrt(d2) }));
     },
     // all drawn stars within maxPc of `at`, nearest first (same fields as nearestStar)
     starsWithin(at, maxPc, { allCatalogue = false, includeGaia = true } = {}) {
