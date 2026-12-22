@@ -211,6 +211,10 @@ or dwarf planet – and on to other stars and land on their planets too.
   (mass, radius, temperature): gas giants, lava worlds, deserts, ice, ocean and Earth-like worlds with plants coloured by their
   star's light. Six habitable-zone worlds are planet-wide cities (GJ 1061 d, Kepler-442 b, Wolf 1069 b, TOI-715 b,
   TRAPPIST-1 e, Kepler-296 e), home of the Order of the Slow Lantern: tall, robed, kind and wiser than you – they offer tea and riddles.
+  They remember a visitor (`src/surface/minds.js`): tea, talks, shots, felled towers and people pushed aside by the rover add up to trust, fear and
+  curiosity, which decide whether they come over, keep away or turn their backs, and to beliefs ("Whoever comes by rover does not brake") that hold
+  until someone shows them otherwise. The same people live at the same places on every visit. All of it is invented, stays in the
+  visitor's browser (`localStorage`), fades within 90 days and is deleted by *Forget me*; `planetarium.minds()` shows it.
   Their cities have seeded commercial cores, residential blocks, industrial halls, civic pavilions and garden districts.
   Neighbourhood parks have terrain-following lawns, open paths and trees with walker/rover collision. The layout is fictional and
   persists while travelling around the surface. The original plaza remains clear. Transport and interiors are future work.

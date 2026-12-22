@@ -61,7 +61,7 @@ export const WISE_MISS = [
 const SYL = ['ae', 'lo', 'ven', 'ti', 'ra', 'sul', 'mi', 'oth', 'ka', 'el', 'yr', 'nai', 'so', 'ren', 'il'];
 const wiseName = (R) => {
   const n = () => { let s = ''; for (let i = 0, k = 2 + Math.floor(R() * 2); i < k; i++) s += SYL[Math.floor(R() * SYL.length)]; return s; };
-  const a = n(); return a[0].toUpperCase() + a.slice(1) + ' of the ' + ['Ninth Stair', 'Quiet Bridge', 'Long Noon', 'Second Kettle', 'Far Window'][Math.floor(R() * 5)];
+  const a = n(); return a[0].toUpperCase() + a.slice(1) + ' of the ' + ['Ninth Stair', 'Quiet Bridge', 'Long Noon', 'Second Kettle', 'Far Window', 'Low Tide', 'Patient Door', 'Third Echo', 'Open Umbrella'][Math.floor(R() * 9)];
 };
 
 // What a field guide would say. Every species is invented, and the note says so.
@@ -118,7 +118,8 @@ function sculptLater(genome, options, done) {
 
 // obstacles: [{ x, z, r }] that nobody walks through (rocks, trees, towers, the ship)
 // hf: a view of the ground (terrain.js): with it, there are others of them wherever one goes
-export function createCreatures({ spec, H, low, platformR, greet, ok = () => true, atmoU, cloudU, obstacles = [], hf = null }) {
+// mind(): what the Lanternfolk think of the visitor, { stance, rover } (minds.js): come, apart, away or calm, and whether to keep clear of the rover
+export function createCreatures({ spec, H, low, platformR, greet, ok = () => true, atmoU, cloudU, obstacles = [], hf = null, mind = () => null }) {
   let gone = false;
   const group = new THREE.Group(), R = rng(spec.seed * 3 + 11), list = [], species = [], own = [], gas = spec.kind === 'gas', g = Math.max(0.3, spec.g);
   // the species go by the planet, so whoever lands elsewhere on it meets the same ones; who stands where goes by the place
@@ -178,13 +179,27 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
     if (air) { const sp = addSpecies('glider', 7); for (let i = 0; i < air; i++) { const a = R() * 6.28, r = 26 + R() * 40; addBody(sp, 'alien', Math.cos(a) * 60, Math.sin(a) * 60, 0.75 + 0.5 * R(), { circle: { x: Math.cos(a) * 45, z: Math.sin(a) * 45, r, dir: i % 2 ? 1 : -1 }, alt: 13 + R() * 22 }); } }
   }
   // ---- the Lanternfolk
+  const nameOf = (k) => wiseName(rng(kin.seed * 19 + k * 101 + 7)), quarters = hf && !gas && nWise ? createCells(hf, 18) : null, dead = new Set();
+  // who lives within reach of (x, z), nearest first, and is not here yet
+  function homes(x, z, reach, from = 0) {
+    if (!quarters) return [];
+    const out = [], here = new Set(list.map((c) => c.who)), names = new Set(list.map((c) => c.name));
+    for (const q of quarters.near(x, z, reach)) {
+      if (q.d < from || quarters.dice(q, 91) > 0.5 || here.has(q.id) || dead.has(q.id)) continue;
+      const name = nameOf(1 + Math.floor(quarters.dice(q, 90) * 1e6)); if (names.has(name)) continue; names.add(name);      // (no two of a name side by side)
+      for (let k = 0; k < 6; k++) { const at = quarters.spot(q, 0.1 + 0.8 * quarters.dice(q, 92 + 2 * k), 0.1 + 0.8 * quarters.dice(q, 93 + 2 * k)); if (at && free(at[0], at[1], 0.6)) { out.push({ id: q.id, name, x: at[0], z: at[1] }); break; } }
+    }
+    return out;
+  }
   if (nWise) {
     const lantern = lanternParts(); own.push(lantern); const robes = [0, 1, 2].slice(0, low ? 1 : 3).map((i) => genome(kin, i, 'person')), base = addSpecies('person', 0);
     // one body for all, robes dyed differently
     const mats = robes.map((q) => { const m = skinMaterial(base, { atmoU, cloudU, low }); m.color.setRGB(...q.colours.cloth.map((v, j) => v / base.genome.colours.cloth[j])); own.push(m); return m; });
     for (let i = 0; i < nWise; i++) {
-      let x, z; if (i === 0) [x, z] = greet.wise; else for (let k = 0; k < 12; k++) { const a = R() * Math.PI * 2, d = 7 + R() * 30; x = Math.cos(a) * d; z = Math.sin(a) * d; if (free(x, z, 0.5)) break; }
-      const c = addBody(base, 'wise', x, z, 0.93 + 0.13 * R(), { name: wiseName(R), talk: Math.floor(R() * 9), speak: 0, radius: 0.45 }); c.cloth.material = mats[i % mats.length]; c.lantern = lantern.make(); c.obj.add(c.lantern); c.swing = 0;
+      // one of them comes to every ship, the others live where they live: the same names at the same places on every visit
+      const lives = i ? homes(0, 0, 60)[0] : null, who = lives ?? { id: `guest-${i}`, name: nameOf(i) };
+      let x, z; if (i === 0) [x, z] = greet.wise; else if (lives) ({ x, z } = lives); else for (let k = 0; k < 12; k++) { const a = R() * Math.PI * 2, d = 7 + R() * 30; x = Math.cos(a) * d; z = Math.sin(a) * d; if (free(x, z, 0.5)) break; }
+      const c = addBody(base, 'wise', x, z, 0.93 + 0.13 * R(), { name: who.name, who: who.id, talk: Math.floor(R() * 9), speak: 0, radius: 0.45 }); c.cloth.material = mats[i % mats.length]; c.lantern = lantern.make(); c.obj.add(c.lantern); c.swing = 0;
     }
   }
 
@@ -210,8 +225,9 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
     for (const c of list) {
       if (c.circle && Math.hypot(c.circle.x - player.x, c.circle.z - player.z) > 420) {
         const a = Math.random() * 6.28, x = player.x + Math.cos(a) * 260, z = player.z + Math.sin(a) * 260; c.circle.x = x; c.circle.z = z; settle(c, x + c.circle.r, z); c.y = undefined;
-      } else if (c.kind === 'wise' && d(c.obj.position.x, c.obj.position.z) > 170) for (let k = 0; k < 6; k++) {
-        const a = Math.random() * 6.28, e = 60 + 60 * Math.random(), x = player.x + Math.cos(a) * e, z = player.z + Math.sin(a) * e; if (free(x, z, 0.6)) { settle(c, x, z); break; }
+      } else if (c.kind === 'wise' && d(c.obj.position.x, c.obj.position.z) > 170) {
+        const next = homes(player.x, player.z, 125, 55)[0]; if (!next) continue;      // whoever lives here
+        if (!c.alive) dead.add(c.who); settle(c, next.x, next.z); c.who = next.id; c.name = next.name; c.tired = 0;
       }
     }
   }
@@ -284,6 +300,22 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
   function sage(c, dt, player) {
     const p = c.obj.position, b = c.body, dx = player.x - p.x, dz = player.z - p.z, dp = Math.hypot(dx, dz); c.speak = Math.max(0, (c.speak ?? 0) - dt);
     Object.assign(want, { speed: 0, yaw: b.yaw, head: 'level', look: null, chew: false, hurry: false, greet: 0, speak: false }); look.set(player.x, player.y + 1.6, player.z);
+    const m = mind(), stance = m?.stance ?? 'calm', slow = last.v < 1.7; c.tired = Math.max(0, (c.tired ?? 0) - dt);
+    // the rover, or a visitor they are afraid of: off, looking back. Whoever keeps still or comes slowly may come closer after a while
+    c.calm = Math.max(0, Math.min(1, c.calm + (dp < 16 && slow ? 0.08 : last.v > 3.2 ? -0.3 : 0) * dt));
+    const keep = c.speak > 0 ? 0 : m?.rover && last.v > 4 ? 24 : stance === 'apart' ? 12 - 9.5 * c.calm : 0;
+    if (dp < keep) {
+      const a = steer(c, Math.atan2(-dx, -dz), 2.5); want.look = look; c.goal = null;
+      if (a !== null) { const [y, s] = crowd(c, a); want.yaw = y; want.speed = walkSpeed(g, b.L) * s * (keep > 12 ? 1.7 : 1.15) * (Math.abs(wrap(y - b.yaw)) > 1 ? 0.4 : 1); } return;
+    }
+    if (stance === 'apart' && dp < 18 && c.speak <= 0) { want.look = look; if (Math.abs(wrap(Math.atan2(dx, dz) - b.yaw)) > 0.35) want.yaw = Math.atan2(dx, dz); return; }
+    if (stance === 'away' && dp < 13 && c.speak <= 0) { want.yaw = Math.atan2(-dx, -dz); return; }
+    // someone they are glad to see: over to them, and after a while back to the day's work
+    if (stance === 'come' && dp < 28 && !c.tired && !m.driving && (c.talk % 2 || c.who === 'guest-0')) {      // (not all of them at once)
+      if (dp < 4 && (c.stay = (c.stay ?? 0) + dt) > 25) { c.stay = 0; c.tired = 60; }
+      if (dp > (c.coming ? 2.6 : 4)) { const a = steer(c, Math.atan2(dx, dz), Math.min(dp, 1.4)); if (a !== null) { const [y, s] = crowd(c, a); c.coming = true; c.goal = null; want.look = look; want.greet = dp < 9 ? 1 : 0; want.yaw = y; want.speed = walkSpeed(g, b.L) * s * (Math.abs(wrap(y - b.yaw)) > 0.8 ? 0.3 : 1); return; } }
+      c.coming = false;
+    }
     if (dp < 13) { want.look = look; const a = Math.atan2(dx, dz); if (dp < 8 && Math.abs(wrap(a - b.yaw)) > 0.35) want.yaw = a; want.greet = c.speak > 0 || (c.hello && dp < 5.5 && b.t % 17 < 6) ? 1 : 0; want.speak = c.speak > 0; if (dp < 8) return; }
     c.wait -= dt;
     if (!c.goal) { if (c.wait <= 0) { const a = Math.random() * 6.28, d = 3 + Math.random() * 9; c.goal = { x: c.home.x + Math.cos(a) * d, z: c.home.y + Math.sin(a) * d }; c.wait = 0; } return; }

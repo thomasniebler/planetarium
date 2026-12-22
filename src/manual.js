@@ -131,7 +131,9 @@ const SECTIONS = [
       <li><b>Life:</b> about one star in five has a world with animals: herds of grazers, runners, armoured crawlers, gliders in
         the wind, drifting bells on gas giants. They are invented, but built and moved by real rules: strong gravity makes them stout, weak gravity
         tall, and it decides how fast they walk and run. Come slowly and they get used to you; press E near one for its field notes and its opinion of you. A few habitable worlds are planet-wide
-        cities, home of the <i>Order of the Slow Lantern</i> – tall, robed, kind and wiser than you. They offer tea and riddles.</li>
+        cities, home of the <i>Order of the Slow Lantern</i> – tall, robed, kind and wiser than you. They offer tea and riddles.
+        They remember you: tea and a slow rover make them come over, a laser makes them keep away, and they say so on your next visit. This is kept
+        in your browser only and fades within 90 days; <i>Forget me</i> in the menu deletes it at once.</li>
       <li><b>Finding them:</b> <i>Real sky → Fly to the nearest life</i> takes the camera to the nearest star with life; press F when
         you arrive and fly down. From Earth the nearest is Toliman (α Centauri B), 4.3 light-years away.</li>
     </ul>`],
