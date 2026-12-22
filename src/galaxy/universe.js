@@ -1183,10 +1183,6 @@ function surfaceFrame(dt) {
   handleSurface(ev);
   if (!onSurface) return; // just took off
   surface.render();
-  if (craft.on && !vr.state.presenting) {
-    shipView ??= createShipView();
-    shipView.render(renderer, camera.aspect, dtReal, showShip, shipInfo?.thrust);
-  }
   if (hudTick-- <= 0) {
     const s = onSurface.spec;
     timeEl.textContent = `On ${s.name ?? 'the surface'}`;
