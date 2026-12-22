@@ -5,7 +5,7 @@ import { research } from './solar/research-client.js';
 // same events can later travel over a network unchanged (multiplayer: one player's events are
 // another player's commands).
 //
-//   planetarium.where()            → { mode, system, near, altKm, speedKmS, onSurface, nearby, carrying, tally, missions }
+//   planetarium.where()            → { mode, system, near, altKm, speedKmS, onSurface, nearby, carrying, tally, missions, can }
 //   planetarium.goTo('Vega')       → the camera flies to a star, galaxy or body (as the "Go to" list)
 //   planetarium.ship(true)         → board the ship (in a star system: its local drive)
 //   planetarium.aim('Mars')        → in a star system: turn the nose towards a body

@@ -3,6 +3,7 @@
 // skyBodyGone(id), inventory, tally }. See the README section in the module docs of src/surface/test.js for a spec example.
 import * as THREE from 'three';
 import { rng, hash, smooth } from './noise.js';
+import { paceAt, pedalsAt } from '../touch.js';
 import { heightField, createTerrain, createWater } from './terrain.js';
 import { createSky } from './sky.js';
 import { createShip, createPistol, createItem } from './ship.js';
@@ -26,6 +27,7 @@ const MAX_APEX_T = 5;       // s: longer hops get the "courtesy thrusters" so Ph
 // steps down on slow machines: share of the grass and stones, share of the resolution
 const DETAIL_STEPS = [{ cover: 1, scale: 1 }, { cover: 0.6, scale: 1 }, { cover: 0.4, scale: 0.8 }, { cover: 0.25, scale: 0.62 }];
 const SHADOW_R = 65;        // m around the player that the shadow map covers
+const RUN = 4 / 1.4;        // running is this much faster than walking
 const SHIP_R = 1.9;         // m, collision radius around the ship's axis
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -110,7 +112,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
 
   const S = {
     active: false, spec: null, hf: null, world: null, t: 0, yaw: 0, pitch: 0,
-    pos: new THREE.Vector3(), vel: new THREE.Vector3(), grounded: true, gEff: 9.81, keys: new Set(), events: [],
+    pos: new THREE.Vector3(), vel: new THREE.Vector3(), grounded: true, gEff: 9.81, keys: new Set(), stick: { x: 0, y: 0 }, events: [],
     fireCD: 0, recoil: 0, inventory: [], items: [], done: new Set(), day: 1, sayCD: {}, panel: '', panelT: 0,
     fall: 0, flash: 0, spawn: new THREE.Vector3(), swimming: false, swimSaid: false, scorch: 0, shipZaps: 0,
     tally: { creatures: 0, sages: 0, buildings: 0, rocks: 0, trees: 0, celestial: 0, stars: 0 },
@@ -651,7 +653,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     S.pitch = Math.max(-1.5, Math.min(1.5, S.pitch - e.movementY * 0.0022));
   }
   function onMouseDown(e) {
-    if (!S.active || e.button !== 0) return;
+    if (!S.active || e.button !== 0 || document.body.classList.contains('touch')) return;   // fingers: src/touch.js
     if (locked()) fire();
     else if (e.target === canvas) canvas.requestPointerLock?.()?.catch?.(() => {});
   }
@@ -659,7 +661,19 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   window.addEventListener('keyup', onKey);
   window.addEventListener('mousemove', onMouseMove);
   window.addEventListener('mousedown', onMouseDown);
-  window.addEventListener('blur', () => S.keys.clear());
+  window.addEventListener('blur', () => { S.keys.clear(); stick(0, 0); });
+  // the thumb stick (-1 to 1, y: forwards), and looking around with a finger (pixels)
+  function stick(x, y) {
+    S.stick.x = x; S.stick.y = y;
+    if (x || y) S.goal = S.ctrl = null;
+    car.stick(pedalsAt(S.stick));
+  }
+  function look(dx, dy) {
+    if (!S.active) return;
+    if (car.driving) { car.mouse(dx * 2, dy * 2); return; }
+    S.yaw -= dx * 0.0052;
+    S.pitch = Math.max(-1.5, Math.min(1.5, S.pitch - dy * 0.0045));
+  }
 
   // ---- actions -------------------------------------------------------------------------------------------------------
   function jump() {
@@ -993,7 +1007,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
     const g = S.spec.g, run = S.keys.has('ShiftLeft') || S.keys.has('ShiftRight');
     // Walking speed follows roughly the Froude-number trend (slower loping in low g), heavy worlds tire you out.
     const k = g < 9.81 ? Math.max(0.55, Math.pow(g / 9.81, 0.2)) : Math.pow(9.81 / g, 0.35);
-    return (run ? 4 : 1.4) * k * (S.swimming ? 0.5 : 1);
+    return (run ? 1.4 * RUN : 1.4) * k * (S.swimming ? 0.5 : 1);
   }
 
   // Too slow for this machine? After two seconds in a row below about 28 pictures a second, take the next step down.
@@ -1047,9 +1061,11 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
       C.t -= dt;
       if (C.t <= 0) S.ctrl = null;
     }
+    const push = Math.hypot(S.stick.x, S.stick.y);
+    if (push) { mx += fwd.x * S.stick.y + right.x * S.stick.x; mz += fwd.z * S.stick.y + right.z * S.stick.x; }
     const ml = Math.hypot(mx, mz);
     if (S.grounded && S.fall === 0) {
-      const sp = walkSpeed() * Math.min(1, ml), tx = ml ? mx / ml * sp : 0, tz = ml ? mz / ml * sp : 0;
+      const sp = walkSpeed() * (push ? paceAt(push, RUN) : Math.min(1, ml)), tx = ml ? mx / ml * sp : 0, tz = ml ? mz / ml * sp : 0;
       const a = Math.min(1, dt * 8);
       S.vel.x += (tx - S.vel.x) * a; S.vel.z += (tz - S.vel.z) * a;
     }
@@ -1218,7 +1234,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
       + `g ${TX.num(s.g)} m/s² (${TX.num(s.g / 9.81)}×) · ${TX.C(s.tempK)} °C · ${TX.fmtP(s.pressureBar)}<br>`
       + `Carrying: ${S.inventory.length ? S.inventory.join(', ') : 'nothing'}<br>`
       + (ms ? `${ms}<br>` : '')
-      + `<small>${keys.join(' · ')}</small><br>`
+      + (document.body.classList.contains('touch') ? '' : `<small>${keys.join(' · ')}</small><br>`)
       + `<small>Colonial report: ${T.creatures} creatures, ${T.sages} sages, ${T.buildings} buildings, ${T.rocks + T.trees} rocks/trees, `
       + `${T.celestial} moons/planets, ${T.stars} stars</small>`;
     if (force || html !== S.panel) { S.panel = html; hud?.setPanel?.(html); }
@@ -1359,7 +1375,12 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize } 
   }
 
   const api = {
-    enter, leave, update, render, resize, camera, skyBodyGone, control, act, nearby, walkTo, drive,
+    enter, leave, update, render, resize, camera, skyBodyGone, control, act, nearby, walkTo, drive, stick, look,
+    // what can be done right here: use = what E would do, in a word or two (null: nothing)
+    get can() {
+      const h = S.hint ?? '', use = car.driving ? 'Get out' : /drive/.test(h) ? 'Drive' : /pick up/.test(h) ? 'Pick up' : /talk/.test(h) ? 'Talk' : /notes/.test(h) ? 'Look' : null;
+      return { use, takeoff: nearShip(), callrover: !!car.here && !car.driving && car.dist(S.pos) > 7, drop: !car.driving && S.inventory.length > 0 };
+    },
     get rover() { return car.info(); },
     get active() { return S.active; },
     get inventory() { return S.inventory; },

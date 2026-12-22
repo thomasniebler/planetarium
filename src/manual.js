@@ -17,6 +17,16 @@ const SECTIONS = [
     <p>Three quick things to try: press <b>On foot</b> and walk to the crate; open <i>Real sky → Fly to the nearest life</i>;
     or select a star and press <b>B</b>.</p>
     <p>The panel on the right has every setting. The line at the bottom always shows the keys for what you are doing.</p>`],
+  ['touch', 'On a phone or tablet', `
+    <p>Buttons appear as soon as you touch the screen, and only those that do something where you are. <b>More</b> has the rest. On a small screen, <b>Menu</b> has the viewpoints, search, this manual and the settings.</p>
+    <table>
+      <tr><td>In space</td><td>drag to turn, two fingers to zoom and move, tap a name to fly there</td></tr>
+      <tr><td>Spaceship</td><td>drag to steer, hold <b>Faster</b> or <b>Slower</b>; tap a name to turn towards it, <b>Fly there</b> does the rest; <b>Land</b> goes down to the nearest body</td></tr>
+      <tr><td>On foot</td><td>left thumb: walk, run with the stick pushed all the way; right thumb: look around. Next to a thing, a blue button says what you can do with it</td></tr>
+      <tr><td>Rover</td><td>the stick is throttle and wheel, <b>Boost</b> and <b>Brake</b> on the right. Brake with the stick held forwards makes it slide; in the air it frees the stick for flips and rolls</td></tr>
+      <tr><td>Laser</td><td>hold the button and drag to aim (on foot); it fires where the middle of the picture points</td></tr>
+      <tr><td>View from Earth</td><td>drag to look around, two fingers to zoom</td></tr>
+    </table>`],
   ['space', 'Flying through space', `
     <table>
       <tr><td>drag</td><td>turn around the thing in focus</td></tr>
@@ -218,7 +228,7 @@ export function createManual() {
     if (e.key !== '?' || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     e.preventDefault(); e.stopImmediatePropagation(); api.open();
   }, true);
-  document.getElementById('manual-btn')?.addEventListener('click', () => api.open());
+  document.getElementById('manual-btn')?.addEventListener('click', () => api.open(document.body.classList.contains('touch') ? 'touch' : undefined));
   const q = new URLSearchParams(location.search);
   if (q.has('manual') || location.hash === '#manual') api.open(q.get('manual') || undefined);
   return api;
