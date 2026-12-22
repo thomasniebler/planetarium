@@ -245,10 +245,11 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
 
   // --- the ship, flown among the bodies at their true size (see pilot.js) ---------------------------
   // The car and the teapot count on from the last body: index N is ODDITIES[0].
+  let sunGone = false; // see oops
   const oddOn = ODDITIES.map(() => true);  // false: shot
   const oddHere = (o) => oddOn[o] && sim.t >= ODDITIES[o].since;
   const alive = (i) => (i < N ? !!sim.alive[i] : oddHere(i - N));
-  const pilot = createPilot({ sim, bodies, camera, dom: renderer.domElement, landable: (i) => i !== 0 && !BODIES[i].guest,
+  const pilot = createPilot({ sim, bodies, camera, dom: renderer.domElement, landable: (i) => i !== 0 && !BODIES[i].guest, solid: (i) => i !== 0 || !sunGone,
     extras: { n: NO, on: oddHere, radius: (o) => ODDITIES[o].radiusKm / AU_KM,
       position(o, out) { const p = sim.tracers.pos; out[0] = p[3 * o]; out[1] = p[3 * o + 2]; out[2] = -p[3 * o + 1]; return out; } } });
   const dots = createDots(scene, [...bodies, ...ODDITIES].map((b) => new THREE.Color(b.color)));
@@ -318,13 +319,14 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   let sunMultBeforeBoom = null;
   const say = (text, seconds = 7) => hud.say(text, seconds);
   // --- the Sun, deleted -------------------------------------------------------------------------------
-  let sunGone = false, sunShown = 1, sunMultBeforeOops = 1; // sunShown: 1 = shining … 0 = gone
+  let sunShown = 1, sunMultBeforeOops = 1; // sunShown: 1 = shining … 0 = gone
   function oops(on = !sunGone) {
     if (on === sunGone) return sunGone;
     if (on && effects.exploded) { say('There is no Sun left to delete. Press R to put everything back.'); return false; }
     sunGone = on;
     if (on) sunMultBeforeOops = sim.massMult[0];
     sim.massMult[0] = on ? 0 : sunMultBeforeOops;
+    sim.radius[0] = on ? 0 : bodies[0].radiusAU; // nothing there to fall into
     applySunMass();
     if (on) { params.speedExp = Math.max(params.speedExp, 1); params.reverse = false; shared.paused = false; refreshGui(); }
     say(on ? 'Oops. The Sun is gone. The planets leave in straight lines, politely, each at the speed it had. (On Earth nobody would know for 8 minutes and 19 seconds.)'
@@ -390,7 +392,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     sim.updateMasses();
     diagnostics?.reset(sim);
     params.sunGravity = Math.min(10, sim.massMult[0]);
-    if (focus === 0) params.focusMassExp = Math.log10(Math.max(sim.massMult[0], 0.01));
+    if (focus === 0 && odd < 0) params.focusMassExp = Math.log10(Math.max(sim.massMult[0], 0.01));
     refreshGui();
   }
 
@@ -450,7 +452,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     flying = recentering = true;
     if (instant) { pan.fill(0); if (flyDir) camera.position.copy(flyDir); camera.position.setLength(flyDist); flying = recentering = false; }
     params.focus = odd >= 0 ? odds[odd].def.name : BODIES[i].name;
-    params.focusMassExp = Math.log10(Math.max(sim.massMult[focus], 0.01));
+    params.focusMassExp = odd >= 0 ? 0 : Math.log10(Math.max(sim.massMult[focus], 0.01));
     refreshGui();
     infoTick = 0;
     if (i === N) say('Starman, in Elon Musk’s Tesla Roadster, still bolted to the rocket stage that threw it out here on 6 February 2018. The orbit is the real one (JPL). The radio is said to be playing “Space Oddity”. You cannot hear it.', 14);
@@ -543,6 +545,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   fPhys.add(params, 'revenge').name('Pluto’s revenge');
   fPhys.add(params, 'G', 0, 5, 0.01).name('Gravitational constant ×').onChange((v) => { sim.gMult = v; sim.computeAcc(); diagnostics?.reset(sim); });
   fPhys.add(params, 'focusMassExp', -2, 4, 0.01).name('Focused body mass × 10^').onChange((v) => {
+    if (odd >= 0) { params.focusMassExp = 0; refreshGui(); say(`${odds[odd].def.name} weighs nothing in this simulation, and ten times nothing is nothing.`); return; }
     sim.massMult[focus] = Math.pow(10, v);
     if (focus === 0) applySunMass();
     else { sim.updateMasses(); diagnostics?.reset(sim); }
@@ -551,7 +554,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   // Jump to a date: the real solar system at that moment (collisions are undone, parameters are kept).
   function setDate(ms) {
     grudge.stop(); bodies[PLUTO].label.lastChild.textContent = 'Pluto';
-    if (sunGone) { sunGone = false; sim.massMult[0] = 1; params.sunGravity = 1; if (focus === 0) params.focusMassExp = 0; refreshGui(); }
+    if (sunGone) { sunGone = false; sim.radius[0] = bodies[0].radiusAU; sim.massMult[0] = 1; params.sunGravity = 1; if (focus === 0) params.focusMassExp = 0; refreshGui(); }
     // after an explosion the Sun comes back with normal gravity, or the Earth would fall straight back in
     if (sunMultBeforeBoom !== null) { sim.massMult[0] = 1; sunMultBeforeBoom = null; params.sunGravity = 1; if (focus === 0) params.focusMassExp = 0; refreshGui(); }
     effects.reset();
