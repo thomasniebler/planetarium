@@ -17,7 +17,9 @@ const sound = (p) => p && typeof p === 'object' && typeof p.nick === 'string' &&
 export function readPets(store) { try { const all = JSON.parse(store.getItem(KEY)); return Array.isArray(all) ? all.filter(sound).slice(0, MOST) : []; } catch { return []; } }
 export function writePets(store, all) { try { store.setItem(KEY, JSON.stringify(all.map(({ genome, name, nick, size, from }) => ({ genome, name, nick, size, from })))); return true; } catch { return false; } }
 
-export function createPets({ S, say, sayOnce, pick, floor, eye, free, driving, changed, store = globalThis.localStorage }) {
+// (where the browser blocks storage, even looking at it throws; the pets then last until the page is closed)
+const storage = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
+export function createPets({ S, say, sayOnce, pick, floor, eye, free, driving, changed, store = storage() }) {
   let mine = store ? readPets(store) : [], bodies = new Map(), held = null, landed = true;
   const at = new THREE.Vector3(), text = (list, p) => pick(list).replaceAll('{n}', p.nick), save = () => { if (store) writePets(store, mine); changed(); };
   const cr = () => S.world?.creatures, ofPet = (p) => bodies.get(p);
