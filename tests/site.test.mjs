@@ -55,6 +55,12 @@ test('large shapes: a sea in the west lies in the west, hills in the north rise 
   assert.equal(hf.water, 0);
   assert.ok(hf.raw(-0.7 * half, 0) < 0 && hf.raw(0.7 * half, 0) > 0);
   assert.ok(hf.H(0, 0) > 2);
+  // a desert and an ice cap have coasts too; frozen sea is solid, open sea is water
+  for (const [k, ground] of [['desert', [0, 0, 1, 0]], ['ice', [0, 1, 0, 0]]]) {
+    const s = site((x) => (x < -0.2 ? { ...water, relief: x * 0.2 } : { ...green, relief: k === 'ice' ? -0.05 : 0.01 + 0.05 * (x + 0.2), ground })), f = heightField(s);
+    assert.equal(s.kind, k); assert.equal(f.water, 0);
+    assert.ok(f.raw(-0.7 * half, 0) < 0 && f.raw(0.7 * half, 0) > 0 && f.H(0, 0) > 2, k);
+  }
   const north = heightField(site((x, y) => ({ ...green, relief: 0.05 + 0.05 * y })));
   assert.ok(north.raw(0, -0.8 * half) > north.raw(0, 0.8 * half) + 500, '-z is north');
   // the lookup returns the grid's own values at its nodes

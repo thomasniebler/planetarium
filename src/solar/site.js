@@ -98,10 +98,12 @@ export function applySite(spec, site) {
     // plants keep the soil's colour as their second one; everywhere else both come from the map
     if (out.kind !== 'terran') c.ground2 = second ?? c.ground2;
     c.ground = here ?? c.ground;
+    // next to a forest the second colour would be green, and so would the stones
+    if (living && out.kind === 'desert') c.ground2 = [0.66, 0.58, 0.52].map((x, i) => x * c.ground[i]);
   }
 
   // the relief as heights in metres (0: sea level, or the site itself where there is no sea in sight)
-  const k = reliefM(R), height = Float32Array.from(near.relief, (x) => x * k);
+  const k = reliefM(R), height = Float32Array.from(near.relief, (x, i) => (living && near.ground[4 * i + 1] > 0.5 ? Math.max(6, x * k) : x * k)); // sea ice floats
   let hasSea = false;
   if (living) for (let i = 0; i < n * n; i++) hasSea ||= near.ground[4 * i] > 0.5;
   info.hasSea = hasSea;

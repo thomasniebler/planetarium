@@ -114,9 +114,11 @@ export function heightField(spec) {
   if (map && spec.kind !== 'gas') {
     const local = raw;
     if (spec.kind === 'ocean') raw = (x, z) => Math.max(local(x, z), F(x, z));   // land in sight across the water
-    else if (sea && spec.kind === 'terran') {
-      const lift = Math.max(0, 4 - local(0, 0) - F(0, 0));                       // the ship never stands in the surf
-      raw = (x, z) => local(x, z) + F(x, z) + lift * Math.exp(-(x * x + z * z) / 90000);
+    else if (sea) {
+      // dunes and drifts die down towards the shore (green land does that itself), or they would hold ponds of sea water
+      const shape = spec.kind === 'terran' ? local : (x, z) => local(x, z) * (0.12 + 0.88 * smooth(0, 150, F(x, z)));
+      const lift = Math.max(0, 4 - shape(0, 0) - F(0, 0));                       // the ship never stands in the surf
+      raw = (x, z) => shape(x, z) + F(x, z) + lift * Math.exp(-(x * x + z * z) / 90000);
     } else raw = (x, z) => local(x, z) + F(x, z);
   }
   const h0 = raw(0, 0);
@@ -126,9 +128,8 @@ export function heightField(spec) {
     const t = flat(x, z);
     return h0 + (raw(x, z) - h0) * t - (x * x + z * z) / (2 * R);
   };
-  if (kind === 'terran') {
-    water = sea ? 0 : h0 - 3 - 5 * hash(9, 9, s);
-  }
+  if (sea) water = 0;   // whatever the ground is here: a desert or an ice cap can have a coast
+  else if (kind === 'terran') water = h0 - 3 - 5 * hash(9, 9, s);
   const auxF = (x, z) => aux(x, z) * flat(x, z);
   return { H, raw, aux: auxF, water, h0, R };
 }
