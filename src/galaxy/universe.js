@@ -293,6 +293,7 @@ const unitOf = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x /
 
 // home: a star to stand at instead of the Sun ("the sky from Vega"); only its place matters
 function setEarth(on, home = null) {
+  landing = null;
   if (on === sight.on && home === sight.home) return;
   if (on) {
     if (!sky) { skyReady.then(() => sky && setEarth(true, home)); return; }
@@ -322,6 +323,7 @@ function setEarth(on, home = null) {
   }
   showMode();
 }
+let landing = null;     // the landing that is waiting for its maps
 // "Stand here": the sky as seen from the selected star
 function standHere() {
   const it = realFocus;
@@ -337,6 +339,7 @@ function showMode() {
   refreshGui();
 }
 const setMode = (mode) => {
+  landing = null;
   const w = leaveSurface();
   if (mode === 'walk') { if (w) landOn(w.body, w.up, w.layer, w); else startOnEarth(); return; }
   if (w) resumeShipAt(w);
@@ -345,6 +348,7 @@ const setMode = (mode) => {
 
 // The spaceship takes over the camera where it is. The world stays at today while flying.
 function setShip(on) {
+  landing = null;   // whoever goes elsewhere while the maps are still loading does not want to land any more
   if (on === craft.on) return;
   if (on) {
     if (sight.on) setEarth(false);
@@ -1408,7 +1412,7 @@ function handlePilot(ev) {
 }
 // On the Earth the ground needs its maps first; near a place with measured ground (src/earth/data.js) it is that ground.
 // view: where to look first; steer: a ship that comes down close to such a place goes to its landing spot
-async function landOn(i, up, layer = craft.local === 'exo' ? 'exo' : 'sun', { view = null, steer = false } = {}) {
+async function landOn(i, up, layer = craft.local === 'exo' ? 'exo' : 'sun', { view = null, steer = false, token = {} } = {}) {
   if (layer === 'exo') {
     const sc = exoLayer.starColor();
     enterSurface(solarSpec(exoLayer.sim, i, up, { tally, host: exoHost.name, sunName: exoHost.name, sunColor: sc, map: exoLayer.readSite(i, up) }), { layer, body: i, up });
@@ -1418,7 +1422,7 @@ async function landOn(i, up, layer = craft.local === 'exo' ? 'exo' : 'sun', { vi
   const here = MISSIONS.filter((m) => m.where === name && !m.done);
   let place = null, map = null;
   if (i === solar.EARTH) {
-    const token = landing = {};
+    landing = token;
     if (craft.on) solar.pilot.stop();
     await solar.earthMaps;
     map = solar.readSite(i, up);
@@ -1442,13 +1446,13 @@ function earthPoint(v) {
   const [lat, lon] = typeof v === 'string' ? (v.trim() ? v.split(',').map(Number) : []) : [v?.lat, v?.lon].map(Number);
   return Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
 }
-let landing = null;     // the landing that is waiting for its maps
 async function enterSurface(spec, where) {
   if (where.layer === 'sun' && solar.sunGone) { spec.sun.dir = [0, -1, 0]; for (const b of spec.sky.bodies) b.lit = 0; } // no Sun: night, everywhere
   onSurface = { ...where, spec };
   if (!surface) {
     surfaceLoading ??= import('../surface/surface.js').then((m) => m.createSurface({ renderer, hud: surfaceHud, low: LOW, ...(PHONE && { texSize: 512, cloudSize: { width: 1920, height: 576 } }) }));   // a small screen, and less memory
     surface = await surfaceLoading;
+    if (onSurface?.spec !== spec) return;   // left again in the meantime
   }
   surface.inventory.length = 0; surface.inventory.push(...carrying);
   if (surface.tally) Object.assign(surface.tally, tally);
@@ -1460,9 +1464,12 @@ async function enterSurface(spec, where) {
 function leaveSurface() {
   if (!onSurface) return null;
   const where = onSurface;
-  carrying = [...surface.inventory];
-  if (surface.tally) Object.assign(tally, surface.tally);
-  surface.leave(); onSurface = null;
+  if (surface) {   // (null while its code is still loading)
+    carrying = [...surface.inventory];
+    if (surface.tally) Object.assign(tally, surface.tally);
+    surface.leave();
+  }
+  onSurface = null;
   labelRoot.style.display = params.labels ? '' : 'none';
   document.body.classList.remove('surface');
   return where;
@@ -1500,12 +1507,14 @@ function resumeShipAt({ layer, body: i, up }) {
 async function startOnEarth(to = null) {
   if (craft.on) setShip(false);
   if (sight.on) setEarth(false);
+  const token = landing = {};
   ensureToday(); solar.resetSim();
   const e = solar.EARTH;
   const [p] = await Promise.all([to ? null : loadPlace().catch(() => null), solar.earthMaps]);
+  if (token !== landing) return;
   solar.turnEarth();      // (time went on while the maps were loading)
   const at = p ? placeStart(p) : to ?? { lat: 49.79, lon: 9.93 };
-  landOn(e, siteOnEarth(solar.dateMs(), at.lat, at.lon), 'sun', { view: at.view });
+  landOn(e, siteOnEarth(solar.dateMs(), at.lat, at.lon), 'sun', { view: at.view, token });
 }
 function surfaceFrame(dt) {
   const ev = surface.update(dt);
@@ -1939,7 +1948,7 @@ const { api, emit: emitApi } = createApi({
       can: (onSurface && surface?.active && surface.can) || null,
     };
   },
-  goTo(name) { if (onSurface) return false; if (craft.on) setShip(false); setFocus(name); return true; },
+  goTo(name) { if (onSurface) return false; landing = null; if (craft.on) setShip(false); setFocus(name); return true; },
   ship(on) { if (onSurface) return false; setShip(on); return craft.on; },
   aim(name) { const i = apiBody(name); if (i < 0) { if (!craft.on || !sky?.find(name)) return false; setFocus(name); return true; } endTrip(); course = null; LL().pilot.aimAt(i, i >= LL().sim.n ? holdAt(i) : 0); return true; },
   throttle(v) { if (!craft.on || (!craft.local && craft.drive !== 'cruise')) return false; setThrottle(Math.max(-0.3, Math.min(1, v || 0))); return true; },
