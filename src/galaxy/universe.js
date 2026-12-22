@@ -1519,7 +1519,7 @@ async function landOn(i, u, layer = craft.local === 'exo' ? 'exo' : 'sun', { tok
 async function toMountains() {
   const st = craft.local && !onSurface ? LL().pilot.state : null, layer = onSurface?.layer ?? (craft.local === 'exo' ? 'exo' : 'sun');
   const i = onSurface?.body ?? (st && st.nearest > 0 && st.alt < 30 * LL().radiusAU(st.nearest) ? st.nearest : solar.EARTH), earth = layer === 'sun' && i === solar.EARTH;
-  if (craft.local === 'exo' && !(st?.nearest > 0)) { toast('Fly up to one of the planets first. Mountains are attached to planets.', 5); return false; }
+  if (craft.local === 'exo' && !onSurface && !(st?.nearest > 0)) { toast('Fly up to one of the planets first. Mountains are attached to planets.', 5); return false; }
   if (earth) {
     leaveSurface(); if (craft.on) setShip(false); toast('To the Grossglockner, 3,798 m: measured ground, and the real High Alpine Road. If it is night there, the clock is put forward to the next day.', 7);
     const token = landing = {}, p = await measure('glockner'); if (token !== landing || !p) return false; const s = placeStart(p); startOnEarth({ lat: s.lat, lon: s.lon }, { day: true }); return true;

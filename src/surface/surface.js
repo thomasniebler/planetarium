@@ -343,14 +343,15 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   // ---- summits (summits.js) --------------------------------------------------------------------------------------------------
   // Once a second: which are near, a cross on each, and who has just arrived on one. One square is searched at a time.
   const tops = { at: null, todo: [], list: [], near: null, been: new Set() };
-  function clearTops() { for (const t of tops.list) t.cross?.removeFromParent(); tops.at = tops.near = null; tops.todo = []; tops.list = []; tops.been.clear(); }
+  const fell = (t) => { t.cross?.removeFromParent(); t.cross?.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); t.cross = null; };
+  function clearTops() { tops.list.forEach(fell); tops.at = tops.near = null; tops.todo = []; tops.list = []; tops.been.clear(); }
   function topsNear() {
     const f = S.hf.frame, field = S.hf.field, u = placeUnder(f, S.pos.x, S.pos.z), away = (v) => Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2]) * S.hf.R;
     if (!tops.at || away(tops.at) > 1500) {
       tops.at = u; const p = field.local?.weight(u) > 0.5 ? field.local.place : null, ax = p && field.local.axes;
       const known = p ? (p.peaks ?? []).map((q) => ({ ...q, id: q.name, page: q.name.length % 12, u: unitOf(ax.c.map((c, k) => c + (q.x * ax.e[k] - q.y * ax.s[k]) / S.hf.R)) })) : null;
       const keep = known ?? squaresNear(u, S.hf.R, 9000), ids = new Set(keep.map((q) => q.id ?? q.slice(0, 3).join('/')));
-      tops.list = tops.list.filter((t) => ids.has(t.id) || t.cross?.removeFromParent()); const have = new Set(tops.list.map((t) => t.id));
+      tops.list.filter((t) => !ids.has(t.id)).forEach(fell); tops.list = tops.list.filter((t) => ids.has(t.id)); const have = new Set(tops.list.map((t) => t.id));
       if (known) { tops.list.push(...known.filter((q) => !have.has(q.id))); tops.todo = []; } else tops.todo = keep.filter((q) => !have.has(q.slice(0, 3).join('/')));
     }
     const q = tops.todo.shift(); if (q) { const t = summitIn(field, q[0], q[1], q[2]); if (t) tops.list.push(t); }
