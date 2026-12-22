@@ -8,7 +8,8 @@ import { createBoroughs, WALL, QUAY } from '../src/surface/boroughs.js';
 import { createFrame } from '../src/surface/frame.js';
 import { placeUnder } from '../src/surface/travel.js';
 import { createField } from '../src/surface/field.js';
-import { createCarPhysics } from '../src/surface/car-physics.js';
+import { rise } from '../src/surface/city-bridges.js';
+import { createCarPhysics, gapTo } from '../src/surface/car-physics.js';
 import * as THREE from 'three';
 
 test('city has persistent coherent neighbourhoods, reserved plaza and multiple distinct building uses', () => {
@@ -114,4 +115,9 @@ test('park lawns preserve paths, trees are seeded, and streamed batches are boun
 test('the rover stops at a turned wall, and passes under what is high enough', () => {
   const run = (o) => { const car = createCarPhysics({ g: 9.81, kind: 'city', ground: () => 0, solids: () => [o] }); car.place(0, 0, 0); let far = 0; for (let t = 0; t < 6; t += 1 / 60) { car.update(1 / 60, { throttle: 1, steer: 0 }); far = Math.max(far, -car.state.p[2]); } return far; };
   const wall = { x: 0, z: -30, hx: 3, hz: 20, c: 0, s: 1, top: 50 }; assert.ok(run(wall) < 29, 'the wall lies across'); assert.ok(run({ ...wall, low: 10 }) > 40);
+});
+
+test('a railing across the axes is near where it is near, and as high as its bridge', () => {
+  const rail = { x: 0, z: 0, hx: 12, hz: 0.2, c: 0, s: 1 }; assert.equal(gapTo(rail, 0, 9), 0); assert.ok(Math.abs(gapTo(rail, 9, 0) - 8.8) < 1e-9); assert.equal(gapTo({ x: 0, z: 0, r: 2 }, 5, 0), 3);
+  const b = { ya: 200, yb: 140, len: 280 }; assert.equal(rise(b, 0), 200); assert.equal(rise(b, 30), 200); assert.equal(rise(b, 140), 170); assert.equal(rise(b, 260), 140);
 });

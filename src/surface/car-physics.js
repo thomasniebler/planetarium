@@ -37,6 +37,12 @@ export function manualDrive({ throttle = 0, steer = 0, brake = false, boost = fa
     handbrake: false, boost: !!boost && !brake, ...(air && brake && { pitch: f, roll: r }) };
 }
 
+// how far (x, z) is from something one can hit, m; 0 inside
+export function gapTo(o, x, z) {
+  const ux = x - o.x, uz = z - o.z; if (o.hx === undefined) return Math.max(0, Math.hypot(ux, uz) - o.r); const c = o.c ?? 1, e = o.s ?? 0;
+  return Math.hypot(Math.max(0, Math.abs(c * ux + e * uz) - o.hx), Math.max(0, Math.abs(c * uz - e * ux) - o.hz));
+}
+
 // ground(x, z): height; water: null, a level (falling away as the world curves, planetR in m), or a function of the place
 // solids(x, z, r): the things near by that one can hit: { x, z, r } posts and rocks, { x, z, hx, hz } boxes (c, s: the direction of their x, if they are turned); top: their height,
 // low: what is below that passes under them

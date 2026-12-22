@@ -6,7 +6,8 @@ import { DECK, WALL } from './boroughs.js';
 
 const THICK = 2.6, TOWER = 74, STAYS = 9;
 // Over the rows of houses on either side the road is level; it climbs or falls only over the water. s: metres from the start
-const LEVEL = WALL + 17, rise = (b, s) => b.ya + (b.yb - b.ya) * Math.min(1, Math.max(0, (s - LEVEL) / (b.len - 2 * LEVEL)));
+const LEVEL = WALL + 17;
+export const rise = (b, s) => b.ya + (b.yb - b.ya) * Math.min(1, Math.max(0, (s - LEVEL) / (b.len - 2 * LEVEL)));
 
 export function createBridges({ map, hf, low, shadows, day }) {
   const cap = low ? 1600 : 5200, group = new THREE.Group(), cube = new THREE.BoxGeometry(1, 1, 1);
