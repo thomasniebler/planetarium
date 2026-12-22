@@ -5,7 +5,7 @@ import { rng, fbm3, GLSL_NOISE, patchMaterial } from './noise.js';
 import { glowTexture } from './sky.js';
 import { GROUND_GLSL, HUE_GLSL } from './groundtex.js';
 import { CLOUD_GLSL } from './clouds.js';
-import { ALBEDO } from './terrain.js';
+import { ALBEDO, isHazyIce } from './terrain.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const C = (r, g, b) => new THREE.Color(r, g, b);
@@ -88,9 +88,9 @@ export function rockUniforms(spec, env) {
   const dry = spec.kind === 'desert';
   const c1 = living ? g.map((v) => 0.55 * l + 0.45 * v) : dry ? c.ground.map((v) => 0.35 * l + 0.62 * v) : c.ground;
   const c2 = living ? c1.map((v) => v * 0.6) : dry ? c.ground2.map((v) => 0.5 * l + 0.35 * v) : c.ground2;     // basalt under the dust
-  const stone = { terran: 'granite', ice: 'granite', lava: 'basalt', ocean: 'basalt' }[spec.kind] ?? 'rock';
+  const hazy = isHazyIce(spec), stone = hazy ? 'rock' : { terran: 'granite', ice: 'granite', lava: 'basalt', ocean: 'basalt' }[spec.kind] ?? 'rock';
   return { uC1: { value: new THREE.Color().fromArray(c1) }, uC2: { value: new THREE.Color().fromArray(c2) }, uAlb: { value: living ? 0.6 : (ALBEDO[spec.kind] ?? 0.8) * 0.95 },
-    tGA: env.tex.use(spec.kind === 'ice' ? 'snow' : 'sand'), tGR: env.tex.use(stone), tCR: env.tex.use(`${stone}-c`) };
+    tGA: env.tex.use(spec.kind === 'ice' && !hazy ? 'snow' : 'sand'), tGR: env.tex.use(stone), tCR: env.tex.use(`${stone}-c`) };
 }
 export function rockMaterialHQ(spec, env, sharp, rockU = rockUniforms(spec, env)) {
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: !!sharp });

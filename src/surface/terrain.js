@@ -314,6 +314,8 @@ export const DETAIL = {
   terran: { a: 'turf', b: 'scree', size: [2.0, 2.0, 2.7], w: [0.85, 0.5, 0.45], mask: 'max(dirt, smoothstep(1.8, 0.6, above))', steep: [0.13, 0.27], deep: [0.04, 0.09], hue: 0.5, wet: 'smoothstep(0.5, -0.1, above) * 0.8' },
   city: { a: 'sand', b: 'sand', size: [2.4, 2.4, 2.7], w: [0.35, 0.3, 0.2], mask: '0.0', steep: [2, 3], deep: [0.004, 0.004], hue: 0.4, wet: 'street * 0.4' },
 };
+// ice as hard as rock under a thick cold sky (Titan): sand and cobbles, never snow
+export const isHazyIce = (spec) => spec.kind === 'ice' && spec.tempK < 130 && spec.pressureBar > 0.1;
 
 // env (normal quality): { tex: groundTextures(), relief: { value: 0..1, how deep the ground near by is }, cloudU }
 // clip: for the pieces of clipmap.js: { clip, eye, mid, sink } (their uniforms); far: the globe's own picture of the
@@ -323,7 +325,7 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
   const c = spec.colors || {};
   const kind = KIND_FRAG[spec.kind] ? spec.kind : 'rock';
   const mat = low ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshPhongMaterial({ color: 0xffffff, specular: new THREE.Color(0.04, 0.04, 0.04) });
-  const hazy = kind === 'ice' && spec.tempK < 130 && spec.pressureBar > 0.1, det = DETAIL[hazy ? 'hazy' : kind];
+  const hazy = isHazyIce(spec), det = DETAIL[hazy ? 'hazy' : kind];
   // the planet's map around the site: how the ground's colour changes with distance (texels hold a third of the factor)
   const map = spec.site?.map ?? null;
   let tint = null;

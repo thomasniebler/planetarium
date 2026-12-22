@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { DETAIL, terrainMaterial } from '../src/surface/terrain.js';
+import { rockUniforms } from '../src/surface/props.js';
 
 const used = [...new Set(Object.values(DETAIL).flatMap((d) => [d.a, d.b, d.r ?? 'rock']))];
 
@@ -20,6 +21,8 @@ test('LOW asks for no scans, and a world only for its own', () => {
   assert.equal(asked.length, 0);
   terrainMaterial(spec('ice', { tempK: 40 }), false, env).dispose();
   assert.deepEqual(asked.sort(), ['granite', 'granite-c', 'rock', 'rock-c', 'snow', 'snow-c']);
-  asked.length = 0; terrainMaterial(spec('ice', { tempK: 94, pressureBar: 1.47 }), false, env).dispose();
-  assert.ok(asked.includes('sand') && !asked.includes('snow'));   // Titan
+  asked.length = 0;
+  const titan = spec('ice', { tempK: 94, pressureBar: 1.47 });
+  terrainMaterial(titan, false, env).dispose(); rockUniforms(titan, env);
+  assert.deepEqual([...new Set(asked)].sort(), ['rock', 'rock-c', 'sand', 'sand-c', 'scree', 'scree-c']);
 });
