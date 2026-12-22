@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { smooth, hash } from './noise.js';
 import { ALBEDO } from './terrain.js';
-import { createCarPhysics, airDensity, steerTo, topSpeed, LIGHT_G, PRESS } from './car-physics.js';
+import { createCarPhysics, airDensity, steerTo, topSpeed, manualDrive, LIGHT_G, PRESS } from './car-physics.js';
 import { createCarModel } from './car-model.js';
 import { createDust, createTracks } from './car-fx.js';
 import { createCarSound } from './car-sound.js';
@@ -150,7 +150,7 @@ export function createCar({ scene, low, camera, hooks }) {
       S.told = true;
       const v = Math.round(topSpeed(W.rho) * 3.6), g = W.spec.g;
       const air = W.rho > 8 ? `The air is ${num(W.rho / 1.2)} times as dense as Earth's: like driving through soup, it ends at about ${v} km/h.` : W.rho < 0.03 ? `Hardly any air to hold you back: ${v} km/h.` : `The air sets the limit: about ${v} km/h.`;
-      hooks.say(`${air}${g < PRESS ? ` With ${num(g)} m/s² the tyres would hardly grip, so thrusters press the car down (an invention). They let go in the air: jumps are ${g < LIGHT_G ? 'nearly ' : ''}as long as they really would be.` : ''} WASD drives, Shift is the booster, Space the handbrake. In the air S pushes you down, Space with WASD does flips and rolls.`, 10);
+      hooks.say(`${air}${g < PRESS ? ` With ${num(g)} m/s² the tyres would hardly grip, so thrusters press the car down (an invention). They let go in the air: jumps are ${g < LIGHT_G ? 'nearly ' : ''}as long as they really would be.` : ''} WASD drives, Shift is the booster, Space brakes all four wheels. Steering stabilises and automatically reduces speed in tight turns. In the air S pushes you down, Space with WASD does flips and rolls.`, 10);
     }
     return true;
   }
@@ -173,7 +173,7 @@ export function createCar({ scene, low, camera, hooks }) {
   // ---- per picture -----------------------------------------------------------------------------------------------------
   const has = (K, ...c) => c.some((x) => K.has(x)) ? 1 : 0;
   function controls(K, dt, player) {
-    const idle = { throttle: 0, steer: 0, brake: 1, handbrake: true };
+    const idle = { throttle: 0, steer: 0, brake: 1, handbrake: false };
     if (S.goal) {
       const g = S.goal; if (g.follow) { g.x = player.x; g.z = player.z; }
       g.t -= dt;
@@ -189,7 +189,7 @@ export function createCar({ scene, low, camera, hooks }) {
     if (S.script) { const c = S.script; c.t -= dt; if (c.t <= 0) S.script = null; return c; }
     const cl = (v) => Math.max(-1, Math.min(1, v)), T = S.stick;   // keys and the thumb stick add up
     const f = cl(has(K, 'KeyW', 'ArrowUp') - has(K, 'KeyS', 'ArrowDown') + (T?.throttle ?? 0)), r = cl(has(K, 'KeyD', 'ArrowRight') - has(K, 'KeyA', 'ArrowLeft') + (T?.steer ?? 0)), air = !!W.phys.state.air && W.phys.state.air.t > 0.15;
-    return { throttle: f, steer: r, brake: T && f <= 0 && has(K, 'Space') ? 1 : 0, handbrake: !!has(K, 'Space'), boost: !!has(K, 'ShiftLeft', 'ShiftRight'), ...(air && has(K, 'Space') && { pitch: f, roll: r }) };   // in the air Space frees the gyros for tricks
+    return manualDrive({ throttle: f, steer: r, brake: !!has(K, 'Space'), boost: !!has(K, 'ShiftLeft', 'ShiftRight'), air });
   }
 
   function throwDust(dt, s, a) {
@@ -262,10 +262,11 @@ export function createCar({ scene, low, camera, hooks }) {
       v3.set(1.95, 0.12, 1.9); root.localToWorld(v3); v3.y = Math.max(v3.y, H(v3.x, v3.z) + 0.25); camera.position.copy(v3); v4.set(0.55, -0.02, -1.9); root.localToWorld(v4);
       camera.up.set(0, 1, 0); camera.lookAt(v4); camera.rotateY(cam.lookYaw); camera.rotateX(cam.lookPitch + shake(2) * 0.01); fov = 66 + Math.min(16, v * 0.2);
     } else {
-      // behind where it goes rather than where it points: in a slide one sees its flank
-      const go = Math.hypot(s.v[0], s.v[2]), nose = W.phys.yaw(), dir = go > 3 && s.speed > 0 ? Math.atan2(-s.v[0], -s.v[2]) : nose;
-      const turn = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from)), want = nose + THREE.MathUtils.clamp(turn(nose, dir), -0.9, 0.9) * 0.65;
-      cam.yaw += turn(cam.yaw, want) * (1 - Math.exp(-dt * (2.2 + Math.min(4, v * 0.12))));
+      // Keep the chase camera aligned with the nose. A velocity-following camera
+      // swung sideways during a skid, hiding the direction the player was steering.
+      const nose = W.phys.yaw();
+      const turn = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+      cam.yaw += turn(cam.yaw, nose) * (1 - Math.exp(-dt * (7.5 + Math.min(4, v * 0.12))));
       const yaw = cam.yaw + cam.lookYaw, pitch = THREE.MathUtils.clamp(0.2 - cam.lookPitch, -0.05, 1.3), D = 5.7 + Math.min(1.5, v * 0.02) + S.boost * 0.6 + (s.air ? Math.min(2, s.air.t * 0.6) : 0);
       v4.set(s.p[0], s.p[1] + off.y + 0.95, s.p[2]);
       v3.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(D).add(v4);
@@ -277,7 +278,7 @@ export function createCar({ scene, low, camera, hooks }) {
       camera.position.lerpVectors(cam.pos, v3, e);
       v4.x += a.fwd[0] * 1.5; v4.z += a.fwd[2] * 1.5; v4.y += 0.35;
       camera.up.set(0, 1, 0); camera.lookAt(v4);
-      camera.rotateZ(-s.steer * Math.min(1, v / 25) * 0.12 + shake(3) * 0.008); camera.rotateX(shake(4) * 0.008);
+      camera.rotateZ(-s.steer * Math.min(1, v / 25) * 0.045 + shake(3) * 0.008); camera.rotateX(shake(4) * 0.008);
       fov = 62 + Math.min(20, v * 0.27) + 8 * S.boost;
     }
     cam.fov += (fov - cam.fov) * Math.min(1, dt * 4);
