@@ -1,0 +1,77 @@
+// The rover's physics: real gravity, air and water on a body with four springs, without a graphics card
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createCarPhysics, airDensity, topSpeed, steerTo } from '../src/surface/car-physics.js';
+import { heightField, createTerrain } from '../src/surface/terrain.js';
+import { createApi } from '../src/api.js';
+
+const flat = () => 0, DT = 1 / 60;
+function drive(world, control, seconds, each = () => {}) {
+  const car = createCarPhysics({ g: 9.81, ground: flat, ...world }); car.place(0, 0, 0);
+  for (let t = 0; t < seconds; t += DT) { car.update(DT, { throttle: 0, steer: 0, ...control(t) }); each(car.state, t); }
+  return car;
+}
+
+test('at rest it stands level on four wheels and stays there, on Earth as on Phobos', () => {
+  for (const g of [9.81, 1.62, 0.0057]) {
+    const car = drive({ g }, () => ({}), 6), s = car.state;
+    assert.equal(s.touching, 4, `g ${g}`);
+    assert.ok(car.axes().up[1] > 0.999 && Math.hypot(...s.v) < 0.02 && Math.hypot(s.p[0], s.p[2]) < 0.1, `g ${g}`);
+  }
+});
+
+test('the air sets the top speed: slow in the soup of Venus, fast in a vacuum', () => {
+  const venus = airDensity({ pressureBar: 92, tempK: 737, kind: 'desert' });
+  assert.ok(venus > 55 && venus < 75, `${venus} kg/m³`);   // measured: 65
+  const go = () => ({ throttle: 1 });
+  const v = drive({ g: 8.87, rho: venus }, go, 25).state.speed, moon = drive({ g: 1.62 }, go, 25).state.speed;
+  assert.ok(v > 10 && v < 22 && v <= topSpeed(venus) * 1.05, `Venus ${v} m/s`);
+  assert.ok(moon > 60, `Moon ${moon} m/s`);
+});
+
+test('a jump follows the real gravity: in free flight only that acts on it', () => {
+  for (const g of [9.81, 3.71, 1.62]) {
+    const ramp = (x, z) => (z < -60 && z > -80 ? (-60 - z) * 0.2 : z <= -80 ? -40 : 0);
+    const free = []; let before = null;
+    drive({ g, ground: ramp }, (t) => ({ throttle: t < 9 ? 1 : 0 }), 14, (s) => { if (s.touching === 0 && s.air?.t > 0.6) { if (before !== null) free.push((before - s.v[1]) / DT); before = s.v[1]; } else before = null; });
+    assert.ok(free.length > 20, `g ${g}: it flew`);
+    const mean = free.reduce((a, b) => a + b) / free.length;
+    assert.ok(Math.abs(mean / g - 1) < 0.05, `g ${g}: fell with ${mean}`);
+  }
+});
+
+test('S in the air dives: it is back on the ground sooner', () => {
+  const ground = (x, z) => (z < -60 && z > -80 ? (-60 - z) * 0.35 : 0);
+  const air = (dive) => { let n = 0, left = false; drive({ g: 1.62, ground }, () => ({ throttle: left && dive ? -1 : 1 }), 25, (s) => { if (s.touching === 0 && s.p[2] < -70) { left = true; n++; } else if (left && s.touching) left = false; }); return n * DT; };
+  const long = air(false), short = air(true);
+  assert.ok(short < long * 0.7, `${short} s instead of ${long} s`);
+});
+
+test('it floats, stops at a wall and is never flung into numbers without meaning', () => {
+  const sea = drive({ ground: (x, z) => (z < -20 ? -8 : 0), water: -0.5 }, () => ({ throttle: 1 }), 12).state;
+  assert.ok(sea.p[2] < -30 && sea.p[1] > -2 && sea.wet > 0, `afloat at ${sea.p[1]}`);
+  let hit = null;
+  const wall = drive({ solids: () => [{ x: 0, z: -40, hx: 10, hz: 3 }], onHit: (e) => { hit ??= e; } }, () => ({ throttle: 1 }), 7).state;
+  assert.ok(wall.p[2] > -38 && hit.speed > 5);
+  drive({ g: 0.0057, ground: (x, z) => Math.sin(z / 9) * 1.2 + Math.cos(x / 5) }, (t) => ({ throttle: 1, steer: Math.sin(t), boost: t % 4 < 1, handbrake: t % 5 < 0.5 }), 30, (s) => { assert.ok([...s.p, ...s.v, ...s.w, ...s.q].every(Number.isFinite)); });
+});
+
+test('the autopilot finds its way over hills', () => {
+  const car = createCarPhysics({ g: 1.62, ground: (x, z) => 3 * Math.sin(x / 20) * Math.cos(z / 25) }), mem = {}; car.place(0, 0, 0);
+  let t = 0; for (; t < 90; t += DT) { const c = steerTo(car.state, car.yaw(), 300, 200, 6, mem, DT); if (!c) break; car.update(DT, c); }
+  assert.ok(t < 60 && Math.hypot(car.state.p[0] - 300, car.state.p[2] - 200) < 12, `${t} s, ${car.state.p}`);
+});
+
+test('the drawn ground follows a fast car and matches the height it drives on', () => {
+  const spec = { kind: 'rock', seed: 5, g: 1.62, radiusKm: 1737, pressureBar: 0, tempK: 250, colors: { ground: [0.5, 0.5, 0.5], sky: [0, 0, 0], haze: [0, 0, 0] } };
+  const hf = heightField(spec), ter = createTerrain(spec, hf, true);
+  for (let x = 0; x <= 2000; x += 1.5) ter.follow(x, 0.3 * x, 50, 30);
+  for (const [dx, dz] of [[0, 0], [4, -3], [-9, 6]]) assert.ok(Math.abs(ter.meshAt(2000 + dx, 600 + dz) - hf.H(2000 + dx, 600 + dz)) < 0.5);
+  ter.dispose();
+});
+
+test('planetarium.drive passes the pedals on', () => {
+  const got = []; const { api } = createApi({ drive: (how) => { got.push(how); return true; } });
+  assert.equal(api.drive({ throttle: 1, seconds: 2 }), true); api.drive();
+  assert.deepEqual(got, [{ throttle: 1, seconds: 2 }, {}]);
+});

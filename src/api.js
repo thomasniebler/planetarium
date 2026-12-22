@@ -18,9 +18,12 @@ import { research } from './solar/research-client.js';
 //   planetarium.walk({ forward, right, turn, jump, seconds }) → on a surface: walk for a while
 //   planetarium.walkTo('ship')     → on a surface: walk to a thing from where().nearby (an id or a kind: ship, crate, sage, alien)
 //   planetarium.act('shoot' | 'use' | 'takeoff') → on a surface: the same as the keys
+//   planetarium.act('board' | 'getout' | 'callrover' | 'view' | 'lights' | 'upright') → the rover: get in (stand next to it), get out, call it, …
+//   planetarium.drive({ throttle, steer, brake, handbrake, boost, seconds }) → in the rover: pedals and wheel for a while (steer 1 = right)
+//   planetarium.drive({ x, z })    → in the rover: it drives there by itself (metres east and south of the ship); its state is in where().rover
 //   planetarium.findLife()         → the camera flies to the nearest star with aliens or a city world: { star, distLy, worlds }
 //   planetarium.say('hello')       → a line on the screen
-//   planetarium.on('land', cb)     → events: land, takeoff, arrive, destroyed, supernova, mission, system, say
+//   planetarium.on('land', cb)     → events: land, takeoff, jump, arrive, destroyed, supernova, mission, system, say
 export function createApi(adapter) {
   const listeners = new Map();
   const log = [];
@@ -64,6 +67,7 @@ export function createApi(adapter) {
     walk: (move = {}) => adapter.walk(move),
     act: (what) => adapter.act(String(what)),
     walkTo: (what) => adapter.walkTo(String(what)),
+    drive: (how = {}) => adapter.drive(how),
     findLife: () => adapter.findLife(),
     say(text) { adapter.say(String(text)); emit('say', { text: String(text) }); },
     on(type, cb) { (listeners.get(type) ?? listeners.set(type, new Set()).get(type)).add(cb); return () => listeners.get(type)?.delete(cb); },

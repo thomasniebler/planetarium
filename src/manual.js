@@ -87,6 +87,19 @@ const SECTIONS = [
       <tr><td>H</td><td>have a drink</td></tr>
       <tr><td>P</td><td>you know</td></tr>
       <tr><td>T</td><td>take off (stand next to the ship)</td></tr>
+      <tr><td>V</td><td>call the rover to you</td></tr>
+    </table>
+    <h4>The rover</h4>
+    <p>It waits next to the ship on every world with solid ground. Walk up to it and press E. How fast it gets depends on the real air
+    (about 60 km/h on Venus, over 300 on the Moon), how far it jumps on the real gravity. It also floats.</p>
+    <table>
+      <tr><td>W A S D or arrow keys</td><td>drive, brake and reverse, steer</td></tr>
+      <tr><td>Shift</td><td>booster</td></tr>
+      <tr><td>Space</td><td>handbrake; held in the air, with W A S D: flips and rolls</td></tr>
+      <tr><td>S in the air</td><td>dive back to the ground</td></tr>
+      <tr><td>C</td><td>view: behind, cockpit, wheel</td></tr>
+      <tr><td>L / R</td><td>lights / back on its wheels</td></tr>
+      <tr><td>E</td><td>get out</td></tr>
     </table>
     <h4>The bucket list</h4>
     <ol><li>Bring the crate from Earth to Mars (pick it up with E, drop it on Mars with G).</li>
@@ -135,7 +148,7 @@ const SECTIONS = [
       <tr><td>Simulated</td><td>gravity in the Solar system (from today's positions), the Milky Way's stars, galaxy collisions, relativistic optics, gravity and pressure on surfaces, light travel time</td></tr>
       <tr><td>Assumed</td><td>the masses of most stars, for their gravity; how known exoplanet orbits are tilted and where the planets are on them today (mostly not measured); star sizes from brightness and colour</td></tr>
       <tr><td>Invented</td><td>planets of stars without known ones, all moons and nearly all belts of other stars (measured: the outer belts of eleven stars, among them Fomalhaut, Vega, β Pictoris, ε Eridani, τ Ceti and HR 8799), every exoplanet's surface, life, cities, the Order; the ground on Solar-system bodies (the sky above it is real)</td></tr>
-      <tr><td>Fiction</td><td>the cruise drive, the warp drive, the laser, the Sun exploding when shot</td></tr>
+      <tr><td>Fiction</td><td>the cruise drive, the warp drive, the laser, the rover and the thrusters that press it to the ground on light worlds, the Sun exploding when shot</td></tr>
     </table>
     <p>The page says so where it matters: the facts panel and arrival messages mark invented planets, and the HUD labels the fictional drives.</p>`],
   ['links', 'Links that start somewhere', `
@@ -163,7 +176,8 @@ planetarium.gravity()          // { ms2, g, sources, tidalMs2 } where you are
 planetarium.ship(true)         // board the ship
 await planetarium.land('Mars') // aim, fly, land
 planetarium.walkTo('ship')     // on foot: walk to something nearby
-planetarium.act('use')         // or 'shoot', 'takeoff'
+planetarium.act('use')         // or 'shoot', 'takeoff', 'board', 'getout', 'callrover'
+planetarium.drive({ throttle: 1, steer: 0.3, seconds: 3 }) // in the rover; or { x, z }: it drives there
 planetarium.findLife()         // to the nearest star with life
 planetarium.on('land', e => console.log(e))</pre>`],
 ];
