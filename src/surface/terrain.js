@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { noise, hash, smooth, GLSL_NOISE, patchMaterial } from './noise.js';
 import { ATMO_GLSL } from './atmosphere.js';
 import { GROUND_GLSL } from './groundtex.js';
+import { WAVE_GLSL } from './waves.js';
 import { CLOUD_GLSL, CLOUD_SKY_GLSL } from './clouds.js';
 import { groundRange } from '../solar/site.js';
 import { createField } from './field.js';
@@ -616,25 +617,9 @@ export function createWater(spec, hf, Rmax, low, colors, atmoU, cloudU = {}, now
   const u = {
     ...atmoU, ...cloudU, ...THREE.UniformsLib.fog,
     uTime: { value: 0 }, uAmp: { value: spec.kind === 'ocean' ? 1 : 0.16 },
+    uGravity: { value: Math.max(0.001, spec.g || 9.81) }, uWaveOrigin: { value: new THREE.Vector2() },
     uDeep: { value: colors.water.clone() }, uShallow: { value: low || spec.kind === 'ocean' ? colors.shallow : new THREE.Color(0.055, 0.075, 0.05) },      // lakes: brown-green, not a lagoon
   };
-  const WAVES = `
-    uniform float uTime; uniform float uAmp;
-    const vec4 WK = vec4(0.11, 0.23, 0.53, 1.37), WA = vec4(0.35, 0.16, 0.06, 0.02);
-    vec2 wavesD(vec2 p, float t) {   // returns d(height)/dx, d(height)/dz
-      vec2 g = vec2(0.0); vec4 a = WA * uAmp;
-      vec2 d0 = vec2(0.8, 0.6), d1 = vec2(-0.3, 0.95), d2 = vec2(0.95, -0.3), d3 = vec2(-0.7, -0.7);
-      g += d0 * a.x * WK.x * cos(dot(p, d0) * WK.x - t * sqrt(9.8 * WK.x));
-      g += d1 * a.y * WK.y * cos(dot(p, d1) * WK.y - t * sqrt(9.8 * WK.y));
-      g += d2 * a.z * WK.z * cos(dot(p, d2) * WK.z - t * sqrt(9.8 * WK.z));
-      g += d3 * a.w * WK.w * cos(dot(p, d3) * WK.w - t * sqrt(9.8 * WK.w));
-      return g;
-    }
-    float wavesH(vec2 p, float t) {
-      vec4 a = WA * uAmp;
-      return a.x * sin(dot(p, vec2(0.8, 0.6)) * WK.x - t * sqrt(9.8 * WK.x)) + a.y * sin(dot(p, vec2(-0.3, 0.95)) * WK.y - t * sqrt(9.8 * WK.y))
-        + a.z * sin(dot(p, vec2(0.95, -0.3)) * WK.z - t * sqrt(9.8 * WK.z)) + a.w * sin(dot(p, vec2(-0.7, -0.7)) * WK.w - t * sqrt(9.8 * WK.w));
-    }`;
   const mat = new THREE.ShaderMaterial({
     uniforms: u, fog: true, transparent: true,
     defines: low ? { WATER_LOW: 1 } : {},
@@ -642,12 +627,15 @@ export function createWater(spec, hf, Rmax, low, colors, atmoU, cloudU = {}, now
       #include <common>
       #include <logdepthbuf_pars_vertex>
       #include <fog_pars_vertex>
-      attribute float depth; varying float vDepth; varying vec3 vWP;
-      ${WAVES}
+      attribute float depth; varying float vDepth; varying vec3 vWP; varying vec2 vWave;
+      ${WAVE_GLSL}
       void main() {
         vec3 p = position;
         // waves shoal and die out in very shallow water
-        p.y += wavesH(p.xz, uTime) * smoothstep(0.0, 1.5, depth);
+        // Geometry and normals use the same world phase, even when the polar mesh moves.
+        vWave = (modelMatrix * vec4(p, 1.0)).xz + uWaveOrigin;
+        float cell = length(p.xz) * 0.055;
+        p.y += swell(vWave, cell).x * smoothstep(0.0, 1.8, depth);
         vWP = (modelMatrix * vec4(p, 1.0)).xyz; vDepth = depth;
         vec4 mvPosition = viewMatrix * vec4(vWP, 1.0);
         gl_Position = projectionMatrix * mvPosition;
@@ -662,23 +650,29 @@ export function createWater(spec, hf, Rmax, low, colors, atmoU, cloudU = {}, now
       ${ATMO_GLSL}
       ${low ? '' : CLOUD_GLSL + CLOUD_SKY_GLSL}
       uniform vec3 uDeep, uShallow;
-      varying float vDepth; varying vec3 vWP;
-      ${WAVES}
+      varying float vDepth; varying vec3 vWP; varying vec2 vWave;
+      ${WAVE_GLSL}
       void main() {
         #include <logdepthbuf_fragment>
         // the water sheet runs under all the land too; bail out early there (depth is negative under dry ground)
         if (vDepth < -0.3) discard;
         vec3 V = cameraPosition - vWP; float dist = length(V); V /= dist;
-        vec2 gw = wavesD(vWP.xz, uTime) * smoothstep(0.0, 1.5, vDepth);
-        float fd = 1.0 - smoothstep(20.0, 180.0, dist);
-        vec2 q = vWP.xz;
-        gw += (vec2(svn(q * 1.3 + uTime * 0.4), svn(q.yx * 1.1 - uTime * 0.3)) - 0.5) * 0.22 * fd * (0.05 + uAmp);
+        vec2 q = vWave;
+        float footprint = max(length(dFdx(q)), length(dFdy(q)));
+        vec3 sw = swell(q, footprint);
+        float shoal = smoothstep(0.0, 1.8, vDepth);
+        vec2 gw = sw.yz * shoal;
+        float fd = (1.0 - smoothstep(15.0, 140.0, dist)) * (1.0 - smoothstep(0.05, 0.4, footprint));
+        // Crossed, travelling capillary ripples break up a glassy plane; fade at subpixel scale.
+        gw += (vec2(svn(q * 1.3 + uTime * 0.4), svn(q.yx * 1.1 - uTime * 0.3)) - 0.5) * 0.30 * fd * (0.25 + 0.75 * uAmp) * shoal;
         #ifndef WATER_LOW
-          gw += (vec2(svn(q * 4.1 - uTime * 0.9), svn(q.yx * 3.7 + uTime * 0.8)) - 0.5) * 0.12 * fd * fd * (0.15 + 0.85 * uAmp);
+          vec2 ripple = vec2(sin(dot(q, vec2(9.4, 3.8)) - uTime * 4.8), sin(dot(q, vec2(-5.3, 10.1)) - uTime * 5.2));
+          gw += ripple * 0.055 * fd * fd * (0.3 + 0.7 * uAmp) * shoal;
+          gw += (vec2(svn(q * 4.1 - uTime * 0.9), svn(q.yx * 3.7 + uTime * 0.8)) - 0.5) * 0.18 * fd * shoal;
         #endif
-        // far away the ripples average out: flatten the normal to avoid sparkly aliasing
-        vec3 n = normalize(vec3(-gw.x, 1.0, -gw.y) + vec3(0.0, smoothstep(300.0, 3000.0, dist) * 2.0, 0.0));
-        float nv = max(dot(n, V), 0.0);
+        vec3 up = normalize(vec3(vWP.x / max(uRp, 1.0), 1.0, vWP.z / max(uRp, 1.0)));
+        vec3 n = normalize(up - vec3(gw.x, 0.0, gw.y));
+        float nv = clamp(dot(n, V), 0.0, 1.0);
         float fres = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
         vec3 R = reflect(-V, n); R.y = abs(R.y);
         #ifdef WATER_LOW
@@ -688,24 +682,37 @@ export function createWater(spec, hf, Rmax, low, colors, atmoU, cloudU = {}, now
           vec4 cl = cloudSky(Rs); sky = sky * cl.a + cl.rgb;
         #endif
         ${low ? 'const float sunVis = 1.0;' : 'float sunVis = cloudSun(vWP);'}
-        // sun: sharp glint plus a broader sheen (roughness of the unresolved ripples)
+        // Broader glints at distance model the unresolved slope distribution.
         float rs = max(dot(R, uSunDir), 0.0);
-        vec3 spec = sunVis * uSunG * (pow(rs, 900.0) * 60.0 + pow(rs, 60.0) * 0.8 * fd + pow(rs, 8.0) * 0.06);
-        // water body: light scattered back from below, bluer with depth; the bottom shows through in the shallows
-        float k = 1.0 - exp(-vDepth * 0.35);
-        vec3 body = mix(uShallow, uDeep, k) * (uSkyAmb * 0.9 + sunVis * uSunG * max(uSunDir.y, 0.0) * 0.35);
+        float rough = mix(0.012, 0.055, 1.0 - fd) + 0.04 * uAmp;
+        float lobe = max(0.0, 2.0 / (rough * rough) - 2.0);
+        vec3 spec = sunVis * uSunG * smoothstep(-0.02, 0.04, uSunDir.y) *
+          (pow(rs, min(lobe, 1800.0)) * 20.0 + pow(rs, 45.0) * 0.95 + pow(rs, 8.0) * 0.06);
+        // Beer-Lambert-inspired transmission: red light is lost sooner than blue-green.
+        // The transparent sheet still shows the real terrain through the shallows.
+        float depthM = max(vDepth, 0.0), pathM = depthM / max(nv, 0.22);
+        vec3 transmission = exp(-vec3(0.70, 0.28, 0.14) * pathM);
+        vec3 body = mix(uDeep, uShallow, transmission) *
+          (uSkyAmb * 1.1 + sunVis * uSunG * max(uSunDir.y, 0.0) * 0.42);
         vec3 col = mix(body, sky, fres) + spec;
-        // foam: a band along the shore that breathes with the swell, broken up by noise
-        #ifdef WATER_LOW
-          float foamN = svn(q * 0.9 + uTime * 0.15);
-        #else
-          float foamN = svn(q * 0.9 + uTime * 0.15) * 0.6 + svn(q * 3.0 - uTime * 0.2) * 0.4;
+        // Breaking surf on ocean shores: narrow moving fronts plus filament-like foam.
+        float swash = depthM + 0.50 * sw.x;
+        float shore = (1.0 - smoothstep(0.10, 0.85, abs(swash - 0.26))) * smoothstep(-0.15, 0.06, vDepth);
+        float foamN = svn(q * 0.65 + vec2(uTime * 0.08, -uTime * 0.06));
+        #ifndef WATER_LOW
+          if (fd > 0.02 && shore > 0.01) {
+            vec2 flow = q * 1.8 + vec2(svn(q * 0.4), svn(q.yx * 0.4 + 19.0)) * 1.6;
+            float cells = svor(flow + vec2(uTime * 0.12, 0.0)).y;
+            float filaments = (1.0 - smoothstep(0.035, 0.16, cells)) * fd;
+            foamN = max(foamN * 0.7, filaments);
+          }
         #endif
-        // (only where waves break: a narrow, broken band on ocean shores, a faint fringe on lakes)
-        float swash = vDepth + 0.15 * uAmp * sin(uTime * 0.9 + q.x * 0.05);
-        float foam = smoothstep(0.35 * uAmp, 0.0, swash) * smoothstep(0.35, 0.65, foamN) * smoothstep(-0.2, 0.05, vDepth) * min(1.0, uAmp * 1.5);
-        col = mix(col, (uSunG * max(uSunDir.y, 0.1) * 0.8 + uSkyAmb) * 0.9, foam * 0.85);
-        float alpha = mix(mix(0.55, 0.97, smoothstep(0.0, 2.5, vDepth)), 1.0, max(fres, foam));
+        float froth = smoothstep(0.24, 0.66, foamN);
+        float whitecaps = smoothstep(0.69, 1.05, sw.x) * smoothstep(0.10, 0.30, length(gw)) * (1.0 - smoothstep(80.0, 400.0, dist));
+        float foam = clamp((shore * froth + whitecaps * foamN * 0.45) * min(1.0, uAmp * 1.35), 0.0, 1.0);
+        col = mix(col, (uSunG * max(uSunDir.y, 0.05) * 0.85 + uSkyAmb) * 0.9, foam * 0.92);
+        float absorption = 1.0 - dot(transmission, vec3(0.25, 0.5, 0.25));
+        float alpha = clamp(mix(0.12, 0.97, absorption) + fres * (1.0 - absorption) + foam * 0.8, 0.0, 1.0);
         gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -753,6 +760,13 @@ export function createWater(spec, hf, Rmax, low, colors, atmoU, cloudU = {}, now
   return {
     mesh, get ready() { return centre.x < 1e8; },
     carry(m) {
+      // Carry the phase at the centre through the translated tangent frame.
+      // Rotation across very long journeys is approximated locally.
+      const anchor = { x: centre.x, z: centre.y };
+      if (centre.x < 1e8) {
+        const old = { ...anchor }; shift(anchor, m);
+        u.uWaveOrigin.value.x += old.x - anchor.x; u.uWaveOrigin.value.y += old.z - anchor.z;
+      }
       if (job) { tiltPoints(PW, m, job.c); shift(job.c, m); }
       const c = { x: centre.x, z: centre.y }; tiltPoints(geo.attributes.position.array, m, c); shift(c, m); geo.attributes.position.needsUpdate = true;
       centre.set(c.x, c.z); mesh.position.set(c.x, 0, c.z);
