@@ -107,6 +107,7 @@ float ridged(vec3 p,int oct){
 const BAKE_FRAG = /* glsl */ `
 // uType is a compile-time #define (one program per texture type, so only that type's code is compiled)
 uniform int uMode; uniform float uSeed; uniform vec3 uTint; uniform float uIce;
+uniform float uPatch; uniform vec3 uC; uniform vec3 uE; uniform vec3 uN; // a square around one spot instead of the whole globe (see samplePatch)
 varying vec2 vUv;
 ${NOISE_GLSL}
 vec3 hash3(vec3 p){
@@ -162,6 +163,8 @@ float spot(vec3 p,float lat0,float lon0,float w,float hgt){
 
 // ---- helpers for dwarf planets / exoplanets ----
 float gLand=0.0, gHab=0.0; // set by surface(): land mask and habitability (used for night lights)
+float gRel=-99.0;          // relief that goes on below sea level (h is flat there); -99: same as h
+vec4 gGround=vec4(0.0);    // what one would stand on: open sea, ice or snow, dry land, molten rock (0..1 each)
 vec3 dirLL(float latD,float lonD){ // texture lat/lon in degrees -> unit vector (lon = u*360)
   float la=radians(latD), lo=radians(lonD);
   return vec3(-cos(lo)*cos(la),sin(la),sin(lo)*cos(la));
@@ -279,6 +282,9 @@ void surface(vec3 p,out vec3 col,out float h,out float rough){
     }
     float ice=smoothstep(0.90,0.935,lat+0.07*d+0.06*m);
     col=mix(col,vec3(0.93,0.95,0.98),ice); rough=mix(rough,0.75,ice); h=mix(h,0.3+0.03*d,ice);
+    gRel=elev*1.6+0.05*d*smoothstep(0.0,0.05,elev);
+    gGround=vec4(step(elev,0.0)*(1.0-ice),max(ice,step(0.0,elev)*smoothstep(0.80,0.88,lat+elev*0.9+0.05*d)),
+      clamp(exp(-pow((lat-0.38)/0.17,2.0))*smoothstep(0.2,-0.2,m)*1.6,0.0,1.0),0.0);
   } else if(uType==3){ // Moon
     float mar=smoothstep(0.10,0.30,fbm(p*1.25+uSeed,6)+0.2*p.x-0.03+0.06*fbm(p*6.0+uSeed,3));
     float cr=craters(p,2.5,5)*mix(1.0,0.3,mar);
@@ -298,6 +304,7 @@ void surface(vec3 p,out vec3 col,out float h,out float rough){
     float cap=smoothstep(0.87,0.92,lat+0.05*n2);
     col=mix(col,vec3(0.96,0.94,0.92),cap);
     h=0.5+0.3*n+0.16*cr-0.2*canyon+0.03*n2;
+    gGround=vec4(0.0,cap,1.0-cap,0.0);
   } else if(uType==5){ // Jupiter
     float t=bandT(p,1.0);
     float v=bandV(t,8.0);
@@ -516,6 +523,7 @@ void surface(vec3 p,out vec3 col,out float h,out float rough){
     col=mix(crust,glow,smoothstep(0.03,0.25,heat));
     rough=mix(0.9,0.6,heat);
     h=0.55+0.2*n-0.25*heat+0.03*d;
+    gGround.w=heat;
   } else if(uType==25){ // exo: desert world
     vec3 sr=seedHash(2.0);
     float n=fbm(p*mix(1.3,2.2,sr.x)+uSeed,6), m=fbm(p*3.5+uSeed+11.0,5), d=fbm(p*14.0+uSeed,4);
@@ -567,6 +575,9 @@ void surface(vec3 p,out vec3 col,out float h,out float rough){
     }
     float ice=smoothstep(iceL,iceL+0.035,lat+0.07*d+0.06*m);
     col=mix(col,vec3(0.93,0.95,0.98),ice); rough=mix(rough,0.75,ice); h=mix(h,0.3+0.03*d,ice); gHab*=1.0-ice;
+    gRel=elev*1.6+0.05*d*smoothstep(0.0,0.05,elev);
+    gGround=vec4(step(elev,0.0)*(1.0-ice),max(ice,step(0.0,elev)*smoothstep(0.80,0.88,lat+0.5*(0.92-iceL)+elev*0.9+0.05*d)),
+      clamp(exp(-pow((lat-mix(0.25,0.45,sr.y))/0.16,2.0))*smoothstep(0.1,-0.3,m+0.25*(sr.x-0.5))*1.6,0.0,1.0),0.0);
   } else if(uType==27){ // exo: ocean world
     vec3 sr=seedHash(4.0);
     float n=fbm(p*1.6+uSeed,5), d=fbm(p*12.0+uSeed,4);
@@ -583,6 +594,8 @@ void surface(vec3 p,out vec3 col,out float h,out float rough){
     float ice=smoothstep(iceL,iceL+0.04,lat+0.05*d+0.05*n);
     col=mix(col,vec3(0.90,0.94,0.98),ice); rough=mix(rough,0.7,ice);
     h=0.2+0.4*land+0.1*ice+0.02*d;
+    gRel=(isl-0.465)*0.5;
+    gGround=vec4((1.0-land)*(1.0-ice),ice,0.0,0.0);
   } else if(uType==28){ // exo: ice world
     vec3 sr=seedHash(5.0);
     float n=fbm(p*2.0+uSeed,5), m=fbm(p*3.5+uSeed+9.0,5), d=fbm(p*12.0+uSeed,4);
@@ -664,6 +677,7 @@ void main(){
   float phi=vUv.x*6.28318530718, th=(1.0-vUv.y)*3.14159265359;
   float st=sin(th), ct=cos(th), sp=sin(phi), cp=cos(phi);
   vec3 p=vec3(-cp*st,ct,sp*st);
+  if(uPatch>0.5) p=normalize(uC+uE*(vUv.x*2.0-1.0)+uN*(vUv.y*2.0-1.0));
   vec3 col; float h; float rough;
   if(uMode==0){
     surface(p,col,h,rough);
@@ -673,6 +687,17 @@ void main(){
     gl_FragColor=vec4(h,h,h,1.0);
   } else if(uMode==2){
     gl_FragColor=vec4(1.0,1.0,1.0,cloudCover(p));
+  } else if(uMode==4){ // relief, packed into 24 bits (range -2..2)
+    surface(p,col,h,rough);
+    float v=clamp((gRel>-90.0?gRel:h)*0.25+0.5,0.0,0.999999);
+    vec3 e=fract(v*vec3(1.0,255.0,65025.0)); e-=e.yzz*vec3(1.0/255.0,1.0/255.0,0.0);
+    gl_FragColor=vec4(e,1.0);
+  } else if(uMode==5){ // colour as seen (not linearised)
+    surface(p,col,h,rough);
+    gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
+  } else if(uMode==6){
+    surface(p,col,h,rough);
+    gl_FragColor=clamp(gGround,0.0,1.0);
   } else { // night lights (exo_city, exo_terran)
     vec3 lit=vec3(0.0);
     if(uType==29){ vec3 dc; city(p,dc,rough,h,lit); }
@@ -707,7 +732,8 @@ export function createBaker(renderer) {
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }',
     depthTest: false, depthWrite: false, blending: THREE.NoBlending,
   };
-  const uniforms = { uMode: { value: 0 }, uSeed: { value: 0 }, uTint: { value: new THREE.Vector3(0.6, 0.6, 0.6) }, uIce: { value: -1 } };
+  const uniforms = { uMode: { value: 0 }, uSeed: { value: 0 }, uTint: { value: new THREE.Vector3(0.6, 0.6, 0.6) }, uIce: { value: -1 },
+    uPatch: { value: 0 }, uC: { value: new THREE.Vector3() }, uE: { value: new THREE.Vector3() }, uN: { value: new THREE.Vector3() } };
   const mats = new Map(); // one specialised program per texture type
   const matFor = (type) => {
     if (!mats.has(type)) mats.set(type, new THREE.ShaderMaterial({ ...common, fragmentShader: BAKE_FRAG, defines: { uType: type }, uniforms }));
@@ -737,13 +763,17 @@ export function createBaker(renderer) {
   });
   const finish = (rt) => { rt.texture.anisotropy = aniso; return rt.texture; };
 
-  // Returns { map (rgb = albedo, a = roughness), normalMap?, clouds?, lights? (sRGB night-side emissive) }
-  return function bake(def, size) {
+  function use(def) {
     const u = uniforms;
-    const mat = matFor(TEX[def.tex]);
     u.uSeed.value = def.seed || 0;
     if (def.tint) u.uTint.value.set(...def.tint); else u.uTint.value.set(0.6, 0.6, 0.6);
     u.uIce.value = def.ice ?? -1;
+    return matFor(TEX[def.tex]);
+  }
+
+  // Returns { map (rgb = albedo, a = roughness), normalMap?, clouds?, lights? (sRGB night-side emissive) }
+  function bake(def, size) {
+    const u = uniforms, mat = use(def);
     u.uMode.value = 0;
     const out = { map: finish(render(mat, size, final(true))) };
     if (!GAS.has(def.tex)) {
@@ -760,5 +790,31 @@ export function createBaker(renderer) {
       u.uMode.value = 3; out.lights = finish(render(mat, size, final(true)));
     }
     return out;
+  }
+
+  // The same pattern again, but only a square around one spot, read back for the ground there (src/surface/site.js).
+  // at: { c, e, n } unit vectors to the spot, east and north, in the globe's own axes; half: half the square's width
+  // in radii. Returns n x n values, row 0 in the south, column 0 in the west: rgb 0..1 as seen from orbit, relief
+  // (sea level at 0 on worlds with a sea), and sea / ice / dry / hot, 0..1 each.
+  bake.patch = (def, at, half, n) => {
+    const u = uniforms, mat = use(def), rt = new THREE.WebGLRenderTarget(n, n, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    const before = renderer.getRenderTarget(), read = (mode) => {
+      const px = new Uint8Array(4 * n * n);
+      u.uMode.value = mode; quad.material = mat;
+      renderer.setRenderTarget(rt); renderer.render(scene, cam);
+      renderer.readRenderTargetPixels(rt, 0, 0, n, n, px);
+      return px;
+    };
+    u.uPatch.value = 1; u.uC.value.set(...at.c); u.uE.value.set(...at.e).multiplyScalar(half); u.uN.value.set(...at.n).multiplyScalar(half);
+    const c = read(5), h = read(4), g = read(6), N = n * n;
+    u.uPatch.value = 0; renderer.setRenderTarget(before); rt.dispose();
+    const out = { n, half, rgb: new Float32Array(3 * N), relief: new Float32Array(N), ground: new Float32Array(4 * N) };
+    for (let i = 0; i < N; i++) {
+      for (let k = 0; k < 3; k++) out.rgb[3 * i + k] = c[4 * i + k] / 255;
+      out.relief[i] = 4 * (h[4 * i] / 255 + h[4 * i + 1] / 65025 + h[4 * i + 2] / 16581375 - 0.5);
+      for (let k = 0; k < 4; k++) out.ground[4 * i + k] = g[4 * i + k] / 255;
+    }
+    return out;
   };
+  return bake;
 }

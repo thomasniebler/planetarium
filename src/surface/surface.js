@@ -168,7 +168,7 @@ export function createSurface({ renderer, hud, low } = {}) {
 
   function buildTrees(world, spec, R) {
     const isOcean = spec.kind === 'ocean';
-    const count = isOcean ? 22 : Math.round((LOW ? 170 : 420) * (spec.life?.plants ?? 1));
+    const count = isOcean ? Math.round(22 * (spec.life?.plants ?? 1)) : Math.round((LOW ? 170 : 420) * (spec.life?.plants ?? 1));
     const trees = createTrees({
       spec, R, low: LOW, H: S.hf.H, count, windK: windStrength(spec),
       placeOk: (x, z) => (Math.hypot(x, z) > 12 ? fertile(x, z, isOcean ? 2.2 : 0.6) : null),

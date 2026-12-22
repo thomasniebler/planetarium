@@ -1,7 +1,11 @@
 // Dev test page for the surface module: ?kind=mars|moon|pluto|jupiter|io|exo|lava|ocean|city|earth|phobos|titan
+// &tex=mars|exo_terran|.. &lat=..&lon=.. [&tseed=..&tint=r,g,b]: the ground at that spot of a painted globe, with the
+// globe's map of the surroundings (0.12 radii each way) as an inset
 // (optional &yaw=..&pitch=.. &low=1 &sun=x,y,z). Simulates the main page: blows up sky bodies when they are shot.
 import * as THREE from 'three';
 import { createSurface } from './surface.js';
+import { createBaker } from '../textures.js';
+import { readSite, applySite, siteAxes } from '../solar/site.js';
 
 const q = new URLSearchParams(location.search);
 const renderer = new THREE.WebGLRenderer({ antialias: false, logarithmicDepthBuffer: true, preserveDrawingBuffer: q.has('shot') });
@@ -95,10 +99,27 @@ export const SPECS = {
 
 window.SPECS = SPECS;
 const menu = document.getElementById('menu');
+let bake = null;
+function atSite(spec) {
+  bake ??= createBaker(renderer);
+  const def = { tex: q.get('tex'), seed: +(q.get('tseed') ?? 1), tint: q.get('tint')?.split(',').map(Number), radiusKm: spec.radiusKm };
+  const la = +(q.get('lat') ?? 0) * Math.PI / 180, lo = +(q.get('lon') ?? 0) * Math.PI / 180;
+  const up = [-Math.cos(lo) * Math.cos(la), Math.sin(la), Math.sin(lo) * Math.cos(la)], east = [Math.sin(lo), 0, Math.cos(lo)];
+  const at = siteAxes((v) => v, up, east), site = readSite(bake, def, at), m = 128, p = bake.patch(def, at, 0.12, m);
+  const c = document.createElement('canvas'); c.width = c.height = m; c.style.cssText = 'position:fixed;right:8px;bottom:8px;width:192px;border:1px solid #fff;z-index:2';
+  const img = c.getContext('2d').createImageData(m, m);
+  for (let i = 0; i < m * m; i++) { const j = (m - 1 - Math.floor(i / m)) * m + (i % m); for (let a = 0; a < 3; a++) img.data[4 * i + a] = p.rgb[3 * j + a] * 255; img.data[4 * i + 3] = 255; }
+  c.getContext('2d').putImageData(img, 0, 0); document.body.append(c);
+  const out = applySite({ ...spec, bodySeed: def.seed }, site);
+  const h = out.site?.map?.height;
+  console.log('[site]', JSON.stringify({ ...out.site, map: undefined, kind: out.kind, colors: out.colors, plants: out.life.plants, relief: h && [Math.min(...h), Math.max(...h)] }));
+  return out;
+}
 let current = q.get('kind') || 'mars';
 function go(k) {
   current = k;
-  const spec = structuredClone(SPECS[k]);
+  let spec = structuredClone(SPECS[k]);
+  if (q.has('tex')) spec = atSite(spec);
   if (q.has('sun')) spec.sun.dir = n(q.get('sun').split(',').map(Number));
   if (q.has('yaw')) spec.view = { yaw: +q.get('yaw'), pitch: +(q.get('pitch') || 0) };
   if (q.has('night')) spec.sun.dir = n([0.5, -0.3, 0.2]);

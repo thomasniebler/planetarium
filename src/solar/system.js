@@ -20,6 +20,7 @@ import { createBelts } from './belts.js';
 import { createPilot } from './pilot.js';
 import { createDots } from './dots.js';
 import { trueDistance } from '../galaxy/gravity.js';
+import { readSiteOf } from './landing.js';
 
 export const U = 1e5;
 export const J2000_MS = Date.UTC(2000, 0, 1, 12);
@@ -791,6 +792,8 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     // straight up from the surface of body i (up: unit vector, layer axes)
     takeoffFrom(i, up, km) { owning = true; setPilot(true); computeDisplay(); pilot.takeoff(i, up, km); },
     stopPilot() { pilot.leave(); setPilot(false); if (owning) { camera.position.set(0, 0, 3 * radiusOf(focus) || U); controls.target.set(0, 0, 0); } },
+    // what the map shows round a landing site on body i (see site.js)
+    readSite: (i, up) => readSiteOf(bake, sim, bodies[i], i, up),
     // a laser shot from the ship: returns the body hit (or -1); the beam is drawn for a moment
     // body i is blown up (the Sun: the same unscientific explosion as when the Earth falls in)
     blowUp(i) {

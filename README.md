@@ -109,7 +109,11 @@ or dwarf planet – and on to other stars and land on their planets too.
   Earth to Mars takes about 20 seconds and every approach slows down by itself. Sizes are true (magnification 1) while you fly,
   and the planets move in real time.
 - **Landing**: touch down (or press L) and the surface loads: real gravity (from mass and radius), temperature and air
-  pressure of that body, the Sun and the other bodies in the sky at their real size and phase. The ground itself is generated.
+  pressure of that body, the Sun and the other bodies in the sky at their real size and phase. The ground itself is generated, and
+  follows the globe's map at the spot where you touch down (`src/solar/site.js`): ice on a polar cap, an island in the sea, desert,
+  green land or mountains, the map's colours, and coasts and slopes in the right direction. The map only holds large shapes (down to
+  about 30 km on an Earth-sized planet); everything smaller is made up to suit. Exceptions: Venus and Titan (their maps show clouds
+  and haze), the city worlds, and the start in Würzburg (the Earth's continents on the globe are made up).
 - **On foot**: WASD walks, Shift runs, Space jumps (as high as the real gravity allows – a jump on Phobos lasts minutes, so
   courtesy thrusters help), click the view for mouse look. F or a click fires the laser pistol, E picks up or talks, G drops,
   P takes a dump, H drinks, T takes off when you stand next to the ship. Gas giants get a floating platform over the clouds
@@ -142,7 +146,7 @@ The page exposes `window.planetarium`. Everything in and out is plain JSON, so t
 a network (another player's events become your commands).
 
 ```js
-planetarium.where()           // { mode, system, near, altKm, speedKmS, onSurface, carrying, tally, missions, … }
+planetarium.where()           // { mode, system, near, altKm, speedKmS, onSurface, site: { what, lat, lon }, carrying, tally, missions, … }
 planetarium.goTo('Vega')      // camera to a star, galaxy or body
 planetarium.ship(true)        // board the ship
 await planetarium.land('Mars')// aim, full throttle, resolves on touchdown
@@ -436,5 +440,6 @@ URL options (together with `?swarm`): `?scenario=1..4`, `?period=long`, `?range=
 
 See [IDEAS.md](IDEAS.md) for what might come next.
 
-Dev pages (not part of the build): `surface-test.html?kind=mars|moon|pluto|jupiter|city|…` shows one surface on its own,
+Dev pages (not part of the build): `surface-test.html?kind=mars|moon|pluto|jupiter|city|…` shows one surface on its own
+(`&tex=earth&tseed=4.1&lat=20&lon=50`: as it is at that spot of a painted globe),
 `textures-test.html?items=type:seed:r,g,b` the generated planet maps.
