@@ -89,7 +89,7 @@ export function rockUniforms(spec, env) {
   const c1 = living ? g.map((v) => 0.55 * l + 0.45 * v) : dry ? c.ground.map((v) => 0.35 * l + 0.62 * v) : c.ground;
   const c2 = living ? c1.map((v) => v * 0.6) : dry ? c.ground2.map((v) => 0.5 * l + 0.35 * v) : c.ground2;     // basalt under the dust
   return { uC1: { value: new THREE.Color().fromArray(c1) }, uC2: { value: new THREE.Color().fromArray(c2) }, uAlb: { value: living ? 0.6 : (ALBEDO[spec.kind] ?? 0.8) * 0.95 },
-    tGA: { value: env.tex.sand }, tGR: { value: env.tex.rock } };
+    tGA: env.tex.use('sand'), tGR: env.tex.use('rock') };
 }
 export function rockMaterialHQ(spec, env, sharp) {
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: !!sharp });

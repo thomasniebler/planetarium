@@ -372,6 +372,9 @@ Data and image credits:
 - Twigs and bark on the trees of the surface worlds: photographs from [EZ-Tree](https://github.com/dgreenheck/ez-tree)
   by Daniel Greenheck, MIT (bark originally from Poly Haven, CC0, and TextureCan); built by `python3 tools/surface/build-foliage.py`
   (needs numpy, scipy, Pillow). Licence: `public/surface/LICENSE.txt`.
+- Ground and rock of the surface worlds: scans of real ground from [Poly Haven](https://polyhaven.com) (CC0):
+  forrest_ground_01, dry_ground_rocks, gravelly_sand, moon_01, rock_face_03 and cliff_side. Their relief, shading and
+  brightness are real places on Earth; colours and landscape are not (`tools/surface/build-ground.py`)
 - Sky survey used for checking positions: Digitized Sky Survey (STScI/NASA), served by CDS Strasbourg.
 
 ### Spaceship
