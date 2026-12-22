@@ -74,6 +74,11 @@ function show() {
   if (!dialog.querySelector('#signals-lab').hidden) signals.enter();
 }
 
+export function openExperiment(id) {
+  select(dialog.querySelector(`.lab-switch [aria-controls="${id}-lab"]`));
+  show();
+}
+
 function load() {
   if (location.hash === '#flybys' || location.hash === '#signals') {
     select(switches[location.hash === '#flybys' ? 1 : 2]);

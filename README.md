@@ -31,6 +31,22 @@ accuracy or establish chaos.
 
 See [the experiment roadmap](https://github.com/thomasniebler/planetarium/issues/12) for the visual comparison and replay work.
 
+## Finding things and reading the clocks
+
+Open **Search** with Ctrl/Cmd + K or the toolbar. Try Saturn, View from Earth or Jupiter experiment.
+A destination switches to free flight. Opening an experiment preserves edits to its recipe.
+Under **Real sky (today)** toggle the provenance notes for model assumptions, cluster depths and survey limits.
+
+- Free flight advances the Solar integrator near the Sun and the galaxy model farther out. Leaving the Solar
+  camera automatically pauses a running model. Returning resumes only that automatic pause. A manual pause
+  survives the handoff. Earth view holds the orbit models still.
+- Interstellar flight freezes those models. Each entry starts a new Earth-frame clock including stops.
+  Journey clocks accumulate only moving time, in Earth and ship frames respectively, including partial braking steps.
+  Local cruise uses real seconds. On foot the surface has its own update loop.
+- Supernova age uses the flight clock rate aboard ship. Elsewhere playback has its own speed and can hurry
+  while waiting for the flash, even with orbits paused. With light travel enabled the observed age is the
+  source age minus the current light delay. Satellite swarm playback keeps its separate January 2011 epoch.
+
 ## One zoom from the planets to the galaxies
 
 - **Near the Sun** (closer than 2,000 AU) the Solar-system simulation has the camera: planets, moons, orbits, meteor

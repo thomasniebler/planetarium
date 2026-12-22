@@ -2,6 +2,8 @@
 // Plain HTML in one place, so it is easy to keep in step with the page (keys are listed as the page handles them).
 const SECTIONS = [
   ['start', 'Getting started', `
+    <p>Use <b>Search</b> (Ctrl or Cmd + K) to find a destination, view or experiment. Try Saturn, View from Earth or Jupiter experiment. Tap a result or use ↑ and ↓ then Enter. Escape returns to the previous control. Choosing a destination leaves the current flight.</p>
+    <p>Under <i>Real sky (today)</i>, toggle <i>Show data sources &amp; assumptions</i> for details about model choices. Try the Pleiades or TRAPPIST-1.</p>
     <p>This is one page that goes from the ground under your feet to the edge of the observable universe, without a cut.
     There are four ways to look at it – the buttons at the top left:</p>
     <ul>
@@ -182,7 +184,7 @@ export function createManual() {
     close, get isOpen() { return dlg.open; },
   };
   addEventListener('keydown', (e) => {
-    if (e.key !== '?' || dlg.open || e.ctrlKey || e.metaKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (e.key !== '?' || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     e.preventDefault(); e.stopImmediatePropagation(); api.open();
   }, true);
   document.getElementById('manual-btn')?.addEventListener('click', () => api.open());

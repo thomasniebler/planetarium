@@ -3,6 +3,10 @@
 //    near the Sun it drives the camera, further out it follows (see "Solar system" below)
 //  - the real sky of today: stars, nebulae, clusters, exoplanets, nearby galaxies, the Sloan galaxies
 //  - the Local Group simulated over billions of years: Milky Way, Andromeda, Triangulum and the Magellanic Clouds
+import { installCommands } from '../commands.js';
+import { openExperiment } from '../solar/experiment-panel.js';
+import { cameraPause, orbitOwner, novaYears } from './clocks.js';
+import { evidence } from './evidence.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import GUI from 'three/addons/libs/lil-gui.module.min.js';
@@ -47,6 +51,7 @@ const M31V = m31Velocity(GALAXIES);
 const KPC_MLY = 3261.56 / 1e6; // million light-years per kpc
 
 const params = {
+  evidence: true,
   friction: true, mwMass: 1, m31Mass: 1, gravity: 1, thrown: null,
   m31Tangential: Number(query.get('vt') ?? Math.round(M31V.tangential)),
   // The page opens on today, standing still, because that is the one moment the real sky is known for.
@@ -351,7 +356,7 @@ function enterLocalShip() {
   if (craft.on) ship.leave();
   craft.on = true; craft.local = 'sun'; controls.enabled = false; flyTo = null; flyDir = null; pendingPlanet = null;
   rel.uBeta.value = 0; shipInfo = null;
-  if (autoPaused) { params.paused = false; autoPaused = false; }
+  pause.resume();
   showClock(); showMode();
 }
 // out of the planets' reach: the interstellar ship takes over, standing still where the camera is
@@ -603,7 +608,8 @@ const solar = createSolarSystem({ renderer, gui, labelRoot, query: FAR_START ? n
 const mw = createMilkyWayDetail({ scene, gui, rel, quality: QUALITY, workers: WORKERS, curveEl: document.getElementById('curve'),
   onStatus: (text) => { mwStatus = text; } });
 let mwStatus = '', mwWanted = 0;
-let solarWasShown = false, pendingPlanet = null, autoPaused = false, sunHidden = false, fadeNow = 1;
+const pause = cameraPause(params);
+let solarWasShown = false, pendingPlanet = null, sunHidden = false, fadeNow = 1;
 // a planet picked while far away: fly to the Sun first, the Solar system takes it from there
 solar.onPick = (name) => { pendingPlanet = name; setFocus('Sun'); };
 function goPlanet(name) {
@@ -631,7 +637,7 @@ function takeSolar() {
   solar.take(tmpA);
   controls.enabled = false; flyTo = null; flyDir = null;
   if (pendingPlanet) { solar.setFocus(pendingPlanet); pendingPlanet = null; params.goto = '–'; refreshGui(); } else if (flying) solar.setFocus(0);
-  if (autoPaused) { params.paused = false; autoPaused = false; }
+  pause.resume();
   showClock();
 }
 // out: zooming out past RELEASE (then the planets' clock stops, it would only blur them); otherwise for another view
@@ -643,14 +649,14 @@ function releaseSolar(out = false) {
   controls.enabled = !sight.on && !craft.on;
   if (sky) { realFocus = sky.find('Sun'); params.goto = 'Sun'; params.focus = '–'; focusPoint(lastFocus); }
   flyTo = null; flyDir = null;
-  if (!params.paused) {
-    params.paused = autoPaused = true;
+  if (pause.release()) {
     if (out) toast('Out here a day is nothing: the planets’ clock has stopped. Space lets millions of years run for the galaxies; fly back in and the planets run on.', 8);
   }
   showClock();
 }
 const push = () => pool?.broadcast({ cmd: 'params', friction: params.friction, massMult: GALAXIES.map((g, i) => params.gravity * (i === iMW ? params.mwMass : i === iM31 ? params.m31Mass : 1)) });
 const fSky = gui.addFolder('Real sky (today)');
+fSky.add(params, 'evidence').name('Show data sources & assumptions');
 fSky.add(params, 'goto', GOTO).name('Go to').onChange(setFocus);
 fSky.add(sight, 'on').name('View from Earth').onChange((v) => { sight.on = !v; setEarth(v); });
 const conCtl = fSky.add(params, 'constellation', ['–']).name('Constellation').onChange(setFocus);
@@ -727,7 +733,7 @@ const clockUI = {
 };
 const speedCtl = fTime.add(clockUI, 'speed', 0, 3, 0.01);
 const reverseCtl = fTime.add(solar.params, 'reverse').name('Backwards');
-fTime.add(params, 'paused').name('Paused').onChange((v) => { autoPaused = false; if (!v) { setEarth(false); setShip(false); params.rewind = 0; rewinding = 0; } });
+fTime.add(params, 'paused').name('Paused').onChange((v) => { pause.manual(); if (!v) { setEarth(false); setShip(false); params.rewind = 0; rewinding = 0; } });
 let clockBand = null;
 function showClock() {
   const band = solar.owns ? 'planets' : 'galaxies';
@@ -769,7 +775,7 @@ addEventListener('keydown', (e) => {
     else if (e.code === 'KeyB') explode();
     else if (e.code === 'KeyM') setSound(!params.sound);
     else return;
-  } else if (e.code === 'Space') { e.preventDefault(); if (sight.on) setEarth(false); params.rewind = 0; rewinding = 0; params.paused = !params.paused; autoPaused = false; }
+  } else if (e.code === 'Space') { e.preventDefault(); if (sight.on) setEarth(false); params.rewind = 0; rewinding = 0; params.paused = !params.paused; pause.manual(); }
   else if (solar.owns && solar.key(e)) { /* the planets' own keys: , . R and the swarm's arrows */ }
   else if (e.key === 'e' || e.key === 'E') setEarth(!sight.on);
   else if (e.code === 'KeyF') setShip(true);
@@ -794,6 +800,10 @@ const eventEl = document.getElementById('event'), helpEl = document.getElementBy
 const HELP_SPACE = helpEl.textContent;
 const modeBtns = [...document.querySelectorAll('#modes button[data-mode]')] // not the Manual button;
 modeBtns.forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+installCommands([...BODIES.filter(b => !b.guest).map(b => b.name), ...GOTO.slice(1), ...FOCI.slice(1)], {
+  mode: setMode, experiment: openExperiment,
+  go(name) { setMode('space'); pendingPlanet = null; setFocus(name); },
+});
 const HELP_EARTH = 'drag: look around · wheel: zoom in · click a name: turn to it · E or Esc: back into space · ?: manual';
 const HELP_SHIP = 'W / S or wheel: faster / slower · drag or arrows: steer · Q / E: roll · click a name: turn towards it · space: fire the laser · X: stop · G: next drive · , / . : time-lapse · R: relativistic view · Esc: leave the ship · ?: manual';
 const HELP_WALK = 'click: look with the mouse (Esc frees it) · W A S D: walk · Shift: run · space: jump · F or click: laser · E: pick up / talk · G: drop · H: drink · P: you know · T at the ship: take off · ?: manual';
@@ -871,7 +881,12 @@ function updateHud() {
       ["Andromeda's sideways speed today", `${params.m31Tangential} km/s`],
     ]);
   }
-  if (!sight.on && cosmos?.state.loaded && camera.position.distanceTo(sunWorld) > 8000 && params.web) {
+  const survey = !sight.on && cosmos?.state.loaded && camera.position.distanceTo(sunWorld) > 8000 && params.web;
+  if (params.evidence) {
+    const facts = evidence(realFocus, survey);
+    if (facts.length) html += rows(facts);
+  }
+  if (survey) {
     const c = cosmos.state.counts, d = camera.position.distanceTo(sunWorld);
     html += `<div class="note">${c.galaxies.toLocaleString('en')} galaxies (yellowish) and ${c.quasars.toLocaleString('en')} quasars (blue) of the ${(c.inSurvey.galaxies + c.inSurvey.quasars).toLocaleString('en')} with distances measured by the Sloan Digital Sky Survey. It covers a third of the sky: the dark wedges are unsurveyed, not empty.${d > 2e6 ? ' The patterned shell is the microwave background, 46 billion light-years away: the edge of what can be seen.' : ''}</div>`;
   }
@@ -888,7 +903,7 @@ function planetFacts(sys) {
   const t = exo.table(sys), shown = t.slice(0, 9);
   if (!t.length) return `<div class="note">No planets${sys.invented ? ' (invented: none known, none made up for this star)' : ''}.</div>`;
   return `<table class="planets"><tr><th>${t.length} ${sys.invented ? 'invented' : 'known'} planet${t.length === 1 ? '' : 's'}</th><th>size</th><th>orbit</th><th>year</th></tr>${shown.map((p) =>
-    `<tr${p.inHz ? ' class="hz"' : ''}><td>${esc(p.name)}${p.kind ? ` <span>${esc(p.kind)}</span>` : ''}</td><td>${esc(p.size)}</td><td>${esc(p.orbit)}</td><td>${esc(p.year)}</td></tr>`).join('')}</table>`
+    `<tr${p.inHz ? ' class="hz"' : ''}><td>${esc(p.name)}${p.kind ? ` <span>${esc(p.kind)}</span>` : ''}</td><td>${esc(p.size || 'Unknown')}</td><td>${esc(p.orbit || 'Unknown')}</td><td>${esc(p.year || 'Unknown')}</td></tr>`).join('')}</table>`
     + `<div class="note">${t.some((p) => p.inHz) ? 'Green: inside the habitable zone, where water could be liquid. ' : ''}${sys.invented ? '<b>Invented.</b> No planets are known around this star; these follow what surveys find around stars of its type (numbers, sizes, spacing), seeded by the star so they stay the same. Fly here in the ship to land on them.' : sys.real ? 'Zoom in to see the orbits, with the planets where they are today.'
       : `Zoom in to see the system to scale. Sizes of the orbits and lengths of the years are measured; ${sys.transit ? 'the orbits are edge-on as seen from the Sun (the planets pass in front of their star)' : 'how the orbits are tilted is not known and is drawn at an arbitrary angle'}. Where each planet is today is not known either.`}</div>`;
 }
@@ -1041,7 +1056,7 @@ function resumeShipAt({ layer, body: i, up }) {
   if (!solar.owns) solar.take(new THREE.Vector3(1, 1, 1));
   solar.takeoffFrom(i, up, 2);
   craft.on = true; craft.local = 'sun'; controls.enabled = false; flyTo = null; flyDir = null; shipInfo = null; rel.uBeta.value = 0;
-  if (autoPaused) { params.paused = false; autoPaused = false; }
+  pause.resume();
   showClock(); showMode();
 }
 // the astronaut's day starts in Würzburg, next to the ship, with a crate for Mars
@@ -1099,6 +1114,7 @@ function updateShipHud() {
     : i.beta > 0.5 ? 'The sky crowds together ahead and turns blue and bright; behind, it thins out, reddens and fades.' : '';
   const list = [
     ['Speed', i.warp ? `${fmtSpeed(i)} (${fmtLy(i.lyPerSecond)} per second watched)` : `${fmtSpeed(i)} = ${Math.round(i.beta * 299792.458).toLocaleString('en')} km/s`],
+    ['Earth clock, incl. stops', fmtYears(s.coordinateYears)],
     ['Earth clock, journey', `+ ${fmtYears(s.earthYears)}`],
     ['Ship clock, journey', `+ ${fmtYears(s.shipYears)}${i.warp ? '' : ` (runs ${i.gamma < 1.0005 ? 'at the same rate' : `${i.gamma < 10 ? i.gamma.toFixed(2) : Math.round(i.gamma).toLocaleString('en')} × slower`})`}`],
     ['Flown', fmtLy(s.travelled)],
@@ -1124,7 +1140,8 @@ function frame(now, xrFrame) {
   const raw = now - last; last = now;
   meter.tick(raw);
   const dtReal = Math.min(raw / 1000, 0.1);
-  if (ready && !params.paused && !sight.on && !craft.on && !solar.owns) {
+  const galaxyRunning = ready && orbitOwner(solar.owns, params.paused, sight.on, craft) === 'galaxy';
+  if (galaxyRunning) {
     const speed = Math.pow(10, params.speedExp);
     wanted = Math.min(wanted + dtReal * speed, Math.max(speed * 0.15, 2));
     realAcc += dtReal;
@@ -1151,7 +1168,8 @@ function frame(now, xrFrame) {
   else if (craft.on && !craft.local && solarFade > 0.5 && !sight.on && camSunAU < TAKE) enterLocalShip();
   else if (!solar.owns && solarFade > 0.5 && !sight.on && !craft.on && camSunAU < TAKE && controls.target.distanceTo(sunWorld) < 0.1 * camSunAU * AU_KPC
     && (flyTo === null || focusPoint(tmpC).distanceTo(sunWorld) < 1e-9)) takeSolar(); // not while leaving for somewhere else
-  const swarmReady = solar.step(dtReal, craft.local === 'sun' || (solar.owns && !params.paused && !sight.on && !craft.on));
+  const owner = orbitOwner(solar.owns, params.paused, sight.on, craft);
+  const swarmReady = solar.step(dtReal, !galaxyRunning && (owner === 'solar' || owner === 'cruise'));
   if (craft.local === 'sun') handlePilot(solar.pilotEvent);
   // another star's planets: arriving, flying among them, leaving
   if (craft.on && !craft.local && exo && sky && (exoCheck = (exoCheck + 1) % 15) === 0) { const h = nearestHost(); if (h) enterExoShip(h); }
@@ -1297,9 +1315,7 @@ function frame(now, xrFrame) {
   if (boom?.nova.item && sky) {
     // time at the star runs with the ship's time-lapse on board, otherwise with the supernova clock. While the
     // flash is still on its way to the camera, that clock hurries, so the wait is seconds instead of centuries.
-    const wait = -boom.nova.seen;
-    const rate = craft.on ? Math.pow(10, craft.lapseExp) : Math.max(Math.pow(10, params.novaExp), boom.nova.t > 0 && wait > 0 ? Math.max(wait / 2, 0.15) : 0);
-    const n = boom.update({ dYears: rate * dtReal, camLocal: sky.state.camLocal, lightTime: params.lightTime,
+    const n = boom.update({ dYears: novaYears(dtReal, craft, boom.nova, params.novaExp), camLocal: sky.state.camLocal, lightTime: params.lightTime,
       fade: fadeNear, viewport: renderer.getDrawingBufferSize(tmpV2), pixelRatio: pr, brightness: params.brightness });
     sky.setStarMag(n.item, n.seen >= 0 ? 99 : null);
     // under Earth's air a supernova this close lights up the whole sky
