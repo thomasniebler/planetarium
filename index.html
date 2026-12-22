@@ -12,7 +12,7 @@
   <div id="crosshair" aria-hidden="true"></div>
   <div id="top" class="hud">
     <h1>Planetarium</h1>
-    <nav class="scenes" id="modes" aria-label="Viewpoint"><button data-mode="space" aria-pressed="true">Fly through space</button><button data-mode="earth" aria-pressed="false">View from Earth</button><button data-mode="ship" aria-pressed="false">Spaceship</button><button data-mode="walk" aria-pressed="false">On foot</button><button id="open-experiment" type="button" aria-haspopup="dialog" aria-controls="experiment">Experiments</button><button id="manual-btn" type="button" class="manual-btn" title="Manual (?)">Manual</button></nav>
+    <nav class="scenes" id="modes" aria-label="Viewpoint"><button data-mode="space" aria-pressed="true">Fly through space</button><button data-mode="earth" aria-pressed="false">View from Earth</button><button data-mode="ship" aria-pressed="false">Spaceship</button><button data-mode="walk" aria-pressed="false">On foot</button><button id="open-commands" type="button" aria-haspopup="dialog" aria-controls="commands" title="Search (Ctrl or Cmd + K)">Search</button><button id="open-experiment" type="button" aria-haspopup="dialog" aria-controls="experiment">Experiments</button><button id="manual-btn" type="button" class="manual-btn" title="Manual (?)">Manual</button></nav>
     <div class="date" id="date"></div>
     <div class="sub" id="speed"></div>
     <div class="sub" id="event" role="status"></div>
@@ -39,6 +39,15 @@
     <p id="sky-status" role="status"></p>
   </section>
   <div id="help" class="hud">drag: rotate · wheel: zoom, from the moons out to the edge of the universe · right-drag: pan · click a name: fly there · E: view from Earth · F: spaceship · B: blow up the selected star · L: its sky · space: run / pause time · , / . : slower / faster · R: planets back to today · ?: manual</div>
+  <dialog id="commands" aria-label="Search destinations and commands">
+    <header>
+      <input type="search" role="combobox" aria-label="Destination, view or experiment" aria-expanded="true"
+        aria-controls="command-list" aria-autocomplete="list" placeholder="Saturn, Earth, Jupiter…" autofocus>
+      <button type="button">Close</button>
+    </header>
+    <div id="command-list" role="listbox" aria-label="Commands"></div>
+    <div role="status"></div>
+  </dialog>
   <dialog id="experiment" aria-labelledby="experiment-title">
     <header>
       <h2 id="experiment-title">Experiments</h2>

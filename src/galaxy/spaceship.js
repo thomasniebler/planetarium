@@ -7,6 +7,7 @@
 //  - warp drive: not physics. Speeds in multiples of c, no time dilation, no relativistic view.
 // Even at light speed the stars are years apart, so a time-lapse (Earth years per second of watching) compresses
 // the trip. The world itself stays as it is today.
+import { flightYears } from './clocks.js';
 import * as THREE from 'three';
 import { BETA_MAX, LY_KPC, G_LY, rocketStep } from './skymath.js';
 
@@ -17,7 +18,7 @@ const TURN_KEYS = { ArrowLeft: [1, 0, 0], ArrowRight: [-1, 0, 0], ArrowUp: [0, 1
 export function createShip({ camera, dom, state }) {
   // state: { on, drive: 'sublight' | 'warp', lapseExp, relativity } is owned by the page (its GUI edits it)
   const pos = new THREE.Vector3(), quat = new THREE.Quaternion(), fwd = new THREE.Vector3();
-  const ship = { phi: 0, warp: 0, shipYears: 0, earthYears: 0, travelled: 0, thrust: 0, wheelThrust: 0 };
+  const ship = { phi: 0, warp: 0, coordinateYears: 0, shipYears: 0, earthYears: 0, travelled: 0, thrust: 0, wheelThrust: 0 };
   let aim = null; // () => Vector3: a place the nose is turning towards
   const keys = new Set(), q = new THREE.Quaternion(), m = new THREE.Matrix4(), v = new THREE.Vector3(), up = new THREE.Vector3();
   const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
@@ -57,7 +58,7 @@ export function createShip({ camera, dom, state }) {
 
   return {
     pos, quat, ship,
-    enter(p, orientation) { pos.copy(p); quat.copy(orientation); Object.assign(ship, { phi: 0, warp: 0, shipYears: 0, earthYears: 0, travelled: 0, thrust: 0, wheelThrust: 0 }); aim = null; keys.clear(); },
+    enter(p, orientation) { pos.copy(p); quat.copy(orientation); Object.assign(ship, { phi: 0, warp: 0, coordinateYears: 0, shipYears: 0, earthYears: 0, travelled: 0, thrust: 0, wheelThrust: 0 }); aim = null; keys.clear(); },
     leave() { keys.clear(); drag = null; aim = null; },
     stop() { ship.phi = 0; ship.warp = 0; ship.thrust = 0; ship.wheelThrust = 0; },
     setDrive(d) { state.drive = d; ship.phi = 0; ship.warp = 0; ship.thrust = 0; ship.wheelThrust = 0; },
@@ -70,7 +71,8 @@ export function createShip({ camera, dom, state }) {
         const t = TURN_KEYS[code];
         if (t) { turn(t[0] * rate, t[1] * rate, t[2] * rate * 1.3); if (t[0] || t[1]) aim = null; }
       }
-      const years = Math.pow(10, state.lapseExp) * dt;
+      const years = flightYears(dt, state);
+      ship.coordinateYears += years; // Includes waiting and any time left after braking to rest.
       let step = null;   // under thrust: distance and clocks integrated over the changing speed
       if (state.drive === 'engine') {
         // constant proper acceleration: dφ = a dτ / c, with dτ = dt / γ. Integrated exactly over the step:
