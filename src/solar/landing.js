@@ -112,3 +112,14 @@ export function siteOnEarth(ms, latDeg = 49.79, lonDeg = 9.95) {
   const ecl = [e[0], Math.cos(eps) * e[1] + Math.sin(eps) * e[2], -Math.sin(eps) * e[1] + Math.cos(eps) * e[2]];
   return [ecl[0], ecl[2], -ecl[1]]; // physics (x, y, z) -> layer (x, z, -y)
 }
+
+// The first moment from ms on at which the Sun stands higher than so many degrees over a place on the Earth, within a day;
+// ms itself if it never does. sun: direction from the Earth to the Sun (same axes as siteOnEarth)
+export function daylightAt(ms, lat, lon, sun, degrees = 25) {
+  const l = Math.hypot(...sun), least = Math.sin(degrees * Math.PI / 180); let best = ms, high = -1;
+  for (let k = 0; k < 96; k++) {
+    const t = ms + k * 900000, u = siteOnEarth(t, lat, lon), h = (u[0] * sun[0] + u[1] * sun[1] + u[2] * sun[2]) / l;
+    if (h > least) return t; if (h > high) { high = h; best = t; }
+  }
+  return high > 0 ? best : ms;                       // (a winter day in the north: at noon, then)
+}

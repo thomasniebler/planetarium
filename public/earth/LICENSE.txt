@@ -14,3 +14,15 @@ wuerzburg/cover.bin
 wuerzburg/buildings.bin
              (c) OpenStreetMap contributors, Overture Maps Foundation; parts: Microsoft ML Buildings. A derived database
              under the Open Database License (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/
+glockner/height-near.bin, height-far.bin
+             Terrain Tiles on AWS (Mapzen, Tilezen Joerd). Austria: (c) offene Daten Oesterreichs - Digitales Gelaendemodell (DGM)
+             Oesterreich, CC BY 3.0 AT, https://creativecommons.org/licenses/by/3.0/at/. Elsewhere: EU-DEM, produced using
+             Copernicus data and information funded by the European Union. Changed: resampled.
+glockner/photo-near.jpg, photo-far.jpg
+             Contains modified Copernicus Sentinel data 2023.
+glockner/cover.bin
+             (c) ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA
+             WorldCover consortium. CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Changed: resampled, classes merged.
+glockner/roads.bin
+             (c) OpenStreetMap contributors, Overture Maps Foundation. A derived database under the Open Database License
+             (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/

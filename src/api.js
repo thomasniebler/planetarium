@@ -25,6 +25,8 @@ import { research } from './solar/research-client.js';
 //   planetarium.drive({ x, z })    → in the rover: it drives there by itself (metres east and south of the ship); its state is in where().rover
 //   planetarium.standAt(28, 86.9) → on foot anywhere on the Earth (degrees north and east); false if that is no such place
 //   planetarium.findLife()         → the camera flies to the nearest star with aliens or a city world: { star, distLy, worlds }
+//   await planetarium.mountains() → on foot below the highest mountain near by, on the world you are on or close to (else the Grossglockner); true if there is one.
+//                                    where().at then has heightM and the nearest summit: { name, invented, heightM, distM, bearingDeg, x, z } (drive({ x, z }) goes there)
 //   planetarium.goTo('Starman')    → the Tesla Roadster on its real orbit (travel, aim and fire work too); there is also a teapot
 //   planetarium.oops()             → deletes the Sun; oops(false) puts it back, without an argument: the other of the two
 //   planetarium.revenge()          → Pluto comes back with Jupiter's mass and flies at the Earth (invented)
@@ -38,7 +40,7 @@ import { research } from './solar/research-client.js';
 //   planetarium.invite()           → a link that leads to where you stand; null if others cannot come there
 //   planetarium.emote('wave')      → a gesture: wave, hello, follow, look, tea, thanks, sorry, oops, bye (keys 1 to 9)
 //   planetarium.say('hello')       → a line on the screen
-//   planetarium.on('land', cb)     → events: land, takeoff, jump, arrive, destroyed, supernova, mission, system, say, oops, revenge, fine, objection, remark (a Lanterner said something: name, text, about, stance, ai: true if a language model wrote it),
+//   planetarium.on('land', cb)     → events: land, takeoff, jump, arrive, destroyed, supernova, mission, system, say, oops, revenge, fine, objection, summit (name, heightM, invented), remark (a Lanterner said something: name, text, about, stance, ai: true if a language model wrote it),
 //                                    visitors (online, name), room, came, left, emote (name, what)
 export function createApi(adapter) {
   const listeners = new Map();
@@ -86,6 +88,7 @@ export function createApi(adapter) {
     drive: (how = {}) => adapter.drive(how),
     standAt: (lat, lon) => adapter.standAt(lat, lon),
     findLife: () => adapter.findLife(),
+    mountains: () => adapter.mountains(),
     oops: (on) => adapter.oops(on === undefined ? undefined : !!on),
     revenge: () => adapter.revenge(),
     minds: () => adapter.minds(),

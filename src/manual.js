@@ -12,7 +12,7 @@ const SECTIONS = [
       <li><b>Fly through space</b> – a free camera. Drag to turn, scroll to zoom from the moons out to the cosmic web, click any name to fly there.</li>
       <li><b>View from Earth</b> – the sky as you would see it from a place on Earth, today (E).</li>
       <li><b>Spaceship</b> – take the controls where the camera is (F).</li>
-      <li><b>On foot</b> – start in Würzburg, in the vineyards above the town, next to your ship, with a crate to deliver to Mars. A ship that comes down within 60 km lands there too. Hills, river, woods and buildings there are real; the rest of the Earth has its real continents and mountains, with made-up detail.</li>
+      <li><b>On foot</b> – start in Würzburg, in the vineyards above the town, next to your ship, with a crate to deliver to Mars. A ship that comes down within 60 km lands there too. Hills, river, woods and buildings there are real; so are the mountains round the Grossglockner, with their road (N on foot, or search for “mountains”); the rest of the Earth has its real continents and mountains, with made-up detail.</li>
     </ul>
     <p>Three quick things to try: press <b>On foot</b> and walk to the crate; open <i>Real sky → Fly to the nearest life</i>;
     or select a star and press <b>B</b>.</p>
@@ -100,6 +100,7 @@ const SECTIONS = [
       <tr><td>T</td><td>take off (stand next to the ship)</td></tr>
       <tr><td>V</td><td>call the rover to you</td></tr>
       <tr><td>B</td><td>call the ship to you, from anywhere on the planet (you can walk or drive all the way round)</td></tr>
+      <tr><td>N</td><td>to the foot of the highest mountain near by (on Earth: the measured Grossglockner; elsewhere mountains and their names are invented). There is a book on every summit</td></tr>
     </table>
     <h4>The rover</h4>
     <p>It waits next to the ship on every world with solid ground. Walk up to it and press E. How fast it gets depends on the real air
@@ -177,6 +178,7 @@ const SECTIONS = [
   ['links', 'Links that start somewhere', `
     <table>
       <tr><td><code>?walk</code></td><td>start on foot in Würzburg; <code>?walk=28,86.9</code> anywhere else on the Earth (degrees north, east)</td></tr>
+      <tr><td><code>?alps</code></td><td>start below the Grossglockner</td></tr>
       <tr><td><code>?focus=Saturn</code></td><td>start looking at something (any name in the Go to list)</td></tr>
       <tr><td><code>?lg</code></td><td>start out among the galaxies</td></tr>
       <tr><td><code>?ship</code></td><td>start in the spaceship</td></tr>
@@ -203,6 +205,7 @@ planetarium.act('use')         // or 'shoot', 'takeoff', 'board', 'getout', 'cal
 planetarium.drive({ throttle: 1, steer: 0.3, seconds: 3 }) // in the rover; or { x, z }: it drives there
 planetarium.standAt(28, 86.9)  // on foot anywhere on the Earth (degrees north, east)
 planetarium.findLife()         // to the nearest star with life
+planetarium.mountains()        // on foot below the highest mountain near by
 planetarium.on('land', e => console.log(e))</pre>`],
 ];
 

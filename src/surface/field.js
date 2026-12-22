@@ -7,6 +7,7 @@
 // grid are left out, so the ground can be drawn from orbit down to one's boots without flickering.
 // No three.js in here: it runs in a worker as well.
 import { noise, hash, smooth } from './noise.js';
+import { mountains, rangesOf, snowLine, SNOW } from './mountains.js';
 import { FACES, faceOf, onFace } from './frame.js';
 
 const Q = Math.PI / 4;
@@ -102,7 +103,7 @@ const GROUND = {
   },
   terran(x, z, s, e) {
     const c = e.cell, small = 2.5 * fbm(x / 80, z / 80, s, 3, 80, c), hills = 20 * fbm(x / 450, z / 450, s + 2, 4, 450, c) + 55 * fbm(x / 2200, z / 2200, s + 4, 3, 2200, c);
-    const up = smooth(-0.25, 0.45, noise(x / 21000, z / 21000, s + 61)), high = (60 + 420 * up + 2500 * e.rugged) * e.inland;
+    const up = smooth(-0.25, 0.45, noise(x / 21000, z / 21000, s + 61)), high = (60 + 420 * up + 500 * e.rugged) * e.inland;
     const m = high > 1 ? eroded(x / 5200, z / 5200, s + 3, 8, 5200, c) : 0;
     return small + hills * (0.12 + 0.88 * e.inland) + high * m * Math.sqrt(m);
   },
@@ -153,8 +154,23 @@ export function createField(p) {
     return b;
   }
 
-  // the made-up part on one face
-  function small(f, x, y, sea, ice, dry) {
+  // High mountains (mountains.js) on one face, taking the place of the hills h that would be there. up: the middle height
+  // of the land, which they rise above and cut into; line: where snow stays
+  const ranges = rangesOf(p), peaks = { size: 0, high: 0, snow: null, old: 0 };
+  function share(f, x, y, mapped) {
+    return ranges ? ranges.share(Math.atan(x) * R, -Math.atan(y) * R, s0 + f * 1009, p.living && mapped ? env.rugged * env.inland : null) : 0;
+  }
+  function small(f, x, y, sea, ice, dry, up, line) {
+    const h = hills(f, x, y, sea, ice, dry); if (!ranges) return h;
+    const m = share(f, x, y, !!base[f]) * (1 - sea) * (p.living ? 1 - 0.6 * ice : 1); if (m <= 0) return h;
+    peaks.size = ranges.size; peaks.high = ranges.high + (p.living ? Math.min(1600, 0.25 * Math.max(0, up)) : 0); peaks.old = ranges.old;
+    const cut = p.living ? Math.min(0.28 * peaks.high, 0.6 * Math.max(0, up)) : 0;
+    peaks.snow = p.living ? line - up + cut : p.kind === 'ice' ? 0.2 * peaks.high : null;
+    return h * (1 - 0.8 * m) + m * (mountains(Math.atan(x) * R, -Math.atan(y) * R, s0 + f * 1009 + 7, env.cell, peaks) - cut);
+  }
+
+  // the rest of the made-up part on one face
+  function hills(f, x, y, sea, ice, dry) {
     const X = Math.atan(x) * R, Z = -Math.atan(y) * R, s = s0 + f * 1009, k = GROUND[p.kind] ? p.kind : 'rock';
     if (!p.living || !base[f]) {
       if (ice > 0 && k !== 'ice') { env.sheet = true; const h = GROUND.ice(X, Z, s, env); env.sheet = false; return ice >= 1 ? h : h * ice + (1 - ice) * GROUND[k](X, Z, s, env); }
@@ -206,13 +222,13 @@ export function createField(p) {
       env.heat = G[3]; env.rugged = G[4];
     }
     // near a cube's edge the neighbouring faces' ground is mixed in
-    const m = Math.max(Math.abs(x), Math.abs(y)); let h;
-    if (m < 1 - edge) h = small(f, x, y, sea, ice, dry);
+    const m = Math.max(Math.abs(x), Math.abs(y)), line = p.living ? snowLine(u[1], p.real ? SNOW.real : SNOW.made) : 0; let h;
+    if (m < 1 - edge) h = small(f, x, y, sea, ice, dry, F, line);
     else {
       let sum = 0, w = 0; const top = Math.max(Math.abs(u[0]), Math.abs(u[1]), Math.abs(u[2]));
       for (let a = 0; a < 3; a++) {
         const k = smooth(1 - edge, 1, Math.abs(u[a]) / top); if (k <= 0) continue;
-        const o = 2 * a + (u[a] > 0 ? 0 : 1); onFace(o, u, st); sum += k * small(o, st[0], st[1], sea, ice, dry); w += k;
+        const o = 2 * a + (u[a] > 0 ? 0 : 1); onFace(o, u, st); sum += k * small(o, st[0], st[1], sea, ice, dry, F, line); w += k;
       }
       h = sum / w;
     }
@@ -261,6 +277,12 @@ export function createField(p) {
       const f = faceOf(u); onFace(f, u, st); const x = st[0], y = st[1], g = gridFor(f, x, y, 0); if (!g) return null;
       out.high = gridHeight(g, g.height, x, y); gridGround(g, x, y, G);
       out.ice = smooth(0.4, 0.6, G[1]); const land = 1 - out.ice; out.sea = p.living ? smooth(-4, -40, out.high) * land : 0; out.dry = p.living ? smooth(0.35, 0.65, G[2]) * (land - out.sea) : 0; out.rugged = G[4]; return out;
+    },
+    // 0..1: whether a place lies in a range of high mountains
+    range(u) {
+      const f = faceOf(u); onFace(f, u, st); const x = st[0], y = st[1], g = gridFor(f, x, y, 0);
+      env.rugged = 0; env.inland = 1; if (g && p.living) { env.inland = smooth(0, 150, gridHeight(g, g.height, x, y)); gridGround(g, x, y, G); env.rugged = G[4]; if (G[1] > 0.5) env.rugged *= 0.4; }
+      return (local ? 1 - local.weight(u) : 1) * share(f, x, y, !!g);
     },
     // level of open water at a place, m, or null where there cannot be any
     water(u) {
