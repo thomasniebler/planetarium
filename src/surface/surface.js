@@ -1536,7 +1536,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       post ??= createPost(renderer, atmoU, cloudU, clouds?.field);
       post.scale = DETAIL_STEPS[S.detail].scale;
       const wm = S.world?.water, e = camera.position, over = wm && !alone && S.swimming ? waterAt(e.x, e.z) + wm.lift(e.x, e.z) - e.y : -1, pu = post.uniforms;
-      post.water = wm && (S.detail < 2 || S.dive > 0) ? wm.mesh : null;
+      post.water = wm ? wm.mesh : null; post.clear = S.detail < 2 || S.dive > 0;
       pu.uSub.value = over > 0 ? over : -1; pu.uSwim.value = S.t;
       if (over > 0) { pu.uSea.value.copy(wm.mesh.material.userData.u.uDeep.value).multiplyScalar(2); pu.uEyeXZ.value.set(e.x, e.z); }
       post.render(scene, camera, alone ? S.base : S.spec.kind === 'gas' ? 0 : S.hf.h0, sky.sunDir, S.t);

@@ -174,7 +174,7 @@ export function createPost(renderer, atmoU, cloudU = {}, field = null) {
 
   return {
     target: rt, uniforms: u, volume, scale: 1,          // share of the screen's resolution the scene is drawn at
-    water: null,          // the mesh of the water, if it is to bend and mirror the picture
+    water: null, clear: true,      // the mesh of the water, and whether it is to bend and mirror the picture
     // Render `scene` through the HDR target and composite to the screen (current render target = null).
     render(scene, camera, groundY, sunDir, time) {
       renderer.getDrawingBufferSize(sz);
@@ -195,7 +195,7 @@ export function createPost(renderer, atmoU, cloudU = {}, field = null) {
       const prev = renderer.getRenderTarget();
       renderer.setRenderTarget(rt);
       renderer.clear();
-      const w = this.water?.visible && this.water.geometry.index?.count && !renderer.xr.isPresenting ? this.water.material.uniforms : null;
+      const w = this.clear && this.water?.visible && this.water.geometry.index?.count && !renderer.xr.isPresenting ? this.water.material.uniforms : null;
       if (this.water) this.water.material.uniforms.uScene.value = w ? 1 : 0;
       const tm = renderer.toneMapping;
       if (w) {                              // first everything else, then the water with what is in front of it
