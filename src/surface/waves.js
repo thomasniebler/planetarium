@@ -41,3 +41,21 @@ vec3 swell(vec2 p, float footprint) {
   ${i === SWELL.length-1 ? '#endif' : ''}`).join('\n')}
   return v;
 }`;
+
+// The layer of what is drawn after the water: the water itself needs the finished picture of everything behind it (post.js).
+export const AFTER = 1;
+
+// What light does in water. ABSORB: how much is lost per metre, red first. caustic(): the net of light that waves cast on
+// the bottom, about 1 on average (a pattern that looks right, not refraction traced through the waves).
+export const UNDER_GLSL = /* glsl */`
+const vec3 ABSORB = vec3(0.42, 0.13, 0.085);
+float caustic(vec2 p, float t) {
+  float s = 0.0;
+  for (int i = 0; i < 3; i++) {
+    p = mat2(0.8, -0.6, 0.6, 0.8) * p * 1.3 + 1.7;
+    vec2 w = p + 0.8 * vec2(sin(p.y * 1.3 + t * (1.0 + 0.2 * float(i))), sin(p.x * 1.2 - t * 0.9));
+    float r = 1.0 - abs(sin(w.x + 0.9 * sin(w.y)));
+    s += r * r * r * r;
+  }
+  return 0.55 + 0.62 * s;
+}`;

@@ -10,6 +10,7 @@ import { noise, hash, smooth } from './noise.js';
 import { FACES, faceOf, onFace } from './frame.js';
 
 const Q = Math.PI / 4;
+const SKIRT = 150;          // m, how far a small island's slope reaches out under water
 export const TILES = 8;                                                   // fine map tiles along a cube face
 // height of one unit of the map's relief, m (chosen, not measured: gentle enough to walk, steep enough to see)
 export const reliefM = (radiusM) => Math.min(20000, 0.012 * radiusM);
@@ -234,9 +235,13 @@ export function createField(p) {
     if (w >= 1) h = local.height(u, cell); else { h = bare(u, cell); if (w > 0) h += (local.height(u, cell) - h) * w; }
     for (const q of pads) {
       const d = R * Math.hypot(u[0] - q.u[0], u[1] - q.u[1], u[2] - q.u[2]);
-      if (d >= q.r1) continue;
-      if (q.island) { const e = d + 14 * noise(u[0] * R / 50, u[2] * R / 50 + u[1] * R / 50, s0); h = Math.max(h, -3 + (q.h + 3) * smooth(q.r1, q.r0, e) + (cell < 6 ? 0.5 * noise(u[0] * R / 9, u[1] * R / 9 + u[2] * R / 9, s0) * smooth(14, 40, d) : 0)); }
-      else h = q.h + (h - q.h) * smooth(q.r0, q.r1, d);
+      const out = q.island ? q.r1 + SKIRT : q.r1;
+      if (d >= out) continue;
+      if (q.island) {      // a beach, and under water a slope down to the sea floor
+        const e = d + 14 * noise(u[0] * R / 50, u[2] * R / 50 + u[1] * R / 50, s0), x = Math.max(0, e - q.r1);
+        const isle = -3 - 0.4 * x * x / (x + 20) + (q.h + 3) * smooth(q.r1, q.r0, e) + (cell < 6 ? 0.5 * noise(u[0] * R / 9, u[1] * R / 9 + u[2] * R / 9, s0) * smooth(14, 40, d) : 0);
+        if (isle > h) h += (isle - h) * smooth(out, out - 50, d);
+      } else h = q.h + (h - q.h) * smooth(q.r0, q.r1, d);
     }
     return h;
   }

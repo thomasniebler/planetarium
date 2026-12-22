@@ -9,6 +9,7 @@
 //  - tone-maps (ACES filmic, via three's own chunk) and converts to sRGB.
 import { createCloudVolume } from './cloudvolume.js';
 import * as THREE from 'three';
+import { AFTER, UNDER_GLSL } from './waves.js';
 import { ATMO_GLSL, SKY_E } from './atmosphere.js';
 import { CLOUD_SKY_GLSL } from './clouds.js';
 
@@ -35,7 +36,7 @@ export function createPost(renderer, atmoU, cloudU = {}, field = null) {
     uLogF: { value: 1 }, uLogDepth: { value: renderer.capabilities.logarithmicDepthBuffer ? 1 : 0 },
     uNear: { value: 0.05 }, uFar: { value: 4e5 }, uCamY: { value: 0 },
     uSunUV: { value: new THREE.Vector2(-9, -9) }, uSunOn: { value: 0 }, uAspect: { value: 1 },
-    uBloom: { value: 1 }, uTime: { value: 0 },
+    uBloom: { value: 1 }, uTime: { value: 0 }, uSub: { value: -1 }, tBehind: { value: null }, uSea: { value: new THREE.Color() }, uSwim: { value: 0 }, uEyeXZ: { value: new THREE.Vector2() },    // metres of water over the eye (-1: none), the colour of the water
     tVol: { value: null }, uVol: { value: 0 },
     uFade: { value: 1 }, uReach: { value: 2e5 }, uMist: { value: new THREE.Vector4(0, 0, 0, 0) },   // share of the picture; how far the ground goes; cloud around the eye: colour, thickness (1/m)
   };
@@ -43,7 +44,8 @@ export function createPost(renderer, atmoU, cloudU = {}, field = null) {
     uniforms: u,
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: /* glsl */`
-      ${ATMO_GLSL}${CLOUD_SKY_GLSL}
+      ${ATMO_GLSL}${CLOUD_SKY_GLSL}${UNDER_GLSL}
+      uniform float uSub, uSwim; uniform sampler2D tBehind; uniform vec3 uSea; uniform vec2 uEyeXZ;
       uniform sampler2D tAO; uniform vec2 uPx;
       uniform sampler2D tColor, tDepth; uniform mat4 uInvProj; uniform mat3 uCamRot;
       uniform float uLogF, uLogDepth, uNear, uFar, uCamY, uSunOn, uAspect, uBloom, uTime, uFade, uReach, uVol; uniform sampler2D tVol; uniform vec4 uMist; uniform vec2 uSunUV;
@@ -65,18 +67,30 @@ export function createPost(renderer, atmoU, cloudU = {}, field = null) {
               vec2 ao = texture2D(tAO, o).rg; float w = 1.0 / (0.02 + abs(ao.g - w0) / w0); so += ao.r * w; sw += w;
             }
             c *= so / sw;
-            vec3 T;
-            vec3 L = atmoAerial(dW, dist, uCamY + 0.5 * dW.y * dist, T);
-            c = c * T + L;
+            if (uSub < 0.0) {
+              vec3 T;
+              vec3 L = atmoAerial(dW, dist, uCamY + 0.5 * dW.y * dist, T);
+              c = c * T + L;
+            }
           }
+        }
+        if (uSub >= 0.0) {               // the eye is under water
+          float dist = dz < 1.0 ? viewW(dz) / max(1e-4, -dirV.z) : 1e4, down = max(uSub - dW.y * dist, 0.0);
+          bool ground = down > 0.15 && texture2D(tBehind, vUv).a < viewW(dz) * 1.003 + 0.02;     // (not the surface itself, which brings its own light)
+          if (ground) {
+            float near = exp(-down * 0.25) * smoothstep(30.0, 12.0, dist) * smoothstep(0.0, 0.25, uSunDir.y);
+            c *= mix(1.0, caustic(uEyeXZ + dW.xz * dist, uSwim), near) * exp(-ABSORB * min(down, 40.0));
+          }
+          vec3 body = uSea * (uSkyAmb * 1.6 + uSunG * max(uSunDir.y, 0.0) * 0.6) * exp(-ABSORB * 0.6 * clamp(uSub - dW.y * 6.0, 0.0, 40.0));
+          c = mix(body, c, exp(-(ABSORB + 0.05) * dist));
         }
         if (uVol > 0.0) { vec4 cl = texture2D(tVol, vUv); c = mix(c, c * cl.a + cl.rgb, uVol); }
         if (uMist.a > 0.0) { float mw = dz < 1.0 ? viewW(dz) / max(1e-4, -dirV.z) : 1e6; c = mix(uMist.rgb, c, exp(-uMist.a * mw)); }
         // poor man's bloom: what is left above a threshold in two blurry mip levels
         vec3 b1 = textureLod(tColor, vUv, 4.0).rgb, b2 = textureLod(tColor, vUv, 6.0).rgb;
-        c += (max(b1 - 1.2, 0.0) * 0.18 + max(b2 - 0.8, 0.0) * 0.22) * uBloom;
+        c += (max(b1 - 1.2, 0.0) * 0.18 + max(b2 - 0.8, 0.0) * 0.22) * uBloom * (uSub < 0.0 ? vec3(1.0) : exp(-ABSORB * 0.5 * (uSub + 1.0)));
         // sun glare, dimmed by how much of the sun's disc the depth buffer says is covered
-        if (uSunOn > 0.0) {
+        if (uSunOn > 0.0 && uSub < 0.0) {
           float vis = 0.0;
           vec2 o = vec2(0.004 / uAspect, 0.004);
           vis += step(0.99999, texture2D(tDepth, uSunUV).x);
@@ -140,6 +154,17 @@ export function createPost(renderer, atmoU, cloudU = {}, field = null) {
   });
   const volume = field && createCloudVolume({ atmoU, cloudU, field, post: u, VIEWW });
   if (volume) u.tVol.value = volume.rt.texture;
+  // The picture without the water, for the water to bend and mirror: rgb the light, a the distance along the view axis
+  const behind = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, type: THREE.HalfFloatType });
+  const copyMat = new THREE.ShaderMaterial({
+    uniforms: { tColor: u.tColor, tDepth: u.tDepth, uLogF: u.uLogF, uLogDepth: u.uLogDepth, uNear: u.uNear, uFar: u.uFar },
+    vertexShader: mat.vertexShader,
+    fragmentShader: /* glsl */`
+      uniform sampler2D tColor, tDepth; uniform float uLogF, uLogDepth, uNear, uFar; varying vec2 vUv;
+      ${VIEWW}
+      void main() { gl_FragColor = vec4(min(textureLod(tColor, vUv, 0.0).rgb, 500.0), min(viewW(texture2D(tDepth, vUv).x), 60000.0)); }`,
+    depthTest: false, depthWrite: false,
+  });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
   quad.frustumCulled = false;
   const pscene = new THREE.Scene();
@@ -149,6 +174,7 @@ export function createPost(renderer, atmoU, cloudU = {}, field = null) {
 
   return {
     target: rt, uniforms: u, volume, scale: 1,          // share of the screen's resolution the scene is drawn at
+    water: null,          // the mesh of the water, if it is to bend and mirror the picture
     // Render `scene` through the HDR target and composite to the screen (current render target = null).
     render(scene, camera, groundY, sunDir, time) {
       renderer.getDrawingBufferSize(sz);
@@ -169,8 +195,21 @@ export function createPost(renderer, atmoU, cloudU = {}, field = null) {
       const prev = renderer.getRenderTarget();
       renderer.setRenderTarget(rt);
       renderer.clear();
-      renderer.render(scene, camera);
-      const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
+      const w = this.water?.visible && this.water.geometry.index?.count && !renderer.xr.isPresenting ? this.water.material.uniforms : null;
+      if (this.water) this.water.material.uniforms.uScene.value = w ? 1 : 0;
+      const tm = renderer.toneMapping;
+      if (w) {                              // first everything else, then the water with what is in front of it
+        if (behind.width !== sz.x || behind.height !== sz.y) behind.setSize(sz.x, sz.y);
+        camera.layers.disable(AFTER); rt.texture.generateMipmaps = false;
+        renderer.render(scene, camera);
+        renderer.toneMapping = THREE.NoToneMapping; quad.material = copyMat; renderer.setRenderTarget(behind); renderer.render(pscene, pcam); renderer.toneMapping = tm;
+        w.tScene.value = u.tBehind.value = behind.texture; w.uScenePx.value.copy(u.uPx.value); w.uProj.value.copy(camera.projectionMatrix);
+        rt.texture.generateMipmaps = true; renderer.setRenderTarget(rt);
+        const shadows = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; camera.layers.set(AFTER);
+        renderer.render(scene, camera);
+        renderer.shadowMap.autoUpdate = shadows; camera.layers.enable(0);
+      } else renderer.render(scene, camera);
+      renderer.toneMapping = THREE.NoToneMapping;
       quad.material = aoMat; renderer.setRenderTarget(aoRT); renderer.render(pscene, pcam);
       u.uVol.value = volume && field.tNoise.value ? volume.on : 0;
       if (u.uVol.value > 0) { volume.size(sz.x, sz.y); volume.mat.uniforms.uCamXZ.value.set(camera.position.x, camera.position.z, u.uEye.value.w); quad.material = volume.mat; renderer.setRenderTarget(volume.rt); renderer.render(pscene, pcam); }
@@ -182,6 +221,6 @@ export function createPost(renderer, atmoU, cloudU = {}, field = null) {
       renderer.autoClear = auto;
       renderer.toneMapping = tm; renderer.toneMappingExposure = ex;
     },
-    dispose() { volume?.dispose(); aoRT.dispose(); aoMat.dispose(); rt.dispose(); depth.dispose(); mat.dispose(); quad.geometry.dispose(); },
+    dispose() { volume?.dispose(); behind.dispose(); copyMat.dispose(); aoRT.dispose(); aoMat.dispose(); rt.dispose(); depth.dispose(); mat.dispose(); quad.geometry.dispose(); },
   };
 }
