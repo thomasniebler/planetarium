@@ -28,8 +28,11 @@ import { research } from './solar/research-client.js';
 //   planetarium.goTo('Starman')    → the Tesla Roadster on its real orbit (travel, aim and fire work too); there is also a teapot
 //   planetarium.oops()             → deletes the Sun; oops(false) puts it back, without an argument: the other of the two
 //   planetarium.revenge()          → Pluto comes back with Jupiter's mass and flies at the Earth (invented)
+//   planetarium.minds()            → what the Lanternfolk (invented) remember of you, for every city world you have visited:
+//                                    [{ world, visits, first, last, deeds, trust, fear, curiosity, stance, beliefs }]; kept in this browser, fades in 90 days
+//   planetarium.forgetMe()         → they forget all of it
 //   planetarium.say('hello')       → a line on the screen
-//   planetarium.on('land', cb)     → events: land, takeoff, jump, arrive, destroyed, supernova, mission, system, say, oops, revenge, fine, objection
+//   planetarium.on('land', cb)     → events: land, takeoff, jump, arrive, destroyed, supernova, mission, system, say, oops, revenge, fine, objection, remark (a Lanterner said something: name, text, about, stance)
 export function createApi(adapter) {
   const listeners = new Map();
   const log = [];
@@ -78,6 +81,8 @@ export function createApi(adapter) {
     findLife: () => adapter.findLife(),
     oops: (on) => adapter.oops(on === undefined ? undefined : !!on),
     revenge: () => adapter.revenge(),
+    minds: () => adapter.minds(),
+    forgetMe: () => adapter.forgetMe(),
     say(text) { adapter.say(String(text)); emit('say', { text: String(text) }); },
     on(type, cb) { (listeners.get(type) ?? listeners.set(type, new Set()).get(type)).add(cb); return () => listeners.get(type)?.delete(cb); },
     once,

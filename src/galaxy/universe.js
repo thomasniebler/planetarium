@@ -55,6 +55,7 @@ import { luminosity, starMass } from './starsystems.js';
 import * as gravity from './gravity.js';
 import { createMilkyWayDetail } from './mwdetail.js';
 import { createApi } from '../api.js';
+import { createMinds } from '../surface/minds.js';
 import { daysAt } from '../solar/spin.js';
 import { ODDITIES, oddityIndex } from '../solar/oddities.js';
 
@@ -984,6 +985,7 @@ fView.add(params, 'paths').name('Galaxy paths');
 fView.add(params, 'labels').name('Labels').onChange((v) => { labelRoot.style.display = v ? '' : 'none'; });
 
 gui.add(params, 'sound').name('Sound (M)').onChange((v) => setSound(v));
+gui.add({ forget: () => forgetMe() }, 'forget').name('Forget me (Lanternfolk)');
 const vr = createVR({ renderer, scene, camera });
 vr.state.onSupport = (ok) => { if (ok) fView.add({ go: () => vr.enter().catch((e) => toast(`VR did not start: ${e.message}`)) }, 'go').name('Enter VR (experimental)'); };
 const PHONE = Math.min(innerWidth, innerHeight) < 500;
@@ -1109,6 +1111,7 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
   extra: [
     { label: 'Oops · delete the Sun (or put it back)', aliases: ['Ups', 'Oops'], run: () => oops() },
     { label: 'Pluto’s revenge (invented)', aliases: ['Pluto’s revenge', 'Revenge'], run: () => plutosRevenge() },
+    { label: 'Forget me · the Lanternfolk lose their memory of you', aliases: ['Forget me', 'Delete memory'], run: () => forgetMe() },
     ...ODDITIES.map(o => ({ label: 'Go to ' + o.title, name: o.name, aliases: [o.title, ...o.aliases], secret: !o.listed,
       detail: () => searchDetail({ name: o.name }), run: () => { setMode('space'); pendingPlanet = null; setFocus(o.name); } })),
   ],
@@ -1495,7 +1498,14 @@ function earthPoint(v) {
   const [lat, lon] = typeof v === 'string' ? (v.trim() ? v.split(',').map(Number) : []) : [v?.lat, v?.lon].map(Number);
   return Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
 }
-const readySurface = () => (surfaceLoading ??= import('../surface/surface.js').then((m) => (surface = m.createSurface({ renderer, hud: surfaceHud, low: LOW, ...(PHONE && { texSize: 512, cloudSize: { width: 1920, height: 576 } }) }))));   // a small screen, and less memory
+// what the inhabitants of the city worlds remember of this visitor: in this browser, nowhere else
+const minds = createMinds({ storage: () => window.localStorage });
+function forgetMe() {
+  const gone = minds.forget(); surface?.forgotten();
+  toast(gone ? 'Forgotten. The Lanternfolk look at you with friendly, empty curiosity. Nothing about you is left in this browser\'s memory of them.' : 'They have forgotten you for now, but this browser did not let the stored memory be deleted.', 7);
+  return gone;
+}
+const readySurface = () => (surfaceLoading ??= import('../surface/surface.js').then((m) => (surface = m.createSurface({ renderer, hud: surfaceHud, low: LOW, minds, ...(PHONE && { texSize: 512, cloudSize: { width: 1920, height: 576 } }) }))));   // a small screen, and less memory
 function pack() {
   surface.inventory.length = 0; surface.inventory.push(...carrying);
   if (surface.tally) Object.assign(surface.tally, tally);
@@ -1535,6 +1545,7 @@ function handleSurface(ev) {
   if (ev.type === 'takeoff' && ev.soft) liftOff();
   else if (ev.type === 'takeoff') { const w = leaveSurface(); resumeShipAt(w); emitApi('takeoff', { body: bodyName(w.body) }); }
   else if (ev.type === 'jump') { const { type, ...jump } = ev; emitApi('jump', { body: bodyName(onSurface.body), ...jump }); }
+  else if (ev.type === 'remark') { const { type, ...said } = ev; emitApi('remark', { body: bodyName(onSurface.body), ...said }); }
   else if (ev.type === 'fine' || ev.type === 'objection') { const { type, ...fine } = ev; emitApi(type, { body: bodyName(onSurface.body), ...fine }); }
   else if (ev.type === 'shootSky') {
     const sim = onSurface.layer === 'exo' ? exoLayer.sim : solar.sim;
@@ -2031,6 +2042,8 @@ const { api, emit: emitApi } = createApi({
   drive(how) { return (onSurface && surface?.drive(how)) || false; },
   oops: (on) => oops(on),
   revenge: () => plutosRevenge(),
+  minds: () => minds.list(),
+  forgetMe: () => forgetMe(),
   say: (text) => toast(text, 6),
   standAt(lat, lon) { const to = earthPoint({ lat, lon }); if (!to) return false; leaveSurface(); startOnEarth(to); return true; },
   findLife: () => goToLife(),
