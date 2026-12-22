@@ -46,7 +46,7 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const len = (a) => Math.hypot(a[0], a[1], a[2]);
 const unit = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const DEG = 180 / Math.PI;
+const DEG = 180 / Math.PI, AU_LIGHT_S = 499.004784;
 
 // the local frame at a point on a body: x = east, y = up, z = south (all in the layer's axes)
 export function localFrame(pole, up) {
@@ -88,6 +88,7 @@ export function solarSpec(sim, i, up, { missions = [], pickups = [], tally, host
     if (defs[j].ring) b.ring = { inner: defs[j].ring.inner, outer: defs[j].ring.outer, normal: frame.toLocal(pole(j)) };
     bodies.push(b);
   }
+  const earth = ww ? -1 : defs.findIndex((d) => d.name === 'Earth');
   const spec = applySite({
     name: def.name, host, bodySeed: def.seed ?? i, seed: Math.round((def.seed ?? i) * 1000) + Math.round(up[0] * 97 + up[1] * 31),
     kind: w[0], radiusKm: def.radiusKm, g, tempK: w[1], pressureBar: w[2],
@@ -96,6 +97,7 @@ export function solarSpec(sim, i, up, { missions = [], pickups = [], tally, host
     sky: { bodies, starSeed: 7 },
     life: ww?.life ?? { aliens: 0, wise: 0, cityDensity: 0 },
     missions, pickups, real: !ww, tally,
+    earthLightS: earth > 0 && earth !== i && sim.alive[earth] ? len(sub(pos(earth), site)) * AU_LIGHT_S : null,     // how long a message home takes
   }, place ? null : map);
   return place ? { ...spec, place, view, site: { what: 'place', name: place.place.name, lat: map?.lat ?? 0, lon: map?.lon ?? 0, real: true } } : spec;
 }
