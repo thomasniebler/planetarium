@@ -54,7 +54,7 @@ class Rig {
     rows.forEach((row, i) => row.forEach((p, j) => {
       position.push(...p); skin.push(bones[i]); local.push(i, j / (m - 1), 0);
       a.fromArray(rows[Math.min(rows.length - 1, i + 1)][j]).sub(b.fromArray(rows[Math.max(0, i - 1)][j]));
-      const c = V(...row[Math.min(m - 1, j + 1)]).sub(b.fromArray(row[Math.max(0, j - 1)])); a.cross(c).normalize(); normal.push(a.x, a.y, a.z);
+      const c = V(...row[Math.min(m - 1, j + 1)]).sub(b.fromArray(row[Math.max(0, j - 1)])); a.cross(c); if (a.length() < 1e-9) a.set(1, 0, 0); a.normalize(); normal.push(a.x, a.y, a.z);
     }));
     for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < m - 1; j++) { const q = i * m + j; index.push(q, q + 1, q + m, q + 1, q + m + 1, q + m); }
     this.parts.push({ position, normal, index, skin, local, kind: KIND.fin, color });
@@ -82,7 +82,7 @@ function hideColours(R, spec) {
   new THREE.Color().setRGB(...mixC(g, g1, R())).getHSL(hs);
   const h = lerp(hs.h, [0.07, 0.09, 0.1, 0.06, 0.03][Math.floor(R() * 5)], 0.35 + 0.5 * R()), s = Math.min(0.42, 0.14 + 0.28 * R());
   const l = 0.3 + 0.17 * R();
-  return { back: hsl(h, s, l * 0.62), side: hsl(h + 0.012, s * 0.95, l), belly: hsl(h + 0.025, s * 0.55, Math.min(0.68, l * 1.65)), mark: hsl(h - 0.02, s * 0.9, R() < 0.65 ? l * 0.32 : Math.min(0.72, l * 1.9)),
+  return { back: hsl(h, s, l * 0.62), side: hsl(h + 0.012, s * 0.95, l), belly: hsl(h + 0.025, s * 0.55, Math.min(0.6, l * 1.45)), mark: hsl(h - 0.02, s * 0.9, R() < 0.65 ? l * 0.32 : Math.min(0.72, l * 1.9)),
     show: hsl(R() < 0.6 ? 0.03 + 0.07 * R() : 0.5 + 0.1 * R(), 0.5, 0.36), horn: hsl(0.09, 0.2, 0.26 + 0.24 * R()),
     iris: hsl([0.1, 0.13, 0.05, 0.3, 0.55][Math.floor(R() * 5)], 0.62, 0.3) };
 }
@@ -329,6 +329,7 @@ function person(g) {
     ring.push([mid0[0] + d.x * t, mid0[1] + d.y * t, mid0[2] + d.z * t]); rr.push(0.0032);
   }
   r.tube(head, ring, rr, KIND.metal, { segs: 8 });
+  r.tube(chest, Array.from({ length: 41 }, (_, i) => { const a = i / 40 * Math.PI * 2; return [Math.sin(a) * 0.061, 1.916 - 0.008 * Math.cos(a), -0.02 + Math.cos(a) * 0.062]; }), Array(41).fill(0.0085), KIND.metal, { segs: 8 });     // and one that closes the collar
   // the robe: a second skin over the first, falling to the ankles, with folds that deepen towards the hem
   const c = new Rig(), kk = 0.05;
   c.add(chest, [0, 1.6, -0.01], [0, 1.72, -0.02], 0.165, 0.14, { k: kk, w: [1.2, 1, 0.82] }); c.add(chest, [0, 1.72, -0.025], [0, 1.835, -0.03], 0.16, 0.088, { k: kk, w: [1.15, 1, 0.85] }); c.add(chest, [0, 1.83, -0.03], [0, 1.85, -0.026], 0.094, 0.09, { k: 0.02, w: [1, 0.8, 1] });
@@ -377,7 +378,7 @@ export function genome(spec, i = 0, plan = null) {
     h: u(0.95, 1.5) * tall, pairs: 1, zp: -0.12, zc: u(0.42, 0.55), girth: u(0.23, 0.27), neck: u(0.5, 0.95), neckN: 5, neck0: u(0.5, 0.9), neck1: u(1.0, 1.4), head: u(0.62, 0.8), snout: u(0.24, 0.46), muzzle: u(0.6, 0.85),
     eyes: R() < 0.3 ? 4 : 2, tail: u(1.2, 1.6), tailN: 8, tail0: 0.02, tail1: u(-0.05, 0.12), tailR: 0.165, hoof: false, arms: R() < 0.75, horns: 0, crest: R() < 0.6 ? u(0.4, 1.2) : 0, frill: R() < 0.35 ? u(0.35, 0.6) : 0, spikes: R() < 0.35 ? u(0.3, 0.6) : 0 });
   else if (plan === 'crawler') Object.assign(g, {
-    eyeSize: u(1.2, 1.6), h: u(0.36, 0.62) * tall, pairs: R() < 0.6 ? 3 : 4, sprawl: true, zp: -u(1.0, 1.35), zc: u(0.85, 1.15), girth: u(0.42, 0.52), wide: u(1.35, 1.6), neck: 0.55, neckN: 3, neck0: 0.05, neck1: 0.1, head: u(1.25, 1.6), snout: u(0.12, 0.3), muzzle: u(1.1, 1.45),
+    eyeSize: u(0.9, 1.2), h: u(0.36, 0.62) * tall, pairs: R() < 0.6 ? 3 : 4, sprawl: true, zp: -u(1.0, 1.35), zc: u(0.85, 1.15), girth: u(0.42, 0.52), wide: u(1.35, 1.6), neck: 0.55, neckN: 3, neck0: 0.05, neck1: 0.1, head: u(1.25, 1.6), snout: u(0.12, 0.3), muzzle: u(1.1, 1.45),
     eyes: R() < 0.6 ? 6 : 4, tail: u(1.4, 2.4), tailN: 8, tail0: -0.12, tail1: -0.16, tailR: 0.27, hoof: false, foot: 1.25, horns: 3, armour: u(0.6, 1), spikes: R() < 0.5 ? u(0.4, 0.9) : 0 });
   else if (plan === 'glider') Object.assign(g, { h: u(0.8, 1.5) * (spec.kind === 'gas' ? 1.7 : 1) });
   else if (plan === 'person') Object.assign(g, { h: 1, eyes: 2, pattern: 1, patternScale: 1.6, pupil: 2, glow: 0.5, tex: 2,
