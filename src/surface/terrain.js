@@ -39,12 +39,18 @@ export function heightField(spec) {
   const vx = Math.cos(vAng) * vDist, vz = Math.sin(vAng) * vDist;   // lava world volcano
   const islandR = 70 + 45 * hash(7, 8, s);
   let raw, aux = () => 0, water = null;
+  const place = spec.place ?? null;
   const map = spec.site?.map ?? null, sea = !!map && spec.site.hasSea;
   // the map's height at (x, z): above the sea if there is one in sight, else relative to the site
   const base = !map || sea ? 0 : gridAt(map, map.height, 0, 0);
   const F = map ? (x, z) => gridAt(map, map.height, x, z) - base : () => 0;
 
-  if (kind === 'rock') {
+  if (place) {   // measured ground (src/earth/data.js); only the last metre is made up, and dies down at the water
+    raw = (x, z) => {
+      const h = place.height(x, z), k = place.water === null ? 1 : smooth(1, 5, h - place.water);
+      return k > 0 ? h + k * (0.7 * fbm(x / 60, z / 60, s, 3) + 0.12 * fbm(x / 9, z / 9, s + 1, 2)) : h;
+    };
+  } else if (kind === 'rock') {
     raw = (x, z) => {
       const r = Math.hypot(x, z);
       return 5 * fbm(x / 160, z / 160, s, 4) + 30 * fbm(x / 1500, z / 1500, s + 7, 3)
@@ -128,12 +134,13 @@ export function heightField(spec) {
   }
   const h0 = raw(0, 0);
   // Flatten a landing pad around the origin (the ship and the player stand there).
-  const flat = (x, z) => smooth(18, 70, Math.hypot(x, z));
+  const flat = (x, z) => (place ? smooth(14, 32, Math.hypot(x, z)) : smooth(18, 70, Math.hypot(x, z)));
   const H = (x, z) => {
     const t = flat(x, z);
     return h0 + (raw(x, z) - h0) * t - (x * x + z * z) / (2 * R);
   };
-  if (sea) water = 0;   // whatever the ground is here: a desert or an ice cap can have a coast
+  if (place) water = place.water;
+  else if (sea) water = 0;   // whatever the ground is here: a desert or an ice cap can have a coast
   else if (kind === 'terran') water = h0 - 3 - 5 * hash(9, 9, s);
   const auxF = (x, z) => aux(x, z) * flat(x, z);
   return { H, raw, aux: auxF, water, h0, R };
@@ -174,9 +181,10 @@ vec3 grassTone(vec3 c1, vec3 c2, float n0, float n1) {
 // Real ground is darker than the colour one would name it by: share of the light that comes back, relative to the swatch.
 // Green as plants really are: the planets' map colours are too pure and too bright for a meadow at one's feet.
 export function natural(c) {
-  if (!(c[1] > c[0] && c[1] > c[2])) return c;
+  const green = smooth(0, 0.1, (c[1] - Math.max(c[0], c[2])) / Math.max(1e-6, c[1]));   // (ice can be greenish by a hair)
+  if (!green) return c;
   const l = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2], m = [1.3, 0.95, 0.66];
-  return c.map((v, i) => 0.62 * (l + (v - l) * 0.86) * m[i]);
+  return c.map((v, i) => v + (0.62 * (l + (v - l) * 0.86) * m[i] - v) * green);
 }
 export const ALBEDO = { terran: 0.8, ocean: 0.62, desert: 0.44, rock: 0.8, ice: 0.85, lava: 1, city: 0.9 };
 
@@ -300,8 +308,10 @@ const KIND_FRAG = {
     col = mix(col, col * 0.6, smoothstep(0.4, -0.2, above));                                    // wet
     // distant meadows lose saturation and turn bluer-grey (finer than the air alone would do: unresolved shadows)
     col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(0.9, 0.95, 1.0), smoothstep(150.0, 2500.0, dist) * 0.45);
-    float snow = smoothstep(380.0, 470.0, alt + n1 * 60.0) * smoothstep(0.6, 0.3, slope);
-    col = mix(col, vec3(0.92, 0.94, 0.98), snow);
+    #ifndef PLACE
+      float snow = smoothstep(uSnow, uSnow + 90.0, alt + n1 * 60.0) * smoothstep(0.6, 0.3, slope);
+      col = mix(col, vec3(0.92, 0.94, 0.98), snow);
+    #endif
     hd = (n3 - 0.5) * 0.08 * fade + (n2 - 0.5) * 0.35 + (tuft - 0.5) * 0.03 * fade * (1.0 - rockF) + (n4 - 0.5) * 0.01
       + rockF * (strata - 0.5) * 0.3;`,
   city: `
@@ -389,12 +399,19 @@ export function terrainMaterial(spec, low, env) {
     tint.minFilter = tint.magFilter = THREE.LinearFilter; tint.needsUpdate = true;
     mat.addEventListener('dispose', () => tint.dispose());
   }
+  const real = spec.place?.place ?? null, photo = (img) => {
+    const t = new THREE.Texture(img);
+    Object.assign(t, { flipY: false, colorSpace: THREE.NoColorSpace, anisotropy: 8, needsUpdate: true });
+    mat.addEventListener('dispose', () => t.dispose());
+    return t;
+  };
   const u = {
+    ...(real && { tPhotoN: { value: photo(real.photoNear) }, tPhotoF: { value: photo(real.photoFar) }, uPhoto: { value: new THREE.Vector4(spec.place.ox, spec.place.oz, real.near.half, real.far.half) } }),
     uC1: { value: new THREE.Color().fromArray((low ? (v) => v : natural)(c.ground || [0.5, 0.5, 0.5])) },
     uC2: { value: new THREE.Color().fromArray((low || spec.kind !== 'ocean' ? (v) => v : natural)(c.ground2 || c.ground || [0.4, 0.4, 0.4])) },
     uTime: { value: 0 },
     uDay: { value: 1 }, uCurve: { value: 1 / (2 * Math.max(1000, spec.radiusKm * 1000)) },
-    uWater: { value: -1e6 },
+    uWater: { value: -1e6 }, uSnow: { value: spec.site?.snowM ?? 380 },
     uWind: { value: new THREE.Vector2(1, 0) },
     uHot: { value: Math.min(1, Math.max(0, ((spec.tempK || 200) - 300) / 900)) },
     uSunCol: { value: new THREE.Color(1, 1, 1) },
@@ -403,8 +420,8 @@ export function terrainMaterial(spec, low, env) {
     ...(!low && { tGA: env.tex.use(det.a), tGB: env.tex.use(det.b), tGR: env.tex.use(det.r ?? 'rock'), uGW: { value: new THREE.Vector3(...det.w) }, ...env.cloudU }),
   };
   mat.userData.u = u;
-  mat.defines = { ...mat.defines, ...(low && { TLOW: '' }), ...(map && { SITE_MAP: '' }) };
-  patchMaterial(mat, 'terrain-' + kind + (low ? '-low' : '') + (map ? '-map' : ''), {
+  mat.defines = { ...mat.defines, ...(low && { TLOW: '' }), ...(map && { SITE_MAP: '' }), ...(real && { PLACE: '' }) };
+  patchMaterial(mat, 'terrain-' + kind + (low ? '-low' : '') + (map ? '-map' : '') + (real ? '-place' : ''), {
     uniforms: u,
     ...TERRAIN_GLSL,
     fragPars: `${GLSL_NOISE}${GRASS_GLSL}
@@ -414,7 +431,15 @@ export function terrainMaterial(spec, low, env) {
       #ifdef SITE_MAP
         uniform sampler2D tMap; uniform float uMapHalf;
       #endif
-      uniform vec3 uSunCol; uniform vec3 uSunDirW;
+      #ifdef PLACE   // the ground's true colour, from a satellite: share of light reflected
+        uniform sampler2D tPhotoN, tPhotoF; uniform vec4 uPhoto;
+        vec3 photoAt(vec2 p) {
+          p += uPhoto.xy; vec2 a = abs(p) / uPhoto.z; vec2 q = vec2(p.x, -p.y) * 0.5;
+          vec3 f = texture2D(tPhotoF, q / uPhoto.w + 0.5).rgb, n = texture2D(tPhotoN, q / uPhoto.z + 0.5).rgb;
+          return mix(n, f, smoothstep(0.9, 0.99, max(a.x, a.y))) * 0.356;
+        }
+      #endif
+      uniform vec3 uSunCol; uniform vec3 uSunDirW; uniform float uSnow;
       varying float vAux; varying vec3 vWP; varying vec3 vWN;
       #ifdef TLOW
         varying vec2 vN01;
@@ -442,6 +467,14 @@ export function terrainMaterial(spec, low, env) {
       #endif
       vec3 col = uC1; float hd = 0.0; vec3 glow = vec3(0.0);
       ${KIND_FRAG[kind]}
+      #ifdef PLACE
+        vec3 seen = (photoAt(wp.xz) * vec3(1.45, 1.32, 1.05) + vec3(0.004, 0.003, 0.0));
+        float green = smoothstep(0.86, 1.06, seen.g / max(seen.r, 0.004));
+        // at one's feet grass and earth in the tone of the picture, further away the picture itself
+        vec3 bare = seen * (0.75 + 0.5 * n2);
+        vec3 feet = mix(bare, col * clamp(0.55 + 9.0 * seen.g, 0.6, 1.4), green);
+        col = mix(feet, seen * (0.85 + 0.3 * n1) / ${low ? '1.0' : ALBEDO[kind].toFixed(2)}, smoothstep(60.0, 500.0, dist));
+      #endif
       #ifdef SITE_MAP
         col *= 3.0 * texture2D(tMap, vec2(wp.x, -wp.z) / uMapHalf * 0.5 + 0.5).rgb;
       #endif

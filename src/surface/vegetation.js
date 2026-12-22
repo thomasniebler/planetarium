@@ -216,7 +216,7 @@ export function vegetationMaterial(low, windK) {
 }
 
 // Build the trees of a world. placeOk(x, z) -> ground height or null. Returns { meshes, list, kill(t), update(t) }.
-export function createTrees({ spec, R, low, H, placeOk, count, windK }) {
+export function createTrees({ spec, R, low, H, placeOk, count, windK, woods = null }) {
   const kind = spec.kind, isOcean = kind === 'ocean';
   const leaf = new THREE.Color().fromArray(isOcean ? spec.colors.ground2 : spec.colors.ground), hsl = {};
   leaf.getHSL(hsl);
@@ -247,7 +247,7 @@ export function createTrees({ spec, R, low, H, placeOk, count, windK }) {
         const a = R() * Math.PI * 2, d = isOcean ? 12 + R() * 45 : 16 + Math.pow(R(), 0.65) * 650;
         x = Math.cos(a) * d; z = Math.sin(a) * d;
         // forests: trees cluster where a large-scale noise says the soil is good
-        if (!isOcean && fbm(x / 380, z / 380, spec.seed + 77, 2) < -0.15 + 0.3 * R() - 0.2) continue;
+        if (woods ? R() > woods(x, z, v.name) : !isOcean && fbm(x / 380, z / 380, spec.seed + 77, 2) < -0.15 + 0.3 * R() - 0.2) continue;
         y = placeOk(x, z);
       }
       if (y === null) continue;

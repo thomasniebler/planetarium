@@ -94,6 +94,7 @@ export function createCar({ scene, low, camera, hooks }) {
   // the few that matter in this picture
   function gather(x, z, reach) {
     W.near = []; W.bumps = []; nearTrees(x, z);
+    if (W.world.town) W.near.push(...W.world.town.solids(x, z, reach));
     const seen = new Set();
     for (const g of [W.grid, W.trees, W.boulders?.grid]) if (g) for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((z - reach) / CELL); j <= Math.floor((z + reach) / CELL); j++) {
       for (const o of g.get(key(i, j)) ?? []) {

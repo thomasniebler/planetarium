@@ -20,7 +20,8 @@ import { createBelts } from './belts.js';
 import { createPilot } from './pilot.js';
 import { createDots } from './dots.js';
 import { trueDistance } from '../galaxy/gravity.js';
-import { readSiteOf } from './landing.js';
+import { readSiteOf, siteOnEarth } from './landing.js';
+import { loadGlobe } from '../earth/data.js';
 import { ODDITIES, oddityIndex, placeOddities } from './oddities.js';
 import { createRevenge } from './revenge.js';
 
@@ -192,6 +193,9 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   const TEX_SCALE = Number(query.get('tex') ?? (LOW ? 0.25 : 1)); // ?tex=0.5 → 1k planets, ?tex=2 → 4k planets
   const bakeQueue = [];
   const bake = createBaker(renderer);
+  // the Earth is painted from real maps; without them (offline, an old browser) with made-up continents
+  let earthReady = false;
+  const earthMaps = loadGlobe().then((g) => bake.setGlobe(g)).catch((e) => console.warn('Real Earth not available, continents are made up:', e)).finally(() => { earthReady = true; });
   const ORBIT_SEG = 256;
   const bodies = BODIES.map((def, i) => {
     const group = new THREE.Group(), tilt = new THREE.Group();
@@ -267,8 +271,10 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   // Paint one body's textures per frame so the page never freezes (matters a lot on CPU rendering).
   const bakeTotal = bakeQueue.length;
   function paintNext() {
-    const b = bakeQueue.shift(), def = b.def;
-    const tex = bake(def.tex in TEX ? def : { ...def, tex: 'grayrock' }, (sim.isMoon[b.i] || def.dwarf ? 1024 : 2048) * TEX_SCALE);
+    const next = bakeQueue.findIndex((b) => earthReady || b.i !== EARTH);
+    if (next < 0) return;
+    const [b] = bakeQueue.splice(next, 1), def = b.def;
+    const tex = bake(def.tex in TEX ? def : { ...def, tex: 'grayrock' }, (sim.isMoon[b.i] || def.dwarf ? 1024 : b.i === EARTH ? 4096 : 2048) * TEX_SCALE);
     const mat = new THREE.MeshStandardMaterial({ map: tex.map, metalness: 0, roughness: 1 });
     if (tex.normalMap) mat.normalMap = tex.normalMap;
     // roughness lives in the albedo texture's alpha channel (shiny oceans, matte land)
@@ -669,6 +675,11 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
 
   // physics, and the camera if this layer owns it. run: whether the clock is running here
   // fov: the page's field of view (it widens on board)
+  function earthSpin() {
+    const v = tmpSpin.fromArray(siteOnEarth(dateMs(), 0, 0)).applyQuaternion(qSpin.copy(bodies[EARTH].tilt.quaternion).invert());
+    return Math.atan2(-v.z, v.x);
+  }
+  const tmpSpin = new THREE.Vector3(), qSpin = new THREE.Quaternion();
   function step(dtReal, run, fov = camera.fov) {
     if (owning && camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     timeUniform.value += dtReal;
@@ -700,6 +711,8 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       const period = b.def.rotH ? b.def.rotH / 24 : sim.period0[b.i];
       b.spin += Math.max(-spinCap, Math.min(spinCap, (2 * Math.PI * advanced) / period));
     });
+    // the Earth's continents are where they are at this date and time, unless it would spin too fast to watch
+    if (Math.abs(2 * Math.PI * advanced) <= spinCap) bodies[EARTH].spin = earthSpin();
     for (const o of odds) o.spin += Math.max(-0.5 * spinCap, Math.min(0.5 * spinCap, (2 * Math.PI * advanced * 86400) / o.def.spinS));
     if (grudge.on) { // the heart (at +x of the globe) looks at the Earth all the way
       const p = sim.pos, a = 3 * EARTH, c = 3 * PLUTO;
@@ -967,6 +980,9 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     stopPilot() { pilot.leave(); setPilot(false); if (owning) { camera.position.set(0, 0, 3 * radiusOf(target()) || U); controls.target.set(0, 0, 0); } },
     // what the map shows round a landing site on body i (see site.js)
     readSite: (i, up) => readSiteOf(bake, sim, bodies[i], i, up),
+    // the globe turned to where it is at the current date
+    turnEarth() { const b = bodies[EARTH]; b.spin = b.mesh.rotation.y = earthSpin(); },
+    earthMaps,             // settled when the Earth's maps are there, or are known not to come
     // a laser shot from the ship: returns the body hit (or -1); the beam is drawn for a moment
     // body i is blown up (the Sun: the same unscientific explosion as when the Earth falls in)
     blowUp(i) {

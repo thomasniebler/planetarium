@@ -155,13 +155,20 @@ or dwarf planet – and on to other stars and land on their planets too.
   follows the globe's map at the spot where you touch down (`src/solar/site.js`): ice on a polar cap, an island in the sea, desert,
   green land or mountains, the map's colours, and coasts and slopes in the right direction. The map only holds large shapes (down to
   about 30 km on an Earth-sized planet); everything smaller is made up to suit. Exceptions: Venus and Titan (their maps show clouds
-  and haze), the city worlds, and the start in Würzburg (the Earth's continents on the globe are made up).
+  and haze) and the city worlds.
   At normal quality the ground has close-up textures (stones, sand, turf, bedrock) painted by the graphics card on the first landing
   (`src/surface/groundtex.js`), worlds with air have clouds that drift and cast shadows (`clouds.js`), and grass, stones and trees
   are drawn by the ten thousand (`cover.js`, `trees.js`; twigs and bark are photographs, the trees themselves invented). The lander,
   the laser and the cargo case are in `ship.js`. The weather, like the plants, is made up; which kinds of cloud there can be follows from the
   air. Below about 28 frames per second the page thins out grass and stones and lowers the resolution of the scene in three steps.
   `?quality=low` (automatic without a graphics card) keeps the simple version.
+- **The real Earth** (`src/earth/`): the globe shows NASA's Blue Marble with measured relief and coastlines, turned to where it is at the
+  simulated date and time (faster than about one turn in 12 seconds it only keeps turning). Made up are the clouds and the edge of the Arctic sea ice.
+  Wherever you land, continents, coasts and the height of the land are true down to about 20 km; everything smaller is invented, as on the other planets.
+  A ship that comes down within 60 km of Würzburg steers to the vineyards above the town. There you land on measured ground: heights every 25 m (150 m further out, to 42 km), the Main, woods, fields and
+  75,000 pieces of buildings with their true footprint. Heights of buildings are measured or tagged for a third of them and estimated for the rest; walls,
+  windows, roof shapes and single trees are invented. The page draws water at one level, so the landscape is shifted smoothly, by up to 44 m
+  far away and 2 m near the town, to make up for the fall of the river. More places: `tools/earth/build-place.py` and `PLACES` in `src/earth/data.js`.
 - **Rover**: a buggy waits next to the ship wherever there is solid ground (not on gas giants). E gets in and out, WASD or the arrow keys drive,
   Shift fires the booster, Space is the handbrake (held in the air, with WASD: flips and rolls; S alone dives), C changes the view (behind, cockpit,
   wheel), L the lights, R puts it back on its wheels, V calls it to you. Speed is limited by the real air (about 60 km/h in the soup of
@@ -224,6 +231,7 @@ planetarium.act('shoot' | 'use' | 'takeoff')
 planetarium.act('board' | 'getout' | 'callrover' | 'view' | 'lights' | 'upright')   // the rover; its state: where().rover
 planetarium.drive({ throttle: 1, steer: 0.3, boost: true, seconds: 3 })   // in the rover; also brake, handbrake
 planetarium.drive({ x: 400, z: -250 })   // it drives there by itself: metres east and south of the ship
+planetarium.standAt(28, 86.9) // on foot anywhere on the Earth (degrees north, east)
 planetarium.findLife()        // camera to the nearest star with aliens or a city world
 planetarium.travel('Proxima Centauri') // from anywhere to anywhere; resolves on arrival, rejects if you steer away or set another target
 planetarium.gravity()         // { ms2, g, sources: [{ name, ms2, share }], tidalMs2 }
@@ -259,7 +267,7 @@ planetarium.events()          // the last 200 events
 - Works without a GPU: detects CPU rendering and lowers texture size and resolution automatically
 - Sizes are magnified by default ("Body size ×"); set it to 1 for true scale.
 
-URL options: `?walk` (start on foot in Würzburg), `?focus=Saturn`, `?tex=0.5` (texture scale), `?quality=low|high`, `?speed=1` (log10 days/s), `?paused`,
+URL options: `?walk` (start on foot in Würzburg; `?walk=28,86.9`: anywhere on the Earth, degrees north and east), `?focus=Saturn`, `?tex=0.5` (texture scale), `?quality=low|high`, `?speed=1` (log10 days/s), `?paused`,
 `?sun2` (second Sun), `?oops`, `?revenge`, `?focus=Starman`, `?meteors=one|all`, `?iau=7`, `?sky`, `?lat=…&lon=…`, `?swarm` (with `?scenario=1…4`, `?period=long`, `?algo=NH`, `?metric=…`).
 
 ## Milky Way
@@ -403,6 +411,12 @@ Data and image credits:
 - Twigs and bark on the trees of the surface worlds: photographs from [EZ-Tree](https://github.com/dgreenheck/ez-tree)
   by Daniel Greenheck, MIT (bark originally from Poly Haven, CC0, and TextureCan); built by `python3 tools/surface/build-foliage.py`
   (needs numpy, scipy, Pillow). Licence: `public/surface/LICENSE.txt`.
+- The Earth: [Blue Marble: Next Generation](https://visibleearth.nasa.gov/collection/1484/blue-marble) (NASA Earth Observatory, public domain; the copy in the npm package
+  three-globe) and the relief map from the same source; heights from the [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS (Mapzen; ETOPO1 and GMTED: NOAA, USGS;
+  SRTM: NASA; EU-DEM: produced using Copernicus data and information funded by the European Union); coastlines: Natural Earth (`world-atlas`).
+  Würzburg: contains modified Copernicus Sentinel data 2025 (Sentinel-2, 12 June 2025); land cover © ESA WorldCover project 2021 / contains modified Copernicus Sentinel
+  data (2021) processed by ESA WorldCover consortium, CC BY 4.0; buildings © OpenStreetMap contributors, [Overture Maps Foundation](https://overturemaps.org), ODbL
+  (`public/earth/wuerzburg/buildings.bin` is a derived database under the ODbL). Made by `tools/earth/`; licences: `public/earth/LICENSE.txt`.
 - Ground and rock of the surface worlds: scans of real ground from [Poly Haven](https://polyhaven.com) (CC0):
   forrest_ground_01, dry_ground_rocks, gravelly_sand, moon_01, rock_face_03 and cliff_side. Their relief, shading and
   brightness are real places on Earth; colours and landscape are not (`tools/surface/build-ground.py`)

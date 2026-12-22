@@ -110,6 +110,9 @@ uniform int uMode; uniform float uSeed; uniform vec3 uTint; uniform float uIce;
 uniform float uPatch; uniform vec3 uC; uniform vec3 uE; uniform vec3 uN; // a square around one spot instead of the whole globe (see samplePatch)
 varying vec2 vUv;
 ${NOISE_GLSL}
+#ifdef REAL_EARTH
+uniform sampler2D tEarth; uniform sampler2D tRelief; uniform float uLod; // NASA's Blue Marble; height above the sea in km and share of land
+#endif
 vec3 hash3(vec3 p){
   p=vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),dot(p,vec3(113.5,271.9,124.6)));
   return fract(sin(p)*43758.5453);
@@ -259,6 +262,23 @@ void surface(vec3 p,out vec3 col,out float h,out float rough){
     col=mix(vec3(0.78,0.62,0.36),vec3(0.97,0.90,0.70),clamp(0.5+1.1*b+0.25*f,0.0,1.0));
     col=mix(col,vec3(0.86,0.80,0.66),smoothstep(0.7,1.0,lat)*0.6);
   } else if(uType==2){ // Earth
+#ifdef REAL_EARTH
+    vec2 uv=vec2(texU(p),0.5+asin(clamp(p.y,-1.0,1.0))/3.14159265359);
+    col=textureLod(tEarth,uv,uLod).rgb;
+    vec2 r=textureLod(tRelief,uv,0.0).rg;
+    float d=fbm(p*40.0,4), sea=1.0-smoothstep(0.35,0.65,r.g), bright=min(col.r,min(col.g,col.b));
+    col=pow(col,vec3(0.84));   // the picture is dark: as bright as the other planets here
+    // the picture leaves out the ice on the Arctic Ocean: added where some lies all year round (its edge is made up)
+    float pack=smoothstep(0.978,0.988,p.y+0.008*d)*sea;
+    // (made up, faint: what is smaller than the picture's 10 km)
+    col*=1.0+0.07*d*(1.0-sea);
+    col=mix(col,vec3(0.86,0.90,0.94)*(1.0+0.05*d),pack);
+    float ice=max(pack,(1.0-sea)*smoothstep(0.45,0.62,bright)*smoothstep(0.55,0.7,lat));
+    rough=mix(mix(0.95,0.38,sea),0.75,ice);
+    float km=mix(max(r.r,0.004),min(r.r,-0.004),sea);
+    h=0.2+max(r.r,0.0)*0.045; gRel=mix(km,0.004,pack)*0.05;   // slopes eight times as steep as they are; gRel: 1 = 20 km
+    gGround=vec4(sea*(1.0-pack),ice,(1.0-ice)*smoothstep(0.42,0.55,col.r)*smoothstep(1.06,1.18,col.r/max(col.g,0.01)),0.0);
+#else
     float n=fbm(p*1.45+uSeed,8);
     float m=fbm(p*3.0+uSeed+31.0,5);
     float d=fbm(p*14.0+uSeed+7.0,5);
@@ -285,6 +305,7 @@ void surface(vec3 p,out vec3 col,out float h,out float rough){
     gRel=elev*1.6+0.05*d*smoothstep(0.0,0.05,elev);
     gGround=vec4(step(elev,0.0)*(1.0-ice),max(ice,step(0.0,elev)*smoothstep(0.80,0.88,lat+elev*0.9+0.05*d)),
       clamp(exp(-pow((lat-0.38)/0.17,2.0))*smoothstep(0.2,-0.2,m)*1.6,0.0,1.0),0.0);
+#endif
   } else if(uType==3){ // Moon
     float mar=smoothstep(0.10,0.30,fbm(p*1.25+uSeed,6)+0.2*p.x-0.03+0.06*fbm(p*6.0+uSeed,3));
     float cr=craters(p,2.5,5)*mix(1.0,0.3,mar);
@@ -733,10 +754,12 @@ export function createBaker(renderer) {
     depthTest: false, depthWrite: false, blending: THREE.NoBlending,
   };
   const uniforms = { uMode: { value: 0 }, uSeed: { value: 0 }, uTint: { value: new THREE.Vector3(0.6, 0.6, 0.6) }, uIce: { value: -1 },
+    tEarth: { value: null }, tRelief: { value: null }, uLod: { value: 0 },
     uPatch: { value: 0 }, uC: { value: new THREE.Vector3() }, uE: { value: new THREE.Vector3() }, uN: { value: new THREE.Vector3() } };
+  let globe = null;       // the real Earth's maps, once they are there (setGlobe)
   const mats = new Map(); // one specialised program per texture type
   const matFor = (type) => {
-    if (!mats.has(type)) mats.set(type, new THREE.ShaderMaterial({ ...common, fragmentShader: BAKE_FRAG, defines: { uType: type }, uniforms }));
+    if (!mats.has(type)) mats.set(type, new THREE.ShaderMaterial({ ...common, fragmentShader: BAKE_FRAG, defines: { uType: type, ...(type === TEX.earth && globe && { REAL_EARTH: '' }) }, uniforms }));
     return mats.get(type);
   };
   const nmat = new THREE.ShaderMaterial({
@@ -763,8 +786,9 @@ export function createBaker(renderer) {
   });
   const finish = (rt) => { rt.texture.anisotropy = aniso; return rt.texture; };
 
-  function use(def) {
+  function use(def, size = 0) {
     const u = uniforms;
+    if (globe && def.tex === 'earth') uniforms.uLod.value = size ? Math.max(0, Math.log2(globe.colour.width / size)) : 0;
     u.uSeed.value = def.seed || 0;
     if (def.tint) u.uTint.value.set(...def.tint); else u.uTint.value.set(0.6, 0.6, 0.6);
     u.uIce.value = def.ice ?? -1;
@@ -773,7 +797,7 @@ export function createBaker(renderer) {
 
   // Returns { map (rgb = albedo, a = roughness), normalMap?, clouds?, lights? (sRGB night-side emissive) }
   function bake(def, size) {
-    const u = uniforms, mat = use(def);
+    const u = uniforms, mat = use(def, size);
     u.uMode.value = 0;
     const out = { map: finish(render(mat, size, final(true))) };
     if (!GAS.has(def.tex)) {
@@ -808,13 +832,28 @@ export function createBaker(renderer) {
     u.uPatch.value = 1; u.uC.value.set(...at.c); u.uE.value.set(...at.e).multiplyScalar(half); u.uN.value.set(...at.n).multiplyScalar(half);
     const c = read(5), h = read(4), g = read(6), N = n * n;
     u.uPatch.value = 0; renderer.setRenderTarget(before); rt.dispose();
-    const out = { n, half, rgb: new Float32Array(3 * N), relief: new Float32Array(N), ground: new Float32Array(4 * N) };
+    const out = { n, half, real: !!globe && def.tex === 'earth', rgb: new Float32Array(3 * N), relief: new Float32Array(N), ground: new Float32Array(4 * N) };
     for (let i = 0; i < N; i++) {
       for (let k = 0; k < 3; k++) out.rgb[3 * i + k] = c[4 * i + k] / 255;
       out.relief[i] = 4 * (h[4 * i] / 255 + h[4 * i + 1] / 65025 + h[4 * i + 2] / 16581375 - 0.5);
       for (let k = 0; k < 4; k++) out.ground[4 * i + k] = g[4 * i + k] / 255;
     }
     return out;
+  };
+
+  // The Earth is painted from maps instead of made up. g: from loadGlobe in src/earth/data.js
+  bake.setGlobe = (g) => {
+    globe = g;
+    const colour = new THREE.Texture(g.colour), n = g.width * g.height, px = new Uint16Array(2 * n), half = THREE.DataUtils.toHalfFloat;
+    Object.assign(colour, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, colorSpace: THREE.NoColorSpace, flipY: false, needsUpdate: true });
+    for (let y = 0; y < g.height; y++) for (let x = 0; x < g.width; x++) {
+      const i = y * g.width + x, o = 2 * ((g.height - 1 - y) * g.width + x);
+      px[o] = half(g.metres[i] / 1000); px[o + 1] = half(g.land[i] / 255);
+    }
+    const relief = new THREE.DataTexture(px, g.width, g.height, THREE.RGFormat, THREE.HalfFloatType);
+    Object.assign(relief, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, needsUpdate: true });
+    uniforms.tEarth.value = colour; uniforms.tRelief.value = relief;
+    mats.get(TEX.earth)?.dispose(); mats.delete(TEX.earth);
   };
   return bake;
 }

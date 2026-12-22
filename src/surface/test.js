@@ -1,10 +1,12 @@
 // Dev test page for the surface module: ?kind=mars|moon|pluto|jupiter|io|exo|lava|ocean|city|earth|phobos|titan
 // &tex=mars|exo_terran|.. &lat=..&lon=.. [&tseed=..&tint=r,g,b]: the ground at that spot of a painted globe, with the
 // globe's map of the surroundings (0.12 radii each way) as an inset
+// &place[=x,z]: measured ground round Würzburg, x m east and z m south of its centre (default: where one starts)
 // (optional &yaw=..&pitch=.. &low=1 &sun=x,y,z). Simulates the main page: blows up sky bodies when they are shot.
 import * as THREE from 'three';
 import { createSurface } from './surface.js';
 import { createBaker } from '../textures.js';
+import { loadGlobe, loadPlace, placeAt } from '../earth/data.js';
 import { readSite, applySite, siteAxes } from '../solar/site.js';
 
 const q = new URLSearchParams(location.search);
@@ -101,8 +103,8 @@ export const SPECS = {
 window.SPECS = SPECS;
 const menu = document.getElementById('menu');
 let bake = null;
-function atSite(spec) {
-  bake ??= createBaker(renderer);
+async function atSite(spec) {
+  if (!bake) { bake = createBaker(renderer); if (q.get('tex') === 'earth') bake.setGlobe(await loadGlobe()); }
   const def = { tex: q.get('tex'), seed: +(q.get('tseed') ?? 1), tint: q.get('tint')?.split(',').map(Number), radiusKm: spec.radiusKm };
   const la = +(q.get('lat') ?? 0) * Math.PI / 180, lo = +(q.get('lon') ?? 0) * Math.PI / 180;
   const up = [-Math.cos(lo) * Math.cos(la), Math.sin(la), Math.sin(lo) * Math.cos(la)], east = [Math.sin(lo), 0, Math.cos(lo)];
@@ -117,10 +119,14 @@ function atSite(spec) {
   return out;
 }
 let current = q.get('kind') || 'mars';
-function go(k) {
+async function go(k) {
   current = k;
   let spec = structuredClone(SPECS[k]);
-  if (q.has('tex')) spec = atSite(spec);
+  if (q.has('place')) {
+    const p = await loadPlace(), s = p.start, [x, z] = q.get('place') ? q.get('place').split(',').map(Number) : [s.x, -s.y];
+    Object.assign(spec, { place: placeAt(p, x, z), site: { what: 'place', name: p.name }, view: { yaw: Math.atan2(x - s.lookAt[0], s.lookAt[1] + z), pitch: -0.06 } });
+  }
+  if (q.has('tex')) spec = await atSite(spec);
   if (q.has('sun')) spec.sun.dir = n(q.get('sun').split(',').map(Number));
   if (q.has('yaw')) spec.view = { yaw: +q.get('yaw'), pitch: +(q.get('pitch') || 0) };
   if (q.has('night')) spec.sun.dir = n([0.5, -0.3, 0.2]);

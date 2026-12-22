@@ -68,7 +68,8 @@ export function readSiteOf(bake, sim, b, i, up) {
 // i: the body; up: unit vector from its centre to the landing site (layer axes, see pilot.js).
 // A body may bring its own description as def.world ({ kind, tempK, pressureBar, colors, life, real }).
 // map: what the planet's map shows at the site (site.js), or nothing for generic ground of the body's kind.
-export function solarSpec(sim, i, up, { missions = [], pickups = [], tally, host = 'Sun', sunColor = [1, 0.97, 0.9], sunName = 'Sun', map = null } = {}) {
+// place: a place on the Earth with measured ground (placeAt in src/earth/data.js); it goes before the map.
+export function solarSpec(sim, i, up, { missions = [], pickups = [], tally, host = 'Sun', sunColor = [1, 0.97, 0.9], sunName = 'Sun', map = null, place = null, view = null } = {}) {
   const defs = sim.defs, def = defs[i], ww = def.world;
   const w = ww ? [ww.kind, ww.tempK, ww.pressureBar, ww.colors.ground, ww.colors.ground2, ww.colors.sky, ww.colors.haze]
     : W[def.name] ?? ['rock', 150, 0, hex(def.color), hex(def.color)];
@@ -93,7 +94,7 @@ export function solarSpec(sim, i, up, { missions = [], pickups = [], tally, host
     if (defs[j].ring) b.ring = { inner: defs[j].ring.inner, outer: defs[j].ring.outer, normal: frame.toLocal(pole(j)) };
     bodies.push(b);
   }
-  return applySite({
+  const spec = applySite({
     name: def.name, host, bodySeed: def.seed ?? i, seed: Math.round((def.seed ?? i) * 1000) + Math.round(up[0] * 97 + up[1] * 31),
     kind: w[0], radiusKm: def.radiusKm, g, tempK: w[1], pressureBar: w[2],
     colors: { ground: w[3], ground2: w[4], sky: w[5] ?? null, haze: w[6] ?? null },
@@ -101,7 +102,8 @@ export function solarSpec(sim, i, up, { missions = [], pickups = [], tally, host
     sky: { bodies, starSeed: 7 },
     life: ww?.life ?? { aliens: 0, wise: 0, cityDensity: 0 },
     missions, pickups, real: !ww, tally,
-  }, map);
+  }, place ? null : map);
+  return place ? { ...spec, place, view, site: { what: 'place', name: place.place.name, lat: map?.lat ?? 0, lon: map?.lon ?? 0, real: true } } : spec;
 }
 
 // Würzburg on the Earth at a given time: the unit vector from the Earth's centre (layer axes). The Earth turns once

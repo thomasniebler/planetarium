@@ -37,6 +37,7 @@ import { createVR } from './vr.js';
 import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView, eqDir, solarToScene } from './skymath.js';
 import { createSolarSystem, U as SOLAR_U } from '../solar/system.js';
 import { solarSpec, siteOnEarth } from '../solar/landing.js';
+import { loadPlace, placeAt, placeNear, placeInReach, placeStart, offsetFrom } from '../earth/data.js';
 import { createExoLayer } from '../solar/exolayer.js';
 import { cityWorlds, worldOf } from './exoworlds.js';
 import { inventSystem } from './starsystems.js';
@@ -1167,6 +1168,7 @@ function fillCredits() {
     <p>Galaxies and quasars beyond the neighbourhood: <a href="https://www.sdss.org/" target="_blank" rel="noopener">Sloan Digital Sky Survey</a>, Data Release 17. Microwave background: NASA / WMAP Science Team (nine-year map).</p>
     <p>Milky Way band: NASA/Goddard Space Flight Center Scientific Visualization Studio, <a href="https://svs.gsfc.nasa.gov/4851" target="_blank" rel="noopener">Deep Star Maps 2020</a>.</p>
     <p>Photographs (CC BY 4.0): ${sky.photoCredits.map((p) => `<a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.name)}</a> – ${esc(p.credit)}`).join('; ')}.</p>
+    <p>The Earth: NASA <a href="https://visibleearth.nasa.gov/collection/1484/blue-marble" target="_blank" rel="noopener">Blue Marble</a>; heights from <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (NASA, NOAA, USGS; EU-DEM, produced using Copernicus data and information funded by the European Union); coastlines: Natural Earth. Würzburg: buildings © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, Overture Maps Foundation (ODbL); land cover © ESA WorldCover 2021 (CC BY 4.0); contains modified Copernicus Sentinel data 2025.</p>
     <p class="note">The five large galaxies are a simulation. Everything else here is measured, and shown for today only.</p>`;
 }
 function updateHud() {
@@ -1402,10 +1404,11 @@ function handlePilot(ev) {
   if (ev.type === 'burn') {
     LL().pilot.takeoff(ev.body, ev.up, LL().radiusAU(ev.body) * AU_KM * 2);
     toast(`You flew into ${bodyName(ev.body)}. At thousands of degrees on the surface (and millions inside) the ship lasted no time at all. A new one waits at a safer distance.`, 8);
-  } else if (ev.type === 'land') { emitApi('land', { body: bodyName(ev.body), system: exoHost?.name ?? 'Sun' }); landOn(ev.body, ev.up); }
+  } else if (ev.type === 'land') { emitApi('land', { body: bodyName(ev.body), system: exoHost?.name ?? 'Sun' }); landOn(ev.body, ev.up, undefined, { steer: true }); }
 }
-// generic: ground of the body's kind, whatever its map shows there
-function landOn(i, up, layer = craft.local === 'exo' ? 'exo' : 'sun', { generic = false } = {}) {
+// On the Earth the ground needs its maps first; near a place with measured ground (src/earth/data.js) it is that ground.
+// view: where to look first; steer: a ship that comes down close to such a place goes to its landing spot
+async function landOn(i, up, layer = craft.local === 'exo' ? 'exo' : 'sun', { view = null, steer = false } = {}) {
   if (layer === 'exo') {
     const sc = exoLayer.starColor();
     enterSurface(solarSpec(exoLayer.sim, i, up, { tally, host: exoHost.name, sunName: exoHost.name, sunColor: sc, map: exoLayer.readSite(i, up) }), { layer, body: i, up });
@@ -1413,9 +1416,33 @@ function landOn(i, up, layer = craft.local === 'exo' ? 'exo' : 'sun', { generic 
   }
   const name = BODIES[i].name;
   const here = MISSIONS.filter((m) => m.where === name && !m.done);
+  let place = null, map = null;
+  if (i === solar.EARTH) {
+    const token = landing = {};
+    if (craft.on) solar.pilot.stop();
+    await solar.earthMaps;
+    map = solar.readSite(i, up);
+    const goal = steer && map && placeInReach(map.lat, map.lon - 180), p = goal && await loadPlace(goal.dir).catch(() => null);
+    if (p) {
+      const s = placeStart(p), to = siteOnEarth(solar.dateMs(), s.lat, s.lon), m = solar.readSite(i, to);
+      if (placeNear(m.lat, m.lon - 180) === goal) { up = to; map = m; view = s.view; }   // (not while the globe spins too fast to keep to the date)
+    }
+    const near = map && placeNear(map.lat, map.lon - 180);
+    if (near) {
+      const o = offsetFrom(near, map.lat, map.lon - 180);
+      place = await loadPlace(near.dir).then((p) => placeAt(p, o.x, o.z)).catch((e) => { console.warn('Measured ground not available:', e); return null; });
+    }
+    if (token !== landing || onSurface) return;
+  } else map = solar.readSite(i, up);
   const pickups = name === 'Earth' && !MISSIONS[0].done && !carrying.includes('crate') ? ['crate'] : [];
-  enterSurface(solarSpec(solar.sim, i, up, { missions: here, pickups, tally, map: generic ? null : solar.readSite(i, up) }), { layer, body: i, up, generic });
+  enterSurface(solarSpec(solar.sim, i, up, { missions: here, pickups, tally, map, place, view }), { layer, body: i, up });
 }
+// 'lat,lon' or { lat, lon } -> { lat, lon }, or null if that is no place on the Earth
+function earthPoint(v) {
+  const [lat, lon] = typeof v === 'string' ? (v.trim() ? v.split(',').map(Number) : []) : [v?.lat, v?.lon].map(Number);
+  return Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
+}
+let landing = null;     // the landing that is waiting for its maps
 async function enterSurface(spec, where) {
   if (where.layer === 'sun' && solar.sunGone) { spec.sun.dir = [0, -1, 0]; for (const b of spec.sky.bodies) b.lit = 0; } // no Sun: night, everywhere
   onSurface = { ...where, spec };
@@ -1469,13 +1496,16 @@ function resumeShipAt({ layer, body: i, up }) {
   showClock(); showMode();
 }
 // the astronaut's day starts in Würzburg, next to the ship, with a crate for Mars
-function startOnEarth() {
+// to: another place on the Earth, { lat, lon } in degrees
+async function startOnEarth(to = null) {
   if (craft.on) setShip(false);
   if (sight.on) setEarth(false);
   ensureToday(); solar.resetSim();
   const e = solar.EARTH;
-  // (the globe's continents are made up, so Würzburg may lie in the sea there)
-  landOn(e, siteOnEarth(solar.dateMs()), 'sun', { generic: true });
+  const [p] = await Promise.all([to ? null : loadPlace().catch(() => null), solar.earthMaps]);
+  solar.turnEarth();      // (time went on while the maps were loading)
+  const at = p ? placeStart(p) : to ?? { lat: 49.79, lon: 9.93 };
+  landOn(e, siteOnEarth(solar.dateMs(), at.lat, at.lon), 'sun', { view: at.view });
 }
 function surfaceFrame(dt) {
   const ev = surface.update(dt);
@@ -1898,7 +1928,8 @@ const { api, emit: emitApi } = createApi({
       near: st && st.nearest >= 0 ? bodyName(st.nearest) : null,
       altKm: st ? st.alt * AU_KM : null, speedKmS: st ? st.speed * AU_KM : null, throttle: st?.throttle ?? null,
       onSurface: onSurface ? (onSurface.spec.name ?? bodyName(onSurface.body)) : null,
-      site: onSurface?.spec.site ? { what: onSurface.spec.site.what, lat: +onSurface.spec.site.lat.toFixed(2), lon: +onSurface.spec.site.lon.toFixed(2) } : null,
+      // (on the real Earth degrees east of Greenwich, elsewhere from the left edge of the globe's map)
+      site: onSurface?.spec.site ? { what: onSurface.spec.site.what, name: onSurface.spec.site.name ?? null, lat: +onSurface.spec.site.lat.toFixed(2), lon: +(onSurface.spec.site.lon - (onSurface.spec.site.real ? 180 : 0)).toFixed(2) } : null,
       sunGone: solar.sunGone, plutoAngry: solar.angry,
       focus: solar.owns && !craft.on ? solar.focusName : realFocus?.name ?? params.focus, carrying: [...(onSurface && surface ? surface.inventory : carrying)], tally: { ...tally, ...(onSurface && surface?.tally) },
       missions: MISSIONS.map((m) => ({ id: m.id, text: m.text, done: !!m.done })),
@@ -1927,6 +1958,7 @@ const { api, emit: emitApi } = createApi({
   oops: (on) => oops(on),
   revenge: () => plutosRevenge(),
   say: (text) => toast(text, 6),
+  standAt(lat, lon) { const to = earthPoint({ lat, lon }); if (!to) return false; leaveSurface(); startOnEarth(to); return true; },
   findLife: () => goToLife(),
 });
 window.planetarium = api;
@@ -1957,6 +1989,6 @@ start().then(() => skyReady).then(() => {
   if (query.has('boom')) { const id = setInterval(() => { if (flyTo === null) { clearInterval(id); explode(); } }, 300); } // once the camera has arrived
   if (query.has('throw')) throwAndromeda();
   if (query.has('trip')) travel(sky?.find(query.get('trip'))?.name ?? query.get('trip')); // ?trip=Proxima Centauri: all the way from the planets
-  if (query.has('walk')) startOnEarth(); // ?walk: start on foot in Würzburg
+  if (query.has('walk')) startOnEarth(earthPoint(query.get('walk'))); // ?walk: start on foot in Würzburg
 });
 renderer.setAnimationLoop(frame);   // not requestAnimationFrame: a headset brings its own frame clock

@@ -12,7 +12,7 @@ const SECTIONS = [
       <li><b>Fly through space</b> – a free camera. Drag to turn, scroll to zoom from the moons out to the cosmic web, click any name to fly there.</li>
       <li><b>View from Earth</b> – the sky as you would see it from a place on Earth, today (E).</li>
       <li><b>Spaceship</b> – take the controls where the camera is (F).</li>
-      <li><b>On foot</b> – start in Würzburg, next to your ship, with a crate to deliver to Mars.</li>
+      <li><b>On foot</b> – start in Würzburg, in the vineyards above the town, next to your ship, with a crate to deliver to Mars. A ship that comes down within 60 km lands there too. Hills, river, woods and buildings there are real; the rest of the Earth has its real continents and mountains, with made-up detail.</li>
     </ul>
     <p>Three quick things to try: press <b>On foot</b> and walk to the crate; open <i>Real sky → Fly to the nearest life</i>;
     or select a star and press <b>B</b>.</p>
@@ -169,7 +169,7 @@ const SECTIONS = [
     <p>The page says so where it matters: the facts panel and arrival messages mark invented planets, and the HUD labels the fictional drives.</p>`],
   ['links', 'Links that start somewhere', `
     <table>
-      <tr><td><code>?walk</code></td><td>start on foot in Würzburg</td></tr>
+      <tr><td><code>?walk</code></td><td>start on foot in Würzburg; <code>?walk=28,86.9</code> anywhere else on the Earth (degrees north, east)</td></tr>
       <tr><td><code>?focus=Saturn</code></td><td>start looking at something (any name in the Go to list)</td></tr>
       <tr><td><code>?lg</code></td><td>start out among the galaxies</td></tr>
       <tr><td><code>?ship</code></td><td>start in the spaceship</td></tr>
@@ -194,6 +194,7 @@ await planetarium.land('Mars') // aim, fly, land
 planetarium.walkTo('ship')     // on foot: walk to something nearby
 planetarium.act('use')         // or 'shoot', 'takeoff', 'board', 'getout', 'callrover'
 planetarium.drive({ throttle: 1, steer: 0.3, seconds: 3 }) // in the rover; or { x, z }: it drives there
+planetarium.standAt(28, 86.9)  // on foot anywhere on the Earth (degrees north, east)
 planetarium.findLife()         // to the nearest star with life
 planetarium.on('land', e => console.log(e))</pre>`],
 ];

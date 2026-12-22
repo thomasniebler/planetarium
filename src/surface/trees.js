@@ -212,7 +212,7 @@ function forestMaterial(windK, ground, cloudU) {
 // Same interface as createTrees in vegetation.js. ground: the terrain's uniforms (sun); shade(x, z): sun not blocked
 // On land the woods go on for ever: they are worked out in square cells around the walker, always the same ones.
 const CELL = 240, REACH = 1560;
-export function createForest({ spec, R, placeOk, count, windK, ground, cloudU, shade = () => 1 }) {
+export function createForest({ spec, R, placeOk, count, windK, ground, cloudU, shade = () => 1, woods = null }) {
   const isOcean = spec.kind === 'ocean', k0 = ALBEDO.terran;
   const g = new THREE.Color().fromArray(natural(isOcean ? spec.colors.ground2 : spec.colors.ground)), hsl = g.getHSL({});
   const leaf = new THREE.Color().setHSL(hsl.h, Math.min(0.8, hsl.s), Math.max(0.06, hsl.l * 0.72) * k0 * 1.5);
@@ -238,7 +238,8 @@ export function createForest({ spec, R, placeOk, count, windK, ground, cloudU, s
   function plant(b, x, z, r) {
     const { name, s } = b;
     // woods with clearings, conifers rather on one side of them, a few trees on their own
-    if (!isOcean) {
+    if (woods) { if (r() > woods(x, z, name)) return null; }
+    else if (!isOcean) {
       const wood = fbm(x / 300, z / 300, spec.seed + 77, 3) + (name === 'conifer' ? 0.12 : -0.02) * Math.sign(fbm(x / 700, z / 700, spec.seed + 5, 2));
       if (wood < -0.02 + 0.12 * r() && r() > 0.035) return null;
     }
