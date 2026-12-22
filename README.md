@@ -244,10 +244,17 @@ or dwarf planet – and on to other stars and land on their planets too.
 Only buttons that do something at this place are shown. A mouse takes them away again; `?touch=1` or `?touch=0` settles it. On small screens
 the viewpoints and the settings wait behind *Menu*, and surfaces use smaller cloud and ground textures.
 
-### Meeting others (in preparation)
+### Meeting others (being tried out)
 
-`server/` holds a small WebSocket service that tells visitors who else is on the same body. The page does not use it yet.
-Messages, limits and how to run it: [server/README.md](server/README.md).
+With `?live` in the address, visitors on foot on the same world see each other: an astronaut or a rover, their ship, a rolled name, and gestures
+(keys 1 to 9). The page asks first; without a yes there is no connection. It then sends the world, the place, the heading, the ship's place and
+gestures to a small service that keeps none of it ([server/README.md](server/README.md)). There is no free text.
+
+- `src/net/place.js`: a place is a direction on the globe's map plus the height over the ground there, so it means the same in every visitor's own
+  frame. `live.js` is the connection: ten places a second at most, others shown 0.2 s late so that they move evenly. `src/surface/others.js` draws them.
+- *Invite someone here* copies a link that leads a few steps away from you, on other stars after the flight there.
+- Not yet: people in flight, bumping into each other, seeing each other's laser, gas giants (everyone has a platform) and city worlds (the street grid
+  starts at everyone's own landing place). Whoever blows up a planet or changes gravity is in a universe of their own. The date is each visitor's own, so the light can differ.
 
 ### Scripting API (for agents, and later multiplayer)
 

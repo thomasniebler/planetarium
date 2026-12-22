@@ -17,12 +17,16 @@ export const rollName = (taken = new Set(), dice = randomInt) => {
 // "star/planet", as in the catalogues: letters, digits and the few signs that occur in names of stars
 export const roomName = (v) => (typeof v === 'string' && v.length <= 80 && /^[\p{L}\p{N} .+\-*'’()\[\]:]+\/[\p{L}\p{N} .+\-*'’()\[\]:]+$/u.test(v) ? v : null);
 
-// where someone is: u the direction on the globe, h the height above its mean radius (m), yaw the heading (radians). Null: nonsense
+// where someone is: u the direction on the globe, h the height above the ground there (m), yaw the heading
+// (radians, 0 is the map's north), ship where their ship stands, if they have one. Null: nonsense
+const direction = (u) => {
+  if (!Array.isArray(u) || u.length !== 3 || !u.every(Number.isFinite)) return null;
+  const l = Math.hypot(...u); return Math.abs(l - 1) > 1e-3 ? null : u.map((v) => +(v / l).toFixed(9));
+};
 export function pose(m) {
-  const { u, h, yaw, doing } = m ?? {};
-  if (!Array.isArray(u) || u.length !== 3 || !u.every(Number.isFinite) || !Number.isFinite(h) || !Number.isFinite(yaw) || !DOING.includes(doing)) return null;
-  const l = Math.hypot(...u); if (Math.abs(l - 1) > 1e-3 || Math.abs(h) > 1e7 || Math.abs(yaw) > 1e3) return null;
-  return { u: u.map((v) => v / l), h, yaw, doing };
+  const { h, yaw, doing } = m ?? {}, u = direction(m?.u), ship = m?.ship === undefined ? undefined : direction(m.ship);
+  if (!u || ship === null || !Number.isFinite(h) || !Number.isFinite(yaw) || !DOING.includes(doing) || Math.abs(h) > 1e7 || Math.abs(yaw) > 1e3) return null;
+  return { u, h, yaw, doing, ...(ship && { ship }) };
 }
 
 export function createRooms() {
@@ -46,8 +50,9 @@ export function createRooms() {
         case 'join': {
           const room = roomName(m.room), at = m.pose === undefined ? null : pose(m.pose); if (!room || m.pose !== undefined && !at) return false;
           if (p.room === room) return true;
+          leave(p);        // (in any case: whoever is turned away is nowhere, not still in the old room)
           if ((rooms.get(room)?.size ?? 0) >= ROOM_MAX) { p.send({ t: 'full', room }); return true; }
-          leave(p); p.room = room; p.pose = at; (rooms.get(room) ?? rooms.set(room, new Set()).get(room)).add(p);
+          p.room = room; p.pose = at; (rooms.get(room) ?? rooms.set(room, new Set()).get(room)).add(p);
           p.send({ t: 'here', room, players: [...rooms.get(room)].filter((q) => q !== p).map(seen) }); tell(room, { t: 'came', ...seen(p) }, p); return true;
         }
         case 'leave': leave(p); return true;

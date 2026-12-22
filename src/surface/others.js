@@ -1,0 +1,112 @@
+// The other visitors, as seen on the ground: an astronaut on foot or a rover, their ship, and a name over their heads.
+// Their places come from src/net/live.js as places on the globe and are turned into x and z of the frame of the moment
+// in every picture, so nothing in here has to be carried from frame to frame.
+import * as THREE from 'three';
+import { createCarModel } from './car-model.js';
+import { createShip } from './ship.js';
+import { fromGlobe } from '../net/place.js';
+import { emoteOf } from '../net/emotes.js';
+
+export const HULL = 0.57;                               // m: the middle of a rover over the ground
+const SEEN = 2500, NAMED = 300, SAYS = 5;      // m, m, s
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+// A figure in a spacesuit, 1.8 m, looking along -z, with joints at hips, knees, shoulders and elbows
+export function createAstronaut(low, hue) {
+  const Std = low ? ({ roughness, metalness, ...o }) => new THREE.MeshPhongMaterial({ ...o, shininess: 80 * (1 - roughness), specular: 0x555555 }) : (o) => new THREE.MeshStandardMaterial(o);
+  const M = { suit: Std({ color: 0xdadcdc, roughness: 0.9, metalness: 0 }), dark: Std({ color: 0x4a4e55, roughness: 0.85, metalness: 0.1 }), gold: Std({ color: low ? 0xc8862a : 0xffb648, roughness: 0.08, metalness: 1 }), mark: Std({ color: new THREE.Color().setHSL(hue, 0.8, 0.45), roughness: 0.6, metalness: 0 }) };
+  const root = new THREE.Group(), n = low ? 10 : 20, geos = [];
+  const add = (parent, geo, mat, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => { geos.push(geo); const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = m.receiveShadow = !low; parent.add(m); return m; };
+  const joint = (parent, x, y, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
+  const limb = (parent, r, len, mat = M.suit) => add(parent, new THREE.CapsuleGeometry(r, len - r, 4, n), mat, 0, -len / 2, 0);
+  const body = joint(root, 0, 0.92);
+  add(body, new THREE.CapsuleGeometry(0.17, 0.12, 5, n), M.suit, 0, 0.06, 0, 1.05, 1, 0.85); add(body, new THREE.CapsuleGeometry(0.2, 0.2, 5, n), M.suit, 0, 0.36, 0, 1.08, 1, 0.82);
+  add(body, new THREE.TorusGeometry(0.175, 0.02, 6, n), M.mark, 0, 0.13, 0, 1.05, 0.85, 1).rotation.x = Math.PI / 2;
+  add(body, new THREE.BoxGeometry(0.4, 0.58, 0.2), M.suit, 0, 0.36, 0.25); add(body, new THREE.BoxGeometry(0.3, 0.08, 0.21), M.mark, 0, 0.56, 0.252); add(body, new THREE.BoxGeometry(0.22, 0.15, 0.07), M.dark, 0, 0.33, -0.185);
+  const head = joint(body, 0, 0.72); add(head, new THREE.TorusGeometry(0.125, 0.025, 6, n), M.dark, 0, -0.09, 0).rotation.x = Math.PI / 2; add(head, new THREE.SphereGeometry(0.17, n, n), M.suit, 0, 0.02, 0);
+  const visor = new THREE.SphereGeometry(0.177, n, n, Math.PI * 1.5 - 1.05, 2.1, 1, 1); add(head, visor, M.gold, 0, 0.02, 0);
+  const arms = [-1, 1].map((s) => { const a = joint(body, s * 0.26, 0.5); add(a, new THREE.SphereGeometry(0.092, n, n), M.suit); limb(a, 0.07, 0.29); add(a, new THREE.TorusGeometry(0.07, 0.013, 6, n), M.mark, 0, -0.17, 0).rotation.x = Math.PI / 2; const b = joint(a, 0, -0.29); limb(b, 0.06, 0.25); add(b, new THREE.SphereGeometry(0.066, n, n), M.dark, 0, -0.29, 0, 0.9, 1.15, 1); return { a, b, s }; });
+  const legs = [-1, 1].map((s) => { const a = joint(root, s * 0.105, 0.9); limb(a, 0.095, 0.42); const b = joint(a, 0, -0.42); add(b, new THREE.SphereGeometry(0.088, n, n), M.dark, 0, 0, -0.012); limb(b, 0.08, 0.4); add(b, new THREE.BoxGeometry(0.14, 0.11, 0.3), M.dark, 0, -0.425, -0.05); return { a, b, s }; });
+  let phase = 0, gait = 0;
+  return {
+    root,
+    // v: speed, m/s; up: height over the ground, m; g: gravity; emote: a gesture and its age in s
+    pose(dt, v, up, g, emote = null, age = 0) {
+      gait += (Math.min(1, v / 1.2) - gait) * Math.min(1, dt * 8); phase += dt * Math.min(9, 2.2 + v * 2.4) * (v > 0.05 ? 1 : 0); const w = up > 0.25 ? 0.25 : gait, swing = 0.55 + 0.1 * Math.min(4, v);
+      for (const { a, b, s } of legs) { const q = phase + (s > 0 ? Math.PI : 0); a.rotation.x = Math.sin(q) * swing * w + (up > 0.25 ? 0.35 : 0); b.rotation.x = -(0.08 + Math.max(0, Math.cos(q)) * 0.9 * w + (up > 0.25 ? 0.6 : 0)); }
+      for (const { a, b, s } of arms) { const q = phase + (s > 0 ? 0 : Math.PI); a.rotation.set(Math.sin(q) * 0.45 * w, 0, s * (0.16 + (up > 0.25 ? 0.5 : 0))); b.rotation.set(0.35 + 0.4 * w, 0, 0); }
+      body.position.y = 0.92 + 0.03 * w * Math.cos(2 * phase); head.rotation.set(0, 0, 0); const k = Math.min(1, age * 4, (SAYS - 1.5 - age) * 3); if (!emote || k <= 0) return;
+      const { a, b } = arms[1], t = age * 7, to = (o, x, y, z) => { o.rotation.x += (x - o.rotation.x) * k; o.rotation.y += (y - o.rotation.y) * k; o.rotation.z += (z - o.rotation.z) * k; };
+      if (emote === 'wave' || emote === 'hello' || emote === 'bye') { to(a, 0.2, 0, 2.5); to(b, 0, 0, 0.35 * Math.sin(t)); } else if (emote === 'look') { to(a, 1.55, 0, 0.1); to(b, 0, 0, 0); } else if (emote === 'follow') { to(a, 1.3, 0, 0.5); to(b, 0.8 + 0.7 * Math.sin(t), 0, 0); }
+      else if (emote === 'tea') { to(a, 0.9, 0, 0); to(b, 0.7, 0, 0); } else if (emote === 'thanks') { to(a, 0.7, 0, -0.35); to(b, 1.6, 0, 0); } else { to(a, 0.9, 0, -0.1); to(b, 2, 0, 0); head.rotation.x = -0.45 * k; }
+    },
+    dispose() { geos.forEach((q) => q.dispose()); Object.values(M).forEach((m) => m.dispose()); },
+  };
+}
+
+function createLabel() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d'), map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, alphaTest: 0.3, toneMapped: false, fog: false })); sprite.center.set(0.5, 0); let was = '';
+  return {
+    sprite,
+    write(name, says) {
+      if (`${name}|${says}` === was) return; was = `${name}|${says}`; x.clearRect(0, 0, 512, 128); x.textAlign = 'center'; x.lineJoin = 'round'; x.lineWidth = 9; x.strokeStyle = '#000';
+      const line = (t, font, y, fill) => { x.font = font; x.strokeText(t, 256, y, 500); x.fillStyle = fill; x.fillText(t, 256, y, 500); };
+      if (says) line(says, '600 40px system-ui, sans-serif', 46, '#ffe9b0'); line(name, '34px system-ui, sans-serif', 108, '#ffffff'); map.needsUpdate = true;
+    },
+    dispose() { map.dispose(); sprite.material.dispose(); },
+  };
+}
+
+// Rovers and ships are copies of one of each: shapes and paint are shared
+function roverCopy(kind) {
+  const root = kind.clone(true); const off = []; root.traverse((o) => { if (o.isLight || o.isSprite) off.push(o); }); off.forEach((o) => o.removeFromParent());
+  const wheels = []; root.traverse((o) => { if (o.userData.wheel) wheels.push({ o, at: [0, 1, 2, 3].map((i) => { const m = new THREE.Matrix4(); o.getMatrixAt(i, m); return m; }) }); });
+  const roll = new THREE.Matrix4(), m = new THREE.Matrix4(); let turn = 0;
+  return { root, roll(d) { turn = (turn + d / 0.45) % (2 * Math.PI); roll.makeRotationX(-turn); for (const w of wheels) { w.at.forEach((at, i) => w.o.setMatrixAt(i, m.multiplyMatrices(at, roll))); w.o.instanceMatrix.needsUpdate = true; } }, dispose() { root.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); } };
+}
+
+export function createOthers({ scene, low, net, H }) {
+  const people = new Map(); let kinds = {};
+  const rover = () => { if (!kinds.rover) { const m = createCarModel(low); m.pose({ steer: 0, speed: 0, wheels: [0, 1, 2, 3].map(() => ({ comp: 0.18, turn: 0, steer: 0 })) }, { dt: 0, t: 0, air: 0 }); m.root.removeFromParent(); kinds.rover = m.root; } return roverCopy(kinds.rover); };
+  const ship = () => {
+    if (!kinds.ship) { const m = kinds.ship = createShip(low); m.userData.flame?.material.color.setRGB(0.02, 0.008, 0.004); m.userData = {}; m.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = !low; }); }
+    return kinds.ship.clone(true);
+  };
+  function gone(q) { scene.remove(q.group); q.man.dispose(); q.label.dispose(); q.car?.dispose(); }
+  const n = V(0, 0, 0), q0 = new THREE.Quaternion(), UP = V(0, 1, 0);
+  return {
+    // frame: where one is; mine: { u, ship }, my place and my ship's
+    update(dt, { frame, g, camera, mine }) {
+      const now = performance.now();
+      for (const [id, q] of people) if (!net.players.has(id)) { gone(q); people.delete(id); }
+      for (const p of net.players.values()) {
+        const at = net.at(p); if (!at) continue;
+        let q = people.get(p.id);
+        if (!q) { q = { group: new THREE.Group(), man: createAstronaut(low, (p.id * 0.381966) % 1), label: createLabel(), car: null, ship: null, x: null, v: 0 }; q.group.add(q.man.root, q.label.sprite); scene.add(q.group); people.set(p.id, q); }
+        // (a frame reaches only so far: past that x and z mean nothing)
+        q.here = mine.u; const far = (u) => Math.hypot(u[0] - q.here[0], u[1] - q.here[1], u[2] - q.here[2]) * frame.R;
+        const dist = far(at.u), seen = dist < SEEN; q.dist = dist; q.man.root.visible = q.label.sprite.visible = false; if (q.car) q.car.root.visible = false;
+        if (seen) {
+          const w = fromGlobe(frame, at.u, at.yaw), y = H(w.x, w.z) + at.h, moved = q.u ? Math.hypot(at.u[0] - q.u[0], at.u[1] - q.u[1], at.u[2] - q.u[2]) * frame.R : 0, driving = at.doing === 'drive';
+          if (dt > 0) q.v += ((moved < 50 ? moved / dt : 0) - q.v) * Math.min(1, dt * 10); q.u = at.u; q.x = w.x; q.y = y; q.z = w.z;
+          if (driving) {
+            if (!q.car) { q.car = rover(); q.group.add(q.car.root); } const r = q.car.root, e = 1; r.visible = true; r.position.set(w.x, y + HULL, w.z);
+            n.set(H(w.x - e, w.z) - H(w.x + e, w.z), 2 * e, H(w.x, w.z - e) - H(w.x, w.z + e)).normalize(); r.quaternion.setFromUnitVectors(UP, at.h < 1.5 ? n : UP).multiply(q0.setFromAxisAngle(UP, w.yaw)); if (moved < 50) q.car.roll(moved);
+          } else { const m = q.man.root; m.visible = dist > 0.6; m.position.set(w.x, y, w.z); m.rotation.y = w.yaw; }
+          const age = p.emote ? (now - p.emote.t) / 1000 : 99, says = age < SAYS ? emoteOf(p.emote.what)?.says ?? '' : '';
+          if (!driving) q.man.pose(dt, q.v, at.h, g, says ? p.emote.what : null, age);
+          const s = q.label.sprite, d = camera.position.distanceTo(s.position); s.visible = dist < NAMED && dist > 0.6; q.label.write(p.name, says); s.position.set(w.x, y + (driving ? 2.1 : 2.0), w.z); const k = Math.max(1, d / 7); s.scale.set(2.4 * k, 0.6 * k, 1);
+        }
+        // their ship, unless it stands where mine does (everyone who starts on foot in Würzburg starts at the same place)
+        const apart = p.ship && far(p.ship) < 3 * SEEN && (!mine.ship || Math.hypot(...p.ship.map((v, k) => v - mine.ship[k])) * frame.R > 8);
+        if (apart) { if (!q.ship) { q.ship = ship(); q.ship.visible = true; q.group.add(q.ship); } const a = frame.at(p.ship); q.ship.position.set(a[0], H(a[0], a[2]) - 0.05, a[2]); } if (q.ship) q.ship.visible = !!apart;
+      }
+    },
+    // who is near, for lists and labels: { id, name, x, z, dist }
+    list: () => [...people].filter(([, q]) => q.x !== null && q.dist < SEEN).map(([id, q]) => ({ id, name: net.players.get(id)?.name, p: V(q.x, q.y, q.z), dist: q.dist })).filter((o) => o.name),
+    get size() { return people.size; },
+    clear() { for (const q of people.values()) gone(q); people.clear(); },
+    dispose() { this.clear(); for (const k of Object.values(kinds)) k.traverse((o) => { o.geometry?.dispose(); if (o.material) [].concat(o.material).forEach((m) => m.dispose()); }); kinds = {}; },
+  };
+}

@@ -22,6 +22,7 @@ async function house(t, options = {}) {
 
 test('poses, room names and rolled names', () => {
   assert.deepEqual(pose({ ...AT, extra: 'no' }), AT);
+  assert.deepEqual(pose({ ...AT, ship: [0, 1, 0] }), { ...AT, ship: [0, 1, 0] }); for (const ship of [null, 7, [0, 1], [0, 3, 0], ['a', 0, 1]]) assert.equal(pose({ ...AT, ship }), null);
   for (const bad of [null, {}, { ...AT, u: [0, 0, 2] }, { ...AT, u: [0, 0] }, { ...AT, u: ['0', 0, 1] }, { ...AT, h: null }, { ...AT, h: 1e9 }, { ...AT, yaw: '1' }, { ...AT, doing: 'constructor' }]) assert.equal(pose(bad), null);
   for (const good of ['Sun/Mars', 'GJ 1061/GJ 1061 d', "Barnard's Star/b", 'α Centauri B/Toliman d', 'HIP 12345+1/x']) assert.equal(roomName(good), good);
   for (const bad of ['Mars', '<b>/x', 'a/b/c', '/', 'x'.repeat(90) + '/y', 7, null, 'a\n/b']) assert.equal(roomName(bad), null);

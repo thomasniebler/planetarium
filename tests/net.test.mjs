@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { WebSocket } from 'ws';
+import { createLive as createService } from '../server/index.js';
+import { EMOTES as SERVED, roomName, ROOM_MAX } from '../server/rooms.js';
+import { createLive, between } from '../src/net/live.js';
+import { EMOTES } from '../src/net/emotes.js';
+import { createVisitors } from '../src/net/visitors.js';
+import { toGlobe, fromGlobe, invitation, readInvitation, roomOf, beside } from '../src/net/place.js';
+import { createFrame } from '../src/surface/frame.js';
+import { nextFrame } from '../src/surface/travel.js';
+
+const unit = (a) => { const l = Math.hypot(...a); return a.map((v) => v / l); }, turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+const until = async (f, ms = 2000) => { const end = Date.now() + ms; while (!f()) { if (Date.now() > end) throw new Error(`waited in vain for ${f}`); await new Promise((r) => setTimeout(r, 5)); } };
+const ORIGIN = 'https://planetarium.test', MARS = [[3.39e6, 0, 0], [0, 3.376e6, 0], [0, 0, 3.39e6]];
+
+test('a place and a heading mean the same in every frame', () => {
+  for (const u of [[1, 0, 0], unit([0.3, 0.8, -0.5]), unit([1e-7, 1, 0]), unit([0.001, -1, 0.001])]) {
+    const a = createFrame(MARS, u), b = createFrame(MARS, unit(u.map((v, k) => v + [2e-4, 1e-4, -2e-4][k])), [0.3, 0.2, 0.9], [500, -80]), c = nextFrame(MARS, a, 300, -200);
+    for (const [x, z, yaw] of [[0, 0, 0], [120, -40, 2], [-300, 250, -1.2]]) {
+      const g = toGlobe(a, x, z, yaw), home = fromGlobe(a, g.u, g.yaw); assert.ok(Math.hypot(home.x - x, home.z - z) < 0.01); assert.ok(turn(home.yaw, yaw) < 1e-3);
+      const p = fromGlobe(b, g.u, g.yaw), q = toGlobe(b, p.x, p.z, p.yaw); assert.ok(Math.hypot(...q.u.map((v, k) => v - g.u[k])) * 3.39e6 < 0.01); assert.ok(turn(q.yaw, g.yaw) < 1e-3);
+      const r = fromGlobe(c, g.u, g.yaw); assert.ok(turn(r.yaw, yaw) < 0.01, 'the next frame hardly turns');
+    }
+  }
+});
+
+test('invitations lead to the same place, and nonsense leads nowhere', () => {
+  const u = unit([0.2, -0.4, 0.9]), link = new URL(invitation('https://x.test/a/?focus=Mars#z', 'Sun/Mars', u)); assert.equal(link.pathname, '/a/'); assert.ok(link.searchParams.has('live')); assert.equal(link.searchParams.get('focus'), null);
+  const to = readInvitation(link.searchParams); assert.equal(to.host, 'Sun'); assert.equal(to.name, 'Mars'); assert.ok(Math.hypot(...to.u.map((v, k) => v - u[k])) * 6.4e6 < 0.2);
+  const q = (s) => readInvitation(new URLSearchParams(s)); for (const bad of ['', 'meet=Mars&at=1,0,0', 'meet=Sun/Mars', 'meet=Sun/Mars&at=1,0', 'meet=Sun/Mars&at=1,0,0,0', 'meet=Sun/Mars&at=a,b,c', 'meet=Sun/Mars&at=2,0,0', 'meet=/Mars&at=1,0,0', 'meet=Sun/&at=1,0,0', 'meet=<b>/x&at=1,0,0', 'meet=a/b/c&at=1,0,0']) assert.equal(q(bad), null, bad);
+  const d = Math.hypot(...beside(u, 3.39e6).map((v, k) => v - u[k])) * 3.39e6; assert.ok(Math.abs(d - 14) < 0.01);
+});
+
+test('page and service agree on gestures and on names of worlds', () => {
+  assert.deepEqual(EMOTES.map((e) => e.id), SERVED); for (const [h, n] of [['Sun', 'Mars'], ["Barnard's Star", 'b'], ['a/b', 'c'], ['x', '<b>'], ['', 'y'], ['x'.repeat(80), 'y']]) assert.equal(roomOf(h, n), roomName(`${h}/${n}`));
+});
+
+test('half way between two places, by the shorter turn', () => {
+  const m = between({ u: [1, 0, 0], h: 0, yaw: 3, doing: 'walk' }, { u: [0, 1, 0], h: 2, yaw: -3, doing: 'drive' }, 0.5); assert.ok(Math.abs(m.u[0] - Math.SQRT1_2) < 1e-9); assert.equal(m.h, 1); assert.ok(turn(m.yaw, Math.PI) < 1e-9); assert.equal(m.doing, 'drive');
+});
+
+async function two(t) {
+  const service = createService({ origins: [ORIGIN], tickMs: 20 }), port = await service.listen(0, '127.0.0.1'), all = [];
+  t.after(async () => { for (const l of all) l.on = false; await service.close(); }); class Socket extends WebSocket { constructor(url) { super(url, { origin: ORIGIN }); } }
+  return { service, port, page: () => { const l = createLive({ url: `ws://127.0.0.1:${port}/live`, Socket }); all.push(l); return l; } };
+}
+const AT = { u: [0, 0, 1], h: 0, yaw: 0, doing: 'walk' };
+
+test('two pages see each other through the real service: places, ships, gestures, leaving', async (t) => {
+  const { page } = await two(t), a = page(), b = page(); a.join('Sun/Mars'); b.join('Sun/Mars'); a.move(AT); assert.equal(a.players.size, 0); assert.equal(a.me, null);
+  a.on = true; await until(() => a.me); a.move({ ...AT, ship: [0, 1, 0] }); b.on = true; await until(() => b.players.size === 1 && a.players.size === 1);
+  const p = [...b.players.values()][0]; await until(() => p.track.length); assert.equal(p.name, a.me.name); assert.deepEqual(p.ship, [0, 1, 0]); assert.deepEqual(b.at(p).u, [0, 0, 1]); assert.equal(a.at([...a.players.values()][0]), null);
+  await new Promise((r) => setTimeout(r, 120)); a.move({ ...AT, h: 2 }); await until(() => p.track.at(-1).h === 2); await until(() => b.at(p).h === 2); assert.equal(p.ship, null);
+  assert.equal(a.emote('wave'), true); assert.equal(a.emote('wave'), false, 'not twice at once'); await until(() => p.emote?.what === 'wave');
+  a.ask(); await until(() => a.who); assert.deepEqual(a.who, { online: 2, rooms: { 'Sun/Mars': 2 } });
+  a.join('Sun/Moon'); await until(() => b.players.size === 0); assert.equal(a.players.size, 0); a.join('Sun/Mars'); await until(() => b.players.size === 1); a.on = false; await until(() => b.players.size === 0); assert.equal(a.me, null);
+});
+
+test('turned away from a full world: gone from the old one, silent, and let in once there is room', async (t) => {
+  const { page, service } = await two(t), a = page(), b = page(), stay = []; for (let i = 0; i < ROOM_MAX; i++) { const p = service.rooms.enter(() => {}); service.rooms.hear(p, { t: 'join', room: 'Sun/Mars' }); stay.push(p); }
+  let full = 0; a.listen('full', () => full++); for (const l of [a, b]) { l.join('Sun/Moon'); l.on = true; } await until(() => a.players.size === 1 && b.players.size === 1); a.move(AT); await until(() => [...b.players.values()][0].track.length);
+  a.join('Sun/Mars'); await until(() => full); assert.equal(b.players.size, 0, 'gone from the Moon'); a.move({ ...AT, h: 5 }); assert.equal(a.emote('wave'), false); a.ask(); await until(() => a.who); await new Promise((r) => setTimeout(r, 60)); assert.equal(full, 1, 'told once'); assert.equal(a.players.size, 0);
+  service.rooms.exit(stay[0]); a.ask(); await until(() => a.players.size === ROOM_MAX - 1); assert.equal(a.emote('wave'), true);
+});
+
+test('no connection before a yes; afterwards it is remembered, tried again when lost, and forgotten on switching off', () => {
+  const made = [], waits = [], box = new Map(); let clock = 0; class Socket { constructor() { this.readyState = 1; this.sent = []; made.push(this); } send(m) { this.sent.push(JSON.parse(m)); } close() { this.closed = true; } }
+  const store = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v), removeItem: (k) => box.delete(k) }, make = (storage) => createLive({ url: 'x', Socket, now: () => clock, later: (f, ms) => waits.push({ f, ms }), storage });
+  const l = make(() => store); l.join('Sun/Mars'); l.move(AT); assert.equal(made.length, 0); l.on = true; assert.equal(made.length, 1); assert.equal(box.size, 1);
+  const hear = (s, m) => s.onmessage({ data: JSON.stringify(m) }); hear(made[0], { t: 'hi', id: 1, name: 'Dusty Otter' }); assert.deepEqual(made[0].sent, [{ t: 'join', room: 'Sun/Mars' }]);
+  for (const m of [{ t: 'constructor' }, { t: 'at', players: [{ id: 9, ...AT }] }, null, 7, { t: 'emote', id: 9, what: 'wave' }]) hear(made[0], m); made[0].onmessage({ data: '{' }); assert.equal(l.players.size, 0);
+  hear(made[0], { t: 'here', room: 'Sun/Mars', players: [{ id: 2, name: 'B', ...AT }] }); const p = l.players.get(2); clock = 5000; hear(made[0], { t: 'at', players: [{ id: 2, ...AT, h: 4 }] }); assert.ok(l.at(p).h < 1, 'whoever stood still sets out now, and was not under way all the time'); clock = 5100; assert.ok(l.at(p).h > 1 && l.at(p).h < 4); clock = 5300; assert.equal(l.at(p).h, 4);
+  clock = 6000; l.move(AT); clock = 6010; l.move({ ...AT, h: 1 }); assert.equal(made[0].sent.length, 2, 'ten times a second at most'); clock = 6200; l.move({ ...AT, h: 1 }); clock = 6400; l.move({ ...AT, h: 1 }); assert.equal(made[0].sent.length, 3, 'only what has changed');
+  made[0].onclose(); assert.equal(l.players.size, 0); assert.equal(waits[0].ms, 2000); waits[0].f(); made[1].onclose(); assert.equal(waits[1].ms, 4000); waits[1].f(); hear(made[2], { t: 'hi', id: 3, name: 'C' }); assert.equal(made[2].sent[0].room, 'Sun/Mars'); assert.ok(made[2].sent[0].pose);
+  assert.equal(make(() => store).on, true); l.on = false; assert.ok(made[2].closed); assert.equal(box.size, 0); made[2].onclose(); assert.equal(waits.length, 2); assert.doesNotThrow(() => { make(() => { throw new Error('blocked'); }).on = true; });
+});
+
+test('asking first, own universes, full worlds and invitations', async () => {
+  let answer = false, at = { host: 'Sun', name: 'Mars', u: [0, 0, 1] }; const said = [], asked = [], ls = new Map(), log = [], players = new Map(), copied = [];
+  const live = { players, on: false, me: { name: 'A' }, room: null, who: null, listen: (k, f) => ls.set(k, f), join(r) { if (r !== this.room) log.push(r); this.room = r; }, leave() { if (this.room) log.push(null); this.room = null; }, emote: () => true, ask() {} };
+  const v = createVisitors({ toast: (s) => said.push(s), emit() {}, here: () => at, ask: (q) => { asked.push(q); return answer; }, base: () => 'https://x.test/', copy: async (s) => copied.push(s), live, every() {} });
+  assert.equal(v.turn(true), false); assert.equal(live.on, false); assert.match(asked[0], /server/); assert.equal(v.emote('wave'), false); answer = true; assert.equal(v.turn(true), true); assert.deepEqual(log, ['Sun/Mars']);
+  at = { why: 'own universe' }; v.look(); v.look(); assert.deepEqual(log, ['Sun/Mars', null]); assert.equal(said.filter((s) => s === 'own universe').length, 1); assert.equal(v.invite(), null); at = null; v.look(); at = { host: 'a/b', name: 'x', u: [0, 0, 1] }; v.look(); assert.equal(log.length, 2);
+  at = { host: 'Sun', name: 'Mars', u: [0, 0, 1] }; v.look(); assert.equal(await v.share(), copied[0]); assert.match(copied[0], /meet=Sun%2FMars&at=0,0,1$/); assert.equal(v.list().room, 'Sun/Mars'); ls.get('full')({ room: 'Sun/Mars' }); assert.equal(v.list().room, null);
+  assert.equal(v.key('Digit1'), true); assert.equal(v.key('Digit0'), false); assert.equal(v.key('KeyW'), false); assert.equal(v.emote('constructor'), false); assert.equal(v.turn(false), false); assert.equal(asked.length, 2);
+});

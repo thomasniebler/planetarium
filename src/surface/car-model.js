@@ -278,6 +278,7 @@ export function createCarModel(low) {
   rim.push(cyl(0.075, 0.075, 0.2, 18, 0, 0, 0, 0, 0, Math.PI / 2), cyl(0.045, 0.055, 0.26, 12, 0, 0, 0, 0, 0, Math.PI / 2));
   const inst = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); root.add(m); return m; };
   const wheels = [inst(tyre, M.rubber, 4), inst(merge(cleats), M.tread, 4), inst(merge(rim), M.steel, 4)];
+  for (const w of wheels) w.userData.wheel = true;       // (others.js turns them)
   const guards = [inst(merge([fender(-1)]), M.accent, 4)];
   // --- springs and wishbones, moved every frame between the hull and the wheels
   const links = inst(new THREE.CylinderGeometry(1, 1, 1, 7), M.steel, 28);
