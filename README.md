@@ -150,12 +150,19 @@ or dwarf planet – and on to other stars and land on their planets too.
 - **On foot**: WASD walks, Shift runs, Space jumps (as high as the real gravity allows – a jump on Phobos lasts minutes, so
   courtesy thrusters help), click the view for mouse look. F or a click fires the laser pistol, E picks up or talks, G drops,
   P takes a dump, H drinks, T takes off when you stand next to the ship. Gas giants get a floating platform over the clouds
-  (mind the gap). Harmless cartoon aliens live on the living worlds; they wander, get curious and run when shots land close.
+  (mind the gap). Invented animals live on the living worlds (see *Creatures* below).
+- **Creatures** (`src/surface/creature*.js`): every living world has up to three species of its own, plus gliders where the air is thick
+  enough; gas giants have drifting bells. A species is a set of dice rolls turned into bones and muscles; the skin is the surface of
+  the muscles' common distance field, sculpted in a worker so that a landing does not stutter. Nothing is a recorded animation: feet stay
+  where they were put down and the joints follow (inverse kinematics). Real rules behind invented animals: legs get thicker with gravity
+  (square-cube law), walking, running and stride length follow the Froude number v²/(gL) (Alexander 1976), and the weight in the
+  field notes (E) is the volume of the body times the density of water. Herds graze, look up, get used to a slow visitor and bolt from shots.
+  `world.creatures.startle(pos, radius, seconds)` makes them run, `collide(p)` keeps a walker out of their bodies.
 - **Other stars**: the same drive goes on to the stars (see *From orbit to the stars* below); within 2,000 AU of one its system takes
   over – its planets on their measured orbits, at their true sizes. Their surfaces are invented from what is known
   (mass, radius, temperature): gas giants, lava worlds, deserts, ice, ocean and Earth-like worlds with plants coloured by their
   star's light. Six habitable-zone worlds are planet-wide cities (GJ 1061 d, Kepler-442 b, Wolf 1069 b, TOI-715 b,
-  TRAPPIST-1 e, Kepler-296 e), home of the Order of the Slow Lantern: tall, glowing, kind and wiser than you – they offer tea and riddles.
+  TRAPPIST-1 e, Kepler-296 e), home of the Order of the Slow Lantern: tall, robed, kind and wiser than you – they offer tea and riddles.
 - **Every star has planets.** The ~6,000 stars with known planets keep their real ones. Every other star in the
   catalogue (109,400 with distances, plus Gaia's stars within 50 pc) gets an *invented* system, made from its brightness
   and colour and seeded by the star, so it is the same on every visit: about 1.8 planets per star, small ones most
