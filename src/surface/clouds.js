@@ -251,15 +251,18 @@ export function createCloudSky(renderer, atmoU, { width = 3840, height = 1152 } 
       windX = Math.cos(a) * w.wind; windZ = Math.sin(a) * w.wind;
       u.uLayer.value.set(w.base, w.top, 0, 0); u.uCover.value = w.cover; u.uVeil.value = w.veil;
       u.uR.value = Math.max(1e5, spec.radiusKm * 1000); u.uHigh.value = 4 * w.base + 2500; u.uSeedV.value = R() * 10;
-      if (w.cover > 0 && s.y > 0) {
-        u.uOff.value.set(0, 0); draw(sunMat, sunRT);
-        U.tCloudSun.value = sunRT.texture; U.uCloudSun.value.z = 0.85 * smooth(0.05, 0.45, s.y);
-        U.uCloudWay.value.set(s.x / Math.max(s.y, 0.15), s.z / Math.max(s.y, 0.15), w.base);
-      }
+      this.sunMoved();
       pano[0].t = time; first = later ? 0 : COLS; if (!later) strip(pano[0], 0, COLS); else U.uCloudMix.value.z = 0;
       U.tCloudA.value = U.tCloudB.value = pano[0].rt.texture;
       pano[1].t = time; pano[2].t = time + PERIOD; next = 0; tFade = -1;
       this.update(time);
+    },
+    // their shadows on the ground, for the sun as it stands now (the sky itself is painted anew all the time)
+    sunMoved() {
+      if (!w || !paint) return; const s = atmoU.uSunDir.value; U.uCloudSun.value.z = 0; if (!(w.cover > 0 && s.y > 0)) return;
+      paint.uniforms.uOff.value.set(0, 0); draw(sunMat, sunRT);
+      U.tCloudSun.value = sunRT.texture; U.uCloudSun.value.z = 0.85 * smooth(0.05, 0.45, s.y);
+      U.uCloudWay.value.set(s.x / Math.max(s.y, 0.15), s.z / Math.max(s.y, 0.15), w.base);
     },
     // the first painting, a few strips at a time; true when it is complete
     more(n = 3) { if (!w || U.uCloudMix.value.y < 0.5 || first >= COLS) return true; strip(pano[0], first, Math.min(n, COLS - first)); first += n; return first >= COLS; },

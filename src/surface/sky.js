@@ -76,8 +76,8 @@ function domeMaterial(atmoU, low, cloudU) {
         // tenuous atmosphere (e.g. Pluto): black sky with a thin blue haze ring at the limb
         float sunUp = 0.25 + 0.75 * smoothstep(-0.3, 0.1, uSunDir.y);
         if (uThin > 0.0) col += uHaze * uThin * (exp(-abs(lift) * 60.0) * 0.35 + exp(-abs(lift) * 12.0) * 0.05) * sunUp * uAlive;
-        // below the horizon (only visible past the gas-giant platform's edge or on foot on Phobos): fade into the ground
-        if (lift < 0.0 && uEye.w < 1.0) col = mix(col, uGround * (0.02 + 0.3 * smoothstep(-0.1, 0.3, uSunDir.y) * uAlive) + col * 0.4, smoothstep(0.0, -0.1, lift));
+        // below the horizon (only visible past the gas-giant platform's edge): fade into the ground. Not on small moons: from a jump one sees past them
+        if (lift < 0.0 && uEye.w < 1.0 && uRp > 3e5) col = mix(col, uGround * (0.02 + 0.3 * smoothstep(-0.1, 0.3, uSunDir.y) * uAlive) + col * 0.4, smoothstep(0.0, -0.1, lift));
         // nebula left over after the star is blown up
         if (uNebula > 0.0) {
           float rad = 0.03 + 0.45 * uNebula;
@@ -260,7 +260,7 @@ export function createSky(low, atmoU, cloudU = {}) {
       stars.geometry.dispose();
       stars.geometry = starsGeometry(starSeed, low ? 1500 : 3500);
     }
-    clearBodies();
+    clearBodies(); stars.quaternion.identity();
     for (const b of spec.sky?.bodies || []) {
       const angDeg = Math.max(MIN_ANG, b.angularDiameterDeg || 0);
       const dir = new THREE.Vector3().fromArray(b.dir).normalize();
@@ -293,6 +293,16 @@ export function createSky(low, atmoU, cloudU = {}) {
       bodyGroup.add(holder);
       bodies.push({ id: b.id, name: b.name || b.id, dir, angRad: angDeg / 2 * Math.PI / 180, holder, mesh, gone: false });
     }
+  }
+
+  // the world has been turned by q under one's feet: everything in the sky with it
+  function turn(q) {
+    sunDir.applyQuaternion(q); stars.quaternion.premultiply(q);
+    for (const b of bodies) {
+      b.dir.applyQuaternion(q); b.holder.position.copy(b.dir).multiplyScalar(BODY_D); b.holder.quaternion.premultiply(q);
+      b.holder.traverse((o) => { const u = o.material?.uniforms; if (u?.uSun) u.uSun.value.copy(sunDir); if (u?.uNrm) u.uNrm.value.applyQuaternion(q); });
+    }
+    for (const d of debris) d.centre.applyQuaternion(q);
   }
 
   function clearBodies() {
@@ -388,7 +398,7 @@ export function createSky(low, atmoU, cloudU = {}) {
   }
 
   return {
-    group, setup, pick, bodyGone, update, state: st, domeMaterial: dome.material,
+    group, setup, turn, pick, bodyGone, update, state: st, domeMaterial: dome.material,
     get sunDir() { return sunDir; },
     get sunAng() { return sunAng; },
     setSunColor(c) { sunColNow.copy(c); },

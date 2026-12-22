@@ -1151,7 +1151,7 @@ skyReady.then(refreshSearch);
 const HELP_EARTH = 'drag: look around · wheel: zoom in · click a name: turn to it · E or Esc: back into space · ?: manual';
 const HELP_SHIP = 'W / S or wheel: faster / slower · drag or arrows: steer · Q / E: roll · click a name: turn towards it · J: fly there by itself · space: fire · Y: switch weapon · V: ship view · X: stop · G: next drive · , / . : time-lapse · R: relativistic view · Esc: leave the ship · ?: manual';
 const HELP_DRIVE = 'W A S D or arrow keys: drive · Shift: booster · Space: handbrake; in the air, with W A S D: tricks · C: view · L: lights · R: upright · F or click: laser · E: get out · ?: manual';
-const HELP_WALK = 'click: look with the mouse (Esc frees it) · W A S D: walk · Shift: run · space: jump · F or click: laser · E: pick up / talk · G: drop · H: drink · P: you know · T at the ship: take off · ?: manual';
+const HELP_WALK = 'click: look with the mouse (Esc frees it) · W A S D: walk · Shift: run · space: jump · F or click: laser · E: pick up / talk · G: drop · H: drink · P: you know · V, B: call the rover, the ship · T at the ship: take off · ?: manual';
 const HELP_LOCAL = 'W / S or wheel: throttle · Shift: boost · drag or arrows: steer · Q / E: roll · click a name (a planet or a star): turn towards it · J: fly there by itself · L: land on the nearest body · space: fire · Y: switch weapon · V: ship view · X: stop · Esc: leave the ship · ?: manual';
 let shipInfo = null;
 const fmtYears = (y) => (y < 60 / 3.15576e7 ? `${(y * 3.15576e7).toPrecision(2)} seconds` : y < 3600 / 3.15576e7 ? `${(y * 525960).toFixed(1)} minutes` : y < 1 / 365.25 ? `${(y * 8766).toFixed(1)} hours` : y < 1 ? `${(y * 365.25).toFixed(1)} days` : y < 1e4 ? `${y.toFixed(y < 100 ? 2 : 0)} years`
@@ -2005,6 +2005,7 @@ const { api, emit: emitApi } = createApi({
       gravity: api.gravity(), course: trip ? trip.name : course?.name ?? null,
       nearby: onSurface && surface ? surface.nearby(60).slice(0, 12) : null,
       rover: (onSurface && surface?.rover) || null,
+      at: (onSurface && surface?.active && surface.at) || null,
       can: (onSurface && surface?.active && surface.can) || null,
     };
   },
@@ -2035,7 +2036,7 @@ touch = createTouch({
   canvas: renderer.domElement, forced: query.has('touch') ? query.get('touch') !== '0' : null,
   move: (x, y) => { if (onSurface) surface?.stick(x, y); }, look: (dx, dy) => { if (onSurface) surface?.look(dx, dy); },
   state() {
-    if (onSurface) { const c = surface?.active ? surface.can : {}; return { mode: surface?.rover?.driving ? 'drive' : 'walk', use: c.use, takeoff: c.takeoff, call: c.callrover, carrying: c.drop }; }
+    if (onSurface) { const c = surface?.active ? surface.can : {}; return { mode: surface?.rover?.driving ? 'drive' : 'walk', use: c.use, takeoff: c.takeoff, call: c.callrover, callship: c.callship, carrying: c.drop }; }
     if (craft.on) return { mode: 'ship', local: !!craft.local, near: !!craft.local && LL().pilot.state.nearest > 0, weapon: galaxyWeapon ? 'Pulse' : 'Laser', beacon: beacon.active };
     return { mode: sight.on ? 'earth' : 'space', paused: params.paused };
   },

@@ -16,12 +16,13 @@ import { localGround, placeAxes } from './localground.js';
 // The ground around a landing site, as a view of the planet's whole field (field.js) from the site's frame (frame.js):
 // H(x, z): its height, falling away as the globe curves; raw: height above the bare globe; waterAt: where open water
 // would stand at (x, z), or -1e9; aux: 0..1 molten rock; water: its level at the site, null where there is none.
-// The ship stands on level ground: a pad, made in the field when one comes down there.
+// The ship stands on level ground: a pad, made in the field when one comes down there. use(frame): goes on in another
+// frame (travel.js).
 export function groundView(field, frame, cell = 0) {
   const u = [0, 0, 0];
   const at = (x, z, s) => { frame.place(x, s, z, u); const l = Math.hypot(u[0], u[1], u[2]); u[0] /= l; u[1] /= l; u[2] /= l; return u; };
   return {
-    field, frame, R: frame.R, water: field.water(frame.u0), h0: field.height(frame.u0),
+    field, get frame() { return frame; }, use(f) { frame = f; }, R: frame.R, water: field.water(frame.u0), h0: field.height(frame.u0),
     H(x, z, c = cell) { const s = frame.sag(x, z); return s + field.height(at(x, z, s), c); },
     raw: (x, z) => field.height(at(x, z, frame.sag(x, z)), cell),
     waterAt(x, z) { const s = frame.sag(x, z), w = field.water(at(x, z, s)); return w === null ? -1e9 : w + s; },
@@ -45,6 +46,11 @@ export function heightField(spec) {
   return groundView(field, frame);
 }
 function pointIn(at, R) { const { c, e, s } = placeAxes(at.place); return c.map((v, k) => v + (at.ox * e[k] + at.oz * s[k]) / R); }
+
+// Points round a middle c, over into another frame (m: carry in travel.js): only their heights change, sideways it is
+// less than a millimetre a metre.
+function tiltPoints(a, m, c) { const [p, q, r, s] = m[1]; for (let k = 0; k < a.length; k += 3) a[k + 1] = p * (a[k] + c.x) + q * a[k + 1] + r * (a[k + 2] + c.z) + s; }
+function shift(c, m) { const { x, z } = c; c.x = m[0][0] * x + m[0][2] * z + m[0][3]; c.z = m[2][0] * x + m[2][2] * z + m[2][3]; }
 
 // ---- mesh ----------------------------------------------------------------------------------------------------------
 
@@ -90,6 +96,9 @@ export const ALBEDO = { terran: 0.8, ocean: 0.62, desert: 0.44, rock: 0.8, ice: 
 
 const TERRAIN_GLSL = {
   vertexPars: `attribute vec3 more; varying float vAux; varying float vShade; varying float vAlt; varying vec3 vWP; varying vec3 vWN;
+    #ifdef SKIN
+      attribute float other; varying float vOther;
+    #endif
     #ifdef CLIP
       attribute vec4 coarse; uniform vec4 uClip; uniform vec3 uEyeXZ; uniform float uSink; float clipK;   // see clipmap.js
     #endif
@@ -108,6 +117,9 @@ const TERRAIN_GLSL = {
       transformed.y = mix(transformed.y, coarse.w, clipK) + uSink * max(min(more.x, 0.0), -30.0);
     #endif`,
   vertexMain: `vAux = more.x; vAlt = more.y; vShade = more.z; vWP = sWorld.xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);
+    #ifdef SKIN
+      vOther = other;
+    #endif
     #ifdef TLOW
       vN01 = vec2(svn(sWorld.xz * 0.0021), sfbm(sWorld.xz * 0.012));
     #endif`,
@@ -234,7 +246,7 @@ const KIND_FRAG = {
     float fcm = min(fc.x, fc.y);
     float street = 1.0 - smoothstep(5.5, 5.6, fcm);
     float kerb = smoothstep(5.4, 5.6, fcm) * (1.0 - smoothstep(5.8, 6.0, fcm));
-    float r = length(wp.xz);
+    vec2 pz = wp.xz - uHome; float r = length(pz);
     float plaza = smoothstep(46.0, 45.0, r);
     // plaza: concentric rings of stone setts with radial joints, a mosaic ring and a darker inner disc
     #ifdef TLOW
@@ -246,7 +258,7 @@ const KIND_FRAG = {
       float ang = 0.0;
     #else
     float ringI = floor(r / 1.6);
-    float ang = atan(wp.z, wp.x);
+    float ang = atan(pz.y, pz.x);
     float segs = max(6.0, floor(ringI * 6.28));
     vec2 sett = vec2(fract(r / 1.6), fract(ang / 6.2832 * segs + ringI * 0.37));
     vec2 se = abs(sett - 0.5);
@@ -279,7 +291,7 @@ const KIND_FRAG = {
       glow += vec3(1.0, 0.75, 0.45) * col * exp(-(r - 37.5) * (r - 37.5) / 20.0) * 0.8 * (1.0 - uDay);
     #else
       float la = (floor(ang / 6.2832 * 14.0 + 0.5)) / 14.0 * 6.2832;
-      float ld = length(wp.xz - vec2(cos(la), sin(la)) * 38.0);
+      float ld = length(pz - vec2(cos(la), sin(la)) * 38.0);
       glow += vec3(1.0, 0.75, 0.45) * col * exp(-ld * ld / 30.0) * 3.0 * (1.0 - uDay);
     #endif
     hd = -grout * 0.01 - jointP * 0.01 + kerb * 0.06 - street * 0.04 + (n3 - 0.5) * 0.004 * fade;`,
@@ -299,8 +311,9 @@ const DETAIL = {
 
 // env (normal quality): { tex: groundTextures(), cloudU }
 // clip: for the pieces of clipmap.js: { clip, eye, mid, sink } (their uniforms); far: the globe's own picture of the
-// region, for the ground further away than one can tell its kind: { tFar, uFarM, uFarO, uFarK } (descent.js)
-export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground?.far ?? null } = {}) {
+// region, for the ground further away than one can tell its kind: { tFar, uFarM, uFarO, uFarK } (descent.js);
+// share: uniforms of another ground's material that this one has in common with it (the sun, say)
+export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground?.far ?? null, share = null } = {}) {
   const c = spec.colors || {};
   const kind = KIND_FRAG[spec.kind] ? spec.kind : 'rock';
   const mat = low ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0xffffff, shininess: spec.kind === 'ice' ? 90 : 45 });
@@ -333,18 +346,21 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
     uHot: { value: Math.min(1, Math.max(0, ((spec.tempK || 200) - 300) / 900)) },
     uSunCol: { value: new THREE.Color(1, 1, 1) },
     uSunDirW: { value: new THREE.Vector3(0, 1, 0) },
+    uSkin: { value: 0 },
+    uHome: { value: new THREE.Vector2() }, uMapO: { value: new THREE.Vector2(spec.ground?.frame.x0 ?? 0, spec.ground?.frame.z0 ?? 0) },   // where the middle of the city's plaza and of the map are
     tMap: { value: tint }, uMapHalf: { value: map?.half ?? 1 },
     ...(!low && { tGA: env.tex.use(det.a), tGB: env.tex.use(det.b), tGR: env.tex.use(det.r ?? 'rock'), uGW: { value: new THREE.Vector3(...det.w) }, ...env.cloudU }),
+    ...share,
   };
-  mat.userData.u = u;
-  mat.defines = { ...mat.defines, ...(low && { TLOW: '' }), ...(map && { SITE_MAP: '' }), ...(real && { PLACE: '' }), ...(clip && { CLIP: '' }), ...(far && { FAR: '' }) };
-  patchMaterial(mat, 'terrain-' + kind + (low ? '-low' : '') + (map ? '-map' : '') + (real ? '-place' : '') + (clip ? '-clip' : '') + (far ? '-far' : ''), {
+  mat.userData.u = u; mat.userData.tint = tint;
+  mat.defines = { ...mat.defines, ...(low && { TLOW: '' }), ...(map && { SITE_MAP: '' }), ...(real && { PLACE: '' }), ...(clip ? { CLIP: '' } : { SKIN: '' }), ...(far && { FAR: '' }) };
+  patchMaterial(mat, 'terrain-' + kind + (low ? '-low' : '') + (map ? '-map' : '') + (real ? '-place' : '') + (clip ? '-clip' : '-skin') + (far ? '-far' : ''), {
     uniforms: u,
     ...TERRAIN_GLSL,
     fragPars: `${GLSL_NOISE}${GRASS_GLSL}
       ${low ? '' : `${GROUND_GLSL}${CLOUD_GLSL} uniform sampler2D tGA, tGB, tGR; uniform vec3 uGW;`}
       varying float vShade, vAlt;
-      uniform vec3 uC1; uniform vec3 uC2; uniform float uTime; uniform float uDay; uniform vec2 uWind; uniform float uHot;
+      uniform vec3 uC1; uniform vec3 uC2; uniform float uTime; uniform float uDay; uniform vec2 uWind, uHome; uniform float uHot;
       #ifdef CLIP
         uniform vec4 uClip; uniform vec3 uMid; uniform float uSink;
       #endif
@@ -352,7 +368,7 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
         uniform sampler2D tFar; uniform mat3 uFarM; uniform vec3 uFarO, uFarK;
       #endif
       #ifdef SITE_MAP
-        uniform sampler2D tMap; uniform float uMapHalf;
+        uniform sampler2D tMap; uniform float uMapHalf; uniform vec2 uMapO;
       #endif
       #ifdef PLACE   // the ground's true colour, from a satellite: share of light reflected
         uniform sampler2D tPhotoN, tPhotoF; uniform vec4 uPhoto;
@@ -364,6 +380,9 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
       #endif
       uniform vec3 uSunCol; uniform vec3 uSunDirW; uniform float uSnow;
       varying float vAux; varying vec3 vWP; varying vec3 vWN;
+      #ifdef SKIN
+        varying float vOther; uniform float uSkin;
+      #endif
       #ifdef TLOW
         varying vec2 vN01;
       #endif`,
@@ -374,6 +393,12 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
         vec3 upW = normalize(wp - uMid);
       #else
         const vec3 upW = vec3(0.0, 1.0, 0.0);
+      #endif
+      #ifdef SKIN    // two kinds of ground meet: they lie in patches among one another (uSkin 0: the first, 1: the second)
+        if (vOther > 0.0 || uSkin > 0.5) {
+          float t = 0.15 + 0.7 * (0.5 * svn(wp.xz * 0.013) + 0.3 * svn(wp.xz * 0.11 + 7.0) + 0.2 * svn(wp.xz * 1.1));
+          if ((vOther > t) != (uSkin > 0.5)) discard;
+        }
       #endif
       float slope = 1.0 - dot(wn, upW), alt = vAlt;   // height above the globe, not above the site's level
       float dist = length(vViewPosition);
@@ -412,7 +437,7 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
         col = mix(feet, seen * (0.85 + 0.3 * n1) / ${low ? '1.0' : ALBEDO[kind].toFixed(2)}, smoothstep(60.0, 500.0, dist));
       #endif
       #ifdef SITE_MAP
-        col *= 3.0 * texture2D(tMap, vec2(wp.x, -wp.z) / uMapHalf * 0.5 + 0.5).rgb;
+        col *= 3.0 * texture2D(tMap, vec2(wp.x - uMapO.x, uMapO.y - wp.z) / uMapHalf * 0.5 + 0.5).rgb;
       #endif
       ${low ? '' : `
       col *= ${ALBEDO[kind].toFixed(2)};
@@ -464,6 +489,7 @@ export function createTerrain(spec, hf, low, env = null, now = true) {
   const geo = polarGrid(N, M);
   const more = new Float32Array(3 * N * M).fill(1);   // height above water or how molten, height above the globe, share of sun
   geo.setAttribute('more', new THREE.BufferAttribute(more, 3));
+  const other = new Float32Array(N * M), OT = new Float32Array(N * M); geo.setAttribute('other', new THREE.BufferAttribute(other, 1));   // share of a second kind of ground
   geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N * M * 3).fill(0), 3));
   const cosT = new Float32Array(M), sinT = new Float32Array(M);
   for (let j = 0; j < M; j++) { cosT[j] = Math.cos(j / M * Math.PI * 2); sinT[j] = Math.sin(j / M * Math.PI * 2); }
@@ -475,15 +501,18 @@ export function createTerrain(spec, hf, low, env = null, now = true) {
   // Everything is worked out ring by ring into spare arrays and swapped in when complete, so that a walking player
   // never waits for the whole ground at once.
   const P = new Float32Array(N * M * 3), NN = new Float32Array(N * M * 3), AX = new Float32Array(3 * N * M).fill(1);
-  const sd = new THREE.Vector3().fromArray(spec.sun?.dir ?? [0, 1, 0]).normalize(), sl = Math.hypot(sd.x, sd.z);
-  const shaded = !low && sd.y > -0.05 && sl > 0.05, elev = sd.y / Math.max(sl, 1e-3);
-  function* work(cx, cz) {
+  const sd = new THREE.Vector3(); let sl = 0, shaded = false, elev = 0;
+  const setSun = (d) => { sd.fromArray(d).normalize(); sl = Math.hypot(sd.x, sd.z); shaded = !low && sd.y > -0.05 && sl > 0.05; elev = sd.y / Math.max(sl, 1e-3); };
+  setSun(spec.sun?.dir ?? [0, 1, 0]);
+  // (the points are kept relative to the grid's middle c: far out x and z are too large for a graphics card's numbers)
+  function* work(c) {
     for (let i = 0; i < N; i++) {
       const cell = i > 0 && radii[i] - radii[i - 1] > 12 ? (radii[i] - radii[i - 1]) * 0.5 : 0;
       for (let j = 0; j < M; j++) {
-        const k = i * M + j, x = cx + radii[i] * cosT[j], z = cz + radii[i] * sinT[j], y = hf.H(x, z, cell);
-        P[3 * k] = x; P[3 * k + 1] = y; P[3 * k + 2] = z;
+        const k = i * M + j, px = radii[i] * cosT[j], pz = radii[i] * sinT[j], x = c.x + px, z = c.z + pz, y = hf.H(x, z, cell);
+        P[3 * k] = px; P[3 * k + 1] = y; P[3 * k + 2] = pz;
         AX[3 * k] = spec.kind === 'lava' ? hf.aux(x, z) : hf.water === null ? 1e4 : y - hf.waterAt(x, z); AX[3 * k + 1] = y - hf.frame.sag(x, z);
+        OT[k] = self.second ? self.second(x, z, AX[3 * k + 1]) : 0;
       }
       yield;
     }
@@ -507,7 +536,7 @@ export function createTerrain(spec, hf, low, env = null, now = true) {
       for (let i = 1; i < N; i++) {
         const step = radii[Math.min(N - 1, i + 1)] - radii[i], t0 = Math.max(6, 2.5 * Math.max(step, radii[i] * 6.28 / M));
         for (let j = 0; j < M; j++) {
-          const k = 3 * (i * M + j), x = P[k] - cx, y = P[k + 1], z = P[k + 2] - cz;
+          const k = 3 * (i * M + j), x = P[k], y = P[k + 1], z = P[k + 2];
           let top = -1;
           for (let t = t0; t < 14000; t *= 1.38) {
             const px = x + dx * t, pz = z + dz * t, r = Math.hypot(px, pz);
@@ -525,14 +554,28 @@ export function createTerrain(spec, hf, low, env = null, now = true) {
       }
     }
   }
-  function swap(cx, cz) {
-    centre.set(cx, cz);
-    for (const [name, a] of [['position', P], ['normal', NN], ['more', AX]]) { geo.attributes[name].array.set(a); geo.attributes[name].needsUpdate = true; }
+  function swap(c) {
+    centre.set(c.x, c.z); for (const m of self.meshes) m.position.set(c.x, 0, c.z); const d = self.done; self.done = null; d?.();
+    for (const [name, a] of [['position', P], ['normal', NN], ['more', AX], ['other', OT]]) { geo.attributes[name].array.set(a); geo.attributes[name].needsUpdate = true; }
   }
+  // second(x, z, height above the globe): 0..1, how much of a second kind of ground there is; meshes: one for each kind
+  const self = { second: null, meshes: [mesh] };
   let job = null;
-  if (now) { for (const _ of work(0, 0)); swap(0, 0); } else job = { x: 0, z: 0, it: work(0, 0) };
-  return {
-    mesh, Rmax, get ready() { return centre.x < 1e8; },
+  const start = (x, z) => { const c = { x, z }; return { c, it: work(c) }; };
+  if (now) { const j = start(hf.frame.x0, hf.frame.z0); for (const _ of j.it); swap(j.c); } else job = start(hf.frame.x0, hf.frame.z0);
+  return Object.assign(self, {
+    mesh, Rmax, setSun,
+    // the same ground once more in another material, and without one of them again
+    dress(m) { const o = new THREE.Mesh(geo, m); o.frustumCulled = false; o.receiveShadow = mesh.receiveShadow; o.position.copy(mesh.position); self.meshes.push(o); return o; },
+    undress(o) { self.meshes.splice(self.meshes.indexOf(o), 1); if (self.mesh === o) self.mesh = self.meshes[0]; o.removeFromParent(); o.material.dispose(); },
+    // everything again, where the grid is; done: called when it is there to see
+    again(done) { job = start(centre.x, centre.y); self.done = done; }, isReady: () => centre.x < 1e8,
+    // over into another frame; m: the matrix of it (carry in travel.js)
+    carry(m) {
+      if (job) { tiltPoints(P, m, job.c); shift(job.c, m); }
+      const c = { x: centre.x, z: centre.y }; tiltPoints(geo.attributes.position.array, m, c); shift(c, m); geo.attributes.position.needsUpdate = true;
+      centre.set(c.x, c.z); for (const o of self.meshes) o.position.set(c.x, 0, c.z);
+    },
     // share of the sun that the terrain lets through to (x, z)
     shadeAt(x, z) {
       const px = x - centre.x, pz = z - centre.y, i = Math.min(N - 1, Math.max(1, Math.round(ringAt(Math.hypot(px, pz), N, Rmax, NEAR))));
@@ -550,14 +593,14 @@ export function createTerrain(spec, hf, low, env = null, now = true) {
     // picture, or at once after a jump. A fast vehicle asks for the place where it will be, earlier and with more time.
     follow(x, z, ms = 2.5, off = 30) {
       const d = Math.hypot(x - centre.x, z - centre.y);
-      if (d > 200 + 8 * off && centre.x < 1e8) { job = null; for (const _ of work(x, z)); swap(x, z); return; }
-      if (!job && d > off) job = { x, z, it: work(x, z) };
+      if (d > 200 + 8 * off && centre.x < 1e8) { job = null; const j = start(x, z); for (const _ of j.it); swap(j.c); return; }
+      if (!job && d > off) job = start(x, z);
       if (!job) return;
       const t = performance.now();
-      while (performance.now() - t < ms) if (job.it.next().done) { swap(job.x, job.z); job = null; return; }
+      while (performance.now() - t < ms) if (job.it.next().done) { swap(job.c); job = null; return; }
     },
-    dispose() { geo.dispose(); mat.dispose(); },
-  };
+    dispose() { geo.dispose(); for (const m of self.meshes) m.material.dispose(); },
+  });
 }
 
 // Water: same polar layout at a constant level (with curvature). Waves are a sum of travelling sines (deep-water
@@ -676,19 +719,19 @@ export function createWater(spec, hf, Rmax, low, colors, atmoU, cloudU = {}, now
   const centre = new THREE.Vector2(1e9, 1e9);
   // worked out into spare arrays, ring by ring, and swapped in when complete
   const PW = new Float32Array(N * M * 3), DW = new Float32Array(N * M);
-  function* build(cx, cz) {
+  function* build(c) {
     const p = PW;
     for (let i = 0; i < N; i++) {
       for (let j = 0; j < M; j++) {
         const k = i * M + j, t = j / M * Math.PI * 2;
-        const x = cx + radii[i] * Math.cos(t), z = cz + radii[i] * Math.sin(t);
+        const px = radii[i] * Math.cos(t), pz = radii[i] * Math.sin(t), x = c.x + px, z = c.z + pz;
         const level = hf.waterAt(x, z), cell = i > 0 ? (radii[i] - radii[i - 1]) * 0.4 : 0;
-        p[3 * k] = x; p[3 * k + 1] = level; p[3 * k + 2] = z;
+        p[3 * k] = px; p[3 * k + 1] = level; p[3 * k + 2] = pz;
         DW[k] = level - hf.H(x, z, cell > 10 ? cell : 0);
       }
       yield;
     }
-    centre.set(cx, cz);
+    centre.set(c.x, c.z); mesh.position.set(c.x, 0, c.z);
     geo.attributes.position.array.set(PW); depthA.set(DW);
     geo.attributes.position.needsUpdate = true;
     geo.attributes.depth.needsUpdate = true;
@@ -705,15 +748,21 @@ export function createWater(spec, hf, Rmax, low, colors, atmoU, cloudU = {}, now
     geo.computeBoundingSphere();
   }
   let job = null;
-  if (now) for (const _ of build(0, 0)); else job = build(0, 0);
+  const start = (x, z) => { const c = { x, z }; return { c, it: build(c) }; };
+  if (now) for (const _ of start(hf.frame.x0, hf.frame.z0).it); else job = start(hf.frame.x0, hf.frame.z0);
   return {
     mesh, get ready() { return centre.x < 1e8; },
+    carry(m) {
+      if (job) { tiltPoints(PW, m, job.c); shift(job.c, m); }
+      const c = { x: centre.x, z: centre.y }; tiltPoints(geo.attributes.position.array, m, c); shift(c, m); geo.attributes.position.needsUpdate = true;
+      centre.set(c.x, c.z); mesh.position.set(c.x, 0, c.z);
+    },
     follow(x, z, ms = 2) {
       const d = Math.hypot(x - centre.x, z - centre.y);
-      if (d > 400 && centre.x < 1e8) { job = null; for (const _ of build(x, z)); return; }
-      if (!job && d > 45) job = build(x, z);
+      if (d > 400 && centre.x < 1e8) { job = null; for (const _ of start(x, z).it); return; }
+      if (!job && d > 45) job = start(x, z);
       const t = performance.now();
-      while (job && performance.now() - t < ms) if (job.next().done) job = null;
+      while (job && performance.now() - t < ms) if (job.it.next().done) job = null;
     },
     dispose() { geo.dispose(); mat.dispose(); },
   };

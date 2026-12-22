@@ -65,6 +65,8 @@ export function createDust(max) {
       for (const k in A) { const w = A[k].itemSize; A[k].addUpdateRange(all ? 0 : from * w, (all ? max : count) * w); A[k].needsUpdate = true; }      // (three.js forgets the ranges once they are uploaded)
       from = -1; count = 0;
     },
+    // over into another frame. go: takes a point there
+    carry(go) { const a = A.position.array; for (let k = 0; k < a.length; k += 3) { const p = go([a[k], a[k + 1], a[k + 2]]); a[k] = p[0]; a[k + 1] = p[1]; a[k + 2] = p[2]; } A.position.clearUpdateRanges(); A.position.needsUpdate = true; },
     clear() { A.info.array.fill(-1e6); A.info.clearUpdateRanges(); A.info.needsUpdate = true; },
     dispose() { g.dispose(); mat.dispose(); },
   };
@@ -115,7 +117,11 @@ export function createTracks(pieces = 900) {
     },
     lift(i) { last[i] = null; },
     flush() { if (dirty) { P.needsUpdate = U.needsUpdate = true; dirty = false; } },
-
+    carry(go) {
+      for (let k = 0; k < pos.length; k += 3) { if (!pos[k] && !pos[k + 2]) continue; const p = go([pos[k], pos[k + 1], pos[k + 2]]); pos[k] = p[0]; pos[k + 1] = p[1]; pos[k + 2] = p[2]; }
+      for (const l of last) if (l) { l.L = go(l.L); l.R = go(l.R); const p = go([l.x, l.L[1], l.z]); l.x = p[0]; l.z = p[2]; }
+      P.clearUpdateRanges(); P.needsUpdate = true;
+    },
     clear() { pos.fill(0); last.fill(null); P.clearUpdateRanges(); U.clearUpdateRanges(); P.needsUpdate = U.needsUpdate = true; },
     dispose() { g.dispose(); mat.dispose(); },
   };

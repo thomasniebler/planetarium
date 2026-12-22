@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { createField } from './field.js';
 import { createFrame, invertRows, heightAbove } from './frame.js';
 import { createGround, createClipmap, clipUniforms } from './clipmap.js';
-import { terrainMaterial, landingPad, groundView } from './terrain.js';
+import { terrainMaterial, landingPad } from './terrain.js';
 import { localGround, plainPlace } from './localground.js';
 import { createDeck } from './deck.js';
 import { smooth } from './noise.js';
@@ -61,8 +61,9 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
       const c = frame.u0, ex = unit(frame.bx.map((x, i) => x - dot(frame.bx, c) * c[i])), ny = cross(c, ex);
       v = { mode, c, ex, ny, rt: planet.view({ c: turnY(c, turn), e: turnY(ex, turn), n: turnY(ny, turn) }, HALF, low ? 512 : 2048, mode) }; views.add(v);
     }
+    const o = frame.place(0, 0, 0);
     const row = (a, k) => [dot(frame.bx, a) / k, dot(frame.by, a) / k, dot(frame.bz, a) / k];
-    return { v, rt: v.rt, M: new THREE.Matrix3().set(...row(v.ex, HALF), ...row(v.ny, HALF), ...row(v.c, 1)), O: new THREE.Vector3(dot(v.ex, frame.u0) / HALF, dot(v.ny, frame.u0) / HALF, dot(v.c, frame.u0)) };
+    return { v, rt: v.rt, M: new THREE.Matrix3().set(...row(v.ex, HALF), ...row(v.ny, HALF), ...row(v.c, 1)), O: new THREE.Vector3(dot(v.ex, o) / HALF, dot(v.ny, o) / HALF, dot(v.c, o)) };
   }
   function tidy() { for (const v of views) if (![cur?.far, cur?.clouds, next?.far].some((f) => f?.v === v)) { v.rt.dispose(); views.delete(v); } }
 
@@ -72,11 +73,14 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
     const view = far && { tFar: { value: far.rt.texture }, uFarM: { value: far.M }, uFarO: { value: far.O }, uFarK: { value: new THREE.Vector3(Math.min(5000, 0.1 * R), Math.min(20000, 0.3 * R), 1.05) } };
     const spec = { ...planet.specAt(frame, landing), ground: { field, frame, planet, far: view } }, w = { frame, spec, far, clouds: null, landing, set: null, compiled: !renderer.compileAsync, height: null };
     if (!planet.gas) {
-      const cu = clipUniforms(), mat = terrainMaterial(spec, low, env, { clip: cu, far: view }), mu = mat.userData.u;
-      mu.uDay.value = S.day ?? 1; mu.uSunDirW.value.fromArray(spec.sun.dir).normalize();
-      ground.use(frame, spec.sun.dir); w.set = createClipmap(ground, frame, mat, cu, low);
+      w.set = drawn(frame, spec, view);
     }
     return w;
+  }
+  function drawn(frame, spec, view) {
+    const cu = clipUniforms(), mat = terrainMaterial(spec, low, env, { clip: cu, far: view }), mu = mat.userData.u;
+    mu.uDay.value = S.day ?? 1; mu.uSunDirW.value.fromArray(spec.sun.dir).normalize();
+    ground.use(frame, spec.sun.dir); return createClipmap(ground, frame, mat, cu, low);
   }
   function drop(w) { if (!w) return; w.set?.dispose(); }
   // everything is seen from w's frame from now on
@@ -135,7 +139,7 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
 
     // which frame next: the landing site's on the way down, else one below the ship once it has gone far from this one's middle
     if (!next && !rise && !queue.length) {
-      const near = Math.min(7000, 0.05 * R), level = Math.hypot(pos[0], pos[2]), down = -dot(v3.toArray(), up);
+      const near = Math.min(7000, 0.05 * R), level = Math.hypot(pos[0] - cur.frame.x0, pos[2] - cur.frame.z0), down = -dot(v3.toArray(), up);
       if (cur.landing) { if (level > Math.max(4 * alt, 900, cur.far0 ?? 0) || alt > 1.7 * near) leaveSite(); if (cur) cur.far0 = cur.far0 && Math.min(cur.far0, 1.2 * level + 900); }
       else if (alt < near && p.throttle > 0.02 && down > 0.12) next = land(down);
       else if (level > Math.max(0.02 * R, 5 * alt) + Math.min(3000, 0.003 * R)) next = settle(u);
@@ -217,7 +221,7 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
   const seat = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 60 };
   function goal() {       // where the ship's window is once it stands
     if (site?.done) return cabin(seat, 0).pos;
-    return seat.pos.set(0, (planet.gas ? 0 : field.height(cur.frame.u0)) + cabin.high, 0);
+    return seat.pos.set(cur.frame.x0, (planet.gas ? 0 : field.height(cur.frame.u0)) + cabin.high, cur.frame.z0);
   }
   const out = (speed, more) => ({ pos: cur.frame.fromFrame(pos), quat: q.clone().premultiply(qi.copy(qf).invert()), speed, ...more });
   // Moves the ship where that is needed. p: as in fly(), after the ship has gone `speed` m/s along its nose for dt;
@@ -289,8 +293,19 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
       arrive({ pos: camera.position.clone(), quat: camera.quaternion.clone(), fov: camera.fov });
       return cur.spec;
     },
+    // one has walked into another frame (travel.js); the ground as it is drawn from the air follows when it is needed
+    reframe(frame) {
+      if (!cur) return; cur.frame = frame; cur.stale = true;
+      if (cur.far) { const v = cur.far = farView(frame, 0), u = cur.spec.ground.far; u.tFar.value = v.rt.texture; u.uFarM.value.copy(v.M); u.uFarO.value.copy(v.O); }
+      cur.clouds = null; tidy();
+    },
+    // the map around, for wherever one gets to
+    explore(u) { if (!planet) return; want(u, 20000); load(); },
     // before take-off: the ground as it is drawn from the air
     warm() {
+      if (cur.stale) {
+        cur.stale = false; cur.spec = S.spec; if (cur.set) { cur.set.dispose(); cur.set = drawn(cur.frame, S.spec, cur.spec.ground.far); cur.set.uniforms.uSink.value = 1; } dress(cur);
+      }
       if (cur.height === null && !cur.clouds) dress(cur);
       if (!cur.set) return;
       if (!cur.set.group.parent) scene.add(cur.set.group); cur.set.group.visible = false;

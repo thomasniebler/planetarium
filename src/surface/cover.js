@@ -13,17 +13,19 @@ const NT = 128, TEX_M = 0.75;       // texels per side, metres per texel: 96 m s
 // The height map: a texel (i, j) always stands for the world position nearest to the walker that is i, j modulo the
 // size, so moving on by one texel means filling in one row or column.
 // ok(x, z): height, or null where nothing may stand; shade(x, z): share of the sun not blocked by the terrain
-export function createNearMap(H, ok, shade = () => 1) {
+// ok2: the same for a second kind of cover, where two kinds of ground meet
+export function createNearMap(H, ok, shade = () => 1, ok2 = () => null) {
   const data = new Float32Array(NT * NT * 4);
   const tex = new THREE.DataTexture(data, NT, NT, THREE.RGBAFormat, THREE.FloatType);
-  let ci = null, cj = null;
+  let ci = null, cj = null, old = NT;       // old: rows up to there have been gone over again (see refresh)
   const mod = (a) => ((a % NT) + NT) % NT;
   function fill(i, j) {
     const x = (i + 0.5) * TEX_M, z = (j + 0.5) * TEX_M, k = 4 * (mod(j) * NT + mod(i));
-    data[k] = H(x, z); data[k + 1] = ok(x, z) === null ? 0 : 1; data[k + 2] = shade(x, z);
+    data[k] = H(x, z); data[k + 1] = ok(x, z) === null ? 0 : 1; data[k + 2] = shade(x, z); data[k + 3] = ok2(x, z) === null ? 0 : 1;
   }
   function update(x, z) {
     const ni = Math.round(x / TEX_M) - NT / 2, nj = Math.round(z / TEX_M) - NT / 2;
+    if (old < NT && ci !== null) { const to = Math.min(NT, old + 6); for (; old < to; old++) for (let i = ci; i < ci + NT; i++) fill(i, cj + old); tex.needsUpdate = true; }
     if (ni === ci && nj === cj) return;
     const all = ci === null || Math.abs(ni - ci) > 24 || Math.abs(nj - cj) > 24;
     for (let j = nj; j < nj + NT; j++) {
@@ -34,11 +36,17 @@ export function createNearMap(H, ok, shade = () => 1) {
     }
     ci = ni; cj = nj; tex.needsUpdate = true;
   }
-  return { tex, update, dispose() { tex.dispose(); } };
+  // over into another frame (carry in travel.js); far: x and z start again
+  function carry(m, far) {
+    if (far || ci === null) { ci = cj = null; return; }
+    for (let j = cj; j < cj + NT; j++) for (let i = ci; i < ci + NT; i++) { const k = 4 * (mod(j) * NT + mod(i)); data[k] = m[1][0] * (i + 0.5) * TEX_M + m[1][1] * data[k] + m[1][2] * (j + 0.5) * TEX_M + m[1][3]; }
+    tex.needsUpdate = true;
+  }
+  return { tex, update, carry, refresh() { old = 0; }, dispose() { tex.dispose(); } };
 }
 
 const NEAR_GLSL = /* glsl */`
-uniform highp sampler2D tNear; uniform vec3 uEye;
+uniform highp sampler2D tNear; uniform vec3 uEye; uniform vec2 uFoot;    // uFoot: whole metres near the eye, which all points are drawn relative to
 vec4 nearAt(vec2 p) {
   vec2 q = p / ${TEX_M.toFixed(3)} - 0.5, b = floor(q), f = q - b; ivec2 i = ivec2(b);
   #define NTAP(a, c) texelFetch(tNear, ((i + ivec2(a, c)) % ${NT} + ${NT}) % ${NT}, 0)
@@ -76,20 +84,21 @@ function tuft(blades, segs) {
   return g;
 }
 
-export function createGrass({ spec, near, ground, windK, cloudU }) {
+// second: it grows where ok2 allows
+export function createGrass({ spec, near, ground, windK, cloudU, second = false }) {
   const u = {
-    tNear: { value: near.tex }, uEye: { value: new THREE.Vector3() }, uTime: { value: 0 }, uWindK: { value: windK },
-    uC1: ground.uC1, uC2: ground.uC2, tMap: ground.tMap, uMapHalf: ground.uMapHalf, uSunCol: ground.uSunCol, uSunDirW: ground.uSunDirW, ...cloudU,
+    tNear: { value: near.tex }, uEye: { value: new THREE.Vector3() }, uFoot: { value: new THREE.Vector2() }, uTime: { value: 0 }, uWindK: { value: windK },
+    uC1: ground.uC1, uC2: ground.uC2, tMap: ground.tMap, uMapHalf: ground.uMapHalf, uMapO: ground.uMapO, uSunCol: ground.uSunCol, uSunDirW: ground.uSunDirW, ...cloudU,
   };
   const sea = spec.kind === 'ocean', map = !!ground.tMap.value;
   const group = new THREE.Group(), meshes = [];
   // two belts: thick and fine at one's feet, thinner and coarser further out
   for (const [n, side, blades, segs, wide, seed] of [[42000, 30, 13, 4, 0.9, 3], [42000, 92, 7, 2, 2.6, 7]]) {
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
-    patchMaterial(mat, `grass-${side}${sea ? '-sea' : ''}${map ? '-map' : ''}`, {
+    patchMaterial(mat, `grass-${side}${sea ? '-sea' : ''}${map ? '-map' : ''}${second ? '-2' : ''}`, {
       uniforms: u,
       vertexPars: `${GLSL_NOISE.replace(/\/\/ Bump the[\s\S]*$/, '')}${GRASS_GLSL}${NEAR_GLSL}
-        attribute vec4 blade; attribute vec2 spot; attribute vec4 dice; uniform float uTime, uWindK, uMapHalf; uniform vec3 uC1, uC2; uniform sampler2D tMap;
+        attribute vec4 blade; attribute vec2 spot; attribute vec4 dice; uniform float uTime, uWindK, uMapHalf; uniform vec2 uMapO; uniform vec3 uC1, uC2; uniform sampler2D tMap;
         varying vec3 vTone; varying vec3 vGN; varying vec3 vWPg; varying vec2 vTS;`,
       vertexNormal: `
         vec2 gxz = spot + floor((uEye.xz - spot) / ${side.toFixed(1)} + 0.5) * ${side.toFixed(1)};
@@ -97,7 +106,7 @@ export function createGrass({ spec, near, ground, windK, cloudU }) {
         vec4 gnd = nearAt(gxz);
         float n0 = svn(gxz * 0.0021), n1 = sfbm(gxz * 0.012), patchy = svn(gxz * 0.13) * 0.6 + svn(gxz * 0.47) * 0.4;
         // each tuft has its own distance at which it disappears, so the meadow thins out instead of ending
-        float size = smoothstep(1.0, 0.86, gd / (0.45 + 0.55 * dice.x)) * step(0.99, gnd.y) * smoothstep(0.24, 0.5, patchy + 0.12 * dice.y);
+        float size = smoothstep(1.0, 0.86, gd / (0.45 + 0.55 * dice.x)) * step(0.99, gnd.${second ? 'w' : 'y'}) * smoothstep(0.24, 0.5, patchy + 0.12 * dice.y);
         ${side > 50 ? 'size *= smoothstep(6.0, 13.0, distance(gxz, uEye.xz));' : ''}                                    // (coarse blades: not at one's feet)
         size *= mix(1.0, 0.62, smoothstep(0.76, 0.84, svn(gxz * 0.09) * 0.7 + svn(gxz * 0.4) * 0.3));      // worn spots of the ground texture
         float gh = size * (0.13 + 0.2 * dice.y * dice.y + 0.22 * smoothstep(0.45, 0.85, patchy)) * blade.z;
@@ -108,22 +117,22 @@ export function createGrass({ spec, near, ground, windK, cloudU }) {
         vec2 lean = gdir * (0.12 + 0.5 * blade.w * blade.w) + vec2(0.85, 0.5) * uWindK * (gust * 0.9 + 0.12 * ripple);
         vec2 off = lean * gt * gt * gh;
         float gw = (0.0017 + 0.0019 * dice.w) * ${wide.toFixed(1)} * (1.0 - 0.75 * gt) * size * (1.0 + 1.4 * gd);
-        vec2 at = gxz + position.xz * size * ${(1 + wide * 0.35).toFixed(2)} + off + vec2(-gdir.y, gdir.x) * blade.x * gw;
+        vec2 at = gxz - uFoot + position.xz * size * ${(1 + wide * 0.35).toFixed(2)} + off + vec2(-gdir.y, gdir.x) * blade.x * gw;
         vec3 gP = vec3(at.x, nearAt(gxz + position.xz * size).x - 0.015 + gt * gh * (1.0 - 0.28 * dot(lean, lean) * gt), at.y);
         objectNormal = normalize(vec3(gdir.x * 0.5 + blade.x * -gdir.y * 0.35, 1.0, gdir.y * 0.5 + blade.x * gdir.x * 0.35));
-        vGN = objectNormal; vWPg = gP; vTS = vec2(gt, gnd.z);
+        vGN = objectNormal; vWPg = vec3(gP.x + uFoot.x, gP.y, gP.z + uFoot.y); vTS = vec2(gt, gnd.z);
         vec3 tone = ${sea ? 'uC2 * (0.75 + 0.5 * n1)' : 'grassTone(uC1, uC2, n0, n1)'} * ${(ALBEDO[spec.kind] ?? 0.45).toFixed(2)};
         float straw = step(0.86, fract(dice.w * 7.0 + blade.w));
         tone = mix(tone, dot(tone, vec3(0.4, 0.5, 0.1)) * vec3(1.75, 1.45, 0.75), straw * 0.8) * (0.8 + 0.5 * fract(blade.w * 5.0 + dice.w));
-        ${map ? 'tone *= 3.0 * texture2D(tMap, vec2(gxz.x, -gxz.y) / uMapHalf * 0.5 + 0.5).rgb;' : ''}
+        ${map ? 'tone *= 3.0 * texture2D(tMap, vec2(gxz.x - uMapO.x, uMapO.y - gxz.y) / uMapHalf * 0.5 + 0.5).rgb;' : ''}
         vTone = tone * mix(0.3, 1.25, gt);                       // little light gets down to the roots`,
       vertexBegin: 'transformed = gP;',
       fragPars: `${CLOUD_GLSL} varying vec3 vTone; varying vec3 vGN; varying vec3 vWPg; varying vec2 vTS; uniform vec3 uSunCol, uSunDirW;`,
-      fragColor: 'diffuseColor.rgb = vTone; float sunVis = vTS.y * cloudSun(vWPg);',
+      fragColor: 'vec3 tone = max(vTone, 0.0); diffuseColor.rgb = tone; float sunVis = clamp(vTS.y, 0.0, 1.0) * cloudSun(vWPg);',        // (blades thinner than a pixel can get values from beyond their edges)
       fragNormal: 'normal = normalize(mat3(viewMatrix) * vGN);',
       // blades let light through: bright when one looks towards the sun
       fragEmissive: `vec3 toEye = normalize(cameraPosition - vWPg);
-        totalEmissiveRadiance += vTone * vec3(1.05, 1.0, 0.45) * uSunCol * sunVis * vTS.x * 0.32 * pow(max(dot(-toEye, uSunDirW), 0.0), 3.0);`,
+        totalEmissiveRadiance += tone * vec3(1.05, 1.0, 0.45) * uSunCol * sunVis * clamp(vTS.x, 0.0, 1.0) * 0.32 * pow(max(dot(-toEye, uSunDirW), 0.0), 3.0);`,
       sunVis: 'sunVis',
     });
     const mesh = new THREE.Mesh(scatter(tuft(blades, segs), n, side, spec.seed * 5 + seed), mat);
@@ -132,17 +141,17 @@ export function createGrass({ spec, near, ground, windK, cloudU }) {
   }
   return {
     mesh: group,
-    update(x, y, z, t) { near.update(x, z); u.uEye.value.set(x, y, z); u.uTime.value = t; },
+    update(x, y, z, t) { near.update(x, z); u.uEye.value.set(x, y, z); u.uFoot.value.set(Math.round(x), Math.round(z)); group.position.set(Math.round(x), 0, Math.round(z)); u.uTime.value = t; },
     setDensity(k) { for (const m of meshes) m.geometry.instanceCount = Math.round(m.userData.full * k); },
-    dispose() { for (const m of meshes) { m.geometry.dispose(); m.material.dispose(); } near.dispose(); },
+    dispose() { for (const m of meshes) { m.geometry.dispose(); m.material.dispose(); } },
   };
 }
 
 // ---- stones --------------------------------------------------------------------------------------------------------
 // Pebbles to knee-high blocks, many small and few large ones, lying in drifts.
-export function createStones({ spec, near, rockU, cloudU, count = 9000, dens = 1 }) {
+export function createStones({ spec, near, rockU, cloudU, count = 9000, dens = 1, second = false }) {
   const side = 64, sharp = spec.kind === 'ice' || spec.kind === 'lava';   // (small ones are broken pieces: always with flat faces)
-  const u = { tNear: { value: near.tex }, uEye: { value: new THREE.Vector3() }, ...rockU, ...cloudU };
+  const u = { tNear: { value: near.tex }, uEye: { value: new THREE.Vector3() }, uFoot: { value: new THREE.Vector2() }, ...rockU, ...cloudU };
   const PLACE = `
     vec2 gxz = spot + floor((uEye.xz - spot) / ${side.toFixed(1)} + 0.5) * ${side.toFixed(1)};
     vec4 gnd = nearAt(gxz);
@@ -150,19 +159,19 @@ export function createStones({ spec, near, rockU, cloudU, count = 9000, dens = 1
     float size = (0.018 + 0.05 * dice.x + 0.42 * pow(dice.x, 14.0)) * smoothstep(${(0.62 - 0.3 * dens).toFixed(2)}, 0.62, drift + 0.25 * (dice.y - 0.5));
     // small ones vanish first with distance
     float gd = distance(gxz, uEye.xz);
-    size *= step(0.99, gnd.y) * smoothstep(${(side / 2).toFixed(1)}, ${(side / 2 - 4).toFixed(1)}, gd) * smoothstep(0.0011, 0.0022, size / max(gd, 1.0));
+    size *= step(0.99, gnd.${second ? 'w' : 'y'}) * smoothstep(${(side / 2).toFixed(1)}, ${(side / 2 - 4).toFixed(1)}, gd) * smoothstep(0.0011, 0.0022, size / max(gd, 1.0));
     float a1 = dice.z * 6.283, a2 = (dice.w - 0.5) * 0.9;
     mat3 turn = mat3(cos(a1), 0.0, -sin(a1), 0.0, 1.0, 0.0, sin(a1), 0.0, cos(a1)) * mat3(1.0, 0.0, 0.0, 0.0, cos(a2), sin(a2), 0.0, -sin(a2), cos(a2));
     vec3 form = vec3(1.0, 0.65 + 0.5 * dice.w, 0.7 + 0.5 * dice.y);
-    vec3 gP = turn * (position * form) * size + vec3(gxz.x, gnd.x + size * 0.18, gxz.y);`;
+    vec3 gP = turn * (position * form) * size + vec3(gxz.x - uFoot.x, gnd.x + size * 0.18, gxz.y - uFoot.y);`;
   const PARS = `${GLSL_NOISE.replace(/\/\/ Bump the[\s\S]*$/, '')}${NEAR_GLSL} attribute vec2 spot; attribute vec4 dice;`;
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
-  patchMaterial(mat, 'stones' + (sharp ? '-sharp' : '') + dens, {
+  patchMaterial(mat, 'stones' + (sharp ? '-sharp' : '') + dens + (second ? '-2' : ''), {
     uniforms: u,
     vertexPars: `${PARS} varying vec3 vWP; varying vec3 vWN; varying vec4 vRk;`,
     vertexNormal: `${PLACE}
       objectNormal = normalize(turn * (objectNormal / form));
-      vWP = gP; vWN = objectNormal; vRk = vec4(fract(dice.w * 13.0 + dice.y), smoothstep(-0.7, 0.3, position.y), gnd.z, 0.35);`,
+      vWP = vec3(gP.x + uFoot.x, gP.y, gP.z + uFoot.y); vWN = objectNormal; vRk = vec4(fract(dice.w * 13.0 + dice.y), smoothstep(-0.7, 0.3, position.y), gnd.z, 0.35);`,
     vertexBegin: 'transformed = gP;',
     ...ROCK_FRAG,
   });
@@ -170,7 +179,7 @@ export function createStones({ spec, near, rockU, cloudU, count = 9000, dens = 1
   const mesh = new THREE.Mesh(scatter(base, count, side, spec.seed * 5 + 11), mat);
   mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
   const dm = new THREE.MeshDepthMaterial();
-  dm.customProgramCacheKey = () => 'stones-depth' + dens;
+  dm.customProgramCacheKey = () => 'stones-depth' + dens + (second ? '-2' : '');
   dm.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${PARS}`).replace('#include <begin_vertex>', `${PLACE} vec3 transformed = gP;`);
@@ -178,8 +187,8 @@ export function createStones({ spec, near, rockU, cloudU, count = 9000, dens = 1
   mesh.customDepthMaterial = dm;
   return {
     mesh,
-    update(x, y, z) { near.update(x, z); u.uEye.value.set(x, y, z); },
+    update(x, y, z) { near.update(x, z); u.uEye.value.set(x, y, z); u.uFoot.value.set(Math.round(x), Math.round(z)); mesh.position.set(Math.round(x), 0, Math.round(z)); },
     setDensity(k) { mesh.geometry.instanceCount = Math.round(count * k); },
-    dispose() { mesh.geometry.dispose(); mat.dispose(); dm.dispose(); near.dispose(); },
+    dispose() { mesh.geometry.dispose(); mat.dispose(); dm.dispose(); },
   };
 }

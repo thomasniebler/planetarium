@@ -21,19 +21,20 @@ export function pedalsAt({ x, y }) {
 // How fast one walks: up to walking speed over most of the way, a run at the rim. In multiples of walking speed.
 export const paceAt = (m, run) => (m < 0.75 ? m / 0.75 : 1 + (Math.min(1, m) - 0.75) / 0.25 * (run - 1));
 
-// s: { mode: 'space' | 'earth' | 'ship' | 'walk' | 'drive', local, near, weapon, paused, use, takeoff, call, carrying }
+// s: { mode: 'space' | 'earth' | 'ship' | 'walk' | 'drive', local, near, weapon, paused, use, takeoff, call, callship, carrying }
 // → [code, label, options]; hold: works as long as it is held; more: behind the "More" button; now: only offered here
 export function buttonsFor(s) {
   switch (s.mode) {
     case 'walk': return [
       ['Space', 'Jump'], ['KeyF', 'Laser', { look: true }],
       s.use && ['KeyE', s.use, { now: true }], s.takeoff && ['KeyT', 'Take off', { now: true }],
-      s.call && ['KeyV', 'Call rover', { more: true }], s.carrying && ['KeyG', 'Drop', { more: true }],
+      s.call && ['KeyV', 'Call rover', { more: true }], s.callship && ['KeyB', 'Call ship', { more: true }], s.carrying && ['KeyG', 'Drop', { more: true }],
       ['KeyH', 'Drink', { more: true }], ['KeyP', 'You know', { more: true }], ['KeyM', 'Sound', { more: true }]].filter(Boolean);
     case 'drive': return [
       ['ShiftLeft', 'Boost', { hold: true }], ['Space', 'Brake', { hold: true }], ['KeyE', 'Get out'],
       s.takeoff && ['KeyT', 'Take off', { now: true }],
       ['KeyC', 'View', { more: true }], ['KeyF', 'Laser', { more: true, look: true }], ['KeyL', 'Lights', { more: true }],
+      s.callship && ['KeyB', 'Call ship', { more: true }],
       ['KeyR', 'Upright', { more: true }], ['KeyM', 'Sound', { more: true }]].filter(Boolean);
     case 'ship': return [
       ['KeyW', 'Faster', { hold: true, left: true }], ['KeyS', 'Slower', { hold: true, left: true }],
@@ -53,7 +54,7 @@ export function buttonsFor(s) {
 const WORDS = [
   [/^(E: .*|T: take off)$/, ''],                                               // the button itself says so
   [/ E gets in\./, ' Go to it to get in.'], [/ Press T to take off\./, ' You can take off here.'],
-  [/ and press E\./, '.'], [/ WASD drives, Shift is the booster.*$/, ' The stick drives. In the air, hold Brake and move the stick for flips and rolls.'],
+  [/ B calls the ship\./, ' Call ship brings it.'], [/ and press E\./, '.'], [/ WASD drives, Shift is the booster.*$/, ' The stick drives. In the air, hold Brake and move the stick for flips and rolls.'],
   [/Press R to put everything back\./, 'Solar system → Reset puts everything back.'], [/ R brings everything back\./, ''],
   [/press F to take the ship/, 'take the Spaceship'], [/Steer or press X to take over/, 'Steer or tap Stop to take over'], [/, or press L\./, ', or tap Land.'],
   [/W or the wheel: throttle up; click a name/, 'Hold Faster; tap a name'], [/Click a name to turn towards it, then W or the wheel – or J to fly there by itself\./, 'Tap a name to turn towards it, then hold Faster, or tap Fly there.'],

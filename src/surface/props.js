@@ -91,10 +91,10 @@ export function rockUniforms(spec, env) {
   return { uC1: { value: new THREE.Color().fromArray(c1) }, uC2: { value: new THREE.Color().fromArray(c2) }, uAlb: { value: living ? 0.6 : (ALBEDO[spec.kind] ?? 0.8) * 0.95 },
     tGA: env.tex.use('sand'), tGR: env.tex.use('rock') };
 }
-export function rockMaterialHQ(spec, env, sharp) {
+export function rockMaterialHQ(spec, env, sharp, rockU = rockUniforms(spec, env)) {
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: !!sharp });
   patchMaterial(mat, 'rock-hq' + (sharp ? '-sharp' : ''), {
-    uniforms: { ...rockUniforms(spec, env), ...env.cloudU },
+    uniforms: { ...rockU, ...env.cloudU },
     vertexPars: 'varying vec3 vWP; varying vec3 vWN; varying vec4 vRk;',
     vertexMain: `vWP = sWorld.xyz; vWN = objectNormal; float seed = 0.0, sz = 1.0;
       #ifdef USE_INSTANCING
