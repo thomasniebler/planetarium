@@ -102,7 +102,8 @@ const SECTIONS = [
     </table>
     <h4>The rover</h4>
     <p>It waits next to the ship on every world with solid ground. Walk up to it and press E. How fast it gets depends on the real air
-    (about 60 km/h on Venus, over 300 on the Moon), how far it jumps on the real gravity. It also floats. Ground-only stability assistance holds the direction you steer; sharp turns reduce speed automatically.</p>
+    (about 60 km/h on Venus, over 300 on the Moon), how far it jumps on the real gravity. It also floats. Ground-only stability assistance holds the direction you steer; sharp turns reduce speed automatically.
+    On Mars, mind the limit: 100 km/h, as outside any German town. The speed camera and the office behind it are invented; the fines, and the time an objection takes to Earth and back, are real.</p>
     <table>
       <tr><td>W A S D or arrow keys</td><td>drive, brake and reverse, steer</td></tr>
       <tr><td>Shift</td><td>booster</td></tr>

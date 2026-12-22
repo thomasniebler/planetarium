@@ -66,6 +66,7 @@ export function createCar({ scene, low, camera, hooks }) {
   // the few that matter in this picture
   function gather(x, z, reach) {
     W.near = []; W.bumps = []; nearTrees(x, z); nearRocks(); W.at = [x, z]; if (W.city !== W.world.towers?.version) fillGrid();
+    const trap = hooks.trap?.(); if (trap && Math.hypot(trap.x - x, trap.z - z) < reach) W.near.push({ x: trap.x, z: trap.z, r: 0.1, top: trap.y + 2.8, what: 'trap', breaks: 4, cost: 0.04, alive: () => true });
     if (W.world.town) W.near.push(...hooks.houses(x, z, reach));
     const seen = new Set();
     for (const g of [W.grid, W.trees, W.boulders]) if (g) for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((z - reach) / CELL); j <= Math.floor((z + reach) / CELL); j++) {
@@ -84,6 +85,7 @@ export function createCar({ scene, low, camera, hooks }) {
 
   function onHit(e) {
     const p = W.phys.state.p;
+    if (e.what === 'broke' && e.solid.what === 'trap') { hooks.ranOver(); cam.shake = Math.max(cam.shake, 0.4); sound.knock(0.7); return; }
     if (e.what === 'broke') {
       const o = e.solid, r = o.ref; r.alive = false;
       if (o.what === 'rock') {
@@ -356,6 +358,7 @@ export function createCar({ scene, low, camera, hooks }) {
     ahead(out) { const s = W.phys.state; out.x = s.p[0] + s.v[0] * 0.55; out.z = s.p[2] + s.v[2] * 0.55; return Math.hypot(s.v[0], s.v[2]); },
     position: (v) => v.set(...W.phys.state.p),
     velocity: (v) => v.set(...W.phys.state.v),
+    motion: () => ({ p: W.phys.state.p, v: W.phys.state.v }),
     yaw: () => W.phys.yaw(),
     muzzle: (v) => model.root.localToWorld(v.set(0, 1.38, -0.1)),
     mouse(dx, dy) { cam.idle = 0; cam.lookYaw = THREE.MathUtils.clamp(cam.lookYaw - dx * 0.0025, -3.1, 3.1); cam.lookPitch = THREE.MathUtils.clamp(cam.lookPitch - dy * 0.0022, -1, S.view === 'chase' ? 0.3 : 1); },

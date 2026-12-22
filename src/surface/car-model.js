@@ -9,7 +9,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
 
 // light scattered in the eye: falls off steeply, so that it has no visible rim against the night
-function glareTexture() {
+export function glareTexture() {
   const n = 64, d = new Uint8Array(n * n * 4).fill(255);
   for (let i = 0; i < n * n; i++) { const r = Math.hypot(i % n - 31.5, Math.floor(i / n) - 31.5) / 32, f = Math.max(0, 1 - r); d[4 * i + 3] = 255 * f * f * f / (1 + 12 * r * r); }
   const t = new THREE.DataTexture(d, n, n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
