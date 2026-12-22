@@ -6,11 +6,7 @@ Things that would be fun (or useful) to add later. Nothing here is implemented y
 - **Blinking micro black hole near Uranus** – stationary, pops in and out of existence at random
   intervals; while it exists it has real mass, so Uranus' moons get yanked around. Tiny lensing shader.
 - **Planet slingshot** – grab any planet with the mouse and fling it; velocity = drag vector.
-- **"Oops" button** – deletes the Sun. Everything leaves in a straight line, politely.
-- **Pluto's revenge** – Pluto (with its heart) returns with Jupiter's mass and a grudge.
 - **Death Star moon** around a gas giant; fires a green beam at whatever is focused.
-- **Teapot** – Russell's teapot in orbit between Earth and Mars, too small to find unless you know.
-- **Tesla Roadster / Starman** on its real heliocentric orbit.
 - **Moon made of cheese** texture toggle; flat-Earth toggle (a disc, physics unchanged, turtle optional).
 - **Planet billiards** – enable collisions: bodies merge (or shatter into debris) on impact.
 - **Gravity sign flip** – G < 0, everything repels. Also: gravity that pulses to a beat.

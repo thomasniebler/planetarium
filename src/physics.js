@@ -11,7 +11,7 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
-function elementsToState(el, mu, tDays) {
+export function elementsToState(el, mu, tDays) {
   const [a, e, I, L, varpi, Om] = el;
   const n = Math.sqrt(mu / (a * a * a));
   let M = (L - varpi) * D + n * tDays;
@@ -58,6 +58,7 @@ export class Sim {
     this.events = [];                         // collisions since the caller last drained this: { dead, into, t }
     this.sweep = 0;                           // how far two bodies can approach each other in the current step (AU)
     this.index = new Map(defs.map((d, i) => [d.name, i]));
+    this.tracers = null;                      // things that feel gravity but weigh nothing (see trace)
     defs.forEach((d, i) => {
       this.baseMass[i] = d.mass ?? d.massKg / MSUN_KG;
       if (d.parent) { this.parent[i] = this.index.get(d.parent); this.isMoon[i] = 1; }
@@ -116,6 +117,27 @@ export class Sim {
     this.updateMasses();
   }
 
+  // Things too light to pull on anything: they fall like everything else, in the same steps, and nothing notices them.
+  // states: [{ r, v }], relative to the Sun (AU, AU/day).
+  trace(states) {
+    const n = states.length, T = (this.tracers = { n, pos: new Float64Array(3 * n), vel: new Float64Array(3 * n), acc: new Float64Array(3 * n) });
+    states.forEach(({ r, v }, i) => { for (let k = 0; k < 3; k++) { T.pos[3 * i + k] = this.pos[k] + r[k]; T.vel[3 * i + k] = this.vel[k] + v[k]; } });
+    this.pullTracers();
+  }
+
+  pullTracers() {
+    const { pos, mass, tracers: { n, pos: p, acc } } = this, G = G0 * this.gMult;
+    acc.fill(0);
+    for (let j = 0; j < this.n; j++) {
+      if (!(mass[j] > 0)) continue;
+      for (let i = 0; i < 3 * n; i += 3) {
+        const dx = pos[3 * j] - p[i], dy = pos[3 * j + 1] - p[i + 1], dz = pos[3 * j + 2] - p[i + 2], r2 = dx * dx + dy * dy + dz * dz + EPS2;
+        const a = (G * mass[j]) / (r2 * Math.sqrt(r2));
+        acc[i] += dx * a; acc[i + 1] += dy * a; acc[i + 2] += dz * a;
+      }
+    }
+  }
+
   // Wake a guest body (bodies.js: guest) at a position and velocity given relative to the Sun (AU, AU/day).
   summon(i, r, v) {
     for (let k = 0; k < 3; k++) { this.pos[3 * i + k] = this.pos[k] + r[k]; this.vel[3 * i + k] = this.vel[k] + v[k]; }
@@ -151,6 +173,7 @@ export class Sim {
       }
       acc[ix] += ax; acc[ix + 1] += ay; acc[ix + 2] += az;
     }
+    if (this.tracers) this.pullTracers();
     return hits;
   }
 
@@ -198,10 +221,11 @@ export class Sim {
     let steps = Math.min(MAX_STEPS, Math.ceil(Math.abs(simDt) / MAX_DT));
     let dt = simDt / steps;
     if (Math.abs(dt) > HARD_DT) dt = Math.sign(dt) * HARD_DT; // too fast for this frame: fall behind rather than blow up
-    const { pos, vel, acc, alive } = this, m = pos.length, h = dt / 2;
+    const { pos, vel, acc, alive, tracers: T } = this, m = pos.length, h = dt / 2, mt = T ? T.pos.length : 0;
     for (let s = 0; s < steps; s++) {
       let vmax = 0;
       for (let k = 0; k < m; k++) { vel[k] += acc[k] * h; pos[k] += vel[k] * dt; const a = Math.abs(vel[k]); if (a > vmax) vmax = a; }
+      for (let k = 0; k < mt; k++) { T.vel[k] += T.acc[k] * h; T.pos[k] += T.vel[k] * dt; }
       this.sweep = 3.5 * vmax * Math.abs(dt); // two bodies at up to sqrt(3)·vmax each
       const hits = this.computeAcc();
       this.sweep = 0;
@@ -215,6 +239,7 @@ export class Sim {
         if (merged) this.updateMasses();
       }
       for (let k = 0; k < m; k++) vel[k] += acc[k] * h;
+      for (let k = 0; k < mt; k++) T.vel[k] += T.acc[k] * h;
       // a swallowed body rides along inside the one that swallowed it
       for (let i = 0; i < this.n; i++) if (!alive[i] && this.mergedInto[i] >= 0) {
         let o = this.mergedInto[i]; while (!alive[o]) o = this.mergedInto[o];
@@ -232,22 +257,27 @@ export class Sim {
     const mu = G0 * this.gMult * (this.mass[i] + this.mass[j]);
     const r = [0, 1, 2].map((k) => pos[3 * i + k] - pos[3 * j + k]);
     const v = [0, 1, 2].map((k) => vel[3 * i + k] - vel[3 * j + k]);
-    const rl = Math.hypot(...r), v2 = dot(v, v);
-    const out = { r, v, dist: rl, speed: Math.sqrt(v2), mu, bound: false };
-    if (!(mu > 1e-18)) return out;
-    const h = cross(r, v), hl = Math.hypot(...h);
-    if (hl < 1e-18) return out;
-    const vxh = cross(v, h);
-    const ev = [0, 1, 2].map((k) => vxh[k] / mu - r[k] / rl);
-    const e = Math.hypot(...ev);
-    const energy = v2 / 2 - mu / rl;
-    if (Math.abs(energy) < 1e-18) return out;
-    const a = -mu / (2 * energy);
-    const P = e > 1e-9 ? ev.map((x) => x / e) : r.map((x) => x / rl);
-    const Q = cross(h.map((x) => x / hl), P);
-    out.a = a; out.e = e; out.P = P; out.Q = Q;
-    out.bound = e < 1;
-    if (out.bound) out.period = 2 * Math.PI * Math.sqrt((a * a * a) / mu);
-    return out;
+    return orbitOf(r, v, mu);
   }
+}
+
+// The two-body orbit through position r with velocity v (AU, AU/day) round something with G·M = mu.
+export function orbitOf(r, v, mu) {
+  const rl = Math.hypot(...r), v2 = dot(v, v);
+  const out = { r, v, dist: rl, speed: Math.sqrt(v2), mu, bound: false };
+  if (!(mu > 1e-18)) return out;
+  const h = cross(r, v), hl = Math.hypot(...h);
+  if (hl < 1e-18) return out;
+  const vxh = cross(v, h);
+  const ev = [0, 1, 2].map((k) => vxh[k] / mu - r[k] / rl);
+  const e = Math.hypot(...ev);
+  const energy = v2 / 2 - mu / rl;
+  if (Math.abs(energy) < 1e-18) return out;
+  const a = -mu / (2 * energy);
+  const P = e > 1e-9 ? ev.map((x) => x / e) : r.map((x) => x / rl);
+  const Q = cross(h.map((x) => x / hl), P);
+  out.a = a; out.e = e; out.P = P; out.Q = Q;
+  out.bound = e < 1;
+  if (out.bound) out.period = 2 * Math.PI * Math.sqrt((a * a * a) / mu);
+  return out;
 }

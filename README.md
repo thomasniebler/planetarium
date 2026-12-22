@@ -227,6 +227,9 @@ planetarium.drive({ x: 400, z: -250 })   // it drives there by itself: metres ea
 planetarium.findLife()        // camera to the nearest star with aliens or a city world
 planetarium.travel('Proxima Centauri') // from anywhere to anywhere; resolves on arrival, rejects if you steer away or set another target
 planetarium.gravity()         // { ms2, g, sources: [{ name, ms2, share }], tidalMs2 }
+planetarium.goTo('Starman')   // the Tesla Roadster; travel, aim and fire work on it too
+planetarium.oops()            // deletes the Sun; again (or oops(false)) puts it back
+planetarium.revenge()         // Pluto's revenge
 planetarium.say('hello')
 planetarium.on('land', (ev) => …) // land, takeoff, jump, arrive, interrupted, destroyed, supernova, mission, system, say ('*' for all)
 planetarium.events()          // the last 200 events
@@ -241,6 +244,13 @@ planetarium.events()          // the last 200 events
 - **Throw in a second Sun** (*Solar system → Physics*): a star of one solar mass comes in from 40 AU at 30 km/s and passes
   the Sun a few AU away. The planets are flung onto new orbits or out of the system. (A real star comes that close
   perhaps once in the Sun's lifetime.)
+- **Oops** (button below the Sun's facts, *Solar system → Physics*): deletes the Sun, or puts it back. Everything leaves in a
+  straight line and in the dark. (Gravity acts at once here; in reality the Earth would notice after 8 minutes.)
+- **Starman**: the Tesla Roadster on its real orbit (JPL Horizons elements, see `src/solar/oddities.js`), falling along with the
+  planets as a massless particle. Focus on it, or fly there with the ship.
+- **Pluto's revenge** (*Solar system → Physics*): Pluto returns with Jupiter's mass and flies at the Earth. Pluto's steering is
+  invented, the damage on the way is not.
+- **Russell's teapot**: between the Earth and Mars, invented, and in no list. Search for it by name.
 - **Meteor showers** (*Solar system → Meteor showers*): the 37 showers of the IMO 2026 visual list as streams through
   the point of Earth's orbit where they peak – one at a time or all at once – plus a sky chart of the radiants for an
   observer on Earth. Details and sources: [src/meteors/README.md](src/meteors/README.md).
@@ -250,7 +260,7 @@ planetarium.events()          // the last 200 events
 - Sizes are magnified by default ("Body size ×"); set it to 1 for true scale.
 
 URL options: `?walk` (start on foot in Würzburg), `?focus=Saturn`, `?tex=0.5` (texture scale), `?quality=low|high`, `?speed=1` (log10 days/s), `?paused`,
-`?sun2` (second Sun), `?meteors=one|all`, `?iau=7`, `?sky`, `?lat=…&lon=…`, `?swarm` (with `?scenario=1…4`, `?period=long`, `?algo=NH`, `?metric=…`).
+`?sun2` (second Sun), `?oops`, `?revenge`, `?focus=Starman`, `?meteors=one|all`, `?iau=7`, `?sky`, `?lat=…&lon=…`, `?swarm` (with `?scenario=1…4`, `?period=long`, `?algo=NH`, `?metric=…`).
 
 ## Milky Way
 
