@@ -31,6 +31,33 @@ accuracy or establish chaos.
 
 See [the experiment roadmap](https://github.com/thomasniebler/planetarium/issues/12) for the visual comparison and replay work.
 
+## Space Detective and a bounded research agent
+
+Open **Experiments → Space Detective** to infer a planet's period from simulated stellar photometry.
+Change the period and epoch and phase-fold the data to align transits. The missing-observations
+challenge has several equally plausible periods: the gaps hide additional possible transits.
+All observations are seeded and synthetic; the reveal uses a discrete residual scan of the same model.
+
+**Experiments → Research agent** runs a deterministic grid search over Jupiter's mass.
+It records each recipe, checks an explicit no-change control, and repeats the best experiment at 512
+steps/day versus 256. Reports contain the input, endpoint vectors, step sensitivity and verdict, and can
+be saved as JSON. No external model or provider key is needed. The research worker is independent
+of the live universe.
+
+```js
+const lab = window.planetariumResearch;
+const base = lab.fork(30);
+const single = await lab.compare(lab.perturb(base, 1.01));
+const report = await lab.sweep({days: 30, trials: 5, thresholdKm: 1});
+```
+
+The same methods are available at `planetarium.research` when the 3D scene is running.
+The baseline is limited to 90 days, 12 trials, one Jupiter mass multiplier between 0.9 and 1.1,
+and a single active worker job. Both async methods accept an optional second argument
+`{signal, onProgress}`. The effect must exceed the chosen threshold and ten times the
+step-halving sensitivity with no collisions and a passing null control. This is a reproducible
+candidate, not a proof of numerical convergence or a real-world prediction.
+
 ## Finding things and reading the clocks
 
 Open **Search** with Ctrl/Cmd + K or the toolbar. Try Saturn, View from Earth or Jupiter experiment.
@@ -116,7 +143,8 @@ or dwarf planet – and on to other stars and land on their planets too.
   and haze), the city worlds, and the start in Würzburg (the Earth's continents on the globe are made up).
   At normal quality the ground has close-up textures (stones, sand, turf, bedrock) painted by the graphics card on the first landing
   (`src/surface/groundtex.js`), worlds with air have clouds that drift and cast shadows (`clouds.js`), and grass, stones and trees
-  are drawn by the ten thousand (`cover.js`, `trees.js`). The weather, like the plants, is made up; which kinds of cloud there can be follows from the
+  are drawn by the ten thousand (`cover.js`, `trees.js`; twigs and bark are photographs, the trees themselves invented). The lander,
+  the laser and the cargo case are in `ship.js`. The weather, like the plants, is made up; which kinds of cloud there can be follows from the
   air. Below about 28 frames per second the page thins out grass and stones and lowers the resolution of the scene in three steps.
   `?quality=low` (automatic without a graphics card) keeps the simple version.
 - **On foot**: WASD walks, Shift runs, Space jumps (as high as the real gravity allows – a jump on Phobos lasts minutes, so
@@ -332,6 +360,9 @@ Data and image credits:
 - Galaxy photographs: Digitized Sky Survey 2 (STScI/NASA), Pan-STARRS1 and the DESI Legacy Imaging Surveys, via
   CDS hips2fits; built by `python3 tools/sky/build-galaxies.py` (needs numpy, scipy, Pillow). Sources per galaxy in
   `public/sky/galaxies.json`.
+- Twigs and bark on the trees of the surface worlds: photographs from [EZ-Tree](https://github.com/dgreenheck/ez-tree)
+  by Daniel Greenheck, MIT (bark originally from Poly Haven, CC0, and TextureCan); built by `python3 tools/surface/build-foliage.py`
+  (needs numpy, scipy, Pillow). Licence: `public/surface/LICENSE.txt`.
 - Sky survey used for checking positions: Digitized Sky Survey (STScI/NASA), served by CDS Strasbourg.
 
 ### Spaceship

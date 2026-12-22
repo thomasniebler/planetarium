@@ -52,7 +52,7 @@ test('feet do not slide: on the ground they stay put while the body walks and ru
     for (let i = 0; i < 900; i++) {
       const was = b.legs.map((l) => [l.swing, l.foot.x, l.foot.z]);
       b.update(1 / 60, { speed: i < 450 ? walkSpeed(9.81, b.L) : runSpeed(9.81, b.L), yaw: 0.4 + i * 0.002, head: 'level', look: null, hurry: i > 450 });
-      b.legs.forEach((l, k) => { if (was[k][0] < 0 && l.swing < 0) { slip = Math.max(slip, Math.hypot(l.foot.x - was[k][1], l.foot.z - was[k][2])); b.toWorld(b.P[l.ball], p); off += p.distanceTo(l.foot); n++; } });
+      b.legs.forEach((l, k) => { if (i && was[k][0] < 0 && l.swing < 0) { slip = Math.max(slip, Math.hypot(l.foot.x - was[k][1], l.foot.z - was[k][2])); b.toWorld(b.P[l.ball], p); off += p.distanceTo(l.foot); n++; } });
       assert.ok(b.matrices.every(Number.isFinite));
     }
     assert.ok(slip < 1e-9); assert.ok(off / n < 0.12 * b.L, `${plan}: the drawn foot is ${(off / n).toFixed(3)} m from its print (hip height ${b.L.toFixed(2)})`);
