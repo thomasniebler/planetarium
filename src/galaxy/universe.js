@@ -58,7 +58,9 @@ import { createApi } from '../api.js';
 import { createMinds } from '../surface/minds.js';
 import { createVisitors } from '../net/visitors.js';
 import { EMOTES } from '../net/emotes.js';
-import { readInvitation, beside } from '../net/place.js';
+import { readInvitation, beside, roomOf } from '../net/place.js';
+import { describe, wayTo } from '../net/whereabouts.js';
+import { createMap } from '../net/map.js';
 import { createVoice, CONSENT } from '../surface/voice.js';
 import { daysAt } from '../solar/spin.js';
 import { ODDITIES, oddityIndex } from '../solar/oddities.js';
@@ -1116,6 +1118,7 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
     { label: 'Oops · delete the Sun (or put it back)', aliases: ['Ups', 'Oops'], run: () => oops() },
     { label: 'Pluto’s revenge (invented)', aliases: ['Pluto’s revenge', 'Revenge'], run: () => plutosRevenge() },
     { label: 'Forget me · the Lanternfolk lose their memory of you', aliases: ['Forget me', 'Delete memory'], run: () => forgetMe() },
+    ...(query.has('live') ? [{ label: 'Where everybody is · other visitors in the universe', aliases: ['Players', 'Visitors', 'Who is where'], run: () => playerMap.open() }] : []),
     ...ODDITIES.map(o => ({ label: 'Go to ' + o.title, name: o.name, aliases: [o.title, ...o.aliases], secret: !o.listed,
       detail: () => searchDetail({ name: o.name }), run: () => { setMode('space'); pendingPlanet = null; setFocus(o.name); } })),
   ],
@@ -1512,7 +1515,7 @@ if (voice) {
 }
 // Other visitors (src/net): being tried out, so only with ?live in the address, and only after a yes
 const visitors = query.has('live') ? createVisitors({
-  url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/live`, toast, emit: (type, d) => emitApi(type, d), near: () => (onSurface && surface?.others) || [],
+  url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/live`, toast, emit: (type, d) => emitApi(type, d), near: () => (onSurface && surface?.others) || [], where: whereIAm, tellOf: (p) => describe(p, knowPlaces),
   here() {
     if (!onSurface || !surface?.active) return null; const { layer, body: i } = onSurface, kind = onSurface.spec.kind, name = bodyName(i);
     if (kind === 'city' || kind === 'gas') return { why: `Other visitors cannot be met on ${name} yet: ${kind === 'gas' ? 'everyone has a platform of their own.' : 'the streets are still laid out anew for everyone.'}` };
@@ -1528,27 +1531,83 @@ function asEverybodySees(layer) {
   return layer === 'exo' || (!solar.sunGone && !solar.angry);
 }
 if (visitors) {
-  const f = gui.addFolder('Other visitors (being tried out)'), v = { on: visitors.on, gesture: '–', invite: () => visitors.share(), who: () => visitors.tell() };
+  const f = gui.addFolder('Other visitors (being tried out)'), v = { on: visitors.on, gesture: '–', invite: () => visitors.share(), who: () => playerMap.open() };
   f.add(v, 'on').name('See other visitors').onChange((on) => { visitors.turn(on); v.on = visitors.on; refreshGui(); });
   f.add(v, 'gesture', ['–', ...EMOTES.map((e) => e.id)]).name('Gesture (keys 1 to 9)').onChange((g) => { if (g === '–') return; if (!visitors.emote(g)) toast('A gesture needs a world to stand on, a connection, and a moment since the last one.', 4); v.gesture = '–'; refreshGui(); });
   f.add(v, 'invite').name('Invite someone here (copy link)'); f.add(v, 'who').name('Who is where');
   visitors.changed = () => { v.on = visitors.on; refreshGui(); };
 }
-// ?live&meet=Sun/Mars&at=x,y,z: someone has sent a link to where they stand. Ask, go there, and land a few steps away
-async function followInvitation() {
-  const to = readInvitation(query); if (!to) { toast('That invitation leads nowhere. Ask for a new one.', 6); return; }
-  if (!visitors.on) visitors.turn(true);
+// ---- where in the universe everybody is (src/net/whereabouts.js), on the sky map and in a list
+const systemOf = (star) => { const it = sky?.find(star); ensureSystem(it); return it?.system; };
+const knowPlaces = {
+  star: (name) => name === 'Sun' || !!sky?.find(name),
+  body: (star, name) => (star === 'Sun' ? solar.indexOf(name) !== undefined : name === star || exoHost?.name === star && exoLayer.sim.index.get(name) !== undefined || !!systemOf(star)?.planets?.some((p) => p.name === name)),
+  thing: (name) => name === 'Sun' || SOLAR_NAMES.has(name) || GALAXIES.some((g) => g.name === name) || !!sky?.find(name),
+};
+const named = (o) => Object.fromEntries(Object.entries(o).filter(([k, v]) => (k !== 'star' && k !== 'near') || (typeof v === 'string' && roomOf('x', v) && v.length <= 40)));
+function whereIAm() {
+  const layer = onSurface?.layer ?? (craft.local || (solar.owns ? 'sun' : null)), star = layer === 'exo' ? exoHost?.name : 'Sun';
+  if (layer && !asEverybodySees(layer)) return { mode: 'away' };
+  if (onSurface) { const u = surface?.active && surface.spot; return u ? named({ mode: 'ground', star, near: bodyName(onSurface.body), u: u.map((v) => +v.toFixed(7)) }) : null; }
+  if (craft.local) {
+    const L = LL(), i = Math.max(0, L.pilot.state.nearest), P = L.pilot.position([0, 0, 0]), B = L.bodyAU(i, tmpA);
+    return named({ mode: 'ship', star, near: bodyName(i), rel: [P[0] - B.x, P[1] - B.y, P[2] - B.z].map((v) => +v.toPrecision(6)) });
+  }
+  if (craft.on) return { mode: 'ship', pc: tmpA.subVectors(camera.position, sunWorld).multiplyScalar(1000).toArray().map((v) => +v.toPrecision(8)) };
+  return named({ mode: 'look', near: sight.on ? sight.home?.name ?? 'Earth' : solar.owns ? solar.focusName : realFocus?.name ?? params.focus });
+}
+// from the camera to a player, AU, in the scene's axes
+function toPlayer(p, out) {
+  if (p.pc) { const v = visitors.live.relOf(p); return out.set(v[0], v[1], v[2]).divideScalar(1000).add(sunWorld).sub(camera.position).divideScalar(AU_KPC); }
+  const at = p.rel && visitors.live.relOf(p);
+  if (craft.local === 'exo' && exoHost.name === p.star) {
+    exoLayer.bodyAU(exoLayer.sim.index.get(p.near) ?? 0, out); if (at) out.add(tmpB.fromArray(at)); return out.sub(exoLayer.shipFromStar(tmpB));
+  }
+  if (p.star === 'Sun') {
+    const i = solar.indexOf(p.near) ?? 0; solar.bodyAU(i, out); if (at) out.add(tmpB.fromArray(at));
+    if (solar.owns) return out.sub(solar.truePosition(tmpB)).applyQuaternion(SOLAR_Q);
+    return out.sub(solar.bodyAU(0, tmpB)).applyQuaternion(SOLAR_Q).add(tmpB.subVectors(sunWorld, camera.position).divideScalar(AU_KPC));
+  }
+  const it = sky?.find(p.star); return it ? sky.world(it, out).sub(camera.position).divideScalar(AU_KPC) : null;
+}
+const playerV = new THREE.Vector3();
+const playerMap = visitors && createMap({
+  root: labelRoot, live: visitors.live, know: knowPlaces, distance: distanceText, go: followPlayer,
+  here: () => (craft.local === 'exo' ? exoHost.name : camera.position.distanceTo(sunWorld) / AU_KPC < TAKE ? 'Sun' : null),
+  toScreen(p) {
+    const v = toPlayer(p, playerV); if (!v) return null; const au = v.length(); v.applyQuaternion(tmpQ.copy(camera.quaternion).invert());
+    if (rel.uBeta.value > 0) aberrateView(v, rel.uBeta.value); if (v.z >= 0 || !(au > 0)) return null;
+    const f = Math.tan(camera.fov * RAD / 2), x = v.x / (-v.z * f * camera.aspect), y = v.y / (-v.z * f); return Math.abs(x) < 1.02 && Math.abs(y) < 1.02 ? { x: (x * 0.5 + 0.5) * innerWidth, y: (0.5 - y * 0.5) * innerHeight, au } : null;
+  },
+});
+// next to somebody on the ground, or to what they are flying around or looking at
+async function followPlayer(way, p) {
+  if (way.look) { landing = null; const w = leaveSurface(); if (w || craft.on) setMode('space'); setFocus(way.look); return; }
+  if (way.fly) { const w = leaveSurface(); if (w) resumeShipAt(w); landing = null; if (!travel(way.fly)) toast(`No way to ${way.fly} from here.`, 5); return; }
+  const mate = onSurface && surface?.others.find((o) => o.id === p.id); if (mate && surface.walkTo(`visitor-${p.id}`)) { toast(`${p.name} is just over there.`, 4); return; }
+  goThere(way.land, `Off to ${p.name}, on ${way.land.name}.`);
+}
+// to: { host, name, u }, as in an invitation. In the Solar system at once, to other stars after the flight there
+async function goThere(to, text) {
+  const nowhere = () => toast(`There is no ${to.name} here.`, 6), w = leaveSurface();
   if (to.host === 'Sun') {
-    const i = BODIES.findIndex((b) => b.name === to.name); if (i < 1) { toast('That invitation leads nowhere. Ask for a new one.', 6); return; }
-    toast(`You are invited to ${to.name}.`, 6); const token = landing = {}; await readySurface(); if (token !== landing) return;
+    const i = BODIES.findIndex((b) => b.name === to.name); if (i < 1) { nowhere(); return; }
+    if (craft.on) setShip(false); if (sight.on) setEarth(false);
+    toast(text, 6); const token = landing = {}; await readySurface(); if (token !== landing) return;
     ensureToday(); solar.resetSim(); landOn(i, beside(to.u, BODIES[i].radiusKm * 1000), 'sun', { token }); return;
   }
-  if (!sky.find(to.host)) { toast(`You are invited to ${to.name}, but nobody here has heard of that star.`, 6); return; }
-  toast(`You are invited to ${to.name}. That is not next door, so here comes the scenic route.`, 8);
-  try { await api.travel(sky.find(to.host).name); } catch { return; }       // (whoever steers away has other plans)
+  const star = sky?.find(to.host); if (!star) { toast(`${text} But nobody here has heard of that star.`, 6); return; }
+  if (w) resumeShipAt(w);
+  if (craft.local !== 'exo' || exoHost?.name !== star.name) { toast(`${text} That is not next door, so here comes the scenic route.`, 8); try { await api.travel(star.name); } catch { return; } }       // (whoever steers away has other plans)
   const i = craft.local === 'exo' && exoHost?.name === to.host ? exoLayer.sim.index.get(to.name) : undefined;
-  if (i === undefined || i < 1) { toast(`There is no ${to.name} here.`, 6); return; }
+  if (i === undefined || i < 1) { nowhere(); return; }
   landOn(i, beside(to.u, exoLayer.sim.defs[i].radiusKm * 1000), 'exo');
+}
+// ?live&meet=Sun/Mars&at=x,y,z: someone has sent a link to where they stand. Ask, go there, and land a few steps away
+function followInvitation() {
+  const to = readInvitation(query); if (!to) { toast('That invitation leads nowhere. Ask for a new one.', 6); return; }
+  if (!visitors.on) visitors.turn(true);
+  goThere(to, `You are invited to ${to.name}.`);
 }
 function forgetMe() {
   const gone = minds.forget(); surface?.forgotten();
@@ -1976,6 +2035,7 @@ function frame(now, xrFrame) {
   if (!solarShown && solarWasShown) solar.hideLabels();
   solarWasShown = solarShown;
   solar.labels(solarShown && params.labels && dAU < 300 && !nearHole && ground.fade < 0.5);
+  playerMap?.update(fadeNear > 0.5 && z < 0.005 && !sight.on && !nearHole && ground.fade < 0.5);
   // close to the Sun the layer's own Sun replaces the catalogue's point
   const hideSun = solarShown && dAU < 300;
   if (sky && hideSun !== sunHidden) { sunHidden = hideSun; sky.setStarMag(sky.find('Sun'), hideSun ? 99 : null); }
@@ -2099,6 +2159,7 @@ const { api, emit: emitApi } = createApi({
   players: () => visitors?.list() ?? null,
   invite: () => visitors?.invite() ?? null,
   emote: (what) => !!visitors?.emote(what),
+  follow(name) { const p = [...(visitors?.live.everyone.values() ?? [])].find((q) => q.name === name), way = p && wayTo(p, knowPlaces); if (way) followPlayer(way, p); return !!way; },
   say: (text) => toast(text, 6),
   standAt(lat, lon) { const to = earthPoint({ lat, lon }); if (!to) return false; leaveSurface(); startOnEarth(to); return true; },
   findLife: () => goToLife(),

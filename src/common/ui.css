@@ -325,3 +325,15 @@ body.touch:is([data-touch=walk], [data-touch=drive], [data-touch=ship]) #dock { 
 #beacon-status { color: #8adfff !important; white-space: pre-line; font-variant-numeric: tabular-nums; max-width: min(94vw, 580px); margin-top: 5px; }
 body.surface #beacon-status { display: none; }
 @media (max-width: 440px) { #flight-controls { gap: 4px; } #flight-controls button { padding: 8px; } }
+.label.player { color: #9df0c8; font-weight: 600; }
+.label.player i { background: #4fe0a0; border-color: #eafff5; border-radius: 1px; transform: rotate(45deg); }
+#players { width: min(30rem, calc(100vw - 24px)); max-height: 80vh; overflow: auto; box-sizing: border-box; padding: 14px 18px 18px; color: var(--ink); background: #10151f; border: 1px solid #36435a; border-radius: 10px; font: inherit; }
+#players::backdrop { background: rgba(0,0,0,.45); }
+#players header { display: flex; justify-content: space-between; align-items: center; }
+#players h2 { margin: 0; font-size: 18px; }
+#players ul { list-style: none; margin: 0; padding: 0; }
+#players li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid #263044; }
+#players li span { display: block; color: var(--ink-2); }
+#players button { flex: none; min-height: 36px; padding: 0 12px; color: inherit; background: #1d2738; border: 1px solid #43536f; border-radius: 8px; font: inherit; cursor: pointer; }
+#players button:hover { background: #2a3850; }
+#players .close { min-width: 36px; font-size: 20px; }

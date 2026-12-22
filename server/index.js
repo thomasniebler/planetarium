@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { createRooms } from './rooms.js';
 import { createRemarks, createPurse } from './remarks.js';
 
-const HOUSE = { path: '/live', origins: ['https://planetarium.thomas-niebler.de'], most: 200, mostPerAddress: 12, bytes: 512, perSecond: 15, burst: 45, tickMs: 100, pingMs: 30000, backlog: 65536, remarks: null };
+const HOUSE = { path: '/live', origins: ['https://planetarium.thomas-niebler.de'], most: 200, mostPerAddress: 12, bytes: 512, perSecond: 15, burst: 45, tickMs: 100, skyMs: 1000, pingMs: 30000, backlog: 65536, remarks: null };
 
 export function createLive(options = {}) {
   const o = { ...HOUSE, ...options }, rooms = createRooms(), addresses = new Map();
@@ -63,13 +63,13 @@ export function createLive(options = {}) {
     });
   }
 
-  const tick = setInterval(() => rooms.tick(), o.tickMs);
+  const tick = setInterval(() => rooms.tick(), o.tickMs), sky = setInterval(() => rooms.tickSky(), o.skyMs);
   // the proxy cuts quiet connections after a few minutes, and dead ones have to go
   const ping = setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, o.pingMs);
   return {
     rooms, wss,
     listen: (port, host = '0.0.0.0') => new Promise((resolve, reject) => { http.once('error', reject); http.listen(port, host, () => resolve(http.address().port)); }),
-    close: () => new Promise((resolve) => { clearInterval(tick); clearInterval(ping); for (const ws of wss.clients) ws.close(1001, 'restarting'); setTimeout(() => { for (const ws of wss.clients) ws.terminate(); http.close(resolve); http.closeAllConnections(); }, 300); }),
+    close: () => new Promise((resolve) => { clearInterval(tick); clearInterval(sky); clearInterval(ping); for (const ws of wss.clients) ws.close(1001, 'restarting'); setTimeout(() => { for (const ws of wss.clients) ws.terminate(); http.close(resolve); http.closeAllConnections(); }, 300); }),
   };
 }
 

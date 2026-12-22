@@ -29,8 +29,19 @@ export function pose(m) {
   return { u, h, yaw, doing, ...(ship && { ship }) };
 }
 
+// where somebody is in the universe (src/net/whereabouts.js says what the fields mean). Null: nonsense
+const MODES = ['ground', 'ship', 'look', 'away'], NAME = /^[\p{L}\p{N} .+\-*'’()\[\]:]{1,40}$/u;
+const three = (v, most) => Array.isArray(v) && v.length === 3 && v.every((x) => Number.isFinite(x) && Math.abs(x) <= most);
+export function whereabouts(m) {
+  const { mode, star, near, u, rel, pc } = m ?? {}; if (!MODES.includes(mode)) return null; const out = { mode };
+  for (const [k, v] of [['star', star], ['near', near]]) if (v !== undefined) { if (typeof v !== 'string' || !NAME.test(v)) return null; out[k] = v; }
+  if (u !== undefined) { const d = direction(u); if (!d) return null; out.u = d; }
+  for (const [k, v, most] of [['rel', rel, 1e6], ['pc', pc, 1e8]]) if (v !== undefined) { if (!three(v, most)) return null; out[k] = v; }
+  return out;
+}
+
 export function createRooms() {
-  const people = new Map(), rooms = new Map(); let next = 1;
+  const people = new Map(), rooms = new Map(), gone = new Set(); let next = 1;
   const seen = (p) => ({ id: p.id, name: p.name, ...(p.pose ?? {}) });
   const tell = (room, msg, but = null) => { for (const p of rooms.get(room) ?? []) if (p !== but) p.send(msg); };
   function leave(p) {
@@ -40,10 +51,10 @@ export function createRooms() {
   }
   return {
     enter(send) {
-      const p = { id: next++, name: rollName(new Set([...people.values()].map((q) => q.name))), send, room: null, pose: null, moved: false };
+      const p = { id: next++, name: rollName(new Set([...people.values()].map((q) => q.name))), send, room: null, pose: null, moved: false, where: null, news: false };
       people.set(p.id, p); send({ t: 'hi', id: p.id, name: p.name }); return p;
     },
-    exit(p) { leave(p); people.delete(p.id); },
+    exit(p) { leave(p); people.delete(p.id); if (p.where) gone.add(p.id); },
     // one message from someone; false: not a message of ours
     hear(p, m) {
       switch (m?.t) {
@@ -58,6 +69,12 @@ export function createRooms() {
         case 'leave': leave(p); return true;
         case 'at': { const at = pose(m); if (!at) return false; if (p.room) { p.pose = at; p.moved = true; } return true; }      // (one may still be on its way after a leave)
         case 'emote': if (!EMOTES.includes(m.what)) return false; if (p.room) tell(p.room, { t: 'emote', id: p.id, what: m.what }, p); return true;
+        // to everybody, not only to the room; whoever says where they are hears where the others are
+        case 'where': {
+          const at = whereabouts(m); if (!at) return false;
+          if (!p.where) p.send({ t: 'sky', all: true, at: [...people.values()].filter((q) => q !== p && q.where).map((q) => ({ id: q.id, name: q.name, ...q.where })) });
+          p.where = at; p.news = true; return true;
+        }
         case 'who': p.send({ t: 'who', online: people.size, rooms: Object.fromEntries([...rooms].map(([k, v]) => [k, v.size])) }); return true;
         default: return false;
       }
@@ -69,6 +86,12 @@ export function createRooms() {
         for (const p of moved) p.moved = false;
         for (const q of at) { const others = moved.filter((p) => p !== q); if (others.length) q.send({ t: 'at', players: others.map((p) => ({ id: p.id, ...p.pose })) }); }
       }
+    },
+    // about once a second: everyone who is somewhere else now, and who has left
+    tickSky() {
+      const news = [...people.values()].filter((p) => p.news), left = [...gone]; if (!news.length && !left.length) return; gone.clear();
+      for (const p of news) p.news = false;
+      for (const q of people.values()) { if (!q.where) continue; const at = news.filter((p) => p !== q); if (at.length || left.length) q.send({ t: 'sky', at: at.map((p) => ({ id: p.id, name: p.name, ...p.where })), ...(left.length && { gone: left }) }); }
     },
     get size() { return people.size; }, get rooms() { return rooms.size; },
   };

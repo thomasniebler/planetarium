@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WebSocket } from 'ws';
 import { createLive as createService } from '../server/index.js';
-import { EMOTES as SERVED, roomName, ROOM_MAX } from '../server/rooms.js';
+import { EMOTES as SERVED, roomName, whereabouts, ROOM_MAX } from '../server/rooms.js';
 import { createLive, between } from '../src/net/live.js';
 import { EMOTES } from '../src/net/emotes.js';
 import { createVisitors } from '../src/net/visitors.js';
 import { toGlobe, fromGlobe, invitation, readInvitation, roomOf, beside } from '../src/net/place.js';
+import { describe, wayTo, groups } from '../src/net/whereabouts.js';
 import { createFrame } from '../src/surface/frame.js';
 import { nextFrame } from '../src/surface/travel.js';
 
@@ -89,4 +90,34 @@ test('asking first, own universes, full worlds and invitations', async () => {
   at = { why: 'own universe' }; v.look(); v.look(); assert.deepEqual(log, ['Sun/Mars', null]); assert.equal(said.filter((s) => s === 'own universe').length, 1); assert.equal(v.invite(), null); at = null; v.look(); at = { host: 'a/b', name: 'x', u: [0, 0, 1] }; v.look(); assert.equal(log.length, 2);
   at = { host: 'Sun', name: 'Mars', u: [0, 0, 1] }; v.look(); assert.equal(await v.share(), copied[0]); assert.match(copied[0], /meet=Sun%2FMars&at=0,0,1$/); assert.equal(v.list().room, 'Sun/Mars'); ls.get('full')({ room: 'Sun/Mars' }); assert.equal(v.list().room, null);
   assert.equal(v.key('Digit1'), true); assert.equal(v.key('Digit0'), false); assert.equal(v.key('KeyW'), false); assert.equal(v.emote('constructor'), false); assert.equal(v.turn(false), false); assert.equal(asked.length, 2);
+});
+
+const KNOW = { star: (n) => ['Sun', 'Toliman'].includes(n), body: (s, n) => (s === 'Sun' ? ['Sun', 'Mars'] : ['Toliman', 'Toliman d']).includes(n), thing: (n) => n === 'Mars' };
+test('where somebody is, in words, and the way there; names nobody here knows are never repeated', () => {
+  const u = [0, 0, 1], say = (p) => describe(p, KNOW), way = (p) => wayTo(p, KNOW);
+  assert.equal(say({ mode: 'ground', star: 'Sun', near: 'Mars', u }), 'on Mars'); assert.equal(say({ mode: 'ground', star: 'Toliman', near: 'Toliman d', u }), 'on Toliman d, Toliman'); assert.equal(say({ mode: 'ship', star: 'Sun', near: 'Sun' }), 'flying near the Sun'); assert.match(say({ mode: 'ship', pc: [1, 0, 0] }), /3\.3 light-years/);
+  for (const mode of ['ground', 'ship', 'look', 'x']) for (const p of [{ star: 'Buy now', near: 'Buy now' }, { star: 'Sun', near: 'Buy now' }]) assert.doesNotMatch(say({ mode, u, ...p }), /Buy/);
+  assert.deepEqual(way({ mode: 'ground', star: 'Sun', near: 'Mars', u }), { land: { host: 'Sun', name: 'Mars', u } }); assert.deepEqual(way({ mode: 'ship', star: 'Sun', near: 'Mars' }), { fly: 'Mars' }); assert.deepEqual(way({ mode: 'ship', star: 'Toliman', near: 'x' }), { fly: 'Toliman' }); assert.deepEqual(way({ mode: 'look', near: 'Mars' }), { look: 'Mars' });
+  for (const p of [{ mode: 'away' }, { mode: 'ship', pc: [1, 0, 0] }, { mode: 'ground', star: 'Sun', near: 'Buy now', u }, { mode: 'ground', star: 'Sun', near: 'Mars', u: [0, 0, 2] }, { mode: 'look', near: 'Buy now' }]) assert.equal(way(p), null);
+  const all = [{ id: 1, mode: 'ground', star: 'Sun', near: 'Mars' }, { id: 2, mode: 'ground', star: 'Sun', near: 'Mars' }, { id: 3, mode: 'ship', star: 'Sun', near: 'Mars' }, { id: 4, mode: 'ship', star: 'Toliman' }, { id: 5, mode: 'ground', star: 'Toliman', near: 'Toliman d' }, { id: 6, mode: 'ship', pc: [1, 0, 0] }, { id: 7, mode: 'away' }];
+  assert.deepEqual([...groups(all, 'Sun').values()].map((g) => g.map((p) => p.id)), [[1, 2], [3], [4, 5], [6]]); assert.deepEqual([...groups(all, null).values()].map((g) => g.map((p) => p.id)), [[1, 2, 3], [4, 5], [6]]);
+});
+
+test('the service passes on only places that make sense', () => {
+  assert.deepEqual(whereabouts({ mode: 'ship', star: 'Sun', near: 'Mars', rel: [1, 2, 3], x: 1 }), { mode: 'ship', star: 'Sun', near: 'Mars', rel: [1, 2, 3] });
+  for (const m of [null, {}, { mode: 'x' }, { mode: 'ship', star: '<b>' }, { mode: 'ship', star: 'a'.repeat(41) }, { mode: 'ship', star: 7 }, { mode: 'ship', rel: [1, 2] }, { mode: 'ship', pc: [1, 2, 1e9] }, { mode: 'ground', u: [0, 0, 0] }]) assert.equal(whereabouts(m), null);
+});
+
+test('everybody hears where the others are, also on other worlds, and that they have left; who says nothing hears nothing', async (t) => {
+  const { page } = await two(t), a = page(), b = page(), c = page(); for (const l of [a, b, c]) l.on = true; await until(() => a.me && b.me && c.me);
+  a.where({ mode: 'ground', star: 'Sun', near: 'Mars', u: [0, 0, 1] }); b.where({ mode: 'ship', star: 'Sun', near: 'Moon', rel: [0, 0, 1] });
+  await until(() => a.everyone.size === 1 && b.everyone.size === 1); const p = [...a.everyone.values()][0], q = [...b.everyone.values()][0]; assert.equal(p.name, b.me.name); assert.equal(p.near, 'Moon'); assert.equal(q.near, 'Mars'); assert.equal(c.everyone.size, 0);
+  b.on = false; await until(() => a.everyone.size === 0); assert.equal(b.everyone.size, 0);
+});
+
+test('a ship glides from the last place heard of to the next, and a place is sent once a second at most', () => {
+  let clock = 0, sock; const sent = [], l = createLive({ url: 'x', now: () => clock, Socket: class { constructor() { this.readyState = 1; sock = this; } send(m) { sent.push(JSON.parse(m)); } close() {} } }), hear = (m) => sock.onmessage({ data: JSON.stringify(m) }), S = { id: 2, name: 'B', mode: 'ship', star: 'Sun', near: 'Mars' };
+  l.where({ mode: 'away' }); l.on = true; hear({ t: 'hi', id: 1, name: 'A' }); hear({ t: 'sky', all: true, at: [{ ...S, rel: [0, 0, 0] }] }); assert.deepEqual(l.relOf(l.everyone.get(2)), [0, 0, 0]);
+  clock = 5000; hear({ t: 'sky', at: [{ ...S, rel: [2, 0, 0] }] }); clock = 5650; assert.ok(Math.abs(l.relOf(l.everyone.get(2))[0] - 1) < 1e-9); clock = 9000; assert.equal(l.relOf(l.everyone.get(2))[0], 2); hear({ t: 'sky', at: [{ ...S, near: 'Moon', rel: [9, 0, 0] }] }); assert.equal(l.relOf(l.everyone.get(2))[0], 9, 'measured from another body: no gliding');
+  l.where({ mode: 'away' }); clock += 100; l.where({ mode: 'look' }); assert.equal(sent.length, 1); clock += 1000; l.where({ mode: 'look' }); clock += 2000; l.where({ mode: 'look' }); assert.equal(sent.length, 2); hear({ t: 'sky', at: [], gone: [2] }); assert.equal(l.everyone.size, 0); l.on = false;
 });

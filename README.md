@@ -247,13 +247,17 @@ the viewpoints and the settings wait behind *Menu*, and surfaces use smaller clo
 ### Meeting others (being tried out)
 
 With `?live` in the address, visitors on foot on the same world see each other: an astronaut or a rover, their ship, a rolled name, and gestures
-(keys 1 to 9). The page asks first; without a yes there is no connection. It then sends the world, the place, the heading, the ship's place and
-gestures to a small service that keeps none of it ([server/README.md](server/README.md)). There is no free text.
+(keys 1 to 9). The page asks first; without a yes there is no connection. It then sends where one is in the universe, on a world also the heading, the
+ship's place and gestures, to a small service that keeps none of it ([server/README.md](server/README.md)). There is no free text.
 
 - `src/net/place.js`: a place is a direction on the globe's map plus the height over the ground there, so it means the same in every visitor's own
   frame. `live.js` is the connection: ten places a second at most, others shown 0.2 s late so that they move evenly. `src/surface/others.js` draws them.
+- **Where the others are**: everyone who has it switched on is marked in space with their rolled name, on worlds, in ships and between the stars;
+  several on one world or at one distant star share a mark. A click flies there. *Who is where* (also in the search, `planetarium.players().everyone`
+  and `planetarium.follow(name)`) lists everybody. `src/net/whereabouts.js`: places in a form that does not depend on the page's own date (AU from
+  the body near by, parsecs from the Sun between the stars), and only names that this page knows itself. `src/net/map.js`: marks and list.
 - *Invite someone here* copies a link that leads a few steps away from you, on other stars after the flight there.
-- Not yet: people in flight, bumping into each other, seeing each other's laser, gas giants (everyone has a platform) and city worlds (the street grid
+- Not yet: the ships of the others as models (they are marks), following someone between the stars, bumping into each other, seeing each other's laser, gas giants (everyone has a platform) and city worlds (the street grid
   starts at everyone's own landing place). Whoever blows up a planet or changes gravity is in a universe of their own. The date is each visitor's own, so the light can differ.
 
 ### Scripting API (for agents, and later multiplayer)

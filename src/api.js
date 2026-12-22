@@ -33,7 +33,8 @@ import { research } from './solar/research-client.js';
 //   planetarium.forgetMe()         → they forget all of it
 //   planetarium.join()             → be seen by, and see, others on the same world (asks the visitor first; so far only with ?live in the address)
 //   planetarium.leave()            → alone again
-//   planetarium.players()          → { on, me, room, online, rooms: { 'Sun/Mars': 2 }, players: [{ name, doing, distM }] }; near ones are in where().nearby too, so walkTo('visitor') works
+//   planetarium.players()          → { on, me, room, online, players: [{ name, doing, distM }], everyone: [{ name, mode, where: 'flying near Mars' }] }; players: on the same world, everyone: in the universe; near ones are in where().nearby too, so walkTo('visitor') works
+//   planetarium.follow('Dusty Otter') → to somebody from that list: next to them on the ground, or to what they fly around or look at
 //   planetarium.invite()           → a link that leads to where you stand; null if others cannot come there
 //   planetarium.emote('wave')      → a gesture: wave, hello, follow, look, tea, thanks, sorry, oops, bye (keys 1 to 9)
 //   planetarium.say('hello')       → a line on the screen
@@ -92,6 +93,7 @@ export function createApi(adapter) {
     join: () => adapter.join(),
     leave: () => adapter.leave(),
     players: () => adapter.players(),
+    follow: (name) => adapter.follow(String(name)),
     invite: () => adapter.invite(),
     emote: (what) => adapter.emote(String(what)),
     say(text) { adapter.say(String(text)); emit('say', { text: String(text) }); },

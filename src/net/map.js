@@ -1,0 +1,43 @@
+// The others on the sky map: a mark with a name where they are, and a list of everybody with a way to follow them.
+import { describe, wayTo, groups } from './whereabouts.js';
+
+// know: see whereabouts.js; toScreen(player) → { x, y, au } or null (not in view); here() → the star whose system one is in; go(way, player)
+export function createMap({ root, live, know, toScreen, here, distance, go }) {
+  const marks = new Map(), text = (tag, s, cls) => { const e = document.createElement(tag); e.textContent = s; if (cls) e.className = cls; return e; };
+  const dlg = document.createElement('dialog'); dlg.id = 'players'; dlg.setAttribute('aria-labelledby', 'players-title'); document.body.appendChild(dlg);
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  for (const t of ['keydown', 'keyup']) dlg.addEventListener(t, (e) => e.stopPropagation());       // (typed in the list, not on board)
+  let drawn = '';
+  function fill() {
+    const people = [...live.everyone.values()].sort((a, b) => a.name.localeCompare(b.name)), rows = people.map((p) => [p, describe(p, know), wayTo(p, know)]);
+    const now = JSON.stringify([live.me?.name, live.on, rows.map(([p, d, w]) => [p.id, d, !!w])]); if (now === drawn && dlg.childNodes.length) return; drawn = now;
+    const focus = dlg.contains(document.activeElement) ? document.activeElement.dataset.id : null, head = document.createElement('header'), close = text('button', '×', 'close'); close.type = 'button'; close.setAttribute('aria-label', 'Close'); close.onclick = () => dlg.close();
+    const title = text('h2', 'Where everybody is'); title.id = 'players-title'; head.append(title, close);
+    const list = document.createElement('ul');
+    for (const [p, d, way] of rows) {
+      const li = document.createElement('li'), who = document.createElement('div'); who.append(text('b', p.name), text('span', d)); li.append(who);
+      if (way) { const b = text('button', way.look ? 'Look' : 'Go there'); b.type = 'button'; b.dataset.id = p.id; b.setAttribute('aria-label', `${b.textContent}: ${p.name}`); b.onclick = () => { const q = live.everyone.get(p.id), to = q && wayTo(q, know); dlg.close(); if (to) go(to, q); };       // (where they are now, not when the list was drawn)
+        li.append(b); }
+      list.append(li);
+    }
+    const note = !live.on ? 'Switch on “See other visitors” in the panel first.' : !live.me ? 'No connection to the meeting point. The page keeps trying.' : `You are ${live.me.name}.${people.length ? '' : ' You have the universe to yourself. It is roomy.'}`;
+    dlg.replaceChildren(head, text('p', note), list); if (focus) dlg.querySelector(`[data-id="${CSS.escape(focus)}"]`)?.focus();
+  }
+  return {
+    open() { live.ask(); fill(); if (!dlg.open) dlg.showModal(); },
+    // every picture; show: false where names have no place
+    update(show) {
+      if (dlg.open) fill();
+      const all = show && live.on ? groups(live.everyone.values(), here()) : new Map();
+      for (const [key, el] of marks) if (!all.has(key)) { el.remove(); marks.delete(key); }
+      for (const [key, people] of all) {
+        const p = people[0], at = toScreen(p); let el = marks.get(key);
+        if (!el) { el = document.createElement('div'); el.className = 'label player'; el.append(document.createElement('i'), text('span', '')); el.onclick = () => { const way = wayTo(el.player, know); if (way && !el.many) go(way, el.player); else dlg.open || (fill(), dlg.showModal()); }; marks.set(key, el); root.appendChild(el); }
+        el.player = p; el.many = people.length > 1; el.style.display = at ? '' : 'none'; if (!at) continue;
+        const s = `${people.length > 1 ? `${people.length} visitors` : p.name}${p.mode === 'ship' ? ` · ${distance(at.au)}` : ''}`; if (el.lastChild.textContent !== s) el.lastChild.textContent = s;
+        el.title = people.map((q) => `${q.name}, ${describe(q, know)}`).join('\n'); el.style.transform = `translate(${at.x.toFixed(1)}px,${(at.y - 17).toFixed(1)}px)`;
+      }
+    },
+    fill, get marks() { return marks; },
+  };
+}
