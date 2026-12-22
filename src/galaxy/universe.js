@@ -1391,7 +1391,8 @@ function surfaceFrame(dt) {
     eventEl.textContent = performance.now() < toastUntil ? toastText : '';
     infoEl.innerHTML = surfacePanel;
     const help = surface.rover?.driving ? HELP_DRIVE : HELP_WALK; if (helpEl.textContent !== help) helpEl.textContent = help;
-    gravityPanel.show({ g: s.g, a: [0, -s.g, 0], sources: [{ name: s.name ?? 'this world', g: s.g, share: 1 }], hole: null }, null, 'You stand on the ground: this is your weight.');
+    if (surface.rover?.driving) gravityPanel.hide(); // the gauge sits there; the facts panel has the gravity too
+    else gravityPanel.show({ g: s.g, a: [0, -s.g, 0], sources: [{ name: s.name ?? 'this world', g: s.g, share: 1 }], hole: null }, null, 'You stand on the ground: this is your weight.');
     hudTick = 10;
   }
 }

@@ -40,8 +40,6 @@ export function createCar({ scene, low, camera, hooks }) {
   function fillGrid() {
     const g = new Map(), w = W.world, R = (o) => addTo(g, o, Math.max(o.r ?? 0, o.hx ?? 0, o.hz ?? 0) + 1);
     for (const r of w.rocks?.list ?? []) if (r.s > 0.12) R(rockSolid(r));
-    // bushes and saplings give way, trees do not
-    for (const t of w.trees?.list ?? []) R({ x: t.x, z: t.z, r: t.h < 2.4 ? 0.1 : 0.16 + t.h * 0.012, top: t.y + t.h, ref: t, what: 'tree', breaks: t.h < 2.4 ? 0.1 : t.h < 6 ? 11 : 0, cost: t.h < 2.4 ? 0.02 : 0.18, alive: () => t.alive });
     for (const b of w.towers?.list ?? []) if (Math.hypot(b.x, b.z) < 9000) R({ x: b.x, z: b.z, hx: b.w / 2, hz: b.d / 2, top: b.y + b.h, ref: b, what: 'tower', alive: () => b.alive && b.anim < 0 });
     if (w.plaza) {                                               // lamps, planters and benches (createPlaza in props.js)
       for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; R({ x: Math.cos(a) * 38, z: Math.sin(a) * 38, r: 0.1, what: 'lamp', alive: () => true }); }
@@ -49,6 +47,15 @@ export function createCar({ scene, low, camera, hooks }) {
     }
     R({ x: W.ship.position.x, z: W.ship.position.z, r: 2.6, top: W.ship.position.y + 11, what: 'ship', alive: () => true });
     W.grid = g;
+  }
+
+  // The forest travels along, so only the trees near by are sorted in, again after every 30 m.
+  // Bushes and saplings give way, trees do not.
+  const TREES = 110;
+  function nearTrees(x, z) {
+    if (W.trees && Math.hypot(x - W.trees.x, z - W.trees.z) < 30) return;
+    const g = new Map(); g.x = x; g.z = z; W.trees = g;
+    for (const t of W.world.trees?.list ?? []) if (Math.abs(t.x - x) < TREES && Math.abs(t.z - z) < TREES) addTo(g, { x: t.x, z: t.z, r: t.h < 2.4 ? 0.1 : 0.16 + t.h * 0.012, top: t.y + t.h, ref: t, what: 'tree', breaks: t.h < 2.4 ? 0.1 : t.h < 6 ? 11 : 0, cost: t.h < 2.4 ? 0.02 : 0.18, alive: () => t.alive }, 1);
   }
 
   // ---- boulders along the way: beyond the rocks round the landing site the ground would be bare
@@ -86,9 +93,9 @@ export function createCar({ scene, low, camera, hooks }) {
 
   // the few that matter in this picture
   function gather(x, z, reach) {
-    W.near = []; W.bumps = [];
+    W.near = []; W.bumps = []; nearTrees(x, z);
     const seen = new Set();
-    for (const g of [W.grid, W.boulders?.grid]) if (g) for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((z - reach) / CELL); j <= Math.floor((z + reach) / CELL); j++) {
+    for (const g of [W.grid, W.trees, W.boulders?.grid]) if (g) for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((z - reach) / CELL); j <= Math.floor((z + reach) / CELL); j++) {
       for (const o of g.get(key(i, j)) ?? []) {
         if (seen.has(o) || !o.alive()) continue; seen.add(o);
         if (Math.hypot(Math.max(0, Math.abs(o.x - x) - (o.hx ?? o.r)), Math.max(0, Math.abs(o.z - z) - (o.hz ?? o.r))) > reach) continue;
