@@ -38,7 +38,8 @@ export function manualDrive({ throttle = 0, steer = 0, brake = false, boost = fa
 }
 
 // ground(x, z): height; water: null, a level (falling away as the world curves, planetR in m), or a function of the place
-// solids(x, z, r): the things near by that one can hit: { x, z, r } posts and rocks, { x, z, hx, hz } boxes; top: their height
+// solids(x, z, r): the things near by that one can hit: { x, z, r } posts and rocks, { x, z, hx, hz } boxes (c, s: the direction of their x, if they are turned); top: their height,
+// low: what is below that passes under them
 export function createCarPhysics({ g, rho = 0, kind = 'rock', ground, water = null, planetR = 1e9, solids = () => [], onHit = () => {} }) {
   const press = Math.max(0, PRESS - g), load = Math.max(g, PRESS), K = MASS * load / (4 * SAG), C = 2 * 0.42 * Math.sqrt(K * MASS / 4);
   let mu0 = GRIP[kind] ?? 0.9, crr = ROLLING[kind] ?? 0.03; const fallG = Math.max(g, LIGHT_G);
@@ -264,16 +265,17 @@ export function createCarPhysics({ g, rho = 0, kind = 'rock', ground, water = nu
   function bump() {
     matrix();
     for (const o of solids(s.p[0], s.p[2], 4.5)) {
-      if (o.top !== undefined && s.p[1] - 0.35 > o.top) continue;
+      if ((o.top !== undefined && s.p[1] - 0.35 > o.top) || s.p[1] < o.low) continue;
       for (const zz of [-0.95, 0.85]) {
         const r = out([0, 0, zz]), x = s.p[0] + r[0], z = s.p[2] + r[2], R = 1.02;
         let nx, nz, deep;
         if (o.hx !== undefined) {
-          const dx = x - o.x, dz = z - o.z, qx = clamp(dx, -o.hx, o.hx), qz = clamp(dz, -o.hz, o.hz), d = Math.hypot(dx - qx, dz - qz);
+          const c = o.c ?? 1, e = o.s ?? 0, ux = x - o.x, uz = z - o.z, dx = c * ux + e * uz, dz = c * uz - e * ux, qx = clamp(dx, -o.hx, o.hx), qz = clamp(dz, -o.hz, o.hz), d = Math.hypot(dx - qx, dz - qz);      // (c, s: which way its x points)
           if (d > 0) { if (d >= R) continue; nx = (dx - qx) / d; nz = (dz - qz) / d; deep = R - d; } else {
             const ex = o.hx - Math.abs(dx), ez = o.hz - Math.abs(dz);
             nx = ex < ez ? Math.sign(dx) || 1 : 0; nz = ex < ez ? 0 : Math.sign(dz) || 1; deep = Math.min(ex, ez) + R;
           }
+          [nx, nz] = [c * nx - e * nz, e * nx + c * nz];
         } else {
           const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz) || 1e-6;
           if (d >= R + o.r) continue;

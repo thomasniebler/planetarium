@@ -1,5 +1,6 @@
 // The rover on a surface: ties the physics (car-physics.js), the model, dust, tracks and sound to the world, and holds
 // the camera and the gauge. surface.js calls enter/leave/update and asks it to board or get out.
+import { DECK } from './boroughs.js';
 import * as THREE from 'three';
 import { smooth, hash } from './noise.js';
 import { ALBEDO } from './terrain.js';
@@ -37,7 +38,11 @@ export function createCar({ scene, low, camera, hooks }) {
   function fillGrid() {
     const g = new Map(), w = W.world, R = (o) => addTo(g, o, Math.max(o.r ?? 0, o.hx ?? 0, o.hz ?? 0) + 1);
     for (const r of w.rocks?.list ?? []) if (r.s > 0.12) R(rockSolid(r));
-    for (const b of w.towers?.list ?? []) if (Math.hypot(b.x - W.at[0], b.z - W.at[1]) < 1500) R({ x: b.x, z: b.z, hx: b.w / 2, hz: b.d / 2, top: b.y + b.h, ref: b, what: 'tower', alive: () => b.alive && b.anim < 0 });
+    for (const b of w.towers?.list ?? []) if (Math.hypot(b.x - W.at[0], b.z - W.at[1]) < 1500) R({ x: b.x, z: b.z, hx: b.w / 2, hz: b.d / 2, c: b.c, s: b.s, top: b.y + b.h, ref: b, what: 'tower', alive: () => b.alive && b.anim < 0 });
+    for (const m of w.towers?.marks.list ?? []) for (const o of [...m.feet, { x: m.lift.x, z: m.lift.z, r: 3 }]) if (Math.hypot(o.x - W.at[0], o.z - W.at[1]) < 1500) R({ ...o, top: m.y + (o.r > 3 ? m.h : 290), what: 'landmark', alive: () => true });
+    for (const b of w.towers?.bridges.list ?? []) if (Math.hypot(b.x + b.dx * b.len / 2 - W.at[0], b.z + b.dz * b.len / 2 - W.at[1]) < 1500) for (let k = 0, n = Math.ceil(b.len / 24); k < n; k++) for (const e of [-1, 1]) {     // parapets, piece by piece
+      const t = (k + 0.5) / n, h = b.ya + (b.yb - b.ya) * t; R({ x: b.x + b.dx * b.len * t - b.dz * e * (DECK - 0.1), z: b.z + b.dz * b.len * t + b.dx * e * (DECK - 0.1), hx: b.len / n / 2, hz: 0.2, c: b.dx, s: b.dz, top: h + 1.6, low: h - 2, what: 'parapet', alive: () => true });
+    }
     for (const t of w.towers?.parks?.list ?? []) R({ x:t.x,z:t.z,r:t.r,top:t.y+t.h,what:'park tree',alive:()=>true });
     const [hx, hz] = w.towers?.home ?? [0, 0];
     if (w.plaza) {                                               // lamps, planters and benches (createPlaza in props.js)
@@ -78,7 +83,7 @@ export function createCar({ scene, low, camera, hooks }) {
     }
   }
   function ground(x, z) {                // with the stones one can drive over
-    let h = W.hf.H(x, z);
+    let h = W.hf.H(x, z); const city = W.world.towers; if (city) h = Math.max(h, city.deck(x, z, W.phys ? W.phys.state.p[1] : 1e9));
     for (const o of W.bumps) { const d2 = ((x - o.x) ** 2 + (z - o.z) ** 2) / (o.s * 0.9) ** 2; if (d2 < 1) h = Math.max(h, o.ref.y + o.s * 0.8 * Math.sqrt(1 - d2)); }
     return h;
   }
