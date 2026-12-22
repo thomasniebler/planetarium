@@ -1,12 +1,13 @@
 import { destinations, indexCommands, numberedStar } from './catalogue-search.js';
 
-export function registry(names, { go, mode, experiment, sky, distance }) {
+export function registry(names, { go, mode, experiment, sky, distance, beacon }) {
   const destination = entry => ({
     ...entry, label: 'Go to ' + entry.name,
     detail: () => distance?.(entry),
     run: () => go(entry.name, entry.item, entry.planet),
   });
   const commands = [
+    ...(beacon ? [{ label: 'Launch Earth light beacon', run: beacon }] : []),
     ...[['View from Earth', 'earth'], ['Fly through space', 'space'], ['Spaceship', 'ship'], ['On foot', 'walk']]
       .map(([label, id]) => ({ label, run: () => mode(id) })),
     ...[['Jupiter experiment · Earth orbits', 'orbits'], ['Stellar flybys', 'flyby'], ['Civilizations · signals', 'signals'], ['Space Detective · exoplanet transits', 'transits'], ['Research agent · Jupiter mass sweep', 'research']]

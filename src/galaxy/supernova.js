@@ -6,6 +6,7 @@
 //    star looks untouched until that sphere has passed the camera.
 import * as THREE from 'three';
 import { REL_GLSL } from './relativity.js';
+import { emissionTime } from './lightcone.js';
 import { supernovaMag } from './timetravel.js';
 import { PC_LY } from './skymath.js';
 
@@ -71,7 +72,7 @@ export function createSupernova({ group, rel }) {
       nova.t += dYears;
       const c = it.local, dLy = Math.hypot(c[0] - camLocal[0], c[1] - camLocal[1], c[2] - camLocal[2]) * PC_LY;
       nova.delay = lightTime ? dLy : 0;
-      nova.seen = nova.t - nova.delay;                       // years since the flash, as seen from the camera
+      nova.seen = emissionTime(nova.t, nova.delay);                       // years since the flash, as seen from the camera
       nova.distLy = dLy;
       const M = supernovaMag(nova.seen * 365.25);
       nova.mag = M + 5 * Math.log10(Math.max(dLy / PC_LY, 1e-6) / 10);

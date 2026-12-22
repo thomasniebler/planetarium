@@ -317,3 +317,7 @@ body.touch:is([data-touch=walk], [data-touch=drive], [data-touch=ship]) #dock { 
   body.touch #car-gauge { top: calc(max(10px, env(safe-area-inset-top)) + 42px); }
 }
 @media (max-height: 500px) { #touch .right { width: 278px; } }
+
+#beacon-status { color: #8adfff !important; white-space: pre-line; font-variant-numeric: tabular-nums; max-width: min(94vw, 580px); margin-top: 5px; }
+body.surface #beacon-status { display: none; }
+@media (max-width: 440px) { #flight-controls { gap: 4px; } #flight-controls button { padding: 8px; } }

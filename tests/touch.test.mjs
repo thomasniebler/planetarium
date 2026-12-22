@@ -40,3 +40,8 @@ test('texts do not ask for keys that are not there', () => {
   assert.equal(forFingers('Your trusty ship. Press T to take off.'), 'Your trusty ship. You can take off here.');
   assert.equal(forFingers('Welcome to Mars.'), 'Welcome to Mars.');
 });
+
+test('beacon toggle is available in the ship More controls', () => {
+  assert.deepEqual(buttonsFor({ mode: 'ship' }).find(b => b[0] === 'KeyU'), ['KeyU', 'Beacon', { more: true }]);
+  assert.deepEqual(buttonsFor({ mode: 'ship', beacon: true }).find(b => b[0] === 'KeyU'), ['KeyU', 'Clear beacon', { more: true }]);
+});
