@@ -49,6 +49,10 @@ import { research } from './solar/research-client.js';
 //   await planetarium.encounter('evidence') → two families of probes meet at Ross 248 and compare their memories (invented; or 'newest': the other rule for making one
 //                                    memory of two); resolves to where().encounter: { year, step, seconds, rule, ancestor, policy, memories, fromOutside }.
 //                                    encounter('newest', { seconds: 41 }) starts at that second of 53; encounter(false) closes it
+//   planetarium.billiards(true)    → planet billiards: the camera goes above the inner planets, and they can be dragged; billiards(false) ends it (what was thrown stays thrown)
+//   planetarium.fling('Mars', { at: 'Earth', speed: 60 }) → while the Solar system is in view: throws a planet (with its moons) at another one, km/s, at most 250.
+//                                    Or { velocity: [x, y, z] }: km/s relative to the Sun, ecliptic axes. → { body, kmS, hits, inDays } (hits: what it will meet, or null), or null.
+//                                    Bodies then touch at the size they are drawn at, and whoever throws is in a universe of their own until "Back to today"
 //   planetarium.minds()            → what the peoples of the city worlds (invented) remember of you, for every city world you have visited:
 //                                    [{ world, visits, first, last, deeds, trust, fear, curiosity, stance, beliefs }]; kept in this browser, fades in 90 days
 //   planetarium.forgetMe()         → they forget all of it
@@ -59,7 +63,7 @@ import { research } from './solar/research-client.js';
 //   planetarium.invite()           → a link that leads to where you stand; null if others cannot come there
 //   planetarium.emote('wave')      → a gesture: wave, hello, follow, look, tea, thanks, sorry, oops, bye (keys 1 to 9)
 //   planetarium.say('hello')       → a line on the screen
-//   planetarium.on('land', cb)     → events: land, takeoff, jump, arrive, destroyed, supernova, mission, system, say, encounter (step, rule; step null: closed), oops, revenge, pizza (what: 'pickup' or 'delivered'; then customer, free, thrown, kilotons, pizzaC, minutes, complaint), universe (w, name; w 0: home), sunlife (age, or on: false), engulfed (body: a planet ends in the old Sun), fine, objection, summit (name, heightM, invented), lift (to: platform, plaza or rim), caught (by), kidnap (name, species), remark (a Lanterner said something: name, text, about, stance, ai: true if a language model wrote it),
+//   planetarium.on('land', cb)     → events: land, takeoff, jump, arrive, destroyed, supernova, mission, system, say, encounter (step, rule; step null: closed), oops, revenge, fling (as above), impact (body, into, kmS, left: share of the mass in the largest piece, pieces), pizza (what: 'pickup' or 'delivered'; then customer, free, thrown, kilotons, pizzaC, minutes, complaint), universe (w, name; w 0: home), sunlife (age, or on: false), engulfed (body: a planet ends in the old Sun), fine, objection, summit (name, heightM, invented), lift (to: platform, plaza or rim), caught (by), kidnap (name, species), remark (a Lanterner said something: name, text, about, stance, ai: true if a language model wrote it),
 //                                    visitors (online, name), room, came, left, emote (name, what)
 export function createApi(adapter) {
   const listeners = new Map();
@@ -113,6 +117,8 @@ export function createApi(adapter) {
     revenge: () => adapter.revenge(),
     pizza: (on = true) => adapter.pizza(!!on),
     sunLife: (age) => adapter.sunLife(age),
+    billiards: (on) => adapter.billiards(on === undefined ? undefined : !!on),
+    fling: (name, how) => adapter.fling(String(name), { ...(how?.at !== undefined && { at: String(how.at) }), ...(how?.speed !== undefined && { speed: Number(how.speed) }), ...(how?.velocity && { velocity: Array.from(how.velocity, Number) }) }),
     parallel: (w, how = {}) => adapter.parallel(Number(w), { elsewhere: !!how?.elsewhere }),
     goHome: () => adapter.goHome(),
     encounter: (rule, how = {}) => adapter.encounter(rule, how?.seconds === undefined ? undefined : Number(how.seconds)),

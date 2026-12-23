@@ -1153,6 +1153,7 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
     { label: 'Oops · delete the Sun (or put it back)', aliases: ['Ups', 'Oops'], run: () => oops() },
     { label: 'Deliver a pizza to the black hole (invented, with real clocks)', aliases: ['Pizza', 'Pizza delivery', 'Pizza liefern', 'Schwarzes Loch'], run: () => pizza.start() },
     { label: 'Life of the Sun · until it is a red giant', aliases: ['Life of the Sun', 'Red giant', 'Roter Riese', 'Sonne altern', 'Stellar evolution'], run: () => sunLife(true) },
+    { label: 'Planet billiards · fling planets at each other', aliases: ['Billiards', 'Billard', 'Planeten-Billard', 'Fling'], run: () => billiards(true) },
     { label: 'Pluto’s revenge (invented)', aliases: ['Pluto’s revenge', 'Revenge'], run: () => plutosRevenge() },
     { label: 'Forget me · the city peoples lose their memory of you', aliases: ['Forget me', 'Delete memory'], run: () => forgetMe() },
     ...(meetKey ? [{ label: 'Where everybody is · other visitors in the universe', aliases: ['Players', 'Visitors', 'Who is where'], run: () => playerMap.open() }] : []),
@@ -1466,6 +1467,28 @@ function showOops() {
   const text = solar.sunGone ? 'Put the Sun back' : 'Oops';
   if (oopsBtn.textContent !== text) { oopsBtn.textContent = text; oopsBtn.title = solar.sunGone ? '' : 'Do not press'; }
 }
+// Planet billiards (src/solar/billiards.js): the button turns it on, after that planets can be dragged
+const cueBtn = document.getElementById('billiards'), rackBtn = document.getElementById('rack');
+function billiards(on = !solar.billiards.on) {
+  if (!on) { solar.billiards.turn(false); return true; }
+  return atHome(() => { solar.billiards.turn(true); solar.table(); toast('Planet billiards. Drag a planet and let go: the drag is its new speed. Slow ones merge, fast ones shatter.', 9); });
+}
+solar.onImpact = (hit) => emitApi('impact', hit);
+solar.onThrow = (shot) => { emitApi('fling', shot); if (!shot.hits) toast(`${shot.body} is off at ${Math.round(shot.kmS)} km/s, and nothing seems to be in its way. Gravity may disagree.`, 6); };
+function fling(name, how) {
+  if (onSurface || craft.on || sight.on || !solar.owns || solar.swarmActive) return null; // only from the table: billiards(true) goes there
+  const shot = solar.billiards.throwNow(name, how); if (shot) solar.onThrow(shot);
+  return shot;
+}
+cueBtn.onclick = (e) => { billiards(); if (e.detail) cueBtn.blur(); };
+rackBtn.onclick = (e) => { solar.resetSim(); solar.table(); toast('Every planet is back where it is today.'); if (e.detail) rackBtn.blur(); };
+for (const b of [cueBtn, rackBtn]) b.onkeydown = (e) => { if (e.code === 'Space') e.stopPropagation(); };
+function showBilliards() {
+  const show = solar.owns && !craft.on && !onSurface && !sight.on && !solar.swarmActive, on = solar.billiards.on;
+  if (cueBtn.hidden === show) cueBtn.hidden = !show;
+  if (rackBtn.hidden === (show && solar.billiards.thrown)) rackBtn.hidden = !rackBtn.hidden;
+  if (cueBtn.getAttribute('aria-pressed') !== String(on)) { cueBtn.setAttribute('aria-pressed', String(on)); }
+}
 function blowUpBody(i) {
   const name = bodyName(i), moons = (craft.local === 'exo' || onSurface?.layer === 'exo' ? exoLayer : solar).blowUp(i);
   if (!onSurface) tally.celestial++;
@@ -1534,7 +1557,7 @@ let ground = { fade: 0, alt: Infinity };
 function descend(dt) {
   ground = { fade: 0, alt: Infinity };
   const L = craft.local && !vr.state.presenting ? LL() : null, pl = L?.pilot, st = pl?.state, i = st?.nearest;
-  if (!L || !(i > 0) || i >= L.sim.n || st.ref !== i || !L.sim.alive[i] || L.sim.defs[i].guest || st.alt > 1.5 * L.radiusAU(i)) { endDescent(); return; }
+  if (!L || !(i > 0) || i >= L.sim.n || st.ref !== i || !L.sim.alive[i] || L.sim.defs[i].guest || L.billiards?.molten(i) || st.alt > 1.5 * L.radiusAU(i)) { endDescent(); return; }
   readySurface();
   const d = surface?.descent, layer = L === solar ? 'sun' : 'exo', R = L.radiusAU(i), key = L.planetKey(i);
   if (d?.planet && (d.planet.key !== key || heldAt !== L.sim.t + (L.t ?? 0))) endDescent();       // another planet, or another date
@@ -1627,7 +1650,7 @@ const visitors = meetKey ? createVisitors({
 function asEverybodySees(layer) {
   const L = layer === 'exo' ? exoLayer : solar, s = L.sim; if (s.gMult !== undefined && s.gMult !== 1) return false;
   for (let i = 0; i < s.n; i++) if (!s.defs[i].guest && (!s.alive[i] || (s.massMult?.[i] ?? 1) !== 1)) return false;
-  return layer === 'exo' || (!solar.sunGone && !solar.angry && !solar.aging);
+  return layer === 'exo' || (!solar.sunGone && !solar.angry && !solar.aging && !solar.billiards.thrown);
 }
 if (visitors) {
   const f = gui.addFolder('Other visitors (private)'), v = { on: visitors.on, gesture: '–', invite: () => visitors.share(), who: () => playerMap.open() };
@@ -2017,7 +2040,7 @@ function frame(now, xrFrame) {
   vr.begin();
   const raw = now - last; last = now;
   meter.tick(raw);
-  showOops();
+  showOops(); showBilliards();
   const dtReal = Math.min(raw / 1000, 0.1);
   exo?.advance(dtReal, craft.on);
   bursts.update(dtReal, camera);
@@ -2388,6 +2411,8 @@ const { api, emit: emitApi } = createApi({
   revenge: () => plutosRevenge(),
   pizza: (on) => (on ? pizza.start() : pizza.cancel()),
   sunLife: (age) => sunLife(age),
+  billiards: (on) => billiards(on),
+  fling: (name, how) => fling(name, how),
   parallel: (w, how) => lateral.to(w, how),
   goHome: () => lateral.home(),
   encounter: async (rule, seconds) => { if (rule === false) return encounter.close(); await startEncounter(rule); if (Number.isFinite(seconds)) encounter.seek(seconds); return encounter.state; },

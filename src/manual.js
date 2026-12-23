@@ -168,6 +168,10 @@ const SECTIONS = [
     throw Andromeda at the Milky Way, rewind to the Big Bang; <i>Black hole</i> – fly to Sagittarius A* from wherever you are.</p>
     <p><b>Oops</b> (below the Sun's facts) deletes the Sun. The planets fly on in straight lines and in the dark; press again to put it back, though the planets
     will not be where you left them. In reality light and gravity would both take 8 minutes to tell the Earth; here gravity acts at once.</p>
+    <p><b>Planet billiards</b> (button below the facts): drag a planet and let go. The drag is its new speed, the line shows where it will go and what it hits. Slow planets
+    merge, fast ones shatter, and moons come along with their planet. You are then in a universe of your own; <i>Put the planets back</i> or R ends it.
+    Computed: how much is left after a hit (a scaling law for colliding planets by Leinhardt and Stewart, 2012, taking every hit as head-on), masses and momentum, and the way of the pieces under real gravity.
+    Invented: the number of pieces and their directions, the look of the explosion, a little help with aiming, and that planets touch at the size they are drawn at. At true size you would never hit anything.</p>
     <p><b>Pluto’s revenge</b> (<i>Solar system → Physics</i>): Pluto returns with the mass of Jupiter and flies at the Earth. Its flight is invented; what its mass does to everyone on the way is real gravity.</p>
     <p><b>Starman:</b> Elon Musk's Tesla Roadster is out there on its real orbit (JPL Horizons), launched on 6 February 2018. Pick <i>Starman</i> as the focus, or fly there with the ship.
     It is true to size, so it takes some getting close.</p>

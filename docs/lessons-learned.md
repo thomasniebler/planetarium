@@ -160,3 +160,12 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap:** `Color.lerp()` given a `Vector3` makes NaN without a word, and an additive sheet of NaN simply is not there. Missing light needs looking for as much as a wrong one.
 - **Lesson / tradeoff:** let what is known (positions, the speed of light) make the story, and invent only what has to be invented. Keep what the reader knows in an object of its own, so that a test can lock it away.
 - **Not covered:** a real phone, a real graphics card, a headset. The knob is the number of points in `encounter-view.js`.
+
+## 2026-12-23 · LL-29: Planet billiards (Claude)
+
+- **At true size nobody would ever hit anything.** The picture enlarges planets 100 times, the simulation did not, so a throw that looked like a hit was a miss by a hundred radii. Bodies now touch at the size they are drawn at, but only after a throw and never on board the ship. The energy that gravity would still have added on the last stretch is calculated and put on top. *Lesson:* where the picture cheats, the rules of a game have to cheat the same way, and the page has to say so.
+- **The planets are not on a table.** Orbits are tilted against each other by a few degrees, which is many planet sizes. A drag on a flat screen cannot aim at that. A weak aiming aid turns near misses into hits, also up and down.
+- **Predict with a table.** The other bodies hardly notice a thrown planet, so their way is calculated once when it is picked up (about 1 ms) and every try after that costs one falling body (1 to 5 ms in Node, 300 days). The full simulation hits what was predicted, at the same speed within 5 % (`tests/billiards.test.mjs`).
+- **One source for the breaking.** Whether worlds merge or shatter follows a published scaling law (Leinhardt & Stewart 2012), ours is only that less than 5 % lost counts as a merger. It takes every hit as head-on, a grazing hit would do less.
+- **Seen from the Sun, all trails point the same way.** Pieces share the planet's 30 km/s round the Sun. Trails are drawn relative to the body the pieces came from.
+- *Not verified:* frame rate and feel on a real phone. The knobs are `DUST` and `LINKS` in `src/solar/impact-fx.js`.

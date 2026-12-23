@@ -30,6 +30,13 @@ nav.scenes a[aria-current] { color: #000; background: var(--ink); border-color: 
 #oops { align-self: flex-start; pointer-events: auto; font: inherit; font-weight: 600; color: #fff; padding: 5px 14px; border: 1px solid #ff8d84; border-radius: 14px; background: #a81f18; cursor: pointer; }
 #oops[hidden] { display: none; }
 #oops:hover { background: #cf2a21; }
+#table-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+#table-buttons button { pointer-events: auto; font: inherit; font-weight: 600; color: #fff; padding: 5px 14px; border: 1px solid #6fd3c2; border-radius: 14px; background: #0c5a50; cursor: pointer; }
+#table-buttons button[hidden] { display: none; }
+#table-buttons button:hover { background: #12786b; }
+#table-buttons button[aria-pressed=true] { background: #7ff0dc; color: #04231f; border-color: #fff; }
+.cue { position: absolute; left: 0; top: 0; pointer-events: none; padding: 4px 9px; border-radius: 9px; background: rgba(10,8,26,.82); border: 1px solid #ff4fd8; color: #fff; font-size: 13px; font-weight: 600; max-width: calc(100vw - 16px); width: max-content; box-sizing: border-box; }
+.cue[hidden] { display: none; }
 .events { margin: 8px 0 0; padding: 0 0 0 16px; max-width: 520px; color: var(--ink); }
 .events li { margin: 2px 0; }
 .card { pointer-events: auto; box-sizing: border-box; padding: 8px 10px 10px; background: var(--card); border: 1px solid var(--line);
@@ -279,6 +286,8 @@ body.touch canvas { touch-action: none; }
 body.touch :is(input, textarea) { -webkit-user-select: text; user-select: text; }
 body.touch :is(#help, #flight-controls) { display: none; }
 body.touch .label { touch-action: none; }
+body.touch #table-buttons { flex-direction: column-reverse; align-items: flex-start; }
+body.touch #table-buttons button { padding: 11px 16px; border-radius: 22px; touch-action: manipulation; }
 body.touch #oops { padding: 11px 16px; border-radius: 22px; touch-action: manipulation; }
 body.touch nav.scenes button { padding: 7px 11px; border-radius: 16px; }
 #touch[hidden], #touch .stick[hidden] { display: none; }
