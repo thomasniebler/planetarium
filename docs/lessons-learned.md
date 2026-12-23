@@ -135,3 +135,12 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Lesson / tradeoff:** a step backwards in time is a cheap way to a "what if" that meets the present exactly, as long as nothing has collided. And look at what an effect does to the picture before building a picture for it.
 - **Found while reading the diff again:** pressing R with the panel open would have left a neighbour worked out for another date. Whoever keeps a prepared state has to hear when the date is set.
 - **Not covered:** a real phone and a real graphics card; the panel itself has no automatic test, only the model behind it.
+
+## 2026-12-23 · Pizza for the black hole (Claude)
+
+- **Observation and evidence:** the pizza run (#124) adds up the ship's proper time from the way it has really flown (`src/galaxy/pizza.js`). For that the ship must stay below the speed of light, which the cruise drive never did. A limit that depends on place and direction is enough: 80 or 95 % of c as measured on the spot. The ship then slows down towards the horizon for the distant clock and cannot fall in, without a rule for it.
+- **What surprised us:** with one second as one minute, 30 Schwarzschild radii take just under or just over 30 minutes. Sgr A* has the right size for the joke by nature.
+- **Trap:** the limit at the start of a step is too high for its end. In steps of 0.1 s the ship would have been faster than light close to the horizon and its clock would have stopped. The limit now looks one step ahead; the test flies at 10 and at 60 pictures per second.
+- **Second trap:** what is drawn over the hole must be bent as well. The customer's light is traced with the same equation as the shader, otherwise the beacon stands next to where they are.
+- **Colours:** the disc was cut off at white. Dimming a pixel as a whole instead of each channel by itself keeps its colour, and that made more difference than any new colour.
+- **Not covered:** a real graphics card and a real phone.

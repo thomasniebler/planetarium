@@ -35,6 +35,9 @@ import { research } from './solar/research-client.js';
 //   planetarium.goTo('Starman')    → the Tesla Roadster on its real orbit (travel, aim and fire work too); there is also a teapot
 //   planetarium.oops()             → deletes the Sun; oops(false) puts it back, without an argument: the other of the two
 //   planetarium.revenge()          → Pluto comes back with Jupiter's mass and flies at the Earth (invented)
+//   planetarium.pizza()            → take a pizza to somebody hovering at the black hole (invented; the three clocks are computed). From anywhere: the ship flies to the
+//                                    pizzeria first. Then throttle(1), and throttle(0) in time; where().pizza has { phase, customer, radii, distance (in Schwarzschild
+//                                    radii), speedC, minutes: { pizzeria, courier, customer }, bill }. pizza(false) cancels
 //   await planetarium.parallel(2)  → on board, among the planets: into a neighbouring Solar system where Jupiter has weighed something else for a year
 //                                    (invented; w = -1, 1, 2 or 3); resolves to where().universe: { w, name, massFactor, since, fell, left }. Rejects if the body the ship
 //                                    is at does not exist there, unless { elsewhere: true } is given
@@ -51,7 +54,7 @@ import { research } from './solar/research-client.js';
 //   planetarium.invite()           → a link that leads to where you stand; null if others cannot come there
 //   planetarium.emote('wave')      → a gesture: wave, hello, follow, look, tea, thanks, sorry, oops, bye (keys 1 to 9)
 //   planetarium.say('hello')       → a line on the screen
-//   planetarium.on('land', cb)     → events: land, takeoff, jump, arrive, destroyed, supernova, mission, system, say, oops, revenge, universe (w, name; w 0: home), fine, objection, summit (name, heightM, invented), lift (to: platform, plaza or rim), caught (by), kidnap (name, species), remark (a Lanterner said something: name, text, about, stance, ai: true if a language model wrote it),
+//   planetarium.on('land', cb)     → events: land, takeoff, jump, arrive, destroyed, supernova, mission, system, say, oops, revenge, pizza (what: 'pickup' or 'delivered'; then customer, free, thrown, kilotons, pizzaC, minutes, complaint), universe (w, name; w 0: home), fine, objection, summit (name, heightM, invented), lift (to: platform, plaza or rim), caught (by), kidnap (name, species), remark (a Lanterner said something: name, text, about, stance, ai: true if a language model wrote it),
 //                                    visitors (online, name), room, came, left, emote (name, what)
 export function createApi(adapter) {
   const listeners = new Map();
@@ -103,6 +106,7 @@ export function createApi(adapter) {
     mountains: () => adapter.mountains(),
     oops: (on) => adapter.oops(on === undefined ? undefined : !!on),
     revenge: () => adapter.revenge(),
+    pizza: (on = true) => adapter.pizza(!!on),
     parallel: (w, how = {}) => adapter.parallel(Number(w), { elsewhere: !!how?.elsewhere }),
     goHome: () => adapter.goHome(),
     minds: () => adapter.minds(),
