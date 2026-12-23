@@ -144,7 +144,16 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Reversible beats clever.** The orbits at any age are made from the state at the start, so the timeline runs both ways. Merging a planet into the Sun could not have been undone.
 - *Not verified:* a real phone or graphics card.
 
-## 2026-12-23 · LL-27: The probes that remember differently (Claude, #24)
+## 2026-12-23 · LL-27: Pizza for the black hole (Claude)
+
+- **Observation and evidence:** the pizza run (#124) adds up the ship's proper time from the way it has really flown (`src/galaxy/pizza.js`). For that the ship must stay below the speed of light, which the cruise drive never did. A limit that depends on place and direction is enough: 80 or 95 % of c as measured on the spot. The ship then slows down towards the horizon for the distant clock and cannot fall in, without a rule for it.
+- **What surprised us:** with one second as one minute, 30 Schwarzschild radii take just under or just over 30 minutes. Sgr A* has the right size for the joke by nature.
+- **Trap:** the limit at the start of a step is too high for its end. In steps of 0.1 s the ship would have been faster than light close to the horizon and its clock would have stopped. The limit now looks one step ahead; the test flies at 10 and at 60 pictures per second.
+- **Second trap:** what is drawn over the hole must be bent as well. The customer's light is traced with the same equation as the shader, otherwise the beacon stands next to where they are.
+- **Colours:** the disc was cut off at white. Dimming a pixel as a whole instead of each channel by itself keeps its colour, and that made more difference than any new colour.
+- **Not covered:** a real graphics card and a real phone.
+
+## 2026-12-23 · LL-28: The probes that remember differently (Claude, #24)
 
 - **Observation and evidence:** the contradictions were meant to be written by hand. Most of them came out of the light's travel time by itself: two probes at 9.7 and 11.6 light-years hear the same silence in years 160 and 162, and both are wrong about when it began (150).
 - **What surprised us:** a rule such as "the newest entry wins" can hang on a third of a year. With the catalogue's distances one policy was newer in the test and the other in the first draft of the picture. The recipe now leaves four years between them, and a test names the winner the picture shows.

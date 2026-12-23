@@ -91,8 +91,8 @@ export function createBlackHole({ scene, rel, low = false }) {
         float streak = mix(n3(spin(p, -om * t2) * vec3(1.6)), n3(spin(p, -om * t1) * vec3(1.6)), w);
         streak = 0.45 + 1.1 * streak * streak + 0.35 * n3(p * 5.0);
         float edge = smoothstep(RIN, RIN + 0.5, r) * (1.0 - smoothstep(RIN + 2.0, ROUT, r));   // thins out: the cool outer gas is nearly transparent
-        float T = 4800.0 * pow(r / RIN, -0.6) * g;
-        vec3 col = bbColor(T) * pow(r / RIN, -1.6) * clamp(g * g * g, 0.0, 12.0) * streak * 1.5;
+        float T = 14000.0 * pow(r / RIN, -1.6) * g;                 // hot and blue inside, red outside, and shifted by the motion
+        vec3 col = pow(bbColor(T), vec3(2.0)) * 1.6 * pow(r / RIN, -1.2) * clamp(g * g * g, 0.0, 12.0) * streak * 1.5;
         return vec4(col, edge * clamp(0.55 + 0.45 * streak, 0.0, 1.0));
       }
       void main(){
@@ -139,7 +139,9 @@ export function createBlackHole({ scene, rel, low = false }) {
           if (i == STEPS - 1) lost = true;                          // still circling: as good as caught
         }
         if (!lost) col += trans * sky(normalize(v)) * shift(shiftObs);
-        gl_FragColor = vec4(col * uGain, mask * uOpacity);
+        col *= uGain;                                              // too bright for a screen: dimmed as a whole, so that it keeps its colour
+        float top = max(col.r, max(col.g, col.b)); col *= 1.15 * (1.0 - exp(-top / 1.15)) / max(top, 1e-4);
+        gl_FragColor = vec4(col, mask * uOpacity);
       }`,
     transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
     blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
