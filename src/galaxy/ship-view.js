@@ -14,10 +14,12 @@ export function createShipView() {
     new THREE.MeshBasicMaterial({ color: 0x7affde, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   scene.add(beam);
   const a = new THREE.Vector3(), b = new THREE.Vector3(0, 0, -120), axis = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-  let pulse = 0, mode = false;
+  let pulse = 0, mode = false, load = null;
   return {
     fire(galaxy = false) { pulse = galaxy ? 0.45 : 0.23; mode = galaxy; },
-    render(renderer, aspect, dt, show, thrust = 0, away = 0) {   // away: 0..1, out of the picture while it lands
+    render(renderer, aspect, dt, show, thrust = 0, away = 0, cargo = null) {   // away: 0..1, out of the picture while it lands; cargo: strapped to the hull
+      if (cargo !== load) { if (load) model.remove(load); if (cargo) model.add(cargo); load = cargo; }
+      if (load?.userData.turn) load.userData.turn.rotation.z += 0.25 * dt;
       if (camera.aspect !== aspect) { camera.aspect = aspect; camera.updateProjectionMatrix(); }
       model.visible = show && away < 1;
       model.position.set(0, -6.1 - 16 * away, -22 - Math.max(0, 1 - aspect) * 5);

@@ -12,8 +12,10 @@ flowchart TB
     RC["Component · Research agent<br/>research-client · research.js"]
     SIGNAL["Component · Signals<br/>civilizations · local-signals"]
     GEN["Component · Genesis<br/>genesis.js · seeded history"]
+    SUN["Component · Life of the Sun<br/>evolution.js · sun-track.js (MIST table)<br/>sun-panel.js"]
     TRANS["Component · Transit data<br/>transits.js"]
-    REAL["Component · F0 Reality registry<br/>reality.js · headless only"]
+    REAL["Component · F0 Reality registry<br/>reality.js"]
+    LAT["Component · F1 Lateral drive<br/>lateral.js · parallel.js + worker · ghost.js"]
     MODELS["Component · Shared physics<br/>physics.js · bodies.js"]
     WRK["Execution contexts · Worker jobs<br/>experiment / ensemble / research"]
     U --> D
@@ -24,7 +26,11 @@ flowchart TB
   end
   LIVE["Active Solar scene · independent Sim"]
   LIVE --> MODELS
-  REAL -. "F1 planned; not wired" .-> LIVE
+  U --> SUN
+  SUN -->|"sets the Sun and the size of the orbits (setAge)"| LIVE
+  LAT -->|addresses, tokens| REAL
+  LAT -->|checkpoint, install, restore| LIVE
+  LAT --> MODELS
   CLI["Node CLI tools / tests"] --> E & FW & SIGNAL
 ```
 
@@ -44,6 +50,6 @@ sequenceDiagram
   P->>W: Cancel / supersede
 ```
 
-Research runs in bounded model domains. The window API and CLI reuse model functions; a worker is an execution context, not a separate service. Genesis and synthetic transits are distinct from the real catalogue. F0 is merged but does not yet create a playable alternate world.
+Research runs in bounded model domains. The window API and CLI reuse model functions; a worker is an execution context, not a separate service. Genesis and synthetic transits are distinct from the real catalogue. The Life of the Sun is the exception: it changes the live scene on purpose, from a reset to today and back to one ([details](../sun-life.md)). F0 is merged but does not yet create a playable alternate world.
 
 Sources: [scenarios](../scenarios.md), [ensemble](../ensemble.md), [Genesis](../genesis.md), [civilizations](../civilizations.md), [reality contract](../reality-contract.md), [experiment panel](../../src/solar/experiment-panel.js).

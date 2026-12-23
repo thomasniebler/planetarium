@@ -22,7 +22,7 @@ export function readGrid(bake, def, key, living, n = key.includes('/') ? FINE : 
     // where the map paints bare rock and snow, the land is mountainous (textures.js: elevation above 0.1 .. 0.28);
     // the real map has true heights: mountainous is where they change quickly
     let rough = smooth(0.1, 0.28, a.relief[i] / 1.6);
-    if (a.real) { const x = i % n, y = (i / n) | 0, at = (p, q) => height[Math.min(n - 1, Math.max(0, q)) * n + Math.min(n - 1, Math.max(0, p))]; rough = smooth(0.006, 0.04, Math.hypot(at(x + 1, y) - at(x - 1, y), at(x, y + 1) - at(x, y - 1)) / (2 * cell)); }
+    if (a.measured) { const x = i % n, y = (i / n) | 0, at = (p, q) => height[Math.min(n - 1, Math.max(0, q)) * n + Math.min(n - 1, Math.max(0, p))]; rough = smooth(0.006, 0.04, Math.hypot(at(x + 1, y) - at(x - 1, y), at(x, y + 1) - at(x, y - 1)) / (2 * cell)); }
     ground[5 * i + 4] = Math.round(rough * 255);
   }
   return { ...g, height, ground };
@@ -39,6 +39,7 @@ export function planetOf({ bake, b, key, kind, spec, start = null }) {
   const def = b.def, m = b.mesh.matrixWorld.elements, k = def.radiusKm * 1000 / b.group.scale.x, gas = kind === 'gas', living = kind === 'terran' || kind === 'ocean', it = painted(def);
   return {
     key, kind, living, gas, real: !def.world, seed: Math.round((def.seed ?? 1) * 1000), R: Math.max(1000, def.radiusKm * 1000), globe: [0, 1, 2].map((r) => [m[r] * k, m[4 + r] * k, m[8 + r] * k]),
+    ...(def.terra && { shape: 'desert', snowM: def.snowM }),       // (water and plants on Mars: the shape of the land stays what it was)
     map: hasGroundMap(def, kind), cover: gas ? -1500 : COVER[def.tex] ?? 0, cloudMap: !!b.clouds, cloudTurn: b.clouds ? b.clouds.rotation.y - b.mesh.rotation.y : 0,
     readGrid: (tile) => readGrid(bake, def, tile, living), view: (at, half, n, mode) => bake.view(it, at, half, n, mode),
     specAt: (frame, landing) => spec(frame, landing, readSite(bake, def, siteAxes((v) => v, frame.u0, frame.bx))), start,

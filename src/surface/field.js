@@ -139,7 +139,8 @@ function gridGround(g, x, y, out) {
   for (let k = 0; k < 5; k++) out[k] = ((a[p + k] * (1 - u) + a[p + 5 + k] * u) * (1 - v) + (a[q + k] * (1 - u) + a[q + 5 + k] * u) * v) / 255;
 }
 
-// p: { kind, living, seed, R, real }: what the planet is like. Map grids come in through add(). Without any, the
+// p: { kind, living, seed, R, real }: what the planet is like. shape: the kind of ground whose shape all the land has,
+// whatever grows on it now; snowM: height of the snow line in the tropics. Map grids come in through add(). Without any, the
 // whole planet is generic ground of its kind.
 export function createField(p) {
   const s0 = Math.abs(Math.round(p.seed)) % 100000, R = p.R, scale = Math.min(1, R / 3e5), edge = Math.min(0.05, 3000 / R + 0.004), amp = reliefM(R);
@@ -156,27 +157,28 @@ export function createField(p) {
 
   // High mountains (mountains.js) on one face, taking the place of the hills h that would be there. up: the middle height
   // of the land, which they rise above and cut into; line: where snow stays
-  const ranges = rangesOf(p), peaks = { size: 0, high: 0, snow: null, old: 0 };
+  const wild = p.living && !p.shape;       // the land's shape follows from what the map says about its cover
+  const ranges = rangesOf(p.shape ? { ...p, kind: p.shape } : p), peaks = { size: 0, high: 0, snow: null, old: 0 };
   function share(f, x, y, mapped) {
-    return ranges ? ranges.share(Math.atan(x) * R, -Math.atan(y) * R, s0 + f * 1009, p.living && mapped ? env.rugged * env.inland : null) : 0;
+    return ranges ? ranges.share(Math.atan(x) * R, -Math.atan(y) * R, s0 + f * 1009, wild && mapped ? env.rugged * env.inland : null) : 0;
   }
   function small(f, x, y, sea, ice, dry, up, line) {
     const h = hills(f, x, y, sea, ice, dry); if (!ranges) return h;
-    const m = share(f, x, y, !!base[f]) * (1 - sea) * (p.living ? 1 - 0.6 * ice : 1); if (m <= 0) return h;
-    peaks.size = ranges.size; peaks.high = ranges.high + (p.living ? Math.min(1600, 0.25 * Math.max(0, up)) : 0); peaks.old = ranges.old;
-    const cut = p.living ? Math.min(0.28 * peaks.high, 0.6 * Math.max(0, up)) : 0;
-    peaks.snow = p.living ? line - up + cut : p.kind === 'ice' ? 0.2 * peaks.high : null;
+    const m = share(f, x, y, !!base[f]) * (1 - sea) * (wild ? 1 - 0.6 * ice : 1); if (m <= 0) return h;
+    peaks.size = ranges.size; peaks.high = ranges.high + (wild ? Math.min(1600, 0.25 * Math.max(0, up)) : 0); peaks.old = ranges.old;
+    const cut = wild ? Math.min(0.28 * peaks.high, 0.6 * Math.max(0, up)) : 0;
+    peaks.snow = p.living && !p.shape ? line - up + cut : p.kind === 'ice' ? 0.2 * peaks.high : null;
     return h * (1 - 0.8 * m) + m * (mountains(Math.atan(x) * R, -Math.atan(y) * R, s0 + f * 1009 + 7, env.cell, peaks) - cut);
   }
 
   // the rest of the made-up part on one face
   function hills(f, x, y, sea, ice, dry) {
-    const X = Math.atan(x) * R, Z = -Math.atan(y) * R, s = s0 + f * 1009, k = GROUND[p.kind] ? p.kind : 'rock';
+    const X = Math.atan(x) * R, Z = -Math.atan(y) * R, s = s0 + f * 1009, k = GROUND[p.shape ?? p.kind] ? p.shape ?? p.kind : 'rock';
     if (!p.living || !base[f]) {
       if (ice > 0 && k !== 'ice') { env.sheet = true; const h = GROUND.ice(X, Z, s, env); env.sheet = false; return ice >= 1 ? h : h * ice + (1 - ice) * GROUND[k](X, Z, s, env); }
       return GROUND[k](X, Z, s, env);
     }
-    let h = 0; const land = k === 'ocean' ? 'terran' : k;
+    let h = 0; const land = p.shape ?? (k === 'ocean' ? 'terran' : k);
     if (sea > 0) h += sea * GROUND.ocean(X, Z, s, env);
     if (ice > 0) { env.sheet = true; h += ice * GROUND.ice(X, Z, s, env); env.sheet = false; }
     if (dry > 0) h += dry * GROUND.desert(X, Z, s, env);
@@ -211,7 +213,7 @@ export function createField(p) {
     if (boroughs) return boroughs.height(u, cell);
     const f = faceOf(u); onFace(f, u, st); const x = st[0], y = st[1], g = gridFor(f, x, y, cell);
     let F = 0, sea = 0, ice = 0, dry = 0;
-    env.cell = cell; env.heat = 0.25; env.rugged = p.living && !g ? 0.3 : 0; env.inland = 1;
+    env.cell = cell; env.heat = 0.25; env.rugged = p.living && !g && !p.shape ? 0.3 : 0; env.inland = 1;
     if (g) {
       F = gridHeight(g, g.height, x, y); gridGround(g, x, y, G);
       ice = smooth(0.4, 0.6, G[1]);
@@ -220,10 +222,10 @@ export function createField(p) {
         if (ice > 0) F = F * (1 - ice) + Math.max(6, F) * ice;           // sea ice floats
         env.inland = smooth(0, 150, F);
       }
-      env.heat = G[3]; env.rugged = G[4];
+      env.heat = G[3]; env.rugged = p.shape ? 0 : G[4];
     }
     // near a cube's edge the neighbouring faces' ground is mixed in
-    const m = Math.max(Math.abs(x), Math.abs(y)), line = p.living ? snowLine(u[1], p.real ? SNOW.real : SNOW.made) : 0; let h;
+    const m = Math.max(Math.abs(x), Math.abs(y)), line = p.living ? snowLine(u[1], p.snowM ?? (p.real ? SNOW.real : SNOW.made)) : 0; let h;
     if (m < 1 - edge) h = small(f, x, y, sea, ice, dry, F, line);
     else {
       let sum = 0, w = 0; const top = Math.max(Math.abs(u[0]), Math.abs(u[1]), Math.abs(u[2]));

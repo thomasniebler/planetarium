@@ -127,3 +127,61 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Lesson / tradeoff:** before something is drawn closer up, ask again what its place is measured from and how finely it is rounded. Two browsers side by side found this, not a unit test.
 - **Second trap:** flying up to someone has more ends than arriving: they leave the system, land, or are already there when their exact place has not been sent yet. The first version simply stopped in the middle of space without a word.
 - **Not covered:** a real graphics card, real network delay, more than two visitors, following someone while they are between the stars.
+
+## 2026-12-23 · LL-25: Into another universe and back (Claude)
+
+- **Observation and evidence:** the lateral drive (#109) gets its neighbours by integrating the *running* system back a year, changing Jupiter and integrating forward again. With nothing changed, every body returns to within rounding (`tests/parallel.test.mjs` allows 1 km). About a second in Node for one neighbour.
+- **What surprised us:** replaying the recipe from the catalogue would have been simpler and wrong: the live view places the moons by the date, the replay does not, so they would have jumped on every crossing. And the planets hardly move: with 100 times Jupiter's mass the Earth is only 1.3 million km off after a year. What one sees is Jupiter's moons, which are all gone.
+- **Lesson / tradeoff:** a step backwards in time is a cheap way to a "what if" that meets the present exactly, as long as nothing has collided. And look at what an effect does to the picture before building a picture for it.
+- **Found while reading the diff again:** pressing R with the panel open would have left a neighbour worked out for another date. Whoever keeps a prepared state has to hear when the date is set.
+- **Not covered:** a real phone and a real graphics card; the panel itself has no automatic test, only the model behind it.
+
+## 2026-12-23 · LL-26: The life of the Sun (Claude)
+
+- **A second source changed the text, not the code.** With the numbers of one paper the Earth is swallowed in the first giant phase, with the MIST 2.5 table it stays just outside until the second, with MIST 1.2 it is swallowed there. All are published. *Lesson:* before a page states a fate, compare two sources, and where they differ say so next to the result.
+- **Model star is not the Sun.** One solar mass at 4.57 billion years is 7 % too bright in the table, more than half of the 10 % that ends the seas. Taken as it is, the seas would go in 0.3 instead of 1 billion years. *Lesson:* use the model for the change, not for the level, and write down which.
+- **three.js took another planet's shader.** Materials with the same `onBeforeCompile` source share one program, even if that function branches on something outside. The Earth stayed blue without any error. *Lesson:* set `customProgramCacheKey` when the patch depends on a variable.
+- **Reversible beats clever.** The orbits at any age are made from the state at the start, so the timeline runs both ways. Merging a planet into the Sun could not have been undone.
+- *Not verified:* a real phone or graphics card.
+
+## 2026-12-23 · LL-27: Pizza for the black hole (Claude)
+
+- **Observation and evidence:** the pizza run (#124) adds up the ship's proper time from the way it has really flown (`src/galaxy/pizza.js`). For that the ship must stay below the speed of light, which the cruise drive never did. A limit that depends on place and direction is enough: 80 or 95 % of c as measured on the spot. The ship then slows down towards the horizon for the distant clock and cannot fall in, without a rule for it.
+- **What surprised us:** with one second as one minute, 30 Schwarzschild radii take just under or just over 30 minutes. Sgr A* has the right size for the joke by nature.
+- **Trap:** the limit at the start of a step is too high for its end. In steps of 0.1 s the ship would have been faster than light close to the horizon and its clock would have stopped. The limit now looks one step ahead; the test flies at 10 and at 60 pictures per second.
+- **Second trap:** what is drawn over the hole must be bent as well. The customer's light is traced with the same equation as the shader, otherwise the beacon stands next to where they are.
+- **Colours:** the disc was cut off at white. Dimming a pixel as a whole instead of each channel by itself keeps its colour, and that made more difference than any new colour.
+- **Not covered:** a real graphics card and a real phone.
+
+## 2026-12-23 · LL-28: The probes that remember differently (Claude, #24)
+
+- **Observation and evidence:** the contradictions were meant to be written by hand. Most of them came out of the light's travel time by itself: two probes at 9.7 and 11.6 light-years hear the same silence in years 160 and 162, and both are wrong about when it began (150).
+- **What surprised us:** a rule such as "the newest entry wins" can hang on a third of a year. With the catalogue's distances one policy was newer in the test and the other in the first draft of the picture. The recipe now leaves four years between them, and a test names the winner the picture shows.
+- **Trap:** `Color.lerp()` given a `Vector3` makes NaN without a word, and an additive sheet of NaN simply is not there. Missing light needs looking for as much as a wrong one.
+- **Lesson / tradeoff:** let what is known (positions, the speed of light) make the story, and invent only what has to be invented. Keep what the reader knows in an object of its own, so that a test can lock it away.
+- **Not covered:** a real phone, a real graphics card, a headset. The knob is the number of points in `encounter-view.js`.
+
+## 2026-12-23 · LL-29: Planet billiards (Claude)
+
+- **At true size nobody would ever hit anything.** The picture enlarges planets 100 times, the simulation did not, so a throw that looked like a hit was a miss by a hundred radii. Bodies now touch at the size they are drawn at, but only after a throw and never on board the ship. The energy that gravity would still have added on the last stretch is calculated and put on top. *Lesson:* where the picture cheats, the rules of a game have to cheat the same way, and the page has to say so.
+- **The planets are not on a table.** Orbits are tilted against each other by a few degrees, which is many planet sizes. A drag on a flat screen cannot aim at that. A weak aiming aid turns near misses into hits, also up and down.
+- **Predict with a table.** The other bodies hardly notice a thrown planet, so their way is calculated once when it is picked up (about 1 ms) and every try after that costs one falling body (1 to 5 ms in Node, 300 days). The full simulation hits what was predicted, at the same speed within 5 % (`tests/billiards.test.mjs`).
+- **One source for the breaking.** Whether worlds merge or shatter follows a published scaling law (Leinhardt & Stewart 2012), ours is only that less than 5 % lost counts as a merger. It takes every hit as head-on, a grazing hit would do less.
+- **Seen from the Sun, all trails point the same way.** Pieces share the planet's 30 km/s round the Sun. Trails are drawn relative to the body the pieces came from.
+- *Not verified:* frame rate and feel on a real phone. The knobs are `DUST` and `LINKS` in `src/solar/impact-fx.js`.
+
+## 2026-12-23 · LL-30: A sea needs real ground (Claude)
+
+- **Observation and evidence:** the plan was to flood the "measured" lowlands of Mars (#123). There were none: Mars had been painted from noise all along, and nothing on the page said so. It now has MOLA's heights and Viking's colours (2.9 MB, `tools/mars`). *Lesson:* before building on data, check that it is data.
+- **Water by the sum, not by eye.** Summed over the height map, all the known ice (a layer of 34 m) gives a sea at −4,630 m, and the old shoreline at −3,792 m takes 128 m. So the page can say from which year on the water is invented, too. `tests/terraform.test.mjs` sums it up again from the published file.
+- **One state in one place.** The year hangs on Mars' own entry (`def.terra`). Globe, ground, map, sky and API read it from there, and "today" is simply its absence. The land keeps its shape under the plants, because the field takes shape and cover apart now (`shape` in `src/surface/field.js`).
+- **What surprised us:** the usual colour correction for rust turned Viking's dark basalt blue, just where one expects a sea. And growing plants on standing ground would have meant changing everything at once; the ground is built anew behind a cloud of steam instead, and grows afterwards.
+- *Not verified:* a real phone, a real graphics card, VR.
+
+## 2026-12-23 · LL-31: A shadow is a very sharp ruler (Claude)
+
+- **Observation and evidence:** the Moon's shadow on the Earth (`src/solar/eclipse.js`) magnifies every mistake: half an arc minute in the direction of Sun or Moon is about 55 km on the ground. The mean orbits the page starts from are good enough for the eye, not for this. So the first thing built was the comparison with NASA's tables (`tests/eclipse.test.mjs`), and only then a picture.
+- **Decision:** the Moon is placed by Meeus' series next to the page's *own* Sun, not at its absolute place. An eclipse needs the difference of the two to be right. Central line within about 20 km, times within 13 s.
+- **What surprised us:** the Earth's axis stood where it was in 2000. Precession until 2027 is a third of a degree, which nobody saw until a place on the ground had to be right. And the simulation loses the Moon again: 1.7 km off after a day, 350 km after a month. Jump to the date, do not let time run there.
+- **Second lesson:** the light falls by a factor of 600 within seconds. Opening the exposure 40-fold made headlights and the faint light of the night blinding. Now the eye's adaptation is put into the sunlight (`seen` in `src/surface/eclipse-sky.js`) and the exposure stays: whatever shines by itself keeps its brightness.
+- **Not covered:** a real phone and graphics card (frame rate in totality, above all with the telescope), VR, mountains on the Moon's edge (their valleys make the real beads), refraction close to the horizon.
