@@ -6,6 +6,7 @@
 // that spot, how large, and how much of each is lit.
 import { MSUN_KG } from '../bodies.js';
 import { applySite } from './site.js';
+import { earthAxes } from './eclipse.js';
 
 const G = 6.674e-11;
 // name: [kind, tempK, pressureBar, ground, ground2, sky, haze]
@@ -103,13 +104,11 @@ export function solarSpec(sim, i, up, { missions = [], pickups = [], tally, host
   return place ? { ...spec, place, view, site: { what: 'place', name: place.place.name, lat: map?.lat ?? 0, lon: map?.lon ?? 0, real: true } } : spec;
 }
 
-// Würzburg on the Earth at a given time: the unit vector from the Earth's centre (layer axes). The Earth turns once
-// per sidereal day; Greenwich sidereal time (IAU 1982, enough here) gives where it has turned to.
+// Würzburg on the Earth at a given time: the unit vector from the Earth's centre (layer axes), by sidereal time and with
+// the slow wobble of the axis (earthAxes in eclipse.js).
 export function siteOnEarth(ms, latDeg = 49.79, lonDeg = 9.95) {
-  const jd = ms / 86400000 + 2440587.5, gmst = 280.46061837 + 360.98564736629 * (jd - 2451545);
-  const ra = (gmst + lonDeg) / DEG, lat = latDeg / DEG, eps = 23.4392911 / DEG;
-  const e = [Math.cos(lat) * Math.cos(ra), Math.cos(lat) * Math.sin(ra), Math.sin(lat)];
-  const ecl = [e[0], Math.cos(eps) * e[1] + Math.sin(eps) * e[2], -Math.sin(eps) * e[1] + Math.cos(eps) * e[2]];
+  const lat = latDeg / DEG, lon = lonDeg / DEG, A = earthAxes(ms), e = [Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)];
+  const ecl = [0, 1, 2].map((k) => A[0][k] * e[0] + A[1][k] * e[1] + A[2][k] * e[2]);
   return [ecl[0], ecl[2], -ecl[1]]; // physics (x, y, z) -> layer (x, z, -y)
 }
 

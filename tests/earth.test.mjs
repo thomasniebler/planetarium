@@ -8,6 +8,7 @@ import { createTown } from '../src/earth/town.js';
 import { heightField } from '../src/surface/terrain.js';
 import { applySite, readSite, siteAxes, siteLatLon } from '../src/solar/site.js';
 import { siteOnEarth } from '../src/solar/landing.js';
+import { earthAxes } from '../src/solar/eclipse.js';
 
 const file = (f) => readFileSync(new URL(`../public/earth/${f}`, import.meta.url));
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a}, expected ${b} ± ${tol}`);
@@ -76,7 +77,7 @@ test('the landing site: a view over the town, open ground, and a river that is n
 
 test('the globe at a date: Würzburg lies under the point that the sky says', () => {
   // the Earth turned as in system.js: 0° N 0° E of the map comes to where siteOnEarth puts it
-  const ms = Date.UTC(2026, 11, 22, 12), e = 23.4392911 * Math.PI / 180, pole = [0, Math.cos(e), -Math.sin(e)];
+  const ms = Date.UTC(2026, 11, 22, 12), n = earthAxes(ms)[2], pole = [n[0], n[2], -n[1]];
   const zero = siteOnEarth(ms, 0, 0), y = pole, x = zero, z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], back = (v) => [dot(v, x), dot(v, y), dot(v, z)];
   const ll = siteLatLon(back(siteOnEarth(ms, 49.79, 9.93)));

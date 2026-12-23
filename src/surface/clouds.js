@@ -67,7 +67,7 @@ const QUAD_VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(po
 // Which clouds a world can have: cover 0..1 of cumulus, veil 0..1 of high ice cloud, base and top in m.
 export function weather(spec, prm) {
   const none = { cover: 0, veil: 0, base: 1500, top: 2500, wind: 0 };
-  if (!prm.on) return none;
+  if (!prm.on || spec.clear) return none;
   const kind = spec.airKind ?? spec.kind, R = rng((spec.seed | 0) * 7 + 41), a = R(), b = R(), c = R();
   const k = Math.min(2.2, Math.max(0.6, prm.Hs / 8400));         // everything in the air is as tall as the air is
   const layer = { base: (1100 + 700 * a) * k, top: (1100 + 700 * a + 900 + 800 * b) * k, wind: 6 + 8 * c };

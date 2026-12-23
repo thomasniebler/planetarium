@@ -30,6 +30,9 @@ import { research } from './solar/research-client.js';
 //   planetarium.map(3000)         → the map in the corner on the ground: metres from its middle to the rim (nearest of 200, 800, 3000, 10000); map() is the next scale,
 //                                    map(false) and map(true) hide and show it; where().map has { radiusM }, or null without a map
 //   planetarium.findLife()         → the camera flies to the nearest star with aliens or a city world: { star, distLy, worlds }
+//   planetarium.eclipse('Luxor 2027') → chase the Moon's shadow from space: a name from the list, a date ('2045-08-12': the eclipse next to it) or 'next'
+//   planetarium.eclipse('stand' | 'space' | 'glass' | 'fast' | false) → stand in its way, back to space, telescope, 20 times faster, end
+//   planetarium.eclipse()          → { name, date, greatest, total, shadow: { lat, lon, widthKm, kmh, headingDeg }, here: { covered, totality, inS, seconds, standingStill } } or null
 //   await planetarium.mountains() → on foot below the highest mountain near by, on the world you are on or close to (else the Grossglockner); true if there is one.
 //                                    where().at then has heightM and the nearest summit: { name, invented, heightM, distM, bearingDeg, x, z } (drive({ x, z }) goes there)
 //   planetarium.goTo('Starman')    → the Tesla Roadster on its real orbit (travel, aim and fire work too); there is also a teapot
@@ -96,6 +99,7 @@ export function createApi(adapter) {
     standAt: (lat, lon) => adapter.standAt(lat, lon),
     map: (how) => adapter.map(typeof how === 'boolean' ? how : how > 0 ? Number(how) : null),
     findLife: () => adapter.findLife(),
+    eclipse: (what) => adapter.eclipse(what),
     mountains: () => adapter.mountains(),
     oops: (on) => adapter.oops(on === undefined ? undefined : !!on),
     revenge: () => adapter.revenge(),
