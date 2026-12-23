@@ -1,6 +1,7 @@
 // Who is where, and what may be said about it. No network in here: people have a send(object) and that is all.
 // There is one room per body ("Sun/Mars"), and nothing in it outlives the people in it.
 import { randomInt } from 'node:crypto';
+import { LIVE_PROTOCOL, LIVE_WORLD } from './protocol.js';
 
 export const ROOM_MAX = 24;
 export const DOING = ['walk', 'drive', 'fly'];
@@ -40,8 +41,30 @@ export function whereabouts(m) {
   return out;
 }
 
+// Discovery never contains ground coordinates or interstellar positions. Ship
+// offsets are relevant only within the same named system. A one-shot locate
+// response is separate from cached discovery, even for the requesting visitor.
+export function coarsePlace(at) {
+  if (at.mode === 'away') return { mode: 'away' };
+  const out = { mode: at.mode };
+  if (at.mode === 'look') { if (at.near) out.near = at.near; return out; }
+  if (at.mode === 'ship' && at.pc) return { mode: 'ship', interstellar: true };
+  if (at.star) out.star = at.star;
+  if (at.near) out.near = at.near;
+  return out;
+}
+const scope = at => at?.mode === 'ground' || at?.mode === 'ship' && !at.pc ? at.star ?? null : null;
+const precisePlace = at => ({ ...coarsePlace(at),
+  ...(at.mode === 'ground' && at.u && { u: at.u }),
+  ...(at.mode === 'ship' && !at.pc && at.rel && { rel: at.rel }),
+  ...(at.mode === 'ship' && at.pc && { pc: at.pc }) });
+const systemPlace = (at, receiver) => ({ ...coarsePlace(at),
+  ...(scope(receiver) && at.mode === 'ship' && scope(at) === scope(receiver) && at.rel && { rel: at.rel }) });
+
 export function createRooms() {
   const people = new Map(), rooms = new Map(), gone = new Set(); let next = 1;
+  const skyRecord = (p, q) => ({ id:p.id, name:p.name, ...systemPlace(p.where, q.where) });
+  const skySnapshot = q => [...people.values()].filter(p=>p!==q&&p.where).map(p=>skyRecord(p,q));
   const seen = (p) => ({ id: p.id, name: p.name, ...(p.pose ?? {}) });
   const tell = (room, msg, but = null) => { for (const p of rooms.get(room) ?? []) if (p !== but) p.send(msg); };
   function leave(p) {
@@ -51,8 +74,8 @@ export function createRooms() {
   }
   return {
     enter(send) {
-      const p = { id: next++, name: rollName(new Set([...people.values()].map((q) => q.name))), send, room: null, pose: null, moved: false, where: null, news: false };
-      people.set(p.id, p); send({ t: 'hi', id: p.id, name: p.name }); return p;
+      const p = { id: next++, name: rollName(new Set([...people.values()].map((q) => q.name))), send, room: null, pose: null, moved: false, where: null, news: false, coarseNews: false, scopeNews: false, locateAt: -Infinity };
+      people.set(p.id, p); send({ t: 'hi', id: p.id, name: p.name, v: LIVE_PROTOCOL, world: LIVE_WORLD }); return p;
     },
     exit(p) { leave(p); people.delete(p.id); if (p.where) gone.add(p.id); },
     // one message from someone; false: not a message of ours
@@ -69,11 +92,23 @@ export function createRooms() {
         case 'leave': leave(p); return true;
         case 'at': { const at = pose(m); if (!at) return false; if (p.room) { p.pose = at; p.moved = true; } return true; }      // (one may still be on its way after a leave)
         case 'emote': if (!EMOTES.includes(m.what)) return false; if (p.room) tell(p.room, { t: 'emote', id: p.id, what: m.what }, p); return true;
-        // to everybody, not only to the room; whoever says where they are hears where the others are
+        // Low-rate discovery and scoped ship motion; position reports remain claims.
         case 'where': {
           const at = whereabouts(m); if (!at) return false;
-          if (!p.where) p.send({ t: 'sky', all: true, at: [...people.values()].filter((q) => q !== p && q.where).map((q) => ({ id: q.id, name: q.name, ...q.where })) });
-          p.where = at; p.news = true; return true;
+          const old = p.where;
+          if (old && JSON.stringify(old) === JSON.stringify(at)) return true;
+          p.where = at; p.news = true;
+          if (!old || JSON.stringify(coarsePlace(old)) !== JSON.stringify(coarsePlace(at))) p.coarseNews = true;
+          if (!old) p.send({ t: 'sky', all: true, at: skySnapshot(p) });
+          else if (scope(old) !== scope(at)) p.scopeNews = true;
+          return true;
+        }
+        case 'locate': {
+          if (!Number.isSafeInteger(m.id) || m.id < 1 || !Number.isSafeInteger(m.request) || m.request < 1) return false;
+          const target = people.get(m.id), now = performance.now(), limited = now - p.locateAt < 1000;
+          if (!limited) p.locateAt = now;
+          const at = !limited && p.where && p.where.mode !== 'away' && target?.where && target.where.mode !== 'away' && target !== p ? precisePlace(target.where) : null;
+          p.send({ t: 'located', id:m.id, request:m.request, at }); return true;
         }
         case 'who': p.send({ t: 'who', online: people.size, rooms: Object.fromEntries([...rooms].map(([k, v]) => [k, v.size])) }); return true;
         default: return false;
@@ -87,11 +122,21 @@ export function createRooms() {
         for (const q of at) { const others = moved.filter((p) => p !== q); if (others.length) q.send({ t: 'at', players: others.map((p) => ({ id: p.id, ...p.pose })) }); }
       }
     },
-    // about once a second: everyone who is somewhere else now, and who has left
+    // No all-to-all precise ground movement. Only coarse changes, same-system
+    // ships, and scope transitions produce sky records; snapshots clear stale precision.
     tickSky() {
-      const news = [...people.values()].filter((p) => p.news), left = [...gone]; if (!news.length && !left.length) return; gone.clear();
-      for (const p of news) p.news = false;
-      for (const q of people.values()) { if (!q.where) continue; const at = news.filter((p) => p !== q); if (at.length || left.length) q.send({ t: 'sky', at: at.map((p) => ({ id: p.id, name: p.name, ...p.where })), ...(left.length && { gone: left }) }); }
+      const all = [...people.values()], coarse = all.filter(p=>p.coarseNews), ships = all.filter(p=>p.news && p.where?.mode==='ship' && scope(p.where) && !p.coarseNews), left = [...gone];
+      if (!coarse.length && !ships.length && !left.length && !all.some(p=>p.scopeNews)) { for(const p of all) p.news=false; return; }
+      gone.clear();
+      for (const q of all) {
+        if (!q.where) continue;
+        if(q.scopeNews){ q.send({ t:'sky', all:true, at:skySnapshot(q) }); continue; }
+        const at = coarse.filter(p=>p!==q).map(p=>skyRecord(p,q));
+        const star = scope(q.where);
+        if(star) for(const p of ships) if(p!==q && scope(p.where)===star) at.push(skyRecord(p,q));
+        if(at.length || left.length) q.send({ t:'sky', at, ...(left.length && { gone:left }) });
+      }
+      for(const p of all){p.news=false;p.coarseNews=false;p.scopeNews=false;}
     },
     get size() { return people.size; }, get rooms() { return rooms.size; },
   };

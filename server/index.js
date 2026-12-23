@@ -7,6 +7,7 @@ import { WebSocketServer } from 'ws';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createRooms } from './rooms.js';
+import { acceptsLiveVersion } from './protocol.js';
 import { createRemarks, createPurse } from './remarks.js';
 
 // Private for now: only whoever has the link with the key gets in. This is the SHA-256 of a long random key, which does not give the key away.
@@ -47,6 +48,7 @@ export function createLive(options = {}) {
     if (req.url?.split('?')[0] !== o.path) return no(404, 'Not Found');
     if (!o.origins.includes(req.headers.origin)) return no(403, 'Forbidden');
     if (!mayEnter(req)) return no(401, 'Unauthorized');
+    if (!acceptsLiveVersion(req.url)) return no(426, 'Upgrade Required');
     if (wss.clients.size >= o.most || address && (addresses.get(address) ?? 0) >= o.mostPerAddress) return no(503, 'Service Unavailable');
     wss.handleUpgrade(req, socket, head, (ws) => meet(ws, address));
   });

@@ -60,7 +60,7 @@ import { peopleOf } from '../surface/peoples.js';
 import { createVisitors } from '../net/visitors.js';
 import { EMOTES } from '../net/emotes.js';
 import { readInvitation, beside, roomOf, liveKey } from '../net/place.js';
-import { describe, wayTo } from '../net/whereabouts.js';
+import { describe, wayTo, canLocate, resolveWay } from '../net/whereabouts.js';
 import { createMap } from '../net/map.js';
 import { createVoice, CONSENT } from '../surface/voice.js';
 import { daysAt } from '../solar/spin.js';
@@ -2204,7 +2204,7 @@ const { api, emit: emitApi } = createApi({
   players: () => visitors?.list() ?? null,
   invite: () => visitors?.invite() ?? null,
   emote: (what) => !!visitors?.emote(what),
-  follow(name) { const p = [...(visitors?.live.everyone.values() ?? [])].find((q) => q.name === name), way = p && wayTo(p, knowPlaces); if (way) followPlayer(way, p); return !!way; },
+  follow(name) { const p = [...(visitors?.live.everyone.values() ?? [])].find((q) => q.name === name), way = p && wayTo(p, knowPlaces); if (way) { followPlayer(way,p);return true; } if(p&&canLocate(p,knowPlaces)){ resolveWay(p,knowPlaces,visitors.live).then(to=>{if(to)followPlayer(to,p);else toast('That visitor could not be located.',5);});return true;} return false; },
   say: (text) => toast(text, 6),
   standAt(lat, lon) { const to = earthPoint({ lat, lon }); if (!to) return false; leaveSurface(); startOnEarth(to); return true; },
   findLife: () => goToLife(),

@@ -1,3 +1,4 @@
+import { LIVE_PROTOCOL, LIVE_WORLD } from '../server/protocol.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WebSocket } from 'ws';
@@ -7,7 +8,7 @@ import { createLive, between } from '../src/net/live.js';
 import { EMOTES } from '../src/net/emotes.js';
 import { createVisitors } from '../src/net/visitors.js';
 import { toGlobe, fromGlobe, invitation, readInvitation, roomOf, beside, liveKey } from '../src/net/place.js';
-import { describe, wayTo, groups } from '../src/net/whereabouts.js';
+import { describe, wayTo, groups, canLocate, resolveWay } from '../src/net/whereabouts.js';
 import { createFrame } from '../src/surface/frame.js';
 import { nextFrame } from '../src/surface/travel.js';
 
@@ -69,17 +70,17 @@ test('no connection before a yes; afterwards it is remembered, tried again when 
   const made = [], waits = [], box = new Map(); let clock = 0; class Socket { constructor() { this.readyState = 1; this.sent = []; made.push(this); } send(m) { this.sent.push(JSON.parse(m)); } close() { this.closed = true; } }
   const store = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v), removeItem: (k) => box.delete(k) }, make = (storage) => createLive({ url: 'x', Socket, now: () => clock, later: (f, ms) => waits.push({ f, ms }), storage });
   const l = make(() => store); l.join('Sun/Mars'); l.move(AT); assert.equal(made.length, 0); l.on = true; assert.equal(made.length, 1); assert.equal(box.size, 1);
-  const hear = (s, m) => s.onmessage({ data: JSON.stringify(m) }); hear(made[0], { t: 'hi', id: 1, name: 'Dusty Otter' }); assert.deepEqual(made[0].sent, [{ t: 'join', room: 'Sun/Mars' }]);
+  const hear = (s, m) => s.onmessage({ data: JSON.stringify(m) }); hear(made[0], { t: 'hi', v:LIVE_PROTOCOL, world:LIVE_WORLD, id: 1, name: 'Dusty Otter' }); assert.deepEqual(made[0].sent, [{ t: 'join', room: 'Sun/Mars' }]);
   for (const m of [{ t: 'constructor' }, { t: 'at', players: [{ id: 9, ...AT }] }, null, 7, { t: 'emote', id: 9, what: 'wave' }]) hear(made[0], m); made[0].onmessage({ data: '{' }); assert.equal(l.players.size, 0);
   hear(made[0], { t: 'here', room: 'Sun/Mars', players: [{ id: 2, name: 'B', ...AT }] }); const p = l.players.get(2); clock = 5000; hear(made[0], { t: 'at', players: [{ id: 2, ...AT, h: 4 }] }); assert.ok(l.at(p).h < 1, 'whoever stood still sets out now, and was not under way all the time'); clock = 5100; assert.ok(l.at(p).h > 1 && l.at(p).h < 4); clock = 5300; assert.equal(l.at(p).h, 4);
   clock = 6000; l.move(AT); clock = 6010; l.move({ ...AT, h: 1 }); assert.equal(made[0].sent.length, 2, 'ten times a second at most'); clock = 6200; l.move({ ...AT, h: 1 }); clock = 6400; l.move({ ...AT, h: 1 }); assert.equal(made[0].sent.length, 3, 'only what has changed');
-  made[0].onclose(); assert.equal(l.players.size, 0); assert.equal(waits[0].ms, 2000); waits[0].f(); made[1].onclose(); assert.equal(waits[1].ms, 4000); waits[1].f(); hear(made[2], { t: 'hi', id: 3, name: 'C' }); assert.equal(made[2].sent[0].room, 'Sun/Mars'); assert.ok(made[2].sent[0].pose);
+  made[0].onclose(); assert.equal(l.players.size, 0); assert.equal(waits[0].ms, 2000); waits[0].f(); made[1].onclose(); assert.equal(waits[1].ms, 4000); waits[1].f(); hear(made[2], { t: 'hi', v:LIVE_PROTOCOL, world:LIVE_WORLD, id: 3, name: 'C' }); assert.equal(made[2].sent[0].room, 'Sun/Mars'); assert.ok(made[2].sent[0].pose);
   assert.equal(make(() => store).on, true); l.on = false; assert.ok(made[2].closed); assert.equal(box.size, 0); made[2].onclose(); assert.equal(waits.length, 2); assert.doesNotThrow(() => { make(() => { throw new Error('blocked'); }).on = true; });
 });
 
 test('a place told before the service has let us in is passed on once it has', () => {
   const sent = [], l = createLive({ url: 'x', now: () => 0, Socket: class { constructor() { this.readyState = 1; l0 = this; } send(m) { sent.push(JSON.parse(m)); } close() {} } }); const hear = (m) => l0.onmessage({ data: JSON.stringify(m) });
-  l.join('Sun/Mars'); l.on = true; hear({ t: 'hi', id: 1, name: 'A' }); l.move(AT); assert.deepEqual(sent.map((m) => m.t), ['join']); hear({ t: 'here', room: 'Sun/Mars', players: [] }); assert.deepEqual(sent.at(-1), { t: 'at', ...AT }); l.on = false;
+  l.join('Sun/Mars'); l.on = true; hear({ t: 'hi', v:LIVE_PROTOCOL, world:LIVE_WORLD, id: 1, name: 'A' }); l.move(AT); assert.deepEqual(sent.map((m) => m.t), ['join']); hear({ t: 'here', room: 'Sun/Mars', players: [] }); assert.deepEqual(sent.at(-1), { t: 'at', ...AT }); l.on = false;
 }); let l0;
 
 test('asking first, own universes, full worlds and invitations', async () => {
@@ -117,7 +118,7 @@ test('everybody hears where the others are, also on other worlds, and that they 
 
 test('a ship glides from the last place heard of to the next, and a place is sent once a second at most', () => {
   let clock = 0, sock; const sent = [], l = createLive({ url: 'x', now: () => clock, Socket: class { constructor() { this.readyState = 1; sock = this; } send(m) { sent.push(JSON.parse(m)); } close() {} } }), hear = (m) => sock.onmessage({ data: JSON.stringify(m) }), S = { id: 2, name: 'B', mode: 'ship', star: 'Sun', near: 'Mars' };
-  l.where({ mode: 'away' }); l.on = true; hear({ t: 'hi', id: 1, name: 'A' }); hear({ t: 'sky', all: true, at: [{ ...S, rel: [0, 0, 0] }] }); assert.deepEqual(l.relOf(l.everyone.get(2)), [0, 0, 0]);
+  l.where({ mode: 'away' }); l.on = true; hear({ t: 'hi', v:LIVE_PROTOCOL, world:LIVE_WORLD, id: 1, name: 'A' }); hear({ t: 'sky', all: true, at: [{ ...S, rel: [0, 0, 0] }] }); assert.deepEqual(l.relOf(l.everyone.get(2)), [0, 0, 0]);
   clock = 5000; hear({ t: 'sky', at: [{ ...S, rel: [2, 0, 0] }] }); clock = 5650; assert.ok(Math.abs(l.relOf(l.everyone.get(2))[0] - 1) < 1e-9); clock = 9000; assert.equal(l.relOf(l.everyone.get(2))[0], 2); hear({ t: 'sky', at: [{ ...S, near: 'Moon', rel: [9, 0, 0] }] }); assert.equal(l.relOf(l.everyone.get(2))[0], 9, 'measured from another body: no gliding');
   l.where({ mode: 'away' }); clock += 100; l.where({ mode: 'look' }); assert.equal(sent.length, 1); clock += 1000; l.where({ mode: 'look' }); clock += 2000; l.where({ mode: 'look' }); assert.equal(sent.length, 2); hear({ t: 'sky', at: [], gone: [2] }); assert.equal(l.everyone.size, 0); l.on = false;
 });
@@ -127,5 +128,36 @@ test('the key comes from the link, is remembered, and goes on with an invitation
   assert.equal(liveKey(q(''), store), null); assert.equal(liveKey(q('live'), store), null); assert.equal(liveKey(q('live=<b>nonsense'), store), null); assert.equal(liveKey(q('live=first-key-1'), store), 'first-key-1'); assert.equal(liveKey(q('focus=Mars'), store), 'first-key-1');
   assert.equal(liveKey(q('live=second-key'), store), 'second-key'); assert.equal(liveKey(q('live'), store), 'second-key'); assert.equal(liveKey(q('live=second-key'), shut), 'second-key'); assert.equal(liveKey(q(''), shut), null);
   assert.equal(new URL(invitation('https://x.test/', 'Sun/Mars', [0, 0, 1], 'second-key')).searchParams.get('live'), 'second-key');
-  let said; const l = createLive({ url: 'x', key: 'second-key', Socket: class { constructor(url, protocol) { said = [url, protocol]; } close() {} } }); l.on = true; l.on = false; assert.deepEqual(said, ['x', 'key.second-key']);
+  let said; const l = createLive({ url: 'x', key: 'second-key', Socket: class { constructor(url, protocol) { said = [url, protocol]; } close() {} } }); l.on = true; l.on = false; assert.deepEqual(said, ['x?v=1&world=1', 'key.second-key']);
+});
+
+test('real pages can discover a distant walker and request one location without caching precision', async t => {
+  const {page}=await two(t), a=page(), b=page();
+  a.on=b.on=true;await until(()=>a.me&&b.me);
+  a.where({mode:'ground',star:'Sun',near:'Mars',u:[0,0,1]});
+  b.where({mode:'ground',star:'Toliman',near:'Toliman d',u:[1,0,0]});
+  await until(()=>a.everyone.has(b.me.id)&&b.everyone.has(a.me.id));
+  const other=a.everyone.get(b.me.id);
+  assert.equal(other.u,undefined);
+  assert.deepEqual(await a.locate(b.me.id),{mode:'ground',star:'Toliman',near:'Toliman d',u:[1,0,0]});
+  assert.equal(a.everyone.get(b.me.id).u,undefined);
+  assert.equal(await a.locate(b.me.id),null,'rapid repeated locate denied');
+});
+
+test('the existing Go there action resolves a coarse location only on demand', async () => {
+  const p={id:7,mode:'ground',star:'Sun',near:'Mars'};
+  let calls=0;
+  const live={locate:async id=>{assert.equal(id,7);calls++;return {...p,u:[0,1,0]};}};
+  assert.ok(canLocate(p,KNOW));
+  assert.deepEqual(await resolveWay(p,KNOW,live),{land:{host:'Sun',name:'Mars',u:[0,1,0]}});
+  assert.equal(calls,1);
+  assert.equal(await resolveWay({id:9,mode:'away'},KNOW,live),null);assert.equal(calls,1);
+  assert.equal(await resolveWay(p,KNOW,{locate:async()=>null}),null);
+});
+
+test('a stale server hello cannot enable the new client protocol', () => {
+  let socket;const sent=[];
+  const l=createLive({url:'x',Socket:class{constructor(){socket=this;this.readyState=1;}send(m){sent.push(m);}close(){this.closed=true;}}});
+  l.on=true;socket.onmessage({data:JSON.stringify({t:'hi',id:1,name:'A',v:0,world:1})});
+  assert.ok(socket.closed);assert.equal(l.me,null);assert.deepEqual(sent,[]);l.on=false;
 });

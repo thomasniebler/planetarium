@@ -14,6 +14,7 @@ export function describe(p, know) {
   if (p.mode === 'look') return p.near && know.thing(p.near) ? `looking at ${p.near === 'Sun' ? 'the Sun' : p.near} from afar` : 'looking around';
   if (p.mode === 'ground') return near ? `on ${near}${sun ? '' : `, ${star}`}` : star ? `on a world of ${sun ? 'the Sun' : star}` : 'on a world nobody here has heard of';
   if (p.mode === 'ship' && vec(p.pc, 1e8)) { const ly = Math.hypot(...p.pc) * 3.2616; return `between the stars, ${ly < 100 ? ly.toPrecision(2) : Math.round(ly).toLocaleString('en')} light-years from the Sun`; }
+  if (p.mode === 'ship' && p.interstellar) return 'between the stars';
   if (p.mode === 'ship') return near ? `flying near ${near === 'Sun' ? 'the Sun' : near}${sun || near === star ? '' : `, ${star}`}` : star ? `flying around ${sun ? 'the Sun' : star}` : 'flying somewhere';
   return 'somewhere';
 }
@@ -27,11 +28,22 @@ export function wayTo(p, know) {
   return null;
 }
 
+// Discovery has no ground coordinate. A click may request one fresh position.
+export function canLocate(p, know) {
+  return p?.mode === 'ground' && p.star && know.star(p.star) && !!p.near && (p.star !== 'Sun' || know.body(p.star,p.near));
+}
+export async function resolveWay(p, know, live) {
+  const way = wayTo(p,know); if(way)return way;
+  if(!canLocate(p,know))return null;
+  const at=await live.locate(p.id);
+  return at ? wayTo(at,know) : null;
+}
+
 // Who shares one label: everybody on the same body, everybody at the same distant star; ships near by have their own
 export function groups(people, here) {
   const out = new Map();
   for (const p of people) {
-    if (p.mode !== 'ground' && p.mode !== 'ship') continue;
+    if (p.mode !== 'ground' && p.mode !== 'ship' || p.mode==='ship' && !p.star && !p.pc) continue;
     const key = p.pc ? `#${p.id}` : p.star !== here ? `*${p.star}` : p.mode === 'ground' ? `${p.star}/${p.near}` : `#${p.id}`;
     (out.get(key) ?? out.set(key, []).get(key)).push(p);
   }

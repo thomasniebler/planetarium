@@ -37,3 +37,16 @@ The two 15 s runs each sent 597,000 global records (39,800/s), while local pose 
 ## P1 acceptance
 
 Repeat exactly the same scenarios and compare outbound bytes, global/pose records, room/sky tick times, delivery latency and churn. Separate coarse discovery (only on meaningful changes) from precise locations; room proximity at the existing 24-player cap can use simple distance comparisons and hysteresis rather than spatial buckets. Keep the existing caps, opt-in and solo fallback. The largest gain should come from eliminating repeated precise global records; target >=80% reduction there on the distributed workload, not a particular workstation clock time. Add correctness tests for version negotiation, reconnect, proximity entry/exit, coarse discovery and explicit locate. Do not mix P1 results into the baseline table.
+
+## P1a · Coarse discovery and versioned, one-shot locate (#104)
+
+Same host and commands, 200 clients, 15 seconds each. Only protocol/discovery changes; room pose fan-out is unchanged until P1b. After the initial warmup snapshot, ground movement causes no global discovery records unless a visitor's coarse destination changes.
+
+| Scenario | P0 out MB/s | P1a out MB/s | Reduction | P0 sky records/s | P1a sky records/s | P1a room tick p95 ms | P1a sky tick p95 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Distributed | 4.453 | 0.427 | 90.4% | 39,800 | 0 | 4.53 | 0.37 |
+| Hotspot | 7.453 | 3.171 | 57.5% | 39,800 | 0 | 7.86 | 0.41 |
+
+Server CPU percent of one core: distributed 12.19 → 8.90; hotspot 21.47 → 10.82. Room delivery p95 was 63.93/109.41 ms after P1a versus 43.72/104.14 ms before; independent short runs have different tick phases, so this is not evidence that local latency improved. Neither run disconnected clients. These are homogeneous moving-ground workloads, not a bound for travel across systems, reconnect bursts or local ship replication. They exclude the initial snapshot and do not test WAN/proxy or real devices. Repeat longer runs for capacity decisions.
+
+P1a's design keeps the names and **Go there** action, sends an on-demand exact position once when requested, and versions connection/coordinate compatibility. Stale browser versions must reload; old protocol clients can no longer join. P1b (#105) will reduce the remaining room fan-out for players beyond visual range and must account for body radius, re-entry and hysteresis. No cap increase yet.
