@@ -1,0 +1,49 @@
+# 05 · C3 — Research and simulation
+
+[Architecture index](README.md) · [Reality code zoom](07-reality-code.md)
+
+```mermaid
+flowchart TB
+  U["Visitor / script"]
+  subgraph B["Browser client · research components"]
+    D["Component · Experiments dialog<br/>experiment-panel · lab-panels<br/>research/transit/genesis panels"]
+    E["Component · Solar scenarios<br/>scenario.js · experiment.js<br/>replay, snapshots, compare"]
+    FW["Component · Flyby ensembles<br/>ensemble.js · ensemble-pool"]
+    RC["Component · Research agent<br/>research-client · research.js"]
+    SIGNAL["Component · Signals<br/>civilizations · local-signals"]
+    GEN["Component · Genesis<br/>genesis.js · seeded history"]
+    TRANS["Component · Transit data<br/>transits.js"]
+    REAL["Component · F0 Reality registry<br/>reality.js · headless only"]
+    MODELS["Component · Shared physics<br/>physics.js · bodies.js"]
+    WRK["Execution contexts · Worker jobs<br/>experiment / ensemble / research"]
+    U --> D
+    D --> E & FW & RC & SIGNAL & GEN & TRANS
+    E & FW & RC --> WRK
+    E --> MODELS
+    REAL -->|Explicit materialize calls| E
+  end
+  LIVE["Active Solar scene · independent Sim"]
+  LIVE --> MODELS
+  REAL -. "F1 planned; not wired" .-> LIVE
+  CLI["Node CLI tools / tests"] --> E & FW & SIGNAL
+```
+
+## Independent experiment path
+
+```mermaid
+sequenceDiagram
+  participant P as Experiments panel
+  participant W as Experiment worker
+  participant M as Scenario/Sim
+  participant S as Live scene
+  P->>W: Validated recipe + comparison request
+  W->>M: Independent scenario replay
+  M-->>W: Samples / checkpoint
+  W-->>P: Result or error
+  Note over S: Original active scene is not changed
+  P->>W: Cancel / supersede
+```
+
+Research runs in bounded model domains. The window API and CLI reuse model functions; a worker is an execution context, not a separate service. Genesis and synthetic transits are distinct from the real catalogue. F0 is merged but does not yet create a playable alternate world.
+
+Sources: [scenarios](../scenarios.md), [ensemble](../ensemble.md), [Genesis](../genesis.md), [civilizations](../civilizations.md), [reality contract](../reality-contract.md), [experiment panel](../../src/solar/experiment-panel.js).

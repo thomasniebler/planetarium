@@ -12,6 +12,8 @@ npm run dev
 **Manual:** the *Manual* button on the page (or the ? key, or `?manual` in the address) explains every mode, key and panel,
 and what is measured, simulated or invented.
 
+**Developer documentation:** [C4 architecture](docs/architecture/README.md) · [Chronological changelog](CHANGELOG.md) · [Lessons learned](docs/lessons-learned.md).
+
 ## What if Jupiter were 1% heavier?
 
 Choose **Experiments → Earth orbits** on the main toolbar. Compare two histories, replay an earlier day or share a [recipe](docs/scenarios.md). The dashed trail magnifies the difference for visibility. The readout shows the actual separation in kilometres.
