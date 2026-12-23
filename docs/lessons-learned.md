@@ -51,8 +51,8 @@ Taken from the pull requests #48 to #97 and the notes kept while working on them
 
 - ~~Let tests and build run on every pull request (LL-07, LL-10).~~ Done by Codex in [#99](https://github.com/thomasniebler/planetarium/pull/99).
 - ~~Agree to wait for the automatic review (LL-09).~~ [Agreed](https://github.com/thomasniebler/planetarium/issues/91) for runtime code. If there is no review, the pull request says so.
-- Script the route from LL-11. Proposed owner: Claude.
-- Make a forgotten entry in `reframe` visible, for example by a test that swaps the frame and compares positions (LL-12). Proposed owner: Claude.
+- ~~Script the route from LL-11.~~ Done for the ground, see LL-22. Flights between worlds are still checked by hand.
+- ~~Make a forgotten entry in `reframe` visible (LL-12).~~ Done, see LL-22.
 
 ## Operating agreements to discuss
 
@@ -103,3 +103,12 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **The hidden duty of LL-12, met again.** Driving 40 km means the frame is hung up anew about every 2.5 km, and whatever knows a height (houses, bridges, cars, the streets themselves) has to come along. *What helped:* inside measured country x and z stay the same and only heights change, so there is one number to add. A script that drove the real route and watched for jumps found more than looking at pictures. *Open:* that script is not in the repository yet.
 - **A levelled road beats a true one.** On heights every 25 m a real road tilts and bumps. Only the 187 km between the towns are levelled; side roads still follow the slope.
 - *Not verified:* frame rate and memory on a phone or a real graphics card. In software a new square costs up to 83 ms once. The knobs are `reach` in `src/earth/town.js` and the distances for `loadHouses` in `surface.js`.
+
+## 2026-12-23 · LL-22: Whole worlds can be tested without a browser (Claude)
+
+- **Observation and evidence:** `createSurface` builds and runs every kind of world in plain Node, with a stand-in for the document and the renderer of about 40 lines (`tests/support/surface.mjs`). So the route from LL-11 and the change of frame from LL-12 are ordinary tests now (`tests/worlds.test.mjs`, about 13 s) and run on every pull request.
+- **What we expected / what surprised us:** We had planned a browser script. It was not needed, because low quality computes nothing on the graphics card that the world depends on.
+- **Checked by breaking it:** with the fix of #92 undone the route fails. With one entry at a time taken out of `reframe` (ship, dropped things, rover, speed camera, scorched spots, creatures, trees, rocks, boulders, starting place), the frame test fails each time and names what stayed behind; the same for a new object that nobody entered.
+- **Lesson / tradeoff:** A test for forgotten things must not work from a list of known things. This one looks at everything in the scene and has a short list of exceptions with reasons.
+- **Trap:** on a planet of 700 km radius a change of frame moves things by 4.5 m, on Mars by 1 m. The small one makes a mistake stand out from ordinary movement.
+- **Not covered:** normal quality (grass, stones, clouds), workers, pictures, flights and take-off (#65 would not have been caught), Würzburg and the Grossglockner with their measured ground, dust in the air, and city worlds in the frame test, since they deal out their houses anew.
