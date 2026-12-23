@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { request } from 'node:http';
 import { createHash } from 'node:crypto';
 import { WebSocket } from 'ws';
+import { liveQuery } from '../server/protocol.js';
 import { createLive } from '../server/index.js';
 import { createRooms, pose, roomName, rollName, ROOM_MAX } from '../server/rooms.js';
 
@@ -12,7 +13,7 @@ async function house(t, options = {}) {
   t.after(async () => { for (const c of open) c.ws.terminate(); await live.close(); });
   // a visitor; next(t): the next message of that kind that has not been looked at yet
   const visit = (headers = {}, origin = ORIGIN, path = '/live') => new Promise((resolve, reject) => {
-    const ws = new WebSocket(`ws://127.0.0.1:${port}${path}`, { origin, headers }), inbox = [], waiting = [];
+    const ws = new WebSocket(liveQuery(`ws://127.0.0.1:${port}${path}`), { origin, headers }), inbox = [], waiting = [];
     const c = { ws, inbox, say: (m) => ws.send(typeof m === 'string' ? m : JSON.stringify(m)), closed: new Promise((r) => ws.on('close', (code) => r(code))),
       next: (kind) => { const i = inbox.findIndex((m) => m.t === kind); if (i >= 0) return Promise.resolve(inbox.splice(i, 1)[0]); return new Promise((r, no) => { const late = setTimeout(() => no(new Error(`no ${kind}`)), 2000); waiting.push({ kind, r: (m) => { clearTimeout(late); r(m); } }); }); } };
     ws.on('message', (d) => { const m = JSON.parse(d), i = waiting.findIndex((w) => w.kind === m.t); if (i >= 0) waiting.splice(i, 1)[0].r(m); else inbox.push(m); });
@@ -80,7 +81,7 @@ test('a room has room for so many', () => {
 test('nobody gets in without the key from the private link, and that is how it is unless told otherwise', async (t) => {
   const key = 'a-key_for-this-test', { port, visit } = await house(t, { door: createHash('sha256').update(key).digest('hex') });
   for (const h of [{}, { 'sec-websocket-protocol': 'key.wrong-key' }, { 'sec-websocket-protocol': key }, { 'sec-websocket-protocol': 'key.' }]) await assert.rejects(visit(h), /401/);
-  const knock = (live, k) => new Promise((r) => { const ws = new WebSocket(`ws://127.0.0.1:${live}/live`, k ? [`key.${k}`] : [], { origin: ORIGIN }); ws.on('open', () => { ws.terminate(); r('in'); }); ws.on('error', () => r('out')); });
+  const knock = (live, k) => new Promise((r) => { const ws = new WebSocket(liveQuery(`ws://127.0.0.1:${live}/live`), k ? [`key.${k}`] : [], { origin: ORIGIN }); ws.on('open', () => { ws.terminate(); r('in'); }); ws.on('error', () => r('out')); });
   assert.equal(await knock(port, key), 'in'); assert.equal(await knock(port, null), 'out');
   const live = createLive({ origins: [ORIGIN] }), other = await live.listen(0, '127.0.0.1'); t.after(() => live.close()); assert.equal(await knock(other, null), 'out'); assert.equal(await knock(other, key), 'out');
 });
@@ -96,4 +97,36 @@ test('optional capacity observer reports aggregate messages/bytes and tick times
   assert.equal((await b.next('at')).players[0].h,13);
   assert.ok(values.every(([k,n])=>typeof k==='string'&&Number.isFinite(n)&&n>=0));
   for (const key of ['connected','inBytes','outBytes','inMessages','outMessages','poseRecords','tickMs']) assert.ok(values.some(([k,v])=>k===key&&v>0),key);
+});
+
+test('protocol/world versions are required even with the open local door', async t => {
+  const {port,visit}=await house(t);const good=await visit();assert.equal((await good.next('hi')).v,1);
+  const knock=path=>new Promise((resolve,reject)=>{
+    const ws=new WebSocket('ws://127.0.0.1:'+port+path,{origin:ORIGIN});
+    ws.on('unexpected-response',(_,res)=>{res.resume();resolve(res.statusCode);});ws.on('error',reject);ws.on('open',()=>{ws.terminate();resolve(101);});
+  });
+  assert.equal(await knock('/live'),426);
+  assert.equal(await knock('/live?v=2&world=1'),426);
+  assert.equal(await knock('/live?v=1&world=2'),426);
+});
+
+test('coarse discovery suppresses global ground motion, scopes ship precision, and locate is one-shot', () => {
+  const rooms=createRooms(), inbox=[[],[],[]], [a,b,c]=inbox.map(box=>rooms.enter(m=>box.push(m)));
+  const where=(p,x)=>assert.ok(rooms.hear(p,{t:'where',...x}));
+  const ground={mode:'ground',star:'Sun',near:'Mars',u:[0,0,1]};
+  where(a,ground);where(b,{mode:'ship',star:'Sun',near:'Moon',rel:[1,2,3]});where(c,{mode:'ground',star:'Toliman',near:'Toliman d',u:[1,0,0]});rooms.tickSky();
+  const record=(i,id)=>inbox[i].filter(m=>m.t==='sky').flatMap(m=>m.at).filter(p=>p.id===id).at(-1);
+  assert.equal(record(1,a.id).u,undefined);assert.equal(record(2,a.id).u,undefined);
+  assert.deepEqual(record(0,b.id).rel,[1,2,3]);assert.equal(record(2,b.id).rel,undefined);
+  inbox.forEach(box=>box.length=0);
+  where(a,{...ground,u:[0,1,0]});rooms.tickSky();assert.deepEqual(inbox,[[],[],[]]);
+  assert.ok(rooms.hear(c,{t:'locate',id:a.id,request:1}));
+  assert.deepEqual(inbox[2].at(-1),{t:'located',id:a.id,request:1,at:{...ground,u:[0,1,0]}});
+  assert.equal(inbox[0].length,0);assert.equal(inbox[1].length,0);
+  rooms.hear(c,{t:'locate',id:a.id,request:2});assert.equal(inbox[2].at(-1).at,null,'rate limited');
+  where(a,{mode:'ground',star:'Toliman',near:'Toliman d',u:[0,1,0]});rooms.tickSky();
+  assert.ok(inbox[0].at(-1).all);assert.equal(record(0,b.id).rel,undefined,'scope change removes old precise offset');
+  where(b,{mode:'ship',pc:[1,0,0]});rooms.tickSky();assert.equal(record(0,b.id).pc,undefined);assert.equal(record(0,b.id).interstellar,true);
+  where(a,{mode:'away',star:'Sun',u:[0,0,1]});rooms.tickSky();assert.deepEqual(record(2,a.id),{id:a.id,name:a.name,mode:'away'});
+  rooms.hear(b,{t:'locate',id:a.id,request:1});assert.equal(inbox[1].at(-1).at,null,'private universe not locatable');
 });

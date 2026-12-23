@@ -5,6 +5,7 @@ import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
 import { WebSocket } from 'ws';
 import { createLive } from '../server/index.js';
 import { ROOM_MAX } from '../server/rooms.js';
+import { LIVE_PROTOCOL, LIVE_WORLD, liveQuery } from '../server/protocol.js';
 
 const ORIGIN = 'http://localhost', MAX = 200, SCENARIOS = ['idle','distributed','hotspot','churn','slow-reader'];
 const wait = ms => new Promise(r=>setTimeout(r,ms));
@@ -64,7 +65,7 @@ if (process.argv[2] === '--worker') {
   };
   const send=(c,m)=>{if(c.ws.readyState===WebSocket.OPEN){clientBacklog=Math.max(clientBacklog,c.ws.bufferedAmount);c.ws.send(JSON.stringify(m));}};
   async function visit(i){
-    const ws=new WebSocket('ws://127.0.0.1:'+port+'/live',{origin:ORIGIN});
+    const ws=new WebSocket(liveQuery('ws://127.0.0.1:'+port+'/live'),{origin:ORIGIN});
     const c={ws,i,room:'Sun/World '+Math.floor(i/size),near:'World '+Math.floor(i/size),id:null};
     clients.set(i,c);
     await new Promise((resolve,reject)=>{
@@ -108,7 +109,7 @@ if (process.argv[2] === '--worker') {
     const started=next('started');worker.send('begin');await started;measured=true;
     await wait(seconds*1000);measured=false;
     const result=next('result');worker.send('end');
-    console.log(JSON.stringify({version:1,scenario,clients:n,roomSize:size,sampleSeconds:seconds,server:await result,client:{disconnects,maxQueued:clientBacklog,roomDeliveryMs:stats(samples)}},null,2));
+    console.log(JSON.stringify({version:1,protocol:LIVE_PROTOCOL,world:LIVE_WORLD,scenario,clients:n,roomSize:size,sampleSeconds:seconds,server:await result,client:{disconnects,maxQueued:clientBacklog,roomDeliveryMs:stats(samples)}},null,2));
   } finally{
     for(const timer of timers)clearInterval(timer);
     for(const c of clients.values()){c.ws._socket?.resume();c.ws.terminate();}
