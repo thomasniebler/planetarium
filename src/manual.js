@@ -12,7 +12,7 @@ const SECTIONS = [
       <li><b>Fly through space</b> – a free camera. Drag to turn, scroll to zoom from the moons out to the cosmic web, click any name to fly there.</li>
       <li><b>View from Earth</b> – the sky as you would see it from a place on Earth, today (E).</li>
       <li><b>Spaceship</b> – take the controls where the camera is (F).</li>
-      <li><b>On foot</b> – start in Würzburg, in the vineyards above the town, next to your ship, with a crate to deliver to Mars. A ship that comes down within 60 km lands there too. Hills, river, woods, buildings, streets, tracks and bridges there are real, the people, cars and trains on them are made up: walk up to someone and press E. Elsewhere you meet animals that live in the region. The mountains round the Grossglockner are real, too, with their road (N on foot, or search for “mountains”). The rest of the Earth has its real continents and mountains, with made-up detail.</li>
+      <li><b>On foot</b> – start in Würzburg, in the vineyards above the town, next to your ship, with a crate to deliver to Mars. A ship that comes down within 60 km lands there too. Hills, river, woods, buildings, streets, tracks and bridges there are real, the people, cars and trains on them are made up: walk up to someone and press E. Elsewhere you meet animals that live in the region. The real roads go on to Karlstadt, Lohr, Marktheidenfeld and Wertheim, 25 to 43 km through measured country with its villages: take the rover, and follow the arrows in the corner (search for “Lohr” to begin at the other end). The mountains round the Grossglockner are real, too, with their road (N on foot, or search for “mountains”). The rest of the Earth has its real continents and mountains, with made-up detail.</li>
     </ul>
     <p>Three quick things to try: press <b>On foot</b> and walk to the crate; open <i>Real sky → Fly to the nearest life</i>;
     or select a star and press <b>B</b>.</p>
@@ -209,7 +209,7 @@ await planetarium.land('Mars') // aim, fly, land
 planetarium.walkTo('ship')     // on foot: walk to something nearby
 planetarium.act('use')         // or 'shoot', 'takeoff', 'board', 'getout', 'callrover', 'callship', 'lift'
 planetarium.drive({ throttle: 1, steer: 0.3, seconds: 3 }) // in the rover; or { x, z }: it drives there
-planetarium.standAt(28, 86.9)  // on foot anywhere on the Earth (degrees north, east)
+planetarium.standAt(28, 86.9)  // on foot anywhere on the Earth (degrees north, east); or 'Lohr', 'Marktheidenfeld', 'Wertheim'
 planetarium.findLife()         // to the nearest star with life
 planetarium.mountains()        // on foot below the highest mountain near by
 planetarium.on('land', e => console.log(e))</pre>`],

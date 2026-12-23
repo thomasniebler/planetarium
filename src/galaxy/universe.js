@@ -40,7 +40,7 @@ import { daylightAt, solarSpec } from '../solar/landing.js';
 import { siteLatLon } from '../solar/site.js';
 import { from as readyFrom, waitAt } from '../surface/descent-limits.js';
 import { invertRows, heightAbove } from '../surface/frame.js';
-import { loadPlace, placeAt, placeNear, placeInReach, placeStart, offsetFrom } from '../earth/data.js';
+import { loadPlace, placeAt, placeNear, placeInReach, placeStart, offsetFrom, pointAt, loadHouses } from '../earth/data.js';
 import { createExoLayer } from '../solar/exolayer.js';
 import { cityWorlds, worldOf } from './exoworlds.js';
 import { inventSystem } from './starsystems.js';
@@ -1118,9 +1118,11 @@ function searchDetail({ name, item, planet }) {
   }
   return kind + (planet?.[1] ? ' · ≈ ' : ' · ') + distanceText(pos.distanceTo(camera.position) / AU_KPC) + ' from camera';
 }
+const TOWNS = ['Lohr am Main', 'Marktheidenfeld', 'Wertheim'];      // one can start above them (toTown)
 const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => b.name), ...GOTO.slice(1), ...FOCI.slice(1)], {
   extra: [
     { label: 'High mountains · here, or the Grossglockner on Earth', aliases: ['Mountains', 'Grossglockner', 'Großglockner', 'Alps', 'Alpen', 'Berge'], run: () => toMountains() },
+    ...TOWNS.map((name) => ({ label: `${name} · on foot, by the road to Würzburg`, aliases: [name], run: () => toTown(name) })),
     { label: 'Oops · delete the Sun (or put it back)', aliases: ['Ups', 'Oops'], run: () => oops() },
     { label: 'Pluto’s revenge (invented)', aliases: ['Pluto’s revenge', 'Revenge'], run: () => plutosRevenge() },
     { label: 'Forget me · the city peoples lose their memory of you', aliases: ['Forget me', 'Delete memory'], run: () => forgetMe() },
@@ -1450,7 +1452,7 @@ function planetFor(layer, i) {
     start: earth ? (u) => {
       const { lat, lon } = siteLatLon(u), goal = placeInReach(lat, lon - 180), here = placeNear(lat, lon - 180); if (!goal || measured?.dir !== goal.dir) return goal && measuring ? undefined : null;
       if (goal.open && here) return { u };             // (in the mountains there is room everywhere)
-      const s = placeStart(measured); return { u: onMap(s.lat, s.lon) };
+      const s = placeStart(measured, lat, lon - 180); return { u: onMap(s.lat, s.lon) };
     } : null,
     spec(frame, landing, map) {
       const up = unit(frame.O), more = { tally, map, frame, ...(exo && { host: exoHost.name, sunName: exoHost.name, sunColor: exoLayer.starColor() }) };
@@ -1462,7 +1464,7 @@ function planetFor(layer, i) {
         more.pickups = earth && !MISSIONS[0].done && !carrying.includes('crate') ? ['crate'] : [];
         const { lat, lon } = siteLatLon(frame.u0), near = earth && placeNear(lat, lon - 180);
         if (near && measured?.dir === near.dir) {
-          const o = offsetFrom(near, lat, lon - 180), s = placeStart(measured); more.place = placeAt(measured, o.x, o.z);
+          const o = offsetFrom(near, lat, lon - 180), s = placeStart(measured, lat, lon - 180); more.place = placeAt(measured, o.x, o.z);
           const q = offsetFrom(near, s.lat, s.lon); if (Math.hypot(q.x - o.x, q.z - o.z) < 20) more.view = s.view;
         }
       }
@@ -1497,7 +1499,7 @@ function descend(dt) {
 // the measured ground that is nearest to the ship, once it comes near enough for it to be seen
 function measureBelow(p, rel, back) {
   const d = surface.descent, u = unit(back.map((r) => r[0] * rel[0] + r[1] * rel[1] + r[2] * rel[2])), { lat, lon } = siteLatLon(u), goal = placeInReach(lat, lon - 180, 170000);
-  if (!goal || measuring || d.landing) return; if (measured?.dir === goal.dir) { d.setPlace(measured); return; }
+  if (!goal || measuring || d.landing) return; if (measured?.dir === goal.dir) { d.setPlace(measured); const s = placeStart(measured, lat, lon - 180), o = offsetFrom(measured, s.lat, s.lon); loadHouses(measured, o.x, o.z, 1500); return; }
   measure(goal.dir).then((q) => { if (q && surface.descent.planet === p && !d.landing) d.setPlace(q); });
 }
 let heldAt = null;
@@ -1509,7 +1511,7 @@ function endDescent() {
 async function landOn(i, u, layer = craft.local === 'exo' ? 'exo' : 'sun', { token = {}, top = null } = {}) {
   landing = token;
   const { lat, lon } = siteLatLon(u), near = layer === 'sun' && i === solar.EARTH ? placeNear(lat, lon - 180) : null;
-  const [place] = await Promise.all([near && measure(near.dir), layer === 'sun' && i === solar.EARTH && solar.earthMaps, readySurface()]);
+  const [place] = await Promise.all([near && measure(near.dir).then(async (p) => { if (p) { const o = offsetFrom(p, lat, lon - 180); await loadHouses(p, o.x, o.z, 1500); } return p; }), layer === 'sun' && i === solar.EARTH && solar.earthMaps, readySurface()]);
   if (token !== landing || onSurface) return;
   const L = layer === 'exo' ? exoLayer : solar;
   endDescent(); L.settle(); L.hold = true; heldAt = L.sim.t + (L.t ?? 0);
@@ -1517,6 +1519,12 @@ async function landOn(i, u, layer = craft.local === 'exo' ? 'exo' : 'sun', { tok
   if (top) { const f = spec.ground.frame, [x, , z] = f.at(top.u), d = Math.hypot(x - f.x0, z - f.z0); spec.view = { yaw: Math.atan2(f.x0 - x, f.z0 - z), pitch: 0.5 * Math.atan((top.m - spec.ground.field.height(u)) / d) }; }
   onSurface = { layer, body: i, up: unit(spec.ground.frame.O), u: spec.ground.frame.u0, spec };   // (a city's ground begins at the nearest plaza)
   pack(); surface.enter(spec); onFoot();
+}
+// On foot above one of the towns in the measured country west of Würzburg, by day
+async function toTown(name) {
+  toast(`To ${name}: measured ground, real roads and buildings, all the way to Würzburg. If it is night there, the clock is put forward to the next day.`, 6);
+  const token = landing = {}, p = await measure('wuerzburg'), at = p?.wide?.starts.find((s) => s.name === name); if (token !== landing || !at) return false;
+  leaveSurface(); if (craft.on) setShip(false); startOnEarth(pointAt(p, at.x, -at.y), { day: true }); return true;
 }
 // To the foot of the highest mountain near by: on the world one stands on or is close to, else on the Earth, where that is
 // the measured ground round the Grossglockner
@@ -2206,7 +2214,7 @@ const { api, emit: emitApi } = createApi({
   emote: (what) => !!visitors?.emote(what),
   follow(name) { const p = [...(visitors?.live.everyone.values() ?? [])].find((q) => q.name === name), way = p && wayTo(p, knowPlaces); if (way) { followPlayer(way,p);return true; } if(p&&canLocate(p,knowPlaces)){ resolveWay(p,knowPlaces,visitors.live).then(to=>{if(to)followPlayer(to,p);else toast('That visitor could not be located.',5);});return true;} return false; },
   say: (text) => toast(text, 6),
-  standAt(lat, lon) { const to = earthPoint({ lat, lon }); if (!to) return false; leaveSurface(); startOnEarth(to); return true; },
+  standAt(lat, lon) { const town = typeof lat === 'string' && TOWNS.find((n) => n.toLowerCase().startsWith(lat.trim().toLowerCase() || '?')); if (town) { toTown(town); return true; } const to = earthPoint({ lat, lon }); if (!to) return false; leaveSurface(); startOnEarth(to); return true; },
   findLife: () => goToLife(),
   mountains: () => toMountains(),
 });
