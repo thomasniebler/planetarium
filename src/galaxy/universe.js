@@ -1831,11 +1831,11 @@ const marsSpec = (year) => { const t = marsIn(year), s = onSurface.spec; return 
 async function rebuildMars(g) {
   g.busy = true; steamEl.classList.add('on');
   try {
-    await new Promise((done) => setTimeout(done, 750)); if (!onMars() || !surface?.active) return;
+    await new Promise((done) => setTimeout(done, 750)); if (growing !== g || !onMars() || !surface?.active) return;
     const u = surface.spot, { yaw, pitch } = surface.gaze, token = {};
     leaveSurface(); await landOn(solar.MARS, u, 'sun', { token, view: { yaw, pitch } });
-    if (onMars() && solar.terra?.wet && g.to > g.from) surface.sprout({ soil: [0.62, 0.36, 0.2], water: 14, seconds: 11 });
-  } finally { growing = null; setTimeout(() => steamEl.classList.remove('on'), 250); }
+    if (growing === g && onMars() && solar.terra?.wet && g.to > g.from) surface.sprout({ soil: [0.62, 0.36, 0.2], water: 14, seconds: 11 });
+  } finally { if (growing === g) growing = null; setTimeout(() => steamEl.classList.remove('on'), 250); }
 }
 const marsHere = () => (onSurface ? onMars() : craft.on ? craft.local === 'sun' && solar.pilot.state.nearest === solar.MARS && solar.pilot.state.alt < 40 * solar.radiusAU(solar.MARS) : solar.owns && !sight.on && solar.focusName === 'Mars');
 const marsPanel = createTerraformPanel({ root: document.getElementById('terraform'), host: {
@@ -2594,7 +2594,7 @@ window.planetarium = api;
 // "What can I do here?" (src/ideas.js). Whoever picks something there gets it, whatever they are in the middle of: all of
 // it ends first, and the Solar system is as it stands today
 function afresh() {
-  encounter.close(); greening++; wantFrontier = false;      // also what is still loading
+  encounter.close(); greening++; growing = null; wantFrontier = false;      // also what is still loading
   pizza.cancel(); lateral.close(); histories.close();
   leaveSurface(); endDescent(); landing = null; prank = null;
   if (craft.on) setShip(false);
