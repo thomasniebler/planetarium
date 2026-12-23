@@ -87,16 +87,19 @@ export function assist(table, v) {
 }
 
 // A throw at a body with about the given speed (km/s): at where it will be by then. hit may be another body, or null.
+// null: it is too far for that speed within the days of the table, or could only be met faster than anything may fly
 export function shotAt(table, target, kmS) {
   const { sim, i, m, dt, track, ids } = table, q = ids.indexOf(target), V = kmS * KM_S;
   if (q < 0 || !(V > 0)) return null;
   const way = (s) => [0, 1, 2].map((k) => track[3 * m * s + 3 * q + k] - sim.pos[3 * i + k]);
   let s = 1; while (s < STEPS && Math.hypot(...way(s)) > V * s * dt) s++;
+  if (Math.hypot(...way(s)) > V * s * dt) return null;
   let first = null;
   for (const f of [1, 0.9, 1.12, 0.8, 1.3, 0.65, 1.6, 0.5]) {      // something in the way: be there a little earlier or later
     const at = Math.round(s * f); if (at < 1 || at > STEPS) continue;
-    const v = way(at).map((x) => x / (at * dt)), shot = { v, ...fly(table, v) }, met = meet(table, shot, q, at);
-    if (met) return met;
+    const v = way(at).map((x) => x / (at * dt)); if (Math.hypot(...v) > FASTEST * KM_S) continue;
+    const shot = { v, ...fly(table, v) }, met = meet(table, shot, q, at);
+    if (met && Math.hypot(...met.v) <= FASTEST * KM_S) return met;
     first ??= shot;
   }
   return first;

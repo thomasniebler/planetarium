@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HISTORIES, NOW_MYR, END_MYR, STEP_MYR, HistoryRegistry, openHistories, chartOf, historyAt, eventsOf, lookOf, recipeOf, epochIn, lastEpoch, firstLook } from '../src/galaxy/histories.js';
+import { HISTORIES, NOW_MYR, END_MYR, STEP_MYR, HistoryRegistry, openHistories, chartOf, historyAt, eventsOf, lookOf, recipeOf, epochIn, lastEpoch, firstLook, ageFor } from '../src/galaxy/histories.js';
 import { genesisRecipe } from '../src/galaxy/genesis.js';
 
 const others = HISTORIES.filter((h) => h.id !== 'home');
@@ -69,4 +69,9 @@ test('there, across, and home again by the navigation of F0', async () => {
   nav.commit(nav.begin(chartOf('snow', 'home'), 1).token); assert.deepEqual(nav.current, start);
   assert.throws(() => registry.address({ realityId: start.realityId, epochMyr: END_MYR, body: 'Earth' }), RangeError);
   assert.throws(() => registry.address({ ...start, body: 'Mars' }), RangeError);
+});
+
+test('home without an age is today, wherever one comes from', () => {
+  assert.equal(ageFor('home', 'saur', 4100), NOW_MYR); assert.equal(ageFor('home', 'home', 4100), NOW_MYR);
+  assert.equal(ageFor('saur', 'saur', 4700), 4700); historyAt('garden', ageFor('garden', 'saur', 4700));
 });

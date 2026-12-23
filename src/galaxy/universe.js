@@ -287,6 +287,8 @@ const SUNV = new THREE.Vector3(...SUN_SCENE), sunWorld = new THREE.Vector3(...SU
 let exo = null, planetLabels = [], cosmos = null, rewinding = 0;
 const REWIND_MAX = 3.7; // log10(1 + z) at the end of the slider: z = 5,000, well behind the microwave background
 const redshift = () => Math.pow(10, REWIND_MAX * params.rewind) - 1;
+const pastFade = () => 1 - smooth(0.005, 0.06, redshift());       // what we know of stars and nearby galaxies holds for today only
+const todayFade = () => (1 - smooth(0.02, 0.25, halo?.t ?? 0)) * pastFade();
 let galViews = null, starViews = null, sStars = null, sLabels = [], sky = null, realFocus = null, flyDir = null, earthInfo = null, boom = null, sgr = null, holeInfo = null, fellAt = 0;
 const hole = createBlackHole({ scene, rel, low: LOW }), holeWorld = new THREE.Vector3();
 const sound = createSound();
@@ -1851,6 +1853,15 @@ async function marsOnFoot(at) {   // at: { lat, lon }, or what works it out once
 function toMars() { if (!marsHere()) { if (onSurface) leaveSurface(); landing = null; if (craft.on) setShip(false); if (sight.on) setEarth(false); setFocus('Mars'); } marsPanel.open(); }
 
 // ---- the lateral drive: into a neighbouring Solar system and back (lateral.js, src/solar/parallel.js)
+// The ship among the planets, to put it back later just so: also on its way to wherever it was flying
+function shipNow() {
+  const { ref, rel, throttle, speed, aim, hold, gap } = solar.pilot.state;
+  return { ref, rel: [...rel], quat: solar.pilot.quat.clone(), throttle, speed, aim, hold, course, trip: gap ? null : trip };      // (gap: after another visitor's ship, which has flown on)
+}
+function shipAsIt(s) {
+  solar.pilot.place(s.ref, s.rel, s.quat, { throttle: s.throttle, speed: s.speed });
+  course = s.course; trip = s.trip; if (course) farCourse(); else { solar.pilot.state.aim = s.aim; solar.pilot.state.hold = s.hold; }
+}
 const endEclipse = () => { if (!onSurface) moonChase.end(); };      // the eclipse has its own date, all these begin today
 const PIZZA_FIRST = 'One thing at a time: there is a pizza on order. Deliver it or cancel it first.';
 const lateral = createLateral({ root: document.getElementById('lateral'), host: {
@@ -1860,10 +1871,7 @@ const lateral = createLateral({ root: document.getElementById('lateral'), host: 
       : solar.hold ? 'Too close to the ground for the lateral drive. Climb a little first.'
         : !solar.pristine() ? 'The lateral drive needs the Solar system as it is. Press R to put everything back.' : null),
   whyNotHome: () => (onSurface ? 'Take off first: only the ship can go home.' : vr.state.presenting ? 'Not in a headset.' : null),
-  capture() {
-    const { ref, rel: at, throttle, speed, aim, hold } = solar.pilot.state, c = solar.checkpoint();
-    return { ...c, body: ref < solar.sim.n ? bodyName(ref) : 'Sun', ship: { ref, rel: [...at], quat: solar.pilot.quat.clone(), throttle, speed, aim, hold } };
-  },
+  capture() { const ship = shipNow(); return { ...solar.checkpoint(), body: ship.ref < solar.sim.n ? bodyName(ship.ref) : 'Sun', ship }; },
   ghost: (home, there, alpha) => solar.ghost.show(home, there, alpha),
   noGhost: () => solar.ghost.hide(),
   go(state, elsewhere, from) {
@@ -1878,9 +1886,7 @@ const lateral = createLateral({ root: document.getElementById('lateral'), host: 
     endDescent(); endTrip(); solar.install(state, null, odd); shimmer();
     if (!craft.on && solar.owns) setShip(true);
     if (craft.local !== 'sun') return false;
-    course = null; solar.pilot.place(s.ref, s.rel, s.quat, { throttle: s.throttle, speed: s.speed });
-    solar.pilot.state.aim = s.aim; solar.pilot.state.hold = s.hold;
-    return true;
+    shipAsIt(s); return true;
   },
   say: toast, changed: () => { hudTick = 0; showMode(); touch?.update(); },
   jumped: (s) => emitApi('universe', { w: s?.w ?? 0, name: s?.name ?? 'Home' }), histories: () => histories.toggle(),
@@ -1897,7 +1903,7 @@ const encounter = createEncounter({ scene, camera, glow: glowTex, root: document
   fly(kpc, dir) { flyTo = kpc; flyDir = dir?.clone() ?? null; },
   quiet(on) { if (on) { figures = params.constellations; params.constellations = false; } else params.constellations = figures; refreshGui(); },
   star: (v) => focusPoint(v), sun: (v) => v.copy(sunWorld),
-  holds: () => !solar.owns && realFocus?.name === 'Ross 248' && fadeNow > 0.5,
+  holds: () => !solar.owns && realFocus?.name === 'Ross 248' && (!ready || todayFade() > 0.5),      // (not ready: the galaxies are just being put back to today; fadeNow is that of the last picture)
   changed: (s) => emitApi('encounter', { step: s?.step ?? null, rule: s?.rule ?? null }),
 } });
 async function startEncounter(rule) {
@@ -1939,10 +1945,9 @@ const histories = createHistoryPanel({ root: document.getElementById('histories'
   hide: () => solar.histories.hide(),
   arrive() {
     if (byTheEarth()) return null;
-    const { ref, rel, throttle, speed, aim, hold } = solar.pilot.state, was = { ref, rel: [...rel], quat: solar.pilot.quat.clone(), throttle, speed, aim, hold };
-    endDescent(); endTrip(); course = null; besideBody(solar.EARTH, 1.45, 0.5); return was;
+    const was = shipNow(); endDescent(); endTrip(); course = null; besideBody(solar.EARTH, 1.45, 0.5); return was;
   },
-  leave(s) { if (craft.local !== 'sun' || onSurface) return; endDescent(); endTrip(); course = null; solar.pilot.place(s.ref, s.rel, s.quat, { throttle: s.throttle, speed: s.speed }); solar.pilot.state.aim = s.aim; solar.pilot.state.hold = s.hold; },
+  leave(s) { if (craft.local !== 'sun' || onSurface) return; endDescent(); endTrip(); shipAsIt(s); },
   say: toast, changed: () => { hudTick = 0; showMode(); touch?.update(); }, universes: () => lateral.toggle(),
   jumped: (s) => { if (s) endDescent(); emitApi('history', { id: s?.id ?? 'home', name: s?.name ?? 'Our own history', myr: s?.myr ?? null }); },
 } });
@@ -2212,8 +2217,8 @@ function frame(now, xrFrame) {
   sunWorld.copy(gal[iMW].pos).add(SUNV);
   // turning back time: the slider runs on its own while "rewinding", about 25 seconds from today to the Big Bang
   if (rewinding) { params.rewind = Math.max(0, Math.min(1, params.rewind - rewinding * dtReal / 25)); if (params.rewind >= 1 || params.rewind <= 0) rewinding = 0; refreshGui(); }
-  const z = redshift(), past = 1 - smooth(0.005, 0.06, z); // what we know of stars and nearby galaxies holds for today only
-  const t = halo?.t ?? 0, fadeNear = (1 - smooth(0.02, 0.25, t)) * past, fadeFar = (1 - smooth(20, 120, t)) * past;
+  const z = redshift(), past = pastFade();
+  const t = halo?.t ?? 0, fadeNear = todayFade(), fadeFar = (1 - smooth(20, 120, t)) * past;
   if (ready && sight.on && fadeNear < 0.5) setEarth(false);
 
   // the Solar system: shown for today only (the galaxies' clock has not run), never in a headset

@@ -224,3 +224,11 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Also found:** `planetarium.goHome()` did not lead back from another history of the Earth. Two merged branches had each added the same key to one object, and in JavaScript the later one wins without a word.
 - **The start stays as it was:** the pictures (about 90 KB together) are fetched when the sheet opens, and that is after the sky has loaded.
 - *Not covered:* a real phone, a real graphics card, and whether somebody new really finds it easier. Only somebody new can tell.
+
+## 2026-12-23 · LL-36: Eight findings of a late review, all real (Claude)
+
+- **Observation:** the review of nine merged pull requests found eight smaller faults (#143 to #150). Each could be reproduced on `main` in one script, and none had shown in tests, pictures or the joint check of LL-34. That one asked whether features survive each other, not whether a feature gives back *everything* it took: the course of the ship, the speed of time, the direction of view.
+- **Pattern:** state is saved in one place and put back in another by naming its parts, and the list was incomplete each time. The ship's is now taken and put back by one pair of functions for both drives (`shipNow`, `shipAsIt` in `universe.js`).
+- **Second pattern:** a value from the last frame (`fadeNow`) was asked about a change made in this one. Whatever decides right after a jump has to work it out afresh.
+- **Habit:** run the reproducing script against the old build first. A check that has never failed proves little.
+- **And one of our own:** a remark inserted into the middle of a line switched off the code behind it, and the eclipse card stayed hidden. Our script had asked for the speed only, not looked at the card. The review caught it before the merge. *Remarks go to the end of a line, and a check of a fix also looks at what stands next to it.*
