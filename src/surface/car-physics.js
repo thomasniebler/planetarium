@@ -5,7 +5,7 @@
 // Real: gravity, free flight, air drag (density from the ideal gas law), grip = friction x load, buoyancy.
 // Invented: the car, and its thrusters. On light worlds they press it to the ground, for with the Moon's gravity alone no
 // tyre can push harder than 1.3 m/s². They only work at the ground, so a jump is as long as it really would be –
-// except on worlds so light that one would not come down for minutes. On the ground, the invented thrusters also
+// except on worlds so light that one would not come down for minutes. After a landing they keep it from bouncing. On the ground, the invented thrusters also
 // stabilise yaw and lateral slip for predictable game controls. Explicit handbrake deliberately disables this aid.
 
 export const MASS = 950;                  // kg
@@ -15,6 +15,9 @@ export const REACH = 0.55, SAG = 0.18;    // m: spring length when hanging free,
 export const PRESS = 7.5;                 // m/s²: the thrusters make up what gravity lacks to this
 export const LIGHT_G = 1.0;               // m/s²: below this the thrusters also help one come down
 const POWER = 420e3, V_MAX = 95, BOOST = 11, CDA = 0.95, HUG = 6, DIVE = 9;
+const BUMP = 0.38, REBOUND = 1.0;           // dampers, as a share of the critical value: soft going in, firm coming out, so that a landing does not throw it up again
+const HOLD_H = 0.6, HOLD_T = 0.45;          // m, s: so far off the ground, and so long, the thrusters still pull it back down
+const SETTLE = 0.6;                        // s after a landing in which the thrusters stop it from bouncing off
 const INERTIA = [820, 1080, 420];         // kg m², about x (pitch), y (yaw), z (roll)
 const HULL = [[-0.8, -0.2, -1.75], [0.8, -0.2, -1.75], [-0.8, -0.2, 1.65], [0.8, -0.2, 1.65], [-0.5, 1.15, -0.1], [0.5, 1.15, -0.1], [-0.5, 1.15, 0.8], [0.5, 1.15, 0.8]];
 export const GRIP = { rock: 0.95, desert: 0.85, ice: 0.5, lava: 1, terran: 0.95, ocean: 0.85, city: 1.15 };
@@ -47,12 +50,12 @@ export function gapTo(o, x, z) {
 // solids(x, z, r): the things near by that one can hit: { x, z, r } posts and rocks, { x, z, hx, hz } boxes (c, s: the direction of their x, if they are turned); top: their height,
 // low: what is below that passes under them
 export function createCarPhysics({ g, rho = 0, kind = 'rock', ground, water = null, planetR = 1e9, solids = () => [], onHit = () => {} }) {
-  const press = Math.max(0, PRESS - g), load = Math.max(g, PRESS), K = MASS * load / (4 * SAG), C = 2 * 0.42 * Math.sqrt(K * MASS / 4);
+  const press = Math.max(0, PRESS - g), load = Math.max(g, PRESS), K = MASS * load / (4 * SAG), C = 2 * Math.sqrt(K * MASS / 4), Cin = BUMP * C, Cout = REBOUND * C;
   let mu0 = GRIP[kind] ?? 0.9, crr = ROLLING[kind] ?? 0.03; const fallG = Math.max(g, LIGHT_G);
   const s = {
     p: [0, 0, 0], v: [0, 0, 0], w: [0, 0, 0], q: [0, 0, 0, 1],
     wheels: HARD.map(() => ({ comp: SAG, load: 0, touch: false, steer: 0, spin: 0, turn: 0, slip: 0, at: [0, 0, 0], n: [0, 1, 0] })),
-    touching: 4, wet: 0, steer: 0, fuel: 1, boosting: false, air: null, landed: null, flipT: 0, scrape: 0, speed: 0, gForce: 1,
+    touching: 4, wet: 0, steer: 0, fuel: 1, boosting: false, air: null, landed: null, flipT: 0, settle: 0, scrape: 0, speed: 0, gForce: 1,
   };
   const M = [1, 0, 0, 0, 1, 0, 0, 0, 1];         // rotation, row by row
   function matrix() {
@@ -123,8 +126,8 @@ export function createCarPhysics({ g, rho = 0, kind = 'rock', ground, water = nu
         if (comp > 0) {
           W.touch = true; W.n = n; touching++; lie[0] += n[0]; lie[1] += n[1]; lie[2] += n[2];
           const vel = (comp - old) / dt;
-          let N = K * comp + C * clamp(vel, -4, 6);
-          if (comp > 0.42) N += K * 5 * (comp - 0.42);                                  // bump stop
+          let N = K * comp + (vel > 0 ? Cin : Cout) * clamp(vel, -4, 6);
+          if (comp > 0.42) N += K * (vel > 0 ? 5 : 1) * (comp - 0.42);                    // bump stop: rubber, it gives little back
           N = clamp(N, 0, MASS * load * 9);
           W.load = N;
           const r = [cx + up[0] * comp - n[0] * WHEEL_R - s.p[0], cy + up[1] * comp - n[1] * WHEEL_R - s.p[1], cz + up[2] * comp - n[2] * WHEEL_R - s.p[2]];
@@ -184,7 +187,7 @@ export function createCarPhysics({ g, rho = 0, kind = 'rock', ground, water = nu
     for (const pt of HULL) {
       const r = out(pt), x = s.p[0] + r[0], y = s.p[1] + r[1], z = s.p[2] + r[2], deep = ground(x, z) - y;
       if (deep <= 0) continue;
-      const v = velAt(r), n = normal(x, z, y + deep), vn = dot(v, n), N = clamp(K * 1.6 * deep - C * 1.6 * vn, 0, MASS * load * 12);
+      const v = velAt(r), n = normal(x, z, y + deep), vn = dot(v, n), N = clamp(K * (vn < 0 ? 1.6 : 0.6) * deep - 0.42 * C * 1.6 * vn, 0, MASS * load * 12);
       const t = v.map((q, k) => q - vn * n[k]), tl = Math.hypot(...t) || 1, f = Math.min(0.45 * N, tl * MASS * 0.1 / dt);
       push([n[0] * N - t[0] / tl * f, n[1] * N - t[1] / tl * f, n[2] * N - t[2] / tl * f], r);
       s.scrape = Math.max(s.scrape, Math.min(1, tl / 15));
@@ -197,7 +200,14 @@ export function createCarPhysics({ g, rho = 0, kind = 'rock', ground, water = nu
     F[1] -= MASS * (flying ? fallG + (dive ? DIVE : 0) : g);
     // the thrusters hold on a little longer than the wheels do, and press harder the faster it goes: else every ripple would be a jump
     const over = touching ? 0 : s.p[1] - ground(s.p[0], s.p[2]) - 0.57;
-    if (!wet && up[1] > 0.4 && (touching || (over < 0.35 && !(s.air?.t > 0.3)))) { const h = (press + Math.min(HUG, sp * 0.12)) * (touching ? 0.4 + 0.15 * touching : 1); for (let k = 0; k < 3; k++) F[k] -= up[k] * MASS * h; }
+    if (!wet && up[1] > 0.4 && (touching || (over < HOLD_H && !(s.air?.t > HOLD_T)))) { const h = (press + Math.min(HUG, sp * 0.12)) * (touching ? 0.4 + 0.15 * touching : 1); for (let k = 0; k < 3; k++) F[k] -= up[k] * MASS * h; }
+    if (s.settle > 0) {
+      s.settle -= dt;
+      if (!wet && up[1] > 0.4 && over < 0.6 && !c.pitch && !c.roll) {
+        const n = normal(s.p[0], s.p[2], ground(s.p[0], s.p[2]), 1.2), off = dot(s.v, n);
+        if (off > 0) for (let k = 0; k < 3; k++) F[k] -= n[k] * MASS * Math.min(30, 14 * off);
+      }
+    }
     const drag = 0.5 * rho * CDA * sp;
     for (let k = 0; k < 3; k++) F[k] -= drag * s.v[k];
     s.boosting = !!c.boost && !braking && !(bend > 0 && planarSpeed >= cornerSpeed - 4) && s.fuel > 0.02 && !(s.empty && s.fuel < 0.25);
@@ -261,6 +271,7 @@ export function createCarPhysics({ g, rho = 0, kind = 'rock', ground, water = nu
       A.t += dt; A.top = Math.max(A.top, s.p[1] - gh); A.pitch += wl[0] * dt; A.roll += wl[2] * dt;
     } else if (s.air) {
       if (s.air.t > 0.35) s.landed = { t: s.air.t, m: Math.hypot(s.p[0] - s.air.from[0], s.p[2] - s.air.from[2]), top: s.air.top, flips: Math.round(Math.abs(s.air.pitch) / 6.283), rolls: Math.round(Math.abs(s.air.roll) / 6.283), dived: !!s.air.dived, wheels: touching, wet: wet > 0 };
+      if (s.air.t > 0.12) s.settle = SETTLE;
       s.air = null;
     }
     s.touching = touching;
@@ -315,7 +326,7 @@ export function createCarPhysics({ g, rho = 0, kind = 'rock', ground, water = nu
       else if (m[0] > m[4] && m[0] > m[8]) { const k = Math.sqrt(1 + m[0] - m[4] - m[8]) * 2; q = [k / 4, (m[1] + m[3]) / k, (m[2] + m[6]) / k, (m[7] - m[5]) / k]; }
       else if (m[4] > m[8]) { const k = Math.sqrt(1 + m[4] - m[0] - m[8]) * 2; q = [(m[1] + m[3]) / k, k / 4, (m[5] + m[7]) / k, (m[2] - m[6]) / k]; }
       else { const k = Math.sqrt(1 + m[8] - m[0] - m[4]) * 2; q = [(m[2] + m[6]) / k, (m[5] + m[7]) / k, k / 4, (m[3] - m[1]) / k]; }
-      s.q = q; s.steer = 0; s.air = s.landed = null; s.flipT = 0; s.fuel = 1;
+      s.q = q; s.steer = 0; s.air = s.landed = null; s.flipT = s.settle = 0; s.fuel = 1;
       for (const W of s.wheels) { W.comp = SAG; W.spin = 0; }
       matrix();
     },

@@ -116,3 +116,27 @@ test('service brake and boost are mutually exclusive, with brake held in turns; 
   assert.ok(car.state.speed<start*.65 && !car.state.boosting);
   assert.ok(Math.abs(car.state.w[1])<1.5);
 });
+
+test('a hard landing does not throw it up again', () => {
+  for (const g of [9.81, 3.72, 1.62]) {
+    const car = createCarPhysics({ g, ground: flat }); car.place(0, 0, 0); const rest = car.state.p[1]; car.place(0, 0, 0, 3); let down = false, again = 0, up = 0;
+    for (let t = 0; t < 8; t += DT) { car.update(DT, { throttle: 0, steer: 0 }); const s = car.state; if (s.touching > 2) down = true; if (down && !s.touching) again += DT; if (down) up = Math.max(up, s.p[1] - rest); }
+    assert.ok(down && again < 0.05 && up < 0.15, `g ${g}: ${again} s in the air again, ${up} m above its rest`);
+  }
+});
+
+test('waves in the ground at speed: mostly on its wheels', () => {
+  let air = 0, n = 0;
+  drive({ g: 9.81, rho: 1.2, kind: 'terran', ground: (x, z) => 0.5 * Math.sin(z / 9) + 0.2 * Math.sin(z / 3.1 + x) }, () => ({ throttle: 0.7 }), 30, (s, t) => { if (t > 5) { n++; if (!s.touching) air++; } });
+  assert.ok(air / n < 0.45, `${air / n} of the time in the air`);
+});
+
+// Wanted, although no tyre could do it: only gravity ends a climb, not the grip
+test('it still races up walls that are far too steep for tyres', () => {
+  const wall = (deg) => { const k = Math.tan(deg * Math.PI / 180); return (x, z) => (z >= 0 ? 0 : z > -25 ? z * z * k / 50 : 12.5 * k + (-z - 25) * k); };
+  for (const [deg, least] of [[60, 800], [75, 150], [80, 90]]) {
+    const car = createCarPhysics({ g: 9.81, rho: 1.2, kind: 'terran', ground: wall(deg) }); car.place(0, 300, 0); let top = 0;
+    for (let t = 0; t < 30; t += DT) { car.update(DT, { throttle: 1, steer: 0 }); top = Math.max(top, car.state.p[1]); }
+    assert.ok(top > least, `${deg}°: ${top} m`);
+  }
+});
