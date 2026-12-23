@@ -84,3 +84,16 @@ test('nobody gets in without the key from the private link, and that is how it i
   assert.equal(await knock(port, key), 'in'); assert.equal(await knock(port, null), 'out');
   const live = createLive({ origins: [ORIGIN] }), other = await live.listen(0, '127.0.0.1'); t.after(() => live.close()); assert.equal(await knock(other, null), 'out'); assert.equal(await knock(other, key), 'out');
 });
+
+test('optional capacity observer reports aggregate messages/bytes and tick times only', async t => {
+  const values = [], {visit} = await house(t, { metric: (kind, n) => values.push([kind,n]), skyMs:50 });
+  const a=await visit(), b=await visit();
+  for(const c of [a,b]) {
+    c.say({t:'join',room:'Sun/Mars',pose:AT}); await c.next('here');
+    c.say({t:'where',mode:'ground',star:'Sun',near:'Mars',u:AT.u}); await c.next('sky');
+  }
+  a.say({t:'at',...AT,h:13});
+  assert.equal((await b.next('at')).players[0].h,13);
+  assert.ok(values.every(([k,n])=>typeof k==='string'&&Number.isFinite(n)&&n>=0));
+  for (const key of ['connected','inBytes','outBytes','inMessages','outMessages','poseRecords','tickMs']) assert.ok(values.some(([k,v])=>k===key&&v>0),key);
+});

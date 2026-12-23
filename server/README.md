@@ -70,3 +70,7 @@ everything there that is not part of the page.
 
 Remove: delete the two last steps of the workflow, then `uberspace web backend del planetarium.thomas-niebler.de/live`,
 `supervisorctl stop planetarium-live`, `rm ~/etc/services.d/planetarium-live.ini`, `supervisorctl reread && supervisorctl update`, `rm -r ~/planetarium-live`.
+
+## Local performance measurement
+
+From the repository root after `npm ci`, run `node tools/bench-live.mjs 200 15 hotspot` (or `distributed`, `idle`, `churn`, `slow-reader`). The benchmark creates a separate loopback-only server process and synthetic clients, and outputs aggregate JSON. It does not contact the deployed service. The optional numeric observer in `createLive` is disabled during normal operation. See [the baseline and interpretation](../docs/live-performance.md).
