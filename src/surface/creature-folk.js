@@ -1,7 +1,7 @@
 // Bodies that are not animals on legs: the peoples of the city worlds (peoples.js says who they are) and the great serpent.
 // Every people has a build of its own: clerks on four legs, hunters with spears, walking mushrooms, soft ones on
 // eight arms, small ones with large ears. All invented, all from the same bones and muscles as the animals.
-import { Rig, KIND, V, clamp, lerp, smooth, mixC, biteWeights } from './creature-kit.js';
+import { Rig, KIND, V, clamp, lerp, smooth, mixC, biteWeights, hang, lumps } from './creature-kit.js';
 
 const along = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
 const ringOf = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n * Math.PI * 2));
@@ -52,8 +52,9 @@ export function murrak(r, g) {
   c.add(r.spine[0], X(0, yb, g.zp - 0.36), X(0, yb + 0.01, g.zp - 0.36), 0.4 * h, 0.4 * h, { carve: true, k: 0.01 * h, w: [3, 3, 1] });
   const N = r.neck.map((b) => r.at(b)), end = r.at(r.head);
   for (let i = 1; i < N.length; i++) c.add(r.neck[i], N[i], i + 1 < N.length ? N[i + 1] : along(N[i], end, 0.25), [0.25, 0.245, 0.2, 0.13][i] * h, [0.245, 0.225, 0.14, 0.12][i] * h, { k: 0.05 * h, w: [1.12, 1, 0.98] });
-  for (const a of r.arms) { c.add(a.upper, r.at(a.upper), r.at(a.fore), 0.125 * h, 0.105 * h, { k: 0.05 * h }); }
-  c.shape = (x, y, z) => 0.008 * h * Math.sin(z * 26 / h + x * 5) * smooth(0.2, 0.6, Math.abs(x) / h) + 0.004 * h * Math.sin(y * 24 / h);
+  for (const a of r.arms) { c.add(a.upper, r.at(a.upper), r.at(a.fore), 0.125 * h, 0.115 * h, { k: 0.11 * h }); }
+  c.shape = (x, y, z) => 0.008 * h * Math.sin(z * 26 / h + x * 5) * smooth(0.2, 0.6, Math.abs(x) / h);
+  c.drape = (x, y, z) => { const back = z < g.zc - 0.05 * h && y < yb * h * 1.35, elbow = Math.abs(x) > 0.24 * h && y > yb * h; return (back ? -0.03 : -0.014) * h + (back ? hang(x, y * 1.4, z, 0.16 * h, 0.022 * h * (0.3 + 0.7 * smooth(yb + 0.3, yb - 0.15, y / h))) : elbow ? hang(y, x * 0.6, z, 0.085 * h, 0.013 * h) : hang(x, y, z, 0.11 * h, 0.012 * h)); };
   r.height = Math.max(r.height, sy + 0.5 * h);
   return r;
 }
@@ -69,6 +70,7 @@ export function ikkar(r, g) {
   // a harness round the breast
   c.add(r.spine[2], X(0, yb - 0.05, g.zc - 0.2), X(0, yb - 0.01, g.zc + 0.06), br * 1.34 * h, br * 1.3 * h, { k: 0.05 * h, w: [0.92, 1.06, 1] });
   for (const [z, w] of [[g.zc - 0.52, 0.36], [g.zc + 0.42, 0.36]]) c.add(r.spine[2], X(0, yb, z), X(0, yb + 0.01, z), w * h, w * h, { carve: true, k: 0.01 * h, w: [3, 3, 1] });
+  c.drape = (x, y, z) => -0.02 * h + hang(x + z * 0.5, y * 1.5, z, 0.09 * h, 0.014 * h) + 0.004 * h * smooth(0.012, 0.004, Math.abs(((z / h) % 0.13 + 0.13) % 0.13 - 0.065));      // creased leather, sewn from strips
   return r;
 }
 
@@ -97,6 +99,7 @@ export function myco(g) {
   r.tube(chest, ringOf(24, (a) => [Math.sin(a) * 0.2 * (1 + 0.12 * Math.cos(a)), 0.66 + 0.15 * Math.sin(a + 0.4), Math.cos(a) * 0.205]), Array(25).fill(0.009), KIND.horn, { segs: 6, color: [0.12, 0.07, 0.04] }); r.box(mid, [-0.23, 0.5, 0.05], [0.035, 0.07, 0.09], KIND.horn, { color: [0.17, 0.1, 0.055] });
   r.hipH = 0.36; r.cell = 0.0165; r.fineCell = 0.0085; r.width = 0.24; r.height = 1.56; r.length = 0.9; r.headLen = 0.42; r.mouth = [0, 1.0, 0.15]; r.headBox = { lo: [-0.17, 0.92, -0.02], hi: [0.17, 1.2, 0.2] };
   r.shape = (x, y, z) => { const q = Math.hypot(x, z); return y > 1.05 && y < 1.32 && q > 0.17 && q < 0.42 ? 0.006 * Math.cos(Math.atan2(x, z) * 30) * smooth(0.17, 0.24, q) * (1 - smooth(0.36, 0.42, q)) : 0; };
+  r.life = (x, y, z) => { const q = Math.hypot(x, z); return y > 1.12 && q > 0.16 ? -0.006 * lumps(x * 14, y * 14, z * 14) : -0.007 * lumps(x * 26, y * 5, z * 26) + 0.0035 * Math.cos(Math.atan2(x, z) * 16 + 2 * lumps(x * 6, y * 6, z * 6)); };      // stringy stalk
   r.paint = (x, y, z, nx, ny) => {
     const q = Math.hypot(x, z), cap = y > 1.12 && (q > 0.16 || y > 1.3), above = cap ? smooth(-0.15, 0.25, ny) : 0;
     if (cap) return { col: mixC(c.belly.map((v) => v * 0.7), mixC(c.back, c.side, smooth(0.3, 0.46, q)), above), mask: above, scale: 0.6 };
@@ -126,6 +129,7 @@ export function ool(g) {
     r.legs.push({ hip: b0, knee: b1, ankle: b2, ball: b3, side: s, front: i > 1, order: i, sprawl: true });
   }
   r.hipH = 0.86; r.cell = 0.0225; r.fineCell = 0.013; r.width = 0.3; r.height = 1.75; r.length = 1.7; r.headLen = 0.42; r.mouth = [0, 1.15, 0.22]; r.headBox = { lo: [-0.27, 1.14, -0.05], hi: [0.27, 1.5, 0.27] };
+  r.life = (x, y, z) => -0.009 * lumps(x * 9, y * 9, z * 9) + 0.006 * Math.pow(1 - Math.abs(2 * lumps(x * 3.5 + 4, y * 11, z * 3.5) * 0.5), 6) * smooth(1.25, 0.9, y);
   r.paint = (x, y, z, nx, ny) => { const under = smooth(0.1, -0.7, ny), leg = smooth(0.75, 0.2, y); return { col: mixC(mixC(c.side, c.back, smooth(1.2, 1.6, y)), c.belly, 0.8 * under), mask: (1 - 0.7 * leg) * (1 - under), scale: 0.3 }; };
   return r;
 }
@@ -157,6 +161,7 @@ export function pip(g) {
   r.tube(chest, [[-0.17, 0.5, -0.17], [-0.19, 0.47, -0.17], [-0.19, 0.42, -0.17], [-0.17, 0.4, -0.17]], [0.012, 0.045, 0.05, 0.03], KIND.metal, { segs: 12, color: [0.4, 0.4, 0.42] });       // a kettle. It is not theirs
   k.add(chest, [0, 0.4, 0], [0, 0.545, 0.01], 0.112, 0.084, { k: 0.03 }); k.add(chest, [0, 0.25, 0], [0, 0.26, 0], 0.13, 0.13, { carve: true, k: 0.006, w: [2, 1, 2] }); k.add(chest, [0, 0.66, 0.03], [0, 0.665, 0.03], 0.075, 0.075, { carve: true, k: 0.006, w: [1.5, 1, 1.5] });
   k.add(chest, [0, 0.35, 0.16], [0, 0.6, 0.12], 0.05, 0.065, { carve: true, k: 0.008, w: [0.55, 1, 1.4] });
+  k.drape = (x, y, z) => hang(x, y, z, 0.05, 0.007);
   r.hipH = 0.32; r.cell = 0.0098; r.fineCell = 0.0052; r.width = 0.13; r.height = 0.93; r.length = 0.6; r.headLen = 0.24; r.mouth = [0, 0.655, 0.18]; r.headBox = { lo: [-0.15, 0.59, -0.07], hi: [0.15, 0.83, 0.22] };
   r.paint = (x, y, z, nx, ny, nz) => { const front = smooth(0.0, 0.7, nz) * smooth(0.3, 0.45, y); let col = mixC(mixC(c.side, c.back, smooth(-0.2, 0.6, ny)), c.belly, 0.75 * front); if (y > 0.67 && z > 0.17) col = [0.05, 0.03, 0.03]; if (y < 0.12) col = mixC(col, c.back, 0.7); return { col, mask: 0.8 * (1 - front), scale: 0.25 }; };
   return r;
@@ -174,11 +179,12 @@ export function serpent(g) {
   const jaw = r.jaw = r.bone('jaw', head, ...H(0, -0.08, 0.08)); r.add(jaw, H(0, -0.14, 0.14), H(0, -0.135, 0.82), 0.16 * hs, 0.085 * hs, { k: 0.02 * hs, w: [1.25, 0.5, 1] }); r.add(head, H(0, -0.09, 0.3), H(0, -0.09, 1.02), 0.2 * hs, 0.15 * hs, { carve: true, k: 0.012 * hs, w: [1.4, 0.1, 1] });
   r.weigh = biteWeights(head, jaw, [0, 0, 0], hs, -0.09, 0.26); r.maw = { at: [0, 0, 0], hs, y0: -0.09, z0: 0.26 };
   for (const s of [1, -1]) r.eye(head, H(0, 0.09, 0.5), [s, 0.28, 0.4], 0.052 * hs, { k: 0.5 });
-  for (const s of [1, -1]) for (let i = 0; i < 7; i++) { const z = 0.4 + 0.08 * i, x = s * (0.2 - 0.02 * i), L = i === 5 ? 0.17 : 0.07; for (const [b, y, d] of [[head, -0.07, -1], [jaw, -0.115, 0.75]]) r.tube(b, [0, 0.5, 1].map((q) => H(x * (1 - 0.1 * q), y + d * L * q, z - 0.05 * q * q)), [0.018, 0.012, 0.001].map((v) => v * hs), KIND.horn, { segs: 6, color: [0.7, 0.66, 0.55] }); }
+  for (const s of [1, -1]) for (let i = 0; i < 7; i++) { const L = i === 5 ? 0.17 : 0.07; for (const [b, y, d, o] of [[head, -0.07, -1, 0], [jaw, -0.115, 0.75, 0.5]]) { const z = 0.4 + 0.08 * (i + o), x = s * (0.2 - 0.02 * (i + o)); r.tube(b, [0, 0.3, 0.6, 0.85, 1].map((q) => H(x * (1 - 0.1 * q), y + d * L * q, z - 0.05 * q * q)), [0.0145, 0.013, 0.009, 0.0045, 0.0005].map((v) => v * hs), KIND.horn, { segs: 7, color: [0.5, 0.42, 0.27] }); } }
   for (let i = 0; i < 26; i++) { const t = i / 26 * 0.8, k = Math.min(n - 1, Math.floor(t * n)), z = -t * n * seg, y = rad(t) * 0.86, L = h * 0.17 * (0.5 + 0.5 * Math.sin(Math.PI * Math.min(1, t * 2.2 + 0.15))); r.tube(B[k], [0, 0.4, 0.75, 1].map((q) => [0, y + L * q, z - L * 0.9 * q * q]), [0.03, 0.022, 0.012, 0.001].map((v) => v * h), KIND.horn, { segs: 6 }); }
   if (g.frill) for (const s of [1, -1]) { const rows = [], bs = []; for (let i = 0; i <= 12; i++) { const a = -0.9 + i / 12 * 2.1, L = g.frill * (0.75 + 0.25 * Math.sin(Math.PI * i / 12)) * (i % 2 ? 0.9 : 1); bs.push(head); rows.push([0, 0.33, 0.66, 1].map((q) => H(s * (0.2 + L * q * Math.cos(a)), 0.02 + (0.12 + L * q) * Math.sin(a), 0.02 - 0.45 * q * L))); } r.web(rows, bs); }
   r.snake = { bones: B, seg, rad: B.map((_, i) => rad((i + 0.5) / n)) }; r.spine.push(B[2], B[5], B[8]);
   r.hipH = 0.75 * h; r.cell = 0.034 * h; r.width = R; r.length = n * seg; r.height = 0.9 * h; r.headLen = 0.9 * hs; r.mouth = H(0, -0.1, 0.9); r.headBox = { lo: H(-0.42, -0.3, -0.05), hi: H(0.42, 0.36, 1.05) };
+  r.life = (x, y, z) => -0.007 * h * lumps(x * 6 / h, y * 6 / h, z * 6 / h) + (z > 0 ? -0.004 * hs * lumps(x * 16 / hs, y * 16 / hs, z * 16 / hs) : 0);
   r.shape = (x, y, z) => (z < -0.1 * h && y < -0.4 * R ? 0.012 * h * ((z / (0.075 * h)) % 1 + 1) * smooth(-0.4, -0.75, y / R) : 0);
   r.paint = (x, y, z, nx, ny) => ({ col: ny > -0.15 ? mixC(c.side, c.back, smooth(0, 0.75, ny)) : mixC(c.side, c.belly, smooth(-0.15, -0.6, ny)), mask: smooth(-0.5, 0.1, ny), scale: 0.8 });
   return r;

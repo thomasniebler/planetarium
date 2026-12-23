@@ -114,9 +114,10 @@ function compact({ pos, idx }) {
 }
 
 // The skin of a body. nBones: number of bones; fine: a box { lo, hi } (the head) meshed at half the cell size.
+// ref: the cell size that sets how far shade and the softness of the joints reach (so that a finer skin bends alike).
 // Returns { position, normal, index, ao, skinIndex, skinWeight } as typed arrays.
-export function buildSkin({ muscles, nBones, cell, fine = null, fineCell = cell / 2, shape = null, weigh = null, soft = 1 }) {
-  const reach = cell * 6, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+export function buildSkin({ muscles, nBones, cell, fine = null, fineCell = cell / 2, shape = null, weigh = null, soft = 1, ref = cell }) {
+  const reach = Math.max(cell * 6, ref * 5.2), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
   for (const P of muscles) if (!P.carve) { const [l, h] = boundsOf(P, cell * 3); for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], l[c]); hi[c] = Math.max(hi[c], h[c]); } }
   const inFine = fine && ((x, y, z, p) => x > fine.lo[0] - p && x < fine.hi[0] + p && y > fine.lo[1] - p && y < fine.hi[1] + p && z > fine.lo[2] - p && z < fine.hi[2] + p);
   const parts = [], F = sampleField(muscles, lo, hi, cell, reach, shape);
@@ -137,7 +138,7 @@ export function buildSkin({ muscles, nBones, cell, fine = null, fineCell = cell 
         if (it === 0) { x -= gx * s; y -= gy * s; z -= gz * s; }
       }
       let occ = 0;
-      for (const [h, w] of [[1.5, 0.4], [3, 0.35], [5, 0.25]]) { const r = h * cell; occ += w * Math.max(0, 1 - Math.max(0, G.at(x + gx * r, y + gy * r, z + gz * r)) / r); }
+      for (const [h, w] of [[1.5, 0.4], [3, 0.35], [5, 0.25]]) { const r = h * (G === F ? ref : ref * fineCell / cell); occ += w * Math.max(0, 1 - Math.max(0, G.at(x + gx * r, y + gy * r, z + gz * r)) / r); }
       position.push(x, y, z); normal.push(gx, gy, gz); ao.push(1 - Math.min(0.72, occ * 1.05));
     }
     for (const i of idx) index.push(i + base);
@@ -150,18 +151,18 @@ export function buildSkin({ muscles, nBones, cell, fine = null, fineCell = cell 
     let dm = 1e9;
     for (let p = 0; p < solid.length; p++) {
       const o = size[p], dx = x - solid[p].m[0], dy = y - solid[p].m[1], dz = z - solid[p].m[2], far = Math.sqrt(dx * dx + dy * dy + dz * dz) - o;
-      T[p] = far > dm + 8 * cell ? 1e3 : distance(solid[p], x, y, z); if (T[p] < dm) dm = T[p];      // too far away to matter
+      T[p] = far > dm + 8 * ref ? 1e3 : distance(solid[p], x, y, z); if (T[p] < dm) dm = T[p];      // too far away to matter
     }
     let sum = 0;
     for (let p = 0; p < solid.length; p++) {
       if (T[p] > 999) continue;
-      const w = Math.exp(-(T[p] - dm) / (0.3 * Math.min(solid[p].ra, solid[p].rb) + 0.6 * cell)), q = v * nBones + solid[p].bone;
+      const w = Math.exp(-(T[p] - dm) / (0.3 * Math.min(solid[p].ra, solid[p].rb) + 0.6 * ref)), q = v * nBones + solid[p].bone;
       if (w > W[q]) { sum += w - W[q]; W[q] = w; }
     }
     for (let b = 0; b < nBones; b++) W[v * nBones + b] /= sum;
   }
   // neighbours along the skin, each once per direction
-  const rounds = Math.round(soft * 4), from = new Uint32Array(nV + 1), S = new Float32Array(nBones);
+  const rounds = Math.min(16, Math.round(soft * 4 * (ref / cell) ** 2)), from = new Uint32Array(nV + 1), S = new Float32Array(nBones);
   for (const v of index) from[v + 1]++;
   for (let v = 0; v < nV; v++) from[v + 1] += from[v];
   const next = new Uint32Array(index.length), fill = from.slice();

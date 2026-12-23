@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { existsSync, readFileSync } from 'node:fs';
 import { muscle, distance, buildSkin } from '../src/surface/creature-mesh.js';
 import { genome, ecology, buildRig, sculpt, createSpecies, volume } from '../src/surface/creature-plans.js';
 import { Body, bend, walkSpeed, runSpeed, dutyFactor, footfalls } from '../src/surface/creature-motion.js';
@@ -160,4 +161,15 @@ test('pets survive the storage; what is not a pet does not', () => {
 
 test('a body can also be built by a function', () => {
   const g = genome(spec(), 0, 'pip'), own = (q, R) => buildRig({ ...q, plan: 'pip' }, 1); assert.ok(sculpt({ ...g, plan: own }, { low: true }).massKg > 5);
+});
+
+test('from close by: a finer skin of the same body, sound, and every hide is there and named in the licence', () => {
+  for (const plan of ['stalker', 'murrak', 'person', 'crawler']) {
+    const g = genome(spec(), 0, plan), n = sculpt(g), { close, clothClose } = sculpt(g, { close: true }), box = (p, c) => { let a = 1e9, b = -1e9; for (let i = c; i < p.length; i += 3) { a = Math.min(a, p[i]); b = Math.max(b, p[i]); } return [a, b]; };
+    assert.ok(close.position.length > 1.4 * n.near.position.length && close.position.length < 3 * 180000, plan); assert.equal(Boolean(clothClose), Boolean(n.clothNear));
+    for (const m of [n.near, close, clothClose]) if (m) for (const [k, v] of Object.entries(m)) assert.ok(v.every(Number.isFinite), `${plan} ${k}`);
+    for (const c of [0, 1, 2]) box(close.position, c).forEach((v, i) => assert.ok(Math.abs(v - box(n.near.position, c)[i]) < 0.06 * g.h, `${plan} axis ${c}`));
+  }
+  const dir = new URL('../public/surface/', import.meta.url), text = readFileSync(new URL('LICENSE.txt', dir), 'utf8');
+  for (const name of ['scales', 'leather', 'smooth', 'fur', 'cloth']) { assert.ok(existsSync(new URL(`hide-${name}.avif`, dir))); assert.ok(text.includes(`hide-${name}`), name); }
 });

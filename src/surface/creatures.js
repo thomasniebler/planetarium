@@ -85,7 +85,7 @@ function lanternParts() {
 // Bodies are sculpted in a worker, one after the other; without one (or if it fails) right here.
 let worker = null, jobs = new Map(), jobId = 0;
 function sculptLater(genome, options, done) {
-  const here = () => done(sculpt(genome, options));
+  const here = () => { if (!options.close) done(sculpt(genome, options)); };      // (the finest skin is not worth a pause)
   if (typeof Worker === 'undefined' || worker === false) { here(); return; }
   if (!worker) {
     try { worker = new Worker(new URL('./creature-worker.js', import.meta.url), { type: 'module' }); } catch { worker = false; here(); return; }
@@ -118,8 +118,10 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
     const G = made ?? genome(kin, i, plan), opt = { low, seed: kin.seed * 11 + i }, s = createSpecies(G, opt), q = rng(kin.seed * 17 + i), pickOf = (a) => a[Math.floor(q() * a.length)];
     s.mat = skinMaterial(s, { atmoU, cloudU, low }); s.name = pickOf(GENUS) + pickOf(ENDING) + ' ' + pickOf(EPITHET); s.color = new THREE.Color(...s.genome.colours.side); s.accent = new THREE.Color(...s.genome.colours.back);
     species.push(s); own.push(s, s.mat);
-    sculptLater(G, opt, (d) => { if (gone) return; s.fill(d); for (const c of list) if (c.sp === s && c.alive) c.obj.visible = true; }); return s;
+    sculptLater(G, opt, (d) => { if (gone) return; s.fill(d); for (const c of list) if (c.sp === s && c.alive) c.obj.visible = true; if (!low) sculptLater(G, { ...opt, close: true }, (e) => { if (!gone) s.refine(e); }); }); return s;
   }
+  // which of the three skins somebody wears: far, near or close
+  function dress(c, level) { if (c.level === level) return; c.level = level; c.mesh.geometry = c.sp.geos[level]; if (c.cloth) c.cloth.geometry = c.sp.cloth[level]; }
   function addBody(sp, kind, x, z, size, more) {
     const body = new Body(sp, { H, g, R, size }), pose = new Pose(body.matrices), r = Math.max(sp.height, sp.rig.length * 0.75, sp.rig.width) * 1.25;
     const obj = new THREE.Group(), mesh = skinned(sp.geos.near ?? sp.geos.far, sp.mat, pose, r); obj.add(mesh); obj.scale.setScalar(size); obj.visible = sp.ready;
@@ -435,7 +437,7 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
       b.update(step, want); if (c.circle) { if (!c.alive) { c.vy = (c.vy ?? 0) - g * step * 0.5; c.y += c.vy * step; b.fallT = Math.min(1, b.fallT + step * 0.5); if (!gas && c.y < b.y + 0.3) { c.y = b.y + 0.3; b.settled = true; } if (c.y < -90) c.obj.visible = false, b.settled = true; } p.set(b.x, c.y, b.z); } else p.set(b.x, b.y, b.z);
       if (!c.alive && !c.circle && b.fallT >= 1) { if ((c.still = (c.still ?? 0) + step) > 2.5) b.settled = true; }
       c.obj.rotation.y = b.yaw; c.pose.fresh = true;
-      const near = d < (c.near ? 34 : 30) * Math.max(0.8, c.size, c.sp.height * c.size / 2.4) && !!c.sp.geos.near; if (near !== c.near) { c.near = near; c.mesh.geometry = near ? c.sp.geos.near : c.sp.geos.far; if (c.cloth) c.cloth.geometry = near ? c.sp.cloth.near : c.sp.cloth.far; }
+      const near = d < (c.near ? 34 : 30) * Math.max(0.8, c.size, c.sp.height * c.size / 2.4) && !!c.sp.geos.near; c.near = near; dress(c, !near ? 'far' : c.sp.geos.close && d < (c.level === 'close' ? 11 : 9) * Math.max(0.6, c.sp.height * c.size / 2) ? 'close' : 'near');
       if (c.lantern) { const arm = c.sp.rig.arms.find((x) => x.side > 0); b.point(arm.hand, c.sp.rig.palm, c.lantern.position); c.swing += (-b.speed * 0.12 - c.swing) * Math.min(1, step * 2); c.lantern.rotation.set(c.swing + 0.05 * Math.sin(b.t * 2.4), 0, 0.04 * Math.sin(b.t * 1.7)); }
     }
   }
@@ -481,7 +483,7 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
   }
   // at: where the hand is (world), yaw: which way it faces; null: down on the ground at (x, z)
   function hold(c, at, yaw = 0, x = 0, z = 0) {
-    const b = c.body; c.held = b.held = !!at; if (at) { b.x = at.x; b.y = at.y; b.z = at.z; b.yaw = yaw; b.speed = 0; c.obj.position.copy(at); c.obj.rotation.y = yaw; if (!c.near && c.sp.geos.near) { c.near = true; c.mesh.geometry = c.sp.geos.near; } c.mesh.frustumCulled = false; } else { b.put(x, z, yaw); c.obj.position.set(x, b.y, z); c.mesh.frustumCulled = true; }
+    const b = c.body; c.held = b.held = !!at; if (at) { b.x = at.x; b.y = at.y; b.z = at.z; b.yaw = yaw; b.speed = 0; c.obj.position.copy(at); c.obj.rotation.y = yaw; if (c.sp.geos.near) { c.near = true; dress(c, c.sp.geos.close ? 'close' : 'near'); } c.mesh.frustumCulled = false; } else { b.put(x, z, yaw); c.obj.position.set(x, b.y, z); c.mesh.frustumCulled = true; }
   }
   // after a visitor has been caught, or has just come: whoever hunts begins again from afar
   function scatter(p, r = 70) {
