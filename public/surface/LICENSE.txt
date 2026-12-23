@@ -33,3 +33,6 @@ moon_01, rock_face_03, cliff_side, snow_03, dark_rock_02, rocks_ground_02, rock_
 hide-scales, hide-leather, hide-smooth and hide-cloth.avif (the creatures' skins and clothes) are made with scans by Poly Haven
 (https://polyhaven.com): brown_leather, leather_red_02, leather_white, rough_linen. CC0, public domain. The plates and folds in
 them, and all of hide-fur.avif, are computed (tools/surface/build-hide.py).
+
+walls/*.ktx2 are made from scans by Poly Haven (https://polyhaven.com): red_brick, yellow_brick, sandstone_blocks_05,
+concrete_wall_008, painted_plaster_wall, granite_tile_03, clay_roof_tiles_03, roof_slates_03. CC0, public domain.

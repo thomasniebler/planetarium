@@ -491,10 +491,12 @@ Data and image credits:
   (`public/earth/wuerzburg/buildings.bin` is a derived database under the ODbL).
   Grossglockner: heights from the Terrain Tiles on AWS (Austria: © offene Daten Österreichs, Digitales Geländemodell, CC BY 3.0 AT; around it EU-DEM); contains modified Copernicus Sentinel data 2023
   (Sentinel-2, 10 September 2023); land cover as above; roads © OpenStreetMap contributors, Overture Maps Foundation, ODbL (`public/earth/glockner/roads.bin` is a derived database under the ODbL). Made by `tools/earth/`; licences: `public/earth/LICENSE.txt`.
-- Ground and rock of the surface worlds: scans of real ground from [Poly Haven](https://polyhaven.com) (CC0):
+- Ground and rock of the surface worlds: scans of real ground from [Poly Haven](https://polyhaven.com) (CC0), at 1K first and then at 2K:
   forrest_ground_01, dry_ground_rocks, gravelly_sand, moon_01, rock_face_03, cliff_side, snow_03, dark_rock_02, rocks_ground_02
   and rock_boulder_dry. Their relief, shading, roughness and play of colours are real places on Earth; the colour of each world
   as a whole and its landscape are not from them (`tools/surface/build-ground.py`)
+- Walls and roofs of the buildings: scans by Poly Haven, CC0, in `public/surface/walls/`. They are KTX2 (Basis) files, which stay compressed on the graphics card,
+  so that phones get the full size too (`src/surface/walltex.js`, `ktx.js`); built by `python3 tools/surface/build-walls.py` (needs `ktx` from KTX-Software 4.3+)
 - Sky survey used for checking positions: Digitized Sky Survey (STScI/NASA), served by CDS Strasbourg.
 
 ### Spaceship

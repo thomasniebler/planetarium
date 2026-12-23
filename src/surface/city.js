@@ -108,9 +108,9 @@ export function partsOf(w, d, h, plain, P0, use='commercial') {
 // Buildings that hang on the canal's wall reach down to the quay.
 const BAY = 25.2;                                   // m: a piece of the canals' walls, nine windows wide
 const CLEAR = 80;                                   // m round a landmark without other buildings
-export function createCity({ spec, hf, low, atmoU, shadows }) {
+export function createCity({ spec, hf, low, atmoU, shadows, walls = null }) {
   const dens = spec.life?.cityDensity ?? 0.8, NEAR = low ? 700 : 1150, MID = low ? 1700 : 4200, FAR = low ? 5000 : 7000, SIGHT = low ? 9000 : 16000, cap = low ? 3500 : 13000, capMid = low ? 3500 : 17000;
-  const map = createCityMap(hf), B = map.boroughs, mat = towerMaterial(spec.colors.ground2 || [0.6, 0.6, 0.65], [0.75, 0.78, 0.82], low, atmoU), lofty = mat.userData.loft;
+  const map = createCityMap(hf), B = map.boroughs, mat = towerMaterial(spec.colors.ground2 || [0.6, 0.6, 0.65], [0.75, 0.78, 0.82], low, atmoU, walls), lofty = mat.userData.loft;
   function boxes(n, shadow) {
     const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, 0.5, 0); g.setAttribute('aPart', new THREE.InstancedBufferAttribute(new Float32Array(4 * n), 4));
     const m = new THREE.InstancedMesh(g, mat, n); m.castShadow = shadow; m.receiveShadow = shadows; m.frustumCulled = false; m.count = 0; m.setColorAt(0, new THREE.Color()); return m;

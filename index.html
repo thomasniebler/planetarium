@@ -84,6 +84,7 @@
       <button aria-controls="signals-lab" aria-pressed="false">Civilizations</button>
       <button aria-controls="transits-lab" aria-pressed="false">Space Detective</button>
       <button aria-controls="research-lab" aria-pressed="false">Research agent</button>
+      <button aria-controls="genesis-lab" aria-pressed="false">Genesis</button>
     </div>
     <section id="orbits-lab">
       <p>What if Jupiter were 1% heavier? Compare the two Earth trajectories without changing your live simulation.</p>
@@ -187,6 +188,32 @@
       <div class="lab-results"></div>
       <p><a id="best-recipe" hidden>Replay best trial in Earth orbits</a></p>
       <p>Uniform grid policy, no model provider key. A candidate must exceed the chosen threshold and ten times the step-halving sensitivity, without a collision or a failed null control. Sensitivity is an indicator of numerical error.</p>
+    </section>
+    <section id="genesis-lab" hidden>
+      <p>Make a planet, watch life rise and fall, then intervene in its history. Two timelines share the same random events for a controlled comparison. Entirely fictional, not a forecast of evolution.</p>
+      <form>
+        <div class="lab-fields">
+          <label>Seed<input name="seed" type="number" min="0" max="4294967295" value="42" required></label>
+          <label>Original habitability (0–100)<input name="habitability" type="number" min="0" max="100" value="40" required></label>
+          <label>After intervention (0–100)<input name="after" type="number" min="0" max="100" value="85" required></label>
+          <label>Impact frequency (0–100)<input name="hazard" type="number" min="0" max="100" value="35" required></label>
+          <label>Intervene at (million years)<input name="interventionMyr" type="number" min="0" max="5000" step="10" value="1500" required></label>
+        </div>
+        <div class="experiment-controls">
+          <button type="submit">Run two histories</button>
+          <button type="button" id="genesis-save" disabled>Save JSON</button>
+        </div>
+      </form>
+      <div id="genesis-replay" hidden>
+        <svg id="genesis-chart" viewBox="0 0 360 195" role="img" aria-label="Original and altered fictional evolutionary stages over time"></svg>
+        <div class="legend"><span>┄┄ Original</span> <span>━━ Intervention</span></div>
+        <label for="genesis-time">Replay age <span id="genesis-age"></span></label>
+        <input id="genesis-time" type="range" min="0" max="5000" step="10" value="5000">
+        <h3>Recent milestones</h3>
+        <ul id="genesis-events"></ul>
+      </div>
+      <output id="genesis-status" aria-live="polite"></output>
+      <p>The numerical parameters are invented. The milestone ladder, 10-million-year epochs, impacts and habitability are deliberately simplified. This does not change the live universe.</p>
     </section>
   </dialog>
   <script type="module" src="/src/solar/experiment-panel.js"></script>

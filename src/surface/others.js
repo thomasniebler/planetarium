@@ -74,7 +74,10 @@ export function createOthers({ scene, low, net, H, deck = () => -Infinity }) {
     if (!kinds.ship) { const m = kinds.ship = createShip(low); m.userData.flame?.material.color.setRGB(0.02, 0.008, 0.004); m.userData = {}; m.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = !low; }); }
     return kinds.ship.clone(true);
   };
-  function gone(q) { scene.remove(q.group); q.man.dispose(); q.label.dispose(); q.car?.dispose(); }
+  // a figure, a name and a rover exist only for people near enough to be seen
+  function strip(q) { if (!q.man) return; q.group.remove(q.man.root, q.label.sprite); q.man.dispose(); q.label.dispose(); if (q.car) { q.group.remove(q.car.root); q.car.dispose(); } q.man = q.label = q.car = null; }
+  function dress(q, id) { q.man = createAstronaut(low, (id * 0.381966) % 1); q.label = createLabel(); q.group.add(q.man.root, q.label.sprite); }
+  function gone(q) { scene.remove(q.group); strip(q); }
   const n = V(0, 0, 0), q0 = new THREE.Quaternion(), UP = V(0, 1, 0);
   return {
     // frame: where one is; mine: { u, ship }, my place and my ship's
@@ -84,10 +87,11 @@ export function createOthers({ scene, low, net, H, deck = () => -Infinity }) {
       for (const p of net.players.values()) {
         const at = net.at(p); if (!at) continue;
         let q = people.get(p.id);
-        if (!q) { q = { group: new THREE.Group(), man: createAstronaut(low, (p.id * 0.381966) % 1), label: createLabel(), car: null, ship: null, x: null, v: 0 }; q.group.add(q.man.root, q.label.sprite); scene.add(q.group); people.set(p.id, q); }
+        if (!q) { q = { group: new THREE.Group(), man: null, label: null, car: null, ship: null, x: null, v: 0 }; scene.add(q.group); people.set(p.id, q); }
         // (a frame reaches only so far: past that x and z mean nothing)
         q.here = mine.u; const far = (u) => Math.hypot(u[0] - q.here[0], u[1] - q.here[1], u[2] - q.here[2]) * frame.R;
-        const dist = far(at.u), seen = dist < SEEN; q.dist = dist; q.man.root.visible = q.label.sprite.visible = false; if (q.car) q.car.root.visible = false;
+        const dist = far(at.u), seen = dist < SEEN; q.dist = dist; if (seen && !q.man) dress(q, p.id); else if (dist > 1.2 * SEEN) strip(q);
+        if (q.man) q.man.root.visible = q.label.sprite.visible = false; if (q.car) q.car.root.visible = false;
         if (seen) {
           const w = fromGlobe(frame, at.u, at.yaw), g0 = H(w.x, w.z), y = g0 + at.h, over = y - Math.max(g0, deck(w.x, w.z, y)), moved = q.u ? Math.hypot(at.u[0] - q.u[0], at.u[1] - q.u[1], at.u[2] - q.u[2]) * frame.R : 0, driving = at.doing === 'drive';
           if (dt > 0) q.v += ((moved < 50 ? moved / dt : 0) - q.v) * Math.min(1, dt * 10); q.u = at.u; q.x = w.x; q.y = y; q.z = w.z;
