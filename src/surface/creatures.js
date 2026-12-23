@@ -82,17 +82,22 @@ function lanternParts() {
   };
 }
 
-// Bodies are sculpted in a worker, one after the other; without one (or if it fails) right here.
-let worker = null, jobs = new Map(), jobId = 0;
-function sculptLater(genome, options, done) {
-  const here = () => { if (!options.close) done(sculpt(genome, options)); };      // (the finest skin is not worth a pause)
-  if (typeof Worker === 'undefined' || worker === false) { here(); return; }
-  if (!worker) {
-    try { worker = new Worker(new URL('./creature-worker.js', import.meta.url), { type: 'module' }); } catch { worker = false; here(); return; }
-    worker.onmessage = ({ data: { id, d } }) => { const j = jobs.get(id); jobs.delete(id); j?.done(d); };
-    worker.onerror = () => { worker = false; const left = [...jobs.values()]; jobs = new Map(); left.forEach((j) => j.here()); };
+// Bodies are sculpted in a worker, one after the other; without one (or if it fails) right here. The finest skins have a
+// worker of their own, so that nobody waits for them to become visible; what is no longer wanted is not begun.
+const lane = () => ({ worker: null, queue: [], now: null }), lanes = { body: lane(), close: lane() };
+function nextJob(L) {
+  while (!L.now && L.queue.length) { const j = L.queue.shift(); if (j.wanted()) { L.now = j; L.worker.postMessage({ genome: j.genome, options: j.options }); } }
+}
+function sculptLater(genome, options, wanted, done) {
+  const here = () => { if (!options.close && wanted()) done(sculpt(genome, options)); };      // (the finest skin is not worth a pause)
+  const L = lanes[options.close ? 'close' : 'body'];
+  if (typeof Worker === 'undefined' || L.worker === false) { here(); return; }
+  if (!L.worker) {
+    try { L.worker = new Worker(new URL('./creature-worker.js', import.meta.url), { type: 'module' }); } catch { L.worker = false; here(); return; }
+    L.worker.onmessage = ({ data }) => { const j = L.now; L.now = null; nextJob(L); if (j?.wanted()) j.done(data); };
+    L.worker.onerror = () => { L.worker = false; const left = [L.now, ...L.queue]; L.now = null; L.queue = []; left.forEach((j) => j?.here()); };
   }
-  jobs.set(++jobId, { done, here }); worker.postMessage({ id: jobId, genome, options });
+  L.queue.push({ genome, options, wanted, done, here }); nextJob(L);
 }
 
 // obstacles: [{ x, z, r }] that nobody walks through (rocks, trees, towers, the ship)
@@ -118,7 +123,8 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
     const G = made ?? genome(kin, i, plan), opt = { low, seed: kin.seed * 11 + i }, s = createSpecies(G, opt), q = rng(kin.seed * 17 + i), pickOf = (a) => a[Math.floor(q() * a.length)];
     s.mat = skinMaterial(s, { atmoU, cloudU, low }); s.name = pickOf(GENUS) + pickOf(ENDING) + ' ' + pickOf(EPITHET); s.color = new THREE.Color(...s.genome.colours.side); s.accent = new THREE.Color(...s.genome.colours.back);
     species.push(s); own.push(s, s.mat);
-    sculptLater(G, opt, (d) => { if (gone) return; s.fill(d); for (const c of list) if (c.sp === s && c.alive) c.obj.visible = true; if (!low) sculptLater(G, { ...opt, close: true }, (e) => { if (!gone) s.refine(e); }); }); return s;
+    const wanted = () => !gone;
+    sculptLater(G, opt, wanted, (d) => { s.fill(d); for (const c of list) if (c.sp === s && c.alive) c.obj.visible = true; if (!low) sculptLater(G, { ...opt, close: true }, wanted, (e) => s.refine(e)); }); return s;
   }
   // which of the three skins somebody wears: far, near or close
   function dress(c, level) { if (c.level === level) return; c.level = level; c.mesh.geometry = c.sp.geos[level]; if (c.cloth) c.cloth.geometry = c.sp.cloth[level]; }
