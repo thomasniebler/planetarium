@@ -1749,22 +1749,24 @@ const steamEl = document.getElementById('steam'), onMars = () => onSurface?.laye
 let marsWas = 0, growing = null;       // the year of the last picture; growing: on foot, while the air changes
 function terraform(year = 1000, seconds = null) {
   if (growing?.busy) return false;
-  const now = solar.terra?.year ?? 0, to = Math.round(Math.min(1000, Math.max(0, Number(year) || 0))), T = seconds ?? (onMars() ? 7 : 4 + 22 * Math.abs(to - now) / 1000);
+  const now = solar.terra?.year ?? 0, idle = solar.terraTo === null && !growing, to = Math.round(Math.min(1000, Math.max(0, Number(year) || 0))), T = seconds ?? (onMars() ? 7 : 4 + 22 * Math.abs(to - now) / 1000);
   if (!solar.terraform(to, T)) { toast(solar.sim.alive[solar.MARS] ? 'The map of Mars has not loaded, and without it nobody knows where the water would go.' : 'There is no Mars left to terraform. Press R to put everything back.', 6); return false; }
-  if (to === now && solar.terraTo === null && solar.canTerraform) return true;
+  if (to === now && idle) return true;
   if (to) solar.stopAging();                                              // one invented future at a time
-  growing = onMars() && surface?.active ? { wasWet: !!marsIn(now)?.wet, from: now, to, t: 0, T: Math.max(0.01, T) } : null;
+  growing = onMars() && surface?.active ? { from: now, to, t: 0, T: Math.max(0.01, T) } : null;
   if (!T) marsTime(0);
   return true;
 }
 function marsTime(dt) {
   if (onSurface) solar.terraTick(dt, false);
   const year = solar.terra?.year ?? 0; if (year !== marsWas) { const news = newsBetween(marsWas, year); if (news && marsHere()) toast(news, 7); const done = solar.terraTo === null; marsWas = year; if (done) emitApi('terraform', { year, invented: true }); }
+  // the ground is of another year than the globe: everything was reset, or the years went by during the landing
+  if (!growing && onMars() && surface?.active && solar.terraTo === null && (onSurface.spec.terra?.year ?? 0) !== year) growing = { from: onSurface.spec.terra?.year ?? 0, to: year, t: 0, T: 1 };
   const g = growing; if (!g || g.busy) return;
   if (!onMars() || !surface?.active) { growing = null; return; }
   g.t += dt; const k = Math.min(1, g.t / g.T);
   g.goal ??= marsSpec(g.to); surface.breathe(g.goal, k); if (k < 1) return;
-  if (!g.wasWet && !solar.terra?.wet) { onSurface.spec = { ...onSurface.spec, terra: solar.terra }; growing = null; return; }      // only the air
+  if (!onSurface.spec.terra?.wet && !solar.terra?.wet) { onSurface.spec = { ...onSurface.spec, terra: solar.terra }; growing = null; return; }      // only the air
   rebuildMars(g);
 }
 const marsSpec = (year) => { const t = marsIn(year), s = onSurface.spec; return t ? { ...s, kind: kindIn(t), colors: { ...s.colors, sky: t.sky, haze: t.haze }, pressureBar: t.pressureBar, tempK: t.tempK } : { ...s, kind: 'desert', colors: { ...s.colors, sky: [0.8, 0.6, 0.45], haze: [0.85, 0.65, 0.5] }, pressureBar: 0.006, tempK: 210 }; };
