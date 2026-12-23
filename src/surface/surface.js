@@ -555,7 +555,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (car.here) car.leave();
     clearTops(); others?.clear(); trap.stop(); ship.visible = false; S.items = [];
     w.terrain?.dispose(); w.water?.dispose(); w.creatures?.dispose(); w.trees?.dispose(); w.near?.dispose(); w.town?.dispose(); w.life?.dispose(); w.towers?.dispose(); w.air?.dispose(); w.signs?.dispose(); w.planting?.dispose(); S.ride = null;
-    S.world = null;
+    S.world = S.mind = S.folk = null;
   }
 
   // On foot at once: the whole site is built before the next picture.
@@ -1678,7 +1678,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       + (away ? `Ship: ${farAs(to.m)} ${arrow(to.left)}${at ? ` · ${at.text}` : ''}<br>` : '')
       + (top && top.distM < 12000 ? `Height ${(10 * Math.round(heightHere() / 10)).toLocaleString('en')} m · ${top.name}${top.invented ? ' (invented)' : ''} ${top.heightM.toLocaleString('en')} m${top.distM > 7 ? `, ${farAs(top.distM)} ${arrow(top.left)}` : ''}<br>` : '')
       + (ms ? `${ms}<br>` : '')
-      + (S.mind ? `<small>${people().folk} (invented) ${THINK[S.mind.stance]}</small><br>` : '')
+      + (S.mind && people() ? `<small>${people().folk} (invented) ${THINK[S.mind.stance]}</small><br>` : '')
       + (document.body.classList.contains('touch') ? '' : `<small>${keys.join(' · ')}</small><br>`)
       + `<small>Colonial report: ${T.creatures} creatures, ${T.sages} sages, ${T.buildings} buildings, ${T.rocks + T.trees} rocks/trees, `
       + `${T.celestial} moons/planets, ${T.stars} stars</small>`;
