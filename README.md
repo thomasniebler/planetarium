@@ -45,6 +45,10 @@ a year, changed, and integrated forward to the same moment (`src/solar/parallel.
 physics. Jupiter gets the new mass at once and keeps its size; which moon hits which can depend on tiny details.
 Scripts: `await planetarium.parallel(3)`, `planetarium.goHome()`.
 
+## Other histories of the Earth
+
+On board the ship among the planets, **H** opens a tree of seven histories: ours, which ends today, and six invented ones that fork from it. The Earth in front of the ship shows two of them side by side, and one can jump, cross over and go home. When things happen is decided by [Genesis](docs/genesis.md) with one shared seed, so up to its fork every branch is our own past. From scripts: `await planetarium.history('saur', 4700)`, `planetarium.goHome()`. Details and limits: [reality contract](docs/reality-contract.md#the-f3-adapter-111).
+
 ## Earth light beacon
 
 Use **Beacon** (U, or More → Beacon on touch devices) while aboard the ship, or search for **Launch Earth light beacon**.

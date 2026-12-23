@@ -58,6 +58,11 @@ const SECTIONS = [
     <p>Among the planets, <b>K</b> opens the <i>lateral drive</i>. Slide along the axis (or A / D) to a Solar system in which Jupiter has had another mass for a year:
     purple shows where things would be, and the text what became of its moons. <b>Jump</b> (Enter) takes you there, near Jupiter you see the most. Leave the ship and let time run
     to watch the orbits change. <b>Back home</b> (K) puts you and the planets back exactly where you left. Jupiter’s mass is invented, everything after that is computed.</p>
+    <h4>Other histories of the Earth (invented)</h4>
+    <p><b>H</b> (or <i>Histories</i> in the lateral drive’s panel) opens a tree of what else could have become of the Earth: dinosaurs with a space programme, purple seas, a winter without end.
+    Tap a branch to see it side by side with the Earth you are at, and <b>Jump</b> (Enter) to go there. From there you can cross over to any other branch, or go <b>Back home</b>. The slider (or A / D) and ▶ run through
+    five billion years; the thicker a branch, the more advanced life is. Up to the fork a branch is our own past. When what happens is decided by the dice of the <i>Genesis</i> experiment, the looks and the jokes are ours.
+    Only the Earth changes: the planets stay where they are today, the continents too, and there is no ground to land on.</p>
     <h4>Among the stars</h4>
     <table>
       <tr><td>W / S, wheel</td><td>faster / slower</td></tr>

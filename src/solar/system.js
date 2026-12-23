@@ -31,6 +31,7 @@ import { blackBodyRGB } from '../galaxy/cosmology.js';
 import { earthAt, planetsAt, sunAt, TODAY_GYR } from './evolution.js';
 import { capture, put } from './parallel.js';
 import { createGhost } from './ghost.js';
+import { createHistoryView } from './history-view.js';
 import { createBilliards } from './billiards.js';
 
 export const U = 1e5;
@@ -756,6 +757,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   // --- parallel universes (parallel.js, src/galaxy/lateral.js) ----------------------------------------------------------
   let branch = null;        // in one: the masses at home, for "Back to today"
   const ghost = createGhost({ scene, labelRoot, U });
+  let past = null;          // the Earth of another history (history-view.js), made when it is first looked at
   // nothing has been blown up, swallowed, called in or made heavier: the system can be followed back in time
   const pristine = () => !branch && !billiards.thrown && !aging && !sunGone && !grudge.on && !effects.exploded && sim.gMult === 1
     && BODIES.every((d, i) => (d.guest ? !sim.alive[i] : sim.alive[i] && sim.massMult[i] === 1));
@@ -1059,6 +1061,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     zone.visible = !!aging && fade > 0.02;
     if (zone.visible) { zone.position.copy(sunPos); zone.scale.setScalar(aging.hz[1] * U); zone.material.uniforms.uInner.value = aging.hz[0] / aging.hz[1]; zone.material.uniforms.uOpacity.value = fade * Math.min(1, Math.max(0, camera.position.length() / (0.25 * aging.hz[0] * U) - 0.2)); }   // (next to a planet it would fill the whole sky)
     placeOdds(pxPerRad);
+    past?.update(dtReal, sunPos);
     ghost.update(sunPos, camera, (i) => bodies[i].group.position);
     dots.commit(renderer.getPixelRatio());
     if (swarm) swarm.place(bodies[EARTH].group.position, radiusOf(EARTH), camera, labels, swarmReady);
@@ -1182,6 +1185,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     get swarmActive() { return !!swarm?.active; },
     get painting() { return bakeQueue.length; },
     dateMs, setDate, setFocus, resetSim, updateHud,
+    get histories() { return (past ??= createHistoryView({ earth: bodies[EARTH], camera, LOW })); },
     pristine, checkpoint, install, ghost, onDate: null,   // onDate: set by the page: another date has been set, which also ends a parallel universe
     // Take the camera, standing `rel` (layer units, from the Sun) away from the Sun, looking at the Sun
     take(rel) {

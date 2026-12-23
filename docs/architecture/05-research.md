@@ -16,6 +16,7 @@ flowchart TB
     TRANS["Component · Transit data<br/>transits.js"]
     REAL["Component · F0 Reality registry<br/>reality.js"]
     LAT["Component · F1 Lateral drive<br/>lateral.js · parallel.js + worker · ghost.js"]
+    HIS["Component · F3 Histories of the Earth<br/>histories.js · history-panel.js · history-view.js"]
     MODELS["Component · Shared physics<br/>physics.js · bodies.js"]
     WRK["Execution contexts · Worker jobs<br/>experiment / ensemble / research"]
     U --> D
@@ -23,6 +24,8 @@ flowchart TB
     E & FW & RC --> WRK
     E --> MODELS
     REAL -->|Explicit materialize calls| E
+    HIS --> GEN
+    HIS -->|navigation tokens, digest| REAL
   end
   LIVE["Active Solar scene · independent Sim"]
   LIVE --> MODELS

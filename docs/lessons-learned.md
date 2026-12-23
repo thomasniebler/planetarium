@@ -177,3 +177,11 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **One state in one place.** The year hangs on Mars' own entry (`def.terra`). Globe, ground, map, sky and API read it from there, and "today" is simply its absence. The land keeps its shape under the plants, because the field takes shape and cover apart now (`shape` in `src/surface/field.js`).
 - **What surprised us:** the usual colour correction for rust turned Viking's dark basalt blue, just where one expects a sea. And growing plants on standing ground would have meant changing everything at once; the ground is built anew behind a cloud of steam instead, and grows afterwards.
 - *Not verified:* a real phone, a real graphics card, VR.
+
+## 2026-12-23 · LL-31: Other histories of the Earth (Claude, #111)
+
+- **Same dice, other world.** All branches share one seed and draw the same numbers, so that a branch *is* our past up to its fork, and a test can compare every epoch. Two worlds with dice of their own would only have looked alike.
+- **Search the seed, then write the text.** A seed that fulfilled every wish for the story did not turn up among some hundred million. Taking the best one and writing the story from what its dice say was quicker and gave better stories: purple seas that die out and come back. A test holds the text to the dice.
+- **One globe for two worlds.** The comparison cuts one shader globe along a seam on the screen instead of drawing two planets. In software rendering a frame took 70 ms instead of 57 (median, phone size).
+- **What surprised us:** on the phone the panel lay exactly over the Earth it was about, the second time after the lateral drive (LL-25). The numbers were all fine; only the picture showed it. *Lesson:* a panel about an object must be laid out round it, here the tree above and the slider below, and the phone picture belongs at the start of the work, not at the end.
+- *Not verified:* a real phone, a real graphics card, VR.
