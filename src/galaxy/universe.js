@@ -42,7 +42,7 @@ import { createSound, PULSARS } from './sound.js';
 import { createVR } from './vr.js';
 import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView, eqDir, solarToScene } from './skymath.js';
 import { createSolarSystem, U as SOLAR_U } from '../solar/system.js';
-import { entryOf, isOutdated, watchParts } from '../outdated.js';
+import { entryOf, isOutdated, walkAddress, watchParts } from '../outdated.js';
 import { daylightAt, solarSpec } from '../solar/landing.js';
 import { siteLatLon } from '../solar/site.js';
 import { from as readyFrom, waitAt } from '../surface/descent-limits.js';
@@ -374,7 +374,7 @@ watchParts({ outdated, say: (text, seconds) => toast(text, seconds) });
 function walkFromHere() {
   if (!surface) {
     toast('Down to Würzburg. The ground is still loading, which takes a moment the first time.', 25);
-    readySurface().catch(async () => { if (await outdated()) { const to = new URL(location.href); to.searchParams.set('walk', ''); to.hash = ''; location.assign(to); } });
+    readySurface().catch(async () => { if (await outdated()) location.assign(walkAddress(location.href)); });
   }
   startOnEarth();
 }

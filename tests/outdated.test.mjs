@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { entryOf, isOutdated, watchParts, NEW_VERSION, NO_CONNECTION } from '../src/outdated.js';
+import { entryOf, isOutdated, walkAddress, watchParts, NEW_VERSION, NO_CONNECTION } from '../src/outdated.js';
 
 const page = (id) => `<head><script type="module" crossorigin src="/assets/main-${id}.js"></script></head>`;
 
@@ -12,6 +12,11 @@ test('a page knows whether the server has another version', async () => {
   assert.equal(await isOutdated('/assets/main-old.js', async () => '<h1>Bad gateway</h1>'), false);      // no reason to reload
   assert.equal(await isOutdated('/assets/main-old.js', async () => { throw new Error('offline'); }), false);
   assert.equal(await isOutdated(null, async () => page('new')), false);      // the development server
+});
+
+test('the new version starts on foot, wherever the old tab was opened', () => {
+  assert.equal(walkAddress('https://x.org/?ship&focus=Vega&quality=high&eclipse=Spain#sun'), 'https://x.org/?quality=high&walk=');
+  assert.equal(walkAddress('https://x.org/'), 'https://x.org/?walk=');
 });
 
 test('a missing part is explained, once', async () => {

@@ -13,6 +13,15 @@ export async function isOutdated(entry, fetchPage) {
   try { const now = entryOf(await fetchPage()); return !!now && now !== entry; } catch { return false; }
 }
 
+// Where the new version starts on foot. How the page is set up stays; the ship, trip or place it was opened with does not,
+// or it would lead away again
+const SETTINGS = ['quality', 'touch', 'live', 'folk-ai', 'diagnostics', 'tex', 'n'];
+export function walkAddress(href) {
+  const to = new URL(href); to.hash = '';
+  for (const k of [...to.searchParams.keys()]) if (!SETTINGS.includes(k)) to.searchParams.delete(k);
+  to.searchParams.set('walk', ''); return to.href;
+}
+
 // Tells once why a part is missing. outdated(): what isOutdated says about this page
 export function watchParts({ target = window, outdated, say }) {
   let told = null;
