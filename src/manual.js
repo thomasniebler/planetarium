@@ -2,6 +2,7 @@
 // Plain HTML in one place, so it is easy to keep in step with the page (keys are listed as the page handles them).
 const SECTIONS = [
   ['start', 'Getting started', `
+    <p><b>What can I do here?</b> (top left; on a phone <b>Ideas</b> at the top right, or behind Menu) shows twelve things to try, each one tap away. It opens by itself on your first visit. Whatever was going on ends, and the Solar system is put back as it stands today.</p>
     <p>Use <b>Search</b> (Ctrl or Cmd + K) to find a destination, view or experiment. Try Saturn, Proxima Centauri b, Kepler-22b or #12345 (internal star index). Distances are from your camera when you search. Exoplanets follow modelled orbits. If the orbit is unknown you will visit the host star. Tap a result or use ↑ and ↓ then Enter. Escape returns to the previous control. Choosing a destination leaves the current flight.</p>
     <p>Open <b>Worlds</b> to browse Earth-like candidates, planets in the habitable zone, or fictional inhabited and city worlds. Results are ordered by distance to their host, with pages and a name filter. Switch scope to include generated nearby planets or all HYG stars. Earth is the only confirmed inhabited world in the list.</p>
     <p>In the ship, <b>V</b> toggles the external ship view, <b>Y</b> switches between the laser and Galaxy pulse, and <b>Space</b> fires. You can also use the controls at the bottom of the view. Aim at a galaxy from outside it: it disperses and gradually reappears over 12 seconds. This is a fictional visual effect; the gravity model continues unchanged. Use <b>Beacon</b> (U, or More → Beacon on touch devices) while flying or search for Launch Earth light beacon. The cyan sphere expands at light speed in a local inertial model. With the relativistic drives the beacon uses coordinate time; cruise, warp and free camera use the separate playback speed. Clear the beacon with the same button.</p>
@@ -237,6 +238,7 @@ const SECTIONS = [
       <tr><td><code>?hole</code></td><td>at the black hole in the centre of the Milky Way</td></tr>
       <tr><td><code>?web</code></td><td>out at the cosmic web</td></tr>
       <tr><td><code>?quality=low|high</code></td><td>force the quality (low is chosen by itself on slow machines)</td></tr>
+      <tr><td><code>?ideas</code></td><td>with <i>What can I do here?</i> open, also on a later visit</td></tr>
       <tr><td><code>?manual</code></td><td>open this manual</td></tr>
       <tr><td><code>?legal</code></td><td>open the Impressum and the privacy notice</td></tr>
     </table>
@@ -257,6 +259,7 @@ planetarium.standAt(28, 86.9)  // on foot anywhere on the Earth (degrees north, 
 planetarium.eclipse('Luxor')   // along with the Moon's shadow; then 'stand', 'glass', 'space', false; or a date
 planetarium.findLife()         // to the nearest star with life
 planetarium.mountains()        // on foot below the highest mountain near by
+planetarium.ideas()            // what one can do here; planetarium.ideas('pizza') starts one of them
 planetarium.on('land', e => console.log(e))</pre>`],
 ];
 
