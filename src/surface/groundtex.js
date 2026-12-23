@@ -176,7 +176,7 @@ export function groundTextures(renderer, size = 1024) {
   const sharpen = (name) => {
     const { now, drop } = plan.want(name);
     for (const old of drop) if (u[old].value !== small[old] && small[old]) { const t = u[old].value; u[old].value = small[old]; t.dispose(); }
-    if (now) load(`${name}-2k`).then((t) => { if (plan.has(name)) u[name].value = t; else t.dispose(); }, () => plan.lost(name));
+    if (now) load(`${name}-2k`).then((t) => { if (plan.has(name) && u[name].value === small[name]) u[name].value = t; else t.dispose(); }, () => plan.lost(name));      // (no longer wanted, or another request was quicker)
   };
   const lib = {
     use(name) {

@@ -47,6 +47,9 @@ def build(item):
     kb = save(np.stack([bright * 0.5, -n[..., 0] / nz * 0.25 + 0.5, -n[..., 1] / nz * 0.25 + 0.5, np.maximum(open_, 0.2)], -1), OUT / f'{name}{tag}.avif', 50 if tag else 64)
     return f'{name}{tag} {scan}: brightness {bright.mean():.2f} +- {bright.std():.2f}, slope +- {(n[..., 0] / nz).std():.2f}, openness {open_.mean():.2f}, {kb} KB; ' + colour(item)
 
+def both(name):       # one after the other: they share the downloads
+    return '\n'.join(build((name, SCANS[name], *size)) for size in ((SIZE, SIZE_C, ''), BIG))
+
 def colour(item):
     name, scan, _, size_c, tag = item
     c = np.maximum(get(scan, 'Diffuse', size_c), 0.02) ** 2.2
@@ -60,4 +63,4 @@ def colour(item):
 if __name__ == '__main__':
     names = [n for n in sys.argv[2:]] or list(SCANS)
     with Pool(4) as p:
-        for line in p.imap(build, [(n, SCANS[n], *size) for n in names for size in ((SIZE, SIZE_C, ''), BIG)]): print(line)
+        for line in p.imap(both, names): print(line)
