@@ -26,7 +26,7 @@ export const BODIES = [
 
   { name: 'Mars', tex: 'mars', seed: 7.7, mass: 3.2271e-7, radiusKm: 3389.5, rotH: 24.623, tilt: 25.19, poleLon: 150,
     el: [1.52371034, 0.0933941, 1.84969142, -4.55343205, -23.94362959, 49.55953891],
-    color: '#e07a4a', bump: 0.025, atmo: { color: [0.95, 0.6, 0.4], strength: 0.35, power: 3.5 } },
+    color: '#e07a4a', bump: 0.025, snowM: 12000, atmo: { color: [0.95, 0.6, 0.4], strength: 0.35, power: 3.5 } },
   { name: 'Phobos', parent: 'Mars', tex: 'darkrock', seed: 8.3, massKg: 1.066e16, radiusKm: 11.3, aKm: 9376,
     phase: 1.0, color: '#9c8f84', bump: 0.05, shape: [1, 0.82, 0.72] },
   { name: 'Deimos', parent: 'Mars', tex: 'darkrock', seed: 9.1, massKg: 1.48e15, radiusKm: 6.2, aKm: 23463,

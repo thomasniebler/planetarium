@@ -10,7 +10,7 @@ import { createSky } from './sky.js';
 import { createShip, createPistol, createItem } from './ship.js';
 import { rockGeometry, boulderGeometry, rockMaterial, rockMaterialHQ, rockUniforms, createPlatform, createClouds,
   createPlaza, PLATFORM_R, GATE } from './props.js';
-import { atmosphereParams, atmosphereUniforms, applyAtmosphere, skyRadianceJS, sunAtGroundJS, gloom, acesToSRGB, CHEAP_ACES_OK } from './atmosphere.js';
+import { atmosphereParams, mixAtmosphere, atmosphereUniforms, applyAtmosphere, skyRadianceJS, sunAtGroundJS, gloom, acesToSRGB, CHEAP_ACES_OK } from './atmosphere.js';
 import { createPost } from './post.js';
 import { groundTextures } from './groundtex.js';
 import { createCloudSky } from './clouds.js';
@@ -652,11 +652,34 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       if (spec.kind === 'gas') dens *= 0.8;
       scene.fog = new THREE.FogExp2(0x000000, dens); S.fogDensity = dens;
     } else scene.fog = null;
-    S.t = 0; sayEnd = 0;
+    S.t = 0; sayEnd = 0; S.breath = S.grow = null;
     resize();
     applyLight();
     clouds?.setup(spec, S.atm, 0, later);
     buildEnvironment();
+  }
+
+  // ---- a world that changes while one stands on it (Mars, src/solar/terraform.js) -----------------------------------------
+  // The air first: k: 0..1 on the way to what `to` (a spec like this one) says
+  function breathe(to, k) {
+    if (!S.active) return; if (S.breath?.goal !== to) S.breath = null; const from = S.breath ??= { goal: to, atm: S.atm, p: S.spec.pressureBar, T: S.spec.tempK, to: atmosphereParams({ ...to, airKind: to.kind }) };
+    S.atm = mixAtmosphere(from.atm, from.to, k); S.spec = { ...S.spec, pressureBar: from.p + (to.pressureBar - from.p) * k, tempK: from.T + (to.tempK - from.T) * k };
+    if (k >= 1) { S.breath = null; clouds?.setup(S.spec, S.atm); buildEnvironment(); }
+  }
+  // Then the ground, once it has been built anew: from bare soil of a colour to what grows there now, and water coming in
+  // from `water` metres lower
+  function sprout({ soil, water = 0, seconds = 10 }) {
+    const w = S.world; if (!w?.terrain) return; const c = new THREE.Color().fromArray(LOW ? soil : natural(soil));
+    S.grow = { t: 0, T: seconds, w, water, tint: w.skins.filter((k) => LIVING.includes(k.id)).flatMap((k) => { const u = k.ground.userData.u; return [u.uC1.value, u.uC2.value].map((v) => [v, c.clone().multiplyScalar(0.9), v.clone()]); }) }; grow(0);
+  }
+  function grow(dt) {
+    const g = S.grow; if (!g) return; if (g.w !== S.world) { S.grow = null; return; }
+    g.t += dt; const k = smooth(0, 1, g.t / g.T), full = DETAIL_STEPS[S.detail].cover, late = smooth(0.35, 1, g.t / g.T);
+    for (const [v, a, b] of g.tint) v.lerpColors(a, b, k);
+    for (const s of g.w.skins) if (LIVING.includes(s.id)) s.cover?.setDensity(full * k);
+    for (const m of g.w.trees?.meshes ?? []) m.visible = late > 0.02; if (late >= 1 || Math.floor(g.t * 4) !== Math.floor((g.t - dt) * 4)) g.w.trees?.setDensity?.(full * late);
+    if (g.w.water) g.w.water.mesh.position.y = -g.water * (1 - k);
+    if (g.t >= g.T) S.grow = null;
   }
 
   // Everything that stands and lives at the landing site, piece by piece, so that it can be made during the approach.
@@ -1640,7 +1663,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       if (wd.clouds) wd.clouds.update(S.t);
       if (wd.platform) wd.platform.userData.beacon.color.setRGB(S.t % 1.2 < 0.25 ? 1 : 0.25, 0.05, 0.03);
     }
-    applyLight();
+    grow(dt); applyLight();
     clouds?.update(S.t);
   }
   // Life on Earth (earth/life.js). Its streets arrive a little later than the ground, which then gets a picture of them
@@ -1724,7 +1747,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   // the place one is at, on the planet's map: degrees (on the Earth east of Greenwich, elsewhere from the map's left edge)
   function here() {
     if (!S.active || !descent.planet) return null;
-    const { lat, lon } = siteLatLon(placeUnder(S.hf.frame, S.pos.x, S.pos.z)), real = S.spec.site?.real, o = real ? ((lon + 360) % 360) - 180 : lon;
+    const { lat, lon } = siteLatLon(placeUnder(S.hf.frame, S.pos.x, S.pos.z)), real = S.spec.site?.east, o = real ? ((lon + 360) % 360) - 180 : lon;
     return { lat, lon: o, text: `${Math.abs(lat).toFixed(2)}° ${lat < 0 ? 'S' : 'N'}, ${Math.abs(o).toFixed(2)}°${real ? (o < 0 ? ' W' : ' E') : ''}` };
   }
   function updatePanel(force) {
@@ -1923,7 +1946,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     enter, leave, forgotten, get others() { return others?.list() ?? []; }, alone() { others?.clear(); },
     // the place where one stands, as a direction on the globe
     get spot() { return S.active ? placeUnder(S.hf.frame, S.pos.x, S.pos.z) : null; },
-    descent, update, render, resize, takeoff, camera, skyBodyGone, control, act, nearby, walkTo, drive, stick, look,
+    get gaze() { return { yaw: S.yaw, pitch: S.pitch }; },
+    descent, breathe, sprout, update, render, resize, takeoff, camera, skyBodyGone, control, act, nearby, walkTo, drive, stick, look,
     // what can be done right here: use = what E would do, in a word or two (null: nothing)
     get can() {
       const h = S.hint ?? '', use = car.driving ? 'Get out' : /drive/.test(h) ? 'Drive' : /pick up/.test(h) ? 'Pick up' : /talk/.test(h) ? 'Talk' : /notes/.test(h) ? 'Look' : /lift/.test(h) ? 'Lift' : /rescue/.test(h) ? 'Rescue' : null;

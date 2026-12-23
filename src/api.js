@@ -25,6 +25,7 @@ import { research } from './solar/research-client.js';
 //   planetarium.drive({ throttle, steer, brake, handbrake, boost, seconds }) → in the rover: pedals and wheel for a while (steer 1 = right)
 //   planetarium.drive({ x, z })    → in the rover: it drives there by itself (metres east and south of the ship); its state is in where().rover
 //   planetarium.standAt(28, 86.9) → on foot anywhere on the Earth (degrees north and east); false if that is no such place
+//                                    standAt(18.4, 77.5, 'Mars') → the same on Mars (here Jezero crater, on measured heights)
 //                                    standAt('Lohr'), 'Marktheidenfeld' or 'Wertheim': above that town. Between them and Würzburg where().at has the town you are in and
 //                                    towns: [{ name, distM, bearingDeg, x, z }], in a straight line (drive({ x, z }) goes there, but knows no roads)
 //   planetarium.map(3000)         → the map in the corner on the ground: metres from its middle to the rim (nearest of 200, 800, 3000, 10000); map() is the next scale,
@@ -43,6 +44,9 @@ import { research } from './solar/research-client.js';
 //   await planetarium.parallel(2)  → on board, among the planets: into a neighbouring Solar system where Jupiter has weighed something else for a year
 //                                    (invented; w = -1, 1, 2 or 3); resolves to where().universe: { w, name, massFactor, since, fell, left }. Rejects if the body the ship
 //                                    is at does not exist there, unless { elsewhere: true } is given
+//   planetarium.terraform(1000)    → Mars, made habitable (invented, on the measured heights): on the way to that year (0: today, up to 1000) within
+//                                    { seconds } (0: at once). It shows from orbit and on foot; where().mars has { year, pressureBar, tempK, seaM, waterM, green, wet,
+//                                    invented } or null for Mars as it is. Only in this browser. false if the map of Mars has not loaded
 //   planetarium.goHome()           → back, ship and planets exactly as they were; where().universe is null at home
 //   planetarium.act('kidnap')      → next to a young animal: it is yours (where().pets), comes along to other worlds, and its herd is furious; 'putdown' sets it on its feet.
 //                                    Whoever may attack has dangerous: true in where().nearby; 'interact' within 20 m of the Ikkar is a greeting and saves your skin
@@ -109,12 +113,13 @@ export function createApi(adapter) {
     act: (what) => adapter.act(String(what)),
     walkTo: (what) => adapter.walkTo(String(what)),
     drive: (how = {}) => adapter.drive(how),
-    standAt: (lat, lon) => adapter.standAt(lat, lon),
+    standAt: (lat, lon, body) => adapter.standAt(lat, lon, body),
     map: (how) => adapter.map(typeof how === 'boolean' ? how : how > 0 ? Number(how) : null),
     findLife: () => adapter.findLife(),
     mountains: () => adapter.mountains(),
     oops: (on) => adapter.oops(on === undefined ? undefined : !!on),
     revenge: () => adapter.revenge(),
+    terraform: (year = 1000, how = {}) => adapter.terraform(Number(year), { seconds: how?.seconds >= 0 ? Number(how.seconds) : null }),
     pizza: (on = true) => adapter.pizza(!!on),
     sunLife: (age) => adapter.sunLife(age),
     billiards: (on) => adapter.billiards(on === undefined ? undefined : !!on),

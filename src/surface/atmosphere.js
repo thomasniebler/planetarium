@@ -72,6 +72,13 @@ export function atmosphereParams(spec) {
   };
 }
 
+// The air on its way from one state (a) to another (b), k: 0..1
+export function mixAtmosphere(a, b, k) {
+  const out = { ...(k < 0.5 ? a : b), on: a.on || b.on };
+  for (const n in out) if (typeof a[n] === 'number' && typeof b[n] === 'number') out[n] = a[n] + (b[n] - a[n]) * k; else if (a[n]?.isVector3) out[n] = a[n].clone().lerp(b[n], k);
+  return out;
+}
+
 // Shared uniforms (one object, referenced by every material that needs the atmosphere).
 export function atmosphereUniforms() {
   return {

@@ -22,7 +22,7 @@ export function welcome(spec) {
   const where = spec.kind === 'gas' ? `the floating platform high in ${spec.name}'s clouds` : spec.name;
   const site = { 'ice cap': ' You stand on the ice cap.', sea: ' You came down over the sea, on a small island.', 'cold sea': ' You came down over an icy sea, on a small windswept island.',
     mountains: ' You are up in the mountains.', snow: ' You stand in deep snow.', place: ` You stand near ${spec.site?.name}: ${spec.place?.place.houses?.length ? 'hills, river, woods and buildings' : 'peaks, glaciers and roads'} are where they really are.` }[spec.site?.what] ?? '';
-  return `Welcome to ${where}.${spec.kind === 'gas' ? '' : site} g = ${r1(g)} m/s² (${r1(g / 9.81)}× Earth), ${C(spec.tempK)} °C, ${fmtP(spec.pressureBar)}. `
+  return `Welcome to ${where}.${spec.kind === 'gas' ? '' : site} g = ${r1(g)} m/s² (${r1(g / 9.81)}× Earth), ${C(spec.tempK)} °C, ${fmtP(spec.pressureBar)}. ${spec.terra ? `This is year ${spec.terra.year.toLocaleString('en')} of the terraforming, which is invented. ` : ''}`
     + `A jump here: ${r1(h)} m high, ${r1(Math.min(hang, 999))} s of hang time.`;
 }
 

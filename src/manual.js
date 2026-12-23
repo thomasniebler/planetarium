@@ -163,6 +163,9 @@ const SECTIONS = [
     <h4>Life of the Sun</h4>
     <p><i>Experiments → Life of the Sun</i> lets the Sun grow old, right here in the scene: drag the timeline, press ▶ or tap one of the stages. It gets brighter, the seas evaporate in about a billion years, in seven it is a red giant that swallows Mercury. The green ring is the habitable zone.
     The Sun follows a published stellar model (MIST). The orbits are an approximation without tides; “probably gone” marks planets for which those would decide. What the scorched Earth looks like is made up. × brings back today, and so do boarding the ship and landing.</p>
+    <h4>Terraforming Mars (invented)</h4>
+    <p>Fly to Mars, look at it or stand on it, and press <i>Terraform Mars</i>. Within a thousand invented years the air gets thicker, the sky blue, the sea fills the lowlands and something starts to grow. Slide through the years, or run them while you stand there.
+    The heights are measured (MOLA), so the water collects where it really would. The rest is a story: all the ice we know of would only give a sea at −4.6 km, and the carbon dioxide within reach about 20 millibars.</p>
     <p>More ways to break things (all in the right-hand panel): <i>Solar system → Physics</i> – Sun gravity "over 9000",
     a second Sun flying through, the gravitational constant, any body's mass; <i>The universe</i> – gravity for the galaxies,
     throw Andromeda at the Milky Way, rewind to the Big Bang; <i>Black hole</i> – fly to Sagittarius A* from wherever you are.</p>

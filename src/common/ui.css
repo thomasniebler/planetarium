@@ -416,6 +416,28 @@ body.sun-life #dock :is(#gravity, .facts, #credits, #curve) { display: none; }
 .ghost.gone { margin-top: 14px; color: #ffcf8a; }
 .ghost.gone::before { display: none; }
 
+/* Mars, made habitable (src/galaxy/terraform-panel.js) */
+#terraform { position: fixed; z-index: 20; bottom: 92px; left: 50%; transform: translateX(-50%); box-sizing: border-box; color: var(--ink); }
+#terraform[hidden], #terraform [hidden], #lateral:not([hidden]) ~ #terraform, body.touch.menu #terraform { display: none; }
+#terraform .tf-body { width: min(320px, calc(100vw - 32px)); box-sizing: border-box; padding: 10px 14px 12px; background: #0c1a16ec; border: 1px solid #3f8f6b; border-radius: 10px; }
+#terraform .tf-head { display: flex; gap: 8px; align-items: center; }
+#terraform .tf-head span, #terraform summary { color: #7fe0b0; }
+#terraform .tf-close { margin-left: auto; min-width: 36px; padding: 0; font-size: 20px; background: none; border: 0; }
+#terraform .tf-year { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#terraform .tf-facts { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+#terraform input { width: 100%; height: 32px; margin: 4px 0; accent-color: #4fd08f; touch-action: none; }
+#terraform .tf-buttons { display: flex; gap: 8px; }
+#terraform button { min-height: 40px; padding: 0 14px; font: inherit; color: var(--ink); background: #143a2b; border: 1px solid #3f8f6b; border-radius: 8px; cursor: pointer; touch-action: manipulation; }
+#terraform button:disabled { opacity: .45; cursor: default; }
+#terraform summary { cursor: pointer; margin-top: 8px; }
+#terraform p { margin: 4px 0; }
+body.surface #terraform { bottom: 72px; }
+body.touch.surface #terraform { top: calc(max(10px, env(safe-area-inset-top)) + 92px); bottom: auto; left: max(12px, env(safe-area-inset-left)); transform: none; }
+@media (max-width: 700px) { body.touch:not(.surface) #terraform { bottom: 168px; } body.touch.surface #terraform .tf-body { width: calc(100vw - 156px); } body.touch.surface #terraform details { display: none; } }
+@media (max-height: 500px) { #terraform details { display: none; } }
+/* white, while the ground is built anew */
+#steam { position: fixed; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(#fff, #dfeaf0); opacity: 0; transition: opacity .7s; }
+#steam.on { opacity: 1; }
 /* the pizza run to the black hole (src/galaxy/pizza-view.js) */
 #pizza { position: fixed; z-index: 21; top: 138px; left: 16px; width: min(372px, calc(100vw - 32px)); max-height: calc(100vh - 156px); overflow: auto; box-sizing: border-box; padding: 10px 14px 12px;
   background: linear-gradient(160deg, rgba(38,12,20,.9), rgba(10,14,28,.9)); border: 1px solid #ff7a3d; border-radius: 10px; box-shadow: 0 0 26px rgba(255,90,40,.28); }

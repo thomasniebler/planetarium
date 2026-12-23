@@ -332,6 +332,8 @@ planetarium.goTo('Starman')   // the Tesla Roadster; travel, aim and fire work o
 planetarium.pizza()           // a pizza for the black hole; then throttle(1), and throttle(0) in time; where().pizza has the clocks
 planetarium.oops()            // deletes the Sun; again (or oops(false)) puts it back
 planetarium.revenge()         // Pluto's revenge
+planetarium.terraform(1000)   // Mars, made habitable (invented): on the way to that year, 0 is today
+planetarium.standAt(18.4, 77.5, 'Mars') // on foot at a place on Mars (here: Jezero crater)
 planetarium.say('hello')
 planetarium.on('land', (ev) => …) // land, takeoff, jump, arrive, interrupted, destroyed, supernova, mission, system, say ('*' for all)
 planetarium.events()          // the last 200 events
@@ -354,6 +356,10 @@ planetarium.events()          // the last 200 events
   planets as a massless particle. Focus on it, or fly there with the ship.
 - **Pluto's revenge** (*Solar system → Physics*): Pluto returns with Jupiter's mass and flies at the Earth. Pluto's steering is
   invented, the damage on the way is not.
+- **Terraform Mars** (button at Mars, from space and on foot): a thousand invented years in half a minute, with thicker air, a
+  sea and plants. The relief it happens on is measured (MOLA), so Hellas and the northern lowlands fill up. All known ice gives
+  a sea at −4,630 m; the end of the story, an old shoreline at −3,792 m, takes nearly four times that. The carbon dioxide within reach
+  would give about 20 mbar (Jakosky & Edwards 2018), so the dense air is invented, like the years and the plants.
 - **Pizza express** (*Pizza* or P on board, `?pizza`): deliver a pizza to somebody hovering 3, 1.5 or 1.05 Schwarzschild radii from Sagittarius A*,
   in 30 minutes or it is free – by whose clock? Invented: pizza, pizzeria, customers. Computed: the clocks of the pizzeria (far away), the
   courier and the customer, added up in the Schwarzschild metric along the way really flown (`src/galaxy/pizza.js`, tested against hovering,
@@ -364,12 +370,12 @@ planetarium.events()          // the last 200 events
   the point of Earth's orbit where they peak – one at a time or all at once – plus a sky chart of the radiants for an
   observer on Earth. Details and sources: [src/meteors/README.md](src/meteors/README.md).
 - **Satellite swarm** (*Solar system → Satellite swarm*): see below.
-- Planet textures are generated procedurally on startup (no image assets)
+- Planet textures are generated procedurally on startup, except the Earth and Mars, which use measured maps
 - Works without a GPU: detects CPU rendering and lowers texture size and resolution automatically
 - Sizes are magnified by default ("Body size ×"); set it to 1 for true scale.
 
 URL options: `?walk` (start on foot in Würzburg; `?walk=28,86.9`: anywhere on the Earth, degrees north and east), `?alps` (start below the Grossglockner), `?focus=Saturn`, `?tex=0.5` (texture scale), `?quality=low|high`, `?speed=1` (log10 days/s), `?paused`,
-`?sun2` (second Sun), `?oops`, `?revenge`, `?pizza`, `?focus=Starman`, `?meteors=one|all`, `?iau=7`, `?sky`, `?lat=…&lon=…`, `?swarm` (with `?scenario=1…4`, `?period=long`, `?algo=NH`, `?metric=…`).
+`?sun2` (second Sun), `?oops`, `?revenge`, `?terraform` (or `?terraform=400`), `?pizza`, `?focus=Starman`, `?meteors=one|all`, `?iau=7`, `?sky`, `?lat=…&lon=…`, `?swarm` (with `?scenario=1…4`, `?period=long`, `?algo=NH`, `?metric=…`).
 
 ## Milky Way
 
@@ -484,6 +490,9 @@ models, shown with their photographs while the simulation is at today. Near the 
   first 250,000 years (dwarf galaxies and globular clusters within 120 million years). *Restart from today* brings it back.
 - Planets and the Sun in the Earth view come from Kepler ellipses (good to about a degree). The Moon, precession
   since 2000, refraction and the brightness of the daytime sky are left out.
+
+Mars: heights from MOLA (NASA/GSFC), colours from the Viking orbiters (NASA/JPL/USGS), both public domain, made by
+`tools/mars/build-globe.py`; see `public/mars/LICENSE.txt`.
 
 The assets in `public/sky/` are built by `node tools/sky/build.mjs` (needs curl, ImageMagick and ffmpeg),
 `node tools/sky/build-exo.mjs` (planets), `python3 tools/sky/build-gaia.py` (Gaia stars; needs numpy) and

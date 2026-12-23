@@ -169,3 +169,11 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **One source for the breaking.** Whether worlds merge or shatter follows a published scaling law (Leinhardt & Stewart 2012), ours is only that less than 5 % lost counts as a merger. It takes every hit as head-on, a grazing hit would do less.
 - **Seen from the Sun, all trails point the same way.** Pieces share the planet's 30 km/s round the Sun. Trails are drawn relative to the body the pieces came from.
 - *Not verified:* frame rate and feel on a real phone. The knobs are `DUST` and `LINKS` in `src/solar/impact-fx.js`.
+
+## 2026-12-23 · LL-30: A sea needs real ground (Claude)
+
+- **Observation and evidence:** the plan was to flood the "measured" lowlands of Mars (#123). There were none: Mars had been painted from noise all along, and nothing on the page said so. It now has MOLA's heights and Viking's colours (2.9 MB, `tools/mars`). *Lesson:* before building on data, check that it is data.
+- **Water by the sum, not by eye.** Summed over the height map, all the known ice (a layer of 34 m) gives a sea at −4,630 m, and the old shoreline at −3,792 m takes 128 m. So the page can say from which year on the water is invented, too. `tests/terraform.test.mjs` sums it up again from the published file.
+- **One state in one place.** The year hangs on Mars' own entry (`def.terra`). Globe, ground, map, sky and API read it from there, and "today" is simply its absence. The land keeps its shape under the plants, because the field takes shape and cover apart now (`shape` in `src/surface/field.js`).
+- **What surprised us:** the usual colour correction for rust turned Viking's dark basalt blue, just where one expects a sea. And growing plants on standing ground would have meant changing everything at once; the ground is built anew behind a cloud of steam instead, and grows afterwards.
+- *Not verified:* a real phone, a real graphics card, VR.

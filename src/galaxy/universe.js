@@ -60,6 +60,8 @@ import * as gravity from './gravity.js';
 import { createMilkyWayDetail } from './mwdetail.js';
 import { createApi } from '../api.js';
 import { createLateral } from './lateral.js';
+import { createTerraformPanel } from './terraform-panel.js';
+import { marsIn, newsBetween, kindIn } from '../solar/terraform.js';
 import { createEncounter } from './encounter.js';
 import { createMinds } from '../surface/minds.js';
 import { peopleOf } from '../surface/peoples.js';
@@ -1151,6 +1153,7 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
     { label: 'Other universes · lateral drive (invented)', aliases: ['Paralleluniversum', 'Parallel universe', 'Fifth axis'], run: () => { if (!craft.on && !onSurface && !lateral.away) setShip(true); lateral.toggle(); } },
     { label: 'The Universe That Forgot Itself · two probe families meet (invented)', aliases: ['Encounter', 'Probe families', 'Sonden', 'Ember and Tide'], run: () => startEncounter().catch(() => {}) },
     { label: 'Oops · delete the Sun (or put it back)', aliases: ['Ups', 'Oops'], run: () => oops() },
+    { label: 'Terraform Mars (invented)', aliases: ['Mars bewohnbar machen', 'Terraforming', 'Green Mars'], run: () => toMars() },
     { label: 'Deliver a pizza to the black hole (invented, with real clocks)', aliases: ['Pizza', 'Pizza delivery', 'Pizza liefern', 'Schwarzes Loch'], run: () => pizza.start() },
     { label: 'Life of the Sun · until it is a red giant', aliases: ['Life of the Sun', 'Red giant', 'Roter Riese', 'Sonne altern', 'Stellar evolution'], run: () => sunLife(true) },
     { label: 'Planet billiards · fling planets at each other', aliases: ['Billiards', 'Billard', 'Planeten-Billard', 'Fling'], run: () => billiards(true) },
@@ -1226,6 +1229,7 @@ function fillCredits() {
     <p>Milky Way band: NASA/Goddard Space Flight Center Scientific Visualization Studio, <a href="https://svs.gsfc.nasa.gov/4851" target="_blank" rel="noopener">Deep Star Maps 2020</a>.</p>
     <p>Photographs (CC BY 4.0): ${sky.photoCredits.map((p) => `<a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.name)}</a> – ${esc(p.credit)}`).join('; ')}.</p>
     <p>The Earth: NASA <a href="https://visibleearth.nasa.gov/collection/1484/blue-marble" target="_blank" rel="noopener">Blue Marble</a>; heights from <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (NASA, NOAA, USGS; EU-DEM, produced using Copernicus data and information funded by the European Union); coastlines: Natural Earth. Würzburg: buildings © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, Overture Maps Foundation (ODbL); land cover © ESA WorldCover 2021 (CC BY 4.0); contains modified Copernicus Sentinel data 2025. Grossglockner: heights © offene Daten Österreichs, Digitales Geländemodell (CC BY 3.0 AT); roads and land cover as in Würzburg; contains modified Copernicus Sentinel data 2023.</p>
+    <p>Mars: heights from the laser altimeter MOLA on Mars Global Surveyor (NASA/GSFC), colours from the Viking orbiters (NASA/JPL), both as published by <a href="https://astrogeology.usgs.gov/" target="_blank" rel="noopener">USGS Astrogeology</a>.</p>
     <p class="note">The five large galaxies are a simulation. Everything else here is measured, and shown for today only.</p>`;
 }
 function updateHud() {
@@ -1452,7 +1456,7 @@ function sunLife(age) {
   if (!(to >= START_GYR && to <= END_GYR)) return null;
   if (solar.swarmActive) { toast('Switch off the satellite swarm first: it would not survive this.'); return null; }
   sunPanel ??= createSunPanel(document.getElementById('sun-life'), { setAge: ageSun, close: () => solar.stopAging(), when: solar.whenText });
-  const go = () => { const fresh = !solar.aging; if (fresh) solar.setFocus('Sun'); ageSun(to); if (fresh) solar.setFocus('Sun'); sunPanel.show(to); emitApi('sunlife', { on: true, age: to }); };
+  const go = () => { const fresh = !solar.aging; if (fresh) { solar.terraform(0, 0); solar.setFocus('Sun'); } ageSun(to); if (fresh) solar.setFocus('Sun'); sunPanel.show(to); emitApi('sunlife', { on: true, age: to }); };
   atHome(go);
   return tell();
 }
@@ -1583,15 +1587,16 @@ function endDescent() {
   for (const L of [solar, exoLayer]) if (L) { if (L.hold) L.hold = false; if (L.pilot?.surf) L.pilot.surf = null; }
 }
 // On foot at once, without a flight. u: the place on the body's map; token: whoever goes elsewhere in the meantime wins
-async function landOn(i, u, layer = craft.local === 'exo' ? 'exo' : 'sun', { token = {}, top = null } = {}) {
+async function landOn(i, u, layer = craft.local === 'exo' ? 'exo' : 'sun', { token = {}, top = null, view = null } = {}) {
   landing = token; solar.stopAging();
   const { lat, lon } = siteLatLon(u), near = layer === 'sun' && i === solar.EARTH ? placeNear(lat, lon - 180) : null;
-  const [place] = await Promise.all([near && measure(near.dir).then(async (p) => { if (p) { const o = offsetFrom(p, lat, lon - 180); await loadHouses(p, o.x, o.z, 1500); } return p; }), layer === 'sun' && i === solar.EARTH && solar.earthMaps, readySurface()]);
+  const [place] = await Promise.all([near && measure(near.dir).then(async (p) => { if (p) { const o = offsetFrom(p, lat, lon - 180); await loadHouses(p, o.x, o.z, 1500); } return p; }), layer === 'sun' && (i === solar.EARTH ? solar.earthMaps : i === solar.MARS && solar.marsMaps), readySurface()]);
   if (token !== landing || onSurface) return;
   const L = layer === 'exo' ? exoLayer : solar;
   endDescent(); L.settle(); L.hold = true; heldAt = L.sim.t + (L.t ?? 0);
   const spec = surface.descent.direct(planetFor(layer, i), u, { place, east: !!place });
   if (top) { const f = spec.ground.frame, [x, , z] = f.at(top.u), d = Math.hypot(x - f.x0, z - f.z0); spec.view = { yaw: Math.atan2(f.x0 - x, f.z0 - z), pitch: 0.5 * Math.atan((top.m - spec.ground.field.height(u)) / d) }; }
+  if (view) spec.view = view;
   onSurface = { layer, body: i, up: unit(spec.ground.frame.O), u: spec.ground.frame.u0, spec };   // (a city's ground begins at the nearest plaza)
   pack(); surface.enter(spec); onFoot();
 }
@@ -1650,7 +1655,7 @@ const visitors = meetKey ? createVisitors({
 function asEverybodySees(layer) {
   const L = layer === 'exo' ? exoLayer : solar, s = L.sim; if (s.gMult !== undefined && s.gMult !== 1) return false;
   for (let i = 0; i < s.n; i++) if (!s.defs[i].guest && (!s.alive[i] || (s.massMult?.[i] ?? 1) !== 1)) return false;
-  return layer === 'exo' || (!solar.sunGone && !solar.angry && !solar.aging && !solar.billiards.thrown);
+  return layer === 'exo' || (!solar.sunGone && !solar.angry && !solar.aging && !solar.billiards.thrown && !solar.terra && solar.terraTo === null);
 }
 if (visitors) {
   const f = gui.addFolder('Other visitors (private)'), v = { on: visitors.on, gesture: '–', invite: () => visitors.share(), who: () => playerMap.open() };
@@ -1770,6 +1775,54 @@ function followInvitation() {
   if (!visitors.on) visitors.turn(true);
   goThere(to, `You are invited to ${to.name}.`);
 }
+// ---- Mars, made habitable (terraform.js, invented): the years go by over the globe, or around one's boots
+const steamEl = document.getElementById('steam'), onMars = () => onSurface?.layer === 'sun' && onSurface.body === solar.MARS;
+let marsWas = 0, growing = null;       // the year of the last picture; growing: on foot, while the air changes
+function terraform(year = 1000, seconds = null) {
+  if (growing?.busy) return false;
+  const now = solar.terra?.year ?? 0, idle = solar.terraTo === null && !growing, to = Math.round(Math.min(1000, Math.max(0, Number(year) || 0))), T = seconds ?? (onMars() ? 7 : 4 + 22 * Math.abs(to - now) / 1000);
+  if (!solar.terraform(to, T)) { toast(solar.sim.alive[solar.MARS] ? 'The map of Mars has not loaded, and without it nobody knows where the water would go.' : 'There is no Mars left to terraform. Press R to put everything back.', 6); return false; }
+  if (to === now && idle) return true;
+  if (to) solar.stopAging();                                              // one invented future at a time
+  growing = onMars() && surface?.active ? { from: now, to, t: 0, T: Math.max(0.01, T) } : null;
+  if (!T) marsTime(0);
+  return true;
+}
+function marsTime(dt) {
+  if (onSurface) solar.terraTick(dt, false);
+  const year = solar.terra?.year ?? 0; if (year !== marsWas) { const news = newsBetween(marsWas, year); if (news && marsHere()) toast(news, 7); const done = solar.terraTo === null; marsWas = year; if (done) emitApi('terraform', { year, invented: true }); }
+  // the ground is of another year than the globe: everything was reset, or the years went by during the landing
+  if (!growing && onMars() && surface?.active && solar.terraTo === null && (onSurface.spec.terra?.year ?? 0) !== year) growing = { from: onSurface.spec.terra?.year ?? 0, to: year, t: 0, T: 1 };
+  const g = growing; if (!g || g.busy) return;
+  if (!onMars() || !surface?.active) { growing = null; return; }
+  g.t += dt; const k = Math.min(1, g.t / g.T);
+  g.goal ??= marsSpec(g.to); surface.breathe(g.goal, k); if (k < 1) return;
+  if (!onSurface.spec.terra?.wet && !solar.terra?.wet) { onSurface.spec = { ...onSurface.spec, terra: solar.terra }; growing = null; return; }      // only the air
+  rebuildMars(g);
+}
+const marsSpec = (year) => { const t = marsIn(year), s = onSurface.spec; return t ? { ...s, kind: kindIn(t), colors: { ...s.colors, sky: t.sky, haze: t.haze }, pressureBar: t.pressureBar, tempK: t.tempK } : { ...s, kind: 'desert', colors: { ...s.colors, sky: [0.8, 0.6, 0.45], haze: [0.85, 0.65, 0.5] }, pressureBar: 0.006, tempK: 210 }; };
+// water and plants change the ground itself: it is built anew behind a cloud of steam, at the same place, and then grows
+async function rebuildMars(g) {
+  g.busy = true; steamEl.classList.add('on');
+  try {
+    await new Promise((done) => setTimeout(done, 750)); if (!onMars() || !surface?.active) return;
+    const u = surface.spot, { yaw, pitch } = surface.gaze, token = {};
+    leaveSurface(); await landOn(solar.MARS, u, 'sun', { token, view: { yaw, pitch } });
+    if (onMars() && solar.terra?.wet && g.to > g.from) surface.sprout({ soil: [0.62, 0.36, 0.2], water: 14, seconds: 11 });
+  } finally { growing = null; setTimeout(() => steamEl.classList.remove('on'), 250); }
+}
+const marsHere = () => (onSurface ? onMars() : craft.on ? craft.local === 'sun' && solar.pilot.state.nearest === solar.MARS && solar.pilot.state.alt < 40 * solar.radiusAU(solar.MARS) : solar.owns && !sight.on && solar.focusName === 'Mars');
+const marsPanel = createTerraformPanel({ root: document.getElementById('terraform'), host: {
+  near: marsHere, ready: () => solar.canTerraform, year: () => solar.terra?.year ?? 0, to: () => solar.terraTo,
+  go(year, how) { if (how === 'drag') { if (!onSurface) terraform(year, 0); } else if (how !== 'drop') terraform(year); else if (onSurface) terraform(year); },
+  stop() { terraform(solar.terra?.year ?? 0, 0); },
+} });
+async function marsOnFoot({ lat, lon }) {
+  leaveSurface(); if (craft.on) setShip(false); if (sight.on) setEarth(false); const token = landing = {}; ensureToday(); await Promise.all([solar.marsMaps, readySurface()]);
+  if (token === landing && solar.sim.alive[solar.MARS]) { if (!solar.owns) solar.take(new THREE.Vector3(1, 1, 1)); await landOn(solar.MARS, onMap(lat, lon), 'sun', { token }); }
+}
+function toMars() { if (!marsHere()) { if (onSurface) leaveSurface(); landing = null; if (craft.on) setShip(false); if (sight.on) setEarth(false); setFocus('Mars'); } marsPanel.open(); }
+
 // ---- the lateral drive: into a neighbouring Solar system and back (lateral.js, src/solar/parallel.js)
 const lateral = createLateral({ root: document.getElementById('lateral'), host: {
   why: () => (vr.state.presenting ? 'The lateral drive does not work in a headset yet.'
@@ -1940,6 +1993,7 @@ async function startOnEarth(to = null, { day = false } = {}) {   // day: not at 
   landOn(solar.EARTH, onMap(at.lat, at.lon), 'sun', { token });
 }
 function surfaceFrame(dt) {
+  marsTime(dt); marsPanel.update(); if (!onSurface || !surface.active) return;
   const ev = surface.update(dt);
   handleSurface(ev);
   if (!onSurface) return; // just took off
@@ -2076,6 +2130,7 @@ function frame(now, xrFrame) {
   viewFov += (wantFov - viewFov) * (1 - Math.exp(-4 * dtReal)); if (Math.abs(viewFov - wantFov) < 0.05) viewFov = wantFov;
   craft.fov = viewFov;
   const owner = orbitOwner(solar.owns, params.paused, sight.on, craft);
+  marsTime(dtReal); marsPanel.update();
   const swarmReady = solar.step(dtReal, !galaxyRunning && (owner === 'solar' || owner === 'cruise'), viewFov);
   if (craft.local === 'sun') handlePilot(solar.pilotEvent);
   if (onSurface) { surfaceFrame(dtReal); return; }   // just landed
@@ -2372,9 +2427,9 @@ const { api, emit: emitApi } = createApi({
       near: st && st.nearest >= 0 ? bodyName(st.nearest) : null,
       altKm: st ? st.alt * AU_KM : null, speedKmS: st ? st.speed * AU_KM : null, throttle: st?.throttle ?? null,
       onSurface: onSurface ? (onSurface.spec.name ?? bodyName(onSurface.body)) : null,
-      // (on the real Earth degrees east of Greenwich, elsewhere from the left edge of the globe's map)
-      site: onSurface?.spec.site ? { what: onSurface.spec.site.what, name: onSurface.spec.site.name ?? null, lat: +onSurface.spec.site.lat.toFixed(2), lon: +(onSurface.spec.site.lon - (onSurface.spec.site.real ? 180 : 0)).toFixed(2) } : null,
-      universe: lateral.away, encounter: encounter.state, pizza: pizza.state,
+      // (on the Earth and on Mars degrees east of the prime meridian, elsewhere from the left edge of the globe's map)
+      site: onSurface?.spec.site ? { what: onSurface.spec.site.what, name: onSurface.spec.site.name ?? null, lat: +onSurface.spec.site.lat.toFixed(2), lon: +(onSurface.spec.site.lon - (onSurface.spec.site.east ? 180 : 0)).toFixed(2) } : null,
+      universe: lateral.away, encounter: encounter.state, pizza: pizza.state, mars: solar.terra && { ...solar.terra, sky: undefined, haze: undefined, glow: undefined },
       sunGone: solar.sunGone, plutoAngry: solar.angry,
       focus: solar.owns && !craft.on ? solar.focusName : realFocus?.name ?? params.focus, carrying: [...(onSurface && surface ? surface.inventory : carrying)], tally: { ...tally, ...(onSurface && surface?.tally) },
       missions: MISSIONS.map((m) => ({ id: m.id, text: m.text, done: !!m.done })),
@@ -2409,6 +2464,7 @@ const { api, emit: emitApi } = createApi({
   },
   oops: (on) => oops(on),
   revenge: () => plutosRevenge(),
+  terraform: (year, { seconds = null } = {}) => terraform(year, seconds),
   pizza: (on) => (on ? pizza.start() : pizza.cancel()),
   sunLife: (age) => sunLife(age),
   billiards: (on) => billiards(on),
@@ -2425,7 +2481,7 @@ const { api, emit: emitApi } = createApi({
   emote: (what) => !!visitors?.emote(what),
   follow(name) { const p = [...(visitors?.live.everyone.values() ?? [])].find((q) => q.name === name), way = p && wayTo(p, knowPlaces); if (way) { followPlayer(way,p);return true; } if(p&&canLocate(p,knowPlaces)){ resolveWay(p,knowPlaces,visitors.live).then(to=>{if(to)followPlayer(to,p);else toast('That visitor could not be located.',5);});return true;} return false; },
   say: (text) => toast(text, 6),
-  standAt(lat, lon) { const town = typeof lat === 'string' && TOWNS.find((n) => n.toLowerCase().startsWith(lat.trim().toLowerCase() || '?')); if (town) { toTown(town); return true; } const to = earthPoint({ lat, lon }); if (!to) return false; leaveSurface(); startOnEarth(to); return true; },
+  standAt(lat, lon, body = 'Earth') { if (body === 'Mars') { const to = earthPoint({ lat, lon }); if (to) marsOnFoot(to); return !!to; } const town = typeof lat === 'string' && TOWNS.find((n) => n.toLowerCase().startsWith(lat.trim().toLowerCase() || '?')); if (town) { toTown(town); return true; } const to = earthPoint({ lat, lon }); if (!to) return false; leaveSurface(); startOnEarth(to); return true; },
   findLife: () => goToLife(),
   mountains: () => toMountains(),
 });

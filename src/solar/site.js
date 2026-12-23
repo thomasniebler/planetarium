@@ -59,7 +59,7 @@ export function applySite(spec, site) {
   // whichever differs more. Seas and glowing lava are not ground.
   const isGround = (p) => (i) => p.ground[4 * i] < 0.5 && p.ground[4 * i + 3] < 0.15 && (ice > 0.5) === (p.ground[4 * i + 1] > 0.5);
   // (on a coast the map paints a broad beach: there the colour of all the land in sight, or everything would be sand)
-  const beach = (i) => !near.real && near.ground[4 * i] < 0.5 && near.relief[i] < 0.02 && near.relief[i] > -0.001;
+  const beach = (i) => !near.measured && near.ground[4 * i] < 0.5 && near.relief[i] < 0.02 && near.relief[i] > -0.001;
   const living = spec.kind === 'terran' || spec.kind === 'ocean';
   const here = mean(near.rgb, 3, (i) => centre(i) && isGround(near)(i) && !(living && beach(i)))
     ?? mean(near.rgb, 3, (i) => isGround(near)(i) && !(living && beach(i))) ?? mean(near.rgb, 3, isGround(near));
@@ -75,7 +75,7 @@ export function applySite(spec, site) {
   }
 
   const out = { ...spec, colors: { ...spec.colors }, life: { ...spec.life }, seed: Math.round(spec.bodySeed * 1000) + Math.round(site.lat * 20) * 7207 + Math.round(site.lon * 20) };
-  const c = out.colors, info = { lat: site.lat, lon: site.lon, what: null, real: !!near.real };
+  const c = out.colors, info = { lat: site.lat, lon: site.lon, what: null, real: !!near.real, east: !!near.measured };       // east: longitudes count from the real prime meridian
   out.site = info;
   out.airKind = spec.kind;
   if (spec.kind === 'gas') {
@@ -130,12 +130,12 @@ export function applySite(spec, site) {
   // where the map paints bare rock and snow, the land is mountainous (textures.js: elevation above 0.1 .. 0.28)
   // the real map has true heights: mountainous is where they change quickly
   const steep = (i) => { const x = i % n, y = Math.floor(i / n), g = (a, b) => near.relief[Math.min(n - 1, Math.max(0, b)) * n + Math.min(n - 1, Math.max(0, a))]; return Math.hypot(g(x + 4, y) - g(x - 4, y), g(x, y + 4) - g(x, y - 4)) * k / (8 * 2 * near.half * R / n); };
-  const rugged = !living ? null : near.real ? Float32Array.from(near.relief, (_, i) => smooth(0.012, 0.07, steep(i))) : Float32Array.from(near.relief, (x) => smooth(0.1, 0.28, x / 1.6));
+  const rugged = !living ? null : near.measured ? Float32Array.from(near.relief, (_, i) => smooth(0.012, 0.07, steep(i))) : Float32Array.from(near.relief, (x) => smooth(0.1, 0.28, x / 1.6));
   const mountain = rugged ? mean(rugged, 1, centre)[0] : 0;
   if (out.kind === 'terran' && mountain > 0.4) info.what = 'mountains';
   if (out.kind === 'terran') out.life.plants = Math.max(0, 1 - 0.8 * mountain - 0.8 * dry);
   // where snow lies all year, roughly: 5.3 km up in the tropics, 2.9 km in the Alps, at sea level near the poles (above the sea)
-  if (living) info.snowM = snowLine(Math.sin(site.lat * Math.PI / 180), near.real ? SNOW.real : SNOW.made);
+  if (living) info.snowM = snowLine(Math.sin(site.lat * Math.PI / 180), spec.snowM ?? (near.real ? SNOW.real : SNOW.made));
   if (near.real) {
     if (out.kind === 'terran' && info.snowM - Math.max(0, height[(n >> 1) * n + (n >> 1)]) < 100) { out.kind = 'ice'; out.tempK = 262; out.life.plants = 0; info.what = 'snow'; c.ground = [0.93, 0.95, 0.98]; c.ground2 = [0.8, 0.86, 0.93]; tint.fill(1); }
   }
