@@ -185,3 +185,11 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **One globe for two worlds.** The comparison cuts one shader globe along a seam on the screen instead of drawing two planets. In software rendering a frame took 70 ms instead of 57 (median, phone size).
 - **What surprised us:** on the phone the panel lay exactly over the Earth it was about, the second time after the lateral drive (LL-25). The numbers were all fine; only the picture showed it. *Lesson:* a panel about an object must be laid out round it, here the tree above and the slider below, and the phone picture belongs at the start of the work, not at the end.
 - *Not verified:* a real phone, a real graphics card, VR.
+
+## 2026-12-23 · LL-32: A shadow is a very sharp ruler (Claude)
+
+- **Observation and evidence:** the Moon's shadow on the Earth (`src/solar/eclipse.js`) magnifies every mistake: half an arc minute in the direction of Sun or Moon is about 55 km on the ground. The mean orbits the page starts from are good enough for the eye, not for this. So the first thing built was the comparison with NASA's tables (`tests/eclipse.test.mjs`), and only then a picture.
+- **Decision:** the Moon is placed by Meeus' series next to the page's *own* Sun, not at its absolute place. An eclipse needs the difference of the two to be right. Central line within about 20 km, times within 13 s.
+- **What surprised us:** the Earth's axis stood where it was in 2000. Precession until 2027 is a third of a degree, which nobody saw until a place on the ground had to be right. And the simulation loses the Moon again: 1.7 km off after a day, 350 km after a month. Jump to the date, do not let time run there.
+- **Second lesson:** the light falls by a factor of 600 within seconds. Opening the exposure 40-fold made headlights and the faint light of the night blinding. Now the eye's adaptation is put into the sunlight (`seen` in `src/surface/eclipse-sky.js`) and the exposure stays: whatever shines by itself keeps its brightness.
+- **Not covered:** a real phone and graphics card (frame rate in totality, above all with the telescope), VR, mountains on the Moon's edge (their valleys make the real beads), refraction close to the horizon.

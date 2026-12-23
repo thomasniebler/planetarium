@@ -27,6 +27,8 @@ import { loadGlobe, loadMars } from '../earth/data.js';
 import { marsIn } from './terraform.js';
 import { ODDITIES, oddityIndex, placeOddities } from './oddities.js';
 import { createRevenge } from './revenge.js';
+import { earthAxes, shadowOf, skyOf } from './eclipse.js';
+import { createShade } from './eclipse-shade.js';
 import { blackBodyRGB } from '../galaxy/cosmology.js';
 import { earthAt, planetsAt, sunAt, TODAY_GYR } from './evolution.js';
 import { capture, put } from './parallel.js';
@@ -49,7 +51,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   sim.reset(epochNow(), { datedMoons: true });
   placeOddities(sim);
   let diagnostics = query.has('diagnostics') ? new Diagnostics(sim) : null;
-  const EARTH = sim.index.get('Earth');
+  const EARTH = sim.index.get('Earth'), MOON = sim.index.get('Moon');
   const dateMs = () => J2000_MS + sim.t * 86400000;
 
   const params = {
@@ -203,7 +205,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
 
   const TEX_SCALE = Number(query.get('tex') ?? (LOW ? 0.25 : 1)); // ?tex=0.5 → 1k planets, ?tex=2 → 4k planets
   const bakeQueue = [];
-  const bake = createBaker(renderer);
+  const bake = createBaker(renderer), shade = createShade(), cloudTurn = { value: 0 };
   // the Earth is painted from real maps; without them (offline, an old browser) with made-up continents
   let earthReady = false;
   const earthMaps = loadGlobe().then((g) => bake.setGlobe(g)).catch((e) => console.warn('Real Earth not available, continents are made up:', e)).finally(() => { earthReady = true; });
@@ -322,10 +324,12 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       if (b.i === EARTH) agedGround(s);
     };
     if (b.i === EARTH) mat.customProgramCacheKey = () => 'earth'; // or three.js would take the shader of the planet painted before it
+    if (b.i === EARTH) shade.patch(mat);
     b.mesh.material.dispose();
     b.mesh.material = mat; b.rt = tex.rt; b.nrt = tex.nrt;
     if (tex.clouds) {
       b.clouds = new THREE.Mesh(sphereGeo, new THREE.MeshStandardMaterial({ map: tex.clouds, transparent: true, depthWrite: false, roughness: 1 }));
+      if (b.i === EARTH) shade.patch(b.clouds.material, cloudTurn);
       b.clouds.scale.setScalar(1.012); b.clouds.renderOrder = 1;
       b.tilt.add(b.clouds);
     }
@@ -896,6 +900,11 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
 
   // physics, and the camera if this layer owns it. run: whether the clock is running here
   // fov: the page's field of view (it widens on board)
+  // the Earth's axis at this date: it goes round once in 26,000 years
+  function tiltEarth() {
+    const p = sim.pole[EARTH] = earthAxes(dateMs())[2];
+    bodies[EARTH].tilt.quaternion.setFromUnitVectors(Y, tmpSpin.set(p[0], p[2], -p[1]).normalize());
+  }
   function earthSpin() {
     const v = tmpSpin.fromArray(siteOnEarth(dateMs(), 0, 0)).applyQuaternion(qSpin.copy(bodies[EARTH].tilt.quaternion).invert());
     return Math.atan2(-v.z, v.x);
@@ -911,7 +920,46 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     }
     return turnAt(sim.t, periodOf(b));
   }
-  function settle() { for (const b of bodies) b.spin = b.mesh.rotation.y = spinNow(b); }
+  // ---- the Moon's shadow (eclipse.js) ------------------------------------------------------------------------------------
+  // Sun and Moon as they stand in this simulation, seen from the Earth's centre: { sun, moon } in the Earth's own axes, km;
+  // ahead: seconds from now. Null while the Moon is nowhere near the Sun, or one of them is gone.
+  function eclipseSky(ahead = 0) {
+    if (sunGone || aging || effects.exploded || !sim.alive[MOON] || !sim.alive[EARTH] || sim.parent[MOON] !== EARTH) return null;
+    const p = sim.pos, v = sim.vel, h = ahead / 86400, to = (j) => [0, 1, 2].map((k) => (p[3 * j + k] - p[3 * EARTH + k] + h * (v[3 * j + k] - v[3 * EARTH + k])) * AU_KM);
+    const s = to(0), m = to(MOON), A = [s, m].map((a) => Math.hypot(...a));
+    if ((s[0] * m[0] + s[1] * m[1] + s[2] * m[2]) / A[0] / A[1] < 0.9993) return null;          // (2.1 degrees)
+    const R = earthAxes(dateMs() + 1000 * ahead), turn = (a) => R.map((r) => r[0] * a[0] + r[1] * a[1] + r[2] * a[2]);
+    return { sun: turn(s), moon: turn(m) };
+  }
+  // the middle of the shadow on the ground now, with its speed over the ground (km/s) and where it is going (degrees from north), or null
+  function shadowNow() {
+    const at = (s) => { const sky = eclipseSky(s); return sky && shadowOf(sky).hit; }, hit = at(0); if (!hit) return null;
+    const on = at(10), next = on ?? at(-10); if (!next) return { ...hit, kmS: null, heading: null };
+    const s = on ? 1 : -1, east = ((next.lon - hit.lon + 540) % 360 - 180) * Math.cos(hit.lat * Math.PI / 180);
+    return { ...hit, kmS: Math.hypot(...hit.p.map((x, k) => x - next.p[k])) / 10, heading: (Math.atan2(s * east, s * (next.lat - hit.lat)) * 180 / Math.PI + 360) % 360 };
+  }
+  // the camera goes along with it. chase: { up: where the shadow was in the last picture (layer axes) }
+  let chase = null;
+  const upAt = (lat, lon, out) => {       // (by the globe as it is drawn)
+    const a = lat * Math.PI / 180, o = lon * Math.PI / 180;
+    return out.set(Math.cos(a) * Math.cos(o), Math.sin(a), -Math.cos(a) * Math.sin(o)).applyAxisAngle(Y, bodies[EARTH].spin).applyQuaternion(bodies[EARTH].tilt.quaternion);
+  };
+  const chaseTo = new THREE.Vector3();
+  function goAlong() {
+    if (!chase) return; if (!owning || focus !== EARTH || odd >= 0) { chase = null; return; }
+    const hit = shadowNow(); if (!hit) return;
+    upAt(hit.lat, hit.lon, chaseTo);
+    if (!chase.up) { flyDir = chaseTo.clone().addScaledVector(Y, 0.25).normalize(); flying = true; flyDist = radiusOf(EARTH) * 3.1 * Math.max(1, 0.9 / camera.aspect); chase.up = new THREE.Vector3(); }
+    else { tmpQ.setFromUnitVectors(chase.up, chaseTo); camera.position.applyQuaternion(tmpQ); flyDir?.applyQuaternion(tmpQ); }
+    chase.up.copy(chaseTo);
+  }
+  // the way of the shadow's middle, minute by minute, for the eclipse at ms
+  function markEclipse(ms) {
+    if (!ms) { shade.drawPath(null, null, null); return; }
+    const way = []; for (let t = ms - 9000000; t <= ms + 9000000; t += 60000) { const { hit } = shadowOf(skyOf(t)); if (hit) way.push({ lat: hit.lat, lon: hit.lon }); }
+    shade.drawPath(bodies[EARTH].mesh, way, ms);
+  }
+  function settle() { tiltEarth(); for (const b of bodies) b.spin = b.mesh.rotation.y = spinNow(b); }
   settle();
   function step(dtReal, run, fov = camera.fov) {
     if (owning && camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
@@ -944,6 +992,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     const spinCap = 0.5 * dtReal; // keep rotation watchable at high time-lapse
     // Every globe is turned the way it is at this date and time, unless it would spin too fast to watch. Back from there
     // it catches up within a few seconds, but never while someone is about to land on it.
+    if (!hold) tiltEarth();
     if (!hold) for (const b of bodies) {
       const turn = (2 * Math.PI * advanced) / periodOf(b);
       b.spin += Math.max(-spinCap, Math.min(spinCap, turn));
@@ -955,7 +1004,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       tmp.set(p[a] - p[c], p[a + 2] - p[c + 2], p[c + 1] - p[a + 1]).applyQuaternion(tmpQ.copy(bodies[PLUTO].tilt.quaternion).invert());
       bodies[PLUTO].spin = Math.atan2(-tmp.z, tmp.x);
     }
-    computeDisplay();
+    computeDisplay(); goAlong();
     if (pilot.state.on) {
       pilotEvent = pilot.update(dtReal);
       const P = pilot.position([0, 0, 0]);
@@ -1019,7 +1068,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       b.group.position.set(disp[3 * i] - origin[0], disp[3 * i + 1] - origin[1], disp[3 * i + 2] - origin[2]);
       b.group.scale.setScalar(R);
       b.mesh.rotation.y = b.spin;
-      if (b.clouds) { b.clouds.rotation.y = b.spin + cloudTime * 0.004; if (i === EARTH) { b.clouds.material.opacity = 1 - earthAge.uDry.value; b.clouds.visible &&= earthAge.uDry.value < 1; } }
+      if (b.clouds) { b.clouds.rotation.y = b.spin + cloudTime * 0.004; if (i === EARTH) { cloudTurn.value = cloudTime * 0.004; b.clouds.material.opacity = 1 - earthAge.uDry.value; b.clouds.visible &&= earthAge.uDry.value < 1; } }
       if (b.atmo) b.atmo.material.uniforms.uStrength.value = b.def.atmo.strength * sunShown * (i === EARTH ? 1 - 0.75 * earthAge.uDry.value : 1);
       if (b.atmo) b.atmo.material.uniforms.uSunDir.value.copy(sunPos).sub(b.group.position).normalize();
       if (b.ring) {
@@ -1037,6 +1086,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       updateTrail(b);
     });
 
+    shade.set(sim.alive[EARTH] ? eclipseSky() : null);
     // layers and effects, placed relative to the same origin
     const e3 = 3 * EARTH;
     const sunLon = Math.atan2(sim.pos[1] - sim.pos[e3 + 1], sim.pos[0] - sim.pos[e3]) * 180 / Math.PI; // Sun seen from Earth
@@ -1235,6 +1285,11 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     stopPilot() { pilot.leave(); setPilot(false); if (owning) { camera.position.set(0, 0, 3 * radiusOf(target()) || U); controls.target.set(0, 0, 0); } },
     // at a place next to body i (rel: AU from its centre, layer axes)
     placeShip(i, rel, quat, o) { owning = true; setPilot(true); computeDisplay(); pilot.place(i, rel, quat, o); },
+    eclipseFolder: fSolar,
+    // the Moon's shadow: see eclipse.js. chaseShadow: the camera goes along with it
+    eclipseSky, shadowNow, markEclipse, chaseShadow(on = true) { chase = on ? { up: null } : null; }, get chasing() { return !!chase; },
+    // the clock alone goes on by so many seconds while someone stands on the ground (the globe is turned again on leaving)
+    pass(seconds) { sim.advance(seconds / 86400); handleCollisions(); },
     settle,                // every globe turned to where it is at the current date, at once
     earthMaps,             // settled when the Earth's maps are there, or are known not to come
     // a laser shot from the ship: returns the body hit (or -1); the beam is drawn for a moment

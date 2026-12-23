@@ -1,5 +1,6 @@
 // Full N-body gravity (every body attracts every other), leapfrog (kick-drift-kick) integrator.
 import { G0, AU_KM, MSUN_KG } from './bodies.js';
+import { moonBeside } from './solar/eclipse.js';
 import { catchShards, collide, moveShards, pullShards } from './solar/shards.js';
 
 const D = Math.PI / 180;
@@ -84,7 +85,7 @@ export class Sim {
   }
 
   // Real solar system state at the given epoch (multipliers do not affect the initial state).
-  // datedMoons: the moons have gone round since J2000, too. Without it they start from the same place at any epoch, as
+  // datedMoons: the moons have gone round since J2000, too, and ours stands where it really does. Without it they start from the same place at any epoch, as
   // recorded experiments expect.
   reset(epochDays, { datedMoons = false } = {}) {
     const { defs, pos, vel, baseMass, n } = this;
@@ -108,6 +109,12 @@ export class Sim {
         r = [0, 1, 2].map((k) => a * (c * u[k] + s * w[k]));
         v = [0, 1, 2].map((k) => speed * (-s * u[k] + c * w[k]));
         this.period0[i] = 2 * Math.PI * Math.sqrt(a ** 3 / mu);
+        // our own Moon: measured, for the few thousand years its theory holds. Its speed from where it is a minute earlier and later
+        if (datedMoons && d.name === 'Moon' && Math.abs(epochDays) < 1e6) {
+          const at = (s) => moonBeside(Date.UTC(2000, 0, 1, 12) + epochDays * 86400000 + 1000 * s, [0, 1, 2].map((k) => pos[k] - pos[3 * p + k] - vel[3 * p + k] * s / 86400));
+          const a0 = at(-60), a1 = at(60);
+          r = at(0).map((x) => x / AU_KM); v = a1.map((x, k) => (x - a0[k]) / AU_KM * 720);
+        }
       }
       for (let k = 0; k < 3; k++) { pos[3 * i + k] = pos[3 * p + k] + r[k]; vel[3 * i + k] = vel[3 * p + k] + v[k]; }
     });

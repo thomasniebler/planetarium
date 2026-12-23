@@ -134,6 +134,20 @@ const SECTIONS = [
     <ol><li>Bring the crate from Earth to Mars (pick it up with E, drop it on Mars with G).</li>
       <li>Take a dump on Jupiter. Gas giants have no ground, so you land on a floating platform above the clouds – mind the gap.</li>
       <li>Have a drink on Pluto (and read what happens to water at that pressure).</li></ol>`],
+  ['eclipse', 'Chasing the Moon’s shadow', `
+    <p>Search for <i>Solar eclipse</i> (or <i>Solar system → Chase the Moon’s shadow</i>). The camera goes along with the shadow
+    over the Earth. <i>Stand in its way</i> puts you on the ground 75 seconds before it arrives: a dark wall comes over the horizon, the last
+    sunlight sparkles at the Moon's edge, and then there is a black Sun with its corona, and sunset colours all the way round.
+    <i>Telescope</i> looks closer, <i>20× faster</i> shortens the wait. Or take the rover and flee the way the shadow runs:
+    whoever drives along keeps it longer. It is faster than you. By a lot.</p>
+    <table>
+      <tr><td>Worked out</td><td>Sun, Moon and Earth, and from them the full shadow, the half shadow, and how much of the Sun is covered. Compared with NASA's
+      published predictions for seven eclipses between 1973 and 2028: the time of the greatest eclipse is right to 13 seconds, how long it lasts to 1.5 seconds,
+      the middle of the path to about 20 km (46 km close to its end, where the shadow only grazes the Earth)</td></tr>
+      <tr><td>Chosen</td><td>how the eye gets used to the dark, how far away the edge of the shadow can be seen, how strong the colours are</td></tr>
+      <tr><td>Invented</td><td>the shape of the corona, the clear weather, the stars behind it, the landscape; the coloured line and the glowing ring on the globe are only marks</td></tr>
+    </table>
+    <p>In real life: never look at the Sun without eclipse glasses, except while it is covered completely.</p>`],
   ['stars', 'Other stars, their planets, and life', `
     <p><b>Every star has planets.</b> About 6,000 stars have planets that astronomers have found; those are shown as they are
     measured. Every other star gets an invented system, made from its brightness and colour and always the same for the same star.</p>
@@ -213,6 +227,7 @@ const SECTIONS = [
     <table>
       <tr><td><code>?walk</code></td><td>start on foot in Würzburg; <code>?walk=28,86.9</code> anywhere else on the Earth (degrees north, east)</td></tr>
       <tr><td><code>?alps</code></td><td>start below the Grossglockner</td></tr>
+      <tr><td><code>?eclipse=Spain</code></td><td>along with the Moon's shadow; also <code>Luxor</code>, or a date like <code>2045-08-12</code></td></tr>
       <tr><td><code>?focus=Saturn</code></td><td>start looking at something (any name in the Go to list)</td></tr>
       <tr><td><code>?lg</code></td><td>start out among the galaxies</td></tr>
       <tr><td><code>?ship</code></td><td>start in the spaceship</td></tr>
@@ -238,6 +253,7 @@ planetarium.walkTo('ship')     // on foot: walk to something nearby
 planetarium.act('use')         // or 'shoot', 'takeoff', 'board', 'getout', 'callrover', 'callship', 'lift'
 planetarium.drive({ throttle: 1, steer: 0.3, seconds: 3 }) // in the rover; or { x, z }: it drives there
 planetarium.standAt(28, 86.9)  // on foot anywhere on the Earth (degrees north, east); or 'Lohr', 'Marktheidenfeld', 'Wertheim'
+planetarium.eclipse('Luxor')   // along with the Moon's shadow; then 'stand', 'glass', 'space', false; or a date
 planetarium.findLife()         // to the nearest star with life
 planetarium.mountains()        // on foot below the highest mountain near by
 planetarium.on('land', e => console.log(e))</pre>`],

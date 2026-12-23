@@ -15,7 +15,7 @@ Things that would be fun (or useful) to add later. Nothing here is implemented y
 - Gravity exponent slider (1/r^n instead of 1/r²) – needs an adaptive integrator for the moons.
 - Comets with tails.
 - More moons (Miranda, Ariel, Mimas, Iapetus…), Saturn ring shadow on the planet.
-- Earth night lights, eclipse shadows (moon shadows on planets).
+- Earth night lights; moon shadows on the other planets (the Earth has its own).
 - Spawn-a-body tool: click to place, drag to set velocity, pick mass.
 - Jump to date, real ephemerides at start instead of mean elements.
 - Camera that co-rotates with a planet / sits on a surface looking up.

@@ -11,6 +11,7 @@ import { aimGalaxy, createGalaxyBursts } from './galaxy-burst.js';
 import { discoverWorlds } from '../world-discovery.js';
 import { distanceText, planetName } from '../catalogue-search.js';
 import { installCommands } from '../commands.js';
+import { createChase, ECLIPSES } from './eclipse-chase.js';
 import { openExperiment } from '../solar/experiment-panel.js';
 import { createSunPanel } from '../solar/sun-panel.js';
 import { END_GYR, START_GYR, TODAY_GYR } from '../solar/evolution.js';
@@ -1158,6 +1159,7 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
   extra: [
     { label: 'High mountains · here, or the Grossglockner on Earth', aliases: ['Mountains', 'Grossglockner', 'Großglockner', 'Alps', 'Alpen', 'Berge'], run: () => toMountains() },
     ...TOWNS.map((name) => ({ label: `${name} · on foot, by the road to Würzburg`, aliases: [name], run: () => toTown(name) })),
+    ...ECLIPSES.map((e) => ({ label: `Solar eclipse · ${e.name}`, aliases: ['Solar eclipse', 'Eclipse', 'Moon shadow', 'Sonnenfinsternis', 'Mondschatten', e.name], run: () => moonChase.start(e.name) })),
     { label: 'Other universes · lateral drive (invented)', aliases: ['Paralleluniversum', 'Parallel universe', 'Fifth axis'], run: () => { if (!craft.on && !onSurface && !lateral.away) setShip(true); lateral.toggle(); } },
     { label: 'Other histories of the Earth (invented)', aliases: ['Histories', 'Alternate history', 'Dinosaurs', 'Purple Earth', 'Snowball Earth', 'Zeitverlauf', 'Alternative Geschichte'], run: () => { if (!craft.on && !onSurface) setShip(true); if (lateral.on) lateral.close(); if (!histories.on) histories.toggle(); } },
     { label: 'The Universe That Forgot Itself · two probe families meet (invented)', aliases: ['Encounter', 'Probe families', 'Sonden', 'Ember and Tide'], run: () => startEncounter().catch(() => {}) },
@@ -1584,6 +1586,7 @@ function descend(dt) {
   if (d && !d.planet && high < readyFrom(R, 1 / AU_KM)) { L.hold = true; heldAt = L.sim.t + (L.t ?? 0); d.open(p); if (layer === 'sun' && i === solar.EARTH) { measureBelow(p, st.rel, back); } }
   else if (d?.planet && high > 1.3 * readyFrom(R, 1 / AU_KM)) { endDescent(); return; }
   if (d?.planet && layer === 'sun' && i === solar.EARTH) measureBelow(p, st.rel, back);
+  surface?.setEclipse(L === solar && i === solar.EARTH && d?.planet ? solar.eclipseSky() : null, unit(back.map((r) => r[0] * st.rel[0] + r[1] * st.rel[1] + r[2] * st.rel[2])));
   const as = (v) => ({ pos: v.rel.map((x) => x * AU_M), quat: v.quat, fov: viewFov, throttle: st.throttle, hands: st.hands });
   pl.surf = { body: i, floor: d?.there ? 0 : waitAt(R), least: 3 / AU_M,
     height: (rel) => { const v = rel.map((x) => x * AU_M); return (d?.planet ? d.heightOver(v) : heightAbove(back, v)) / AU_M; },
@@ -1598,6 +1601,7 @@ function measureBelow(p, rel, back) {
 }
 let heldAt = null, warned = false;
 function endDescent() {
+  surface?.setEclipse(null);
   if (surface?.descent.planet && !onSurface) surface.descent.close();
   for (const L of [solar, exoLayer]) if (L) { if (L.hold) L.hold = false; if (L.pilot?.surf) L.pilot.surf = null; }
 }
@@ -2032,8 +2036,23 @@ async function startOnEarth(to = null, { day = false } = {}) {   // day: not at 
   if (day) { const e = 3 * solar.EARTH, q = solar.sim.pos, now = solar.dateMs(), t = daylightAt(now, at.lat, at.lon, [q[0] - q[e], q[2] - q[e + 2], q[e + 1] - q[1]]); if (t !== now) solar.setDate(t); }
   landOn(solar.EARTH, onMap(at.lat, at.lon), 'sun', { token });
 }
+// The Moon's shadow (eclipse-chase.js)
+const onEarth = () => !!onSurface && !!surface?.active && onSurface.layer === 'sun' && onSurface.body === solar.EARTH;
+const moonChase = createChase({
+  solar, toast, emit: (type, d) => emitApi(type, d), surface: () => surface, standing: onEarth, landed: () => !!onSurface, home: atHome, paused(v) { params.paused = v; refreshGui(); },
+  toSpace() { landing = null; leaveSurface(); prank = null; },
+  async stand(ms, lat, lon) {
+    leaveSurface(); if (craft.on) setShip(false); if (sight.on) setEarth(false);
+    const token = landing = {}; prank = null; ensureToday();
+    await Promise.all([solar.earthMaps, readySurface()]); if (token !== landing) return false;
+    solar.resetSim(); solar.setDate(ms); surface.clearSky = true;
+    await landOn(solar.EARTH, onMap(lat, lon), 'sun', { token }); return token === landing && onEarth();
+  },
+});
+solar.eclipseFolder.add({ go: () => moonChase.start() }, 'go').name('Chase the Moon’s shadow');
 function surfaceFrame(dt) {
   marsTime(dt); marsPanel.update(); if (!onSurface || !surface.active) return;
+  if (onEarth()) moonChase.ground(dt); else { surface.setEclipse(null); moonChase.space(); }
   const ev = surface.update(dt);
   handleSurface(ev);
   if (!onSurface) return; // just took off
@@ -2170,6 +2189,7 @@ function frame(now, xrFrame) {
   viewFov += (wantFov - viewFov) * (1 - Math.exp(-4 * dtReal)); if (Math.abs(viewFov - wantFov) < 0.05) viewFov = wantFov;
   craft.fov = viewFov;
   const owner = orbitOwner(solar.owns, params.paused, sight.on, craft);
+  moonChase.space();
   marsTime(dtReal); marsPanel.update();
   const swarmReady = solar.step(dtReal, !galaxyRunning && (owner === 'solar' || owner === 'cruise'), viewFov);
   if (craft.local === 'sun') handlePilot(solar.pilotEvent);
@@ -2525,6 +2545,7 @@ const { api, emit: emitApi } = createApi({
   follow(name) { const p = [...(visitors?.live.everyone.values() ?? [])].find((q) => q.name === name), way = p && wayTo(p, knowPlaces); if (way) { followPlayer(way,p);return true; } if(p&&canLocate(p,knowPlaces)){ resolveWay(p,knowPlaces,visitors.live).then(to=>{if(to)followPlayer(to,p);else toast('That visitor could not be located.',5);});return true;} return false; },
   say: (text) => toast(text, 6),
   standAt(lat, lon, body = 'Earth') { if (body === 'Mars') { const to = earthPoint({ lat, lon }); if (to) marsOnFoot(to); return !!to; } const town = typeof lat === 'string' && TOWNS.find((n) => n.toLowerCase().startsWith(lat.trim().toLowerCase() || '?')); if (town) { toTown(town); return true; } const to = earthPoint({ lat, lon }); if (!to) return false; leaveSurface(); startOnEarth(to); return true; },
+  eclipse: (what) => (what === undefined ? moonChase.info() : what === false ? (moonChase.end(), true) : ['stand', 'space', 'glass', 'fast'].includes(what) ? moonChase.act(what) : moonChase.start(what)),
   findLife: () => goToLife(),
   mountains: () => toMountains(),
 });
@@ -2562,6 +2583,7 @@ start().then(() => skyReady).then(() => {
   if (visitors && query.has('meet')) followInvitation();
   else if (location.hash === '#sun') sunLife(true);
   else if (query.has('alps')) toMountains();        // ?alps: start on foot below the Grossglockner
+  else if (query.has('eclipse')) moonChase.start(query.get('eclipse')); // ?eclipse=Spain (or a date): along with the Moon's shadow
   else if (query.has('walk')) startOnEarth(earthPoint(query.get('walk'))); // ?walk: start on foot in Würzburg
 });
 renderer.setAnimationLoop(frame);   // not requestAnimationFrame: a headset brings its own frame clock

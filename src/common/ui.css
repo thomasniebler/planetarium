@@ -359,6 +359,32 @@ body.surface #beacon-status { display: none; }
 #players button:hover { background: #2a3850; }
 #players .close { min-width: 36px; font-size: 20px; }
 
+/* chasing a solar eclipse (src/galaxy/eclipse-chase.js) */
+#eclipse-card { position: fixed; z-index: 5; right: 276px; top: 64px; width: 268px; border-color: rgba(255,150,70,.45); background: linear-gradient(160deg, rgba(38,16,46,.88), rgba(10,12,26,.88)); }
+#eclipse-card header { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--ink-2); }
+#eclipse-card select, #eclipse-card button { font: inherit; color: #fff; background: rgba(8,12,20,.66); border: 1px solid rgba(255,255,255,.3); border-radius: 14px; padding: 5px 10px; cursor: pointer; touch-action: manipulation; }
+#eclipse-card .big { margin-top: 6px; font-size: 20px; font-weight: 600; color: #ffb070; font-variant-numeric: tabular-nums; }
+#eclipse-card .big.in { color: #ff6f9c; }
+#eclipse-card .now { font-variant-numeric: tabular-nums; color: var(--ink); min-height: 3.6em; }
+#eclipse-card .do { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+#eclipse-card .do button:first-child { background: #ff9a4d; border-color: #ffd0a6; color: #1d0d05; font-weight: 600; }
+@media (max-width: 960px) { #eclipse-card { right: 12px; top: 112px; } }
+body.touch #eclipse-card { right: auto; left: max(12px, env(safe-area-inset-left)); top: calc(max(10px, env(safe-area-inset-top)) + 92px); width: min(232px, 58vw); }
+body.touch #eclipse-card button { padding: 8px 11px; }
+body.touch.menu #eclipse-card { visibility: hidden; }
+/* on the ground of a phone the sky stays free: a flat bar above the stick and the buttons */
+body.touch #eclipse-card.ground { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 178px); width: auto; max-width: calc(100vw - 24px); padding: 6px 8px 8px; }
+body.touch #eclipse-card.ground :is(label, .now) { display: none; }
+body.touch #eclipse-card.ground header { float: right; }
+body.touch #eclipse-card.ground .big { margin-top: 0; font-size: 17px; line-height: 34px; }
+body.touch #eclipse-card.ground .do { clear: both; flex-wrap: nowrap; gap: 5px; margin-top: 4px; }
+body.touch[data-touch=drive] #eclipse-card.ground .do { display: none; }
+body.touch #eclipse-card.ground .do button { padding: 8px 9px; font-size: 12.5px; white-space: nowrap; }
+@media (max-height: 500px) {
+  body.touch #eclipse-card { top: max(10px, env(safe-area-inset-top)); left: 34vw; }
+  body.touch #eclipse-card.ground { top: max(6px, env(safe-area-inset-top)); bottom: auto; left: 30vw; }
+}
+
 /* life of the Sun (src/solar/sun-panel.js) */
 #sun-life { width: min(340px, 100%); max-height: calc(100dvh - 190px); overflow: auto; font-variant-numeric: tabular-nums; }
 #sun-life header { display: flex; justify-content: space-between; align-items: center; }
