@@ -453,6 +453,6 @@ body:has(#pizza:not([hidden])) #dock :is(#gravity, .facts) { display: none; }   
 #encounter-names { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
 #encounter-names div { position: absolute; left: 8px; top: -8px; font-size: 12px; color: var(--ink); text-shadow: 0 0 4px #000, 0 0 8px #000; white-space: nowrap; }
 #encounter-names :is(.ember, .tide) { left: -20px; font-size: 14px; font-weight: 600; letter-spacing: .08em; } #encounter-names .above { top: -26px; } #encounter-names .home { color: #ffd46a; font-weight: 600; }
-body.encounter :is(#touch, #dock, #help, #gravity, #speed, #event, #labels, .lil-gui.root), body.surface :is(#encounter, #encounter-names) { display: none; }
+body.encounter :is(#touch, #pizza, #dock, #help, #gravity, #speed, #event, #labels, .lil-gui.root), body.surface :is(#encounter, #encounter-names) { display: none; }
 @media (orientation: portrait) { #encounter { left: 0; right: 0; bottom: 0; width: auto; max-height: 46vh; padding: 8px 14px max(10px, env(safe-area-inset-bottom)); } #encounter .enc-sub { margin: 0; } #encounter .enc-now { min-height: 96px; } }
 @media (max-height: 500px) and (orientation: landscape) { #encounter { bottom: 8px; left: max(8px, env(safe-area-inset-left)); width: 330px; max-height: calc(100vh - 16px); } body.encounter #top { display: none; } }
