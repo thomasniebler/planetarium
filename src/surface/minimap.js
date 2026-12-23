@@ -75,6 +75,11 @@ function pen(ctx, sheet, where, x0, z0) {
 const box = (ctx, x, z, w, d, c, s) => {
   const a = w / 2 * c, b = w / 2 * s, p = -d / 2 * s, q = d / 2 * c; ctx.moveTo(x + a + p, z + b + q); ctx.lineTo(x - a + p, z - b + q); ctx.lineTo(x - a - p, z - b - q); ctx.lineTo(x + a - p, z + b - q); ctx.closePath();
 };
+// whether a line [x, z, x, z, ...] comes near a square: by the boxes round its pieces, for a long one may cross it without a point inside
+export function touches(p, X, Z, reach) {
+  for (let i = 0; i + 3 < p.length; i += 2) if (Math.min(p[i], p[i + 2]) < X + reach && Math.max(p[i], p[i + 2]) > X - reach && Math.min(p[i + 1], p[i + 3]) < Z + reach && Math.max(p[i + 1], p[i + 3]) > Z - reach) return true;
+  return false;
+}
 // real streets and houses (src/earth). Both of these stop after each stroke, for the picture not to wait
 function* inkTown(ctx, sheet, { place, ways, axes, R }) {
   const c = inPlace(axes, R, sheet.u); if (!c) return; const [X, Z] = c, reach = sheet.half, { r } = sheet;
@@ -95,7 +100,7 @@ function* inkTown(ctx, sheet, { place, ways, axes, R }) {
   }
   const most = r <= 200 ? 17 : r <= 800 ? 10 : r <= 3000 ? 7 : 5, kinds = [[], [], [], []];      // paths, streets, main roads, rails
   for (const e of r <= 800 ? ways.near(X, Z, reach) : ways.edges) {
-    if (e.cls >= 15 ? r > 3000 : e.cls >= most) continue; let seen = false; for (let i = 0; i < e.p.length && !seen; i += 2) seen = near(e.p[i], e.p[i + 1]); if (seen) kinds[e.cls >= 15 ? 3 : e.cls < 5 ? 2 : e.cls < 10 ? 1 : 0].push(e.p);
+    if (e.cls >= 15 ? r > 3000 : e.cls >= most) continue; if (touches(e.p, X, Z, reach)) kinds[e.cls >= 15 ? 3 : e.cls < 5 ? 2 : e.cls < 10 ? 1 : 0].push(e.p);
   }
   yield; line(kinds[0], 'rgba(255,255,255,.55)', Math.max(1.6, 1.2 * px), [4, 5]); yield; line(kinds[1], 'rgba(245,243,236,.85)', Math.max(5, 1.6 * px)); yield;
   line(kinds[3], 'rgba(30,30,34,.9)', Math.max(2.5, 2 * px)); yield; line(kinds[2], 'rgba(50,38,20,.8)', Math.max(10, 5 * px)); line(kinds[2], '#f7dc8a', Math.max(7, 3 * px));

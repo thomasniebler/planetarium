@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createField } from '../src/surface/field.js';
 import { siteLatLon } from '../src/solar/site.js';
 import { placeAxes } from '../src/surface/localground.js';
-import { bearings, markAt, nextScale, northUp, scaleBar, scalesFor, survey } from '../src/surface/minimap.js';
+import { bearings, markAt, nextScale, northUp, scaleBar, scalesFor, survey, touches } from '../src/surface/minimap.js';
 import { SPECS } from '../src/surface/test-specs.js';
 import { surfaceForTest } from './support/surface.mjs';
 
@@ -56,4 +56,9 @@ test('every world has a map, with the ship on it', async (t) => {
     if (!gas) { s.update(1 / 60); assert.ok(!D.minimap.sheet || D.minimap.sheet.r === 200); }
     s.leave(); assert.ok(!D.minimap.shown && !D.minimap.sheet && s.map === null, `${kind}: gone`);
   }
+});
+
+test('a street that crosses the sheet is on it, also without a bend there', () => {
+  assert.ok(touches([-900, 40, 900, 60], 0, 0, 320)); assert.ok(touches([5000, 5000, 0, 900, 10, -900], 0, 0, 320));
+  assert.ok(!touches([-900, 400, 900, 400], 0, 0, 320)); assert.ok(!touches([400, -900, 400, 900], 0, 0, 320));
 });
