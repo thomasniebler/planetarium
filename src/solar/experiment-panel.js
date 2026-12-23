@@ -1,3 +1,4 @@
+import { setupGenesis } from './genesis-panel.js';
 import { setupTransits } from './transit-panel.js';
 import { setupResearch } from './research-panel.js';
 import { research } from './research-client.js';
@@ -22,6 +23,7 @@ const cancelBatch = setupFlybys(dialog.querySelector('#flyby-lab'));
 const signals = setupSignals(dialog.querySelector('#signals-lab'));
 setupTransits(dialog.querySelector('#transits-lab'));
 const cancelResearch = setupResearch(dialog.querySelector('#research-lab'));
+const genesis = setupGenesis(dialog.querySelector('#genesis-lab'));
 window.planetariumResearch = research; // usable even when WebGL is unavailable
 let worker, samples;
 
@@ -39,6 +41,7 @@ function select(button) {
     document.getElementById(b.getAttribute('aria-controls')).hidden = b !== button;
   }
   if (dialog.open && !dialog.querySelector('#signals-lab').hidden) signals.enter();
+  if (dialog.open && !dialog.querySelector('#genesis-lab').hidden) genesis.enter();
 }
 for (const b of switches) b.onclick = () => select(b);
 
@@ -79,6 +82,7 @@ function show() {
   window.dispatchEvent(new Event('blur'));
   dialog.showModal();
   if (!dialog.querySelector('#signals-lab').hidden) signals.enter();
+  if (!dialog.querySelector('#genesis-lab').hidden) genesis.enter();
 }
 
 export function openExperiment(id) {
@@ -87,8 +91,8 @@ export function openExperiment(id) {
 }
 
 function load() {
-  if (['#flybys', '#signals', '#transits', '#research'].includes(location.hash)) {
-    const id = { '#flybys': 'flyby', '#signals': 'signals', '#transits': 'transits', '#research': 'research' }[location.hash];
+  if (['#flybys', '#signals', '#transits', '#research', '#genesis'].includes(location.hash)) {
+    const id = { '#flybys': 'flyby', '#signals': 'signals', '#transits': 'transits', '#research': 'research', '#genesis': 'genesis' }[location.hash];
     select(dialog.querySelector(`.lab-switch [aria-controls="${id}-lab"]`));
     show();
     return;
@@ -111,7 +115,7 @@ dialog.querySelector('#close-experiment').addEventListener('click', () => dialog
 dialog.addEventListener('close', () => {
   leave();
   const url = new URL(location.href);
-  if (/^#(scenario(=|$)|flybys$|signals$|transits$|research$)/.test(url.hash)) url.hash = '';
+  if (/^#(scenario(=|$)|flybys$|signals$|transits$|research$|genesis$)/.test(url.hash)) url.hash = '';
   url.searchParams.delete('experiment');
   if (url.href !== location.href) history.replaceState(history.state, '', url.href);
 });

@@ -1,0 +1,9 @@
+# Genesis: two possible histories
+
+Open **Experiments → Genesis**, search for *Genesis*, or open `/#genesis`. Choose a seed, original habitability, changed habitability, impact frequency and the intervention age. Compare two timelines for 5 billion fictional years; scrub to any 10-million-year boundary or export the versioned recipe and both traces as JSON. The experiment is wholly local and never changes the universe you are flying in.
+
+The model is deliberately invented: five ordinal stages from sterile to spacefaring; each 10 Myr epoch has a random impact occurrence, severity and advancement roll. Both branches use exactly the same three random draws per epoch. Impact frequency is `0.005 + 0.09 * hazard/100`; habitability scales advancement by its squared normalized value and modulates resistance to setbacks. An impact causing a setback cancels advancement that epoch. An intervention changes the habitability index from its selected boundary onward; the sample at that boundary is still the pre-intervention state. This is a toy qualitative counterfactual, not a model calibrated on Earth or other planets, and the five stages are not inevitable evolutionary goals.
+
+For a control, set the intervention habitability equal to the original. The histories must be identical. A single seed is illustrative, not statistical evidence. In code, `simulateGenesis(recipe)` accepts integer seed, habitability, after, hazard, interventionMyr and version 1; each branch has exactly 501 samples. `genesisAt(run, myr)` exposes only events up to the selected time. Test: `node --test tests/genesis.test.mjs`.
+
+Future iterations: ensemble statistics with fixed shared seeds, explicit branches rather than global history changes, coarse model → on-demand generated surface. No per-NPC/year simulation or persistent world mutations in v1.
