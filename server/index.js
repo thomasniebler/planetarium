@@ -16,6 +16,7 @@ const HOUSE = { door: DOOR, path: '/live', origins: ['https://planetarium.thomas
 
 export function createLive(options = {}) {
   const o = { ...HOUSE, ...options }, rooms = createRooms(), addresses = new Map();
+  const metric = o.metric; // optional local benchmark observer; no visitor data or telemetry by default
   const http = createServer((req, res) => {
     const answer = (code, body = {}) => { if (!res.headersSent) res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body)); };
     if (req.method === 'GET' && req.url === `${o.path}/health`) return answer(200, { ok: true, online: rooms.size, rooms: rooms.rooms, remarks: !!o.remarks, addresses: !!addressOf(req) });     // addresses: does the proxy name the visitor's?
@@ -41,7 +42,7 @@ export function createLive(options = {}) {
   const mayEnter = (req) => { if (o.door === null) return true; const key = /^key\.([\w-]{1,64})$/.exec(req.headers['sec-websocket-protocol'] ?? '')?.[1]; return !!key && timingSafeEqual(createHash('sha256').update(key).digest(), Buffer.from(o.door, 'hex')); };
 
   http.on('upgrade', (req, socket, head) => {
-    const no = (code, why) => { socket.on('error', () => {}); socket.end(`HTTP/1.1 ${code} ${why}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`); };
+    const no = (code, why) => { metric?.('rejected', 1); socket.on('error', () => {}); socket.end(`HTTP/1.1 ${code} ${why}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`); };
     const address = addressOf(req);
     if (req.url?.split('?')[0] !== o.path) return no(404, 'Not Found');
     if (!o.origins.includes(req.headers.origin)) return no(403, 'Forbidden');
@@ -53,12 +54,25 @@ export function createLive(options = {}) {
   function meet(ws, address) {
     if (address) addresses.set(address, (addresses.get(address) ?? 0) + 1);
     // whoever does not keep up with what is sent is let go, so that nothing piles up here
-    const p = rooms.enter((msg) => { if (ws.readyState !== ws.OPEN) return; if (ws.bufferedAmount > o.backlog) ws.terminate(); else ws.send(JSON.stringify(msg)); });
+    const p = rooms.enter((msg) => {
+      if (ws.readyState !== ws.OPEN) return;
+      if (ws.bufferedAmount > o.backlog) { metric?.('slow', 1); ws.terminate(); return; }
+      const payload = JSON.stringify(msg);
+      if (metric) {
+        metric('outBytes', Buffer.byteLength(payload)); metric('outMessages', 1);
+        if (msg.t === 'at') metric('poseRecords', msg.players.length);
+        if (msg.t === 'sky') metric('skyRecords', msg.at.length);
+        metric('backlog', ws.bufferedAmount);
+      }
+      ws.send(payload);
+    });
+    metric?.('connected', 1);
     let left = o.burst, last = performance.now(); ws.alive = true;
     ws.on('pong', () => { ws.alive = true; });
     ws.on('error', () => {});                  // (too long, not UTF-8 …: ws closes the connection itself)
     ws.on('message', (data, binary) => {
       if (ws.readyState !== ws.OPEN) return;
+      if (metric) { metric('inBytes', data.length); metric('inMessages', 1); }
       const now = performance.now(); left = Math.min(o.burst, left + (now - last) / 1000 * o.perSecond) - 1; last = now;
       if (left < 0) return ws.close(1008, 'too many messages');
       let m = null; if (!binary) try { m = JSON.parse(data); } catch { /* not ours */ }
@@ -66,12 +80,16 @@ export function createLive(options = {}) {
       if (!ours) ws.close(1008, 'not understood');
     });
     ws.on('close', () => {
-      rooms.exit(p); if (!address) return;
+      metric?.('disconnected', 1); rooms.exit(p); if (!address) return;
       const n = addresses.get(address) - 1; if (n > 0) addresses.set(address, n); else addresses.delete(address);
     });
   }
 
-  const tick = setInterval(() => rooms.tick(), o.tickMs), sky = setInterval(() => rooms.tickSky(), o.skyMs);
+  function measured(kind, f) {
+    if (!metric) return f();
+    const start = performance.now(); f(); metric(kind, performance.now() - start);
+  }
+  const tick = setInterval(() => measured('tickMs', rooms.tick), o.tickMs), sky = setInterval(() => measured('skyMs', rooms.tickSky), o.skyMs);
   // the proxy cuts quiet connections after a few minutes, and dead ones have to go
   const ping = setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, o.pingMs);
   return {
