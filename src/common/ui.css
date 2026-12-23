@@ -422,20 +422,49 @@ body.sun-life #dock :is(#gravity, .facts, #credits, #curve) { display: none; }
 }
 
 /* the lateral drive (src/galaxy/lateral.js) and the neighbouring universe it shows */
-#lateral { position: fixed; z-index: 21; top: 138px; left: 16px; width: min(360px, calc(100vw - 32px)); max-height: calc(100vh - 156px); overflow: auto; box-sizing: border-box; padding: 10px 14px 12px;
+:is(#lateral, #histories) { position: fixed; z-index: 21; top: 138px; left: 16px; width: min(360px, calc(100vw - 32px)); max-height: calc(100vh - 156px); overflow: auto; box-sizing: border-box; padding: 10px 14px 12px;
   color: var(--ink); background: #150f22ec; border: 1px solid #7d5fb0; border-radius: 10px; }
-#lateral[hidden], #lateral [hidden], body.surface #lateral { display: none; }
-#lateral .lat-head span, #lateral .sub { color: #c79bff; }
-#lateral p { margin: 4px 0; }
-#lateral summary { cursor: pointer; color: #c79bff; }
-@media (max-width: 700px) { #lateral { padding: 8px 12px 10px; } #lateral .sub { display: none; } }  /* the heading still says so */
-#lateral .warn { color: #ffcf8a; }
-#lateral input { width: 100%; margin: 8px 0 0; accent-color: #c79bff; height: 24px; }
-#lateral .lat-marks { position: relative; height: 18px; margin: 0 8px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-#lateral .lat-marks i { position: absolute; transform: translateX(-50%); font-style: normal; }
-#lateral .lat-buttons { display: flex; gap: 8px; margin-top: 8px; }
-#lateral button { min-height: 40px; padding: 0 16px; font: inherit; color: var(--ink); background: #2a1f40; border: 1px solid #7d5fb0; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
-#lateral button:disabled { opacity: .45; cursor: default; }
+:is(#lateral, #histories)[hidden], :is(#lateral, #histories) [hidden], body.surface :is(#lateral, #histories) { display: none; }
+:is(#lateral, #histories) .lat-head span, :is(#lateral, #histories) .sub { color: #c79bff; }
+:is(#lateral, #histories) p { margin: 4px 0; }
+:is(#lateral, #histories) summary { cursor: pointer; color: #c79bff; }
+@media (max-width: 700px) { :is(#lateral, #histories) { padding: 8px 12px 10px; } :is(#lateral, #histories) .sub { display: none; } }  /* the heading still says so */
+:is(#lateral, #histories) .warn { color: #ffcf8a; }
+:is(#lateral, #histories) input { width: 100%; margin: 8px 0 0; accent-color: #c79bff; height: 24px; }
+:is(#lateral, #histories) .lat-marks { position: relative; height: 18px; margin: 0 8px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+:is(#lateral, #histories) .lat-marks i { position: absolute; transform: translateX(-50%); font-style: normal; }
+:is(#lateral, #histories) .lat-buttons { display: flex; gap: 8px; margin-top: 8px; }
+:is(#lateral, #histories) button { min-height: 40px; padding: 0 16px; font: inherit; color: var(--ink); background: #2a1f40; border: 1px solid #7d5fb0; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
+:is(#lateral, #histories) button:disabled { opacity: .45; cursor: default; }
+/* the tree of histories (src/galaxy/history-panel.js) */
+#histories { border-color: var(--c, #c79bff); }
+#histories .lat-text { min-height: 84px; }
+#histories .cause { color: var(--c); }
+#histories svg { display: block; width: 100%; margin-top: 4px; touch-action: manipulation; }
+#histories g { cursor: pointer; opacity: .62; outline: none; }
+#histories g path { fill: none; stroke: var(--c); }
+#histories g rect { fill: transparent; }
+#histories g text { fill: var(--c); font-size: 11px; }
+#histories g:hover, #histories g:focus-visible, #histories g.on, #histories g.here { opacity: 1; }
+#histories g:focus-visible rect { stroke: var(--c); stroke-dasharray: 2 3; }
+#histories g.on path { filter: drop-shadow(0 0 5px var(--c)) brightness(1.25); }
+#histories g.on text { font-weight: 700; }
+#histories .now { stroke: #fff; stroke-width: 1; stroke-dasharray: 2 3; opacity: .8; pointer-events: none; }
+#histories .his-age { display: flex; gap: 8px; align-items: center; }
+#histories .his-age input { margin: 0; accent-color: var(--c); }
+#histories .play { min-width: 44px; padding: 0 8px; }
+/* on a phone: the tree above, the rest below, and between them the Earth */
+@media (max-width: 700px) {
+  #histories { inset: 0; width: auto; max-height: none; padding: 0; border: 0; border-radius: 0; background: none; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+  #histories > div { pointer-events: auto; background: #150f22ec; padding: 8px 14px; }
+  #histories .his-top { padding-top: max(8px, env(safe-area-inset-top)); border-bottom: 1px solid var(--c); }
+  #histories .his-bottom { padding-bottom: max(10px, env(safe-area-inset-bottom)); border-top: 1px solid var(--c); }
+  #histories svg { height: min(27vh, 210px); }
+  #histories .lat-text { min-height: 78px; }
+  #histories .cause { display: none; }
+  body.histories #touch { display: none; }
+}
+@media (max-height: 500px) and (min-width: 701px) { #histories { top: 8px; max-height: calc(100vh - 16px); } body.histories #touch { display: none; } }
 .ghost { position: absolute; left: 0; top: 0; pointer-events: none; color: #d9bcff; font-size: 11px; text-shadow: 0 1px 3px #000; white-space: nowrap; }
 .ghost::before { content: ""; position: absolute; left: -7px; top: -7px; width: 12px; height: 12px; border: 1.5px solid #c79bff; border-radius: 50%; }
 .ghost { text-indent: 12px; }

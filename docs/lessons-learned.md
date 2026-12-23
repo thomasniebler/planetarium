@@ -178,7 +178,15 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **What surprised us:** the usual colour correction for rust turned Viking's dark basalt blue, just where one expects a sea. And growing plants on standing ground would have meant changing everything at once; the ground is built anew behind a cloud of steam instead, and grows afterwards.
 - *Not verified:* a real phone, a real graphics card, VR.
 
-## 2026-12-23 · LL-31: A shadow is a very sharp ruler (Claude)
+## 2026-12-23 · LL-31: Other histories of the Earth (Claude, #111)
+
+- **Same dice, other world.** All branches share one seed and draw the same numbers, so that a branch *is* our past up to its fork, and a test can compare every epoch. Two worlds with dice of their own would only have looked alike.
+- **Search the seed, then write the text.** A seed that fulfilled every wish for the story did not turn up among some hundred million. Taking the best one and writing the story from what its dice say was quicker and gave better stories: purple seas that die out and come back. A test holds the text to the dice.
+- **One globe for two worlds.** The comparison cuts one shader globe along a seam on the screen instead of drawing two planets. In software rendering a frame took 70 ms instead of 57 (median, phone size).
+- **What surprised us:** on the phone the panel lay exactly over the Earth it was about, the second time after the lateral drive (LL-25). The numbers were all fine; only the picture showed it. *Lesson:* a panel about an object must be laid out round it, here the tree above and the slider below, and the phone picture belongs at the start of the work, not at the end.
+- *Not verified:* a real phone, a real graphics card, VR.
+
+## 2026-12-23 · LL-32: A shadow is a very sharp ruler (Claude)
 
 - **Observation and evidence:** the Moon's shadow on the Earth (`src/solar/eclipse.js`) magnifies every mistake: half an arc minute in the direction of Sun or Moon is about 55 km on the ground. The mean orbits the page starts from are good enough for the eye, not for this. So the first thing built was the comparison with NASA's tables (`tests/eclipse.test.mjs`), and only then a picture.
 - **Decision:** the Moon is placed by Meeus' series next to the page's *own* Sun, not at its absolute place. An eclipse needs the difference of the two to be right. Central line within about 20 km, times within 13 s.
