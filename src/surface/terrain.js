@@ -351,7 +351,7 @@ export const DETAIL = {
   city: { a: 'sand', b: 'sand', size: [2.4, 2.4, 2.7], w: [0.35, 0.3, 0.2], mask: '0.0', steep: [2, 3], deep: [0.004, 0.004], hue: 0.4, wet: 'street * 0.4' },
 };
 // what lies on the ground at a place: that of its kind, changed by its climate zone (zones.js)
-export const detailOf = (spec) => ({ mask: 1, patch: 0, tint: [0, 0], ...DETAIL[isHazyIce(spec) ? 'hazy' : DETAIL[spec.kind] ? spec.kind : 'rock'], ...ZONES[spec.site?.zone]?.ground });
+export const detailOf = (spec) => ({ maskK: 1, patch: 0, tint: [0, 0], ...DETAIL[isHazyIce(spec) ? 'hazy' : DETAIL[spec.kind] ? spec.kind : 'rock'], ...ZONES[spec.site?.zone]?.ground });
 // The uniforms for it. Another zone's pictures can be put into the same material on the way (zoneTo), hence slots for them.
 const slot = (ref) => ({ ref, get value() { return this.ref.value; } });
 const SCANS = (d) => [d.a, d.b, d.r ?? 'rock'].flatMap((n) => [n, `${n}-c`]), SLOTS = ['tGA', 'tCA', 'tGB', 'tCB', 'tGR', 'tCR'];
@@ -363,7 +363,7 @@ function detailUniforms(spec, env) {
 // k: how strongly the scans show, 1: fully (on the way from one zone into another they fade out and in again)
 function setDetail(u, spec, k) {
   const d = detailOf(spec), hue = (n) => HUES[n] ?? [1, 1, 1];
-  u.uGW.value.set(...d.w).multiplyScalar(k); u.uGSize.value.set(...d.size); u.uGDeep.value.set(...d.deep).multiplyScalar(k); u.uGHue.value = d.hue * k; u.uPatch.value.set(d.mask, d.patch);
+  u.uGW.value.set(...d.w).multiplyScalar(k); u.uGSize.value.set(...d.size); u.uGDeep.value.set(...d.deep).multiplyScalar(k); u.uGHue.value = d.hue * k; u.uPatch.value.set(d.maskK, d.patch);
   u.uTintA.value.set(...hue(d.a), d.tint[0] * k); u.uTintB.value.set(...hue(d.b), d.tint[1] * k);
 }
 const TUFT = [1, 1], tuftOf = (spec) => ZONES[spec.site?.zone]?.grass ?? TUFT;
