@@ -152,6 +152,7 @@ export function createEncounter({ scene, camera, glow, root, low, host }) {
       if (!on.turned) {
         view.stage.quaternion.copy(camera.quaternion).multiply(q.setFromAxisAngle(v.set(0, 0, 1), portrait() ? Math.PI / 2 : 0)); view.stage.scale.setScalar(R);
         if (s >= T.zoom && distance < 1.15 * d.near) on.turned = true;
+        else if (s >= T.zoom) host.fly(d.near, on.side);   // a finger on the screen stops the flight: take it up again until we are there
       }
       // keep the picture in the part of the window the panel leaves free, and the whole journey in the middle of it
       const { x, y } = room(), far = Math.max(0, Math.min(1, (distance / d.near - 2) / 4)), px = innerHeight / 2 / Math.tan(camera.fov / 2 * Math.PI / 180);
