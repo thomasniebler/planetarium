@@ -543,3 +543,32 @@ body:has(#pizza:not([hidden])) #dock :is(#gravity, .facts) { display: none; }   
 body.encounter :is(#touch, #pizza, #dock, #help, #gravity, #speed, #event, #labels, .lil-gui.root), body.surface :is(#encounter, #encounter-names) { display: none; }
 @media (orientation: portrait) { #encounter { left: 0; right: 0; bottom: 0; width: auto; max-height: 46vh; padding: 8px 14px max(10px, env(safe-area-inset-bottom)); } #encounter .enc-sub { margin: 0; } #encounter .enc-now { min-height: 96px; } }
 @media (max-height: 500px) and (orientation: landscape) { #encounter { bottom: 8px; left: max(8px, env(safe-area-inset-left)); width: 330px; max-height: calc(100vh - 16px); } body.encounter #top { display: none; } }
+
+/* "What can I do here?" (src/ideas.js): a sheet at the bottom, the planets stay in view above it */
+nav.scenes button.ideas-button, #ideas-pill { font: inherit; font-size: 12px; font-weight: 600; color: #1b1204; background: #ffd46a; border: 1px solid #ffe9b0; border-radius: 16px; cursor: pointer; touch-action: manipulation; }
+nav.scenes button.ideas-button:hover { color: #000; background: #ffe39a; }
+#ideas-pill { display: none; position: fixed; z-index: 3; top: max(10px, env(safe-area-inset-top)); right: calc(max(12px, env(safe-area-inset-right)) + 78px); padding: 9px 14px; font-size: 13px; }
+#ideas { position: fixed; z-index: 30; left: 50%; bottom: 0; transform: translateX(-50%); box-sizing: border-box; width: min(1000px, 100vw); max-height: min(68vh, 640px); max-height: min(68dvh, 640px); display: flex; flex-direction: column;
+  color: var(--ink); background: rgba(10,13,24,.95); border: 1px solid #ffd46a66; border-bottom: 0; border-radius: 16px 16px 0 0; box-shadow: 0 -10px 50px #000a; }
+#ideas[hidden] { display: none; }
+#ideas header { flex: none; display: flex; justify-content: space-between; gap: 8px; padding: 12px 6px 8px 16px; }
+#ideas h2 { margin: 0; font-size: 18px; color: var(--ink-strong); }
+#ideas p { margin: 2px 0 0; color: var(--ink-2); }
+#ideas .ideas-close { flex: none; width: 44px; height: 44px; font-size: 26px; line-height: 1; color: var(--ink); background: none; border: 0; cursor: pointer; touch-action: manipulation; }
+#ideas .ideas-body { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 2px max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+#ideas .ideas-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(140px, 23%), 1fr)); gap: 10px; }
+#ideas .idea { display: flex; flex-direction: column; gap: 2px; padding: 0 0 8px; overflow: hidden; text-align: left; font: inherit; color: var(--ink); background: #151b2b; border: 1px solid #33405a; border-radius: 10px; cursor: pointer; touch-action: manipulation; }
+#ideas .idea:is(:hover, :focus-visible) { border-color: #ffd46a; }
+#ideas .idea:active { background: #26304a; }
+#ideas .idea img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; margin-bottom: 4px; background: #0a0e18; }
+#ideas .idea > :not(img) { padding: 0 10px; }
+#ideas .idea b { font-size: 14px; line-height: 1.25; color: var(--ink-strong); }
+#ideas .idea span { font-size: 12px; line-height: 1.35; color: #b9c5d8; }
+#ideas .idea small { margin-top: auto; padding-top: 3px; font-size: 11px; color: #ffd46a; }
+#ideas .ideas-foot { margin: 10px 4px 0; font-size: 12px; }
+body:not(.touch) #ideas { left: calc((100vw - 262px) / 2); width: min(960px, 100vw - 286px); }   /* beside the control panel */
+@media (max-width: 700px) { #ideas .idea img { aspect-ratio: 2; } }
+@media (max-height: 500px) { #ideas { max-height: 88vh; max-height: 88dvh; } }
+@media (max-width: 700px), (max-height: 500px) { body.touch:is([data-touch=space], [data-touch=earth]):not(.menu) #ideas-pill { display: block; }
+  body.touch:is([data-touch=space], [data-touch=earth]) #top :is(.date, #speed) { margin-right: 74px; } }   /* beside the button; the messages below keep their width */
+body.encounter #ideas-pill, body.startup-failed :is(#ideas, #ideas-pill) { display: none !important; }
