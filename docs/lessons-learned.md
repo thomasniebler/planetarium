@@ -112,3 +112,10 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Lesson / tradeoff:** A test for forgotten things must not work from a list of known things. This one looks at everything in the scene and has a short list of exceptions with reasons.
 - **Trap:** on a planet of 700 km radius a change of frame moves things by 4.5 m, on Mars by 1 m. The small one makes a mistake stand out from ordinary movement.
 - **Not covered:** normal quality (grass, stones, clouds), workers, pictures, flights and take-off (#65 would not have been caught), Würzburg and the Grossglockner with their measured ground, dust in the air, and city worlds in the frame test, since they deal out their houses anew.
+
+## 2026-12-23 · LL-23: A map that owes nothing to the frame (Claude)
+
+- **Observation and evidence:** the map on the ground (`src/surface/minimap.js`) shows every world without a line of its own for any of them, because LL-12's height function answers for any place and any grid. A finished sheet hangs on a place of the globe instead of the frame of the moment, so it is not in `reframe` and cannot be forgotten there.
+- **What surprised us:** the sampling was cheap (160 × 160 heights, spread over many pictures); the ink was not. Drawing Würzburg's streets and houses in one go held one picture up for 45 ms, stroke by stroke on a second sheet at most 25 ms (software canvas, once per sheet). The mean over a drive at 326 km/h was 0.2 ms per picture.
+- **Lesson / tradeoff:** tie new things to the globe where they do not have to stand in the scene. And measure the worst picture, not only the mean.
+- **Not covered:** a real phone. The knobs are `N`, `SHEET` and `SLICE`.

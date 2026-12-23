@@ -207,6 +207,8 @@ or dwarf planet – and on to other stars and land on their planets too.
   estimated). Who drives or walks where, parked cars, timetables and everything anyone says are invented. Elsewhere there are herds of animals that live in
   the region (17 species with real sizes and facts, rough ranges, invented individuals). They graze, walk, and run when you come too close. E talks to people
   and reads field notes. The laser hurts nobody here. You can walk and drive over the bridges. Map data: `tools/earth/fetch-ways.py`, `build-ways.py`.
+- **Map on the ground** (`src/surface/minimap.js`): a round one on every world, turned the way you look; K or a tap changes the scale (200 m to 10 km). It samples the ground's own height function and the measured
+  streets, railways and houses round Würzburg, so it is as real or invented as the ground itself. Beings that might attack and the speed camera on Mars are not marked. Gas giants have only the platform on it.
 - **Rover**: a buggy waits next to the ship wherever there is solid ground (not on gas giants). E gets in and out, WASD or the arrow keys drive,
   Shift fires the booster, Space brakes all four wheels (held in the air, with WASD: flips and rolls; S alone dives), C changes the view (behind, cockpit,
   wheel), L the lights, R puts it back on its wheels, V calls it to you. Speed is limited by the real air (about 60 km/h in the soup of

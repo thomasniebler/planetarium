@@ -88,7 +88,7 @@ const params = {
   speedExp: Number((FAR_START && query.get('speed')) || 2),
   paused: query.has('paused') || (FAR_START && !(query.has('run') || query.has('t') || query.has('speed'))),
   focus: 'Local Group', goto: '–', constellation: '–',
-  brightness: 0.7, paths: true, labels: true, sound: false,
+  brightness: 0.7, paths: true, labels: true, map: true, sound: false,
   constellations: true, photos: true, milkyway: true, exo: true, web: true,
   rewind: 0, // 0 = today … 1 = the Big Bang (log scale in redshift)
   lightTime: query.get('light') !== '0', novaExp: -1.6, disk: query.get('disk') !== '0',
@@ -994,6 +994,7 @@ fView.add(params, 'focus', FOCI).name('Focus').onChange(setFocus);
 fView.add(params, 'brightness', 0.2, 5, 0.01).name('Brightness');
 fView.add(params, 'paths').name('Galaxy paths');
 fView.add(params, 'labels').name('Labels').onChange((v) => { labelRoot.style.display = v ? '' : 'none'; });
+const mapCtl = fView.add(params, 'map').name('Map (on the ground)');
 
 gui.add(params, 'sound').name('Sound (M)').onChange((v) => setSound(v));
 gui.add({ forget: () => forgetMe() }, 'forget').name('Forget me (city peoples)');
@@ -1169,8 +1170,8 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
 skyReady.then(refreshSearch);
 const HELP_EARTH = 'drag: look around · wheel: zoom in · click a name: turn to it · E or Esc: back into space · ?: manual';
 const HELP_SHIP = 'W / S or wheel: faster / slower · drag or arrows: steer · Q / E: roll · click a name: turn towards it · J: fly there by itself · space: fire · Y: switch weapon · V: ship view · X: stop · G: next drive · , / . : time-lapse · R: relativistic view · Esc: leave the ship · ?: manual';
-const HELP_DRIVE = 'W A S D or arrow keys: drive · Shift: booster · Space: handbrake; in the air, with W A S D: tricks · C: view · L: lights · R: upright · F or click: laser · E: get out · ?: manual';
-const HELP_WALK = 'click: look with the mouse (Esc frees it) · W A S D: walk · Shift: run · space: jump · C: dive (in water) · F or click: laser · E: pick up / talk · G: drop · H: drink · P: you know · V, B: call the rover, the ship · T at the ship: take off · ?: manual';
+const HELP_DRIVE = 'W A S D or arrow keys: drive · K: map scale · Shift: booster · Space: handbrake; in the air, with W A S D: tricks · C: view · L: lights · R: upright · F or click: laser · E: get out · ?: manual';
+const HELP_WALK = 'click: look with the mouse (Esc frees it) · W A S D: walk · Shift: run · space: jump · C: dive (in water) · F or click: laser · E: pick up / talk · G: drop · H: drink · P: you know · K: map scale · V, B: call the rover, the ship · T at the ship: take off · ?: manual';
 const HELP_LOCAL = 'W / S or wheel: throttle · Shift: boost · drag or arrows: steer · Q / E: roll · click a name (a planet or a star): turn towards it · J: fly there by itself · L: land on the nearest body · space: fire · Y: switch weapon · V: ship view · X: stop · Esc: leave the ship · ?: manual';
 let shipInfo = null;
 const fmtYears = (y) => (y < 60 / 3.15576e7 ? `${(y * 3.15576e7).toPrecision(2)} seconds` : y < 3600 / 3.15576e7 ? `${(y * 525960).toFixed(1)} minutes` : y < 1 / 365.25 ? `${(y * 8766).toFixed(1)} hours` : y < 1 ? `${(y * 365.25).toFixed(1)} days` : y < 1e4 ? `${y.toFixed(y < 100 ? 2 : 0)} years`
@@ -1333,7 +1334,7 @@ const tally = { galaxies: 0, creatures: 0, sages: 0, buildings: 0, rocks: 0, tre
 const gravityPanel = createGravityPanel(document.getElementById('gravity'));
 let carrying = [];                 // what the astronaut has with them, from world to world
 let surface = null, surfaceLoading = null, onSurface = null, surfacePanel = '';
-const surfaceHud = { say: (text, seconds = 5) => toast(text, seconds), setPanel: (html) => { surfacePanel = html; }, soundOn: () => params.sound, toggleSound: () => setSound(!params.sound) };
+const surfaceHud = { say: (text, seconds = 5) => toast(text, seconds), setPanel: (html) => { surfacePanel = html; }, soundOn: () => params.sound, toggleSound: () => setSound(!params.sound), mapOn: () => params.map };
 
 // on board, close over a planet: it fills the view, and the stars' names would float on top of it
 const planetBelow = () => { if (!craft.local) return false; const L = LL(), st = L.pilot.state; return st.nearest > 0 && st.alt < 0.6 * L.radiusAU(st.nearest); };
@@ -2185,6 +2186,7 @@ const { api, emit: emitApi } = createApi({
       rover: (onSurface && surface?.rover) || null,
       at: (onSurface && surface?.active && surface.at) || null,
       can: (onSurface && surface?.active && surface.can) || null,
+      map: (onSurface && surface?.map) || null,
     };
   },
   goTo(name) { if (onSurface) return false; landing = null; if (craft.on) setShip(false); setFocus(name); return true; },
@@ -2203,6 +2205,10 @@ const { api, emit: emitApi } = createApi({
   act(what) { return !!(onSurface && surface?.act?.(what)); },
   walkTo(what) { return (onSurface && surface?.walkTo(what)) || false; },
   drive(how) { return (onSurface && surface?.drive(how)) || false; },
+  map(how) {
+    if (typeof how === 'boolean') { params.map = how; mapCtl.updateDisplay(); return true; }
+    return !!(onSurface && surface?.zoomMap(how));
+  },
   oops: (on) => oops(on),
   revenge: () => plutosRevenge(),
   minds: () => minds.list(),
