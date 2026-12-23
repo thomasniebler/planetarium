@@ -13,7 +13,8 @@ flowchart TB
     SIGNAL["Component · Signals<br/>civilizations · local-signals"]
     GEN["Component · Genesis<br/>genesis.js · seeded history"]
     TRANS["Component · Transit data<br/>transits.js"]
-    REAL["Component · F0 Reality registry<br/>reality.js · headless only"]
+    REAL["Component · F0 Reality registry<br/>reality.js"]
+    LAT["Component · F1 Lateral drive<br/>lateral.js · parallel.js + worker · ghost.js"]
     MODELS["Component · Shared physics<br/>physics.js · bodies.js"]
     WRK["Execution contexts · Worker jobs<br/>experiment / ensemble / research"]
     U --> D
@@ -24,7 +25,9 @@ flowchart TB
   end
   LIVE["Active Solar scene · independent Sim"]
   LIVE --> MODELS
-  REAL -. "F1 planned; not wired" .-> LIVE
+  LAT -->|addresses, tokens| REAL
+  LAT -->|checkpoint, install, restore| LIVE
+  LAT --> MODELS
   CLI["Node CLI tools / tests"] --> E & FW & SIGNAL
 ```
 

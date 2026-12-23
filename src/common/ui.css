@@ -349,3 +349,24 @@ body.surface #beacon-status { display: none; }
 #players button { flex: none; min-height: 36px; padding: 0 12px; color: inherit; background: #1d2738; border: 1px solid #43536f; border-radius: 8px; font: inherit; cursor: pointer; }
 #players button:hover { background: #2a3850; }
 #players .close { min-width: 36px; font-size: 20px; }
+
+/* the lateral drive (src/galaxy/lateral.js) and the neighbouring universe it shows */
+#lateral { position: fixed; z-index: 21; top: 138px; left: 16px; width: min(360px, calc(100vw - 32px)); max-height: calc(100vh - 156px); overflow: auto; box-sizing: border-box; padding: 10px 14px 12px;
+  color: var(--ink); background: #150f22ec; border: 1px solid #7d5fb0; border-radius: 10px; }
+#lateral[hidden], #lateral [hidden], body.surface #lateral { display: none; }
+#lateral .lat-head span, #lateral .sub { color: #c79bff; }
+#lateral p { margin: 4px 0; }
+#lateral summary { cursor: pointer; color: #c79bff; }
+@media (max-width: 700px) { #lateral { padding: 8px 12px 10px; } #lateral .sub { display: none; } }  /* the heading still says so */
+#lateral .warn { color: #ffcf8a; }
+#lateral input { width: 100%; margin: 8px 0 0; accent-color: #c79bff; height: 24px; }
+#lateral .lat-marks { position: relative; height: 18px; margin: 0 8px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+#lateral .lat-marks i { position: absolute; transform: translateX(-50%); font-style: normal; }
+#lateral .lat-buttons { display: flex; gap: 8px; margin-top: 8px; }
+#lateral button { min-height: 40px; padding: 0 16px; font: inherit; color: var(--ink); background: #2a1f40; border: 1px solid #7d5fb0; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
+#lateral button:disabled { opacity: .45; cursor: default; }
+.ghost { position: absolute; left: 0; top: 0; pointer-events: none; color: #d9bcff; font-size: 11px; text-shadow: 0 1px 3px #000; white-space: nowrap; }
+.ghost::before { content: ""; position: absolute; left: -7px; top: -7px; width: 12px; height: 12px; border: 1.5px solid #c79bff; border-radius: 50%; }
+.ghost { text-indent: 12px; }
+.ghost.gone { margin-top: 14px; color: #ffcf8a; }
+.ghost.gone::before { display: none; }

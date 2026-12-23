@@ -35,4 +35,15 @@ nav.back();
 - Each chart has continuous alpha [0,1] and two canonical endpoint stations. Selecting the first half is a no-op; the second half selects the target. An address always holds a reality ID, not a global w scalar. Same-anchor/time mapping is validated structurally; explicit materialization checks whether a body has merged. No automatic fallback.
 - Navigation holds an independent transient instance ID and one return address, not a second universe. Begin supersedes prior tokens, cancel clears pending state, commit rejects stale tokens, back restores the original address. The headless commit only switches an address and intentionally does not install physics/render state; F1 must finish preparation and check the token before atomic scene/ship update, including restoring actual camera/checkpoint on abort/return.
 
-F1 integration needs a UI/worker adapter and a real interactive smoke test. These are not shipped by F0.
+## The F1 adapter (#109)
+
+`src/solar/parallel.js` (model, also in a worker), `src/galaxy/lateral.js` (panel and transaction), `src/solar/ghost.js` (preview); the page's part is `lateral` in `universe.js` and `install` in `system.js`.
+
+- **One address per neighbour:** a root recipe that starts 365 whole days before today, and a branch from its first day with one `mass` command for Jupiter. Links lead from home only. In a neighbour the only way is back.
+- **The state is not `materialize()`.** The live view places moons by the date (`datedMoons`), the replay does not, so moons would jump. The worker takes a checkpoint of the running simulation instead, integrates it back to the branch's day, applies the branch's mass and integrates forward to the same moment. The address names the recipe; it does not promise the bytes of `materialize()`.
+- **Control:** with factor 1 every body returns to within 1 km (in practice to rounding).
+- **Preconditions:** nothing blown up, merged, summoned or made heavier. Merged bodies cannot be separated by integrating backwards.
+- **Order:** prepare, check the token's station, install simulation and ship, commit. A missing anchor is named, and the button then names the body one arrives at instead.
+- **Home** is the checkpoint taken at the jump: simulation, car and teapot, ship, course and throttle. No time passes there. Setting a date ("Back to today") also ends the branch.
+- **Bounds:** one worker, one neighbour at a time, four at most, closed with the panel. The preview is up to 17 lines and names, no second scene.
+

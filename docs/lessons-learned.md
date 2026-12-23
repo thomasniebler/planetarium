@@ -119,3 +119,11 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **What surprised us:** the sampling was cheap (160 × 160 heights, spread over many pictures); the ink was not. Drawing Würzburg's streets and houses in one go held one picture up for 45 ms, stroke by stroke on a second sheet at most 25 ms (software canvas, once per sheet). The mean over a drive at 326 km/h was 0.2 ms per picture.
 - **Lesson / tradeoff:** tie new things to the globe where they do not have to stand in the scene. And measure the worst picture, not only the mean.
 - **Not covered:** a real phone. The knobs are `N`, `SHEET` and `SLICE`.
+
+## 2026-12-23 · LL-24: Into another universe and back (Claude)
+
+- **Observation and evidence:** the lateral drive (#109) gets its neighbours by integrating the *running* system back a year, changing Jupiter and integrating forward again. With nothing changed, every body returns to within rounding (`tests/parallel.test.mjs` allows 1 km). About a second in Node for one neighbour.
+- **What surprised us:** replaying the recipe from the catalogue would have been simpler and wrong: the live view places the moons by the date, the replay does not, so they would have jumped on every crossing. And the planets hardly move: with 100 times Jupiter's mass the Earth is only 1.3 million km off after a year. What one sees is Jupiter's moons, which are all gone.
+- **Lesson / tradeoff:** a step backwards in time is a cheap way to a "what if" that meets the present exactly, as long as nothing has collided. And look at what an effect does to the picture before building a picture for it.
+- **Found while reading the diff again:** pressing R with the panel open would have left a neighbour worked out for another date. Whoever keeps a prepared state has to hear when the date is set.
+- **Not covered:** a real phone and a real graphics card; the panel itself has no automatic test, only the model behind it.

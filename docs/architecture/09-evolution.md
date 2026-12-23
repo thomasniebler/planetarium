@@ -8,23 +8,23 @@ flowchart LR
     SCENE["Existing one-page scene<br/>Universe / Solar / surface"]
     SCENARIO["Bounded Solar scenarios"]
     GEN["Genesis model"]
-    F0["F0 · Headless reality graph"]
+    F0["F0 · Reality graph"]
+    F1["F1 · Lateral drive<br/>Worker prepare + commit/return"]
     F0 --> SCENARIO
+    F0 -->|addresses, tokens| F1
+    F1 -->|installs checkpoint| SCENE
   end
   subgraph FUTURE["Proposed · not implemented"]
-    F1["F1 · Lateral drive<br/>Worker prepare + commit/return"]
     F2["F2 · Procedural cosmic sectors<br/>Seeded hierarchical LOD"]
     F3["F3 · Temporal divergence<br/>Appropriate coarse event recipes"]
     F4["F4 · Shared realities<br/>Separate consent and review gate"]
   end
-  F0 -. contract .-> F1
-  SCENE -. cockpit integration .-> F1
   F1 -. active world .-> F2 & F3
   GEN -. adapter .-> F3
   F2 & F3 -. optional later .-> F4
 ```
 
-## Intended destination transaction (F1, proposed)
+## Destination transaction (F1, as built)
 
 ```mermaid
 sequenceDiagram
@@ -34,7 +34,7 @@ sequenceDiagram
   participant W as Bounded destination worker
   participant R as Active scene
   P->>C: Move w cursor
-  C->>N: begin(chart, alpha)
+  C->>N: begin(chart, 1)
   N-->>C: Preview + token
   C->>W: Prepare one destination
   alt Valid and current token
@@ -50,7 +50,7 @@ sequenceDiagram
   C->>R: Restore source anchor/checkpoint
 ```
 
-F1 is #109; F2 is #110; F3 is #111. F4 deferred. Maintain one live world, bounded worker/preview/LOD resources and explicit catalogue/model/fiction provenance. Do not mix private branches into the live-service protocol without an explicit decision.
+F1 is #109, details in the [contract](../reality-contract.md); F2 is #110; F3 is #111. F4 deferred. Maintain one live world, bounded worker/preview/LOD resources and explicit catalogue/model/fiction provenance. Do not mix private branches into the live-service protocol without an explicit decision.
 
 Existing architectural pressure points: orchestration concentrated in `universe.js`, surface lifecycle in `surface.js`, multiple worker contracts, and data/coordinate provenance. These are review topics, not a mandate for a rewrite.
 

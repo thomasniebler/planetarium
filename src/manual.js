@@ -54,6 +54,10 @@ const SECTIONS = [
     <p>The <i>cruise drive</i> is <b>not physics</b>: every second it can cover as much as lies between you and the nearest thing (on course: the place you
     left or your target). So it speeds up on the way out and slows down on the way in. What there is around a star comes out of the dark as you get
     closer: first the comet cloud, then the outer belt, the orbits and planets, and near a planet its moons.</p>
+    <h4>The universes next door (invented)</h4>
+    <p>Among the planets, <b>K</b> opens the <i>lateral drive</i>. Slide along the axis (or A / D) to a Solar system in which Jupiter has had another mass for a year:
+    purple shows where things would be, and the text what became of its moons. <b>Jump</b> (Enter) takes you there, near Jupiter you see the most. Leave the ship and let time run
+    to watch the orbits change. <b>Back home</b> (K) puts you and the planets back exactly where you left. Jupiter’s mass is invented, everything after that is computed.</p>
     <h4>Among the stars</h4>
     <table>
       <tr><td>W / S, wheel</td><td>faster / slower</td></tr>
