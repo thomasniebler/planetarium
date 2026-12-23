@@ -27,3 +27,8 @@ SOFTWARE.
 turf, stones, sand, regolith, rock, strata, snow, basalt, scree and granite.avif, and their colours, heights and roughness in
 <name>-c.avif, are made from scans by Poly Haven (https://polyhaven.com): forrest_ground_01, dry_ground_rocks, gravelly_sand,
 moon_01, rock_face_03, cliff_side, snow_03, dark_rock_02, rocks_ground_02, rock_boulder_dry. CC0, public domain.
+
+----
+
+walls/*.ktx2 are made from scans by Poly Haven (https://polyhaven.com): red_brick, yellow_brick, sandstone_blocks_05,
+concrete_wall_008, painted_plaster_wall, granite_tile_03, clay_roof_tiles_03, roof_slates_03. CC0, public domain.

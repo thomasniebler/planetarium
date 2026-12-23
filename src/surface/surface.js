@@ -33,6 +33,7 @@ import { createOthers, HULL } from './others.js';
 import { toGlobe } from '../net/place.js';
 import { AFTER } from './waves.js';
 import { swimFloor, diveStep } from './dive.js';
+import { wallTextures } from './walltex.js';
 import { createTown } from '../earth/town.js';
 import { createRoads } from '../earth/road.js';
 import { summitIn, squaresNear, summitText, createCross } from './summits.js';
@@ -494,7 +495,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   }
 
   function* buildCity(world, spec, now) {
-    const city = createCity({ spec, hf: S.hf, low: LOW, atmoU, shadows: SHADOWS }), { map } = city, more = { map, hf: S.hf, low: LOW, shadows: SHADOWS }; world.towers = city; world.group.add(city.group);
+    const city = createCity({ spec, hf: S.hf, low: LOW, atmoU, shadows: SHADOWS, walls: LOW ? null : wallTextures(renderer, 'city') }), { map } = city, more = { map, hf: S.hf, low: LOW, shadows: SHADOWS }; world.towers = city; world.group.add(city.group);
     planOf(S.hf.field).update(S.hf.frame, S.pos.x, S.pos.z);
     for (const _ of city.build(S.pos.x, S.pos.z)) if (!now) yield;
     world.air = createAirTraffic({ ...more, seed: spec.seed }); world.signs = createSigns({ ...more, city }); world.group.add(world.air.group, world.signs.group); yield;
@@ -651,7 +652,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       if (spec.kind === 'terran' || spec.kind === 'ocean') buildTrees(world, spec);
       yield;
       if (spec.kind === 'city') { yield* buildCity(world, spec, now); yield; }
-      if (spec.place) { world.town = createTown({ at: spec.place, H: S.hf.H, low: LOW, cloudU, seed: 7 }); world.group.add(world.town.group); yield; }
+      if (spec.place) { world.town = createTown({ at: spec.place, H: S.hf.H, low: LOW, cloudU, seed: 7, walls: LOW ? null : wallTextures(renderer, 'town') }); world.group.add(world.town.group); yield; }
       if (spec.place?.place.roads) { world.roads = createRoads({ at: spec.place, H: S.hf.H, low: LOW, cloudU }); world.group.add(world.roads); yield; }
       if (spec.name === 'Earth') { world.life = createLife({ spec, low: LOW, cloudU, shadows: SHADOWS, site: whereOnEarth, collide: spec.place ? (p) => { if (!S.back) S.world.town.collide(p); } : null, seed: 11 + Math.floor(Math.random() * 1e6) }); world.group.add(world.life.group); }
       const wd = world.terrain.mesh.material.userData.u.uWind.value;

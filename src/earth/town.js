@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { GLSL_NOISE, patchMaterial, hash } from '../surface/noise.js';
 import { CLOUD_GLSL } from '../surface/clouds.js';
+import { wallGlsl } from '../surface/walltex.js';
 
 const CHUNK = 1000, CELL = 40;
 const key = (i, j) => i * 73856093 ^ j * 19349663;
@@ -47,6 +48,53 @@ function material(kind, low, sunU, cloudU) {
   return mat;
 }
 
+// The same near by and in full quality: scans for plaster, stone, brick, tiles and slate (walltex.js), windows that lie back
+// in the wall, with frames, shutters and sills
+function fineMaterial(kind, cloudU, walls) {
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff }), roof = kind === 'roof', u = { uDay: { value: 1 }, ...cloudU, ...walls };
+  mat.userData.u = u;
+  return patchMaterial(mat, `town-${kind}-fine`, {
+    uniforms: u,
+    vertexPars: 'varying vec3 vP, vN, vWP, vT, vNw; varying float vUp; flat varying float vSeed;',
+    vertexMain: `vWP = sWorld.xyz; vN = objectNormal; vec3 sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vP = position * sc;
+      vSeed = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233)) * 0.01) * 43758.5);
+      vNw = mat3(instanceMatrix) * (objectNormal / (sc * sc)); vUp = position.y * length(vec2(sc.y, sc.z * 0.5)); vT = instanceMatrix[${roof ? '0' : 'abs(objectNormal.x) > 0.5 ? 2 : 0'}].xyz;`,
+    fragPars: `${GLSL_NOISE}${CLOUD_GLSL}${wallGlsl('town')} uniform float uDay; varying vec3 vP, vN, vWP, vT, vNw; varying float vUp; flat varying float vSeed;
+      vec3 glowT, faceN, faceT, faceB; vec2 slopeT;`,
+    fragColor: `glowT = vec3(0.0); faceN = normalize(vNw); if (dot(faceN, cameraPosition - vWP) < 0.0) faceN = -faceN;
+      faceT = normalize(vT); faceB = cross(faceN, faceT); if (faceB.y < 0.0) faceB = -faceB;
+      ${roof ? `
+      float k = fract(vSeed * 7.31), flatR = step(0.999, abs(vN.y)), mk = flatR > 0.5 ? 5.0 : k < 0.8 ? 3.0 : 4.0;
+      vec2 at = flatR > 0.5 ? vP.xz : vec2(vP.x, vUp) + floor(vSeed * 97.0) * vec2(0.37, 0.71);
+      // clay from fresh to weathered; slate; flat roofs of gravel and felt
+      vec3 scan = wallAt(at, mk); scan = mix(vec3(dot(scan, vec3(0.3, 0.59, 0.11))), scan, mk < 3.5 ? mix(0.72, 0.42, fract(vSeed * 3.7)) : 0.8);
+      vec3 shade = mk < 3.5 ? mix(vec3(0.42, 0.38, 0.36), vec3(0.22, 0.21, 0.2), fract(vSeed * 5.3)) : mk < 4.5 ? vec3(0.24, 0.25, 0.28) : vec3(mix(0.36, 0.66, fract(vSeed * 5.1)));
+      diffuseColor.rgb = scan * shade * (0.8 + 0.4 * svn(vWP.xz * 0.7)); slopeT = wallSlope(at, mk) * (1.0 - 0.6 * flatR);` : `
+      vec3 wall = mix(vec3(0.5, 0.4, 0.27), vec3(0.54, 0.48, 0.4), fract(vSeed * 3.3)) * (0.72 + 0.4 * fract(vSeed * 11.9));
+      float k = fract(vSeed * 7.7), old = fract(vSeed * 17.3), across = abs(vN.x) > 0.5 ? vP.z : vP.x;
+      wall = k < 0.12 ? vec3(0.38, 0.25, 0.12) : k < 0.2 ? vec3(0.33, 0.22, 0.17) : wall;
+      float mk = old < 0.78 ? 0.0 : old < 0.92 ? 1.0 : 2.0; vec2 at = vec2(across, vP.y) + floor(vSeed * 97.0) * vec2(0.37, 0.71);
+      vec3 frame = wallAt(at, mk) * (mk < 0.5 ? wall / 0.36 : vec3(mk < 1.5 ? 1.0 : 0.6)), stone = wallAt(at, 1.0);
+      frame *= (0.9 + 0.14 * svn(vP.xy * 0.8 + vP.z)) * (0.72 + 0.28 * smoothstep(0.3, 1.6, vP.y));      // (damp at the foot)
+      vec2 dim = vec2(2.6, 2.9), c = vec2(across, vP.y) / dim, f = fract(c), id = floor(c), lo = vec2(0.3, 0.32), hi = vec2(0.72, 0.8), fw = max(fwidth(c), vec2(1e-4));
+      float a2 = 1.0 - clamp(max(fw.x, fw.y) * 1.6 - 0.3, 0.0, 1.0), win = wallBox(f, lo, hi, fw);
+      vec3 V = normalize(cameraPosition - vWP); vec2 q = f + vec2(dot(-V, faceT), -V.y) / max(dot(V, faceN), 0.08) * 0.18 / dim;
+      float open = win * wallBox(q, lo, hi, fw), lit = mix(0.25, step(0.72, sh21(id + vSeed * 91.0)), a2);
+      vec2 rim = min(q - lo, hi - q) * dim, px = fw * dim; float edge = min(rim.x, rim.y), bar = max(1.0 - smoothstep(0.06, 0.06 + max(px.x, px.y), edge), 1.0 - smoothstep(0.025, 0.025 + px.x, abs(q.x - 0.51) * dim.x)) * min(1.0, 0.12 / max(px.x, px.y));
+      // a surround of stone, a sill, and with some houses shutters
+      float round_ = (wallBox(f, lo - 0.045, hi + 0.045, fw) - win) * a2, shut = step(0.55, fract(vSeed * 29.0)) * (wallBox(f, vec2(lo.x - 0.23, lo.y), vec2(lo.x - 0.02, hi.y), fw) + wallBox(f, vec2(hi.x + 0.02, lo.y), vec2(hi.x + 0.23, hi.y), fw)) * a2;
+      vec3 leaf = mix(vec3(0.07, 0.13, 0.08), vec3(0.2, 0.1, 0.06), step(0.5, fract(vSeed * 37.0))) * (0.7 + 0.5 * smoothstep(0.15, 0.35, fract(f.y * 34.0)));
+      frame = mix(mix(frame, stone * 1.1, round_), leaf, shut); frame = mix(frame, frame * 0.6, win * (1.0 - open) * a2);
+      float up = 0.5 + 0.5 * reflect(-V, faceN).y; vec3 glass = mix(vec3(0.03, 0.035, 0.04), vec3(0.17, 0.2, 0.24), pow(1.0 - max(dot(V, faceN), 0.0), 3.0) + 0.25 * up);
+      glass = mix(glass, vec3(0.42, 0.41, 0.38), step(0.62, sh21(id * 1.7 + vSeed * 13.0)) * step(0.12, abs(q.x - 0.51)) * a2 * 0.7);      // curtains
+      glass = mix(glass, vec3(0.6, 0.59, 0.56), bar * a2); float w = mix(0.2, open, a2); slopeT = wallSlope(at, mk) * (1.0 - win) * (1.0 - shut);
+      diffuseColor.rgb = mix(frame, glass, w);
+      glowT = vec3(1.0, 0.62, 0.28) * w * lit * (1.0 - bar * a2) * 0.55 * (1.0 - uDay);`}`,
+    fragNormal: 'normal = normalize((viewMatrix * vec4(normalize(faceN - faceT * slopeT.x - faceB * slopeT.y), 0.0)).xyz);',
+    fragEmissive: 'totalEmissiveRadiance += glowT;', sunVis: 'cloudSun(vWP)',
+  });
+}
+
 // unit shapes standing on y = 0: walls without a floor, a gable roof with the ridge along x, a flat lid
 function shapes() {
   const make = (tris) => {
@@ -61,8 +109,8 @@ function shapes() {
 }
 
 // at: from placeAt; H: height of the ground. Returns what surface.js and car.js need.
-export function createTown({ at, H, low, cloudU = {}, seed = 1 }) {
-  const group = new THREE.Group(), geo = shapes(), wallM = material('wall', low, null, cloudU), roofM = material('roof', low, null, cloudU);
+export function createTown({ at, H, low, cloudU = {}, seed = 1, walls = null }) {
+  const group = new THREE.Group(), geo = shapes(), [wallM, roofM] = ['wall', 'roof'].map((k) => (walls ? fineMaterial(k, cloudU, walls) : material(k, low, null, cloudU)));
   const reach = low ? 3500 : 12000, chunks = new Map(), grid = new Map(), list = [];
   for (const b of at.place.houses) {
     const x = b.x - at.ox, z = b.z - at.oz, d = Math.hypot(x, z);

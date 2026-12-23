@@ -6,6 +6,7 @@ import { rng, fbm3, GLSL_NOISE, patchMaterial } from './noise.js';
 import { glowTexture } from './sky.js';
 import { GROUND_GLSL, HUE_GLSL } from './groundtex.js';
 import { CLOUD_GLSL } from './clouds.js';
+import { wallGlsl, wallTextures } from './walltex.js';
 import { ALBEDO, isHazyIce } from './terrain.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -147,17 +148,19 @@ export function rockMaterial(c1, c2, low, sharp) {
 // Every instance also says where it is in its building (aPart: x, y and z of the box's foot, m; w: the street's height
 // above the building's), so that the windows go by the building and not by the place. mat.userData.loft is the same for
 // bodies that are not boxes: they bring along how far round (`along`) a point is.
-export function towerMaterial(c1, c2, low, atmoU) {
+// walls: wallTextures(renderer, 'city')
+export function towerMaterial(c1, c2, low, atmoU, walls = null) {
+  walls = low ? null : walls ?? wallTextures(null, 'city');
   const u = {
     uDay: { value: 1 }, uC1: { value: new THREE.Color().fromArray(c1) }, uC2: { value: new THREE.Color().fromArray(c2) },
-    uSkyZen: atmoU.uSkyZen, uSkyHor: atmoU.uSkyHor, uSkyAmb: atmoU.uSkyAmb, uSunG: atmoU.uSunG, uSunDir: atmoU.uSunDir,
+    uSkyZen: atmoU.uSkyZen, uSkyHor: atmoU.uSkyHor, uSkyAmb: atmoU.uSkyAmb, uSunG: atmoU.uSunG, uSunDir: atmoU.uSunDir, ...walls,
   };
   const mat = facade(false); mat.userData.loft = facade(true); return mat;
   function facade(loft) {
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff }); mat.userData.u = u;
   return patchMaterial(mat, 'tower' + (loft ? '-loft' : '') + (low ? '-low' : ''), {
     uniforms: u,
-    vertexPars: `varying vec3 vWP, vON, vData, vNw, vTw; varying vec2 vFac; attribute vec4 aPart; ${loft ? 'attribute vec2 along;' : ''}`,
+    vertexPars: `flat varying vec3 vData; varying vec3 vWP, vON, vNw, vTw; varying vec2 vFac; attribute vec4 aPart; ${loft ? 'attribute vec2 along;' : ''}`,
     vertexMain: `vWP = sWorld.xyz; vON = objectNormal; vData = vec3(0.0);
       vec3 iS = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)), lp = position * iS + aPart.xyz;
       vNw = normalize(mat3(instanceMatrix) * (objectNormal / (iS * iS)));
@@ -166,11 +169,11 @@ export function towerMaterial(c1, c2, low, atmoU) {
       #ifdef USE_INSTANCING_COLOR
         vData = instanceColor;
       #endif`,
-    fragPars: `${GLSL_NOISE} uniform float uDay; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uSkyZen; uniform vec3 uSkyHor; uniform vec3 uSkyAmb;
+    fragPars: `${GLSL_NOISE} ${low ? '' : wallGlsl('city')} uniform float uDay; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uSkyZen; uniform vec3 uSkyHor; uniform vec3 uSkyAmb;
       uniform vec3 uSunG; uniform vec3 uSunDir;
-      varying vec3 vWP, vON, vData, vNw, vTw; varying vec2 vFac;`,
+      flat varying vec3 vData; varying vec3 vWP, vON, vNw, vTw; varying vec2 vFac; vec2 wslope;`,
     fragColor: `
-      float seed = vData.r, style = vData.g;
+      float seed = vData.r, style = vData.g; wslope = vec2(0.0);
       // facade palette: the world's own colours plus sandstone, pale concrete, dark steel and terracotta
       ${low ? `
       // LOW: the world colour, sandstone, pale concrete and dark steel from two mixes (no branch chain)
@@ -181,7 +184,11 @@ export function towerMaterial(c1, c2, low, atmoU) {
       vec3 base = pk < 0.3 ? mix(uC1, uC2, fract(seed * 3.1)) : pk < 0.5 ? vec3(0.66, 0.56, 0.44) : pk < 0.7 ? vec3(0.78, 0.78, 0.76)
         : pk < 0.88 ? vec3(0.2, 0.23, 0.28) : vec3(0.34, 0.2, 0.16);
       base = mix(vec3(dot(base, vec3(0.33))), base, 0.7) * 0.8;
-      base *= 0.8 + 0.35 * fract(seed * 13.7);`}
+      base *= 0.8 + 0.35 * fract(seed * 13.7);
+      // what the wall is made of: a scan (walltex.js), in the building's own shade. Plaster and concrete are painted, stone and brick are not
+      float kind = fract(seed * 7.13), mk = style > 1.5 ? 3.0 : style < 0.25 ? 5.0 : style < 0.75 ? (kind < 0.24 ? 0.0 : kind < 0.4 ? 1.0 : kind < 0.62 ? 2.0 : kind < 0.8 ? 4.0 : 3.0) : kind < 0.4 ? 3.0 : kind < 0.7 ? 5.0 : 2.0;
+      vec3 shade = mk > 2.5 && mk < 4.5 ? base / 0.36 : vec3((mk < 0.5 ? 0.5 : mk < 1.5 ? 0.75 : 1.0) * (0.8 + 0.4 * fract(seed * 13.7)));
+      if (style < 0.25) shade = base * 1.5;`}
       float side = step(abs(vON.y), ${loft ? '0.86' : '0.5'}) * step(style, 1.5), hu = vFac.x, up = vFac.y;
       float bay = style < 0.25 ? 1.6 : 2.8;
       vec2 cell = vec2(hu / bay, up / 3.4);
@@ -189,9 +196,11 @@ export function towerMaterial(c1, c2, low, atmoU) {
       // window opening per style: curtain wall = nearly all glass; punched = small holes; ribbon = continuous bands
       vec2 lo = style < 0.25 ? vec2(0.06, 0.12) : style < 0.75 ? vec2(0.22, 0.3) : vec2(0.0, 0.28);
       vec2 hi = style < 0.25 ? vec2(0.94, 0.95) : style < 0.75 ? vec2(0.78, 0.82) : vec2(1.0, 0.8);
-      float win = step(lo.x, f.x) * step(f.x, hi.x) * step(lo.y, f.y) * step(f.y, hi.y) * side;
+      ${low ? 'float win = step(lo.x, f.x) * step(f.x, hi.x) * step(lo.y, f.y) * step(f.y, hi.y) * side;' : `
+      if (style > 0.75) { lo.x = -1.0; hi.x = 2.0; }      // (a ribbon has no ends)
+      vec2 fw = max(fwidth(cell), vec2(1e-4)); float win = wallBox(f, lo, hi, fw) * side;`}
       float aa = 1.0 - clamp(max(fwidth(cell.x), fwidth(cell.y)) * 1.5 - 0.3, 0.0, 1.0);
-      float cover = (hi.x - lo.x) * (hi.y - lo.y);
+      float cover = min(hi.x - lo.x, 1.0) * (hi.y - lo.y);
       float winA = mix(cover * side, win, aa);
       // which rooms are lit tonight: random per window, more on some floors, fewer late at night
       ${low ? 'float lit = step(0.7 + 0.2 * uDay, sh21(id + seed * 57.0));' : `
@@ -210,6 +219,9 @@ export function towerMaterial(c1, c2, low, atmoU) {
       diffuseColor.rgb = side > 0.5 ? frame * (1.0 - winA) : roof;
       vec3 tglow = glass * winA * side + wcol * winA * litA * side * (0.15 + 0.85 * (1.0 - uDay));` : `
       vec3 V = normalize(cameraPosition - vWP), Nw = normalize(vNw), Tw = normalize(vTw);
+      // the panes lie back in the wall: through an opening one sees, from the side, its jamb, lintel or sill
+      float rec = style < 0.25 ? 0.06 : 0.22; vec2 q = f + vec2(dot(-V, Tw), -V.y) / max(dot(V, Nw), 0.08) * rec / vec2(bay, 3.4);
+      float jamb = win * (1.0 - wallBox(q, lo, hi, fw)) * aa; winA *= 1.0 - jamb;
       float pane = sh21(id * 1.3 + seed * 11.0), pane2 = sh21(id * 2.1 + seed * 29.0), far = smoothstep(0.35, 1.2, max(fwidth(cell.x), fwidth(cell.y)));
       // every pane sits a little askew and bulges a little: that is what breaks a glass front's reflection into pieces
       vec3 Ng = normalize(Nw + Tw * ((pane - 0.5) * 0.035 + (f.x - 0.5) * 0.03) + vec3(0.0, (pane2 - 0.5) * 0.03 + (f.y - 0.5) * 0.02, 0.0));
@@ -246,21 +258,30 @@ export function towerMaterial(c1, c2, low, atmoU) {
       inside = mix(inside, vec3(0.06) * uSkyAmb + wcol * litA * 0.5 * (1.0 - uDay), far * 0.8);
       vec3 glass = inside * (style < 0.25 ? tintG * 9.0 + 0.1 : vec3(0.85)) * (1.0 - fres) + refl;
       // windows lie back in the wall: the lintel and the jamb throw a shadow on them
-      float rec = style < 0.25 ? 0.06 : 0.28, sn = max(dot(uSunDir, Nw), 0.0), sideS = dot(uSunDir, Tw);
+      float sn = max(dot(uSunDir, Nw), 0.0), sideS = dot(uSunDir, Tw);
       vec2 sh = vec2((hi.y - f.y) * 3.4, (sideS > 0.0 ? hi.x - f.x : f.x - lo.x) * bay);
       float recess = mix(1.0, smoothstep(0.0, 0.25, min(sh.x, style > 0.75 ? 9.0 : sh.y) / rec) * 0.35 + 0.65, aa);
       glass *= recess;
-      vec2 mull = style < 0.25 ? vec2(0.0) : abs(f - vec2(0.5, 0.56)) * vec2(bay, 3.4);     // window crosses
-      float bar = style < 0.25 ? 0.0 : (1.0 - smoothstep(0.025, 0.035, mull.x)) * aa * step(0.3, style);
-      // the wall itself: panels with joints, streaks under the sills, grime, soot; metal for curtain walls
-      vec2 jt = abs(f - 0.5); float joint = smoothstep(0.485, 0.495, max(jt.x, jt.y)) * aa;
+      vec2 mull = abs(q - vec2(0.5, 0.56)) * vec2(bay, 3.4), rim = min(q - lo, hi - q) * vec2(bay, 3.4);     // window crosses, and the frame all round
+      vec2 px = fw * vec2(bay, 3.4); float edge = min(rim.x, rim.y), thick = style < 0.25 ? 0.03 : 0.055;
+      float bar = max(style < 0.25 ? 0.0 : (1.0 - smoothstep(0.02, 0.02 + px.x, mull.x)) * step(0.3, style), 1.0 - smoothstep(thick, thick + max(px.x, px.y), edge)) * min(1.0, 2.0 * thick / max(px.x, px.y)) * aa * step(0.0, edge);
+      // the wall: its scan, streaks under the sills, grime
+      vec2 at = vec2(hu, up) + floor(seed * 97.0) * vec2(0.37, 0.71); vec3 scan = wallAt(at, mk);
+      scan = mix(vec3(dot(scan, vec3(0.3, 0.59, 0.11))), scan, mk < 0.5 ? 0.9 : mk < 1.5 ? 0.7 : mk < 2.5 ? 0.6 : mk < 3.5 ? 0.3 : 0.8);
+      wslope = wallSlope(at, mk) * (1.0 - winA) * side;
       float streak = svn(vec2(hu * 2.3, up * 0.09)) * svn(vec2(hu * 9.0, up * 0.3 + 4.0)), blot = sfbm(vec2(hu, up) * 0.12 + seed * 40.0);
-      vec3 frame = base * (style < 0.25 ? 0.5 : 1.0) * (0.82 + 0.3 * blot) * (1.0 - 0.38 * streak) * (0.94 + 0.12 * sh21(id + seed));
-      frame *= 1.0 - 0.45 * joint;
-      frame *= mix(1.0, 0.72, smoothstep(0.1, 0.0, lo.y - f.y) * step(f.y, lo.y) * step(lo.x, f.x) * step(f.x, hi.x) * aa);
-      frame = mix(frame, vec3(0.12, 0.125, 0.13), bar);
+      vec3 frame = scan * shade * (0.86 + 0.24 * blot) * (1.0 - 0.32 * streak);
+      // a sill that sticks out, and its shadow; a course of stone at every floor of the plainer houses
+      if (style > 0.25 && style < 0.75) {
+        float sill = wallBox(f, vec2(lo.x - 0.03, lo.y - 0.028), vec2(hi.x + 0.03, lo.y), fw) * aa, under = wallBox(f, vec2(lo.x - 0.02, lo.y - 0.075), vec2(hi.x + 0.04, lo.y - 0.028), fw) * aa;
+        vec3 stone = wallAt(at, 3.0) * 1.25; frame = mix(frame, stone, sill); frame *= 1.0 - 0.45 * under;
+        if (fract(seed * 23.0) < 0.5) { float band = wallBox(f, vec2(-1.0, 0.0), vec2(2.0, 0.055), fw) * aa; frame = mix(frame, stone * 0.92, band); frame *= 1.0 - 0.35 * wallBox(f, vec2(-1.0, 0.965), vec2(2.0, 1.0), fw) * aa; }
+      }
+      frame *= 1.0 - 0.42 * jamb;
+      vec3 sash = fract(seed * 31.0) < 0.4 && style > 0.25 ? vec3(0.62, 0.61, 0.58) : vec3(0.1, 0.105, 0.11);
+      frame = mix(frame, sash, bar);
       winA *= 1.0 - bar;
-      roof *= 0.7 + 0.5 * sfbm(vWP.xz * 0.4);
+      if (side < 0.5) { roof = wallAt(vWP.xz, 3.0) * (style > 1.5 ? vec3(1.35, 1.3, 1.22) : base * 1.3) * (0.7 + 0.5 * sfbm(vWP.xz * 0.4)); }
       diffuseColor.rgb = side > 0.5 ? frame * (1.0 - winA) : roof;
       diffuseColor.rgb *= 0.55 + 0.45 * smoothstep(0.0, 14.0, up);        // the street sees less sky
       vec3 tglow = glass * winA * side * (0.7 + 0.3 * smoothstep(0.0, 20.0, up));
@@ -269,6 +290,7 @@ export function towerMaterial(c1, c2, low, atmoU) {
       // red aircraft-warning lights on the crowns, blinking
       tglow += vec3(4.0, 0.3, 0.2) * vData.b * step(0.5, vON.y) * step(0.93, sh21(floor(vWP.xz * 0.35)))
         * (0.4 + 0.6 * (1.0 - uDay));`,
+    ...(!low && { fragNormal: `if (abs(wslope.x) + abs(wslope.y) > 0.001) normal = normalize((viewMatrix * vec4(normalize(normalize(vNw) - normalize(vTw) * wslope.x - vec3(0.0, wslope.y, 0.0)), 0.0)).xyz);` }),
     fragEmissive: 'totalEmissiveRadiance += tglow;',
   });
   }
