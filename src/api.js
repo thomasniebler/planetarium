@@ -27,6 +27,8 @@ import { research } from './solar/research-client.js';
 //   planetarium.standAt(28, 86.9) → on foot anywhere on the Earth (degrees north and east); false if that is no such place
 //                                    standAt('Lohr'), 'Marktheidenfeld' or 'Wertheim': above that town. Between them and Würzburg where().at has the town you are in and
 //                                    towns: [{ name, distM, bearingDeg, x, z }], in a straight line (drive({ x, z }) goes there, but knows no roads)
+//   planetarium.map(3000)         → the map in the corner on the ground: metres from its middle to the rim (nearest of 200, 800, 3000, 10000); map() is the next scale,
+//                                    map(false) and map(true) hide and show it; where().map has { radiusM }, or null without a map
 //   planetarium.findLife()         → the camera flies to the nearest star with aliens or a city world: { star, distLy, worlds }
 //   await planetarium.mountains() → on foot below the highest mountain near by, on the world you are on or close to (else the Grossglockner); true if there is one.
 //                                    where().at then has heightM and the nearest summit: { name, invented, heightM, distM, bearingDeg, x, z } (drive({ x, z }) goes there)
@@ -92,6 +94,7 @@ export function createApi(adapter) {
     walkTo: (what) => adapter.walkTo(String(what)),
     drive: (how = {}) => adapter.drive(how),
     standAt: (lat, lon) => adapter.standAt(lat, lon),
+    map: (how) => adapter.map(typeof how === 'boolean' ? how : how > 0 ? Number(how) : null),
     findLife: () => adapter.findLife(),
     mountains: () => adapter.mountains(),
     oops: (on) => adapter.oops(on === undefined ? undefined : !!on),
