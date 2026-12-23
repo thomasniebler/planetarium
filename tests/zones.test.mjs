@@ -52,3 +52,14 @@ test('from one zone into another: the pictures change while they do not show', (
   zoneTo(u, e, b, a, 1); assert.equal(u.tGA.value, 'turf'); assert.equal(u.uGW.value.x, w); assert.deepEqual(u.uTuft.value.toArray(), [1, 1]);
   m.dispose();
 });
+
+test('every number a ground hands to its shader is a number', () => {
+  const kinds = Object.keys(DETAIL).filter((k) => k !== 'hazy').map((k) => spec(null, k)), zones = Object.keys(ZONES).map((z) => spec(z, z === 'erg' ? 'desert' : 'terran'));
+  const check = (u, what) => { for (const [k, { value: v }] of Object.entries(u)) { const list = typeof v === 'number' ? [v] : v?.isVector2 || v?.isVector3 || v?.isVector4 || v?.isColor ? v.toArray() : []; for (const x of list) assert.ok(typeof x === 'number' && Number.isFinite(x), `${what}: ${k} is ${x}`); } };
+  for (const s of [...kinds, ...zones]) {
+    const e = env(), m = terrainMaterial(s, false, e), u = m.userData.u; check(u, `${s.kind} ${s.site.zone}`);
+    if (['terran', 'desert'].includes(s.kind)) for (const k of [0, 0.3, 0.5, 1]) { zoneTo(u, e, s, spec(null, s.kind), k); check(u, `${s.site.zone} at ${k}`); }
+    m.dispose();
+  }
+  assert.equal(detailOf(spec('erg', 'desert')).maskK, 0); assert.equal(detailOf(spec(null, 'desert')).maskK, 1);
+});
