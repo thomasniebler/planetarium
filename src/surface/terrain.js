@@ -3,6 +3,7 @@
 // underfoot, coarse at the horizon). The ground curves away with the globe, so Phobos has a horizon ~190 m away while on
 // Earth it is ~4.7 km away for a 1.7 m eye height.
 import * as THREE from 'three';
+import { ZONES, HUES } from './zones.js';
 import { noise, hash, smooth, GLSL_NOISE, patchMaterial } from './noise.js';
 import { ATMO_GLSL } from './atmosphere.js';
 import { GROUND_GLSL, HUE_GLSL } from './groundtex.js';
@@ -349,6 +350,30 @@ export const DETAIL = {
   terran: { a: 'turf', b: 'scree', size: [2.0, 2.0, 2.7], w: [0.85, 0.5, 0.45], mask: 'max(dirt, smoothstep(1.8, 0.6, above))', steep: [0.13, 0.27], deep: [0.04, 0.09], hue: 0.5, wet: 'smoothstep(0.5, -0.1, above) * 0.8' },
   city: { a: 'sand', b: 'sand', size: [2.4, 2.4, 2.7], w: [0.35, 0.3, 0.2], mask: '0.0', steep: [2, 3], deep: [0.004, 0.004], hue: 0.4, wet: 'street * 0.4' },
 };
+// what lies on the ground at a place: that of its kind, changed by its climate zone (zones.js)
+export const detailOf = (spec) => ({ mask: 1, patch: 0, tint: [0, 0], ...DETAIL[isHazyIce(spec) ? 'hazy' : DETAIL[spec.kind] ? spec.kind : 'rock'], ...ZONES[spec.site?.zone]?.ground });
+// The uniforms for it. Another zone's pictures can be put into the same material on the way (zoneTo), hence slots for them.
+const slot = (ref) => ({ ref, get value() { return this.ref.value; } });
+const SCANS = (d) => [d.a, d.b, d.r ?? 'rock'].flatMap((n) => [n, `${n}-c`]), SLOTS = ['tGA', 'tCA', 'tGB', 'tCB', 'tGR', 'tCR'];
+function detailUniforms(spec, env) {
+  const d = detailOf(spec), names = SCANS(d), u = Object.fromEntries(SLOTS.map((k, i) => [k, slot(env.tex.use(names[i]))]));
+  Object.assign(u, { uGW: { value: new THREE.Vector3() }, uGSize: { value: new THREE.Vector3() }, uGDeep: { value: new THREE.Vector2() }, uGHue: { value: 0 }, uPatch: { value: new THREE.Vector2() }, uTintA: { value: new THREE.Vector4() }, uTintB: { value: new THREE.Vector4() }, uTuft: { value: new THREE.Vector2(1, 1) } });
+  setDetail(u, spec, 1); u.uTuft.value.set(...tuftOf(spec)); return u;
+}
+// k: how strongly the scans show, 1: fully (on the way from one zone into another they fade out and in again)
+function setDetail(u, spec, k) {
+  const d = detailOf(spec), hue = (n) => HUES[n] ?? [1, 1, 1];
+  u.uGW.value.set(...d.w).multiplyScalar(k); u.uGSize.value.set(...d.size); u.uGDeep.value.set(...d.deep).multiplyScalar(k); u.uGHue.value = d.hue * k; u.uPatch.value.set(d.mask, d.patch);
+  u.uTintA.value.set(...hue(d.a), d.tint[0] * k); u.uTintB.value.set(...hue(d.b), d.tint[1] * k);
+}
+const TUFT = [1, 1], tuftOf = (spec) => ZONES[spec.site?.zone]?.grass ?? TUFT;
+// from the ground of one place to that of another of the same kind, k 0..1
+export function zoneTo(u, env, from, to, k) {
+  const now = k < 0.5 ? from : to;
+  // (both are asked for at the start, so that the new pictures have some seconds to arrive)
+  if (u.uTuft.now !== now) { u.uTuft.now = now; SCANS(detailOf(to)).forEach((n) => env.tex.use(n)); const names = SCANS(detailOf(now)); SLOTS.forEach((s, i) => { u[s].ref = env.tex.use(names[i]); }); }
+  setDetail(u, now, Math.abs(2 * k - 1)); const a = tuftOf(from), b = tuftOf(to); u.uTuft.value.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k);
+}
 // ice as hard as rock under a thick cold sky (Titan): sand and cobbles, never snow
 export const isHazyIce = (spec) => spec.kind === 'ice' && spec.tempK < 130 && spec.pressureBar > 0.1;
 
@@ -364,7 +389,7 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
   const c = spec.colors || {};
   const kind = KIND_FRAG[spec.kind] ? spec.kind : 'rock';
   const mat = low ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshPhongMaterial({ color: 0xffffff, specular: new THREE.Color(0.04, 0.04, 0.04) });
-  const hazy = isHazyIce(spec), det = DETAIL[hazy ? 'hazy' : kind];
+  const hazy = isHazyIce(spec), det = DETAIL[hazy ? 'hazy' : kind], zoned = kind === 'terran' || kind === 'desert';
   // the planet's map around the site: how the ground's colour changes with distance (texels hold a third of the factor)
   const map = spec.site?.map ?? null;
   let tint = null;
@@ -396,7 +421,7 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
     uSkin: { value: 0 },
     uMapO: { value: new THREE.Vector2(spec.ground?.frame.x0 ?? 0, spec.ground?.frame.z0 ?? 0) },   // where the middle of the map is
     tMap: { value: tint }, uMapHalf: { value: map?.half ?? 1 },
-    ...(!low && { tGA: env.tex.use(det.a), tGB: env.tex.use(det.b), tGR: env.tex.use(det.r ?? 'rock'), tCA: env.tex.use(`${det.a}-c`), tCB: env.tex.use(`${det.b}-c`), tCR: env.tex.use(`${det.r ?? 'rock'}-c`), uGW: { value: new THREE.Vector3(...det.w) }, uRelief: env.relief, ...env.cloudU }),
+    ...(!low && { ...detailUniforms(spec, env), uRelief: env.relief, ...env.cloudU }),
     ...share,
   };
   mat.userData.u = u; mat.userData.tint = tint; let gone = false; mat.addEventListener('dispose', () => { gone = true; });
@@ -406,7 +431,7 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
     uniforms: u,
     ...TERRAIN_GLSL,
     fragPars: `${GLSL_NOISE}${GRASS_GLSL}${kind === 'city' ? PLAN_GLSL : ''}
-      ${low ? '' : `${GROUND_GLSL}${HUE_GLSL}${CLOUD_GLSL} uniform sampler2D tGA, tGB, tGR, tCA, tCB, tCR; uniform vec3 uGW; uniform float uRelief;`}
+      ${low ? '' : `${GROUND_GLSL}${HUE_GLSL}${CLOUD_GLSL} uniform sampler2D tGA, tGB, tGR, tCA, tCB, tCR; uniform vec3 uGW, uGSize; uniform vec2 uGDeep, uPatch; uniform vec4 uTintA, uTintB; uniform float uRelief, uGHue;`}
       varying float vShade, vAlt;
       uniform vec3 uC1; uniform vec3 uC2; uniform float uTime; uniform float uDay; uniform vec2 uWind; uniform float uHot;
       #ifdef CLIP
@@ -515,29 +540,35 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
       #endif
       ${low ? '' : `
       col *= ${ALBEDO[kind].toFixed(2)};
-      float mB = clamp(max(${det.mask}, bareK), 0.0, 1.0), cliff = smoothstep(${det.steep[0].toFixed(2)}, ${det.steep[1].toFixed(2)}, slope + (n2 - 0.5) * 0.12);
+      float mB = ${det.mask}${zoned ? ' * uPatch.x' : ''};
+      ${zoned ? 'if (uPatch.y > 0.0) mB = max(mB, smoothstep(0.62, 0.74, (0.65 * svn(wp.xz * 0.11 + 23.0) + 0.35 * n2) + 0.3 * uPatch.y) * (1.0 - smoothstep(400.0, 1500.0, dist)));' : ''}
+      mB = clamp(max(mB, bareK), 0.0, 1.0); float fwUp = length(fwidth(wp)), cliff = smoothstep(${det.steep[0].toFixed(2)}, ${det.steep[1].toFixed(2)}, slope + (n2 - 0.5) * 0.12);
       // near by the ground has depth, and its stones throw shadows on one another
       vec2 gp = wp.xz; float dug = 1.0, reliefK = uRelief * (1.0 - smoothstep(9.0, 16.0, dist)) * (1.0 - cliff);
       if (reliefK > 0.01) {
-        const vec2 gs = vec2(${det.size[0].toFixed(1)}, ${det.size[1].toFixed(1)}); vec2 deep = reliefK * vec2(${det.deep[0].toFixed(3)}, ${det.deep[1].toFixed(3)}); float gh;
+        vec2 gs = uGSize.xy, deep = reliefK * uGDeep; float gh;
         gp = grelief(tCA, tCB, gp, gs, mB, normalize(cameraPosition - wp), deep, fw, gh);
         if (uSunDirW.y > 0.0) dug = mix(1.0, gshade(tCA, tCB, gp, gs, mB, uSunDirW, deep, fw, gh), reliefK);
       }
       // (only what is there is looked up: at the edges of these ifs its share is next to nothing, so no seam shows)
-      vec4 gA = vec4(0.0, 0.0, 1.0, 1.0), gB = gA, hA = vec4(1.0, 1.0, 1.0, 0.9), hB = hA; float hueK = ${det.hue.toFixed(2)} * (1.0 - smoothstep(120.0, 260.0, dist));
+      vec4 gA = vec4(0.0, 0.0, 1.0, 1.0), gB = gA, hA = vec4(1.0, 1.0, 1.0, 0.9), hB = hA; float hueK = uGHue * (1.0 - smoothstep(120.0, 260.0, dist));
       if (cliff < 0.999) {
-        if (mB < 0.999) { gA = gdetail(tGA, gp, ${det.size[0].toFixed(1)}, uGW); if (hueK > 0.0) hA = ghue(tCA, gp, ${det.size[0].toFixed(1)}); }
-        if (mB > 0.001) { gB = gdetail(tGB, gp + 3.7, ${det.size[1].toFixed(1)}, uGW * vec3(1.0, 0.7, 0.7)); if (hueK > 0.0) hB = ghue(tCB, gp + 3.7, ${det.size[1].toFixed(1)}); }
+        if (mB < 0.999) { gA = gdetail(tGA, gp, uGSize.x, uGW, fw); if (hueK > 0.0) hA = ghue(tCA, gp, uGSize.x); }
+        if (mB > 0.001) { gB = gdetail(tGB, gp + 3.7, uGSize.y, uGW * vec3(1.0, 0.7, 0.7), fw); if (hueK > 0.0) hB = ghue(tCB, gp + 3.7, uGSize.y); }
       }
       mB = clamp(mB + 1.6 * mB * (1.0 - mB) * (gB.w * gB.z - gA.w * gA.z), 0.0, 1.0);   // what stands out shows first
       vec4 gd = mix(gA, gB, mB), hue = mix(hA, hB, mB);
       vec3 gN = vec3(-gd.x, 0.0, -gd.y);
       if (cliff > 0.001) {
-        float cbr, cop; vec3 cN = gcliff(tGR, wp, wn, ${det.size[2].toFixed(1)}, cbr, cop);
+        float cbr, cop; vec3 cN = gcliff(tGR, wp, wn, uGSize.z, fwUp, cbr, cop);
         gN = mix(gN, cN, cliff); gd.z = mix(gd.z, cbr, cliff); gd.w = mix(gd.w, cop, cliff);
-        if (hueK > 0.0) hue = mix(hue, gcliffhue(tCR, wp, wn, ${det.size[2].toFixed(1)}), cliff);
+        if (hueK > 0.0) hue = mix(hue, gcliffhue(tCR, wp, wn, uGSize.z), cliff);
       }
       if (snowK > 0.0) { float s = snowK * (1.0 - cliff); gN *= 1.0 - 0.75 * s; gd.zw = mix(gd.zw, vec2(1.0), 0.8 * s); hue.rgb = mix(hue.rgb, vec3(1.0), s); }
+      ${zoned ? `{ // litter, straw and clay have a colour of their own, whatever tone the map gives the country
+        vec4 own = mix(uTintA, uTintB, mB); own.w *= (1.0 - cliff) * (1.0 - snowK) * (1.0 - 0.85 * smoothstep(20.0, 160.0, dist));
+        col = mix(col, own.rgb * dot(col, vec3(0.3, 0.59, 0.11)), own.w);
+      }` : ''}
       col *= mix(vec3(1.0), clamp(hue.rgb, 0.5, 1.6), hueK) * gd.z * mix(0.45, 1.0, gd.w);
       #ifdef PLACE
         col = mix(col, street * mix(0.8, 1.0, gd.w), paved); gN *= 1.0 - 0.75 * paved; hd *= 1.0 - paved;

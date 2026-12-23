@@ -17,7 +17,8 @@ from PIL import Image
 from scipy.ndimage import gaussian_filter
 
 SCANS = {'turf': 'forrest_ground_01', 'stones': 'dry_ground_rocks', 'sand': 'gravelly_sand', 'regolith': 'moon_01', 'rock': 'rock_face_03', 'strata': 'cliff_side',
-         'snow': 'snow_03', 'basalt': 'dark_rock_02', 'scree': 'rocks_ground_02', 'granite': 'rock_boulder_dry'}
+         'snow': 'snow_03', 'basalt': 'dark_rock_02', 'scree': 'rocks_ground_02', 'granite': 'rock_boulder_dry',
+         'needles': 'forrest_ground_03', 'leaves': 'forest_leaves_03', 'straw': 'withered_grass', 'lichen': 'mossy_rock', 'clay': 'dry_ground_01'}
 SIZE, SIZE_C = 1024, 512
 BIG = (2048, 1024, '-2k')
 LUM = np.array([.3, .59, .11], np.float32)

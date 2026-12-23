@@ -1,6 +1,7 @@
 // The real Earth: NASA's picture of the continents, the relief and coastlines for the globe, and places measured
 // finely enough to stand in. The files in public/earth are made by tools/earth. Nothing here needs WebGL, so that a
 // seamless globe can use the same maps later.
+import { COVER_KINDS } from '../surface/zones.js';
 const BASE = `${import.meta.env?.BASE_URL ?? '/'}earth/`;
 const get = async (file, base = BASE) => { const r = await fetch(base + file); if (!r.ok) throw new Error(`${file}: ${r.status}`); return r; };
 
@@ -28,9 +29,12 @@ const picture = async (file, base = BASE) => createImageBitmap(await (await get(
 
 // ---- the globe: equirectangular, rows from north to south, columns from 180 degrees west ------------------------------
 export const GLOBE_W = 2048, GLOBE_H = 1024;
+// what grows there (tools/earth/build-cover.py), 1024 x 512; lon: -180..180
+const COVER_W = 1024;
+export const coverIndex = (cover, lat, lon) => cover[Math.min(COVER_W / 2 - 1, Math.floor((90 - lat) / 180 * COVER_W / 2)) * COVER_W + (((Math.floor((lon + 180) / 360 * COVER_W)) % COVER_W) + COVER_W) % COVER_W];
 export async function loadGlobe() {
-  const [[h, land], colour] = await Promise.all([numbers('height.bin', GLOBE_W, 2), picture('colour.jpg')]);
-  return { width: GLOBE_W, height: GLOBE_H, metres: Float32Array.from(h, (v) => v - 12000), land: Uint8Array.from(land), colour };
+  const [[h, land], colour, [cover]] = await Promise.all([numbers('height.bin', GLOBE_W, 2), picture('colour.jpg'), numbers('cover.bin', COVER_W).catch(() => [null])]);
+  return { width: GLOBE_W, height: GLOBE_H, metres: Float32Array.from(h, (v) => v - 12000), land: Uint8Array.from(land), colour, coverAt: (lat, lon) => (cover ? COVER_KINDS[coverIndex(cover, lat, lon)] || null : null) };
 }
 
 // Mars, the same way: Viking's colours and the heights of the laser altimeter MOLA, m above the areoid (tools/mars)

@@ -2489,7 +2489,7 @@ const { api, emit: emitApi } = createApi({
       altKm: st ? st.alt * AU_KM : null, speedKmS: st ? st.speed * AU_KM : null, throttle: st?.throttle ?? null,
       onSurface: onSurface ? (onSurface.spec.name ?? bodyName(onSurface.body)) : null,
       // (on the Earth and on Mars degrees east of the prime meridian, elsewhere from the left edge of the globe's map)
-      site: onSurface?.spec.site ? { what: onSurface.spec.site.what, name: onSurface.spec.site.name ?? null, lat: +onSurface.spec.site.lat.toFixed(2), lon: +(onSurface.spec.site.lon - (onSurface.spec.site.east ? 180 : 0)).toFixed(2) } : null,
+      site: onSurface?.spec.site ? { what: onSurface.spec.site.what, ...(onSurface.spec.site.zone && { zone: onSurface.spec.site.zone }), name: onSurface.spec.site.name ?? null, lat: +onSurface.spec.site.lat.toFixed(2), lon: +(onSurface.spec.site.lon - (onSurface.spec.site.east ? 180 : 0)).toFixed(2) } : null,
       universe: lateral.away, history: histories.away, encounter: encounter.state, pizza: pizza.state, mars: solar.terra && { ...solar.terra, sky: undefined, haze: undefined, glow: undefined },
       sunGone: solar.sunGone, plutoAngry: solar.angry,
       focus: solar.owns && !craft.on ? solar.focusName : realFocus?.name ?? params.focus, carrying: [...(onSurface && surface ? surface.inventory : carrying)], tally: { ...tally, ...(onSurface && surface?.tally) },

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { rng, fbm, patchMaterial, GLSL_NOISE } from './noise.js';
 import { ALBEDO, natural } from './terrain.js';
 import { CLOUD_GLSL } from './clouds.js';
+import { ZONES } from './zones.js';
 import { SPECIES, lowTrees } from './vegetation.js';
 import { createCells } from './travel.js';
 
@@ -219,9 +220,10 @@ export function createForest({ spec, hf, placeOk, count, windK, ground, cloudU, 
   const g = new THREE.Color().fromArray(natural(isOcean ? spec.colors.ground2 : spec.colors.ground)), hsl = g.getHSL({});
   const leaf = new THREE.Color().setHSL(hsl.h, Math.min(0.8, hsl.s), Math.max(0.06, hsl.l * 0.72) * k0 * 1.5);
   const bark = new THREE.Color(0.2, 0.15, 0.11).lerp(new THREE.Color().fromArray(spec.colors.ground2), 0.15);
-  let kinds;
+  let kinds; const zone = isOcean || low ? null : ZONES[spec.site?.zone]?.trees;
   if (isOcean) kinds = [['palm', 0.4], ['palm', 0.35], ['palm', 0.25], ['bush', 0.8]];
   else if (spec.real === false) kinds = [['lantern', 0.16], ...(R() < 0.5 ? [['oak', 0.35], ['ash', 0.3]] : [['conifer', 0.35], ['conifer', 0.3]]), ['bush', 0.4]];
+  else if (zone) kinds = zone.kinds;
   else kinds = [['oak', 0.2], ['ash', 0.17], ['birch', 0.13], ['conifer', 0.25], ['conifer', 0.25], ['bush', 0.45]];
   const simple = low ? lowTrees(spec, R, seed, windK) : null; if (low) kinds = simple.kinds;
   const mat = low ? simple.mat : forestMaterial(windK, ground, cloudU);
@@ -255,7 +257,7 @@ export function createForest({ spec, hf, placeOk, count, windK, ground, cloudU, 
     m4.compose(V(x, y - 0.12 * sc, z), q, V(sc, sc * (0.9 + r() * 0.25), sc));
     return { x, z, y, b, h: s.height * sc, cy: y + s.crownY * sc, cs: s.crownR * sc * 0.6, alive: true, d: r(), m: m4.toArray(), c: [c * (0.9 + 0.22 * warm), c, c * (1.02 - 0.12 * warm)] };
   }
-  const cells = new Map(), gone = new Set(), per = count * CELL * CELL / (Math.PI * REACH * REACH) * 2.2;   // (more than half of the tries fail)
+  const cells = new Map(), gone = new Set(), per = count * CELL * CELL / (Math.PI * REACH * REACH) * 2.2 * (zone?.much ?? 1);   // (more than half of the tries fail)
   const wet = (c) => { for (let a = 0.1; a < 1; a += 0.27) for (let b = 0.1; b < 1; b += 0.27) { const q = squares.spot(c, a, b); if (q && hf.H(q[0], q[1], 20) > hf.waterAt(q[0], q[1]) - 3) return false; } return true; };
   function fill(c) {
     const r = rng((seed * 7919 + c.i * 92821 + c.j * 68917 + c.f * 15485863) | 0), own = [], much = per * squares.share(c);

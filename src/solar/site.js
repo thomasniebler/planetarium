@@ -5,6 +5,7 @@
 // The map only holds large shapes (on a planet the size of the Earth down to about 30 km). Everything smaller is
 // made up to suit (src/surface/terrain.js).
 import { TEX } from '../textures.js';
+import { zoneOf } from '../surface/zones.js';
 import { snowLine, SNOW } from '../surface/mountains.js';
 
 const N = 64;
@@ -38,7 +39,8 @@ export function readSite(bake, def, at) {
   if (UNSEEN.has(def.tex) || def.tex === 'exo_city') return null;
   const painted = def.tex in TEX ? def : { ...def, tex: 'grayrock' };
   const R = Math.max(1000, def.radiusKm * 1000);
-  return { ...siteLatLon(at.c), near: bake.patch(painted, at, (groundRange(R) * 1.05) / R, N), wide: bake.patch(painted, at, 0.12, 24) };
+  const where = siteLatLon(at.c);
+  return { ...where, cover: def.tex === 'earth' ? bake.coverAt?.(where.lat, where.lon - 180) ?? null : null, near: bake.patch(painted, at, (groundRange(R) * 1.05) / R, N), wide: bake.patch(painted, at, 0.12, 24) };
 }
 
 // average of k channels over the samples that pass; null if none does
@@ -139,6 +141,7 @@ export function applySite(spec, site) {
   if (near.real) {
     if (out.kind === 'terran' && info.snowM - Math.max(0, height[(n >> 1) * n + (n >> 1)]) < 100) { out.kind = 'ice'; out.tempK = 262; out.life.plants = 0; info.what = 'snow'; c.ground = [0.93, 0.95, 0.98]; c.ground2 = [0.8, 0.86, 0.93]; tint.fill(1); }
   }
+  if (living) info.zone = zoneOf({ kind: out.kind, lat: site.lat, lon: site.lon - 180, cover: site.cover, colour: here, real: !!near.real, tempK: spec.tempK });
   info.map = { n, half: near.half * R, height, tint };
   return out;
 }

@@ -3,6 +3,9 @@ Files in this folder and where they come from. They are made by tools/earth.
 colour.jpg   NASA Earth Observatory, Blue Marble: Next Generation. Public domain.
 height.bin   Terrain Tiles on AWS (Mapzen, Tilezen Joerd): ETOPO1 (NOAA), GMTED2010 (USGS), SRTM (NASA). Ice sheets: NASA relief map.
              Coastlines: Natural Earth, public domain.
+cover.bin    What grows where on the globe, one value per 0.35 degrees.
+             (c) ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA
+             WorldCover consortium. CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Changed: resampled, classes merged.
 wuerzburg/height-near.bin, height-far.bin
              Terrain Tiles on AWS; Europe: EU-DEM, produced using Copernicus data and information funded by the
              European Union. Changed: shifted so that the river has one level.
