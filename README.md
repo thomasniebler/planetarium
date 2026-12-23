@@ -9,6 +9,9 @@ npm install
 npm run dev
 ```
 
+**New here?** *What can I do here?* on the page (or `?ideas` in the address) shows twelve things to try, one tap each: billiards with planets,
+pizza to the black hole, a walk through Würzburg. It opens by itself on the first visit; its list is in [src/ideas.js](src/ideas.js).
+
 **Manual:** the *Manual* button on the page (or the ? key, or `?manual` in the address) explains every mode, key and panel,
 and what is measured, simulated or invented.
 
