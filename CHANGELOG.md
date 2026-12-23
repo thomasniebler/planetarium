@@ -2,7 +2,7 @@
 
 **From a Solar System simulator to a continuous, explorable cosmos.**
 
-> History through PR #114 (merged 2026-12-23, 09:06 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 78 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
+> History through PR #115 (merged 2026-12-23, 09:11 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 79 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
 
 ![Multi-layer chronological Planetarium development timeline](docs/images/changelog-timeline.svg)
 
@@ -13,7 +13,7 @@ The image uses one chronological row per merge (event spacing, not proportional 
 | N — Space & navigation | 14 | Astronomy, catalogues, search, one-page navigation, flight |
 | S — Science & realities | 14 | Simulations, measurements, experiment tools, Genesis, multiverse |
 | R — Worlds & rendering | 15 | Surface materials, geometry, atmosphere, water and visual fidelity |
-| G — Gameplay & life | 17 | Rover, interaction, creatures, cities, Earth life |
+| G — Gameplay & life | 18 | Rover, interaction, creatures, cities, Earth life |
 | E — Engineering & multiplayer | 19 | CI/CD, safety, reliability, multiplayer, retrospective and performance |
 
 ## Chronological history (oldest first)
@@ -143,6 +143,7 @@ For readability each entry has one **primary** track; many affect other tracks. 
 | 08:30 | [#112](https://github.com/thomasniebler/planetarium/pull/112) | S | Design multiverse navigation and extrapolation | Fifth-axis contract and roadmap; documentation only, no runtime changes. |
 | 09:05 | [#113](https://github.com/thomasniebler/planetarium/pull/113) | S | Implement the bounded multiverse foundation | Immutable versioned reality IDs, Solar forks, logical replay boundaries and local navigation transactions; 12 focused tests and CI passed. Headless only. |
 | 09:06 | [#114](https://github.com/thomasniebler/planetarium/pull/114) | E | Record first rover driving feedback | Retrospective records improved control, remaining bounce and intentional steep-wall grip; headless slope measurements, not real-device validation. |
+| 09:11 | [#115](https://github.com/thomasniebler/planetarium/pull/115) | G | Expand real-world regional driving | Measured terrain and roads to Karlstadt, Lohr, Marktheidenfeld and Wertheim; streamed mapped buildings, rover bridges and unified projection. Scripted software-rendered drive segments checked, not the full route or real phone GPU. |
 
 ## Where we are going — not yet shipped
 
