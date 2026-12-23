@@ -28,6 +28,7 @@ import { ODDITIES, oddityIndex, placeOddities } from './oddities.js';
 import { createRevenge } from './revenge.js';
 import { capture, put } from './parallel.js';
 import { createGhost } from './ghost.js';
+import { createHistoryView } from './history-view.js';
 
 export const U = 1e5;
 export const J2000_MS = Date.UTC(2000, 0, 1, 12);
@@ -587,6 +588,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   // --- parallel universes (parallel.js, src/galaxy/lateral.js) ----------------------------------------------------------
   let branch = null;        // in one: the masses at home, for "Back to today"
   const ghost = createGhost({ scene, labelRoot, U });
+  let past = null;          // the Earth of another history (history-view.js), made when it is first looked at
   // nothing has been blown up, swallowed, called in or made heavier: the system can be followed back in time
   const pristine = () => !branch && !sunGone && !grudge.on && !effects.exploded && sim.gMult === 1
     && BODIES.every((d, i) => (d.guest ? !sim.alive[i] : sim.alive[i] && sim.massMult[i] === 1));
@@ -880,6 +882,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       dots.set(i, b.group.position, { orbit, radius: radiusOf(i), dist: camera.position.distanceTo(b.group.position), pxPerRad, on: i > 0 && !!sim.alive[i] && !(i === EARTH && swarmOn) });
     });
     placeOdds(pxPerRad);
+    past?.update(dtReal, sunPos);
     ghost.update(sunPos, camera, (i) => bodies[i].group.position);
     dots.commit(renderer.getPixelRatio());
     if (swarm) swarm.place(bodies[EARTH].group.position, radiusOf(EARTH), camera, labels, swarmReady);
@@ -994,6 +997,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     get swarmActive() { return !!swarm?.active; },
     get painting() { return bakeQueue.length; },
     dateMs, setDate, setFocus, resetSim, updateHud,
+    get histories() { return (past ??= createHistoryView({ earth: bodies[EARTH], camera, LOW })); },
     pristine, checkpoint, install, ghost, onDate: null,   // onDate: set by the page: another date has been set, which also ends a parallel universe
     // Take the camera, standing `rel` (layer units, from the Sun) away from the Sun, looking at the Sun
     take(rel) {

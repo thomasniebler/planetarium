@@ -6,7 +6,7 @@
 //   ghost(home, there, alpha) / noGhost()
 //   go(state, ship)    → put the ship and the simulation into that state; ship null: keep it next to its body, a name: next to that one
 //   home(checkpoint)   → everything back as captured; false if the ship is somewhere else and stays there
-//   say(text, s), changed()
+//   say(text, s), changed(), histories(): the panel next door (history-panel.js)
 import { STATIONS, W_MIN, W_MAX, stationAt, changeDay, openAddresses } from '../solar/parallel.js';
 
 const KM = (km) => (km >= 1e6 ? `${(km / 1e6).toPrecision(3)} million km` : `${Math.round(km).toLocaleString('en')} km`);
@@ -33,8 +33,8 @@ export function createLateral({ root, host, makeWorker = () => new Worker(new UR
     <div class="lat-pick"><input type="range" min="${W_MIN}" max="${W_MAX}" step="0.01" value="0" aria-label="Fifth axis: which neighbouring universe">
       <div class="lat-marks" aria-hidden="true">${STATIONS.map((s) => `<i style="left:${((s.w - W_MIN) / (W_MAX - W_MIN)) * 100}%">${s.w > 0 ? '+' : s.w < 0 ? '−' : ''}${Math.abs(s.w)}</i>`).join('')}</div></div>
     <div class="lat-text" role="status"></div>
-    <div class="lat-buttons"><button type="button" class="go">Jump</button><button type="button" class="stop">Cancel</button></div>`;
-  const range = root.querySelector('input'), pick = root.querySelector('.lat-pick'), textEl = root.querySelector('.lat-text'), go = root.querySelector('.go'), stop = root.querySelector('.stop');
+    <div class="lat-buttons"><button type="button" class="go">Jump</button><button type="button" class="stop">Cancel</button><button type="button" class="other">Histories</button></div>`;
+  const range = root.querySelector('input'), pick = root.querySelector('.lat-pick'), textEl = root.querySelector('.lat-text'), go = root.querySelector('.go'), stop = root.querySelector('.stop'), other = root.querySelector('.other');
   root.hidden = true;
 
   let open = null;    // while choosing: { from, worker, ready: Map(w → { state, diff }), asked, nav, chart, plan, w, failed }
@@ -60,7 +60,7 @@ export function createLateral({ root, host, makeWorker = () => new Worker(new UR
   function show() {
     root.hidden = !open && !away;
     if (root.hidden) return;
-    root.classList.toggle('away', !!away); pick.hidden = !!away; stop.hidden = !!away; go.disabled = false;
+    root.classList.toggle('away', !!away); pick.hidden = !!away; stop.hidden = other.hidden = !!away; go.disabled = false;
     if (away) {
       const s = away.station;
       textEl.innerHTML = `<p><b>${s.name}</b> (w ${s.w > 0 ? '+' : '−'}${Math.abs(s.w)}): ${s.text} since ${dateOf(away.day)}.</p><details${innerWidth > 700 ? ' open' : ''}><summary>What is different</summary><p>${describe(away.diff).join(' ')}</p><p>Invented: Jupiter’s mass. Computed: what gravity made of it.</p></details>`;
@@ -144,7 +144,8 @@ export function createLateral({ root, host, makeWorker = () => new Worker(new UR
   range.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.stopPropagation(); jump(); } else if (e.key === 'Escape') { e.stopPropagation(); close(); } });
   go.onclick = (e) => { if (away) home(); else jump(); if (e.detail) go.blur(); };
   stop.onclick = () => close();
-  for (const b of [go, stop]) b.addEventListener('keydown', (e) => { if (e.code === 'Space' || e.code === 'Enter') e.stopPropagation(); });
+  other.onclick = () => { close(); host.histories(); };
+  for (const b of [go, stop, other]) b.addEventListener('keydown', (e) => { if (e.code === 'Space' || e.code === 'Enter') e.stopPropagation(); });
 
   return {
     get on() { return !!open; },

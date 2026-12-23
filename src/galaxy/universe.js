@@ -56,6 +56,7 @@ import * as gravity from './gravity.js';
 import { createMilkyWayDetail } from './mwdetail.js';
 import { createApi } from '../api.js';
 import { createLateral } from './lateral.js';
+import { createHistoryPanel } from './history-panel.js';
 import { createMinds } from '../surface/minds.js';
 import { peopleOf } from '../surface/peoples.js';
 import { createVisitors } from '../net/visitors.js';
@@ -1012,7 +1013,14 @@ addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || onSurface) return; // on foot: src/surface has the keys
   if (craft.on && e.code === 'KeyU' && !e.ctrlKey && !e.metaKey && !e.altKey) { if (!e.repeat) toggleBeacon(); return; }
   if (!e.ctrlKey && !e.metaKey && !e.altKey) { // sideways into another universe (lateral.js)
-    if (e.code === 'KeyK' && (craft.on || lateral.away)) { if (!e.repeat) lateral.toggle(); return; }
+    if (e.code === 'KeyK' && (craft.on || lateral.away)) { if (!e.repeat) { if (histories.on) histories.close(); if (!histories.away) lateral.toggle(); else histories.toggle(); } return; }
+    if (e.code === 'KeyH' && craft.on) { if (!e.repeat) { if (lateral.on) lateral.close(); histories.toggle(); } return; }
+    if (histories.on && e.target.tagName !== 'BUTTON') {
+      const by = { KeyA: -0.01, KeyD: 0.01 }[e.code];
+      if (by) { histories.slide(by); return; }
+      if (e.key === 'Enter') { histories.jump(); return; }
+      if (e.key === 'Escape') { histories.close(); return; }
+    }
     if (lateral.on && e.target.tagName !== 'BUTTON') {
       const by = { KeyA: -0.1, KeyD: 0.1 }[e.code];
       if (by) { lateral.slide(by); return; }
@@ -1140,6 +1148,7 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
     { label: 'High mountains · here, or the Grossglockner on Earth', aliases: ['Mountains', 'Grossglockner', 'Großglockner', 'Alps', 'Alpen', 'Berge'], run: () => toMountains() },
     ...TOWNS.map((name) => ({ label: `${name} · on foot, by the road to Würzburg`, aliases: [name], run: () => toTown(name) })),
     { label: 'Other universes · lateral drive (invented)', aliases: ['Paralleluniversum', 'Parallel universe', 'Fifth axis'], run: () => { if (!craft.on && !onSurface && !lateral.away) setShip(true); lateral.toggle(); } },
+    { label: 'Other histories of the Earth (invented)', aliases: ['Histories', 'Alternate history', 'Dinosaurs', 'Purple Earth', 'Snowball Earth', 'Zeitverlauf', 'Alternative Geschichte'], run: () => { if (!craft.on && !onSurface) setShip(true); if (lateral.on) lateral.close(); if (!histories.on) histories.toggle(); } },
     { label: 'Oops · delete the Sun (or put it back)', aliases: ['Ups', 'Oops'], run: () => oops() },
     { label: 'Pluto’s revenge (invented)', aliases: ['Pluto’s revenge', 'Revenge'], run: () => plutosRevenge() },
     { label: 'Forget me · the city peoples lose their memory of you', aliases: ['Forget me', 'Delete memory'], run: () => forgetMe() },
@@ -1499,6 +1508,12 @@ let ground = { fade: 0, alt: Infinity };
 function descend(dt) {
   ground = { fade: 0, alt: Infinity };
   const L = craft.local && !vr.state.presenting ? LL() : null, pl = L?.pilot, st = pl?.state, i = st?.nearest;
+  if (L === solar && i === solar.EARTH && histories.away) { // nobody has worked out the ground of the other histories: the ship stays above their clouds
+    const R = L.radiusAU(i); if (surface?.descent.planet) endDescent();
+    pl.surf = { body: i, floor: 0.12 * R, least: 3 / AU_M, height: (rel) => Math.hypot(...rel) - R, guide: () => null };
+    if (st.alt < 0.2 * R && !warned) { warned = true; toast('This Earth has no ground yet, only a view. The ship stops above the clouds.', 7); } else if (st.alt > 0.5 * R) warned = false;
+    return;
+  }
   if (!L || !(i > 0) || i >= L.sim.n || st.ref !== i || !L.sim.alive[i] || L.sim.defs[i].guest || st.alt > 1.5 * L.radiusAU(i)) { endDescent(); return; }
   readySurface();
   const d = surface?.descent, layer = L === solar ? 'sun' : 'exo', R = L.radiusAU(i), key = L.planetKey(i);
@@ -1519,7 +1534,7 @@ function measureBelow(p, rel, back) {
   if (!goal || measuring || d.landing) return; if (measured?.dir === goal.dir) { d.setPlace(measured); const s = placeStart(measured, lat, lon - 180), o = offsetFrom(measured, s.lat, s.lon); loadHouses(measured, o.x, o.z, 1500); return; }
   measure(goal.dir).then((q) => { if (q && surface.descent.planet === p && !d.landing) d.setPlace(q); });
 }
-let heldAt = null;
+let heldAt = null, warned = false;
 function endDescent() {
   if (surface?.descent.planet && !onSurface) surface.descent.close();
   for (const L of [solar, exoLayer]) if (L) { if (L.hold) L.hold = false; if (L.pilot?.surf) L.pilot.surf = null; }
@@ -1592,7 +1607,7 @@ const visitors = meetKey ? createVisitors({
 function asEverybodySees(layer) {
   const L = layer === 'exo' ? exoLayer : solar, s = L.sim; if (s.gMult !== undefined && s.gMult !== 1) return false;
   for (let i = 0; i < s.n; i++) if (!s.defs[i].guest && (!s.alive[i] || (s.massMult?.[i] ?? 1) !== 1)) return false;
-  return layer === 'exo' || (!solar.sunGone && !solar.angry);
+  return layer === 'exo' || (!solar.sunGone && !solar.angry && !histories.away);
 }
 if (visitors) {
   const f = gui.addFolder('Other visitors (private)'), v = { on: visitors.on, gesture: '–', invite: () => visitors.share(), who: () => playerMap.open() };
@@ -1714,7 +1729,7 @@ function followInvitation() {
 }
 // ---- the lateral drive: into a neighbouring Solar system and back (lateral.js, src/solar/parallel.js)
 const lateral = createLateral({ root: document.getElementById('lateral'), host: {
-  why: () => (vr.state.presenting ? 'The lateral drive does not work in a headset yet.'
+  why: () => (histories.away ? 'One thing at a time: back to our own history first.' : vr.state.presenting ? 'The lateral drive does not work in a headset yet.'
     : craft.local !== 'sun' || onSurface ? 'The lateral drive works on board the ship, among the planets of the Solar system.'
       : solar.hold ? 'Too close to the ground for the lateral drive. Climb a little first.'
         : !solar.pristine() ? 'The lateral drive needs the Solar system as it is. Press R to put everything back.' : null),
@@ -1742,20 +1757,45 @@ const lateral = createLateral({ root: document.getElementById('lateral'), host: 
     return true;
   },
   say: toast, changed: () => { hudTick = 0; showMode(); touch?.update(); },
-  jumped: (s) => emitApi('universe', { w: s?.w ?? 0, name: s?.name ?? 'Home' }),
+  jumped: (s) => emitApi('universe', { w: s?.w ?? 0, name: s?.name ?? 'Home' }), histories: () => histories.toggle(),
 } });
-solar.onDate = () => { if (lateral.forget()) toast('Back in your own universe, at the date you asked for.', 6); };
+solar.onDate = () => { if (histories.forget()) toast('Back in our own history, at the date you asked for.', 6); if (lateral.forget()) toast('Back in your own universe, at the date you asked for.', 6); };
 // five radii off, on the sunny side, looking at it
-function besideBody(i) {
-  const b = solar.bodyAU(i, new THREE.Vector3()), d = solar.bodyAU(0, new THREE.Vector3()).sub(b).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.7).multiplyScalar(5 * solar.radiusAU(i));
+function besideBody(i, turn = 0.7, lift = 0) {
+  const b = solar.bodyAU(i, new THREE.Vector3()), d = solar.bodyAU(0, new THREE.Vector3()).sub(b).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), turn).multiplyScalar(5 * solar.radiusAU(i));
+  if (lift) { const r = d.length(); d.multiplyScalar(Math.cos(lift)); d.y += r * Math.sin(lift); d.setLength(r); }
   const look = new THREE.Matrix4().lookAt(d, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
   solar.pilot.place(i, d.toArray(), new THREE.Quaternion().setFromRotationMatrix(look));
+}
+// ---- other histories of the Earth (histories.js, history-panel.js, src/solar/history-view.js). Only the Earth changes; the date and everything else stay
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const byTheEarth = () => { const s = solar.pilot.state; return s.ref === solar.EARTH && Math.hypot(...s.rel) < 12 * solar.radiusAU(solar.EARTH); };
+const histories = createHistoryPanel({ root: document.getElementById('histories'), host: {
+  why: () => (vr.state.presenting ? 'The histories do not open in a headset yet.' : craft.local !== 'sun' || onSurface ? 'The histories open on board the ship, among the planets of the Solar system.'
+    : lateral.away ? 'One thing at a time: back to your own universe first (K).' : solar.hold ? 'Too close to the ground. Climb a little first.'
+      : !solar.alive(solar.EARTH) ? 'There is no Earth left to have a history. Press R to put everything back.' : solar.swarmActive ? 'Switch off the satellite swarm first: it belongs to this history.' : null),
+  near: byTheEarth,
+  show: (here, there, half) => solar.histories.show(here, there, half),
+  sweep: (there) => solar.histories.sweep(there, still()),
+  hide: () => solar.histories.hide(),
+  arrive() {
+    if (byTheEarth()) return null;
+    const { ref, rel, throttle, speed, aim, hold } = solar.pilot.state, was = { ref, rel: [...rel], quat: solar.pilot.quat.clone(), throttle, speed, aim, hold };
+    endDescent(); endTrip(); course = null; besideBody(solar.EARTH, 1.45, 0.5); return was;
+  },
+  leave(s) { if (craft.local !== 'sun') return; endDescent(); endTrip(); course = null; solar.pilot.place(s.ref, s.rel, s.quat, { throttle: s.throttle, speed: s.speed }); solar.pilot.state.aim = s.aim; solar.pilot.state.hold = s.hold; },
+  say: toast, changed: () => { hudTick = 0; showMode(); touch?.update(); }, universes: () => lateral.toggle(),
+  jumped: (s) => { if (s) endDescent(); emitApi('history', { id: s?.id ?? 'home', name: s?.name ?? 'Our own history', myr: s?.myr ?? null }); },
+} });
+function minding(dt) {
+  histories.update(dt);
+  if (histories.away && (craft.local !== 'sun' && !onSurface || onSurface?.body === solar.EARTH && onSurface.layer === 'sun') && histories.forget()) toast('Back in our own history: the others are only there on board, among the planets.', 7);
 }
 function shimmer() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   renderer.domElement.animate([{ filter: 'hue-rotate(90deg) brightness(1.8) blur(3px)' }, { filter: 'none' }], { duration: 700, easing: 'ease-out' });
 }
-document.getElementById('ship-lateral').onclick = (e) => { lateral.toggle(); if (e.detail) e.currentTarget.blur(); };
+document.getElementById('ship-lateral').onclick = (e) => { if (histories.on || histories.away) histories.toggle(); else lateral.toggle(); if (e.detail) e.currentTarget.blur(); };
 
 function forgetMe() {
   const gone = minds.forget(); surface?.forgotten();
@@ -2070,7 +2110,7 @@ function frame(now, xrFrame) {
 
   descend(dtReal);
   chase(); tripFrame();
-  lateral.update();
+  lateral.update(); minding(dtReal);
   updateBeacon(dtReal);
 
   // Simulated particles stand in for a whole galaxy. Close to the Sun, where real stars are known, they step aside.
@@ -2279,7 +2319,7 @@ const { api, emit: emitApi } = createApi({
       onSurface: onSurface ? (onSurface.spec.name ?? bodyName(onSurface.body)) : null,
       // (on the real Earth degrees east of Greenwich, elsewhere from the left edge of the globe's map)
       site: onSurface?.spec.site ? { what: onSurface.spec.site.what, name: onSurface.spec.site.name ?? null, lat: +onSurface.spec.site.lat.toFixed(2), lon: +(onSurface.spec.site.lon - (onSurface.spec.site.real ? 180 : 0)).toFixed(2) } : null,
-      universe: lateral.away,
+      universe: lateral.away, history: histories.away,
       sunGone: solar.sunGone, plutoAngry: solar.angry,
       focus: solar.owns && !craft.on ? solar.focusName : realFocus?.name ?? params.focus, carrying: [...(onSurface && surface ? surface.inventory : carrying)], tally: { ...tally, ...(onSurface && surface?.tally) },
       missions: MISSIONS.map((m) => ({ id: m.id, text: m.text, done: !!m.done })),
@@ -2315,7 +2355,8 @@ const { api, emit: emitApi } = createApi({
   oops: (on) => oops(on),
   revenge: () => plutosRevenge(),
   parallel: (w, how) => lateral.to(w, how),
-  goHome: () => lateral.home(),
+  goHome: () => histories.home() || lateral.home(),
+  history: (id, myr) => histories.to(id, myr),
   minds: () => minds.list(),
   forgetMe: () => forgetMe(),
   join: () => !!visitors?.turn(true),
@@ -2335,7 +2376,7 @@ touch = createTouch({
   move: (x, y) => { if (onSurface) surface?.stick(x, y); }, look: (dx, dy) => { if (onSurface) surface?.look(dx, dy); },
   state() {
     if (onSurface) { const c = surface?.active ? surface.can : {}; return { mode: surface?.rover?.driving ? 'drive' : 'walk', use: c.use, takeoff: c.takeoff, call: c.callrover, callship: c.callship, carrying: c.drop }; }
-    if (craft.on) return { mode: 'ship', local: !!craft.local, near: !!craft.local && LL().pilot.state.nearest > 0, weapon: galaxyWeapon ? 'Pulse' : 'Laser', beacon: beacon.active, sideways: craft.local === 'sun' && !lateral.on && !lateral.away };
+    if (craft.on) return { mode: 'ship', local: !!craft.local, near: !!craft.local && LL().pilot.state.nearest > 0, weapon: galaxyWeapon ? 'Pulse' : 'Laser', beacon: beacon.active, sideways: craft.local === 'sun' && !lateral.on && !lateral.away && !histories.on };
     return { mode: sight.on ? 'earth' : 'space', paused: params.paused };
   },
 });
