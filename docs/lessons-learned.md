@@ -211,3 +211,4 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Measured:** four rounds through eleven features leave geometries, textures, programs and listeners where they were after the first round. The first visit loads 9.4 MB instead of 6.4 MB, nearly all of it the measured Mars.
 - **A trap:** the port for the old state was taken, so the first comparison measured the new state against itself. Two results equal to the last digit are a warning: check which build answers.
 - *Not covered:* a real phone, a real graphics card, VR.
+- **Followed up:** the maps of Mars now come six seconds after everything else, or at once when somebody turns to Mars (focus, link, course of the ship, terraforming, landing). The start loads 6.2 MB. Held back on purpose in the check, the maps kept a ship hovering over Mars until they arrived, and it then landed on the measured ground. *Whatever waits for late data needs a check in which the data does not come.*
