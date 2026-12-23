@@ -40,7 +40,7 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
   function open(p) {
     if (planet?.key === p.key) return;
     close(); planet = p; back = invertRows(p.globe);
-    const plan = { kind: p.kind, living: p.living, seed: p.seed, R: p.R, real: p.real };
+    const plan = { kind: p.kind, living: p.living, seed: p.seed, R: p.R, real: p.real, shape: p.shape, snowM: p.snowM };
     field = createField(plan); ground = createGround(field, plan);
     queue = p.map ? ['0', '1', '2', '3', '4', '5'] : [];
   }

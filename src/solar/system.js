@@ -23,7 +23,8 @@ import { trueDistance } from '../galaxy/gravity.js';
 import { kindOf, siteOnEarth } from './landing.js';
 import { facing, towards, turnAt } from './spin.js';
 import { planetOf } from './globemap.js';
-import { loadGlobe } from '../earth/data.js';
+import { loadGlobe, loadMars } from '../earth/data.js';
+import { marsIn } from './terraform.js';
 import { ODDITIES, oddityIndex, placeOddities } from './oddities.js';
 import { createRevenge } from './revenge.js';
 import { capture, put } from './parallel.js';
@@ -200,7 +201,9 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   // the Earth is painted from real maps; without them (offline, an old browser) with made-up continents
   let earthReady = false;
   const earthMaps = loadGlobe().then((g) => bake.setGlobe(g)).catch((e) => console.warn('Real Earth not available, continents are made up:', e)).finally(() => { earthReady = true; });
-  const ORBIT_SEG = 256;
+  let marsReady = false;
+  const marsMaps = loadMars().then((g) => bake.setMars(g)).catch((e) => console.warn('Measured Mars not available, it is made up:', e)).finally(() => { marsReady = true; });
+  const ORBIT_SEG = 256, MARS = sim.index.get('Mars');
   const tmpSpin = new THREE.Vector3(), qSpin = new THREE.Quaternion();
   const bodies = BODIES.map((def, i) => {
     const group = new THREE.Group(), tilt = new THREE.Group();
@@ -277,7 +280,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   // Paint one body's textures per frame so the page never freezes (matters a lot on CPU rendering).
   const bakeTotal = bakeQueue.length;
   function paintNext() {
-    const next = bakeQueue.findIndex((b) => earthReady || b.i !== EARTH);
+    const next = bakeQueue.findIndex((b) => (earthReady || b.i !== EARTH) && (marsReady || b.i !== MARS));
     if (next < 0) return;
     const [b] = bakeQueue.splice(next, 1), def = b.def;
     const tex = bake(def.tex in TEX ? def : { ...def, tex: 'grayrock' }, (sim.isMoon[b.i] || def.dwarf ? 1024 : b.i === EARTH ? 4096 : 2048) * TEX_SCALE);
@@ -289,12 +292,47 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
         'float roughnessFactor = roughness * texture2D( map, vMapUv ).a;');
     };
     b.mesh.material.dispose();
-    b.mesh.material = mat;
+    b.mesh.material = mat; b.rt = tex.rt; b.nrt = tex.nrt;
     if (tex.clouds) {
       b.clouds = new THREE.Mesh(sphereGeo, new THREE.MeshStandardMaterial({ map: tex.clouds, transparent: true, depthWrite: false, roughness: 1 }));
       b.clouds.scale.setScalar(1.012); b.clouds.renderOrder = 1;
       b.tilt.add(b.clouds);
     }
+  }
+
+  // --- Mars, made habitable (terraform.js, invented) ---------------------------------------------------
+  // The state hangs on the body itself (def.terra), so that its picture, its ground and its air all go by the same year.
+  const mars = bodies[MARS], AIR_NOW = mars.def.atmo, terra = { year: 0, run: null, version: 0, wait: 0, count: 0, stale: false };
+  let marsClouds = null;
+  delete mars.def.terra;
+  function setMars(year) {
+    terra.year = year; const t = marsIn(year), u = mars.atmo.material.uniforms;
+    if (t) mars.def.terra = t; else delete mars.def.terra;
+    mars.def.atmo = t ? { ...AIR_NOW, ...t.glow } : AIR_NOW; u.uColor.value.set(...mars.def.atmo.color);
+    if (t?.clouds > 0 && !marsClouds) {
+      marsClouds = new THREE.Mesh(sphereGeo, new THREE.MeshStandardMaterial({ map: bake.clouds(mars.def, 2048 * TEX_SCALE), transparent: true, depthWrite: false, roughness: 1 }));
+      marsClouds.scale.setScalar(1.012); marsClouds.renderOrder = 1; mars.tilt.add(marsClouds);
+    }
+    if (marsClouds) { marsClouds.visible = !!t; marsClouds.material.opacity = t?.clouds ?? 0; }
+    mars.clouds = t?.clouds > 0 ? marsClouds : null; terra.stale = true;
+  }
+  function paintMars(relief) { if (!mars.rt) return; terra.stale = false; bake.again(mars.def, mars, relief); }
+  // to a year of the story within so many seconds (0: at once). false: Mars is not there, or not as it was measured
+  function terraform(year, seconds = 24) {
+    if (!bake.hasMars() || !sim.alive[MARS]) return false;
+    const to = Math.round(Math.min(1000, Math.max(0, Number(year) || 0))); terra.run = { from: terra.year, to, t: 0, T: Math.max(0, seconds) };
+    if (!terra.run.T) terraTick(0); return true;
+  }
+  // paint: false while nobody sees the globe
+  function terraTick(dt, paint = true) {
+    const r = terra.run;
+    if (r) {
+      r.t += dt; const k = r.T ? Math.min(1, r.t / r.T) : 1, now = Math.round(r.from + (r.to - r.from) * k);
+      if (now !== terra.year) setMars(now);
+      if (k >= 1) { terra.run = null; terra.version++; if (mars.rt) paintMars(true); return; }
+    }
+    if (!terra.stale || !paint) return;
+    if ((terra.wait -= dt) <= 0) { terra.wait = LOW ? 0.6 : 0.1; paintMars(terra.count++ % 4 === 0); }
   }
 
   // --- labels ----------------------------------------------------------------------------------
@@ -652,6 +690,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
 
   function resetSim() { setDate(Date.now()); }
   function resetParams() {
+    terraform(0, 0);
     sim.massMult.fill(1); sim.gMult = 1; sunMultBeforeBoom = null;
     Object.assign(params, { sunGravity: 1, G: 1, focusMassExp: 0, speedExp: 0.7, reverse: false });
     shared.paused = false;
@@ -737,7 +776,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   settle();
   function step(dtReal, run, fov = camera.fov) {
     if (owning && camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
-    timeUniform.value += dtReal; if (!hold) cloudTime += dtReal;
+    terraTick(dtReal); timeUniform.value += dtReal; if (!hold) cloudTime += dtReal;
     let advanced = 0;
     // on board the planets move in real time: at the usual time-lapse they would not be there when the ship arrives
     if (hold) run = false;   // close over a planet: everything stands still, or the ground would slide away below
@@ -976,8 +1015,10 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   if (query.has('sun2')) secondSun();
   if (query.has('oops')) oops(true);
   if (query.has('revenge')) revenge();
+  if (query.has('terraform')) marsMaps.then(() => terraform(query.get('terraform') || 1000, 0));
   if (params.swarm) toggleSwarm();
 
+  const planetKey = (i) => `sun/${i}${i === MARS ? `@${bake.hasMars() ? terra.version : 'made up'}` : ''}`;       // (another ground after every change)
   const api = {
     scene, camera, controls, sim, params, bodies, U, EARTH,
     onPick: null,          // set by the page: a body was chosen in the menu (the page brings the camera here first)
@@ -987,7 +1028,9 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     get focusOdd() { return odd; },
     get sunGone() { return sunGone; },
     get angry() { return grudge.on; },
-    oops, revenge, alive,
+    oops, revenge, alive, terraform, terraTick, marsMaps, MARS,
+    // the year Mars is in, or null: as it is today. running: the year it is on the way to
+    get terra() { return mars.def.terra ?? null; }, get terraTo() { return terra.run?.to ?? null; }, get canTerraform() { return bake.hasMars() && !!sim.alive[MARS]; },
     indexOf: (name) => sim.index.get(name) ?? (oddityIndex(name) >= 0 ? N + oddityIndex(name) : undefined),
     // the car or the teapot, shot
     shootOdd(o) { oddOn[o] = false; },
@@ -1017,8 +1060,8 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     step, layout,
     get hold() { return hold; }, set hold(v) { hold = v; },
     // body i for src/surface/descent.js
-    planetKey: (i) => `sun/${i}`,
-    planet: (i, more) => planetOf({ bake, b: bodies[i], key: `sun/${i}`, kind: kindOf(BODIES[i]), ...more }),
+    planetKey,
+    planet: (i, more) => planetOf({ bake, b: bodies[i], key: planetKey(i), kind: kindOf(BODIES[i]), ...more }),
     pilot,
     get pilotEvent() { const e = pilotEvent; pilotEvent = null; return e; },
     // where the camera is (AU, layer axes, same origin as bodyAU), with bodies drawn enlarged taken back to true size
