@@ -9,6 +9,9 @@ import { EMOTES } from '../src/net/emotes.js';
 import { createVisitors } from '../src/net/visitors.js';
 import { toGlobe, fromGlobe, invitation, readInvitation, roomOf, beside, liveKey } from '../src/net/place.js';
 import { describe, wayTo, groups, canLocate, resolveWay } from '../src/net/whereabouts.js';
+import { hidden } from '../src/galaxy/mates.js';
+import { createPilot } from '../src/solar/pilot.js';
+import { Vector3, Quaternion } from 'three';
 import { createFrame } from '../src/surface/frame.js';
 import { nextFrame } from '../src/surface/travel.js';
 
@@ -160,4 +163,32 @@ test('a stale server hello cannot enable the new client protocol', () => {
   const l=createLive({url:'x',Socket:class{constructor(){socket=this;this.readyState=1;}send(m){sent.push(m);}close(){this.closed=true;}}});
   l.on=true;socket.onmessage({data:JSON.stringify({t:'hi',id:1,name:'A',v:0,world:1})});
   assert.ok(socket.closed);assert.equal(l.me,null);assert.deepEqual(sent,[]);l.on=false;
+});
+
+test('ships in flight: how they are turned and whether they burn is passed on within a system, and nonsense is not', async (t) => {
+  const S = { mode: 'ship', star: 'Sun', near: 'Mars', rel: [1e-5, 0, 0] }; assert.deepEqual(whereabouts({ ...S, q: [0, 0, 0, 1], burn: true }), { ...S, q: [0, 0, 0, 1], burn: true });
+  for (const q of [[0, 0, 0], [0, 0, 0, 2], [0, 0, 0, 'x'], 'up', null]) assert.equal(whereabouts({ ...S, q }), null); assert.equal(whereabouts({ ...S, burn: 'very' }), null);
+  const { page } = await two(t), a = page(), b = page(), c = page(); for (const l of [a, b, c]) l.on = true; await until(() => a.me && b.me && c.me);
+  a.where({ ...S, q: [0, 0, 0, 1], burn: true }); b.where({ ...S, rel: [2e-5, 0, 0] }); c.where({ mode: 'look', near: 'Mars' }); const seen = (l) => [...l.everyone.values()].find((p) => p.name === a.me.name);
+  await until(() => seen(b)?.q && seen(c)); assert.equal(seen(b).burn, true); assert.deepEqual(b.turnOf(seen(b)), [0, 0, 0, 1]); assert.equal(seen(c).q, undefined, 'not to someone who only looks'); assert.equal(c.turnOf(seen(c)), null);
+});
+
+test('between two reports a ship turns the shorter way round', () => {
+  let clock = 0, sock; const l = createLive({ url: 'x', now: () => clock, Socket: class { constructor() { this.readyState = 1; sock = this; } send() {} close() {} } }), S = { id: 2, name: 'B', mode: 'ship', star: 'Sun', near: 'Mars', rel: [0, 0, 0] }, hear = (at) => sock.onmessage({ data: JSON.stringify({ t: 'sky', at: [{ ...S, ...at }] }) });
+  l.on = true; hear({ q: [0, 0, 0, 1] }); clock = 5000; hear({ q: [0, -Math.SQRT1_2, 0, -Math.SQRT1_2] }); clock = 5650; const q = l.turnOf(l.everyone.get(2)); assert.ok(Math.abs(Math.hypot(...q) - 1) < 1e-9); assert.ok(Math.abs(Math.abs(q[1]) - Math.sin(Math.PI / 8)) < 1e-6); l.on = false;
+});
+
+test('a planet hides a ship behind it, not one in front of it', () => {
+  const c = new Vector3(0, 0, -10); assert.equal(hidden(new Vector3(0, 0, -20), c, 3), true); assert.equal(hidden(new Vector3(0, 0, -5), c, 3), false); assert.equal(hidden(new Vector3(0, 8, -20), c, 3), false); assert.equal(hidden(new Vector3(0, 0, 20), c, 3), false);
+});
+
+test('the autopilot comes up to another ship and stops short of it, and one flies carefully next to it', () => {
+  const was = globalThis.addEventListener; globalThis.addEventListener = () => {};
+  try {
+    const M = 1 / 1.495978707e11, sim = { n: 2, pos: new Float64Array([0, 0, 0, 1, 0, 0]), alive: [1, 1], mass: [1, 3e-6], parent: [-1, 0], defs: [{}, {}], radius: [0.00465, 4.26e-5] };
+    const pilot = createPilot({ sim, bodies: [{ radiusAU: 0.00465 }, { radiusAU: 4.26e-5 }], camera: { fov: 45 }, dom: { addEventListener() {} }, landable: () => true }), ship = [1, 1e-4 + 5e5 * M, 0], far = () => { const p = pilot.position([0, 0, 0]); return Math.hypot(...p.map((v, k) => v - ship[k])) / M; };
+    pilot.enter([1, 1e-4, 0], new Quaternion()); pilot.aimFar((out) => { ship.forEach((v, k) => { out[k] = v; }); return out; }, 60 * M); pilot.state.throttle = 1; let least = Infinity; for (let i = 0; i < 1500; i++) { pilot.update(1 / 60); least = Math.min(least, far()); }
+    assert.ok(far() < 70, `${far()} m`); assert.ok(least > 55, `${least} m`);
+    pilot.aimFar(null); pilot.others = () => [ship]; pilot.update(1 / 60); assert.ok(pilot.state.vmax < 200 * M); pilot.others = () => []; pilot.update(1 / 60); assert.ok(pilot.state.vmax > 1e5 * M);
+  } finally { globalThis.addEventListener = was; }
 });

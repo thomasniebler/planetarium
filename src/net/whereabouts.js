@@ -1,6 +1,7 @@
 // Where somebody is in the universe, in a form that means the same to everybody although every page has a clock of its own:
 //   { mode: 'ground', star, near, u }       on foot or driving on a body (u: the place, a direction on its map)
-//   { mode: 'ship', star, near, rel }       flying in a star system; rel: AU from the centre of the body near by
+//   { mode: 'ship', star, near, rel, q, burn }  flying in a star system; rel: AU from the centre of the body near by; q: how the
+//                                           ship is turned (quaternion, axes of the system); burn: its engines run
 //   { mode: 'ship', pc }                    between the stars; parsecs from the Sun
 //   { mode: 'look', near }                  no ship: looking at something from afar
 //   { mode: 'away' }                        in a universe of one's own

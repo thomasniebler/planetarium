@@ -119,3 +119,11 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **What surprised us:** the sampling was cheap (160 × 160 heights, spread over many pictures); the ink was not. Drawing Würzburg's streets and houses in one go held one picture up for 45 ms, stroke by stroke on a second sheet at most 25 ms (software canvas, once per sheet). The mean over a drive at 326 km/h was 0.2 ms per picture.
 - **Lesson / tradeoff:** tie new things to the globe where they do not have to stand in the scene. And measure the worst picture, not only the mean.
 - **Not covered:** a real phone. The knobs are `N`, `SHEET` and `SLICE`.
+
+## 2026-12-23 · LL-24: Two pages do not agree where a moon is (Claude)
+
+- **Observation and evidence:** other visitors' ships are now drawn in flight (`src/galaxy/mates.js`). Places in space used to count from the nearest body. Every page has its own date, so near Mars, with Phobos the nearest, the same report put a ship somewhere else on each page. They now count from the body a ship moves along with (`pilot.state.ref`).
+- **What we expected / what surprised us:** as marks on the sky nobody noticed. Drawing a ship 11 m long at 60 m made an old inaccuracy visible at once.
+- **Lesson / tradeoff:** before something is drawn closer up, ask again what its place is measured from and how finely it is rounded. Two browsers side by side found this, not a unit test.
+- **Second trap:** flying up to someone has more ends than arriving: they leave the system, land, or are already there when their exact place has not been sent yet. The first version simply stopped in the middle of space without a word.
+- **Not covered:** a real graphics card, real network delay, more than two visitors, following someone while they are between the stars.

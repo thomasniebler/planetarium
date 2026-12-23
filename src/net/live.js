@@ -31,7 +31,7 @@ export function createLive({ url, key = null, Socket = globalThis.WebSocket, now
     left(m) { const p = players.get(m.id); players.delete(m.id); if (p) emit('left', p); }, emote(m) { const p = players.get(m.id); if (p) { p.emote = { what: m.what, t: now() }; emit('emote', { player: p, what: m.what }); } },
     sky(m) {
       news++; if (m.all) everyone.clear();
-      for (const { id, name, ...at } of m.at) { const old = everyone.get(id); everyone.set(id, { id, name, ...at, since: now(), was: old?.rel && at.rel && old.near === at.near && old.star === at.star ? api.relOf(old) : old?.pc && at.pc ? api.relOf(old) : null }); }
+      for (const { id, name, ...at } of m.at) { const old = everyone.get(id); everyone.set(id, { id, name, ...at, since: now(), wasQ: old?.q && at.q ? api.turnOf(old) : null, was: old?.rel && at.rel && old.near === at.near && old.star === at.star ? api.relOf(old) : old?.pc && at.pc ? api.relOf(old) : null }); }
       for (const id of m.gone ?? []) everyone.delete(id); emit('sky', everyone);
     },
     located(m) { if(pending && m.id===pending.id && m.request===pending.request) finishLocate(m.at ?? null); },
@@ -63,6 +63,11 @@ export function createLive({ url, key = null, Socket = globalThis.WebSocket, now
     where(p) { const place = JSON.stringify(p); if (!on || !me || place === placeSent || now() - placeAt < SKY_BEAT) return; if (say({ t: 'where', ...p })) { placeSent = place; placeAt = now(); } },
     // rel or pc of a ship right now: it glides from the last place heard of to the newest
     relOf(p) { const to = p.rel ?? p.pc, k = p.was ? Math.min(1, (now() - p.since) / SKY_LATE) : 1; return !to ? null : k >= 1 ? to : to.map((v, i) => p.was[i] + (v - p.was[i]) * k); },
+    // the same for how it is turned: a unit quaternion, or null
+    turnOf(p) {
+      if (!p.q) return null; const k = p.wasQ ? Math.min(1, (now() - p.since) / SKY_LATE) : 1, a = p.wasQ ?? p.q, s = a.reduce((n, v, i) => n + v * p.q[i], 0) < 0 ? -1 : 1;
+      return unit(p.q.map((v, i) => a[i] * s + (v - a[i] * s) * k));
+    },
     emote(what) { if (!inside || now() - emoteAt < 1200 || !say({ t: 'emote', what })) return false; emoteAt = now(); return true; },
     ask() { return say({ t: 'who' }); },
     locate(id) {

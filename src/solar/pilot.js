@@ -15,9 +15,11 @@ import { CRUISE_RATE, CRUISE_BOOST } from '../galaxy/journey.js';
 const KM = 1 / AU_KM;
 const TURN_KEYS = { ArrowLeft: [1, 0, 0], ArrowRight: [-1, 0, 0], ArrowUp: [0, 1, 0], ArrowDown: [0, -1, 0], KeyQ: [0, 0, 1], KeyE: [0, 0, -1] };
 const COMPANY = 2000 * KM;     // this close to one of the extras the ship moves along with it
+const SHIPS = 5 * KM;          // this close to another ship one flies carefully
 const MIN_SPEED = 0.03 * KM;   // AU/s: 30 m/s, the final touch-down
 
 export function createPilot({ sim, bodies, camera, dom, landable, signal, extras = { n: 0 }, solid = () => true }) {
+  // api.others: () => places of other ships near by (AU, layer axes); next to them one flies as carefully as next to the extras
   // extras: small things to fly to that are not in the physics, counted on from the last body (n, on(k), radius(k),
   // position(k, out)). The ship can keep them company, but not land on them.
   // solid(i): false for a body that is in the physics but not there to be hit or flown into (the Sun, deleted)
@@ -27,7 +29,8 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal, extras
   const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
   const fwd = new THREE.Vector3(), tmp = new THREE.Vector3(), up = new THREE.Vector3();
   const st = { on: false, ref: 0, rel: [0, 0, 0], throttle: 0, speed: 0, vmax: 0, alt: Infinity, nearest: 0, aim: -1, boost: false, events: [],
-    far: null,   // course for something outside this system: (out) => its place (AU, layer axes)
+    far: null,   // course for something that is no body: (out) => its place (AU, layer axes); outside this system, or another ship
+    gap: 0,      // stop this far from it (AU; 0: do not stop)
     hands: 9,    // seconds since somebody steered
     hold: 0 };   // on course for a body: stop this far from its centre (AU; 0: fly right down)
   const keys = new Set();
@@ -123,7 +126,8 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal, extras
     },
     stop() { st.throttle = 0; st.speed = 0; },
     aimAt(i, hold = 0) { st.aim = i; st.far = null; st.hold = hold; },
-    aimFar(getter) { st.aim = -1; st.far = getter; st.hold = 0; },
+    aimFar(getter, gap = 0) { st.aim = -1; st.far = getter; st.hold = 0; st.gap = gap; },
+    others: () => [],
     // still held down when the ship changes hands: W and Shift keep working across the border
     keys,
     position: (out) => abs(out),
@@ -151,10 +155,10 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal, extras
     },
     update(dt) {
       if (!st.on) return null;
-      const rate = 0.9 * dt; st.hands += dt;
+      const swing = 0.9 * dt; st.hands += dt;
       for (const code of keys) {
         const t = TURN_KEYS[code];
-        if (t) { st.hands = 0; turn(t[0] * rate, t[1] * rate, t[2] * rate * 1.3); if (t[0] || t[1]) { st.aim = -1; st.far = null; st.hold = 0; } }
+        if (t) { st.hands = 0; turn(t[0] * swing, t[1] * swing, t[2] * swing * 1.3); if (t[0] || t[1]) { st.aim = -1; st.far = null; st.hold = 0; } }
       }
       if (keys.has('KeyW')) st.throttle = Math.min(1, st.throttle + 0.8 * dt);
       if (keys.has('KeyS')) st.throttle = Math.max(-0.3, st.throttle - 0.8 * dt);
@@ -188,6 +192,9 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal, extras
         bodyPos(st.aim, B);
         st.vmax = Math.min(st.vmax, Math.max(0, Math.hypot(B[0] - P[0], B[1] - P[1], B[2] - P[2]) - st.hold) * CRUISE_RATE * (st.boost ? CRUISE_BOOST : 1));
       }
+      const rate = CRUISE_RATE * (st.boost ? CRUISE_BOOST : 1);
+      if (st.far && st.gap) { st.far(B); st.vmax = Math.min(st.vmax, Math.max(0, Math.hypot(B[0] - P[0], B[1] - P[1], B[2] - P[2]) - st.gap) * rate); }
+      else for (const o of api.others()) { const d = Math.hypot(P[0] - o[0], P[1] - o[1], P[2] - o[2]); if (d < SHIPS) st.vmax = Math.min(st.vmax, Math.max(d, 20e-3 * KM) * rate); }
       // next to one of the small things: as careful as over a planet's ground, or it would be out of sight at once
       for (let k = 0; k < extras.n; k++) if (st.aim !== n + k && extras.on(k)) {
         extras.position(k, B);

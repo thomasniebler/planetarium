@@ -17,7 +17,7 @@ JSON both ways, one room per body. Names are rolled by the service, and there is
 | `{ t: 'at', u: [x, y, z], h, yaw, doing, ship? }` | the direction on the globe's map, metres above the ground there, heading (radians from the map's north), `walk`, `drive` or `fly`, the place of the ship |
 | `{ t: 'emote', what }` | one of a fixed list (`EMOTES`) |
 | `{ t: 'leave' }`, `{ t: 'who' }` | leave the room; how many are where |
-| `{ t: 'where', mode, star?, near?, u?, rel?, pc? }` | where in the universe (`src/net/whereabouts.js` says what the fields mean); report to the service on change, at most 1 Hz |
+| `{ t: 'where', mode, star?, near?, u?, rel?, pc?, q?, burn? }` | where in the universe (`src/net/whereabouts.js` says what the fields mean); report to the service on change, at most 1 Hz |
 | `{ t: 'locate', id, request }` | explicitly request one visitor's current place (one request per second; positive integer request ID) |
 
 | From the service | |
@@ -27,7 +27,7 @@ JSON both ways, one room per body. Names are rolled by the service, and there is
 | `{ t: 'came', … }`, `{ t: 'left', id }`, `{ t: 'emote', id, what }` | others in the room |
 | `{ t: 'at', players }` | everyone who moved, at most ten times a second |
 | `{ t: 'who', online, rooms }` | |
-| `{ t: 'sky', all?, at, gone? }` | coarse mode/star/body/name changes, and precise ship offsets only within the same system; `all`: replace discovery snapshot on initial report or scope change; `gone`: who has left |
+| `{ t: 'sky', all?, at, gone? }` | coarse mode/star/body/name changes, and precise ship offsets (with `q`, how the ship is turned, and `burn`) only within the same system; `all`: replace discovery snapshot on initial report or scope change; `gone`: who has left |
 | `{ t: 'located', id, request, at }` | one-shot response, latest claimed position or `null` if missing, separate universe, rate-limited or unavailable; never cached in the global list |
 
 Ground and interstellar movement do not send precise global updates. Ground pose traffic remains room-wide until P1b. Coarse interstellar presence is marked `interstellar: true`, with no position; the existing flight controls cannot yet follow a ship between stars. Local system flight offsets may still fan out within the same system. The service does not verify physical truth of client claims. Exact locate is available to other opted-in, connected visitors; consent should explain this clearly.
