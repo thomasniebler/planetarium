@@ -350,6 +350,42 @@ body.surface #beacon-status { display: none; }
 #players button:hover { background: #2a3850; }
 #players .close { min-width: 36px; font-size: 20px; }
 
+/* life of the Sun (src/solar/sun-panel.js) */
+#sun-life { width: min(340px, 100%); max-height: calc(100dvh - 190px); overflow: auto; font-variant-numeric: tabular-nums; }
+#sun-life header { display: flex; justify-content: space-between; align-items: center; }
+#sun-life button { font: inherit; color: var(--ink); background: #101725; border: 1px solid #354153; border-radius: 6px; padding: 4px 8px; cursor: pointer; touch-action: manipulation; }
+#sun-life .sl-x { font-size: 18px; line-height: 1; min-width: 34px; min-height: 30px; }
+#sun-life .sl-when b { color: var(--ink-strong); font-size: 17px; font-weight: 600; }
+#sun-life .sl-when span { display: block; color: var(--ink-2); }
+#sun-life .sl-row { display: flex; gap: 10px; align-items: center; margin: 6px 0; }
+#sun-life .sl-play { flex: none; width: 44px; min-height: 36px; }
+#sun-life input { flex: 1; min-width: 0; height: 30px; margin: 0; accent-color: var(--accent); touch-action: pan-x; }
+#sun-life .sl-stops { display: flex; flex-wrap: wrap; gap: 5px; }
+#sun-life .sl-stops button { font-size: 11.5px; }
+#sun-life .sl-stops [aria-pressed=true] { border-color: var(--accent); color: var(--accent); background: #19344a; }
+#sun-life .sl-earth { color: var(--ink-strong); margin: 8px 0; min-height: 2.8em; }
+#sun-life dl { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; margin: 0; }
+#sun-life dt { color: var(--ink-2); font-size: 11px; }
+#sun-life dd { margin: 0; color: var(--ink); }
+#sun-life summary { color: var(--accent); cursor: pointer; padding: 5px 0; }
+#sun-life svg { display: block; width: 100%; touch-action: none; cursor: pointer; }
+#sun-life svg text { fill: #9fb0c8; font-size: 9.5px; }
+#sun-life svg .strong { fill: #dfe6f0; }
+#sun-life svg .grid { stroke: rgba(255,255,255,.09); }
+#sun-life svg :is(.track, .past) { fill: none; stroke: #5b6880; stroke-width: 2; stroke-linejoin: round; }
+#sun-life svg .past { stroke: var(--accent); }
+#sun-life svg .today { fill: #0c0f16; stroke: #dfe6f0; stroke-width: 1.5; }
+#sun-life svg .now { fill: #ffd27a; stroke: #0c0f16; stroke-width: 2; }
+body.sun-life #help { display: none; }
+body.sun-life #dock :is(#gravity, .facts, #credits, #curve) { display: none; }
+@media (max-width: 700px) {
+  #sun-life { width: auto; max-height: 52dvh; }
+  #sun-life header { float: right; }
+  #sun-life h3 { display: none; }
+  #sun-life .sl-earth { margin: 6px 0 2px; }
+  body.touch.sun-life #touch { display: none; }
+}
+
 /* the lateral drive (src/galaxy/lateral.js) and the neighbouring universe it shows */
 #lateral { position: fixed; z-index: 21; top: 138px; left: 16px; width: min(360px, calc(100vw - 32px)); max-height: calc(100vh - 156px); overflow: auto; box-sizing: border-box; padding: 10px 14px 12px;
   color: var(--ink); background: #150f22ec; border: 1px solid #7d5fb0; border-radius: 10px; }

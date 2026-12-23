@@ -160,6 +160,9 @@ const SECTIONS = [
     A destroyed body is gone from the simulation; its moons fly on with their own speed and real gravity decides where they go.
     A star you shoot goes supernova, and its light needs time to reach anyone else.</p>
     <p>Choose <i>Experiments</i> in the toolbar to compare two Solar systems. Change Jupiter’s mass multiplier, choose a day and press <i>Compare</i>. Drag the day slider to replay. Magnification changes the drawing only. The share link opens the recipe in this same view. Under <i>Flybys</i>, run or cancel a batch and save its results. Under <i>Civilizations</i>, move through the years and reveal the source events to compare what happened with what Earth heard. Under <i>Space Detective</i>, infer a planet by fitting transit dips, then reveal aliases. Under <i>Research agent</i>, run a bounded mass sweep for Jupiter, validate the null control and download the fine-step report. Close the dialog to return to your flight.</p>
+    <h4>Life of the Sun</h4>
+    <p><i>Experiments → Life of the Sun</i> lets the Sun grow old, right here in the scene: drag the timeline, press ▶ or tap one of the stages. It gets brighter, the seas evaporate in about a billion years, in seven it is a red giant that swallows Mercury. The green ring is the habitable zone.
+    The Sun follows a published stellar model (MIST). The orbits are an approximation without tides; “probably gone” marks planets for which those would decide. What the scorched Earth looks like is made up. × brings back today, and so do boarding the ship and landing.</p>
     <p>More ways to break things (all in the right-hand panel): <i>Solar system → Physics</i> – Sun gravity "over 9000",
     a second Sun flying through, the gravitational constant, any body's mass; <i>The universe</i> – gravity for the galaxies,
     throw Andromeda at the Milky Way, rewind to the Big Bang; <i>Black hole</i> – fly to Sagittarius A* from wherever you are.</p>
