@@ -66,7 +66,7 @@ export function createChase(host) {
     const i = ECLIPSES.findIndex((q) => q.name === e.name), known = [...select.options].find((o) => o.value === '-1');
     if (i < 0) { const o = known ?? new Option('', '-1'); o.textContent = e.name; if (!known) select.add(o); } else known?.remove();
     select.value = String(i);
-    on = { ...e, ...crossing(e.ms), rate: 1, over: false }; card.hidden = false; shown = '';
+    on = { ...e, ...crossing(e.ms), rate: 1, over: false, speed: on?.speed };      // (speed: of the time before the first one) card.hidden = false; shown = '';
     if (ground) return stand();
     return fromSpace();
   }
@@ -83,7 +83,7 @@ export function createChase(host) {
   }
   function stand() {
     const c = contacts(on.ms, on.lat, on.lon), e = on, first = c.from ?? c.max;
-    Object.assign(e, { c, had: false, mine: 0, still: 0, was: false, done: false, begin: null, drove: 0, last: null, rate: 1, faced: false });
+    Object.assign(e, { c, had: false, mine: 0, still: 0, was: false, done: false, begin: null, drove: 0, last: null, rate: 1, faced: false, up: false });
     solar.markEclipse(null); host.stand(first - LEAD * 1000, e.lat, e.lon).then((ok) => {
       if (!ok || on !== e) return; tick = 0;
       host.toast(`${e.place[0].toUpperCase()}${e.place.slice(1)}. The Moon’s shadow is on its way. Watch the horizon, then the Sun. Or race it: into the rover, and ${compass(solar.shadowNow()?.heading ?? 135)} as fast as it goes.`, 12);

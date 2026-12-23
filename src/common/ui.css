@@ -219,6 +219,8 @@ nav.scenes button.manual-btn { margin-left: 6px; border-style: dashed; }
 #experiment .lab-fields input { display: block; width: 100%; min-width: 0; }
 #experiment .legend { display: flex; gap: 20px; color: #8adfff; }
 #experiment .legend span + span { color: #ffba68; }
+#experiment #genesis-lab .legend { color: #ffba68; }
+#experiment #genesis-lab .legend span + span { color: #8adfff; }
 #trails label { display: block; margin-top: 8px; }
 #experiment table { width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; border-collapse: collapse; }
 #experiment :is(th,td) { text-align: left; padding: 5px 3px; border-bottom: 1px solid var(--line); }

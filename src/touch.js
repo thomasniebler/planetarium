@@ -75,6 +75,9 @@ export function createTouch({ canvas, state, move, look, forced = null }) {
   const stick = root.querySelector('.stick'), knob = stick.firstChild, left = root.querySelector('.left'), right = root.querySelector('.right');
   const menu = document.createElement('button'); menu.type = 'button'; menu.id = 'touch-menu'; menu.textContent = 'Menu'; menu.setAttribute('aria-expanded', 'false');
   document.body.append(menu);
+  const shut = () => { document.body.classList.remove('menu'); menu.setAttribute('aria-expanded', 'false'); };
+  // whatever was chosen in a dialog opened from the menu is behind it (`close` does not bubble)
+  document.addEventListener('close', (e) => { if (e.target instanceof HTMLDialogElement) shut(); }, true);
   menu.onclick = () => { const open = document.body.classList.toggle('menu'); menu.setAttribute('aria-expanded', String(open)); };
   let on = false, shown = '', more = false, ground = false, thumb = null, eye = null;
   const held = new Map();   // pointer → { code, x, y, look, button }
@@ -119,7 +122,7 @@ export function createTouch({ canvas, state, move, look, forced = null }) {
     const s = state(), g = s.mode === 'walk' || s.mode === 'drive';
     if (document.body.dataset.touch !== s.mode) {
       document.body.dataset.touch = s.mode; more = false; release();
-      document.body.classList.remove('menu'); menu.setAttribute('aria-expanded', 'false');
+      shut();
     }
     ground = g; stick.hidden = !g;
     const list = buttonsFor(s), sign = JSON.stringify([list, more]);

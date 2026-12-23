@@ -59,7 +59,7 @@ import { research } from './solar/research-client.js';
 //                                    memory of two); resolves to where().encounter: { year, step, seconds, rule, ancestor, policy, memories, fromOutside }.
 //                                    encounter('newest', { seconds: 41 }) starts at that second of 53; encounter(false) closes it
 //   planetarium.billiards(true)    → planet billiards: the camera goes above the inner planets, and they can be dragged; billiards(false) ends it (what was thrown stays thrown)
-//   planetarium.fling('Mars', { at: 'Earth', speed: 60 }) → while the Solar system is in view: throws a planet (with its moons) at another one, km/s, at most 250.
+//   planetarium.fling('Mars', { at: 'Earth', speed: 60 }) → while the Solar system is in view: throws a planet (with its moons) at another one, km/s, at most 250. null if it is too far for that speed (300 days).
 //                                    Or { velocity: [x, y, z] }: km/s relative to the Sun, ecliptic axes. → { body, kmS, hits, inDays } (hits: what it will meet, or null), or null.
 //                                    Bodies then touch at the size they are drawn at, and whoever throws is in a universe of their own until "Back to today"
 //   planetarium.minds()            → what the peoples of the city worlds (invented) remember of you, for every city world you have visited:

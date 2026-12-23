@@ -40,6 +40,9 @@ export const epochIn = (id, myr) => Math.max(0, Math.min(lastEpoch(id), Math.rou
 // the age to begin with, coming from `myr`
 export const firstLook = (id, myr) => (myr === NOW_MYR && historyOf(id).see) || epochIn(id, myr);
 
+// the age a script lands at that names no age: today at home, where one is in the history one is in, else a good first look
+export const ageFor = (id, cur, myr) => (id === 'home' ? NOW_MYR : id === cur ? myr : firstLook(id, myr));
+
 export const recipeOf = (h) => ({ ...BASE, after: h.after, interventionMyr: h.fork ?? END_MYR });
 const runs = new Map();   // seven short lists, worked out when first asked for
 const runOf = (id) => { if (!runs.has(id)) runs.set(id, simulateGenesis(recipeOf(historyOf(id)))); return runs.get(id); };

@@ -213,3 +213,10 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **A trap:** the port for the old state was taken, so the first comparison measured the new state against itself. Two results equal to the last digit are a warning: check which build answers.
 - *Not covered:* a real phone, a real graphics card, VR.
 - **Followed up:** the maps of Mars now come six seconds after everything else, or at once when somebody turns to Mars (focus, link, course of the ship, terraforming, landing). The start loads 6.2 MB. Held back on purpose in the check, the maps kept a ship hovering over Mars until they arrived, and it then landed on the measured ground. *Whatever waits for late data needs a check in which the data does not come.*
+
+## 2026-12-23 · LL-35: Eight findings of a late review, all real (Claude)
+
+- **Observation:** the review of nine merged pull requests found eight smaller faults (#143 to #150). Each could be reproduced on `main` in one script, and none had shown in tests, pictures or the joint check of LL-34. That one asked whether features survive each other, not whether a feature gives back *everything* it took: the course of the ship, the speed of time, the direction of view.
+- **Pattern:** state is saved in one place and put back in another by naming its parts, and the list was incomplete each time. The ship's is now taken and put back by one pair of functions for both drives (`shipNow`, `shipAsIt` in `universe.js`).
+- **Second pattern:** a value from the last frame (`fadeNow`) was asked about a change made in this one. Whatever decides right after a jump has to work it out afresh.
+- **Habit:** run the reproducing script against the old build first. A check that has never failed proves little.

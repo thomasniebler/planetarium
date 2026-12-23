@@ -8,7 +8,7 @@
 //   hide()                    → our own Earth
 //   arrive() / leave(place)   → put the ship before the Earth: gives the place it was at, or null if it was there already; and back
 //   say(text, s), changed(), jumped(state), universes()
-import { HISTORIES, NOW_MYR, END_MYR, STEP_MYR, historyOf, historyAt, eventsOf, lastEpoch, epochIn, firstLook, lookOf, openHistories, chartOf, navigationAt } from './histories.js';
+import { HISTORIES, NOW_MYR, END_MYR, STEP_MYR, historyOf, historyAt, eventsOf, lastEpoch, epochIn, ageFor, firstLook, lookOf, openHistories, chartOf, navigationAt } from './histories.js';
 
 const TEXT = {
   any: ['Nothing lives here.', 'Microbes, and nobody to look at them.', 'Plants and animals.', 'Somebody has invented things.', 'Cities, and ships in orbit.'],
@@ -138,7 +138,7 @@ export function createHistoryPanel({ root, host }) {
     forget() { if (cur === 'home') { close(); return false; } return home(true); },
     // for scripts: there in one go, or to another age of the history one is in
     async to(id, age) {
-      const h = historyOf(id), t = age === undefined ? (id === cur ? myr : firstLook(id, myr)) : age;
+      const h = historyOf(id), t = age === undefined ? ageFor(h.id, cur, myr) : age;
       historyAt(id, t);                                                   // refuses an age this history does not know
       if (h.id === 'home') { if (t !== NOW_MYR) throw new RangeError('At home it is today'); home(); return null; }
       host.prepare(); const no = host.why(); if (no) throw new Error(no);
