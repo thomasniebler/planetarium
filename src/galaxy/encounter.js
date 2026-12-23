@@ -8,7 +8,7 @@
 //   star(v), sun(v)  → where the meeting star and the Sun are on the page
 //   holds()          → false once the camera is no longer looking at the meeting star
 //   quiet(on)        → put the constellation figures away while it runs, and back afterwards
-//   say(text, s), changed(state)
+//   changed(state)
 import * as THREE from 'three';
 import { RULES, SUBJECTS, encounter, judge, reconcile, sharedPast, starsOf } from './lineages.js';
 import { T, R, yearAt, createEncounterView } from './encounter-view.js';
@@ -83,7 +83,7 @@ export function createEncounter({ scene, camera, glow, root, low, host }) {
     return { far: 11.5 * LY_KPC * px / (Math.min(w, h) / 2), near: R * px * Math.max(1.75 / (Math.max(w, h) / 2), 1.0 / (Math.min(w, h) / 2)) };
   }
   function aim(force) {
-    const wide = on.s < T.zoom, key = `${wide} ${innerWidth} ${innerHeight}`;
+    const wide = on.s < T.zoom, key = `${wide} ${innerWidth} ${portrait()}`; // not the height: a phone's address bar comes and goes
     if (!force && key === on.aimed) return;
     on.aimed = key; host.fly(distances()[wide ? 'far' : 'near'], on.side);
     if (!wide) on.turned = false;
@@ -94,7 +94,7 @@ export function createEncounter({ scene, camera, glow, root, low, host }) {
     if (on) { setRule(rule); return state(); }
     const id = ++opening; await host.ready();
     if (id !== opening) throw new Error('cancelled');
-    const no = host.why(); if (no) { host.say(no, 7); throw new Error(no); }
+    const no = host.why(); if (no) throw new Error(no);
     const sites = Object.fromEntries(starsOf().map((star) => [star, host.local(star)])), missing = starsOf().find((star) => !sites[star]);
     if (missing) throw new Error(`${missing} is not in the catalogue`);
     const made = encounter(sites), story = { ...made, silent: made.observer.silence.value, shared: sharedPast(made.carried.ember.log, made.carried.tide.log) };

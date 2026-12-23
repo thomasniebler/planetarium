@@ -1751,7 +1751,7 @@ solar.onDate = () => { if (lateral.forget()) toast('Back in your own universe, a
 // ---- two probe families meet (encounter.js)
 let figures = true;
 const encounter = createEncounter({ scene, camera, glow: glowTex, root: document.getElementById('encounter'), low: LOW, host: {
-  why: () => (vr.state.presenting ? 'The encounter does not work in a headset yet.' : lateral.away ? 'The probes are in your own universe. Go back home first.' : onSurface || craft.on || sight.on ? 'The encounter is watched from space.' : null),
+  why: () => (vr.state.presenting ? 'The encounter does not work in a headset yet.' : onSurface || craft.on || sight.on ? 'The encounter is watched from space.' : null),
   ready: () => skyReady,
   local: (name) => sky?.find(name)?.local.map((x) => x * PC_LY) ?? null,
   arrive: (name) => setFocus(name),
@@ -1759,9 +1759,15 @@ const encounter = createEncounter({ scene, camera, glow: glowTex, root: document
   quiet(on) { if (on) { figures = params.constellations; params.constellations = false; } else params.constellations = figures; refreshGui(); },
   star: (v) => focusPoint(v), sun: (v) => v.copy(sunWorld),
   holds: () => !solar.owns && realFocus?.name === 'Ross 248' && fadeNow > 0.5,
-  say: toast, changed: (s) => emitApi('encounter', { step: s?.step ?? null, rule: s?.rule ?? null }),
+  changed: (s) => emitApi('encounter', { step: s?.step ?? null, rule: s?.rule ?? null }),
 } });
-function startEncounter(rule) { setMode('space'); return encounter.start(rule).catch((e) => { console.warn('encounter:', e); toast('The encounter does not start here.'); throw e; }); }
+async function startEncounter(rule) {
+  try {
+    if (lateral.away) throw new Error('The probes are in your own universe. Go back home first.');
+    if (!encounter.on) setMode('space');
+    return await encounter.start(rule);
+  } catch (e) { if (e.message !== 'cancelled') toast(`The encounter does not start: ${e.message}`, 7); throw e; }
+}
 document.getElementById('start-encounter').onclick = () => { document.getElementById('experiment').close(); startEncounter().catch(() => {}); };
 function besideBody(i) {
   const b = solar.bodyAU(i, new THREE.Vector3()), d = solar.bodyAU(0, new THREE.Vector3()).sub(b).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.7).multiplyScalar(5 * solar.radiusAU(i));
