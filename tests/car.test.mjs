@@ -119,9 +119,9 @@ test('service brake and boost are mutually exclusive, with brake held in turns; 
 
 test('a hard landing does not throw it up again', () => {
   for (const g of [9.81, 3.72, 1.62]) {
-    const car = createCarPhysics({ g, ground: flat }); car.place(0, 0, 0, 3); let down = false, again = 0, up = 0;
-    for (let t = 0; t < 8; t += DT) { car.update(DT, { throttle: 0, steer: 0 }); const s = car.state; if (s.touching > 2) down = true; if (down && !s.touching) again += DT; if (down) up = Math.max(up, s.v[1]); }
-    assert.ok(down && again < 0.05 && up < 1.2, `g ${g}: ${again} s in the air again, ${up} m/s up`);
+    const car = createCarPhysics({ g, ground: flat }); car.place(0, 0, 0); const rest = car.state.p[1]; car.place(0, 0, 0, 3); let down = false, again = 0, up = 0;
+    for (let t = 0; t < 8; t += DT) { car.update(DT, { throttle: 0, steer: 0 }); const s = car.state; if (s.touching > 2) down = true; if (down && !s.touching) again += DT; if (down) up = Math.max(up, s.p[1] - rest); }
+    assert.ok(down && again < 0.05 && up < 0.15, `g ${g}: ${again} s in the air again, ${up} m above its rest`);
   }
 });
 
