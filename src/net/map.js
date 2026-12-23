@@ -7,7 +7,7 @@ export function createMap({ root, live, know, toScreen, here, distance, go }) {
   const dlg = document.createElement('dialog'); dlg.id = 'players'; dlg.setAttribute('aria-labelledby', 'players-title'); document.body.appendChild(dlg);
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   for (const t of ['keydown', 'keyup']) dlg.addEventListener(t, (e) => e.stopPropagation());       // (typed in the list, not on board)
-  let drawn = '';
+  let drawn = '', all = new Map(), of = '';
   function fill() {
     const people = [...live.everyone.values()].sort((a, b) => a.name.localeCompare(b.name)), rows = people.map((p) => [p, describe(p, know), wayTo(p, know)]);
     const now = JSON.stringify([live.me?.name, live.on, rows.map(([p, d, w]) => [p.id, d, !!w])]); if (now === drawn && dlg.childNodes.length) return; drawn = now;
@@ -28,14 +28,15 @@ export function createMap({ root, live, know, toScreen, here, distance, go }) {
     // every picture; show: false where names have no place
     update(show) {
       if (dlg.open) fill();
-      const all = show && live.on ? groups(live.everyone.values(), here()) : new Map();
-      for (const [key, el] of marks) if (!all.has(key)) { el.remove(); marks.delete(key); }
+      const star = show && live.on ? here() : null, now = `${show && live.on}|${live.news}|${star}`, changed = now !== of;
+      if (changed) { of = now; all = show && live.on ? groups(live.everyone.values(), star) : new Map(); }       // (only on news, not in every picture)
+      if (changed) for (const [key, el] of marks) if (!all.has(key)) { el.remove(); marks.delete(key); }
       for (const [key, people] of all) {
         const p = people[0], at = toScreen(p); let el = marks.get(key);
-        if (!el) { el = document.createElement('div'); el.className = 'label player'; el.append(document.createElement('i'), text('span', '')); el.onclick = () => { const way = wayTo(el.player, know); if (way && !el.many) go(way, el.player); else dlg.open || (fill(), dlg.showModal()); }; marks.set(key, el); root.appendChild(el); }
-        el.player = p; el.many = people.length > 1; el.style.display = at ? '' : 'none'; if (!at) continue;
+        if (!el) { el = document.createElement('div'); el.className = 'label player'; el.append(document.createElement('i'), text('span', '')); el.onclick = () => { const way = wayTo(el.player, know); if (way && !el.many) go(way, el.player); else dlg.open || (fill(), dlg.showModal()); }; el.onpointerenter = () => { el.title = el.people.map((q) => `${q.name}, ${describe(q, know)}`).join('\n'); }; marks.set(key, el); root.appendChild(el); }
+        el.player = p; el.people = people; el.many = people.length > 1; el.style.display = at ? '' : 'none'; if (!at) continue;
         const s = `${people.length > 1 ? `${people.length} visitors` : p.name}${p.mode === 'ship' ? ` · ${distance(at.au)}` : ''}`; if (el.lastChild.textContent !== s) el.lastChild.textContent = s;
-        el.title = people.map((q) => `${q.name}, ${describe(q, know)}`).join('\n'); el.style.transform = `translate(${at.x.toFixed(1)}px,${(at.y - 17).toFixed(1)}px)`;
+        el.style.transform = `translate(${at.x.toFixed(1)}px,${(at.y - 17).toFixed(1)}px)`;
       }
     },
     fill, get marks() { return marks; },
