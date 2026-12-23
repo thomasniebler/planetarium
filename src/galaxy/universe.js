@@ -42,6 +42,7 @@ import { createSound, PULSARS } from './sound.js';
 import { createVR } from './vr.js';
 import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView, eqDir, solarToScene } from './skymath.js';
 import { createSolarSystem, U as SOLAR_U } from '../solar/system.js';
+import { entryOf, isOutdated, walkAddress, watchParts } from '../outdated.js';
 import { daylightAt, solarSpec } from '../solar/landing.js';
 import { siteLatLon } from '../solar/site.js';
 import { from as readyFrom, waitAt } from '../surface/descent-limits.js';
@@ -367,11 +368,21 @@ function showMode() {
   helpEl.textContent = { earth: HELP_EARTH, ship: craft.local ? HELP_LOCAL : HELP_SHIP, space: HELP_SPACE, walk: surface?.rover?.driving ? HELP_DRIVE : HELP_WALK }[mode];
   refreshGui();
 }
+const outdated = () => isOutdated(entryOf(document.head.innerHTML), () => fetch(location.pathname, { cache: 'no-store' }).then((r) => r.text()));
+watchParts({ outdated, say: (text, seconds) => toast(text, seconds) });
+// "On foot" with the ground not loaded yet. A tab from before the last update cannot get it any more: the new page can, and starts there
+function walkFromHere() {
+  if (!surface) {
+    toast('Down to Würzburg. The ground is still loading, which takes a moment the first time.', 25);
+    readySurface().catch(async () => { if (await outdated()) location.assign(walkAddress(location.href)); });
+  }
+  startOnEarth();
+}
 const setMode = (mode) => {
   landing = null;
   if (mode === 'ship' && onSurface && surface?.active && surface.descent.canFly) { surface.takeoff(true); return; }
   const w = leaveSurface();
-  if (mode === 'walk') { if (w) landOn(w.body, w.u, w.layer); else startOnEarth(); return; }
+  if (mode === 'walk') { if (w) landOn(w.body, w.u, w.layer); else walkFromHere(); return; }
   if (w) resumeShipAt(w);
   if (mode === 'earth') setEarth(true); else if (mode === 'ship') setShip(true); else { setEarth(false); setShip(false); }
 };
