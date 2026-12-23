@@ -2,7 +2,7 @@
 // the real streets, tracks and paths; anywhere else herds of the animals that really live in the region. Which individual
 // is where, and whatever anyone says, is made up.
 import * as THREE from 'three';
-import { loadWays, along, nearest, heights, forFeet, BRIDGE, TUNNEL } from './ways.js';
+import { loadWays, along, nearest, heights, lift, forFeet, BRIDGE, TUNNEL } from './ways.js';
 import { createTraffic, Route, dice, PAINTS } from './traffic.js';
 import { createFleet } from './vehicles.js';
 import { createBridges, createPaving, PAVE } from './bridges.js';
@@ -12,7 +12,7 @@ import { ANIMALS, faunaAt } from './species.js';
 import { SAYS, ZAPPED, ZAPPED_CAR, ZAPPED_ANIMAL, TICKET, PASTIME } from './chatter.js';
 
 export const MAPPED = ['wuerzburg'];          // places with a ways.bin
-export const waysFor = (spec) => { const d = spec.place?.place?.dir; return MAPPED.includes(d) ? loadWays(d).catch((e) => { console.warn('Streets not available:', e); return null; }) : null; };
+export const waysFor = (spec) => { const p = spec.place?.place, d = p?.dir; return MAPPED.includes(d) ? loadWays(d, !!p.wide).catch((e) => { console.warn('Streets not available:', e); return null; }) : null; };
 const SKINS = [[0.56, 0.37, 0.28], [0.6, 0.42, 0.33], [0.5, 0.32, 0.23], [0.62, 0.45, 0.36], [0.3, 0.17, 0.1], [0.14, 0.075, 0.045], [0.42, 0.27, 0.17]], HAIRS = [[0.05, 0.03, 0.02], [0.012, 0.01, 0.009], [0.16, 0.085, 0.04], [0.33, 0.21, 0.09], [0.36, 0.35, 0.33], [0.2, 0.06, 0.02]];
 const TOPS = [[0.03, 0.045, 0.09], [0.35, 0.04, 0.03], [0.05, 0.12, 0.07], [0.5, 0.48, 0.44], [0.02, 0.02, 0.022], [0.12, 0.2, 0.34], [0.42, 0.28, 0.06], [0.2, 0.21, 0.22], [0.25, 0.07, 0.14], [0.3, 0.38, 0.42]], LOWS = [[0.035, 0.05, 0.1], [0.02, 0.022, 0.03], [0.17, 0.14, 0.1], [0.08, 0.08, 0.085], [0.05, 0.075, 0.14]];
 const CARS = new Set(['hatch', 'estate', 'van']), STATUE = [0.4, 0.31, 0.23], angle = (a) => Math.atan2(Math.sin(a), Math.cos(a)), turnTo = (o, yaw, dt, k = 5) => { o.yaw += angle(yaw - o.yaw) * Math.min(1, dt * k); };
@@ -142,14 +142,16 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
   const drop = (h) => { for (const o of h.list) h.crowd.list.splice(h.crowd.list.indexOf(o), 1); herds.splice(herds.indexOf(h), 1); };
   const paved = (x, z, more = 0.4) => !!W && !!W.at(x, z, more, (e) => e.cls !== 16);
 
-  const ready = waysFor(spec)?.then((w) => { if (gone || !w) return; W = w; }) ?? null;
+  const ready = waysFor(spec)?.then((w) => { if (gone || !w) return; lift(w); W = w; }) ?? null;
   let props = [], propsAt = null, parked = [], q = null, homeNow = true, first = true, herdless = true;
   const site3 = (p) => ({ x: p.x - ox, y: p.y, z: p.z - oz });
   const live3 = () => (homeNow ? people.filter((p) => !p.stone) : []);
   function build() {
-    fleet = createFleet({ low, cloudU, shadows }); bridges = createBridges({ ways: W, H: HW, water, low, cloudU, shadows }); if (typeof document !== 'undefined') paving = createPaving(W, low ? 512 : 1024);
-    traffic = createTraffic({ ways: W, H: HW, water, cars: low ? 16 : 130, reach: low ? 700 : 1100, seed }); town.add(fleet.group, bridges.mesh); settle();
+    fleet = createFleet({ low, cloudU, shadows }); bridge(); if (typeof document !== 'undefined') paving = createPaving(W, low ? 512 : 1024);
+    traffic = createTraffic({ ways: W, H: HW, water, cars: low ? 16 : 130, reach: low ? 700 : 1100, seed, sag: (x, z) => wet(x - ox, z - oz) - water }); town.add(fleet.group);
   }
+  function bridge() { bridges?.mesh.removeFromParent(); bridges?.dispose(); bridges = createBridges({ ways: W, H: HW, water, low, cloudU, shadows, x: q.x, z: q.z }); bridgesAt = { x: q.x, z: q.z }; town.add(bridges.mesh); }
+  let bridgesAt = null, settled = false;
   return {
     group, town, ready, get paving() { return paving; }, get traffic() { return traffic; }, people, herds, get bridges() { return bridges; }, get ways() { return W; }, span: PAVE,
     // me: { x, y, z, yaw } in the site's metres; ship: where it stands or null; speed: of the rover, m/s; home: is the mapped
@@ -158,7 +160,8 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
       dt = Math.min(dt, 0.1); t += dt; H = ground; wet = waterAt; homeNow = isHome && !!W; town.visible = homeNow; const fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw);
       q = { x: me.x + ox, z: me.z + oz, y: me.y, sx: me.x, sz: me.z, dx: fx, dz: fz, yaw: Math.atan2(fx, fz), driving: speed > 0 || me.driving, fast: Math.abs(speed) };
       if (homeNow) {
-        if (!traffic) build(); const look = { x: eye.x + ox, y: eye.y, z: eye.z + oz, dx: gaze?.x ?? fx, dz: gaze?.z ?? fz };
+        if (!traffic) build(); if (Math.hypot(q.x - bridgesAt.x, q.z - bridgesAt.z) > 2500) bridge(); if (!settled && Math.hypot(q.x - at.place.start.x, q.z + at.place.start.y) < 4000) { settled = true; settle(); }
+        const look = { x: eye.x + ox, y: eye.y, z: eye.z + oz, dx: gaze?.x ?? fx, dz: gaze?.z ?? fz };
         const blocks = [{ x: q.x, z: q.z, y: q.y, r: me.driving ? 1.6 : 0.5, me: true }]; if (ship) blocks.push({ x: ship.x + ox, z: ship.z + oz, y: ship.y, r: 3 });
         traffic.update(dt, q, blocks); for (const o of traffic.cars) if (o.held?.me && o.waits > 1.5 && !(o.honked > t)) { o.honked = t + 14; notes.push(line('car')); }
         const want = Math.round((low ? 8 : 80) * density); for (let i = first ? 200 : 2, n; i-- > 0 && (n = people.reduce((a, p) => a + (p.mode === 'walk'), 0)) < want;) stroller(q, first);
@@ -203,12 +206,19 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
     shot(hit, p) { this.scare(p, 30); return hit.kind === 'vehicle' ? pick(ZAPPED_CAR) : hit.kind === 'person' ? pick(ZAPPED) : pick(ZAPPED_ANIMAL).replace('{a}', hit.ref.herd.A.label.toLowerCase()); },
     scare(p, r) { for (const o of live3()) if (Math.hypot(o.x - ox - p.x, o.z - oz - p.z) < r) flee(o, p.x + ox, p.z + oz); for (const h of herds) if (Math.hypot(h.x - p.x, h.z - p.z) < r + h.R + 25) { h.alarm = 7; h.from = { x: p.x, z: p.z }; } },
     // vehicles as posts that the rover runs into (they move on by themselves)
-    solids(x, z, reach) { if (!homeNow || !traffic) return []; const out = []; for (const o of [...traffic.cars, ...parked]) if (Math.hypot(o.x - ox - x, o.z - oz - z) < reach + 8) for (const s of [-0.28, 0.28]) out.push({ get x() { return o.x - ox + Math.sin(o.yaw) * o.L * s; }, get z() { return o.z - oz + Math.cos(o.yaw) * o.L * s; }, r: 1.0, get top() { return o.y + 1.5; }, what: 'car', alive: () => !o.gone }); return out; },
+    // y: how high the rover is; on a bridge its parapets count, too
+    solids(x, z, reach, y = -1e9) { if (!homeNow || !traffic) return []; const out = []; for (const o of [...traffic.cars, ...parked]) if (Math.hypot(o.x - ox - x, o.z - oz - z) < reach + 8) for (const s of [-0.28, 0.28]) out.push({ get x() { return o.x - ox + Math.sin(o.yaw) * o.L * s; }, get z() { return o.z - oz + Math.cos(o.yaw) * o.L * s; }, r: 1.0, get top() { return o.y + 1.5; }, what: 'car', alive: () => !o.gone }); if (bridges) out.push(...bridges.rails(x + ox, z + oz, reach, y).map((r) => ({ ...r, x: r.x - ox, z: r.z - oz }))); return out; },
     // one cannot walk through a car, or through a cow
     push(p) {
       if (homeNow && traffic) for (const o of [...traffic.cars, ...parked]) { const dx = p.x - o.x + ox, dz = p.z - o.z + oz; if (Math.abs(dx) + Math.abs(dz) > 14 || p.y > o.y + 3) continue; const s = Math.sin(o.yaw), c = Math.cos(o.yaw), f = dx * s + dz * c, r = dx * c - dz * s, A = o.L / 2 + 0.3, B = 1.25; if (Math.abs(f) >= A || Math.abs(r) >= B) continue; if (B - Math.abs(r) < A - Math.abs(f)) { const m = (Math.sign(r || 1) * B) - r; p.x += c * m; p.z -= s * m; } else { const m = (Math.sign(f || 1) * A) - f; p.x += s * m; p.z += c * m; } }
       for (const o of live3()) if (Math.abs(o.x - ox - p.x) < 0.5 && Math.abs(o.y - p.y) < 1.5) { const dx = p.x - o.x + ox, dz = p.z - o.z + oz, d = Math.hypot(dx, dz); if (d < 0.42 && d > 0.001) { p.x += dx / d * (0.42 - d); p.z += dz / d * (0.42 - d); } }
       for (const h of herds) for (const o of h.list) { const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), r = h.A.h * 0.32 + 0.3; if (d < r && d > 0.001) { p.x += dx / d * (r - d); p.z += dz / d * (r - d); } }
+    },
+    // the ground's frame has been hung up anew in this place: x and z stay what they are, heights change by d(x, z)
+    level(d) {
+      town.position.set(-ox, 0, -oz); town.quaternion.identity(); town.updateMatrixWorld(true); if (!traffic) return; const D = (x, z) => d(x - ox, z - oz);
+      lift(W, D); bridge(); propsAt = null; for (const s of things) if (s[2] !== null) s[2] += D(s[1], s[3]); for (const p of people) { const e = D(p.x, p.z); if (p.y !== null) p.y += e; if (p.deck !== undefined) p.deck += e; }
+      for (const o of [...traffic.cars, ...traffic.trains.flatMap((T) => T.cars)]) o.y += D(o.x, o.z);
     },
     // other ground coordinates (surface.js, reframe): m: rows of the matrix, turned: by how much
     carry(m, turned) { for (const h of herds) { const go = (o) => { const x = o.x, y = o.y ?? 0, z = o.z; o.x = m[0][0] * x + m[0][1] * y + m[0][2] * z + m[0][3]; o.z = m[2][0] * x + m[2][1] * y + m[2][2] * z + m[2][3]; }; go(h); if (h.from) go(h.from); h.aim += turned; for (const o of h.list) { go(o); o.yaw += turned; if (o.to) go(o.to); if (o.aim !== undefined) o.aim += turned; } } birds?.carry(m); },

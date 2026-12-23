@@ -36,7 +36,8 @@ export async function loadGlobe() {
 // ---- places ------------------------------------------------------------------------------------------------------------
 // Flat squares centred on a point, x east and z south in metres, rows from north to south.
 // room: how far from its edge the fine map is good for landing, m; open: one lands where one likes, not at its start
-export const PLACES = [{ dir: 'wuerzburg', lat: 49.79, lon: 9.93, room: 4000 }, { dir: 'glockner', lat: 47.08, lon: 12.77, room: 700, open: true }];
+// wide: a rectangle of measured country beyond the square, from west to east and north to south, m
+export const PLACES = [{ dir: 'wuerzburg', lat: 49.79, lon: 9.93, room: 1500, wide: [-34000, -3000, -27000, 7000] }, { dir: 'glockner', lat: 47.08, lon: 12.77, room: 700, open: true }];
 const R = 6371000, rad = Math.PI / 180;
 
 // metres east and south of a place's centre
@@ -54,14 +55,17 @@ export function pointAt(place, x, z) {
 }
 // the place whose fine map covers (lat, lon) with some room around it, or null
 export function placeNear(lat, lon) {
-  return PLACES.find((p) => { const o = offsetFrom(p, lat, lon); return Math.max(Math.abs(o.x), Math.abs(o.z)) < 8000 - p.room; }) ?? null;
+  return PLACES.find((p) => { const o = offsetFrom(p, lat, lon); return Math.max(Math.abs(o.x), Math.abs(o.z)) < 8000 - p.room || inside(p.wide, o.x, o.z) > 1000; }) ?? null;
 }
+// how far (x, z) is from the nearest edge of a rectangle, m; outside: less than 0
+const inside = (w, x, z) => (w ? Math.min(x - w[0], w[1] - x, z - w[2], w[3] - z) : -Infinity);
 // the place that a ship coming down at (lat, lon) can still steer to, or null
 export const placeInReach = (lat, lon, m = 60000) => PLACES.map((p) => { const o = offsetFrom(p, lat, lon); return { p, d: Math.hypot(o.x, o.z) }; }).filter((q) => q.d < m).sort((a, b) => a.d - b.d)[0]?.p ?? null;
-// where to land in a place, and where to look first
-export function placeStart(place) {
-  const s = place.start, [x, y] = s.lookAt;
-  return { ...pointAt(place, s.x, -s.y), view: { yaw: Math.atan2(s.x - x, y - s.y), pitch: -0.06 } };
+// where to land in a place, and where to look first: at its start, or at the one of its towns that is nearest to (lat, lon)
+export function placeStart(place, lat = null, lon = null) {
+  const all = [place.start, ...(place.wide?.starts ?? [])], o = lat === null ? null : offsetFrom(place, lat, lon), far = (q) => Math.hypot(q.x - o.x, q.y + o.z);
+  const s = o ? all.reduce((a, b) => (far(b) < far(a) ? b : a)) : place.start, [x, y] = s.lookAt;
+  return { ...pointAt(place, s.x, -s.y), name: s.name ?? place.name, view: { yaw: Math.atan2(s.x - x, y - s.y), pitch: -0.06 } };
 }
 
 const loaded = new Map();
@@ -70,102 +74,145 @@ export function loadPlace(dir = PLACES[0].dir) {
   return loaded.get(dir);
 }
 async function readPlace(dir) {
-  const info = await (await get(`${dir}/place.json`)).json(), f = `${dir}/`;
-  const [[near], [far], [cover], photoNear, photoFar, buildings, roads] = await Promise.all([
+  const info = await (await get(`${dir}/place.json`)).json(), f = `${dir}/`, w = info.wide;
+  const [[near], [far], [cover], photoNear, photoFar, buildings, roads, wide] = await Promise.all([
     numbers(f + 'height-near.bin', info.near.n), numbers(f + 'height-far.bin', info.far.n), numbers(f + 'cover.bin', info.coverN),
-    picture(f + 'photo-near.jpg'), picture(f + 'photo-far.jpg'), info.houses === false ? null : get(f + 'buildings.bin').then((r) => r.arrayBuffer()).then(inflate), info.roads ? numbers(f + 'roads.bin', info.roads.n, 2) : null]);
-  return makePlace({ ...info, dir }, { near, far, cover, photoNear, photoFar, buildings, roads });
+    picture(f + 'photo-near.jpg'), picture(f + 'photo-far.jpg'), info.houses === false ? null : get(f + 'buildings.bin').then((r) => r.arrayBuffer()).then(inflate), info.roads ? numbers(f + 'roads.bin', info.roads.n, 2) : null,
+    w ? Promise.all([numbers(f + 'wide/height.bin', w.nx), numbers(f + 'wide/cover.bin', w.nx * w.cellM / w.coverM), numbers(f + 'wide/routes.bin', w.routes.n, 2)]) : null]);
+  const place = makePlace({ ...info, dir }, { near, far, cover, photoNear, photoFar, buildings, roads, wide: wide && { height: wide[0][0], cover: wide[1][0], routes: wide[2] } });
+  // (nobody waits for the wide picture: until it is there the coarse one shows)
+  if (w) place.wide.photo = picture(f + 'wide/photo.jpg').catch((e) => { console.warn('Satellite picture not available:', e); return null; });
+  return place;
 }
 
 export const COVER = { other: 0, trees: 1, meadow: 2, field: 3, town: 4, water: 5, shrubs: 6, ice: 7 };
-export function makePlace(info, { near, far, cover, buildings = null, roads = null, photoNear = null, photoFar = null }) {
-  const grid = (g, a) => ({ half: g.halfM, n: g.n, a: Float32Array.from(a, (v) => v * g.stepM) });
+export function makePlace(info, { near, far, cover, buildings = null, roads = null, wide = null, photoNear = null, photoFar = null }) {
+  const grid = (g, a) => ({ half: g.halfM, x0: -g.halfM, z0: -g.halfM, cell: 2 * g.halfM / g.n, nx: g.n, nz: g.n, k: g.stepM, a: Uint16Array.from(a) });
   const place = { ...info, water: info.waterM, near: grid(info.near, near), far: grid(info.far, far), cover, photoNear, photoFar, houses: buildings ? readHouses(buildings) : [] };
   place.roads = roads ? readRoads(info.roads, roads, place) : null;
-  const N = info.coverN, cell = 2 * info.near.halfM / N;
+  const N = info.coverN; place.wide = null; place.tiles = new Map();
   // which squares of the cover map have a building on them
-  const built = place.built = new Uint8Array(N * N);
-  for (const b of place.houses) {
-    const c = Math.cos(b.a), s = Math.sin(b.a);
-    for (let u = -b.l / 2; u <= b.l / 2 + 0.1; u += Math.min(b.l, 5)) for (let v = -b.w / 2; v <= b.w / 2 + 0.1; v += Math.min(b.w, 5)) {
-      const i = Math.floor((b.x + u * c + v * s + info.near.halfM) / cell), j = Math.floor((b.z + u * s - v * c + info.near.halfM) / cell);
-      if (i >= 0 && j >= 0 && i < N && j < N) built[j * N + i] = 1;
-    }
+  place.built = { x0: -info.near.halfM, z0: -info.near.halfM, cell: 2 * info.near.halfM / N, nx: N, a: new Uint8Array(N * N) };
+  mark(place.built, place.houses);
+  if (wide) {
+    const w = info.wide, nx = Math.round(w.nx * w.cellM / w.coverM), all = { x0: w.x0, z0: w.z0, cell: w.coverM, nx };
+    place.wide = { ...w, x1: w.x0 + w.nx * w.cellM, z1: w.z0 + w.nz * w.cellM, height: { x0: w.x0, z0: w.z0, cell: w.cellM, nx: w.nx, nz: w.nz, k: w.stepM, a: Uint16Array.from(wide.height) }, cover: { ...all, a: Uint8Array.from(wide.cover) }, built: { ...all, a: new Uint8Array(wide.cover.length) }, photo: null };
+    place.routes = readRoads(w.routes, wide.routes, place);
   }
   return place;
+}
+function mark(map, houses) {
+  const nz = map.a.length / map.nx;
+  for (const b of houses) {
+    const c = Math.cos(b.a), s = Math.sin(b.a);
+    for (let u = -b.l / 2; u <= b.l / 2 + 0.1; u += Math.min(b.l, 5)) for (let v = -b.w / 2; v <= b.w / 2 + 0.1; v += Math.min(b.w, 5)) {
+      const i = Math.floor((b.x + u * c + v * s - map.x0) / map.cell), j = Math.floor((b.z + u * s - v * c - map.z0) / map.cell);
+      if (i >= 0 && j >= 0 && i < map.nx && j < nz) map.a[j * map.nx + i] = 1;
+    }
+  }
+}
+
+// The buildings of the wide country come in squares, on the way: place.tiles holds what has arrived, by "i,j".
+// → when all the squares within reach of (x, z), metres from the place's middle, are there
+export function loadHouses(place, x, z, reach) {
+  const w = place.wide, wait = []; if (!w) return Promise.resolve();
+  const T = w.tileM, cell = (v) => Math.floor(v / T); w.asked ??= new Map();
+  for (let i = cell(x - reach); i <= cell(x + reach); i++) for (let j = cell(z - reach); j <= cell(z + reach); j++) {
+    const k = `${i},${j}`; if (!w.tiles[k]) continue;
+    if (!w.asked.has(k)) w.asked.set(k, get(`${place.dir}/wide/${i}_${j}.bin`).then((r) => r.arrayBuffer()).then(inflate).then((b) => addHouses(place, k, b)).catch((e) => { console.warn('Buildings not available:', e); setTimeout(() => w.asked.delete(k), 15000); }));
+    if (!place.tiles.has(k)) wait.push(w.asked.get(k));
+  }
+  return Promise.all(wait);
+}
+export function addHouses(place, k, bytes) {
+  const [i, j] = k.split(',').map(Number), T = place.wide.tileM, list = readHouses(bytes, (i + 0.5) * T, (j + 0.5) * T);
+  mark(place.wide.built, list); place.tiles.set(k, list); return list;
 }
 
 // Oriented boxes: l, w, h in metres (h to the ridge), a: angle of the long side, from east towards south
 // kind: 0 pitched roof, 1 flat roof, 2 church
-function readHouses(bytes) {
+function readHouses(bytes, x0 = 0, z0 = 0) {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), out = [];
   for (let o = 0; o + 10 <= bytes.byteLength; o += 10) {
-    out.push({ x: v.getInt16(o, true) / 4, z: -v.getInt16(o + 2, true) / 4, l: v.getUint8(o + 4) / 2, w: v.getUint8(o + 5) / 2, h: v.getUint8(o + 6) / 2,
+    out.push({ x: x0 + v.getInt16(o, true) / 4, z: z0 - v.getInt16(o + 2, true) / 4, l: v.getUint8(o + 4) / 2, w: v.getUint8(o + 5) / 2, h: v.getUint8(o + 6) / 2,
       a: -v.getUint8(o + 7) / 256 * Math.PI, kind: v.getUint8(o + 8) });
   }
   return out;
 }
 
 // Roads as points about 8 m apart: [{ x, z, h }], h: the height of the ground along the road, evened out so that one can
-// drive there. info.lines: how many points each of them has; x, z: half metres from the map's corner
+// drive there. info.lines: how many points each of them has; info.halves: half the width of each; x, z: half metres from
+// the map's corner, or as info says
 export const ROAD = { half: 3.4, bank: 13 };     // m: half the width, and how far the ground around is brought to its height
+const BANK = ROAD.bank - ROAD.half;
 function readRoads(info, [xs, zs], place) {
-  const at = placeAt(place, 0, 0), out = []; let o = 0;
-  for (const n of info.lines) {
-    const line = []; for (let i = 0; i < n; i++, o++) line.push({ x: xs[o] / 2 - 8192, z: zs[o] / 2 - 8192, h: 0 });
-    const raw = line.map((p) => at.height(p.x, p.z));
+  const at = placeAt(place, 0, 0), out = [], step = info.stepM ?? 0.5, corner = info.corner ?? -8192, dry = place.water === null ? -1e9 : place.water + 1; let o = 0;
+  info.lines.forEach((n, k) => {
+    const line = []; for (let i = 0; i < n; i++, o++) line.push({ x: xs[o] * step + corner, z: zs[o] * step + corner, h: 0 });
+    line.half = info.halves?.[k] ?? ROAD.half;
+    const raw = line.map((p) => Math.max(dry, at.height(p.x, p.z)));
     line.forEach((p, i) => { let s = 0, w = 0; for (let k = -6; k <= 6; k++) if (i + k >= 0 && i + k < n) { const q = 7 - Math.abs(k); s += q * raw[i + k]; w += q; } p.h = s / w; });
     line[0].h = raw[0]; line[n - 1].h = raw[n - 1];                    // (where the next one goes on)
     out.push(line);
-  }
+  });
   return out;
 }
-// The nearest road to a point: (x, z) -> { d: metres to its middle, h } or null further away than its bank
+// The nearest road to a point: (x, z) -> { d: metres to its middle, h, half: half its width } or null further away than its bank
 export function roadFinder(roads) {
   if (!roads) return null;
-  const C = 32, grid = new Map(), key = (i, j) => i * 4096 + j, hit = { d: 0, h: 0 };
+  const C = 32, grid = new Map(), key = (i, j) => i * 4096 + j, hit = { d: 0, h: 0, half: 0 };
   for (const l of roads) for (let i = 0; i + 1 < l.length; i++) {
-    const a = l[i], b = l[i + 1], r = ROAD.bank;
-    for (let p = Math.floor((Math.min(a.x, b.x) - r) / C); p <= (Math.max(a.x, b.x) + r) / C; p++) for (let q = Math.floor((Math.min(a.z, b.z) - r) / C); q <= (Math.max(a.z, b.z) + r) / C; q++) { const k = key(p, q); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([a, b]); }
+    const a = l[i], b = l[i + 1], half = l.half ?? ROAD.half, r = half + BANK;
+    for (let p = Math.floor((Math.min(a.x, b.x) - r) / C); p <= (Math.max(a.x, b.x) + r) / C; p++) for (let q = Math.floor((Math.min(a.z, b.z) - r) / C); q <= (Math.max(a.z, b.z) + r) / C; q++) { const k = key(p, q); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([a, b, half]); }
   }
   return (x, z) => {
     const near = grid.get(key(Math.floor(x / C), Math.floor(z / C))); if (!near) return null;
-    let best = ROAD.bank;
-    for (const [a, b] of near) {
-      const dx = b.x - a.x, dz = b.z - a.z, t = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(x - a.x - t * dx, z - a.z - t * dz);
-      if (d < best) { best = d; hit.h = a.h + t * (b.h - a.h); }
+    let best = BANK;                       // (from the road's edge)
+    for (const [a, b, half] of near) {
+      const dx = b.x - a.x, dz = b.z - a.z, t = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(x - a.x - t * dx, z - a.z - t * dz) - half;
+      if (d < best) { best = d; hit.h = a.h + t * (b.h - a.h); hit.half = half; }
     }
-    hit.d = best; return best < ROAD.bank ? hit : null;
+    hit.d = best + hit.half; return best < BANK ? hit : null;
   };
 }
 
 // Smooth (Catmull-Rom) lookup in one of the height grids; at the edge the last value goes on
 function height(g, x, z) {
-  const n = g.n, lim = n - 1.001;
-  const u = Math.min(lim, Math.max(0, (x / g.half + 1) / 2 * n - 0.5)), v = Math.min(lim, Math.max(0, (z / g.half + 1) / 2 * n - 0.5));
+  const { nx, nz, a, k } = g;
+  const u = Math.min(nx - 1.001, Math.max(0, (x - g.x0) / g.cell - 0.5)), v = Math.min(nz - 1.001, Math.max(0, (z - g.z0) / g.cell - 0.5));
   const i = u | 0, j = v | 0, s = u - i, t = v - j;
   const a0 = ((2 - s) * s - 1) * s / 2, a1 = ((3 * s - 5) * s * s + 2) / 2, a2 = ((4 - 3 * s) * s + 1) * s / 2, a3 = (s - 1) * s * s / 2;
   const b0 = ((2 - t) * t - 1) * t / 2, b1 = ((3 * t - 5) * t * t + 2) / 2, b2 = ((4 - 3 * t) * t + 1) * t / 2, b3 = (t - 1) * t * t / 2;
-  const i0 = i > 0 ? i - 1 : 0, i2 = i + 1, i3 = i + 2 < n ? i + 2 : n - 1;
-  const row = (q) => { const r = n * (q < 0 ? 0 : q < n ? q : n - 1); return a0 * g.a[r + i0] + a1 * g.a[r + i] + a2 * g.a[r + i2] + a3 * g.a[r + i3]; };
-  return b0 * row(j - 1) + b1 * row(j) + b2 * row(j + 1) + b3 * row(j + 2);
+  const i0 = i > 0 ? i - 1 : 0, i2 = i + 1, i3 = i + 2 < nx ? i + 2 : nx - 1;
+  const row = (q) => { const r = nx * (q < 0 ? 0 : q < nz ? q : nz - 1); return a0 * a[r + i0] + a1 * a[r + i] + a2 * a[r + i2] + a3 * a[r + i3]; };
+  return k * (b0 * row(j - 1) + b1 * row(j) + b2 * row(j + 1) + b3 * row(j + 2));
 }
 
 // A place seen from a landing site (ox, oz) metres from its centre: everything in the site's own metres
 export function placeAt(place, ox, oz) {
-  const { near, far, cover, built, coverN: N } = place, half = near.half, cell = 2 * half / N;
-  const index = (x, z) => { const i = Math.floor((x + ox + half) / cell), j = Math.floor((z + oz + half) / cell); return i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i; };
+  const { near, far, cover, built, wide, coverN: N } = place, half = near.half, box = wide && [wide.x0, wide.x1, wide.z0, wide.z1], fine = { x0: -half, z0: -half, cell: 2 * half / N, nx: N, a: cover };
+  const look = (g, X, Z) => { const i = Math.floor((X - g.x0) / g.cell), j = Math.floor((Z - g.z0) / g.cell); return i < 0 || i >= g.nx || j < 0 ? undefined : g.a[j * g.nx + i]; };
+  const within = (X, Z) => Math.max(Math.abs(X), Math.abs(Z)) < half;
+  // the country around the fine square: every 150 m, and in the wide rectangle every 25 m
+  function around(X, Z) {
+    const e = inside(box, X, Z) / 600; if (e <= 0) return height(far, X, Z); const h = height(wide.height, X, Z); if (e >= 1) return h;
+    const k = e * e * (3 - 2 * e); return h * k + height(far, X, Z) * (1 - k);
+  }
   return {
     place, ox, oz, water: place.water,
     height(x, z) {
       const X = x + ox, Z = z + oz, m = Math.max(Math.abs(X), Math.abs(Z)) / half;
-      if (m >= 0.98) return height(far, X, Z);
+      if (m >= 0.98) return around(X, Z);
       const h = height(near, X, Z);
       if (m <= 0.85) return h;
       const t = (m - 0.85) / 0.13, k = t * t * (3 - 2 * t);
-      return h * (1 - k) + height(far, X, Z) * k;
+      return h * (1 - k) + around(X, Z) * k;
     },
-    cover(x, z) { const i = index(x, z); return i < 0 ? COVER.field : cover[i]; },
-    built(x, z) { const i = index(x, z); return i >= 0 && built[i] === 1; },
+    // is there a map of what grows and stands there; and what it says
+    mapped(x, z) { return within(x + ox, z + oz) || inside(box, x + ox, z + oz) > 0; },
+    cover(x, z) { const X = x + ox, Z = z + oz; return (within(X, Z) ? look(fine, X, Z) : wide && look(wide.cover, X, Z)) ?? COVER.field; },
+    built(x, z) { const X = x + ox, Z = z + oz; return (within(X, Z) ? look(built, X, Z) : wide && look(wide.built, X, Z)) === 1; },
+    // the frame of the ground may be hung up anew there (surface.js): well inside of what is measured, m from its edge
+    holds(x, z, room = 1500) { return !!wide && (Math.max(Math.abs(x + ox), Math.abs(z + oz)) < half - room || inside(box, x + ox, z + oz) > room); },
   };
 }
