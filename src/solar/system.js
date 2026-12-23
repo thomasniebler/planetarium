@@ -1238,6 +1238,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     // the car or the teapot, shot
     shootOdd(o) { oddOn[o] = false; },
     get swarmActive() { return !!swarm?.active; },
+    noSwarm() { if (!params.swarm) return; params.swarm = false; toggleSwarm(); refreshGui(); },   // (also one that is still loading)
     get painting() { return toPaint(); },
     dateMs, setDate, setFocus, resetSim, updateHud,
     get histories() { return (past ??= createHistoryView({ earth: bodies[EARTH], camera, LOW })); },

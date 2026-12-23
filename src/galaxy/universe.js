@@ -1800,10 +1800,12 @@ function followInvitation() {
 }
 // ---- Mars, made habitable (terraform.js, invented): the years go by over the globe, or around one's boots
 const steamEl = document.getElementById('steam'), onMars = () => onSurface?.layer === 'sun' && onSurface.body === solar.MARS;
+let greening = 0;                      // counts the wishes: one that waited for the maps is forgotten if somebody wants something else by then
 let marsWas = 0, growing = null;       // the year of the last picture; growing: on foot, while the air changes
 function terraform(year = 1000, seconds = null) {
   if (growing?.busy) return false;
-  if (!solar.marsReady && solar.sim.alive[solar.MARS]) { solar.marsMaps.then(() => terraform(year, seconds)); return true; }
+  const wish = ++greening;
+  if (!solar.marsReady && solar.sim.alive[solar.MARS]) { solar.marsMaps.then(() => { if (wish === greening) terraform(year, seconds); }); return true; }
   const now = solar.terra?.year ?? 0, idle = solar.terraTo === null && !growing, to = Math.round(Math.min(1000, Math.max(0, Number(year) || 0))), T = seconds ?? (onMars() ? 7 : 4 + 22 * Math.abs(to - now) / 1000);
   if (!solar.terraform(to, T)) { toast(solar.sim.alive[solar.MARS] ? 'The map of Mars has not loaded, and without it nobody knows where the water would go.' : 'There is no Mars left to terraform. Press R to put everything back.', 6); return false; }
   if (to === now && idle) return true;
@@ -2156,15 +2158,16 @@ function updateShipHud() {
 
 // --- main loop -----------------------------------------------------------------------------------
 let last = performance.now(), wanted = 0, realAcc = 0, exoCheck = 0, flyFrom = null;
-let frontier = null, openingFrontier = false;
+let frontier = null, openingFrontier = false, wantFrontier = false;
 async function startFrontier() {
+  wantFrontier = true;
   if (frontier || openingFrontier) return;
   if (vr.state.presenting || document.fullscreenElement && document.fullscreenElement !== document.documentElement)
     return toast('Leave VR or fullscreen to explore the frontier.', 5);
   openingFrontier = true;
   try {
     const { expedition } = await import('./frontier.js');
-    if (vr.state.presenting || document.querySelector('dialog[open]')) return;
+    if (!wantFrontier || vr.state.presenting || document.querySelector('dialog[open]')) return;
     document.exitPointerLock?.();
     const previous = document.activeElement;
     shipView ??= createShipView();
@@ -2591,7 +2594,7 @@ window.planetarium = api;
 // "What can I do here?" (src/ideas.js). Whoever picks something there gets it, whatever they are in the middle of: all of
 // it ends first, and the Solar system is as it stands today
 function afresh() {
-  if (encounter.on) encounter.close();
+  encounter.close(); greening++; wantFrontier = false;      // also what is still loading
   pizza.cancel(); lateral.close(); histories.close();
   leaveSurface(); landing = null; prank = null;
   if (craft.on) setShip(false);
@@ -2600,7 +2603,7 @@ function afresh() {
   // from however far away, and whatever was in focus: the view the page opens with
   camera.position.set(0, 2.6, 5.6).multiplyScalar(AU_KPC).applyQuaternion(SOLAR_Q).add(sunWorld); pendingPlanet = null; flyTo = null; takeSolar(); followSolar(); fadeNow = 1;
   if (sky) sceneToEq(camera.position.clone().sub(sunWorld).multiplyScalar(1000).toArray()).forEach((x, k) => { sky.state.camLocal[k] = x; }); // findLife() looks from here
-  moonChase.end(); solar.stopAging(); solar.billiards.turn(false); solar.terraform(0, 0);
+  moonChase.end(); solar.stopAging(); solar.noSwarm(); solar.billiards.turn(false); solar.terraform(0, 0);
   ensureToday(); solar.resetSim();
 }
 const IDEA = {
