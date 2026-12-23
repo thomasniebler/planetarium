@@ -42,6 +42,7 @@ export function buttonsFor(s) {
       s.local && s.near && ['KeyL', 'Land', { now: true }],
       ['ShiftLeft', 'Boost', { hold: true, more: true }], ['KeyV', 'Ship view', { more: true }], ['KeyY', 'Weapon', { more: true }],
       ['KeyU', s.beacon ? 'Clear beacon' : 'Beacon', { more: true }],
+      s.sideways && ['KeyK', 'Other universes', { more: true }],
       ['KeyQ', 'Roll left', { hold: true, more: true }], ['KeyE', 'Roll right', { hold: true, more: true }],
       ...(s.local ? [] : [['KeyG', 'Next drive', { more: true }], ['Comma', 'Time −', { more: true }], ['Period', 'Time +', { more: true }]]),
       ['Escape', 'Leave ship', { more: true }]].filter(Boolean);

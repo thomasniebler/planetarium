@@ -35,6 +35,16 @@ accuracy or establish chaos.
 
 See [the experiment roadmap](https://github.com/thomasniebler/planetarium/issues/12) for the visual comparison and replay work.
 
+## Lateral drive: the universes next door
+
+On board among the planets, press **K** (or **Universes**; More → Other universes on touch devices; also under Search). Slide along the
+axis *w* to one of four neighbours in which Jupiter has had another mass for the past 365 days (÷100, ×3, ×10 or ×100). Purple shows how
+it looks there, the panel says what is different, **Jump** takes the ship across, **Back home** restores ship and planets exactly as they
+were. The changed mass is invented. Its consequences are computed with the page's ordinary gravity: the running system is integrated back
+a year, changed, and integrated forward to the same moment (`src/solar/parallel.js`). The way between two neighbours is a picture, not
+physics. Jupiter gets the new mass at once and keeps its size; which moon hits which can depend on tiny details.
+Scripts: `await planetarium.parallel(3)`, `planetarium.goHome()`.
+
 ## Earth light beacon
 
 Use **Beacon** (U, or More → Beacon on touch devices) while aboard the ship, or search for **Launch Earth light beacon**.
