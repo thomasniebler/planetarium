@@ -963,7 +963,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       dots.set(i, b.group.position, { orbit, radius: radiusOf(i), dist: camera.position.distanceTo(b.group.position), pxPerRad, on: i > 0 && !!sim.alive[i] && !(i === EARTH && swarmOn) });
     });
     zone.visible = !!aging && fade > 0.02;
-    if (zone.visible) { zone.position.copy(sunPos); zone.scale.setScalar(aging.hz[1] * U); zone.material.uniforms.uInner.value = aging.hz[0] / aging.hz[1]; zone.material.uniforms.uOpacity.value = fade; }
+    if (zone.visible) { zone.position.copy(sunPos); zone.scale.setScalar(aging.hz[1] * U); zone.material.uniforms.uInner.value = aging.hz[0] / aging.hz[1]; zone.material.uniforms.uOpacity.value = fade * Math.min(1, Math.max(0, camera.position.length() / (0.25 * aging.hz[0] * U) - 0.2)); }   // (next to a planet it would fill the whole sky)
     placeOdds(pxPerRad);
     dots.commit(renderer.getPixelRatio());
     if (swarm) swarm.place(bodies[EARTH].group.position, radiusOf(EARTH), camera, labels, swarmReady);
