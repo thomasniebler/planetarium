@@ -120,7 +120,15 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Lesson / tradeoff:** tie new things to the globe where they do not have to stand in the scene. And measure the worst picture, not only the mean.
 - **Not covered:** a real phone. The knobs are `N`, `SHEET` and `SLICE`.
 
-## 2026-12-23 · LL-24: Into another universe and back (Claude)
+## 2026-12-23 · LL-24: Two pages do not agree where a moon is (Claude)
+
+- **Observation and evidence:** other visitors' ships are now drawn in flight (`src/galaxy/mates.js`). Places in space used to count from the nearest body. Every page has its own date, so near Mars, with Phobos the nearest, the same report put a ship somewhere else on each page. They now count from the body a ship moves along with (`pilot.state.ref`).
+- **What we expected / what surprised us:** as marks on the sky nobody noticed. Drawing a ship 11 m long at 60 m made an old inaccuracy visible at once.
+- **Lesson / tradeoff:** before something is drawn closer up, ask again what its place is measured from and how finely it is rounded. Two browsers side by side found this, not a unit test.
+- **Second trap:** flying up to someone has more ends than arriving: they leave the system, land, or are already there when their exact place has not been sent yet. The first version simply stopped in the middle of space without a word.
+- **Not covered:** a real graphics card, real network delay, more than two visitors, following someone while they are between the stars.
+
+## 2026-12-23 · LL-25: Into another universe and back (Claude)
 
 - **Observation and evidence:** the lateral drive (#109) gets its neighbours by integrating the *running* system back a year, changing Jupiter and integrating forward again. With nothing changed, every body returns to within rounding (`tests/parallel.test.mjs` allows 1 km). About a second in Node for one neighbour.
 - **What surprised us:** replaying the recipe from the catalogue would have been simpler and wrong: the live view places the moons by the date, the replay does not, so they would have jumped on every crossing. And the planets hardly move: with 100 times Jupiter's mass the Earth is only 1.3 million km off after a year. What one sees is Jupiter's moons, which are all gone.
