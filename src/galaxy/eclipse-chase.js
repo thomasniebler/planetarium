@@ -66,7 +66,7 @@ export function createChase(host) {
     const i = ECLIPSES.findIndex((q) => q.name === e.name), known = [...select.options].find((o) => o.value === '-1');
     if (i < 0) { const o = known ?? new Option('', '-1'); o.textContent = e.name; if (!known) select.add(o); } else known?.remove();
     select.value = String(i);
-    on = { ...e, ...crossing(e.ms), rate: 1, over: false, speed: on?.speed };      // (speed: of the time before the first one) card.hidden = false; shown = '';
+    on = { ...e, ...crossing(e.ms), rate: 1, over: false, speed: on?.speed }; card.hidden = false; shown = '';      // (speed: of the time before the first one)
     if (ground) return stand();
     return fromSpace();
   }

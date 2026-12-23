@@ -220,3 +220,4 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Pattern:** state is saved in one place and put back in another by naming its parts, and the list was incomplete each time. The ship's is now taken and put back by one pair of functions for both drives (`shipNow`, `shipAsIt` in `universe.js`).
 - **Second pattern:** a value from the last frame (`fadeNow`) was asked about a change made in this one. Whatever decides right after a jump has to work it out afresh.
 - **Habit:** run the reproducing script against the old build first. A check that has never failed proves little.
+- **And one of our own:** a remark inserted into the middle of a line switched off the code behind it, and the eclipse card stayed hidden. Our script had asked for the speed only, not looked at the card. The review caught it before the merge. *Remarks go to the end of a line, and a check of a fix also looks at what stands next to it.*
