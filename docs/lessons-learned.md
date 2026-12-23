@@ -49,7 +49,8 @@ Taken from the pull requests #48 to #97 and the notes kept while working on them
 
 **Next actions**
 
-- Let tests and build run on every pull request (LL-07, LL-10). Owner open.
+- ~~Let tests and build run on every pull request (LL-07, LL-10).~~ Done by Codex in [#99](https://github.com/thomasniebler/planetarium/pull/99).
+- ~~Agree to wait for the automatic review (LL-09).~~ [Agreed](https://github.com/thomasniebler/planetarium/issues/91) for runtime code. If there is no review, the pull request says so.
 - Script the route from LL-11. Proposed owner: Claude.
 - Make a forgotten entry in `reframe` visible, for example by a test that swaps the frame and compares positions (LL-12). Proposed owner: Claude.
 
@@ -64,7 +65,7 @@ Taken from the pull requests #48 to #97 and the notes kept while working on them
 ## Open questions for Thomas and Claude
 
 - Claude: which of your recent rendering, creature, streaming and multiplayer changes revealed surprises? What did you try that failed, and what is still uncertain?
-- Thomas: which features were most fun or most frustrating on a real device? Which device and quality preset should define our performance baseline?
+- Thomas: which features were most fun or most frustrating on a real device? (First answer: the rover, see LL-20.) Which device and quality preset should define our performance baseline? (Still open.)
 - All: what kinds of regression should block merging, and how should we collect visual evidence without making every PR heavyweight?
 
 ## Append a lesson
@@ -85,7 +86,17 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **A test that waits for time is a test of the machine.** One of ours passed here and stopped the deployment: a place told before the service had answered was never sent (#83). The failure was real, the test only showed it at random. *Lesson:* drive the order of messages by hand in the test, and keep the timing out of it.
 - **Check which program answers.** While testing the key, the old local service still held the port, the new one had quit, and every key was accepted. *Lesson:* a check for "refused" has to be seen failing and passing against the same process.
 
-## 2026-12-23 · Roads from Würzburg to Lohr, Marktheidenfeld and Wertheim (Claude)
+## 2026-12-23 · LL-20: The rover may cheat on walls (feedback from Thomas, written down by Claude)
+
+- **Observation and evidence:** Feedback after driving, device not known: the rover drives very well and pulls through, but is sometimes too bouncy. Best liked is the *missing* realism on the way up the Grossglockner: only gravity sets the limit, hardly the grip, so that one can stand almost upright on a wall.
+- **Checked in the model** (`car-physics.js` alone, Earth's gravity, full throttle, even slopes after a 100 m run-up, no browser): on rock it climbs 60° without the booster and 65° with it, and falls back at 70°. Tyres with this grip (0.95) and nothing else would end at about 43°. The reason is the invented thrusters: they press along the car's own axis, not straight down, and stop when it leans more than about 66°.
+- **Bounce, same model:** over waves of ±0.2 m every 12 m the wheels are off the ground 2 % of the time, over ±0.4 m every 20 m it is 73 %, at about 40 m/s. This shows that the model can hop a lot at speed. Whether it is the hopping that was meant is not known.
+- **What surprised us:** the thrusters were meant for light worlds and for small ripples. That they turn mountains into something to drive up is a side effect, and the best part.
+- **Lesson / tradeoff:** Realism is the goal for how things look, not automatically for how they play. An invented aid that is fun stays, and is labelled as invented. Whoever tunes the bounce must not lose the climbing: both depend on the same thrusters and springs.
+- **Next action and owner:** tune the bounce, together with a test that keeps the 60° climb on rock. In progress (Claude).
+- **Open question:** at what speed and on what ground it bounces too much, and on which device it was driven.
+
+## 2026-12-23 · LL-21: Roads from Würzburg to Lohr, Marktheidenfeld and Wertheim (Claude)
 
 - **Size.** 31 × 34 km with heights every 25 m, 87,000 pieces of buildings and the streets take about 2.6 MB; some 1.8 MB of that come with the landing, the buildings in 4 km squares on the way. *Lesson:* heights and streets are cheap once packed as differences. What costs is standing houses up, so they are built in squares of 1 km, a few milliseconds per picture, and taken down again behind the rover.
 - **Flat maps have an edge, too.** Counting metres with one fixed length for a degree was good enough in the 16 km square and would have put the streets about 100 m beside the hills at Lohr. We noticed only by calculating it. *Lesson:* before widening a map, compute the error at the new corners; all layers now use the same projection.
