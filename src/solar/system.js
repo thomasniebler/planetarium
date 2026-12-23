@@ -1240,7 +1240,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     get swarmActive() { return !!swarm?.active; },
     noSwarm() { if (!params.swarm) return; params.swarm = false; toggleSwarm(); refreshGui(); },   // (also one that is still loading)
     get painting() { return toPaint(); },
-    dateMs, setDate, setFocus, resetSim, updateHud,
+    dateMs, setDate, setFocus, resetSim, resetParams, updateHud,
     get histories() { return (past ??= createHistoryView({ earth: bodies[EARTH], camera, LOW })); },
     pristine, checkpoint, install, ghost, onDate: null,   // onDate: set by the page: another date has been set, which also ends a parallel universe
     // Take the camera, standing `rel` (layer units, from the Sun) away from the Sun, looking at the Sun

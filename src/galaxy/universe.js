@@ -2596,15 +2596,15 @@ window.planetarium = api;
 function afresh() {
   encounter.close(); greening++; wantFrontier = false;      // also what is still loading
   pizza.cancel(); lateral.close(); histories.close();
-  leaveSurface(); landing = null; prank = null;
+  leaveSurface(); endDescent(); landing = null; prank = null;
   if (craft.on) setShip(false);
   if (sight.on) setEarth(false);
   if (beacon.active) clearBeacon();
   // from however far away, and whatever was in focus: the view the page opens with
   camera.position.set(0, 2.6, 5.6).multiplyScalar(AU_KPC).applyQuaternion(SOLAR_Q).add(sunWorld); pendingPlanet = null; flyTo = null; takeSolar(); followSolar(); fadeNow = 1;
   if (sky) sceneToEq(camera.position.clone().sub(sunWorld).multiplyScalar(1000).toArray()).forEach((x, k) => { sky.state.camLocal[k] = x; }); // findLife() looks from here
-  moonChase.end(); solar.stopAging(); solar.noSwarm(); solar.billiards.turn(false); solar.terraform(0, 0);
-  ensureToday(); solar.resetSim();
+  moonChase.end(); solar.stopAging(); solar.noSwarm(); solar.billiards.turn(false);
+  ensureToday(); solar.resetParams();       // the date, and gravity and masses as they are
 }
 const IDEA = {
   wuerzburg: () => startOnEarth(null, { day: true }),
