@@ -93,5 +93,5 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Bounce, same model:** over waves of ±0.2 m every 12 m the wheels are off the ground 2 % of the time, over ±0.4 m every 20 m it is 73 %, at about 40 m/s. This shows that the model can hop a lot at speed. Whether it is the hopping that was meant is not known.
 - **What surprised us:** the thrusters were meant for light worlds and for small ripples. That they turn mountains into something to drive up is a side effect, and the best part.
 - **Lesson / tradeoff:** Realism is the goal for how things look, not automatically for how they play. An invented aid that is fun stays, and is labelled as invented. Whoever tunes the bounce must not lose the climbing: both depend on the same thrusters and springs.
-- **Next action and owner:** tune the bounce, together with a test that keeps the 60° climb on rock. Not started, owner open.
+- **Next action and owner:** tune the bounce, together with a test that keeps the 60° climb on rock. In progress (Claude).
 - **Open question:** at what speed and on what ground it bounces too much, and on which device it was driven.
