@@ -26,6 +26,8 @@ import { planetOf } from './globemap.js';
 import { loadGlobe } from '../earth/data.js';
 import { ODDITIES, oddityIndex, placeOddities } from './oddities.js';
 import { createRevenge } from './revenge.js';
+import { blackBodyRGB } from '../galaxy/cosmology.js';
+import { earthAt, planetsAt, sunAt, TODAY_GYR } from './evolution.js';
 
 export const U = 1e5;
 export const J2000_MS = Date.UTC(2000, 0, 1, 12);
@@ -88,14 +90,14 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
 
   function sunMaterial() {
     return new THREE.ShaderMaterial({
-      uniforms: { uTime: timeUniform },
+      uniforms: { uTime: timeUniform, uTint: { value: new THREE.Vector3(1, 1, 1) }, uGiant: { value: 0 } },
       defines: LOW ? { LOW: 1 } : {},
       vertexShader: `${LOG_V} varying vec3 vP; varying vec3 vN; varying vec3 vV;
         void main(){ vP=position; vec4 mv=modelViewMatrix*vec4(position,1.0); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz);
           gl_Position=projectionMatrix*mv;
           #include <logdepthbuf_vertex>
         }`,
-      fragmentShader: `${LOG_F} uniform float uTime; varying vec3 vP; varying vec3 vN; varying vec3 vV;
+      fragmentShader: `${LOG_F} uniform float uTime; uniform vec3 uTint; uniform float uGiant; varying vec3 vP; varying vec3 vN; varying vec3 vV;
         ${NOISE_GLSL}
         void main(){
           #include <logdepthbuf_fragment>
@@ -108,11 +110,13 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
           float g=snoise(vP*26.0+vec3(t*3.0,0.0,t*2.0))*0.5+snoise(vP*60.0-vec3(0.0,t*4.0,0.0))*0.25;
           float spots=smoothstep(0.42,0.6,fbm(vP*5.0+vec3(t*0.5),4));
           #endif
-          float v=0.62+0.5*n+0.16*g-0.5*spots;
+          // a giant has a few huge bubbles of rising gas instead of millions of small ones, and no such spots
+          float cells=uGiant>0.0?fbm(vP*1.7+vec3(t*0.6,0.0,t*0.4),4):0.0;
+          float v=0.62-0.14*uGiant+0.5*mix(n,cells*1.5,uGiant)+0.16*g*(1.0-0.75*uGiant)-0.5*spots*(1.0-uGiant);
           vec3 c=mix(vec3(1.0,0.36,0.03),vec3(1.0,0.78,0.30),clamp(v,0.0,1.0));
           c=mix(c,vec3(1.0,0.97,0.85),smoothstep(0.85,1.25,v));
           float mu=max(dot(normalize(vN),normalize(vV)),0.0);
-          c*=0.45+0.75*pow(mu,0.5);
+          c*=mix(0.45+0.75*pow(mu,0.5),0.16+0.94*pow(mu,0.75),uGiant)*uTint;
           gl_FragColor=vec4(c*1.25,1.0);
         }`,
     });
@@ -272,6 +276,29 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     refreshGui();
   }
 
+  // The Earth under an older Sun (see evolution.js): seas gone, plants gone, at last molten. How much of each comes from
+  // the sunlight it gets; what the bare sea floor and the lava look like is made up.
+  const earthAge = { uDry: { value: 0 }, uMelt: { value: 0 } };
+  function agedGround(s) {
+    Object.assign(s.uniforms, earthAge);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGlobe;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlobe = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uDry, uMelt; varying vec3 vGlobe;\n${NOISE_GLSL}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        if (uDry > 0.0) {
+          float sea = 1.0 - smoothstep(0.35, 0.75, texture2D(map, vMapUv).a), l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), k = fbm(vGlobe * 6.0, 4);
+          vec3 land = mix(vec3(0.30, 0.19, 0.11), vec3(0.62, 0.46, 0.30), clamp(l * 2.2 + 0.25 * k, 0.0, 1.0));
+          vec3 salt = mix(vec3(0.33, 0.27, 0.22), vec3(0.72, 0.68, 0.60), smoothstep(-0.1, 0.5, k));
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(land, salt, sea), smoothstep(0.35 * k + 0.1, 0.35 * k + 0.75, uDry));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.035, 0.03), uMelt * 0.9);
+        }`)
+      .replace('float roughnessFactor = roughness * texture2D( map, vMapUv ).a;', 'float roughnessFactor = mix(roughness * texture2D( map, vMapUv ).a, 1.0, uDry);')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if (uMelt > 0.0) {
+          float crack = 1.0 - abs(fbm(vGlobe * 5.0 + 3.0, 5)) * 5.0, pool = smoothstep(0.15, 0.45, fbm(vGlobe * 2.3 - 5.0, 4) + 0.5 * uMelt - 0.25);
+          totalEmissiveRadiance += vec3(1.0, 0.24, 0.03) * uMelt * (0.9 * smoothstep(0.2, 1.0, crack) + 0.75 * pool);
+        }`);
+  }
+
   // Paint one body's textures per frame so the page never freezes (matters a lot on CPU rendering).
   const bakeTotal = bakeQueue.length;
   function paintNext() {
@@ -285,7 +312,9 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     mat.onBeforeCompile = (s) => {
       s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>',
         'float roughnessFactor = roughness * texture2D( map, vMapUv ).a;');
+      if (b.i === EARTH) agedGround(s);
     };
+    if (b.i === EARTH) mat.customProgramCacheKey = () => 'earth'; // or three.js would take the shader of the planet painted before it
     b.mesh.material.dispose();
     b.mesh.material = mat;
     if (tex.clouds) {
@@ -324,6 +353,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   // --- the Sun, deleted -------------------------------------------------------------------------------
   let sunShown = 1, sunMultBeforeOops = 1; // sunShown: 1 = shining … 0 = gone
   function oops(on = !sunGone) {
+    stopAging();
     if (on === sunGone) return sunGone;
     if (on && effects.exploded) { say('There is no Sun left to delete. Press R to put everything back.'); return false; }
     sunGone = on;
@@ -340,6 +370,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   // --- Pluto, with a grudge ---------------------------------------------------------------------------
   const grudge = createRevenge(sim), PLUTO = grudge.pluto;
   function revenge() {
+    stopAging();
     if (grudge.on) { say('Pluto is already on its way.'); return true; }
     if (!grudge.start()) { say(sim.alive[EARTH] ? 'Pluto is gone. So is its grudge. Press R to put everything back.' : 'There is no Earth left to be angry with. Press R to put everything back.'); return false; }
     diagnostics?.reset(sim); clearTrails(); overShoulder = false;
@@ -352,6 +383,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
 
   function handleCollisions() {
     if (!sim.events.length) return;
+    if (aging) { sim.events.length = 0; placePlanets(true); return; } // the table decides who falls in, not a chance near miss
     diagnostics?.collisions(sim);
     for (const { dead, into } of sim.events) {
       const a = BODIES[dead].name, b = BODIES[into].name;
@@ -379,6 +411,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   const GUEST = sim.index.get('Second Sun');
   const guestLight = new THREE.PointLight(0xffd9b0, 3.3, 0, 0); guestLight.visible = false; scene.add(guestLight);
   function secondSun() {
+    stopAging();
     const ang = Math.random() * 2 * Math.PI, miss = 2 + 5 * Math.random(), tilt = (Math.random() - 0.5) * 0.5;
     const from = [40 * Math.cos(ang), 40 * Math.sin(ang), 40 * Math.sin(tilt)];
     const side = [-Math.sin(ang) * miss, Math.cos(ang) * miss, 0];
@@ -390,6 +423,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     say(`A second Sun is coming in from beyond Neptune at 30 km/s. It will pass about ${miss.toFixed(0)} AU from the Sun in ${(40 / speed / 365.25).toFixed(0)} years. Press R to put everything back.`, 16);
   }
   function applySunMass() {
+    if (aging) { setAge(aging.age); say('Its mass follows from its age now. Close “Life of the Sun” to change it yourself.'); return; }
     if (sunGone && sim.massMult[0]) { sim.massMult[0] = 0; say('There is no Sun to make heavier. Put it back first.'); }
     if (effects.exploded) { sim.massMult[0] = 0; say('There is no Sun left to make heavier. Press R to put everything back.'); }
     sim.updateMasses();
@@ -397,6 +431,84 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     params.sunGravity = Math.min(10, sim.massMult[0]);
     if (focus === 0 && odd < 0) params.focusMassExp = Math.log10(Math.max(sim.massMult[0], 0.01));
     refreshGui();
+  }
+
+  // --- the Sun's life (evolution.js) ------------------------------------------------------------------
+  // The planets keep going round by real gravity, but their orbits are set: as wide as the Sun's lost mass makes them.
+  // start: every body as it was when this began; the orbits at any age are made from that, so one can go back and forth.
+  let aging = null, start = null, asBefore = null;
+  const zone = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+    uniforms: { uInner: { value: 0.7 }, uOpacity: { value: 0 } },
+    vertexShader: `${LOG_V} varying vec2 vXZ; void main(){ vXZ=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
+      #include <logdepthbuf_vertex>
+    }`,
+    fragmentShader: `${LOG_F} uniform float uInner, uOpacity; varying vec2 vXZ; void main(){
+      #include <logdepthbuf_fragment>
+      float r=length(vXZ), w=max(fwidth(r),1e-4); if(r>1.0||r<uInner) discard;
+      float edge=max(smoothstep(uInner+2.5*w,uInner+w,r),smoothstep(1.0-2.5*w,1.0-w,r));
+      gl_FragColor=vec4(0.18,0.75,0.42,uOpacity*(0.16+0.6*edge)); }`,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  zone.visible = false; zone.frustumCulled = false; zone.renderOrder = -1; scene.add(zone);
+
+  function placePlanets(all = false) {
+    const mass = aging.mass / start.mass, k = 1 / mass, gone = new Set(planetsAt(aging.age).filter((p) => p.state === 'swallowed').map((p) => sim.index.get(p.name)));
+    const step = sim.massMult[0] > 0 ? sim.massMult[0] / mass : 1, { pos, vel } = sim, was = Uint8Array.from(sim.alive);
+    const top = (i) => (sim.isMoon0[i] ? sim.parent0[i] : i);
+    if (all) { sim.parent.set(sim.parent0); sim.isMoon.set(sim.isMoon0); sim.baseMass.set(sim.mass0); sim.mergedInto.fill(-1); }
+    for (let i = 1; i < N; i++) {
+      if (BODIES[i].guest) continue;
+      const here = !gone.has(top(i)); sim.alive[i] = here ? 1 : 0;
+      if (!here) { for (let c = 0; c < 3; c++) vel[3 * i + c] = 0; continue; }
+    }
+    // a planet with its moons is moved as one: the way from the Sun grows by 1/M, the speed shrinks by M
+    for (let i = 1; i < N; i++) {
+      if (sim.isMoon0[i] || !sim.alive[i]) continue;
+      const back = all || !was[i], P = back ? start.pos : pos, V = back ? start.vel : vel, f = back ? k : step, ds = [0, 0, 0], dv = [0, 0, 0];
+      for (let c = 0; c < 3; c++) { ds[c] = pos[c] + (P[3 * i + c] - P[c]) * f - P[3 * i + c]; dv[c] = vel[c] + (V[3 * i + c] - V[c]) / f - V[3 * i + c]; }
+      for (let m = 1; m < N; m++) if (top(m) === i && !BODIES[m].guest) for (let c = 0; c < 3; c++) { pos[3 * m + c] = P[3 * m + c] + ds[c]; vel[3 * m + c] = V[3 * m + c] + dv[c]; }
+    }
+    // (the car and the teapot move out as well)
+    const T = sim.tracers; for (let o = 0; o < 3 * NO; o++) { T.pos[o] = pos[o % 3] + (T.pos[o] - pos[o % 3]) * step; T.vel[o] = vel[o % 3] + (T.vel[o] - vel[o % 3]) / step; }
+  }
+  // The Sun at so many billion years. Throws a RangeError outside the table.
+  function setAge(age) {
+    const s = sunAt(age), first = !aging;
+    if (first) {
+      resetSim(); // from the planets as they really stand, with the real masses
+      sim.massMult.fill(1); sim.gMult = 1; Object.assign(params, { sunGravity: 1, G: 1, focusMassExp: 0 });
+      asBefore = { magnification: params.magnification, speedExp: params.speedExp, reverse: params.reverse, trails: params.trails };
+      Object.assign(params, { magnification: 1, reverse: false, trails: false });
+      start = { mass: sunAt(TODAY_GYR).mass, pos: sim.pos.slice(), vel: sim.vel.slice() };
+    }
+    const lost = first ? [] : planetsAt(aging.age).filter((p) => p.state !== 'swallowed').map((p) => p.name);
+    const old = aging; aging = { ...s, earth: earthAt(age) };
+    if (first || old.age !== age) {
+      placePlanets(first);
+      sim.massMult[0] = s.mass / start.mass; sim.radius[0] = bodies[0].radiusAU = s.radiusAU; sim.updateMasses(); clearTrails(); diagnostics?.reset(sim);
+      const c = blackBodyRGB(s.tempK), c0 = blackBodyRGB(5772), u = bodies[0].mesh.material.uniforms;
+      u.uTint.value.set(...c.map((x, k) => Math.min(1.15, (x / c0[k]) ** 1.6)));
+      u.uGiant.value = Math.min(1, Math.max(0, Math.log10(s.radius) / 1.5));
+      bodies[0].glow.material.color.setRGB(...u.uTint.value.toArray()); sunLight.color.setRGB(...c.map((x, k) => Math.min(1, x / c0[k])));
+      const f = aging.earth.flux, ramp = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+      earthAge.uDry.value = ramp(1.1, 1.6, f); earthAge.uMelt.value = ramp(1200, 1900, aging.earth.noonK);
+    }
+    const eaten = planetsAt(age).filter((p) => p.state === 'swallowed' && lost.includes(p.name)).map((p) => p.name);
+    for (const p of planetsAt(age)) bodies[sim.index.get(p.name)].label.lastChild.textContent = p.name + (p.state === 'unsure' ? ' (probably gone)' : '');
+    if (!sim.alive[focus]) setFocus(0);
+    refreshGui(); infoTick = 0;
+    return { ...aging, eaten };
+  }
+  function stopAging(reset = true) {
+    if (!aging) return;
+    aging = null; start = null; zone.visible = false;
+    sim.massMult[0] = 1; sim.radius[0] = bodies[0].radiusAU = BODIES[0].radiusKm / AU_KM;
+    const u = bodies[0].mesh.material.uniforms; u.uTint.value.set(1, 1, 1); u.uGiant.value = 0;
+    bodies[0].glow.material.color.set(0xffffff); sunLight.color.set(0xffffff);
+    earthAge.uDry.value = earthAge.uMelt.value = 0;
+    for (const b of bodies) b.label.lastChild.textContent = b.def.name;
+    Object.assign(params, asBefore); params.sunGravity = 1; if (focus === 0) params.focusMassExp = 0;
+    if (reset) setDate(Date.now());
+    refreshGui(); api?.onYoung?.();
   }
 
   // --- display state ---------------------------------------------------------------------------
@@ -408,7 +520,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   let flyDir = null;                      // flying: also swing round to this side
   let focus = 0, flying = false, recentering = false, flyDist = 6 * U, owning = owns;
 
-  const magOf = (i) => (i === 0 ? Math.min(params.magnification, 20) : params.magnification);
+  const magOf = (i) => (i === 0 && aging ? 1 : i === 0 ? Math.min(params.magnification, 20) : params.magnification);
   const radiusOf = (i) => (i < N ? bodies[i].radiusAU : ODDITIES[i - N].radiusKm / AU_KM) * U * magOf(i);
   // what the camera is with: a body, or one of the oddities
   const oddDisp = new Float64Array(3 * NO);
@@ -449,7 +561,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       for (let k = 0; k < 3; k++) pan[k] = origin[k] - targetAt(k);
     }
     (odd >= 0 ? odds[odd] : bodies[i]).label.classList.add('focus');
-    flyDist = i === 0 ? 6 * U : radiusOf(i) * 5;
+    flyDist = i === 0 ? Math.max(aging ? 4 * U : 6 * U, 3.5 * radiusOf(0)) : radiusOf(i) * 5;
     flyDir = odd >= 0 || (i === PLUTO && grudge.on) ? sunnySide(i) : null;
     if (odd >= 0) odds[odd].spin = Math.atan2(-flyDir.z, flyDir.x) - 0.75; // nose (or spout) towards the camera, a little aside
     flying = recentering = true;
@@ -556,6 +668,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
 
   // Jump to a date: the real solar system at that moment (collisions are undone, parameters are kept).
   function setDate(ms) {
+    stopAging(false);
     grudge.stop(); bodies[PLUTO].label.lastChild.textContent = 'Pluto';
     if (sunGone) { sunGone = false; sim.radius[0] = bodies[0].radiusAU; sim.massMult[0] = 1; params.sunGravity = 1; if (focus === 0) params.focusMassExp = 0; refreshGui(); }
     // after an explosion the Sun comes back with normal gravity, or the Earth would fall straight back in
@@ -627,11 +740,16 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   let lagging = false, effSpeed = 0;
   const fmt = (x, d = 3) => (Math.abs(x) >= 1e5 || (Math.abs(x) < 1e-3 && x !== 0) ? x.toExponential(2) : x.toFixed(d));
   const fmtDays = (d) => (d > 800 ? `${fmt(d / 365.25, 2)} yr` : d > 2 ? `${fmt(d, 1)} d` : `${fmt(d * 24, 1)} h`);
+  function whenText(gyr) {
+    if (Math.abs(gyr) < 5e-4) return 'Today';
+    return `${Math.abs(gyr).toFixed(Math.abs(gyr) < 6.9 ? 2 : 4)} billion years ${gyr > 0 ? 'from now' : 'ago'}`;
+  }
   function updateHud() {
-    const ms = dateMs();
+    const ms = dateMs(), later = aging && aging.age - TODAY_GYR;
     const slow = params.speedExp < -0.5; // slow enough for the time of day to matter
     hud.dateEl.textContent = Math.abs(ms) < 8e15 ? (slow ? `${new Date(ms).toISOString().slice(0, 16).replace('T', ' ')} UTC` : new Date(ms).toISOString().slice(0, 10))
       : `year ${fmt(2000 + sim.t / 365.25, 0)}`;
+    if (aging) hud.dateEl.textContent = whenText(later);
     const sp = Math.pow(10, params.speedExp);
     const lag = !shared.paused && lagging ? `  (running at ${fmtDays(Math.abs(effSpeed))}/s – integrator limit)` : '';
     const paint = bakeQueue.length ? ` · painting textures ${bakeTotal - bakeQueue.length}/${bakeTotal}` : '';
@@ -640,7 +758,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     if (odd >= 0) { oddHud(); return; }
     const d = BODIES[focus], rows = [];
     const mult = sim.massMult[focus];
-    rows.push(['Radius', `${d.radiusKm.toLocaleString('en')} km`]);
+    rows.push(['Radius', `${Math.round(bodies[focus].radiusAU * AU_KM).toLocaleString('en')} km`]);
     rows.push(['Mass', `${(sim.mass[focus] * 1.98847e30).toExponential(2)} kg${mult !== 1 ? ` (×${fmt(mult, 2)})` : ''}`]);
     const el = sim.osculating(focus);
     if (el) {
@@ -804,8 +922,8 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       b.group.position.set(disp[3 * i] - origin[0], disp[3 * i + 1] - origin[1], disp[3 * i + 2] - origin[2]);
       b.group.scale.setScalar(R);
       b.mesh.rotation.y = b.spin;
-      if (b.clouds) b.clouds.rotation.y = b.spin + cloudTime * 0.004;
-      if (b.atmo) b.atmo.material.uniforms.uStrength.value = b.def.atmo.strength * sunShown;
+      if (b.clouds) { b.clouds.rotation.y = b.spin + cloudTime * 0.004; if (i === EARTH) { b.clouds.material.opacity = 1 - earthAge.uDry.value; b.clouds.visible &&= earthAge.uDry.value < 1; } }
+      if (b.atmo) b.atmo.material.uniforms.uStrength.value = b.def.atmo.strength * sunShown * (i === EARTH ? 1 - 0.75 * earthAge.uDry.value : 1);
       if (b.atmo) b.atmo.material.uniforms.uSunDir.value.copy(sunPos).sub(b.group.position).normalize();
       if (b.ring) {
         const u = b.ring.material.uniforms;
@@ -815,7 +933,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
         const fg = i === 0 ? glowFade : 1;
         b.glow.visible = fg > 0.003 && !(i === 0 && sunShown === 0);
         b.glow.position.copy(b.group.position);
-        b.glow.scale.setScalar(Math.max(R * 9, camera.position.distanceTo(b.group.position) * 0.07) * (0.12 + 0.88 * sunLeft));
+        b.glow.scale.setScalar(Math.max(R * (i === 0 && aging ? 3.4 + 5.6 / Math.sqrt(aging.radius) : 9), camera.position.distanceTo(b.group.position) * 0.07) * (0.12 + 0.88 * sunLeft));
         b.glow.material.opacity = fg;
       }
       if (b.orbit) updateOrbit(b);
@@ -843,6 +961,8 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       const orbit = i === 0 ? 0 : b.group.position.distanceTo(moon ? bodies[j].group.position : sunPos);
       dots.set(i, b.group.position, { orbit, radius: radiusOf(i), dist: camera.position.distanceTo(b.group.position), pxPerRad, on: i > 0 && !!sim.alive[i] && !(i === EARTH && swarmOn) });
     });
+    zone.visible = !!aging && fade > 0.02;
+    if (zone.visible) { zone.position.copy(sunPos); zone.scale.setScalar(aging.hz[1] * U); zone.material.uniforms.uInner.value = aging.hz[0] / aging.hz[1]; zone.material.uniforms.uOpacity.value = fade; }
     placeOdds(pxPerRad);
     dots.commit(renderer.getPixelRatio());
     if (swarm) swarm.place(bodies[EARTH].group.position, radiusOf(EARTH), camera, labels, swarmReady);
@@ -950,7 +1070,9 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     get focusOdd() { return odd; },
     get sunGone() { return sunGone; },
     get angry() { return grudge.on; },
-    oops, revenge, alive,
+    oops, revenge, alive, setAge, stopAging, whenText,
+    get aging() { return aging; },
+    onYoung: null,         // set by the page: the Sun is as today again
     indexOf: (name) => sim.index.get(name) ?? (oddityIndex(name) >= 0 ? N + oddityIndex(name) : undefined),
     // the car or the teapot, shot
     shootOdd(o) { oddOn[o] = false; },

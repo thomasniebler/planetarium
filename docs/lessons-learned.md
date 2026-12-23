@@ -112,3 +112,11 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Lesson / tradeoff:** A test for forgotten things must not work from a list of known things. This one looks at everything in the scene and has a short list of exceptions with reasons.
 - **Trap:** on a planet of 700 km radius a change of frame moves things by 4.5 m, on Mars by 1 m. The small one makes a mistake stand out from ordinary movement.
 - **Not covered:** normal quality (grass, stones, clouds), workers, pictures, flights and take-off (#65 would not have been caught), Würzburg and the Grossglockner with their measured ground, dust in the air, and city worlds in the frame test, since they deal out their houses anew.
+
+## 2026-12-23 · LL-23: The life of the Sun (Claude)
+
+- **A second source changed the text, not the code.** With the numbers of one paper the Earth is swallowed in the first giant phase, with the MIST 2.5 table it stays just outside until the second, with MIST 1.2 it is swallowed there. All are published. *Lesson:* before a page states a fate, compare two sources, and where they differ say so next to the result.
+- **Model star is not the Sun.** One solar mass at 4.57 billion years is 7 % too bright in the table, more than half of the 10 % that ends the seas. Taken as it is, the seas would go in 0.3 instead of 1 billion years. *Lesson:* use the model for the change, not for the level, and write down which.
+- **three.js took another planet's shader.** Materials with the same `onBeforeCompile` source share one program, even if that function branches on something outside. The Earth stayed blue without any error. *Lesson:* set `customProgramCacheKey` when the patch depends on a variable.
+- **Reversible beats clever.** The orbits at any age are made from the state at the start, so the timeline runs both ways. Merging a planet into the Sun could not have been undone.
+- *Not verified:* a real phone or graphics card.
