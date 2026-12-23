@@ -18,7 +18,7 @@ const example = { version: 1, epochDays: 0, days: 30, commands: [
 ] };
 const trails = dialog.querySelector('#trails'), slider = dialog.querySelector('#orbit-day');
 const amplify = dialog.querySelector('#amplify');
-const switches = dialog.querySelectorAll('.lab-switch button');
+const switches = dialog.querySelectorAll('.lab-switch button[aria-controls]');
 const cancelBatch = setupFlybys(dialog.querySelector('#flyby-lab'));
 const signals = setupSignals(dialog.querySelector('#signals-lab'));
 setupTransits(dialog.querySelector('#transits-lab'));
@@ -111,6 +111,11 @@ function load() {
 
 recipe.value = JSON.stringify(example, null, 2);
 open.addEventListener('click', show);
+// this one plays in the scene itself (sun-panel.js), which the dialog would cover
+dialog.querySelector('#open-sun-life').onclick = () => {
+  if (!window.planetarium) { error.textContent = 'The Life of the Sun needs the 3D view, which has not started.'; return; }
+  dialog.close(); window.planetarium.sunLife(true);
+};
 dialog.querySelector('#close-experiment').addEventListener('click', () => dialog.close());
 dialog.addEventListener('close', () => {
   leave();

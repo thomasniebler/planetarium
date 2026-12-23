@@ -10,6 +10,8 @@ import { discoverWorlds } from '../world-discovery.js';
 import { distanceText, planetName } from '../catalogue-search.js';
 import { installCommands } from '../commands.js';
 import { openExperiment } from '../solar/experiment-panel.js';
+import { createSunPanel } from '../solar/sun-panel.js';
+import { END_GYR, START_GYR, TODAY_GYR } from '../solar/evolution.js';
 import { createEarthBeacon } from './earth-beacon.js';
 import { LIGHT_RANGE_LY } from './lightcone.js';
 import { cameraPause, orbitOwner, novaYears, flightYears } from './clocks.js';
@@ -314,7 +316,7 @@ function setEarth(on, home = null) {
   if (on === sight.on && home === sight.home) return;
   if (on) {
     if (!sky) { skyReady.then(() => sky && setEarth(true, home)); return; }
-    releaseSolar();
+    solar.stopAging(); releaseSolar();
     if (craft.on) setShip(false);
     if (sight.on) setEarth(false);
     ensureToday();
@@ -369,6 +371,7 @@ function setShip(on) {
   landing = null;   // whoever goes elsewhere while the maps are still loading does not want to land any more
   if (on === craft.on) return;
   if (on) {
+    solar.stopAging();
     if (sight.on) setEarth(false);
     craft.on = true; course = null; cruiseFrom.copy(camera.position); controls.enabled = false; flyTo = null; flyDir = null;
     // among the planets the Solar system flies the ship (true sizes, cruise drive); further out the interstellar one
@@ -1141,6 +1144,7 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
     ...TOWNS.map((name) => ({ label: `${name} · on foot, by the road to Würzburg`, aliases: [name], run: () => toTown(name) })),
     { label: 'Other universes · lateral drive (invented)', aliases: ['Paralleluniversum', 'Parallel universe', 'Fifth axis'], run: () => { if (!craft.on && !onSurface && !lateral.away) setShip(true); lateral.toggle(); } },
     { label: 'Oops · delete the Sun (or put it back)', aliases: ['Ups', 'Oops'], run: () => oops() },
+    { label: 'Life of the Sun · until it is a red giant', aliases: ['Life of the Sun', 'Red giant', 'Roter Riese', 'Sonne altern', 'Stellar evolution'], run: () => sunLife(true) },
     { label: 'Pluto’s revenge (invented)', aliases: ['Pluto’s revenge', 'Revenge'], run: () => plutosRevenge() },
     { label: 'Forget me · the city peoples lose their memory of you', aliases: ['Forget me', 'Delete memory'], run: () => forgetMe() },
     ...(meetKey ? [{ label: 'Where everybody is · other visitors in the universe', aliases: ['Players', 'Visitors', 'Who is where'], run: () => playerMap.open() }] : []),
@@ -1421,12 +1425,35 @@ function atHome(run) {
   return true;
 }
 function oops(on) { return atHome(() => { const was = solar.sunGone; if (solar.oops(on) !== was) emitApi('oops', { sun: !solar.sunGone }); }); }
+// --- the Sun's whole life (src/solar/evolution.js), with a timeline over the scene ------------------------------------
+let sunPanel = null; // made when it is first opened
+function ageSun(age) {
+  let now; try { now = solar.setAge(age); } catch (e) { if (e instanceof RangeError) return null; throw e; }
+  for (const body of now.eaten) emitApi('engulfed', { body, age });
+  if (now.eaten.length) toast(`${now.eaten.join(' and ')} ${now.eaten.length > 1 ? 'are' : 'is'} inside the Sun now.`, 6);
+  return now;
+}
+solar.onYoung = () => { sunPanel?.hide(); if (location.hash === '#sun') history.replaceState(history.state, '', location.pathname + location.search); emitApi('sunlife', { on: false }); };
+// age: billion years; true: open the timeline today; false: back to today; nothing: only tell
+function sunLife(age) {
+  const tell = () => { const a = solar.aging; return a && { age: a.age, mass: a.mass, radius: a.radius, radiusAU: a.radiusAU, luminosity: a.luminosity, tempK: a.tempK, hz: [...a.hz], phase: a.phase, earth: { state: a.earth.state, stage: a.earth.stage, distanceAU: a.earth.a, sunlight: a.earth.flux } }; };
+  if (age === undefined) return tell();
+  if (age === false) { solar.stopAging(); return null; }
+  const to = age === true ? solar.aging?.age ?? TODAY_GYR : Number(age);
+  if (!(to >= START_GYR && to <= END_GYR)) return null;
+  if (solar.swarmActive) { toast('Switch off the satellite swarm first: it would not survive this.'); return null; }
+  sunPanel ??= createSunPanel(document.getElementById('sun-life'), { setAge: ageSun, close: () => solar.stopAging(), when: solar.whenText });
+  const go = () => { const fresh = !solar.aging; if (fresh) solar.setFocus('Sun'); ageSun(to); if (fresh) solar.setFocus('Sun'); sunPanel.show(to); emitApi('sunlife', { on: true, age: to }); };
+  atHome(go);
+  return tell();
+}
 function plutosRevenge() { return atHome(() => { if (solar.revenge()) emitApi('revenge', { body: 'Pluto', target: 'Earth' }); }); }
 const oopsBtn = document.getElementById('oops');
 oopsBtn.onclick = (e) => { oops(); if (e.detail) oopsBtn.blur(); };
 oopsBtn.onkeydown = (e) => { if (e.code === 'Space') e.stopPropagation(); };
 function showOops() {
-  const show = solar.owns && !craft.on && !onSurface && !sight.on && !solar.swarmActive && (solar.sunGone || (solar.focusName === 'Sun' && solar.sim.massMult[0] > 0));
+  if (solar.aging && (!solar.owns || craft.on || onSurface || sight.on)) solar.stopAging();   // nobody flies or lands in that future yet
+  const show = solar.owns && !craft.on && !onSurface && !sight.on && !solar.swarmActive && !solar.aging && (solar.sunGone || (solar.focusName === 'Sun' && solar.sim.massMult[0] > 0));
   if (oopsBtn.hidden === show) oopsBtn.hidden = !show;
   const text = solar.sunGone ? 'Put the Sun back' : 'Oops';
   if (oopsBtn.textContent !== text) { oopsBtn.textContent = text; oopsBtn.title = solar.sunGone ? '' : 'Do not press'; }
@@ -1526,7 +1553,7 @@ function endDescent() {
 }
 // On foot at once, without a flight. u: the place on the body's map; token: whoever goes elsewhere in the meantime wins
 async function landOn(i, u, layer = craft.local === 'exo' ? 'exo' : 'sun', { token = {}, top = null } = {}) {
-  landing = token;
+  landing = token; solar.stopAging();
   const { lat, lon } = siteLatLon(u), near = layer === 'sun' && i === solar.EARTH ? placeNear(lat, lon - 180) : null;
   const [place] = await Promise.all([near && measure(near.dir).then(async (p) => { if (p) { const o = offsetFrom(p, lat, lon - 180); await loadHouses(p, o.x, o.z, 1500); } return p; }), layer === 'sun' && i === solar.EARTH && solar.earthMaps, readySurface()]);
   if (token !== landing || onSurface) return;
@@ -1592,7 +1619,7 @@ const visitors = meetKey ? createVisitors({
 function asEverybodySees(layer) {
   const L = layer === 'exo' ? exoLayer : solar, s = L.sim; if (s.gMult !== undefined && s.gMult !== 1) return false;
   for (let i = 0; i < s.n; i++) if (!s.defs[i].guest && (!s.alive[i] || (s.massMult?.[i] ?? 1) !== 1)) return false;
-  return layer === 'exo' || (!solar.sunGone && !solar.angry);
+  return layer === 'exo' || (!solar.sunGone && !solar.angry && !solar.aging);
 }
 if (visitors) {
   const f = gui.addFolder('Other visitors (private)'), v = { on: visitors.on, gesture: '–', invite: () => visitors.share(), who: () => playerMap.open() };
@@ -1835,6 +1862,7 @@ function resumeShipAt({ layer, body: i, up }) {
 // the astronaut's day starts in Würzburg, next to the ship, with a crate for Mars
 // to: another place on the Earth, { lat, lon } in degrees
 async function startOnEarth(to = null, { day = false } = {}) {   // day: not at night, the clock is put forward for that
+  solar.stopAging();
   if (craft.on) setShip(false);
   if (sight.on) setEarth(false);
   const token = landing = {};
@@ -2314,6 +2342,7 @@ const { api, emit: emitApi } = createApi({
   },
   oops: (on) => oops(on),
   revenge: () => plutosRevenge(),
+  sunLife: (age) => sunLife(age),
   parallel: (w, how) => lateral.to(w, how),
   goHome: () => lateral.home(),
   minds: () => minds.list(),
@@ -2359,6 +2388,7 @@ start().then(() => skyReady).then(() => {
   if (query.has('trip')) travel(sky?.find(query.get('trip'))?.name ?? query.get('trip')); // ?trip=Proxima Centauri: all the way from the planets
   if (query.has('meet') && !visitors) toast('This invitation has no key, so nobody would see you there. Ask for a new one.', 7);
   if (visitors && query.has('meet')) followInvitation();
+  else if (location.hash === '#sun') sunLife(true);
   else if (query.has('alps')) toMountains();        // ?alps: start on foot below the Grossglockner
   else if (query.has('walk')) startOnEarth(earthPoint(query.get('walk'))); // ?walk: start on foot in Würzburg
 });

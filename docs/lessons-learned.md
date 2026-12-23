@@ -135,3 +135,11 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Lesson / tradeoff:** a step backwards in time is a cheap way to a "what if" that meets the present exactly, as long as nothing has collided. And look at what an effect does to the picture before building a picture for it.
 - **Found while reading the diff again:** pressing R with the panel open would have left a neighbour worked out for another date. Whoever keeps a prepared state has to hear when the date is set.
 - **Not covered:** a real phone and a real graphics card; the panel itself has no automatic test, only the model behind it.
+
+## 2026-12-23 · LL-26: The life of the Sun (Claude)
+
+- **A second source changed the text, not the code.** With the numbers of one paper the Earth is swallowed in the first giant phase, with the MIST 2.5 table it stays just outside until the second, with MIST 1.2 it is swallowed there. All are published. *Lesson:* before a page states a fate, compare two sources, and where they differ say so next to the result.
+- **Model star is not the Sun.** One solar mass at 4.57 billion years is 7 % too bright in the table, more than half of the 10 % that ends the seas. Taken as it is, the seas would go in 0.3 instead of 1 billion years. *Lesson:* use the model for the change, not for the level, and write down which.
+- **three.js took another planet's shader.** Materials with the same `onBeforeCompile` source share one program, even if that function branches on something outside. The Earth stayed blue without any error. *Lesson:* set `customProgramCacheKey` when the patch depends on a variable.
+- **Reversible beats clever.** The orbits at any age are made from the state at the start, so the timeline runs both ways. Merging a planet into the Sun could not have been undone.
+- *Not verified:* a real phone or graphics card.
