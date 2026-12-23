@@ -189,6 +189,10 @@ or dwarf planet – and on to other stars and land on their planets too.
   75,000 pieces of buildings with their true footprint. Heights of buildings are measured or tagged for a third of them and estimated for the rest; walls,
   windows, roof shapes and single trees are invented. The page draws water at one level, so the landscape is shifted smoothly, by up to 44 m
   far away and 2 m near the town, to make up for the fall of the river. More places: `tools/earth/build-place.py` and `PLACES` in `src/earth/data.js`.
+  From there the real roads lead to **Karlstadt, Lohr, Marktheidenfeld and Wertheim** (25, 43, 30 and 42 km), through 31 × 34 km of country with heights every 25 m, 87,000 more pieces of buildings, streets, railways,
+  river and bridges; the buildings load on the way. The ground under the 187 km of road between the towns is levelled, which the map does not say. Tunnels are missing (the road goes over the top), and heights of
+  bridges are estimated. The corner of the screen says which town you are in and which way the others lie. A ship coming down near one of them lands there; or search for the town, or `planetarium.standAt('Lohr')`.
+  Built by `tools/earth/build-place.py`, `build-west.py`, `build-ways.py`, in this order.
   The second measured place is the **Grossglockner** (3,798 m; `?alps`, N on foot, or fly there: one lands where one likes): heights every 12.5 m in a square of 16 km and every 131 m to 42 km,
   the Pasterze glacier and the snow of 10 September 2023 from a satellite's picture, and the course of the Grossglockner High Alpine Road and its neighbours. How the asphalt looks, crags smaller than the
   measured grid and single trees are invented; tunnels are missing (the road goes over the top), and so are the houses. One starts on the Kaiser-Franz-Josefs-Höhe. `tools/earth/build-mountains.py`, `src/earth/road.js`.
@@ -200,7 +204,7 @@ or dwarf planet – and on to other stars and land on their planets too.
   39,000 pieces of street, path, track and river from the map; street lamps, benches and bridges stand where they really stand (heights of bridges are
   estimated). Who drives or walks where, parked cars, timetables and everything anyone says are invented. Elsewhere there are herds of animals that live in
   the region (17 species with real sizes and facts, rough ranges, invented individuals). They graze, walk, and run when you come too close. E talks to people
-  and reads field notes. The laser hurts nobody here. You can walk over the bridges; the rover cannot yet. Map data: `tools/earth/fetch-ways.py`, `build-ways.py`.
+  and reads field notes. The laser hurts nobody here. You can walk and drive over the bridges. Map data: `tools/earth/fetch-ways.py`, `build-ways.py`.
 - **Rover**: a buggy waits next to the ship wherever there is solid ground (not on gas giants). E gets in and out, WASD or the arrow keys drive,
   Shift fires the booster, Space brakes all four wheels (held in the air, with WASD: flips and rolls; S alone dives), C changes the view (behind, cockpit,
   wheel), L the lights, R puts it back on its wheels, V calls it to you. Speed is limited by the real air (about 60 km/h in the soup of
@@ -300,7 +304,7 @@ planetarium.act('callship')             // on the ground: the ship comes to you;
 planetarium.act('board' | 'getout' | 'callrover' | 'view' | 'lights' | 'upright')   // the rover; its state: where().rover
 planetarium.drive({ throttle: 1, steer: 0.3, boost: true, seconds: 3 })   // in the rover; also brake, handbrake
 planetarium.drive({ x: 400, z: -250 })   // it drives there by itself: metres east and south of the ship
-planetarium.standAt(28, 86.9) // on foot anywhere on the Earth (degrees north, east)
+planetarium.standAt(28, 86.9) // on foot anywhere on the Earth (degrees north, east); or 'Lohr', 'Marktheidenfeld', 'Wertheim'
 planetarium.findLife()        // camera to the nearest star with aliens or a city world
 await planetarium.mountains() // on foot below the highest mountain near by, else the Grossglockner; where().at.summit: the way up
 planetarium.travel('Proxima Centauri') // from anywhere to anywhere; resolves on arrival, rejects if you steer away or set another target
@@ -488,7 +492,7 @@ Data and image credits:
   SRTM: NASA; EU-DEM: produced using Copernicus data and information funded by the European Union); coastlines: Natural Earth (`world-atlas`).
   Würzburg: contains modified Copernicus Sentinel data 2025 (Sentinel-2, 12 June 2025); land cover © ESA WorldCover project 2021 / contains modified Copernicus Sentinel
   data (2021) processed by ESA WorldCover consortium, CC BY 4.0; buildings © OpenStreetMap contributors, [Overture Maps Foundation](https://overturemaps.org), ODbL
-  (`public/earth/wuerzburg/buildings.bin` is a derived database under the ODbL).
+  (`buildings.bin`, `ways.bin` and most of `wide/` in `public/earth/wuerzburg/` are derived databases under the ODbL).
   Grossglockner: heights from the Terrain Tiles on AWS (Austria: © offene Daten Österreichs, Digitales Geländemodell, CC BY 3.0 AT; around it EU-DEM); contains modified Copernicus Sentinel data 2023
   (Sentinel-2, 10 September 2023); land cover as above; roads © OpenStreetMap contributors, Overture Maps Foundation, ODbL (`public/earth/glockner/roads.bin` is a derived database under the ODbL). Made by `tools/earth/`; licences: `public/earth/LICENSE.txt`.
 - Ground and rock of the surface worlds: scans of real ground from [Poly Haven](https://polyhaven.com) (CC0), at 1K first and then at 2K:

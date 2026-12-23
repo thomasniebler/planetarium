@@ -13,26 +13,26 @@ WC = 'https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_Wor
 os.environ['GDAL_DISABLE_READDIR_ON_OPEN'] = 'EMPTY_DIR'
 
 
-def grid(at, half, n):
-    """Latitude and longitude of the cell centres."""
+def grid(at, half, n, mid=(0, 0)):
+    """Latitude and longitude of the cell centres. mid: metres east and north of the place where the square's middle is"""
     c = ((np.arange(n) + 0.5) / n * 2 - 1) * half
-    x, y = np.meshgrid(c, -c)
+    x, y = np.meshgrid(c + mid[0], mid[1] - c)
     d = np.hypot(x, y) / R; az = np.arctan2(x, y); la = math.radians(at[0])
     lat = np.arcsin(math.sin(la) * np.cos(d) + math.cos(la) * np.sin(d) * np.cos(az))
     lon = math.radians(at[1]) + np.arctan2(np.sin(az) * np.sin(d) * math.cos(la), np.cos(d) - math.sin(la) * np.sin(lat))
     return np.degrees(lat), np.degrees(lon)
 
 
-def heights(at, half, n, z, order=1):
-    lat, lon = grid(at, half, n); x, y = merc(lat, lon, z)
+def heights(at, half, n, z, order=1, mid=(0, 0)):
+    lat, lon = grid(at, half, n, mid); x, y = merc(lat, lon, z)
     x0, x1, y0, y1 = int(x.min() // 256), int(x.max() // 256), int(y.min() // 256), int(y.max() // 256)
     m = mosaic(z, x0, x1, y0, y1)
     return map_coordinates(m, [y - 0.5 - y0 * 256, x - 0.5 - x0 * 256], order=order, mode='nearest')
 
 
-def raster(at, urls, half, n, bands, over=1, order=0):
+def raster(at, urls, half, n, bands, over=1, order=0, mid=(0, 0)):
     """Read rasters at about the wanted resolution and resample; pixels without data stay 0."""
-    lat, lon = grid(at, half, n * over); out = np.zeros((bands, *lat.shape), np.float32)
+    lat, lon = grid(at, half, n * over, mid); out = np.zeros((bands, *lat.shape), np.float32)
     for url in urls:
         with rasterio.open('/vsicurl/' + url) as d:
             x, y = map(np.asarray, transform('EPSG:4326', d.crs, lon.ravel(), lat.ravel()))

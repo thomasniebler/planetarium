@@ -1,5 +1,5 @@
 // Measured ground (src/earth/data.js) as a part of the planet's field (field.js): fine in the middle, and passing over
-// into the made-up shapes around it between 26 and 40 km.
+// into the made-up shapes around it between 26 and 40 km (where more of the country is measured, further out).
 import { placeAt, roadFinder, ROAD } from '../earth/data.js';
 import { noise, smooth } from './noise.js';
 
@@ -15,11 +15,11 @@ export function inPlace(axes, R, u) {
   return d(axes.c) > 0.5 ? [d(axes.e) * R, d(axes.s) * R] : null;
 }
 export function localGround(place, R) {
-  const at = placeAt(place, 0, 0), ax = placeAxes(place), w = place.water, road = roadFinder(place.roads);
+  const at = placeAt(place, 0, 0), ax = placeAxes(place), w = place.water, road = roadFinder(place.roads ?? place.routes), [from, to] = place.wide ? [36500, 41500] : [26000, 40000];
   const bump = (x, z, s, oct) => { let h = 0, a = 0.5; for (let i = 0; i < oct; i++) { h += a * noise(x, z, s + i * 101); a *= 0.5; x = x * 2.03 + 17.1; z = z * 2.03 - 9.7; } return h; };
   return {
     place, water: w, axes: ax,
-    weight(u) { const p = inPlace(ax, R, u); return p ? smooth(40000, 26000, Math.hypot(p[0], p[1])) : 0; },
+    weight(u) { const p = inPlace(ax, R, u); return p ? smooth(to, from, Math.hypot(p[0], p[1])) : 0; },
     height(u, cell) {
       const [x, z] = inPlace(ax, R, u), h = at.height(x, z), k = w === null ? 1 : smooth(1, 5, h - w);
       if (!(k > 0 && cell < 20)) return h;
@@ -27,9 +27,9 @@ export function localGround(place, R) {
       if (w === null && cell < 12) {        // in the mountains, crags in the rock faces, too
         const steep = smooth(0.7, 1.5, Math.hypot(at.height(x + 14, z) - h, at.height(x, z + 14) - h) / 14); if (steep > 0) y += steep * (4 * bump(x / 37, z / 37, 19, 3) + 1.2 * bump(x / 8, z / 8, 20, 2));
       }
-      const r = road && road(x, z); return r ? r.h + (y - r.h) * smooth(ROAD.half + 0.8, ROAD.bank, r.d) : y;
+      const r = road && road(x, z); return r ? r.h + (y - r.h) * smooth(r.half + 0.8, r.half + ROAD.bank - ROAD.half, r.d) : y;
     },
   };
 }
 // what of a place a worker needs to know it
-export const plainPlace = (p) => ({ lat: p.lat, lon: p.lon, water: p.water, near: p.near, far: p.far, cover: p.cover, coverN: p.coverN, built: p.built, roads: p.roads });
+export const plainPlace = (p) => ({ lat: p.lat, lon: p.lon, water: p.water, near: p.near, far: p.far, cover: p.cover, coverN: p.coverN, built: p.built, roads: p.roads, routes: p.routes, wide: p.wide && { x0: p.wide.x0, x1: p.wide.x1, z0: p.wide.z0, z1: p.wide.z1, height: p.wide.height } });

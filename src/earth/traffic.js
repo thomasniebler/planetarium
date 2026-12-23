@@ -42,16 +42,18 @@ const SIZE = { hatch: [4.1, 2.58], estate: [4.75, 2.86], van: [5.5, 3.35], bus: 
 const FLOW = [3, 3, 3, 2.6, 1.6, 0.9, 0.4, 0.15];                                                                // how busy a class of street is
 const PIECE = { ice: 24.8, iceHead: 24.8, regional: 24.6, regionalHead: 24.6, tram: 9.2, tramHead: 9.2, wagon: 19.6, engine: 18 };
 
-export function createTraffic({ ways, H, water, cars = 100, reach = 1100, seed = 5 }) {
+// sag(x, z): how much lower than here open water lies there, as the globe curves
+export function createTraffic({ ways, H, water, cars = 100, reach = 1100, seed = 5, sag = () => 0 }) {
   const rnd = dice(seed), high = (e) => heights(ways, e, H, water), pick = (a) => a[Math.floor(rnd() * a.length)], list = [], trains = [], ships = [], holds = new Map(), owner = new Map();
   const lane = (e) => (e.flags & ONE_WAY || e.width < 3.6 ? 0 : e.width / 4), drivable = (e) => forCars(e) && !(e.flags & TUNNEL && e.len > 400);
-  let pool = null, at = null, t = 0;
+  let pool = null, at = null, t = 0, room = Infinity;      // room: how many cars the streets around can take
 
   // ---- cars ----
   function choose(eye, first) {
     if (!pool || Math.hypot(at.x - eye.x, at.z - eye.z) > 120) {
-      at = { x: eye.x, z: eye.z }; let sum = 0; pool = [];
-      for (const e of ways.near(eye.x, eye.z, reach, drivable)) { const d = Math.hypot(e.p[0] - eye.x, e.p[1] - eye.z); if (d > reach * 1.1) continue; pool.push([(sum += FLOW[e.cls] * e.len / (1 + (d / 240) ** 2)), e]); }
+      at = { x: eye.x, z: eye.z }; let sum = 0, m = 0; pool = [];
+      for (const e of ways.near(eye.x, eye.z, reach, drivable)) { const d = Math.hypot(e.p[0] - eye.x, e.p[1] - eye.z); if (d > reach * 1.1) continue; m += e.len; pool.push([(sum += FLOW[e.cls] * e.len / (1 + (d / 240) ** 2)), e]); }
+      room = m / 60;
     }
     if (!pool.length) return null; const r = rnd() * pool.at(-1)[0]; let lo = 0, hi = pool.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (pool[m][0] < r) lo = m + 1; else hi = m; }
     const e = pool[lo][1], dir = e.flags & ONE_WAY || rnd() < 0.5 ? 1 : -1, s = rnd() * e.len, p = along(e, dir > 0 ? s : e.len - s), d = Math.hypot(p.x - eye.x, p.z - eye.z);
@@ -99,9 +101,14 @@ export function createTraffic({ ways, H, water, cars = 100, reach = 1100, seed =
     freight: () => ({ parts: ['engine', ...Array(12 + Math.floor(rnd() * 8)).fill('wagon')], paint: [0.3, 0.02, 0.016], second: [0.2, 0.015, 0.012], mixed: true, top: 22, name: 'a freight train' }),
     tram: () => ({ parts: ['tramHead', 'tram', 'tram', 'tramHead'], paint: [0.56, 0.56, 0.54], second: [0.36, 0.02, 0.02], top: 11, name: 'a tram', rail: 1 }),
   };
+  const known = {};
+  function tracks(name, ok, eye, far) {          // those not too far from here
+    const k = known[name]; if (k && Math.hypot(k.x - eye.x, k.z - eye.z) < 300) return k.list;
+    return (known[name] = { x: eye.x, z: eye.z, list: (ways[name] ??= ways.edges.filter(ok)).filter((e) => Math.hypot(e.p[0] - eye.x, e.p[1] - eye.z) < far + 300) }).list;
+  }
   function dispatch(kind, eye, first) {
     const T = TRAINS[kind](), ok = T.rail ? forTrams : forTrains, L = T.parts.reduce((a, k) => a + PIECE[k], 0), far = T.rail ? 1300 : 2400;
-    const near = (T.rail ? ways.trams ??= ways.edges.filter(forTrams) : ways.rails ??= ways.edges.filter(forTrains)); if (!near.length) return;
+    const near = tracks(T.rail ? 'trams' : 'rails', T.rail ? forTrams : forTrains, eye, far); if (!near.length) return;
     for (let tries = 0; tries < 12; tries++) {
       const e = near[Math.floor(rnd() * near.length)], d = Math.hypot(e.p[0] - eye.x, e.p[1] - eye.z); if (d > far || d < (first ? 0 : 600)) continue;
       const R = new Route(ways, { ok, high, tight: true, rnd }).add(e, rnd() < 0.5 ? 1 : -1); let good = true; while (good && R.end < L + 20) good = R.grow(); if (!good || R.legs.some((l) => owner.has(l.e.id))) continue;
@@ -124,7 +131,7 @@ export function createTraffic({ ways, H, water, cars = 100, reach = 1100, seed =
 
   // ---- ships: up and down the reach between two locks, on the right-hand side ----
   const reaches = []; {
-    const r = ways.river; let now = null; for (let i = 0; i < r.length; i++) { const wet = r[i].room > 16 && H(r[i].x, r[i].z) < water - 0.4; if (wet) { if (!now) reaches.push(now = []); const l = now.at(-1), s = l ? l.s + Math.hypot(r[i].x - l.x, r[i].z - l.z) : 0; if (l && s - l.s > 200) { reaches.push(now = []); now.push({ ...r[i], s: 0 }); } else now.push({ ...r[i], s }); } else now = null; }
+    const r = ways.river; let now = null; for (let i = 0; i < r.length; i++) { const wet = r[i].room > 16 && H(r[i].x, r[i].z) - sag(r[i].x, r[i].z) < water - 0.4; if (wet) { if (!now) reaches.push(now = []); const l = now.at(-1), s = l ? l.s + Math.hypot(r[i].x - l.x, r[i].z - l.z) : 0; if (l && s - l.s > 200) { reaches.push(now = []); now.push({ ...r[i], s: 0 }); } else now.push({ ...r[i], s }); } else now = null; }
     const long = reaches.filter((q) => q.at(-1)?.s > 700); reaches.length = 0; reaches.push(...long);
   }
   const flow = (q, s, out) => { let i = 0; while (i < q.length - 2 && q[i + 1].s < s) i++; const a = q[i], b = q[i + 1], u = Math.min(1, Math.max(0, (s - a.s) / (b.s - a.s))); out.x = lerp(a.x, b.x, u); out.z = lerp(a.z, b.z, u); out.room = lerp(a.room, b.room, u); return out; };
@@ -147,7 +154,7 @@ export function createTraffic({ ways, H, water, cars = 100, reach = 1100, seed =
     // eye: { x, z, dx, dz } where one stands and looks; blocks: [{ x, z, y, r }] what stands in the way
     update(dt, eye, blocks = []) {
       dt = Math.min(dt, 0.1); t += dt; lanes.clear(); for (const o of list) { const k = o.leg.e.id * 2 + (o.leg.dir > 0 ? 1 : 0); if (!lanes.has(k)) lanes.set(k, []); lanes.get(k).push(o); }
-      if (!filled) { for (let i = 0; i < 4 * cars && list.length < cars; i++) spawn(eye, true); } else for (let i = 0; i < 3 && list.length < cars; i++) spawn(eye, false);
+      if (!filled) { for (let i = 0; i < 4 * cars && list.length < Math.min(cars, room); i++) spawn(eye, true); } else for (let i = 0; i < 3 && list.length < cars && (i === 0 || list.length < room); i++) spawn(eye, false);
       const all = [...blocks]; for (const T of trains) if (T.rail) for (const c of T.cars) for (const f of [-3, 3]) all.push({ x: c.x + Math.sin(c.yaw) * f, z: c.z + Math.cos(c.yaw) * f, y: c.y, r: 0.9 });
       for (const o of list) { drive(o, dt, all); const y0 = o.yaw, fresh = !o.x; pose(o, o.route, o.s + o.base / 2, o.s - o.base / 2); if (!fresh) { const dy = Math.atan2(Math.sin(o.yaw - y0), Math.cos(o.yaw - y0)), most = 2.2 * dt; o.yaw = y0 + Math.max(-most, Math.min(most, dy)); } settle(o, eye, o.base); const d = Math.hypot(o.x - eye.x, o.z - eye.z); if (d > reach + 250 || (o.stuck && d > 200)) o.gone = true; }
       for (let i = list.length; i--;) if (list[i].gone) list.splice(i, 1);

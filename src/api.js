@@ -25,6 +25,8 @@ import { research } from './solar/research-client.js';
 //   planetarium.drive({ throttle, steer, brake, handbrake, boost, seconds }) → in the rover: pedals and wheel for a while (steer 1 = right)
 //   planetarium.drive({ x, z })    → in the rover: it drives there by itself (metres east and south of the ship); its state is in where().rover
 //   planetarium.standAt(28, 86.9) → on foot anywhere on the Earth (degrees north and east); false if that is no such place
+//                                    standAt('Lohr'), 'Marktheidenfeld' or 'Wertheim': above that town. Between them and Würzburg where().at has the town you are in and
+//                                    towns: [{ name, distM, bearingDeg, x, z }], in a straight line (drive({ x, z }) goes there, but knows no roads)
 //   planetarium.findLife()         → the camera flies to the nearest star with aliens or a city world: { star, distLy, worlds }
 //   await planetarium.mountains() → on foot below the highest mountain near by, on the world you are on or close to (else the Grossglockner); true if there is one.
 //                                    where().at then has heightM and the nearest summit: { name, invented, heightM, distM, bearingDeg, x, z } (drive({ x, z }) goes there)

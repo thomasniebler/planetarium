@@ -73,7 +73,7 @@ export function createCar({ scene, low, camera, hooks }) {
   function gather(x, z, reach) {
     W.near = []; W.bumps = []; nearTrees(x, z); nearRocks(); W.at = [x, z]; if (W.city !== W.world.towers?.version) fillGrid();
     const trap = hooks.trap?.(); if (trap && Math.hypot(trap.x - x, trap.z - z) < reach) W.near.push({ x: trap.x, z: trap.z, r: 0.1, top: trap.y + 2.8, what: 'trap', breaks: 4, cost: 0.04, alive: () => true });
-    if (W.world.town) W.near.push(...hooks.houses(x, z, reach));
+    if (W.world.town) W.near.push(...hooks.houses(x, z, reach, W.phys?.state.p[1]));
     const seen = new Set();
     for (const g of [W.grid, W.trees, W.boulders]) if (g) for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((z - reach) / CELL); j <= Math.floor((z + reach) / CELL); j++) {
       for (const o of g.get(key(i, j)) ?? []) {
@@ -85,6 +85,7 @@ export function createCar({ scene, low, camera, hooks }) {
   }
   function ground(x, z) {                // with the stones one can drive over
     let h = W.hf.H(x, z); const city = W.world.towers; if (city) h = Math.max(h, city.deck(x, z, W.phys ? W.phys.state.p[1] : 1e9));
+    const deck = W.phys && W.world.life ? hooks.deck(x, z, W.phys.state.p[1]) : null; if (deck !== null) h = Math.max(h, deck);      // (on a bridge, or under it)
     for (const o of W.bumps) { const d2 = ((x - o.x) ** 2 + (z - o.z) ** 2) / (o.s * 0.9) ** 2; if (d2 < 1) h = Math.max(h, o.ref.y + o.s * 0.8 * Math.sqrt(1 - d2)); }
     return h;
   }

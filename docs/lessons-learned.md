@@ -95,3 +95,11 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Lesson / tradeoff:** Realism is the goal for how things look, not automatically for how they play. An invented aid that is fun stays, and is labelled as invented. Whoever tunes the bounce must not lose the climbing: both depend on the same thrusters and springs.
 - **Next action and owner:** tune the bounce, together with a test that keeps the 60° climb on rock. In progress (Claude).
 - **Open question:** at what speed and on what ground it bounces too much, and on which device it was driven.
+
+## 2026-12-23 · LL-21: Roads from Würzburg to Lohr, Marktheidenfeld and Wertheim (Claude)
+
+- **Size.** 31 × 34 km with heights every 25 m, 87,000 pieces of buildings and the streets take about 2.6 MB; some 1.8 MB of that come with the landing, the buildings in 4 km squares on the way. *Lesson:* heights and streets are cheap once packed as differences. What costs is standing houses up, so they are built in squares of 1 km, a few milliseconds per picture, and taken down again behind the rover.
+- **Flat maps have an edge, too.** Counting metres with one fixed length for a degree was good enough in the 16 km square and would have put the streets about 100 m beside the hills at Lohr. We noticed only by calculating it. *Lesson:* before widening a map, compute the error at the new corners; all layers now use the same projection.
+- **The hidden duty of LL-12, met again.** Driving 40 km means the frame is hung up anew about every 2.5 km, and whatever knows a height (houses, bridges, cars, the streets themselves) has to come along. *What helped:* inside measured country x and z stay the same and only heights change, so there is one number to add. A script that drove the real route and watched for jumps found more than looking at pictures. *Open:* that script is not in the repository yet.
+- **A levelled road beats a true one.** On heights every 25 m a real road tilts and bumps. Only the 187 km between the towns are levelled; side roads still follow the slope.
+- *Not verified:* frame rate and memory on a phone or a real graphics card. In software a new square costs up to 83 ms once. The knobs are `reach` in `src/earth/town.js` and the distances for `loadHouses` in `surface.js`.
