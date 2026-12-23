@@ -1545,7 +1545,7 @@ function planetFor(layer, i) {
       const { lat, lon } = siteLatLon(u), goal = placeInReach(lat, lon - 180), here = placeNear(lat, lon - 180); if (!goal || measured?.dir !== goal.dir) return goal && measuring ? undefined : null;
       if (goal.open && here) return { u };             // (in the mountains there is room everywhere)
       const s = placeStart(measured, lat, lon - 180); return { u: onMap(s.lat, s.lon) };
-    } : null,
+    } : !exo && i === solar.MARS ? () => (solar.marsReady ? null : undefined) : null,      // (nobody lands on Mars before its map is there)
     spec(frame, landing, map) {
       const up = unit(frame.O), more = { tally, map, frame, ...(exo && { host: exoHost.name, sunName: exoHost.name, sunColor: exoLayer.starColor() }) };
       if (earth && measured && !landing) {        // seen from the air: the measured ground in its true colours
@@ -1801,6 +1801,7 @@ const steamEl = document.getElementById('steam'), onMars = () => onSurface?.laye
 let marsWas = 0, growing = null;       // the year of the last picture; growing: on foot, while the air changes
 function terraform(year = 1000, seconds = null) {
   if (growing?.busy) return false;
+  if (!solar.marsReady && solar.sim.alive[solar.MARS]) { solar.marsMaps.then(() => terraform(year, seconds)); return true; }
   const now = solar.terra?.year ?? 0, idle = solar.terraTo === null && !growing, to = Math.round(Math.min(1000, Math.max(0, Number(year) || 0))), T = seconds ?? (onMars() ? 7 : 4 + 22 * Math.abs(to - now) / 1000);
   if (!solar.terraform(to, T)) { toast(solar.sim.alive[solar.MARS] ? 'The map of Mars has not loaded, and without it nobody knows where the water would go.' : 'There is no Mars left to terraform. Press R to put everything back.', 6); return false; }
   if (to === now && idle) return true;
@@ -2570,6 +2571,7 @@ window.__stats = () => ({ fps: meter.fps, stars: starViews?.state.shown, near: c
   sky: sky && { ...sky.state, sunWorld: undefined, counts: sky.counts }, focus: realFocus?.name ?? params.focus, flying: flyTo !== null,
   earth: sight.on ? { ...earthInfo, extra: earthInfo?.extra.map((e) => e.name) } : null, ship: craft.on ? { ...shipInfo, ...ship.ship, lapseExp: craft.lapseExp } : null, camSunPc: camera.position.distanceTo(sunWorld) * 1000 });
 start().then(() => skyReady).then(() => {
+  setTimeout(() => solar.marsMaps, 6000); // Mars as measured: when everything else is there, or at once for whoever turns to it
   setTimeout(() => mw.ensure(), 1500); // the detailed Milky Way: a moment later, so the first view comes quickly
   const f = query.get('focus'), look = query.get('look');
   if (query.has('from')) { const h = sky.find(query.get('from')); if (h) { realFocus = null; setEarth(true, h); } } // ?from=Vega: that star's sky

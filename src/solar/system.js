@@ -209,8 +209,11 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   // the Earth is painted from real maps; without them (offline, an old browser) with made-up continents
   let earthReady = false;
   const earthMaps = loadGlobe().then((g) => bake.setGlobe(g)).catch((e) => console.warn('Real Earth not available, continents are made up:', e)).finally(() => { earthReady = true; });
-  let marsReady = false;
-  const marsMaps = loadMars().then((g) => bake.setMars(g)).catch((e) => console.warn('Measured Mars not available, it is made up:', e)).finally(() => { marsReady = true; });
+  // Mars' maps are 3 MB, a third of the first visit, for a dot in the distance: they come after the start (universe.js),
+  // or at once when somebody turns to Mars. Until then it is a plain ball, never made-up ground.
+  let marsReady = false, marsLoad = null;
+  const getMars = () => (marsLoad ??= loadMars().then((g) => bake.setMars(g)).catch((e) => console.warn('Measured Mars not available, it is made up:', e)).finally(() => { marsReady = true; }));
+  const toPaint = () => bakeQueue.length - (!marsReady && bakeQueue.some((b) => b.i === MARS));      // what is only waiting for them does not count
   const ORBIT_SEG = 256, MARS = sim.index.get('Mars');
   const tmpSpin = new THREE.Vector3(), qSpin = new THREE.Quaternion();
   const bodies = BODIES.map((def, i) => {
@@ -612,6 +615,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   function setFocus(i, instant = false) {
     if (typeof i === 'string') i = sim.index.get(i) ?? (oddityIndex(i) >= 0 ? N + oddityIndex(i) : undefined);
     if (i === undefined) return;
+    if (i === MARS) getMars();
     if (i >= N && !alive(i)) {
       say(oddOn[i - N] ? 'Not launched yet: on this date the Roadster is still a car.' : 'It is gone. You shot it. Press R to put everything back.');
       return;
@@ -852,7 +856,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     if (aging) hud.dateEl.textContent = whenText(later);
     const sp = Math.pow(10, params.speedExp);
     const lag = !shared.paused && lagging ? `  (running at ${fmtDays(Math.abs(effSpeed))}/s – integrator limit)` : '';
-    const paint = bakeQueue.length ? ` · painting textures ${bakeTotal - bakeQueue.length}/${bakeTotal}` : '';
+    const paint = toPaint() ? ` · painting textures ${bakeTotal - bakeQueue.length}/${bakeTotal}` : '';
     hud.speedEl.textContent = (shared.paused ? 'paused' : `${params.reverse ? '−' : ''}${fmtDays(sp)} per second${lag}`) + ` · ${hud.fps().toFixed(0)} fps` + paint
       + meteors.hud() + (swarm ? swarm.hud() : '') + (busyText ? ` · ${busyText}` : '');
     if (odd >= 0) { oddHud(); return; }
@@ -1209,7 +1213,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   if (query.has('sun2')) secondSun();
   if (query.has('oops')) oops(true);
   if (query.has('revenge')) revenge();
-  if (query.has('terraform')) marsMaps.then(() => terraform(query.get('terraform') || 1000, 0));
+  if (query.has('terraform')) getMars().then(() => terraform(query.get('terraform') || 1000, 0));
   if (params.swarm) toggleSwarm();
 
   const planetKey = (i) => `sun/${i}${i === MARS ? `@${bake.hasMars() ? terra.version : 'made up'}` : ''}`;       // (another ground after every change)
@@ -1222,7 +1226,8 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     get focusOdd() { return odd; },
     get sunGone() { return sunGone; },
     get angry() { return grudge.on; },
-    terraform, terraTick, marsMaps, MARS,
+    terraform, terraTick, MARS,
+    get marsMaps() { return getMars(); }, get marsReady() { return marsReady; },      // marsMaps: asking for them loads them
     // the year Mars is in, or null: as it is today. running: the year it is on the way to
     get terra() { return mars.def.terra ?? null; }, get terraTo() { return terra.run?.to ?? null; }, get canTerraform() { return bake.hasMars() && !!sim.alive[MARS]; },
     oops, revenge, alive, setAge, stopAging, whenText,
@@ -1233,7 +1238,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     // the car or the teapot, shot
     shootOdd(o) { oddOn[o] = false; },
     get swarmActive() { return !!swarm?.active; },
-    get painting() { return bakeQueue.length; },
+    get painting() { return toPaint(); },
     dateMs, setDate, setFocus, resetSim, updateHud,
     get histories() { return (past ??= createHistoryView({ earth: bodies[EARTH], camera, LOW })); },
     pristine, checkpoint, install, ghost, onDate: null,   // onDate: set by the page: another date has been set, which also ends a parallel universe
@@ -1324,7 +1329,10 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     discs,
     // the layer is not drawn: its streams' and the swarm's names must not stay frozen on screen
     hideLabels() { placeLabels(false); meteors.hideLabels(); swarm?.hideLabels(); },
-    paint() { if (bakeQueue.length) paintNext(); },
+    paint() {
+      if (!marsLoad && pilot.state.on && (pilot.state.nearest === MARS || pilot.state.aim === MARS)) getMars();
+      if (bakeQueue.length) paintNext();
+    },
     hudTick() { if (infoTick-- <= 0) { updateHud(); infoTick = 8; } },
     key(e) {
       if (swarm?.active && e.key === 'ArrowRight') swarm.stepSnapshot(1);
