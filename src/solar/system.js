@@ -31,6 +31,7 @@ import { blackBodyRGB } from '../galaxy/cosmology.js';
 import { earthAt, planetsAt, sunAt, TODAY_GYR } from './evolution.js';
 import { capture, put } from './parallel.js';
 import { createGhost } from './ghost.js';
+import { createBilliards } from './billiards.js';
 
 export const U = 1e5;
 export const J2000_MS = Date.UTC(2000, 0, 1, 12);
@@ -261,7 +262,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   const oddOn = ODDITIES.map(() => true);  // false: shot
   const oddHere = (o) => oddOn[o] && sim.t >= ODDITIES[o].since;
   const alive = (i) => (i < N ? !!sim.alive[i] : oddHere(i - N));
-  const pilot = createPilot({ sim, bodies, camera, dom: renderer.domElement, landable: (i) => i !== 0 && !BODIES[i].guest, solid: (i) => i !== 0 || !sunGone,
+  const pilot = createPilot({ sim, bodies, camera, dom: renderer.domElement, landable: (i) => i !== 0 && !BODIES[i].guest && !billiards.molten(i), solid: (i) => i !== 0 || !sunGone,
     extras: { n: NO, on: oddHere, radius: (o) => ODDITIES[o].radiusKm / AU_KM,
       position(o, out) { const p = sim.tracers.pos; out[0] = p[3 * o]; out[1] = p[3 * o + 2]; out[2] = -p[3 * o + 1]; return out; } } });
   const dots = createDots(scene, [...bodies, ...ODDITIES].map((b) => new THREE.Color(b.color)));
@@ -423,12 +424,15 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   }
 
   function handleCollisions() {
+    if (billiards.fallback()) diagnostics?.reset(sim);
     if (!sim.events.length) return;
     if (aging) { sim.events.length = 0; placePlanets(true); sim.updateMasses(); return; } // the table decides who falls in, not a chance near miss
     diagnostics?.collisions(sim);
-    for (const { dead, into } of sim.events) {
+    for (const hit of sim.events) {
+      const { dead, into, kmS } = hit, far = camera.position.length(), text = billiards.hit(hit);
+      if (kmS !== undefined) api.onImpact?.({ body: BODIES[dead].name, into: BODIES[into].name, kmS: +kmS.toFixed(1), left: +hit.left.toFixed(3), pieces: hit.pieces });
       const a = BODIES[dead].name, b = BODIES[into].name;
-      effects.flash(into, Math.max(radiusOf(dead), radiusOf(into) * 0.25));
+      if (kmS === undefined || into === 0) effects.flash(into, Math.max(radiusOf(dead), radiusOf(into) * 0.25));
       bodies[dead].label.style.display = 'none';
       if (dead === EARTH && into === PLUTO && sim.baseMass[PLUTO] > 0.5 * sim.mass0[sim.index.get('Jupiter')]) {
         bodies[PLUTO].label.lastChild.textContent = 'Pluto (planet)';
@@ -440,8 +444,9 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
         params.sunGravity = 0; if (focus === 0) params.focusMassExp = -2;
         refreshGui();
         say('Earth fell into the Sun – and the Sun exploded. Press R to put everything back.', 20);
-      } else if (!effects.exploded) say(into === 0 ? `${a} fell into the Sun.` : `${a} crashed into ${b}.`);
-      if (focus === dead) setFocus(into);
+      } else if (!effects.exploded && text !== '') say(text ?? (into === 0 ? `${a} fell into the Sun.` : `${a} crashed into ${b}.`), text ? 12 : 7);
+      if (focus === dead) { setFocus(into); if (billiards.thrown) flyDist = Math.max(far, 6 * radiusOf(into)); }
+      if (kmS !== undefined && into !== 0 && !sim.defs[dead].parent) { params.speedExp = Math.min(params.speedExp, -0.25); refreshGui(); } // time to look at it
     }
     sim.events.length = 0;
     diagnostics?.reset(sim);
@@ -515,7 +520,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   function setAge(age) {
     const s = sunAt(age), first = !aging;
     if (first) {
-      resetSim(); // from the planets as they really stand, with the real masses
+      billiards.turn(false); resetSim(); // from the planets as they really stand, with the real masses
       sim.massMult.fill(1); sim.gMult = 1; Object.assign(params, { sunGravity: 1, G: 1, focusMassExp: 0 });
       asBefore = { magnification: params.magnification, speedExp: params.speedExp, reverse: params.reverse, trails: params.trails };
       Object.assign(params, { magnification: 1, reverse: false, trails: false });
@@ -550,6 +555,18 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     Object.assign(params, asBefore); params.sunGravity = 1; if (focus === 0) params.focusMassExp = 0;
     if (reset) setDate(Date.now());
     refreshGui(); api?.onYoung?.();
+  }
+
+  // --- planet billiards ---------------------------------------------------------------------------------------------
+  const billiards = createBilliards({ scene, camera, dom: renderer.domElement, labelRoot, sim, bodies, U, LOG_V, LOG_F, LOW, host: {
+    params, shared, refresh: () => refreshGui(), magOf: (i) => magOf(i), radiusOf: (i) => radiusOf(i), playing: () => owning && !aging && !pilot.state.on && !swarm?.active,
+    focusOn(i, dist) { setFocus(i); if (dist) flyDist = dist; }, flung(i) { if (i === PLUTO) grudge.stop(); diagnostics?.reset(sim); clearTrails(); }, threw: (shot) => api.onThrow?.(shot),
+  } });
+  // the inner planets from above, filling the picture
+  function table() {
+    stopAging();
+    if (params.magnification < 50) { params.magnification = 100; refreshGui(); }
+    setFocus(0); flyDist = (1.9 * U) / (Math.tan((camera.fov * Math.PI) / 360) * Math.min(1, camera.aspect)); flyDir = new THREE.Vector3(0, 0.82, 0.57);
   }
 
   // --- display state ---------------------------------------------------------------------------
@@ -729,7 +746,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     if (sunGone) { sunGone = false; sim.radius[0] = bodies[0].radiusAU; sim.massMult[0] = 1; params.sunGravity = 1; if (focus === 0) params.focusMassExp = 0; refreshGui(); }
     // after an explosion the Sun comes back with normal gravity, or the Earth would fall straight back in
     if (sunMultBeforeBoom !== null) { sim.massMult[0] = 1; sunMultBeforeBoom = null; params.sunGravity = 1; if (focus === 0) params.focusMassExp = 0; refreshGui(); }
-    effects.reset();
+    effects.reset(); billiards.reset();
   }
   function readMasses() {
     params.G = sim.gMult; params.sunGravity = Math.min(10, sim.massMult[0]); params.focusMassExp = odd >= 0 ? 0 : Math.log10(Math.max(sim.massMult[focus], 0.01));
@@ -740,7 +757,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   let branch = null;        // in one: the masses at home, for "Back to today"
   const ghost = createGhost({ scene, labelRoot, U });
   // nothing has been blown up, swallowed, called in or made heavier: the system can be followed back in time
-  const pristine = () => !branch && !aging && !sunGone && !grudge.on && !effects.exploded && sim.gMult === 1
+  const pristine = () => !branch && !billiards.thrown && !aging && !sunGone && !grudge.on && !effects.exploded && sim.gMult === 1
     && BODIES.every((d, i) => (d.guest ? !sim.alive[i] : sim.alive[i] && sim.massMult[i] === 1));
   const checkpoint = () => ({ state: capture(sim), odd: [...oddOn], t: sim.t });
   // home: the checkpoint this is to come back to, or null: this is home
@@ -899,7 +916,8 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     terraTick(dtReal); timeUniform.value += dtReal; if (!hold) cloudTime += dtReal;
     let advanced = 0;
     // on board the planets move in real time: at the usual time-lapse they would not be there when the ship arrives
-    if (hold) run = false;   // close over a planet: everything stands still, or the ground would slide away below
+    billiards.before(pilot.state.on);
+    if (hold || billiards.aiming) run = false;   // while aiming, too; close over a planet: everything stands still, or the ground would slide away below
     const days = pilot.state.on ? dtReal / 86400 : dtReal * Math.pow(10, params.speedExp) * (params.reverse ? -1 : 1);
     const angry = run && grudge.on && days > 0 && !!sim.alive[PLUTO] && !!sim.alive[EARTH];
     if (grudge.on && !(sim.alive[PLUTO] && sim.alive[EARTH])) grudge.stop();
@@ -1045,6 +1063,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     dots.commit(renderer.getPixelRatio());
     if (swarm) swarm.place(bodies[EARTH].group.position, radiusOf(EARTH), camera, labels, swarmReady);
     effects.update(paused ? 0 : dtReal, (i) => bodies[i].group.position, radiusOf(0));
+    billiards.update(paused ? 0 : dtReal, { sim, camera, origin, mag: params.magnification, posOf: (i) => bodies[i].group.position, sunPos, pixelRatio: renderer.getPixelRatio(), height: innerHeight, live: fade > 0.05 });
     return dAU;
   }
 
@@ -1156,6 +1175,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     oops, revenge, alive, setAge, stopAging, whenText,
     get aging() { return aging; },
     onYoung: null,         // set by the page: the Sun is as today again
+    billiards, table, onThrow: null, onImpact: null, // the last two set by the page: a planet has been thrown, has hit something
     indexOf: (name) => sim.index.get(name) ?? (oddityIndex(name) >= 0 ? N + oddityIndex(name) : undefined),
     // the car or the teapot, shot
     shootOdd(o) { oddOn[o] = false; },
