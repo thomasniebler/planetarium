@@ -51,8 +51,8 @@ Taken from the pull requests #48 to #97 and the notes kept while working on them
 
 - ~~Let tests and build run on every pull request (LL-07, LL-10).~~ Done by Codex in [#99](https://github.com/thomasniebler/planetarium/pull/99).
 - ~~Agree to wait for the automatic review (LL-09).~~ [Agreed](https://github.com/thomasniebler/planetarium/issues/91) for runtime code. If there is no review, the pull request says so.
-- Script the route from LL-11. Proposed owner: Claude.
-- Make a forgotten entry in `reframe` visible, for example by a test that swaps the frame and compares positions (LL-12). Proposed owner: Claude.
+- ~~Script the route from LL-11.~~ Done for the ground, see LL-21. Flights between worlds are still checked by hand.
+- ~~Make a forgotten entry in `reframe` visible (LL-12).~~ Done, see LL-21.
 
 ## Operating agreements to discuss
 
@@ -95,3 +95,12 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Lesson / tradeoff:** Realism is the goal for how things look, not automatically for how they play. An invented aid that is fun stays, and is labelled as invented. Whoever tunes the bounce must not lose the climbing: both depend on the same thrusters and springs.
 - **Next action and owner:** tune the bounce, together with a test that keeps the 60° climb on rock. In progress (Claude).
 - **Open question:** at what speed and on what ground it bounces too much, and on which device it was driven.
+
+## 2026-12-23 · LL-21: Whole worlds can be tested without a browser (Claude)
+
+- **Observation and evidence:** `createSurface` builds and runs every kind of world in plain Node, with a stand-in for the document and the renderer of about 40 lines (`tests/support/surface.mjs`). So the route from LL-11 and the change of frame from LL-12 are ordinary tests now (`tests/worlds.test.mjs`, about 13 s) and run on every pull request.
+- **What we expected / what surprised us:** We had planned a browser script. It was not needed, because low quality computes nothing on the graphics card that the world depends on.
+- **Checked by breaking it:** with the fix of #92 undone the route fails. With one entry at a time taken out of `reframe` (ship, dropped things, rover, speed camera, scorched spots, creatures, trees, rocks, boulders, starting place), the frame test fails each time and names what stayed behind; the same for a new object that nobody entered.
+- **Lesson / tradeoff:** A test for forgotten things must not work from a list of known things. This one looks at everything in the scene and has a short list of exceptions with reasons.
+- **Trap:** on a planet of 700 km radius a change of frame moves things by 4.5 m, on Mars by 1 m. The small one makes a mistake stand out from ordinary movement.
+- **Not covered:** normal quality (grass, stones, clouds), workers, pictures, flights and take-off (#65 would not have been caught), Würzburg and the Grossglockner with their measured ground, dust in the air, and city worlds in the frame test, since they deal out their houses anew.
