@@ -852,7 +852,7 @@ export function createBaker(renderer) {
 
   // The Earth is painted from maps instead of made up. g: from loadGlobe in src/earth/data.js
   bake.setGlobe = (g) => {
-    globe = g;
+    globe = g; bake.coverAt = g.coverAt;
     const colour = new THREE.Texture(g.colour), n = g.width * g.height, px = new Uint16Array(2 * n), half = THREE.DataUtils.toHalfFloat;
     Object.assign(colour, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, colorSpace: THREE.NoColorSpace, flipY: false, needsUpdate: true });
     for (let y = 0; y < g.height; y++) for (let x = 0; x < g.width; x++) {

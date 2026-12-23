@@ -163,7 +163,7 @@ export function groundTextures(renderer, size = 1024) {
   // The painted textures are what a world starts with (and keeps, should a picture not load); scans of real ground
   // take their place as they arrive. Hence uniforms: { value: texture }, shared by all materials.
   const plain = new THREE.DataTexture(new Uint8Array([128, 128, 255, 217]), 1, 1); plain.needsUpdate = true;
-  const u = Object.fromEntries(Object.entries({ ...set, regolith: set.stones, scree: set.stones, snow: set.sand, strata: set.rock, basalt: set.rock, granite: set.rock })
+  const u = Object.fromEntries(Object.entries({ ...set, regolith: set.stones, scree: set.stones, snow: set.sand, strata: set.rock, basalt: set.rock, granite: set.rock, leaves: set.turf, needles: set.turf, straw: set.turf, lichen: set.rock, clay: set.sand })
     .flatMap(([k, value]) => [[k, { value }], [`${k}-c`, { value: plain }]])), asked = new Set();
   // First the scan at 1K, so that there is soon something to see, then the same at 2K. All devices get both; but a 2K scan
   // takes 22 MB on the graphics card, so only the latest SHARP of them stay, and worlds left behind go back to 1K.
@@ -232,15 +232,33 @@ vec4 gfrom(vec4 a, vec4 b, vec4 c, vec3 w) {
   float br = (1.0 + (a.r * 2.0 - 1.0) * w.x) * (1.0 + (b.r * 2.0 - 1.0) * w.y) * (1.0 + (c.r * 2.0 - 1.0) * w.z);
   return vec4(sl, br, mix(1.0, a.a, w.x) * mix(1.0, b.a, w.y * 0.8));
 }
-vec4 gdetail(sampler2D t, vec2 p, float size, vec3 w) {
-  return gfrom(gtap(t, p / size), gtap(t, (GR1 * p) / (size * 5.3) + 0.37), gtap(t, (GR2 * p) / (size * 37.0) + 0.11), w);
+// The largest size grows with the distance, so that a tile never covers less than some 400 pixels: from afar or from the
+// air it would show as a weave otherwise. Each size is turned and shifted, and fades into the next. fw: metres per pixel.
+vec4 gfar(sampler2D t, vec2 p, float period, float fw) {
+  float o = log2(max(1.0, fw * 400.0 / period)), i = floor(o), f = smoothstep(0.25, 0.75, o - i);
+  if (o < 0.25) return gtap(t, p / period);
+  vec2 dx = dFdx(p), dy = dFdy(p); vec4 s = vec4(0.0);
+  for (float k = 0.0; k < 2.0; k++) {
+    float w = k == 0.0 ? 1.0 - f : f; if (w <= 0.0) continue;
+    float n = i + k, z = 1.0 / (period * exp2(n)), c = cos(n * 2.1), q = sin(n * 2.1); mat2 R = mat2(c, q, -q, c);
+    vec4 a = textureGrad(t, (R * p) * z + n * 0.37, (R * dx) * z, (R * dy) * z); a.gb = ((a.gb - 0.5) * 4.0) * R; s += a * w;
+  }
+  return s;
+}
+// the smaller ones go before one could count their tiles
+float gseen(float period, float fw) { return 1.0 - smoothstep(period / 160.0, period / 40.0, fw); }
+vec4 gdetail(sampler2D t, vec2 p, float size, vec3 w, float fw) {
+  w.xy *= vec2(gseen(size, fw), gseen(size * 5.3, fw)); vec4 no = vec4(0.5, 0.0, 0.0, 1.0);
+  return gfrom(w.x > 0.0 ? gtap(t, p / size) : no, w.y > 0.0 ? gtap(t, (GR1 * p) / (size * 5.3) + 0.37) : no, gfar(t, GR2 * p + size * 4.0, size * 37.0, fw), w);
 }
 // ... and for steep faces, seen from the side (projected along x and along z, so that nothing is smeared downhill).
 // Returns the change of the world normal in xyz; br, open as above.
-vec3 gcliff(sampler2D t, vec3 p, vec3 n, float size, out float br, out float open) {
+vec3 gcliff(sampler2D t, vec3 p, vec3 n, float size, float fw, out float br, out float open) {
   vec2 bw = abs(n.xz); bw = pow(bw, vec2(3.0)); bw /= max(bw.x + bw.y, 1e-4);
-  vec4 x1 = gtap(t, p.zy / size), x2 = gtap(t, p.zy / (size * 6.7) + 0.3), z1 = gtap(t, p.xy / size + 0.5), z2 = gtap(t, p.xy / (size * 6.7) + 0.8);
-  vec4 x3 = gtap(t, p.zy / (size * 41.0)), z3 = gtap(t, p.xy / (size * 41.0) + 0.4);
+  // (only what is there is looked up: a face turned well away has no share, and small tiles none far off)
+  const vec4 no = vec4(0.5, 0.0, 0.0, 1.0); vec4 x1 = no, x2 = no, x3 = no, z1 = no, z2 = no, z3 = no; float k1 = gseen(size, fw), k2 = gseen(size * 6.7, fw);
+  if (bw.x > 0.004) { if (k1 > 0.0) x1 = mix(no, gtap(t, p.zy / size), k1); if (k2 > 0.0) x2 = mix(no, gtap(t, p.zy / (size * 6.7) + 0.3), k2); x3 = gfar(t, p.zy, size * 41.0, fw); }
+  if (bw.y > 0.004) { if (k1 > 0.0) z1 = mix(no, gtap(t, p.xy / size + 0.5), k1); if (k2 > 0.0) z2 = mix(no, gtap(t, p.xy / (size * 6.7) + 0.8), k2); z3 = gfar(t, p.xy + size * 16.0, size * 41.0, fw); }
   vec2 sx = x1.gb * 0.6 + x2.gb * 0.8 + x3.gb * 0.9, sz = z1.gb * 0.6 + z2.gb * 0.8 + z3.gb * 0.9;
   br = mix(z1.r * z2.r * z3.r, x1.r * x2.r * x3.r, bw.x) * 8.0;
   open = mix(z1.a * z2.a, x1.a * x2.a, bw.x);

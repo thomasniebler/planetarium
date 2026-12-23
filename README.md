@@ -186,6 +186,10 @@ or dwarf planet – and on to other stars and land on their planets too.
   green land or mountains, the map's colours, and coasts and slopes in the right direction. The map only holds large shapes (down to
   about 30 km on an Earth-sized planet); everything smaller is made up to suit. Exceptions: Venus and Titan (their maps show clouds
   and haze) and the city worlds.
+  On living worlds the close-up ground, the grass and the trees go with the climate zone (`src/surface/zones.js`): rain forest,
+  savanna, steppe, northern forest, tundra, sand sea. On the Earth it follows from what grows there (ESA WorldCover, one value per
+  0.35 degrees, `tools/earth/build-cover.py`) and from the map's colour, elsewhere from latitude and temperature. The borders are
+  rules of thumb of ours, not a climate map. `planetarium.where().site.zone` names it.
   At normal quality the ground has close-up textures (stones, sand, turf, bedrock) painted by the graphics card on the first landing
   (`src/surface/groundtex.js`), worlds with air have clouds that drift and cast shadows (`clouds.js`), and grass, stones and trees
   are drawn by the ten thousand (`cover.js`, `trees.js`; twigs and bark are photographs, the trees themselves invented). The lander,
@@ -515,8 +519,8 @@ Data and image credits:
   Grossglockner: heights from the Terrain Tiles on AWS (Austria: © offene Daten Österreichs, Digitales Geländemodell, CC BY 3.0 AT; around it EU-DEM); contains modified Copernicus Sentinel data 2023
   (Sentinel-2, 10 September 2023); land cover as above; roads © OpenStreetMap contributors, Overture Maps Foundation, ODbL (`public/earth/glockner/roads.bin` is a derived database under the ODbL). Made by `tools/earth/`; licences: `public/earth/LICENSE.txt`.
 - Ground and rock of the surface worlds: scans of real ground from [Poly Haven](https://polyhaven.com) (CC0), at 1K first and then at 2K:
-  forrest_ground_01, dry_ground_rocks, gravelly_sand, moon_01, rock_face_03, cliff_side, snow_03, dark_rock_02, rocks_ground_02
-  and rock_boulder_dry. Their relief, shading, roughness and play of colours are real places on Earth; the colour of each world
+  forrest_ground_01, dry_ground_rocks, gravelly_sand, moon_01, rock_face_03, cliff_side, snow_03, dark_rock_02, rocks_ground_02,
+  rock_boulder_dry, forrest_ground_03, forest_leaves_03, withered_grass, mossy_rock and dry_ground_01. Their relief, shading, roughness and play of colours are real places on Earth; the colour of each world
   as a whole and its landscape are not from them (`tools/surface/build-ground.py`)
 - Walls and roofs of the buildings: scans by Poly Haven, CC0, in `public/surface/walls/`. They are KTX2 (Basis) files, which stay compressed on the graphics card,
   so that phones get the full size too (`src/surface/walltex.js`, `ktx.js`); built by `python3 tools/surface/build-walls.py` (needs `ktx` from KTX-Software 4.3+)

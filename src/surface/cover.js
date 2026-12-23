@@ -88,7 +88,7 @@ function tuft(blades, segs) {
 export function createGrass({ spec, near, ground, windK, cloudU, second = false }) {
   const u = {
     tNear: { value: near.tex }, uEye: { value: new THREE.Vector3() }, uFoot: { value: new THREE.Vector2() }, uTime: { value: 0 }, uWindK: { value: windK },
-    uC1: ground.uC1, uC2: ground.uC2, tMap: ground.tMap, uMapHalf: ground.uMapHalf, uMapO: ground.uMapO, uSunCol: ground.uSunCol, uSunDirW: ground.uSunDirW, ...cloudU,
+    uC1: ground.uC1, uC2: ground.uC2, tMap: ground.tMap, uMapHalf: ground.uMapHalf, uMapO: ground.uMapO, uTuft: ground.uTuft, uSunCol: ground.uSunCol, uSunDirW: ground.uSunDirW, ...cloudU,
   };
   const sea = spec.kind === 'ocean', map = !!ground.tMap.value;
   const group = new THREE.Group(), meshes = [];
@@ -98,7 +98,7 @@ export function createGrass({ spec, near, ground, windK, cloudU, second = false 
     patchMaterial(mat, `grass-${side}${sea ? '-sea' : ''}${map ? '-map' : ''}${second ? '-2' : ''}`, {
       uniforms: u,
       vertexPars: `${GLSL_NOISE.replace(/\/\/ Bump the[\s\S]*$/, '')}${GRASS_GLSL}${NEAR_GLSL}
-        attribute vec4 blade; attribute vec2 spot; attribute vec4 dice; uniform float uTime, uWindK, uMapHalf; uniform vec2 uMapO; uniform vec3 uC1, uC2; uniform sampler2D tMap;
+        attribute vec4 blade; attribute vec2 spot; attribute vec4 dice; uniform float uTime, uWindK, uMapHalf; uniform vec2 uMapO, uTuft; uniform vec3 uC1, uC2; uniform sampler2D tMap;
         varying vec3 vTone; varying vec3 vGN; varying vec3 vWPg; varying vec2 vTS, vBl;`,
       vertexNormal: `
         vec2 gxz = spot + floor((uEye.xz - spot) / ${side.toFixed(1)} + 0.5) * ${side.toFixed(1)};
@@ -107,9 +107,10 @@ export function createGrass({ spec, near, ground, windK, cloudU, second = false 
         float n0 = svn(gxz * 0.0021), n1 = sfbm(gxz * 0.012), patchy = svn(gxz * 0.13) * 0.6 + svn(gxz * 0.47) * 0.4;
         // each tuft has its own distance at which it disappears, so the meadow thins out instead of ending
         float size = smoothstep(1.0, 0.86, gd / (0.45 + 0.55 * dice.x)) * step(0.99, gnd.${second ? 'w' : 'y'}) * smoothstep(0.24, 0.5, patchy + 0.12 * dice.y);
+        size *= step(fract(dice.x * 13.7 + dice.w * 5.1), uTuft.x);       // (thinner in some climate zones)
         ${side > 50 ? 'size *= smoothstep(6.0, 13.0, distance(gxz, uEye.xz));' : ''}                                    // (coarse blades: not at one's feet)
         size *= mix(1.0, 0.62, smoothstep(0.76, 0.84, svn(gxz * 0.09) * 0.7 + svn(gxz * 0.4) * 0.3));      // worn spots of the ground texture
-        float gh = size * (0.13 + 0.2 * dice.y * dice.y + 0.22 * smoothstep(0.45, 0.85, patchy)) * blade.z;
+        float gh = size * (0.13 + 0.2 * dice.y * dice.y + 0.22 * smoothstep(0.45, 0.85, patchy)) * blade.z * uTuft.y;
         float gt = position.y, turn = blade.y + dice.z * 6.283;
         vec2 gdir = vec2(cos(turn), sin(turn));
         // bend: each blade its own way, all of them with the gusts that run over the meadow

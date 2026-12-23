@@ -143,3 +143,12 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **three.js took another planet's shader.** Materials with the same `onBeforeCompile` source share one program, even if that function branches on something outside. The Earth stayed blue without any error. *Lesson:* set `customProgramCacheKey` when the patch depends on a variable.
 - **Reversible beats clever.** The orbits at any age are made from the state at the start, so the timeline runs both ways. Merging a planet into the Sun could not have been undone.
 - *Not verified:* a real phone or graphics card.
+
+## 2026-12-23 · LL-27: Grounds by climate zone, and a weave seen from the air (Claude)
+
+- **Two maps together say more than one.** We looked for a climate map and found none with a clear licence among the sources we could reach. Land cover (ESA WorldCover, already used here) shrunk to one value per 0.35 degrees is 31 KB. With latitude and the red-to-green ratio of the Blue Marble it separates rain forest, savanna, steppe, northern forest and sand sea well enough to look right on a world map. *Lesson:* look at what the page already has before adding a source. The borders are our own rules of thumb: some run straight along a latitude.
+- **Draw the rule on a map before building it.** The first threshold made almost the whole Sahara a sand sea. That showed in one picture of the globe and would not have shown at any single landing place.
+- **Tiles have to grow with distance.** Every size of a repeated picture becomes a weave once its tile covers less than about a hundred pixels, and mountains across a valley always did. Now the largest size doubles with the distance (each step turned and shifted, faded into the next), and the small ones go before they could be counted. Mountains gained shape by it.
+- **Values in uniforms instead of in the shader's text** let one program serve all zones, so crossing a border loads pictures but compiles nothing.
+- **Compare against the same `main`.** A first measurement blamed this change for 22 %; part of it was the minimap, merged in between. Against the same state: no difference from the air, about 14 % more on a meadow (software rendering, one run each).
+- *Not covered:* a real phone and a real graphics card. The trees stay those of the zone one landed in when driving into another. No tundra was seen in a picture: the places tried are under snow on the map or lie in the sea.

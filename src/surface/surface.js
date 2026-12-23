@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { rng, hash, noise, smooth } from './noise.js';
 import { paceAt, pedalsAt } from '../touch.js';
-import { heightField, createTerrain, createWater, terrainMaterial, natural, planOf } from './terrain.js';
+import { heightField, createTerrain, createWater, terrainMaterial, zoneTo, natural, planOf } from './terrain.js';
 import { siteLatLon } from '../solar/site.js';
 import { createSky } from './sky.js';
 import { createShip, createPistol, createItem } from './ship.js';
@@ -22,6 +22,7 @@ import { createSigns } from './city-signs.js';
 import { frameStep, nextFrame, placeUnder, carry, way } from './travel.js';
 import { createFrame } from './frame.js';
 import { inPlace } from './localground.js';
+import { ZONES } from './zones.js';
 import { createForest, createPlanting } from './trees.js';
 import { createCreatures, raySphere, fieldNote, greeting, lastWords, CAUGHT } from './creatures.js';
 import { createPets } from './pets.js';
@@ -201,7 +202,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (slot === 0 && !world.skins.length) { skin.map = spec.site?.map ? { ...spec.site.map, x: 0, z: 0 } : null; }
     world.skins.push(skin);
     skin.boulders = createBoulders({
-      geos, mat, hf: S.hf, kind: spec.kind, low: LOW, share: (x, z) => shareOf(skin, x, z), shade: world.terrain.shadeAt,
+      geos, mat, hf: S.hf, kind: spec.kind, low: LOW, share: (x, z) => shareOf(skin, x, z) * (LOW ? 1 : ZONES[skin.spec.site?.zone]?.stones ?? 1), shade: world.terrain.shadeAt,
       clear: (x, z) => { const [hx, hz] = S.origin; return Math.hypot(x - hx, z - hz) > 420 && Math.hypot(x - ship.position.x, z - ship.position.z) > 6 && coverAt(x, z) !== COVER.town; },
     });
     world.boulders.push(skin.boulders); for (const m of skin.boulders.meshes) { m.userData.shared = true; world.group.add(m); }
@@ -288,13 +289,14 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     const fit = LOW ? (v) => v : natural, c = spec.colors, rocks = LOW ? null : rockUniforms(spec, env), col = (v) => new THREE.Color().fromArray(v);
     const pairs = [[u.uC1.value, col(fit(c.ground))], [u.uC2.value, col(spec.kind === 'ocean' ? fit(c.ground2) : c.ground2)], ...(rocks ? [[skin.stones.u.uC1.value, rocks.uC1.value], [skin.stones.u.uC2.value, rocks.uC2.value]] : [])];
     skin.map = { ...map, x: S.pos.x, z: S.pos.z }; u.uMapO.value.set(S.pos.x, S.pos.z); u.uMapHalf.value = half;
-    skin.drift = { t: 0, from, pairs: pairs.map(([to, b]) => [to, to.clone(), b]), snow: [u.uSnow.value, spec.site.snowM ?? u.uSnow.value], tex: skin.ground.userData.tint };
+    skin.drift = { t: 0, from, pairs: pairs.map(([to, b]) => [to, to.clone(), b]), snow: [u.uSnow.value, spec.site.snowM ?? u.uSnow.value], tex: skin.ground.userData.tint, zone: !LOW && skin.spec.site?.zone !== spec.site.zone && [skin.spec, spec] };
     skin.spec = { ...skin.spec, colors: spec.colors, site: spec.site, tempK: spec.tempK, life: spec.life }; if (S.spec.kind === spec.kind) standOn(skin); drift(skin, 0);
   }
   function drift(skin, dt) {
     const d = skin.drift; if (!d) return; d.t += dt / 6; const k = smooth(0, 1, d.t), px = d.tex.image.data, to = skin.map.tint;
     for (let i = 0, o = 0; o < d.from.length; i++) for (let c = 0; c < 3; c++, o++) px[4 * i + c] = Math.round(85 * (d.from[o] + (to[o] - d.from[o]) * k));
     d.tex.needsUpdate = true; for (const [c, a, b] of d.pairs) c.lerpColors(a, b, k); skin.ground.userData.u.uSnow.value = d.snow[0] + (d.snow[1] - d.snow[0]) * k;
+    if (d.zone) zoneTo(skin.ground.userData.u, env, ...d.zone, k);
     if (d.t >= 1) skin.drift = null;
   }
 
@@ -478,7 +480,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   function buildRocks(world, spec, R, anchors) {
     const cfg = { rock: [170, 1.0], desert: [150, 0.8], ice: [70, 1.2], lava: [120, 0.9], terran: [40, 0.8], ocean: [10, 0.6] }[spec.kind];
     if (!cfg) return;
-    const n = Math.round(cfg[0] * (LOW ? 0.55 : 1.3)), { geos, mat } = world.skins[0].stones, nv = geos.length, meshes = [];
+    const n = Math.round(cfg[0] * (LOW ? 0.55 : 1.3 * (ZONES[spec.site?.zone]?.stones ?? 1))), { geos, mat } = world.skins[0].stones, nv = geos.length, meshes = [];
     for (let k = 0; k < nv; k++) {
       const m = new THREE.InstancedMesh(geos[k], mat, n);
       m.count = 0; m.castShadow = SHADOWS; m.receiveShadow = SHADOWS;
@@ -553,7 +555,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     const living = LIVING.includes(skin.id), spec = skin.spec; if (LOW || !(living || BARREN.includes(skin.id))) return;
     const second = skin.slot === 1, near = world.near;
     const gc = living ? createGrass({ spec, near, second, ground: skin.ground.userData.u, windK: windStrength(spec), cloudU })
-      : createStones({ spec, near, second, rockU: skin.stones.u, cloudU, dens: { desert: 0.8, rock: 0.9, lava: 0.9, ice: 0.45 }[skin.id] });
+      : createStones({ spec, near, second, rockU: skin.stones.u, cloudU, count: Math.round(9000 * (ZONES[spec.site?.zone]?.stones ?? 1)), dens: { desert: 0.8, rock: 0.9, lava: 0.9, ice: 0.45 }[skin.id] });
     gc.mesh.traverse((o) => { o.receiveShadow = SHADOWS; });
     gc.setDensity(DETAIL_STEPS[S.detail].cover);
     world.group.add(gc.mesh);

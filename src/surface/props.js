@@ -71,7 +71,7 @@ export const ROCK_FRAG = {
   fragColor: `
     vec3 rn = normalize(vWN), rp = vWP + vRk.x * vec3(3.1, 7.7, 5.3);
     float rbr, rop;
-    vec3 rN = gcliff(tGR, rp, rn, vRk.w * 3.0, rbr, rop);
+    vec3 rN = gcliff(tGR, rp, rn, vRk.w * 3.0, 0.0, rbr, rop);
     vec4 rt = gtap(tGA, rp.xz / vRk.w);
     float top = smoothstep(0.45, 0.9, rn.y);
     rN = mix(rN, vec3(-rt.g, 0.0, -rt.b), top * 0.7) * 0.8;
