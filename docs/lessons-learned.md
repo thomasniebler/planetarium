@@ -86,6 +86,12 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **A test that waits for time is a test of the machine.** One of ours passed here and stopped the deployment: a place told before the service had answered was never sent (#83). The failure was real, the test only showed it at random. *Lesson:* drive the order of messages by hand in the test, and keep the timing out of it.
 - **Check which program answers.** While testing the key, the old local service still held the port, the new one had quit, and every key was accepted. *Lesson:* a check for "refused" has to be seen failing and passing against the same process.
 
+## 2026-12-23 · What the page stores is part of its text (Claude)
+
+- **Observation and evidence:** the privacy notice (`src/legal.js`) lists every entry the page keeps in the browser. A draft from the day before knew one of five. A test now compares the list with the keys in the source, so a new one fails until the notice names it. It did so within the hour, for the sheet of LL-35.
+- **Decision:** name and address for the Impressum are a deployment secret (`IMPRINT`), not a file. They have to be on the page, but a public repository would keep them in its history for good. The deployment stops if the secret is missing.
+- **Duty for both of us:** whoever makes the page load from another server, send something new or log something changes the notice in the same pull request. The test watches storage only, not requests.
+
 ## 2026-12-23 · LL-20: The rover may cheat on walls (feedback from Thomas, written down by Claude)
 
 - **Observation and evidence:** Feedback after driving, device not known: the rover drives very well and pulls through, but is sometimes too bouncy. Best liked is the *missing* realism on the way up the Grossglockner: only gravity sets the limit, hardly the grip, so that one can stand almost upright on a wall.
@@ -225,8 +231,10 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **The start stays as it was:** the pictures (about 90 KB together) are fetched when the sheet opens, and that is after the sky has loaded.
 - *Not covered:* a real phone, a real graphics card, and whether somebody new really finds it easier. Only somebody new can tell.
 
-## 2026-12-23 · LL-36: What the page stores is part of its text (Claude)
+## 2026-12-23 · LL-36: Eight findings of a late review, all real (Claude)
 
-- **Observation and evidence:** the privacy notice (`src/legal.js`) lists every entry the page keeps in the browser. A draft from the day before knew one of five. A test now compares the list with the keys in the source, so a new one fails until the notice names it. It did so within the hour, for the sheet of LL-35.
-- **Decision:** name and address for the Impressum are a deployment secret (`IMPRINT`), not a file. They have to be on the page, but a public repository would keep them in its history for good. The deployment stops if the secret is missing.
-- **Duty for both of us:** whoever makes the page load from another server, send something new or log something changes the notice in the same pull request. The test watches storage only, not requests.
+- **Observation:** the review of nine merged pull requests found eight smaller faults (#143 to #150). Each could be reproduced on `main` in one script, and none had shown in tests, pictures or the joint check of LL-34. That one asked whether features survive each other, not whether a feature gives back *everything* it took: the course of the ship, the speed of time, the direction of view.
+- **Pattern:** state is saved in one place and put back in another by naming its parts, and the list was incomplete each time. The ship's is now taken and put back by one pair of functions for both drives (`shipNow`, `shipAsIt` in `universe.js`).
+- **Second pattern:** a value from the last frame (`fadeNow`) was asked about a change made in this one. Whatever decides right after a jump has to work it out afresh.
+- **Habit:** run the reproducing script against the old build first. A check that has never failed proves little.
+- **And one of our own:** a remark inserted into the middle of a line switched off the code behind it, and the eclipse card stayed hidden. Our script had asked for the speed only, not looked at the card. The review caught it before the merge. *Remarks go to the end of a line, and a check of a fix also looks at what stands next to it.*

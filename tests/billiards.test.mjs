@@ -94,6 +94,13 @@ test('a throw aimed at a planet hits it in the real simulation, and when it was 
   }
 });
 
+test('a target out of reach is refused, and nothing flies faster than the limit', () => {
+  for (const [a, b, v] of [['Earth', 'Neptune', 45], ['Earth', 'Eris', 45], ['Mercury', 'Pluto', 20]]) { const sim = make(); assert.equal(shotAt(layTable(sim, sim.index.get(a)), sim.index.get(b), v), null, `${a} to ${b}`); }
+  for (const [a, b] of [['Earth', 'Jupiter'], ['Venus', 'Mars'], ['Earth', 'Neptune']]) for (const v of [30, 45, 120, 250]) {
+    const sim = make(), shot = shotAt(layTable(sim, sim.index.get(a)), sim.index.get(b), v); if (shot) assert.ok(Math.hypot(...shot.v) <= 250 * KM_S * (1 + 1e-9), `${a} to ${b} at ${v}`);
+  }
+});
+
 test('the help turns a near miss into a hit and leaves a wide miss alone', () => {
   const sim = make(), i = sim.index.get('Mars'), j = sim.index.get('Earth'), table = layTable(sim, i, { reach: (k) => sim.grown[k] }), good = shotAt(table, j, 60).v;
   const turned = (a) => [good[0] * Math.cos(a) - good[1] * Math.sin(a), good[0] * Math.sin(a) + good[1] * Math.cos(a), 0];

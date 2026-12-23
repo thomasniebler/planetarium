@@ -104,7 +104,7 @@ export function solarSpec(sim, i, up, { missions = [], pickups = [], tally, host
     missions, pickups, real: !ww, tally, terra: def.terra ?? null, ...(def.terra && { snowM: def.snowM }),
     earthLightS: earth > 0 && earth !== i && sim.alive[earth] ? len(sub(pos(earth), site)) * AU_LIGHT_S : null,     // how long a message home takes
   }, place ? null : map);
-  return place ? { ...spec, place, view, site: { what: 'place', name: place.place.name, lat: map?.lat ?? 0, lon: map?.lon ?? 0, real: true } } : spec;
+  return place ? { ...spec, place, view, site: { what: 'place', name: place.place.name, lat: map?.lat ?? 0, lon: map?.lon ?? 0, real: true, east: true } } : spec;
 }
 
 // Würzburg on the Earth at a given time: the unit vector from the Earth's centre (layer axes), by sidereal time and with
