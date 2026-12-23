@@ -15,11 +15,14 @@
     <button id="ship-weapon" type="button" aria-pressed="false" title="Toggle galaxy weapon (Y)">Laser</button>
     <button id="ship-beacon" type="button" aria-pressed="false" title="Toggle Earth beacon (U)">Beacon</button>
     <button id="ship-lateral" type="button" title="Neighbouring universes (K)">Universes</button>
+    <button id="ship-pizza" type="button" title="Deliver a pizza to the black hole (P)">Pizza</button>
     <button id="ship-fire" type="button" title="Fire (Space)">Fire</button>
   </div>
   <section id="lateral" hidden aria-label="Lateral drive: other universes"></section>
   <section id="terraform" hidden aria-label="Terraforming Mars"></section>
   <div id="steam" aria-hidden="true"></div>
+  <section id="encounter" hidden aria-label="The Universe That Forgot Itself: two probe families meet"></section>
+  <section id="pizza" hidden aria-label="Pizza delivery to the black hole"></section>
   <div id="top" class="hud">
     <h1>Planetarium</h1>
     <nav class="scenes" id="modes" aria-label="Viewpoint"><button data-mode="space" aria-pressed="true">Fly through space</button><button data-mode="earth" aria-pressed="false">View from Earth</button><button data-mode="ship" aria-pressed="false">Spaceship</button><button data-mode="walk" aria-pressed="false">On foot</button><button id="open-commands" type="button" aria-haspopup="dialog" aria-controls="commands" title="Search (Ctrl or Cmd + K)">Search</button><button id="open-worlds" type="button" aria-haspopup="dialog" aria-controls="commands">Worlds</button><button id="open-experiment" type="button" aria-haspopup="dialog" aria-controls="experiment">Experiments</button><button id="manual-btn" type="button" class="manual-btn" title="Manual (?)">Manual</button></nav>
@@ -154,6 +157,9 @@
         <p>One message from Proxima Centauri. Alpha Centauri can relay at year 3. Direct contact opens at year 20.</p>
         <div id="relay-result"></div>
       </details>
+      <h3>The Universe That Forgot Itself</h3>
+      <p>Two families of probes left Earth as one. They meet again after Earth has gone silent, and remember it differently. An invented story among real stars.</p>
+      <button type="button" id="start-encounter">Watch them meet</button>
     </section>
     <section id="transits-lab" hidden>
       <p>Discover an unseen planet by its star's dips in brightness. Estimate the period and first transit, then reveal which orbits fit the evidence.</p>

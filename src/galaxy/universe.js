@@ -5,6 +5,8 @@
 //  - the Local Group simulated over billions of years: Milky Way, Andromeda, Triangulum and the Magellanic Clouds
 import { createTouch, forFingers } from '../touch.js';
 import { createShipView } from './ship-view.js';
+import { createPizza } from './pizza-view.js';
+import { LAPSE as PIZZA_LAPSE } from './pizza.js';
 import { aimGalaxy, createGalaxyBursts } from './galaxy-burst.js';
 import { discoverWorlds } from '../world-discovery.js';
 import { distanceText, planetName } from '../catalogue-search.js';
@@ -60,6 +62,7 @@ import { createApi } from '../api.js';
 import { createLateral } from './lateral.js';
 import { createTerraformPanel } from './terraform-panel.js';
 import { marsIn, newsBetween, kindIn } from '../solar/terraform.js';
+import { createEncounter } from './encounter.js';
 import { createMinds } from '../surface/minds.js';
 import { peopleOf } from '../surface/peoples.js';
 import { createVisitors } from '../net/visitors.js';
@@ -78,7 +81,7 @@ const SOLAR_NAMES = { has: (name) => BODIES.some((b) => b.name === name) || oddi
 // Other visitors: private for now, only with the key from an invitation. It is taken out of the address, so that a link to anything else does not pass it on
 const meetKey = liveKey(query, () => window.localStorage);
 if (query.get('live')) { const l = new URL(location.href); l.searchParams.set('live', ''); history.replaceState(history.state, '', l); }
-const FAR_START = query.has('lg') || ['from', 'earth', 'look', 'ship', 'web', 'rewind', 'hole', 'boom', 'throw', 't', 'horizon', 'vt'].some((k) => query.has(k))
+const FAR_START = query.has('lg') || ['from', 'earth', 'look', 'ship', 'web', 'rewind', 'hole', 'pizza', 'boom', 'throw', 't', 'horizon', 'vt'].some((k) => query.has(k))
   || (query.has('focus') && !SOLAR_NAMES.has(query.get('focus')));
 const NG = GALAXIES.length;
 const iMW = 0, iM31 = 1;
@@ -532,6 +535,7 @@ const cruiseFrom = new THREE.Vector3(), prevPos = new THREE.Vector3();
 const starWorld = new THREE.Vector3(), courseV = new THREE.Vector3();
 // the speed limit between the systems (kpc/s): see journey.js
 function cruiseKpc(pos, target, boost) {
+  if (pizza.flying) return pizza.limit(boost);
   let near = pos.distanceTo(sunWorld), floor = 0;
   if (starNear && sky) near = Math.min(near, pos.distanceTo(sky.world(starNear, starWorld)));
   if (sgr) {
@@ -851,6 +855,7 @@ let mwStatus = '', mwWanted = 0;
 const pause = cameraPause(params);
 // J: the autopilot, to whatever the nose or the camera is pointed at; pressed again it stops
 function flyThere() {
+  if (pizza.flying) { pizza.go(); return; }
   if (trip) { endTrip(); setThrottle(0); toast('Autopilot off.'); return; }
   const aimed = craft.local && LL().pilot.state.aim >= 0 ? bodyName(LL().pilot.state.aim) : null;
   const name = aimed ?? (craft.on && course ? wish ?? course.name : null) ?? realFocus?.name ?? (solar.owns ? solar.focusName : params.focus);
@@ -1026,6 +1031,7 @@ addEventListener('keydown', (e) => {
     }
   }
   if (craft.on && e.code === 'KeyV') { toggleShipView(); return; }
+  if (craft.on && e.code === 'KeyP' && !e.ctrlKey && !e.metaKey && !e.altKey) { if (!e.repeat) pizza.start(); return; }
   if (craft.on && e.key.toLowerCase() === 'y') { toggleWeapon(); return; }
   if (craft.local) { // among the planets: W/S/Q/E, arrows, wheel and drag are pilot.js's
     if (e.code === 'Space') { e.preventDefault(); fireLaser(); }
@@ -1145,8 +1151,10 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
     { label: 'High mountains · here, or the Grossglockner on Earth', aliases: ['Mountains', 'Grossglockner', 'Großglockner', 'Alps', 'Alpen', 'Berge'], run: () => toMountains() },
     ...TOWNS.map((name) => ({ label: `${name} · on foot, by the road to Würzburg`, aliases: [name], run: () => toTown(name) })),
     { label: 'Other universes · lateral drive (invented)', aliases: ['Paralleluniversum', 'Parallel universe', 'Fifth axis'], run: () => { if (!craft.on && !onSurface && !lateral.away) setShip(true); lateral.toggle(); } },
+    { label: 'The Universe That Forgot Itself · two probe families meet (invented)', aliases: ['Encounter', 'Probe families', 'Sonden', 'Ember and Tide'], run: () => startEncounter().catch(() => {}) },
     { label: 'Oops · delete the Sun (or put it back)', aliases: ['Ups', 'Oops'], run: () => oops() },
     { label: 'Terraform Mars (invented)', aliases: ['Mars bewohnbar machen', 'Terraforming', 'Green Mars'], run: () => toMars() },
+    { label: 'Deliver a pizza to the black hole (invented, with real clocks)', aliases: ['Pizza', 'Pizza delivery', 'Pizza liefern', 'Schwarzes Loch'], run: () => pizza.start() },
     { label: 'Life of the Sun · until it is a red giant', aliases: ['Life of the Sun', 'Red giant', 'Roter Riese', 'Sonne altern', 'Stellar evolution'], run: () => sunLife(true) },
     { label: 'Pluto’s revenge (invented)', aliases: ['Pluto’s revenge', 'Revenge'], run: () => plutosRevenge() },
     { label: 'Forget me · the city peoples lose their memory of you', aliases: ['Forget me', 'Delete memory'], run: () => forgetMe() },
@@ -1192,10 +1200,10 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
 });
 skyReady.then(refreshSearch);
 const HELP_EARTH = 'drag: look around · wheel: zoom in · click a name: turn to it · E or Esc: back into space · ?: manual';
-const HELP_SHIP = 'W / S or wheel: faster / slower · drag or arrows: steer · Q / E: roll · click a name: turn towards it · J: fly there by itself · space: fire · Y: switch weapon · V: ship view · X: stop · G: next drive · , / . : time-lapse · R: relativistic view · Esc: leave the ship · ?: manual';
+const HELP_SHIP = 'W / S or wheel: faster / slower · drag or arrows: steer · Q / E: roll · click a name: turn towards it · J: fly there by itself · space: fire · Y: switch weapon · V: ship view · X: stop · G: next drive · , / . : time-lapse · R: relativistic view · P: pizza · Esc: leave the ship · ?: manual';
 const HELP_DRIVE = 'W A S D or arrow keys: drive · K: map scale · Shift: booster · Space: handbrake; in the air, with W A S D: tricks · C: view · L: lights · R: upright · F or click: laser · E: get out · ?: manual';
 const HELP_WALK = 'click: look with the mouse (Esc frees it) · W A S D: walk · Shift: run · space: jump · C: dive (in water) · F or click: laser · E: pick up / talk · G: drop · H: drink · P: you know · K: map scale · V, B: call the rover, the ship · T at the ship: take off · ?: manual';
-const HELP_LOCAL = 'W / S or wheel: throttle · Shift: boost · drag or arrows: steer · Q / E: roll · click a name (a planet or a star): turn towards it · J: fly there by itself · L: land on the nearest body · space: fire · Y: switch weapon · V: ship view · K: other universes · X: stop · Esc: leave the ship · ?: manual';
+const HELP_LOCAL = 'W / S or wheel: throttle · Shift: boost · drag or arrows: steer · Q / E: roll · click a name (a planet or a star): turn towards it · J: fly there by itself · L: land on the nearest body · space: fire · Y: switch weapon · V: ship view · K: other universes · P: pizza · X: stop · Esc: leave the ship · ?: manual';
 let shipInfo = null;
 const fmtYears = (y) => (y < 60 / 3.15576e7 ? `${(y * 3.15576e7).toPrecision(2)} seconds` : y < 3600 / 3.15576e7 ? `${(y * 525960).toFixed(1)} minutes` : y < 1 / 365.25 ? `${(y * 8766).toFixed(1)} hours` : y < 1 ? `${(y * 365.25).toFixed(1)} days` : y < 1e4 ? `${y.toFixed(y < 100 ? 2 : 0)} years`
   : y < 1e6 ? `${(y / 1e3).toFixed(1)} thousand years` : y < 1e9 ? `${(y / 1e6).toFixed(2)} million years` : `${(y / 1e9).toFixed(2)} billion years`);
@@ -1826,15 +1834,48 @@ const lateral = createLateral({ root: document.getElementById('lateral'), host: 
 } });
 solar.onDate = () => { if (lateral.forget()) toast('Back in your own universe, at the date you asked for.', 6); };
 // five radii off, on the sunny side, looking at it
+// ---- two probe families meet (encounter.js)
+let figures = true;
+const encounter = createEncounter({ scene, camera, glow: glowTex, root: document.getElementById('encounter'), low: LOW, host: {
+  why: () => (vr.state.presenting ? 'The encounter does not work in a headset yet.' : onSurface || craft.on || sight.on ? 'The encounter is watched from space.' : null),
+  ready: () => skyReady,
+  local: (name) => sky?.find(name)?.local.map((x) => x * PC_LY) ?? null,
+  arrive: (name) => setFocus(name),
+  fly(kpc, dir) { flyTo = kpc; flyDir = dir?.clone() ?? null; },
+  quiet(on) { if (on) { figures = params.constellations; params.constellations = false; } else params.constellations = figures; refreshGui(); },
+  star: (v) => focusPoint(v), sun: (v) => v.copy(sunWorld),
+  holds: () => !solar.owns && realFocus?.name === 'Ross 248' && fadeNow > 0.5,
+  changed: (s) => emitApi('encounter', { step: s?.step ?? null, rule: s?.rule ?? null }),
+} });
+async function startEncounter(rule) {
+  try {
+    if (lateral.away) throw new Error('The probes are in your own universe. Go back home first.');
+    if (!encounter.on) { if (solar.aging) solar.stopAging(); setMode('space'); }
+    return await encounter.start(rule);
+  } catch (e) { if (e.message !== 'cancelled') toast(`The encounter does not start: ${e.message}`, 7); throw e; }
+}
+document.getElementById('start-encounter').onclick = () => { document.getElementById('experiment').close(); startEncounter().catch(() => {}); };
 function besideBody(i) {
   const b = solar.bodyAU(i, new THREE.Vector3()), d = solar.bodyAU(0, new THREE.Vector3()).sub(b).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.7).multiplyScalar(5 * solar.radiusAU(i));
   const look = new THREE.Matrix4().lookAt(d, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
   solar.pilot.place(i, d.toArray(), new THREE.Quaternion().setFromRotationMatrix(look));
 }
+// ---- the pizza run to the black hole (pizza-view.js, pizza.js)
+const pizza = createPizza({ root: document.getElementById('pizza'), host: {
+  ship, camera, renderer, rs: RS, axis: hole.mesh.material.uniforms.uDiskN.value,
+  hole: () => (sgr ? sky.world(sgr, holeWorld) : holeWorld), radii: () => holeInfo?.r ?? Infinity,
+  why: () => (onSurface ? 'Take off first: the pizza is 26,700 light-years away.' : vr.state.presenting ? 'No deliveries in a headset yet.' : !sky || !sgr ? 'The pizzeria is not open yet. One moment.'
+    : lateral.away ? 'This universe has no pizzeria. Go home first.' : null),
+  ready: () => craft.on && !craft.local && craft.drive === 'cruise' && !fellAt,
+  relativistic: () => craft.relativity, crowded: () => ground.fade >= 0.5,
+  atPizzeria: () => visitHole(), travel: () => { if (lateral.on) lateral.close(); return travel(sgr.name); }, arrive() { if (trip) arrive(); course = null; },
+  say: toast, changed: () => { hudTick = 0; touch?.update(); }, emit: (type, data) => emitApi(type, data),
+} });
 function shimmer() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   renderer.domElement.animate([{ filter: 'hue-rotate(90deg) brightness(1.8) blur(3px)' }, { filter: 'none' }], { duration: 700, easing: 'ease-out' });
 }
+document.getElementById('ship-pizza').onclick = (e) => { pizza.start(); if (e.detail) e.currentTarget.blur(); };
 document.getElementById('ship-lateral').onclick = (e) => { lateral.toggle(); if (e.detail) e.currentTarget.blur(); };
 
 function forgetMe() {
@@ -1976,10 +2017,10 @@ function updateLocalShipHud() {
 const fmtPace = (kms) => (kms < 3e5 ? fmtKmS(kms) : kms < 0.1 * AU_KM ? `${(kms / 1e6).toPrecision(3)} million km/s` : kms < 3e4 * AU_KM ? `${(kms / AU_KM) < 1000 ? (kms / AU_KM).toPrecision(3) : Math.round(kms / AU_KM).toLocaleString('en')} AU/s` : `${fmtLy(kms / 9.4607e12)}/s`);
 const cruiseLine = (throttle, boost) => `cruise drive (not physics)${trip ? ' · autopilot' : ''} · throttle ${Math.round(throttle * 100)} %${boost ? ' · boost ×8' : ''} · ${meter.fps.toFixed(0)} fps`;
 function updateCruiseHud() {
-  const i = shipInfo, s = ship.ship;
-  timeEl.textContent = `Spaceship · ${fmtPace(i.lyPerSecond * 9.4607e12)}`;
-  speedEl.textContent = cruiseLine(s.throttle, i.boost);
-  const list = [['Speed', `${fmtPace(i.lyPerSecond * 9.4607e12)}${i.c > 1 ? ` (${i.c < 1e4 ? Math.round(i.c).toLocaleString('en') : fmtBig(i.c)} × light)` : ''}`],
+  const i = shipInfo, s = ship.ship, slow = pizza.flying && `${(pizza.beta * 100).toFixed(0)} % of light speed`;
+  timeEl.textContent = slow ? `Pizza run · ${slow}` : `Spaceship · ${fmtPace(i.lyPerSecond * 9.4607e12)}`;
+  speedEl.textContent = slow ? `1 second = 1 minute · throttle ${Math.round(s.throttle * 100)} %${i.boost ? ' · boost' : ''} · ${meter.fps.toFixed(0)} fps` : cruiseLine(s.throttle, i.boost);
+  const list = [['Speed', slow || `${fmtPace(i.lyPerSecond * 9.4607e12)}${i.c > 1 ? ` (${i.c < 1e4 ? Math.round(i.c).toLocaleString('en') : fmtBig(i.c)} × light)` : ''}`],
     ['Flown', fmtLy(s.travelled)], ['Distance from the Sun', fmtLy(camera.position.distanceTo(sunWorld) / LY_KPC)]];
   if (ship.aiming) list.push([`To ${course?.name ?? realFocus?.name ?? params.focus}`, fmtLy(ship.aiming(tmpA).distanceTo(camera.position) / LY_KPC)]);
   infoEl.innerHTML = rows(list) + lightFacts();
@@ -2024,6 +2065,7 @@ function updateShipHud() {
 // --- main loop -----------------------------------------------------------------------------------
 let last = performance.now(), wanted = 0, realAcc = 0, exoCheck = 0, flyFrom = null;
 function frame(now, xrFrame) {
+  encounter.check();
   if (onSurface && surface?.active) { const r = now - last; last = now; meter.tick(r); surfaceFrame(Math.min(r / 1000, 0.1)); return; }
   if (onSurface) { last = now; return; } // still loading the surface
   vr.begin();
@@ -2102,7 +2144,7 @@ function frame(now, xrFrame) {
       const c = course.at(tmpC).toArray(), hit = sweep(prevPos.toArray(), camera.position.toArray(), c, 0.98 * TAKE * AU_KPC);
       if (hit !== null && hit > 0) { camera.position.lerpVectors(prevPos, camera.position, hit); ship.pos.copy(camera.position); }
     }
-    rel.uBeta.value = shipInfo.viewBeta; // the ship flies along its nose, which is -z in view space (the uniform's default)
+    rel.uBeta.value = pizza.step(dtReal) ?? shipInfo.viewBeta; // the ship flies along its nose, which is -z in view space (the uniform's default)
     orbit = 0;
   } else if (solar.owns) {
     followSolar();
@@ -2154,6 +2196,7 @@ function frame(now, xrFrame) {
   descend(dtReal);
   chase(); tripFrame();
   lateral.update();
+  encounter.update(dtReal);
   updateBeacon(dtReal);
 
   // Simulated particles stand in for a whole galaxy. Close to the Sun, where real stars are known, they step aside.
@@ -2201,7 +2244,7 @@ function frame(now, xrFrame) {
     controls.minDistance = trackedPlanet && trackedPlanet.host === realFocus ? 2e-11 : realFocus === sgr ? 1.6 * RS : starR ? 1.6 * starR * 1e-3 : realFocus?.system || realFocus?.isSun ? 2e-11 : 2e-5;
     holeInfo = hole.update({ camera, holeWorld, fade: vr.state.presenting ? 0 : fadeNear,   // the hole is drawn for one flat screen only
        disk: params.disk, brightness: params.brightness,
-      dSeconds: craft.on && craft.drive !== 'cruise' ? Math.pow(10, craft.lapseExp) * 3.15576e7 * dtReal : 8 * SGR_A.rsLightSeconds * dtReal });
+      dSeconds: craft.on && craft.drive !== 'cruise' ? Math.pow(10, craft.lapseExp) * 3.15576e7 * dtReal : pizza.flying ? PIZZA_LAPSE * dtReal : 8 * SGR_A.rsLightSeconds * dtReal });
     if (!hole.mesh.material.uniforms.map.value && sky.domeMap) hole.setMap(sky.domeMap);
     sLabels = sStars ? sStars.update({ holeWorld, camera, fade: vr.state.presenting ? 0 : fadeNear, dt: dtReal, running: !craft.on }) : [];
     if (craft.on && holeInfo.inside && !fellAt) { fellAt = now; ship.stop(); }
@@ -2298,9 +2341,10 @@ function frame(now, xrFrame) {
   }
   if (ground.fade > 0) surface.descent.draw();
   drawMates(!nearHole && ground.fade < 0.5);
+  pizza.frame(dtReal);
   if (craft.on && !vr.state.presenting) {
     shipView ??= createShipView();
-    shipView.render(renderer, camera.aspect, dtReal, showShip, shipInfo?.thrust, 1 - smooth(120, 700, ground.alt));
+    shipView.render(renderer, camera.aspect, dtReal, showShip, shipInfo?.thrust, 1 - smooth(120, 700, ground.alt), pizza.cargo);
   }
   if (hudTick-- <= 0) {
     updateGravity(fadeNear > 0.5, z);
@@ -2362,7 +2406,7 @@ const { api, emit: emitApi } = createApi({
       onSurface: onSurface ? (onSurface.spec.name ?? bodyName(onSurface.body)) : null,
       // (on the Earth and on Mars degrees east of the prime meridian, elsewhere from the left edge of the globe's map)
       site: onSurface?.spec.site ? { what: onSurface.spec.site.what, name: onSurface.spec.site.name ?? null, lat: +onSurface.spec.site.lat.toFixed(2), lon: +(onSurface.spec.site.lon - (onSurface.spec.site.east ? 180 : 0)).toFixed(2) } : null,
-      universe: lateral.away, mars: solar.terra && { ...solar.terra, sky: undefined, haze: undefined, glow: undefined },
+      universe: lateral.away, encounter: encounter.state, pizza: pizza.state, mars: solar.terra && { ...solar.terra, sky: undefined, haze: undefined, glow: undefined },
       sunGone: solar.sunGone, plutoAngry: solar.angry,
       focus: solar.owns && !craft.on ? solar.focusName : realFocus?.name ?? params.focus, carrying: [...(onSurface && surface ? surface.inventory : carrying)], tally: { ...tally, ...(onSurface && surface?.tally) },
       missions: MISSIONS.map((m) => ({ id: m.id, text: m.text, done: !!m.done })),
@@ -2398,9 +2442,11 @@ const { api, emit: emitApi } = createApi({
   oops: (on) => oops(on),
   revenge: () => plutosRevenge(),
   terraform: (year, { seconds = null } = {}) => terraform(year, seconds),
+  pizza: (on) => (on ? pizza.start() : pizza.cancel()),
   sunLife: (age) => sunLife(age),
   parallel: (w, how) => lateral.to(w, how),
   goHome: () => lateral.home(),
+  encounter: async (rule, seconds) => { if (rule === false) return encounter.close(); await startEncounter(rule); if (Number.isFinite(seconds)) encounter.seek(seconds); return encounter.state; },
   minds: () => minds.list(),
   forgetMe: () => forgetMe(),
   join: () => !!visitors?.turn(true),
@@ -2438,9 +2484,11 @@ start().then(() => skyReady).then(() => {
   if ((look ?? f) && FAR_START) setFocus(look ?? f);
   if (query.has('web')) zoomOut(Number(query.get('web')) || 4e5); // ?web: out to the cosmic web (optional distance in kpc)
   if (query.has('rewind')) setRewind(Number(query.get('rewind')) || 0.5);
+  if (query.has('pizza')) { visitHole(); setTimeout(() => pizza.start(), 0); } // ?pizza: on duty at the pizzeria
   if (query.has('hole')) visitHole(Number(query.get('hole')) || 30); // ?hole=3: start 3 Schwarzschild radii out
   if (query.has('boom')) { const id = setInterval(() => { if (flyTo === null) { clearInterval(id); explode(); } }, 300); } // once the camera has arrived
   if (query.has('throw')) throwAndromeda();
+  if (query.has('encounter')) startEncounter(query.get('encounter') || undefined).catch(() => {}); // ?encounter, ?encounter=newest
   if (query.has('trip')) travel(sky?.find(query.get('trip'))?.name ?? query.get('trip')); // ?trip=Proxima Centauri: all the way from the planets
   if (query.has('meet') && !visitors) toast('This invitation has no key, so nobody would see you there. Ask for a new one.', 7);
   if (visitors && query.has('meet')) followInvitation();
