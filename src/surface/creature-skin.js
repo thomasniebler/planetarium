@@ -1,6 +1,7 @@
 // One material for everything a creature is made of: hide with real relief (scales, folds, pores), wet eyes, horn,
 // thin fins that the sun shines through, cloth and a little metal. All of it is looked up in the resting pose, so the
-// pattern sticks to the skin while the animal moves. The hide pictures are painted once, on the CPU, and tile.
+// pattern sticks to the skin while the animal moves. Hide and cloth are pictures that tile (public/surface/hide-*.avif, from
+// scans of leather and linen, tools/surface/build-hide.py); until one has arrived, a plainer one painted on the CPU serves.
 import * as THREE from 'three';
 import { CLOUD_GLSL } from './clouds.js';
 
@@ -31,6 +32,8 @@ const PAINT = [
   },
   // smooth skin: pores and the finest lines
   (u, v) => { const [e, , d] = cells(u, v, 60, 4), [f] = cells(u + 0.02 * tileNoise(u, v, 8, 2), v, 24, 9); return [0.0016 * S(0, 0.25, e) - 0.0016 * (1 - S(0.05, 0.25, d)) + 0.0018 * S(0, 0.12, f), 0.93 + 0.05 * S(0, 0.2, e) + 0.06 * (tileNoise(u, v, 11, 5) - 0.5)]; },
+  // fur: noise drawn out along v
+  (u, v) => { const n = tileNoise(u + 0.03 * tileNoise(u, v, 6, 1), v / 8, 128, 2); return [0.0012 * n, 0.8 + 0.35 * n]; },
 ];
 const cache = [];
 export function hideTexture(type) {
@@ -46,9 +49,23 @@ export function hideTexture(type) {
   return cache[type] = t;
 }
 
+// { value: texture }, shared by all creatures that wear it. r = brightness, g, b = slopes, a = openness.
+const worn = {}, SCAN = ['scales', 'leather', 'smooth', 'fur', 'cloth'], CLOTH = 4;
+export function hideUniform(type) {
+  if (worn[type]) return worn[type];
+  let flat = null; if (type === CLOTH) { flat = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); flat.needsUpdate = true; }
+  const u = worn[type] = { value: flat ?? hideTexture(type) };
+  if (typeof document !== 'undefined') new THREE.ImageLoader().load(`${import.meta.env?.BASE_URL ?? '/'}surface/hide-${SCAN[type]}.avif`, (img) => {
+    const t = new THREE.Texture(img), was = u.value;
+    Object.assign(t, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 8, needsUpdate: true });
+    u.value = t; cache[type] = null; was.dispose();
+  }, undefined, () => {});
+  return u;
+}
+
 const PARS = /* glsl */`
 varying vec3 vRest, vRestN, vWP; varying vec4 vSkin; varying mat3 vTurn;
-uniform sampler2D tHide; uniform vec3 uMark, uSunDir, uSunG; uniform vec4 uHide; uniform vec3 uEye; uniform float uGlow, uDayC;   // uHide: tile (m), depth, pattern, pattern size (m)
+uniform sampler2D tHide, tCloth; uniform vec3 uMark, uSunDir, uSunG; uniform vec4 uHide; uniform vec3 uEye; uniform float uGlow, uDayC, uTall, uFur;   // uHide: tile (m), depth, pattern, pattern size (m); uTall: height at the hips (m), 0: no feet that get dirty
 float ch(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float cn(vec3 p) {
   vec3 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f);
@@ -64,15 +81,17 @@ vec2 cv(vec3 p) {
   return sqrt(vec2(a, b));
 }
 float marks(vec3 p) {
-  vec3 q = p / uHide.w; float n = cn(q * 1.7) + 0.5 * cn(q * 4.1) - 0.75;
+  vec3 q = p / uHide.w; q += 0.14 * (cn(q * 5.3) - 0.5) * vec3(1.0, -0.7, 0.8) + 0.06 * (cn(q.yzx * 15.0) - 0.5) * vec3(-0.8, 1.0, 0.7);
+  float n = cn(q * 1.7) + 0.5 * cn(q * 4.1) - 0.75;
   if (uHide.z < 0.5) return smoothstep(0.0, 0.5, n) * 0.75;                                                    // clouded
   if (uHide.z < 1.5) { vec2 c = cv(q * 2.1 + 0.25 * n); return smoothstep(0.42, 0.34, c.x + 0.12 * n) * (0.65 + 0.35 * smoothstep(0.1, 0.25, c.x)); }   // spots
   if (uHide.z < 2.5) return smoothstep(0.05, 0.4, sin((q.z * 1.3 + 0.35 * abs(q.y) + 0.7 * n) * 6.283) - 0.25);          // bars
   vec2 c = cv(q * 1.6 + 0.2 * n); return smoothstep(0.05, 0.13, c.y - c.x);                                       // a net of pale lines
 }
-vec4 hide(vec3 p, vec3 n, float size, out vec3 slope) {        // seen from three sides, blended
-  vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z;
-  vec4 a = texture2D(tHide, p.zy / size), b = texture2D(tHide, p.xz / size + 0.31), c = texture2D(tHide, p.xy / size + 0.67);
+vec4 hide(sampler2D t, vec3 p, vec3 n, float size, out vec3 slope) {        // seen from three sides, blended
+  vec3 w = abs(n); w *= w; w *= w; w = max(w / (w.x + w.y + w.z) - 0.04, 0.0); w /= w.x + w.y + w.z;       // mostly one side counts, or two: only those are read
+  p /= size; vec3 dx = dFdx(p), dy = dFdy(p); vec4 a = vec4(0.5), b = a, c = a;
+  if (w.x > 0.0) a = textureGrad(t, p.zy, dx.zy, dy.zy); if (w.y > 0.0) b = textureGrad(t, p.xz + 0.31, dx.xz, dy.xz); if (w.z > 0.0) c = textureGrad(t, p.xy + 0.67, dx.xy, dy.xy);
   vec2 sa = (a.gb - 0.5) * 4.0, sb = (b.gb - 0.5) * 4.0, sc = (c.gb - 0.5) * 4.0;
   slope = vec3(0.0, sa.y, sa.x) * w.x + vec3(sb.x, 0.0, sb.y) * w.y + vec3(sc.x, sc.y, 0.0) * w.z;
   return a * w.x + b * w.y + c * w.z;
@@ -80,8 +99,8 @@ vec4 hide(vec3 p, vec3 n, float size, out vec3 slope) {        // seen from thre
 
 // uniforms shared by all creatures of a world: light and clouds
 export function skinMaterial(sp, { atmoU, cloudU = {}, low = false }) {
-  const g = sp.genome, tile = g.tex === 2 ? 0.16 : g.plan === 'glider' ? 0.7 * g.h : 0.4 * Math.max(0.55, g.h * (g.sprawl ? 1.7 : 1));
-  const u = { uSunDir: atmoU.uSunDir, uSunG: atmoU.uSunG, ...cloudU, tHide: { value: hideTexture(g.tex ?? 0) }, uMark: { value: new THREE.Color(...g.colours.mark) },
+  const g = sp.genome, tile = g.tex === 2 ? 0.2 : g.tex === 3 ? 0.42 * Math.pow(g.h, 0.6) : g.plan === 'glider' ? 1.1 * g.h : 0.68 * Math.pow(Math.max(0.55, g.h * (g.sprawl ? 1.7 : 1)), 0.8);
+  const u = { uSunDir: atmoU.uSunDir, uSunG: atmoU.uSunG, ...cloudU, tHide: low ? { value: null } : hideUniform(g.tex ?? 0), tCloth: low ? { value: null } : sp.wears ? hideUniform(CLOTH) : { value: null }, uTall: { value: sp.rig?.hipH ?? 0 }, uFur: { value: g.tex === 3 ? 1 : 0 }, uMark: { value: new THREE.Color(...g.colours.mark) },
     uHide: { value: new THREE.Vector4(tile, g.tex === 2 ? 0.55 : 0.9, g.pattern, (g.tex === 2 ? 0.02 : 0.3 * Math.max(0.5, g.h)) * g.patternScale) }, uEye: { value: new THREE.Vector3(g.pupil, 0, 0) }, uGlow: { value: g.glow }, uDayC: { value: 1 } };
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, side: THREE.DoubleSide });
   mat.userData.u = u;
@@ -101,12 +120,18 @@ export function skinMaterial(sp, { atmoU, cloudU = {}, low = false }) {
       .replace('#include <color_fragment>', `#include <color_fragment>
         int kind = int(vSkin.y + 0.5); float ao = vSkin.x, rough = 0.8, metal = 0.0, through = 0.0, sunVis = cloudSun(vWP); vec3 rn = normalize(vRestN), bump = vec3(0.0), glow = vec3(0.0);
         if (kind == 0) {
-          float m = marks(vRest) * vSkin.z * (0.62 + 0.38 * cn(vRest * 11.0 / uHide.x));
-          ${low ? '' : `vec3 s1, s2; vec4 h1 = hide(vRest, rn, uHide.x, s1), h2 = hide(vRest.zxy + 3.7, rn.zxy, uHide.x * 0.37, s2);
-          bump = (s1 + 0.55 * s2.yzx) * uHide.y * (0.55 + 0.45 * vSkin.w); float hb = h1.r * 2.0, tone = mix(1.0, hb * (0.55 + 0.9 * h2.r), 0.85);`}
-          float big = 0.82 + 0.36 * cn(vRest * 5.0 / uHide.x * 0.4);
-          diffuseColor.rgb = mix(diffuseColor.rgb, uMark, m) * big;
-          ${low ? '' : 'diffuseColor.rgb *= tone; rough = clamp(0.72 - 0.22 * (hb - 0.8) + 0.12 * cn(vRest * 30.0), 0.38, 0.95);'}
+          float m = marks(vRest) * vSkin.z;
+          ${low ? '' : `// large plates or folds on the back and the flanks, small ones on the face, the throat, the insides and the legs
+          vec3 s1, s2; vec4 h1 = hide(tHide, vRest, rn, uHide.x, s1), h2 = uFur > 0.0 ? hide(tHide, vRest + 3.7, rn, uHide.x * 0.6, s2) : hide(tHide, vRest.zxy + 3.7, rn.zxy, uHide.x * 0.37, s2); if (uFur > 0.0) s2 = s2.zxy;
+          float part = smoothstep(0.35, 0.65, vSkin.w + 0.35 * (cn(vRest * 9.0 / uHide.x) - 0.5) + 0.3 * (h1.r - h2.r));
+          vec4 hd = mix(h2, h1, part); bump = mix(s2.yzx, s1, part) * uHide.y; float hb = hd.r * 2.0, tone = mix(1.0, hb, 0.9);
+          m = clamp(m + 1.1 * (hb - 1.0) * m * (1.0 - m) * 4.0 * 0.5, 0.0, 1.0);                      // a pattern is made of plates, its rim follows them`}
+          float big = 0.8 + 0.4 * cn(vRest * 2.0 / uHide.x), warm = cn(vRest * 4.3 / uHide.x + 31.0) - 0.5, fleck = smoothstep(0.62, 0.85, 0.6 * cn(vRest.yzx * 31.0 / uHide.x + 5.0) + 0.4 * cn(vRest * 83.0 / uHide.x));
+          diffuseColor.rgb = mix(diffuseColor.rgb, uMark, m) * big * (1.0 + warm * vec3(0.3, 0.05, -0.28)) * (1.0 - 0.2 * fleck);
+          ${low ? '' : `diffuseColor.rgb *= tone * mix(vec3(0.62, 0.5, 0.42), vec3(1.0), hd.a); ao *= mix(0.55, 1.0, hd.a);
+          rough = clamp((uHide.x < 0.25 ? 0.6 : 0.74) - 0.3 * (hb - 0.85) + 0.3 * (1.0 - hd.a) + 0.16 * (cn(vRest * 30.0) - 0.5), 0.34, 0.95);
+          if (uFur > 0.0) { rough = 0.9; float rim = 1.0 - abs(dot(normalize(vTurn * rn), normalize(vViewPosition))); diffuseColor.rgb *= 1.0 + 0.9 * rim * rim * rim; }       // the light catches in the tips`}
+          if (uTall > 0.0) { float dust = smoothstep(0.42, 0.0, vRest.y / uTall + 0.35 * (cn(vRest * 5.0 / uTall) - 0.5)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.15, 0.1) * (0.6 + 0.8 * cn(vRest * 40.0 / uTall)), 0.5 * dust); rough = mix(rough, 0.95, 0.7 * dust); }
           if (uGlow > 0.0) { rough *= 0.72; glow = vec3(0.25, 0.75, 0.9) * m * vSkin.z * uGlow * (0.05 + 0.5 * (1.0 - uDayC)); }
           diffuseColor.rgb *= mix(0.72, 1.0, ao);
         } else if (kind == 1) {
@@ -120,17 +145,23 @@ export function skinMaterial(sp, { atmoU, cloudU = {}, low = false }) {
           diffuseColor.rgb = mix(vec3(0.003), diffuseColor.rgb, smoothstep(-0.015, 0.03, pd)) * (0.3 + 0.7 * smoothstep(1.05, 0.35, d.y + 0.25 * a));
           rough = 0.05;
         } else if (kind == 2) {
-          float g = cn(vec3(vRest.xy * 60.0, vRest.z * 22.0) / max(0.4, uHide.x)), k = cn(vRest * 9.0 / uHide.x); diffuseColor.rgb *= 0.55 + 0.6 * g + 0.4 * k; rough = 0.42 + 0.25 * g;
+          float g = cn(vec3(vRest.xy * 60.0, vRest.z * 22.0) / max(0.4, uHide.x)), k = cn(vRest * 9.0 / uHide.x + 0.4 * cn(vRest * 31.0 / uHide.x)); g = 0.55 * g + 0.45 * cn(vec3(vRest.yx * 170.0, vRest.z * 60.0) / max(0.4, uHide.x)); diffuseColor.rgb *= 0.55 + 0.6 * g + 0.4 * k; rough = 0.42 + 0.25 * g;
         } else if (kind == 3) { metal = 1.0; rough = 0.3 + 0.15 * cn(vRest * 90.0);
         } else if (kind == 4) {
-          float ray = abs(fract(vRest.x) - 0.5) * 2.0, vein = smoothstep(0.72, 0.95, ray); diffuseColor.rgb = mix(diffuseColor.rgb * (0.7 + 0.5 * cn(vec3(vRest.x * 2.0, vRest.y * 9.0, 1.0))), uMark * 0.6, max(vein * 0.8, smoothstep(0.82, 1.0, vRest.y) * 0.6));
+          float ray = abs(fract(vRest.x) - 0.5) * 2.0, vein = smoothstep(0.72, 0.95, ray), torn = cn(vec3(vRest.x * 5.0, 2.0, 7.0)) * 0.6 + cn(vec3(vRest.x * 17.0, 5.0, 1.0)) * 0.4;
+          if (vRest.y > 1.0 - 0.16 * torn * torn * (1.0 - vein)) discard;
+          // fine vessels that branch off the rays, and the grain of the skin
+          float fork = abs(fract(vRest.x * 3.0 + 0.35 * cn(vec3(vRest.x * 4.0, vRest.y * 7.0, 3.0)) + vRest.y * (fract(vRest.x) < 0.5 ? 1.6 : -1.6)) - 0.5); vein = max(vein, 0.5 * smoothstep(0.07, 0.01, fork) * smoothstep(1.0, 0.5, vRest.y));
+          ${low ? '' : 'diffuseColor.rgb *= 0.35 + 1.3 * texture2D(tHide, vec2(vRest.x * 0.11, vRest.y * 0.5)).r;'} diffuseColor.rgb = mix(diffuseColor.rgb * (0.7 + 0.5 * cn(vec3(vRest.x * 2.0, vRest.y * 9.0, 1.0))), uMark * 0.6, max(vein * 0.8, smoothstep(0.82, 1.0, vRest.y) * 0.6));
           through = 0.75 * (1.0 - 0.7 * vein); rough = 0.55;
         } else {
-          float a2 = atan(vRest.x, vRest.z) * 0.28; vec2 w = vec2(a2, vRest.y) * 420.0; float fade = 1.0 - smoothstep(0.25, 1.2, length(fwidth(w)));
-          float weave = sin(w.x) * sin(w.y); float band = smoothstep(0.012, 0.009, abs(vRest.y - 0.37)) + smoothstep(0.005, 0.003, abs(vRest.y - 0.345));
+          float band = smoothstep(0.012, 0.009, abs(vRest.y - 0.37)) + smoothstep(0.005, 0.003, abs(vRest.y - 0.345));
           band *= step(length(vRest.xz), 0.6);
-          diffuseColor.rgb *= (0.86 + 0.22 * weave * fade) * (0.8 + 0.4 * cn(vRest * 7.0)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.3, 0.12), clamp(band, 0.0, 1.0) * 0.8);
-          bump = vec3(0.0, cos(w.y) * sin(w.x), 0.0) * 0.12 * fade; rough = 0.93; diffuseColor.rgb *= mix(0.45, 1.0, ao);
+          ${low ? 'vec4 th = vec4(0.5);' : 'vec4 th = hide(tCloth, vRest, rn, 0.3, bump); bump *= 1.5; ao *= mix(0.7, 1.0, th.a);'}
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.3, 0.12), clamp(band, 0.0, 1.0) * 0.8);
+          // washed out where it rubs, stained where it hangs low
+          diffuseColor.rgb *= mix(1.0, th.r * 2.0, 0.9) * (0.72 + 0.56 * cn(vRest * 5.0)) * (0.88 + 0.24 * cn(vRest * 23.0)); if (uTall > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.15, 0.1), 0.45 * smoothstep(0.3, 0.0, vRest.y / uTall + 0.3 * (cn(vRest * 9.0) - 0.5)));
+          rough = 0.95; diffuseColor.rgb *= mix(0.45, 1.0, ao);
         }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metal;')
       .replace('#include <normal_fragment_maps>', `
