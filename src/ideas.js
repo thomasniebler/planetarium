@@ -17,7 +17,7 @@ export const IDEAS = [
   { id: 'frontier', title: 'Explore a lost ring', text: 'Three wrecks to scan. The warranty has expired.', kind: 'invented' },
 ];
 
-const SEEN = 'planetarium-ideas-seen';
+const KEY = 'planetarium-ideas-seen';   // kept from the first time somebody closes the sheet, not before
 // These say nothing about where the visitor wants to go: settings, and what messengers and networks hang on to a link.
 const NEUTRAL = /^(live|quality|touch|utm_.*|fbclid|gclid|igsh|igshid|si)$/;
 // Somebody new, who followed the plain link? storage() may throw, where the browser keeps nothing
@@ -25,7 +25,7 @@ export function firstVisit({ search = '', hash = '', storage }) {
   const q = new URLSearchParams(search);
   if (q.has('ideas')) return true;
   if (hash.length > 1 || [...q.keys()].some((k) => !NEUTRAL.test(k))) return false;
-  try { return !storage().getItem(SEEN); } catch { return true; }
+  try { return !storage().getItem(KEY); } catch { return true; }
 }
 
 // start(id): does it. fingers(): are there any on the screen?
@@ -55,12 +55,12 @@ export function createIdeas({ root, buttons, storage, start, fingers }) {
     opener = by; root.hidden = false; root.querySelector('.ideas-body').scrollTop = 0;
     for (const b of buttons) b.setAttribute('aria-expanded', 'true');
     if (by) root.querySelector('.idea').focus({ preventScroll: true });   // (by itself it takes nobody's keys away)
-    try { storage().setItem(SEEN, '1'); } catch { /* then it comes again next time */ }
   }
   function hide(back = false) {
     if (root.hidden) return;
     const inside = root.contains(document.activeElement);
     root.hidden = true;
+    try { storage().setItem(KEY, '1'); } catch { /* then it comes again next time */ }
     for (const b of buttons) b.setAttribute('aria-expanded', 'false');
     if (inside) { if (back && opener?.isConnected) opener.focus({ preventScroll: true }); else document.activeElement?.blur?.(); }
     opener = null;
