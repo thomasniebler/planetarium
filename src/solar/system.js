@@ -26,6 +26,8 @@ import { planetOf } from './globemap.js';
 import { loadGlobe } from '../earth/data.js';
 import { ODDITIES, oddityIndex, placeOddities } from './oddities.js';
 import { createRevenge } from './revenge.js';
+import { capture, put } from './parallel.js';
+import { createGhost } from './ghost.js';
 
 export const U = 1e5;
 export const J2000_MS = Date.UTC(2000, 0, 1, 12);
@@ -556,11 +558,11 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
 
   // Jump to a date: the real solar system at that moment (collisions are undone, parameters are kept).
   function setDate(ms) {
-    grudge.stop(); bodies[PLUTO].label.lastChild.textContent = 'Pluto';
-    if (sunGone) { sunGone = false; sim.radius[0] = bodies[0].radiusAU; sim.massMult[0] = 1; params.sunGravity = 1; if (focus === 0) params.focusMassExp = 0; refreshGui(); }
-    // after an explosion the Sun comes back with normal gravity, or the Earth would fall straight back in
-    if (sunMultBeforeBoom !== null) { sim.massMult[0] = 1; sunMultBeforeBoom = null; params.sunGravity = 1; if (focus === 0) params.focusMassExp = 0; refreshGui(); }
-    effects.reset();
+    tidy();
+    if (branch) { // from a parallel universe back into the ordinary one, with the masses it had
+      sim.massMult.set(branch.massMult); sim.gMult = branch.gMult; branch = null; readMasses();
+    }
+    api.onDate?.();
     sim.reset((ms - J2000_MS) / 86400000, { datedMoons: true });
     settle();
     placeOddities(sim); oddOn.fill(true);
@@ -568,6 +570,40 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     if (diagnostics) diagnostics = new Diagnostics(sim);
     clearTrails();
     bodies.forEach((b) => { b.label.style.display = ''; });
+  }
+  // undo what pranks and explosions have left behind
+  function tidy() {
+    grudge.stop(); bodies[PLUTO].label.lastChild.textContent = 'Pluto';
+    if (sunGone) { sunGone = false; sim.radius[0] = bodies[0].radiusAU; sim.massMult[0] = 1; params.sunGravity = 1; if (focus === 0) params.focusMassExp = 0; refreshGui(); }
+    // after an explosion the Sun comes back with normal gravity, or the Earth would fall straight back in
+    if (sunMultBeforeBoom !== null) { sim.massMult[0] = 1; sunMultBeforeBoom = null; params.sunGravity = 1; if (focus === 0) params.focusMassExp = 0; refreshGui(); }
+    effects.reset();
+  }
+  function readMasses() {
+    params.G = sim.gMult; params.sunGravity = Math.min(10, sim.massMult[0]); params.focusMassExp = odd >= 0 ? 0 : Math.log10(Math.max(sim.massMult[focus], 0.01));
+    refreshGui();
+  }
+
+  // --- parallel universes (parallel.js, src/galaxy/lateral.js) ----------------------------------------------------------
+  let branch = null;        // in one: the masses at home, for "Back to today"
+  const ghost = createGhost({ scene, labelRoot, U });
+  // nothing has been blown up, swallowed, called in or made heavier: the system can be followed back in time
+  const pristine = () => !branch && !sunGone && !grudge.on && !effects.exploded && sim.gMult === 1
+    && BODIES.every((d, i) => (d.guest ? !sim.alive[i] : sim.alive[i] && sim.massMult[i] === 1));
+  const checkpoint = () => ({ state: capture(sim), odd: [...oddOn], t: sim.t });
+  // home: the checkpoint this is to come back to, or null: this is home
+  function install(state, home, shot = oddOn) {
+    const t = sim.t;
+    tidy(); put(sim, state);
+    shot.forEach((on, o) => { oddOn[o] = on; });
+    branch = home ? { massMult: Float64Array.from(home.state.massMult), gMult: home.state.gMult } : null;
+    if (home && t !== sim.t) sim.advance(t - sim.t); // the moments since it was worked out
+    if (!sim.alive[focus]) {
+      let to = sim.mergedInto[focus]; while (to >= 0 && !sim.alive[to]) to = sim.mergedInto[to];
+      bodies[focus].label.classList.remove('focus'); focus = Math.max(0, to); params.focus = BODIES[focus].name; bodies[focus].label.classList.add('focus');
+    }
+    settle(); clearTrails(); readMasses(); computeDisplay();
+    if (diagnostics) diagnostics = new Diagnostics(sim);
   }
 
   // --- layers: meteor showers and the satellite swarm ----------------------------------------------
@@ -844,6 +880,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       dots.set(i, b.group.position, { orbit, radius: radiusOf(i), dist: camera.position.distanceTo(b.group.position), pxPerRad, on: i > 0 && !!sim.alive[i] && !(i === EARTH && swarmOn) });
     });
     placeOdds(pxPerRad);
+    ghost.update(sunPos, camera, (i) => bodies[i].group.position);
     dots.commit(renderer.getPixelRatio());
     if (swarm) swarm.place(bodies[EARTH].group.position, radiusOf(EARTH), camera, labels, swarmReady);
     effects.update(paused ? 0 : dtReal, (i) => bodies[i].group.position, radiusOf(0));
@@ -957,6 +994,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     get swarmActive() { return !!swarm?.active; },
     get painting() { return bakeQueue.length; },
     dateMs, setDate, setFocus, resetSim, updateHud,
+    pristine, checkpoint, install, ghost, onDate: null,   // onDate: set by the page: another date has been set, which also ends a parallel universe
     // Take the camera, standing `rel` (layer units, from the Sun) away from the Sun, looking at the Sun
     take(rel) {
       owning = true; controls.enabled = true;

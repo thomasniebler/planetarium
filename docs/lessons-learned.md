@@ -127,3 +127,11 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Lesson / tradeoff:** before something is drawn closer up, ask again what its place is measured from and how finely it is rounded. Two browsers side by side found this, not a unit test.
 - **Second trap:** flying up to someone has more ends than arriving: they leave the system, land, or are already there when their exact place has not been sent yet. The first version simply stopped in the middle of space without a word.
 - **Not covered:** a real graphics card, real network delay, more than two visitors, following someone while they are between the stars.
+
+## 2026-12-23 · LL-25: Into another universe and back (Claude)
+
+- **Observation and evidence:** the lateral drive (#109) gets its neighbours by integrating the *running* system back a year, changing Jupiter and integrating forward again. With nothing changed, every body returns to within rounding (`tests/parallel.test.mjs` allows 1 km). About a second in Node for one neighbour.
+- **What surprised us:** replaying the recipe from the catalogue would have been simpler and wrong: the live view places the moons by the date, the replay does not, so they would have jumped on every crossing. And the planets hardly move: with 100 times Jupiter's mass the Earth is only 1.3 million km off after a year. What one sees is Jupiter's moons, which are all gone.
+- **Lesson / tradeoff:** a step backwards in time is a cheap way to a "what if" that meets the present exactly, as long as nothing has collided. And look at what an effect does to the picture before building a picture for it.
+- **Found while reading the diff again:** pressing R with the panel open would have left a neighbour worked out for another date. Whoever keeps a prepared state has to hear when the date is set.
+- **Not covered:** a real phone and a real graphics card; the panel itself has no automatic test, only the model behind it.
