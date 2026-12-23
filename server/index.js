@@ -1,6 +1,7 @@
 // The planetarium's meeting point: a small WebSocket service. It passes on who is where and keeps nothing: no database,
 // no log of visitors (the only file holds what the language model cost today). See README.md in this folder for the messages and for how to run it.
 import { createServer } from 'node:http';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { homedir } from 'node:os';
@@ -8,7 +9,10 @@ import { join } from 'node:path';
 import { createRooms } from './rooms.js';
 import { createRemarks, createPurse } from './remarks.js';
 
-const HOUSE = { path: '/live', origins: ['https://planetarium.thomas-niebler.de'], most: 200, mostPerAddress: 12, bytes: 512, perSecond: 15, burst: 45, tickMs: 100, skyMs: 1000, pingMs: 30000, backlog: 65536, remarks: null };
+// Private for now: only whoever has the link with the key gets in. This is the SHA-256 of a long random key, which does not give the key away.
+// Another key: `node -e "const c=require('crypto'),k=c.randomBytes(18).toString('base64url');console.log(k,c.createHash('sha256').update(k).digest('hex'))"`
+const DOOR = '9ac66f4864507435a9d6610f9aca40e2a186c70a2fb53efe4abfce69f37ec271';
+const HOUSE = { door: DOOR, path: '/live', origins: ['https://planetarium.thomas-niebler.de'], most: 200, mostPerAddress: 12, bytes: 512, perSecond: 15, burst: 45, tickMs: 100, skyMs: 1000, pingMs: 30000, backlog: 65536, remarks: null };
 
 export function createLive(options = {}) {
   const o = { ...HOUSE, ...options }, rooms = createRooms(), addresses = new Map();
@@ -33,11 +37,15 @@ export function createLive(options = {}) {
   const inside = /^(::ffff:)?(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)|^::1$|^f[cd]|^fe80:/i;
   const addressOf = (req) => { const a = String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1).trim(); return a && !inside.test(a) ? a : null; };
 
+  // the page sends the key as `Sec-WebSocket-Protocol: key.…`, so that it stands in no address and no log. door: null lets everybody in
+  const mayEnter = (req) => { if (o.door === null) return true; const key = /^key\.([\w-]{1,64})$/.exec(req.headers['sec-websocket-protocol'] ?? '')?.[1]; return !!key && timingSafeEqual(createHash('sha256').update(key).digest(), Buffer.from(o.door, 'hex')); };
+
   http.on('upgrade', (req, socket, head) => {
     const no = (code, why) => { socket.on('error', () => {}); socket.end(`HTTP/1.1 ${code} ${why}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`); };
     const address = addressOf(req);
     if (req.url?.split('?')[0] !== o.path) return no(404, 'Not Found');
     if (!o.origins.includes(req.headers.origin)) return no(403, 'Forbidden');
+    if (!mayEnter(req)) return no(401, 'Unauthorized');
     if (wss.clients.size >= o.most || address && (addresses.get(address) ?? 0) >= o.mostPerAddress) return no(503, 'Service Unavailable');
     wss.handleUpgrade(req, socket, head, (ws) => meet(ws, address));
   });
@@ -82,7 +90,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const { default: Anthropic } = await import('@anthropic-ai/sdk');
     remarks = createRemarks({ client: new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }), purse: createPurse({ limit: Math.min(1, Number(env.DAILY_USD ?? 1) || 0), file: env.SPENT_FILE ?? join(homedir(), '.planetarium-live-spent.json') }) });
   }
-  const live = createLive({ ...(origins?.length && { origins }), remarks });
+  const live = createLive({ ...(origins?.length && { origins }), ...(env.DOOR === 'open' && { door: null }), remarks });
   const port = await live.listen(Number(process.env.PORT) || 8765); console.log(`listening on port ${port}, remarks ${remarks ? 'on' : 'off'}`);
   for (const s of ['SIGTERM', 'SIGINT']) process.once(s, () => live.close().then(() => process.exit(0)));
 }

@@ -5,10 +5,10 @@ import { EMOTES, emoteOf } from './emotes.js';
 import { invitation, roomOf } from './place.js';
 
 // here(): { host, name, u } while standing on a world that is the same for everybody, { why } if it is not, null if not on foot
-export function createVisitors({ url, toast, emit, here, near = () => [], where = () => null, tellOf = () => '', ask = (text) => window.confirm(text), storage = () => window.localStorage, base = () => location.href, copy = (t) => navigator.clipboard.writeText(t), live = createLive({ url, storage }), every = setInterval }) {
+export function createVisitors({ url, key = null, toast, emit, here, near = () => [], where = () => null, tellOf = () => '', ask = (text) => window.confirm(text), storage = () => window.localStorage, base = () => location.href, copy = (t) => navigator.clipboard.writeText(t), live = createLive({ url, key, storage }), every = setInterval }) {
   let full = false, told = null, changed = () => {};
   const count = (n) => (n === 1 ? 'one other visitor' : `${n} other visitors`);
-  live.listen('status', (s) => { emit('visitors', s); changed(); if (s.online) toast(`Others can see you now, as ${s.name}. The name was rolled, complaints go to the dice.`, 6); else if (live.on) toast('The meeting point does not answer. You are alone for now; the page keeps trying.', 5); });
+  live.listen('status', (s) => { emit('visitors', s); changed(); if (s.online) toast(`Others can see you now, as ${s.name}. The name was rolled, complaints go to the dice.`, 6); else if (live.on) toast('The meeting point does not let us in: it is not there, or your link is no longer valid. You are alone for now; the page keeps trying.', 5); });
   live.listen('here', (m) => { full = false; emit('room', m); if (m.players) toast(`You are not alone here: ${count(m.players)} on ${m.room.split('/')[1]}.`, 6); });
   live.listen('full', (m) => { full = true; toast(`${m.room.split('/')[1]} is full. Nobody expected that. You can stay, but you will not see the others.`, 7); });
   live.listen('came', (p) => { emit('came', { name: p.name }); toast(`${p.name} has arrived on this world.`, 5); });
@@ -29,7 +29,7 @@ export function createVisitors({ url, toast, emit, here, near = () => [], where 
       toast(live.players.size ? `You: ${e.says}` : `You: ${e.says} Nobody is here to see it, but it was nicely done.`, 3); emit('emote', { name: live.me?.name ?? null, what, self: true }); return true;
     },
     key(code) { const n = /^(?:Digit|Numpad)([1-9])$/.exec(code); return !!n && api.emote(EMOTES[n[1] - 1].id); },
-    invite() { const at = here(), room = at?.name ? roomOf(at.host, at.name) : null; return room && at.u ? invitation(base(), room, at.u) : null; },
+    invite() { const at = here(), room = at?.name ? roomOf(at.host, at.name) : null; return room && at.u ? invitation(base(), room, at.u, key) : null; },
     async share() {
       const link = api.invite(); if (!link) { toast(here()?.why ?? 'Land somewhere first. An invitation needs a place to lead to.', 5); return null; }
       try { await copy(link); toast('Invitation copied. Whoever opens it lands a few steps from here.', 6); } catch { window.prompt('The invitation:', link); } return link;
