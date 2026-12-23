@@ -42,6 +42,7 @@ import { summitIn, squaresNear, summitText, createCross } from './summits.js';
 import { createLife, waysFor } from '../earth/life.js';
 import { COVER, loadHouses } from '../earth/data.js';
 import { signpost, townAt } from '../earth/towns.js';
+import { createMinimap, scalesFor, nextScale, COVERS } from './minimap.js';
 
 const EYE = 1.7;            // m
 const TRAP_DOWN = 'That was a speed camera. In Germany this is a criminal offence (§ 316b), and the next one is already being put up.';
@@ -215,9 +216,10 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   }
   // what is there at (x, z), as shares; h: height above the globe, if it is known already
   const lies = { place: 0, terran: 0, desert: 0, ice: 0, ocean: 0, rock: 0, lava: 0, city: 0 }, onMap = { sea: 0, ice: 0, dry: 0, rugged: 0, high: 0 };
-  function soil(x, z, h = null) {
+  const soil = (x, z, h = null) => soilAt(placeUnder(S.hf.frame, x, z), h, x, z);
+  function soilAt(u, h, x, z) {
     const f = S.hf.field, k = f.p.kind, w = lies; for (const i in w) w[i] = 0;
-    const u = placeUnder(S.hf.frame, x, z), c = f.cover(u, onMap);
+    const c = f.cover(u, onMap);
     if (!c) { onMap.rugged = 0; w[S.world.skins[0]?.id ?? k] = 1; return w; }
     if (!f.p.living) { w[k] = 1; w.ice = k === 'ice' ? 1 : c.ice; if (k !== 'ice') w[k] -= c.ice; return w; }
     const snow = S.spec.site?.real ? S.spec.site.snowM : 0, white = snow ? Math.max(c.ice, smooth(snow - 150, snow - 50, h ?? S.hf.H(x, z) - S.hf.frame.sag(x, z))) : c.ice, rest = 1 - white;
@@ -368,6 +370,45 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (t && t !== S.town) { S.town = t; say(`${t}, says the yellow sign.`, 4); }
   }
   const farAs = (m) => (m < 1000 ? `${Math.round(m)} m` : `${m < 1e5 ? (m / 1000).toFixed(1) : Math.round(m / 1000).toLocaleString('en')} km`);
+  // ---- the map in the corner (minimap.js) ------------------------------------------------------------------------------------
+  // m to its rim: one for walking and one for driving, each as it was last chosen
+  const mapR = { walk: 200, drive: 800 }, onFoot = () => (car.driving ? 'drive' : 'walk'), minimap = createMinimap({ tap: () => zoomMap() });
+  const mapScale = () => { const all = scalesFor(S.hf.R), r = mapR[onFoot()]; return all.findLast((q) => q <= r) ?? all[0]; };
+  const mapOn = () => hud?.mapOn?.() ?? true;
+  function zoomMap(r = null) {
+    if (!S.active || S.spec.kind === 'gas' || !mapOn()) return false;
+    mapR[onFoot()] = r === null ? nextScale(S.hf.R, mapScale()) : scalesFor(S.hf.R).reduce((a, b) => (Math.abs(b - r) < Math.abs(a - r) ? b : a)); return true;
+  }
+  // What is marked. Who might attack is left out (they would not be much of a surprise), and so is the speed camera:
+  // in Germany a device that warns of them must not be used at the wheel (§ 23 StVO).
+  let marked = [], markT = 0;
+  function mapMarks(dt) {
+    if ((markT -= dt) <= 0) {
+      markT = 0.25; const kind = { ship: 'ship', rover: 'rover', item: 'item', visitor: 'visitor', sage: 'folk', alien: 'animal', animal: 'animal' };
+      marked = things().filter((t) => kind[t.what] && !t.dangerous && t.what !== 'ship').map((t) => ({ what: kind[t.what], name: t.what === 'visitor' ? t.name : null, p: t.p }));
+      if (S.spec.kind !== 'gas') marked.unshift(...tops.list.map((t) => ({ what: 'summit', name: t.name, p: t.cross?.position ?? t })));
+      marked.unshift(...(S.world.towers?.marks.list ?? []).map((m) => ({ what: 'sight', name: m.name, p: m })));
+      marked.unshift(...(towns()?.ways ?? []).map((w) => ({ what: 'town', name: w.name, p: { x: S.pos.x + w.x, z: S.pos.z + w.z } })));
+    }
+    const out = marked.map(({ what, name, p }) => { const dx = p.x - S.pos.x, dz = p.z - S.pos.z; return { what, name, m: Math.hypot(dx, dz), left: turn(dx, dz) }; });
+    if (!S.incoming) out.push({ what: 'ship', ...shipWay() }); return out;
+  }
+  // the colour or the kinds of the ground at a place of the globe
+  const CITY = [0.2, 0.21, 0.24];
+  function landAt(u, h) {
+    const p = S.world.place, ax = p && S.hf.field.local?.axes, q = ax && inPlace(ax, S.hf.R, u); if (q && p.mapped(q[0] - p.ox, q[1] - p.oz)) return COVERS[p.cover(q[0] - p.ox, q[1] - p.oz)] ?? COVERS[COVER.field];
+    return S.spec.kind === 'city' ? CITY : soilAt(u, h);
+  }
+  function drawMap(dt) {
+    if (S.glide || S.lift || !mapOn() || renderer.xr.isPresenting) { minimap.hide(); return; }
+    const w = S.world, f = S.hf.frame, { x, z } = S.pos, yaw = car.driving ? car.yaw() : S.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), gas = S.spec.kind === 'gas', local = S.hf.field.local, city = w.towers, ways = w.life?.ways ?? null;
+    minimap.update(dt, {
+      world: w, field: gas ? null : S.hf.field, frame: f, globe: globe(), u: placeUnder(f, x, z), ahead: placeUnder(f, x + 10 * fx, z + 10 * fz), x, z, lead: S.vel.x ** 2 + S.vel.z ** 2 > 25 ? [fx, fz] : null,
+      r: gas ? 200 : mapScale(), skins: () => w.skins.map((k) => ({ id: k.id, colors: k.spec.colors })), land: landAt, look: w.skins.map((k) => k.id).join(), ink: `${w.place?.place.tiles.size}|${!!ways}|${S.tally.buildings}`,
+      town: w.place && local ? { place: w.place.place, ways, axes: local.axes, R: S.hf.R } : null, city: city ? { city, where: (a, b) => placeUnder(f, a, b), x, z, dens: S.spec.life?.cityDensity ?? 0.8 } : null,
+      deck: gas ? { m: Math.hypot(x, z), left: turn(-x, -z), r: PLATFORM_R } : null, marks: () => mapMarks(0.03), back: gas ? `#${new THREE.Color().fromArray(S.spec.colors.ground).multiplyScalar(0.45).getHexString()}` : '#1b212c',
+    });
+  }
   // ---- summits (summits.js) --------------------------------------------------------------------------------------------------
   // Once a second: which are near, a cross on each, and who has just arrived on one. One square is searched at a time.
   const tops = { at: null, todo: [], list: [], near: null, been: new Set() };
@@ -824,7 +865,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     descent.close();
     car.leave();
     disposeWorld();
-    S.active = false;
+    S.active = false; minimap.clear();
     camera.fov = 70;
     scene.fog = null;
     sky.clear();
@@ -978,6 +1019,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (!down || e.repeat) return;
     if (e.code === 'KeyO' && trap.object()) return;
     if (e.code === 'KeyM') { hud?.toggleSound?.(); return; }
+    if (e.code === 'KeyK' && !e.ctrlKey && !e.metaKey) { zoomMap(); return; }
     if (e.code === 'KeyN') { S.events.push({ type: 'mountains' }); return; }
     if (visitors?.key(e.code)) return;
     if (car.driving) {
@@ -1572,6 +1614,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
         sayOnce('wisehello', `${c.name} (${people().name}): “${remark(c, known ?? pick(people().hello).replace('{n}', String(2 + Math.floor(Math.random() * 6))), known ? 'memory' : 'hello')}”`, 7, 20);
       }
     }
+    drawMap(dt);
     S.panelT -= dt;
     if (S.panelT <= 0) { S.panelT = 0.5; passing(); judge(); townSign(); if (S.t >= sayEnd) speakUp(); updatePanel(); }
     return S.events.shift() || null;
@@ -1638,7 +1681,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     camera.quaternion.slerpQuaternions(g.quat, end.quat, k); camera.fov = g.fov + (end.fov - g.fov) * k; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     ship.visible = Math.hypot(camera.position.x - ship.position.x, camera.position.z - ship.position.z) > 2.6;
     if (g.t < g.T) return;
-    if (S.lift) { S.events.push({ type: 'takeoff', soft: true }); S.active = false; } else { ship.visible = true; camera.fov = 70; camera.updateProjectionMatrix(); }
+    if (S.lift) { S.events.push({ type: 'takeoff', soft: true }); S.active = false; minimap.clear(); } else { ship.visible = true; camera.fov = 70; camera.updateProjectionMatrix(); }
     S.glide = null;
   }
 
@@ -1890,6 +1933,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     // where one is on the planet (degrees), and the ship from here: metres over the ground, degrees to the right
     get at() { const h = here(); if (!S.active) return null; const w = shipWay(), t = summitWay(); return { ...(h && { lat: +h.lat.toFixed(4), lon: +h.lon.toFixed(4) }), what: S.spec.site?.what ?? S.spec.kind, ...(S.spec.kind !== 'gas' && { heightM: Math.round(heightHere()), summit: t && { name: t.name, invented: t.invented, heightM: t.heightM, distM: t.distM, bearingDeg: Math.round(-t.left * 180 / Math.PI), x: Math.round(t.x), z: Math.round(t.z) } }), ship: { distM: Math.round(w.m), bearingDeg: Math.round(-w.left * 180 / Math.PI) }, ...((q) => q && { town: q.town, towns: q.ways.map((v) => ({ name: v.name, distM: v.distM, bearingDeg: Math.round(-turn(v.x, v.z) * 180 / Math.PI), x: Math.round(S.pos.x + v.x), z: Math.round(S.pos.z + v.z) })) })(towns()) }; },
     get active() { return S.active; },
+    // the map in the corner: metres from the middle to the rim, or null; zoomMap(m): the nearest scale, without a number the next one
+    get map() { return S.active && mapOn() ? { radiusM: S.spec.kind === 'gas' ? 200 : mapScale() } : null; }, zoomMap,
     get inventory() { return S.inventory; },
     set inventory(v) { S.inventory = Array.isArray(v) ? v : []; updatePanel(true); },
     get tally() { return S.tally; },
@@ -1899,7 +1944,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     // dev/test hooks
     _debug: {
       state: S, fire, jump, interact, dropItem, dump, drink,
-      setDetail, car, trap, deed,
+      setDetail, car, trap, deed, minimap,
       setView(yaw, pitch) { S.yaw = yaw; S.pitch = pitch; },
       info: () => ({ pos: S.pos.toArray(), vel: S.vel.toArray(), grounded: S.grounded, enterMs: S.enterMs, day: S.day,
         alive: S.world?.creatures.list.filter((c) => c.alive).length, tally: { ...S.tally }, inventory: [...S.inventory] }),

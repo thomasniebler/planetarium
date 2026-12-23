@@ -24,6 +24,6 @@ In this table Mercury ends in the first giant phase, Venus in the second (by the
 - Habitable zone: 1.1 to 0.53 times today's sunlight (Kasting et al. 1993), scaled with the Sun's brightness only, not its colour.
 - *Seas evaporate* at 1.1, *dry* at 1.4 times today's sunlight. Clouds and the carbon cycle may shift this by hundreds of millions of years.
 - *Rock melts*: 1,400 K where the Sun stands overhead, without air to carry heat away.
-- What the dry and the molten Earth look like is made up, and today's continents are shown at every age.
+- What the dry and the molten Earth look like is made up, and today's continents are shown at every age. The stars and meteor showers around are today's as well.
 
 Tests: `node --test tests/sun-life.test.mjs` (published rows, L = 4πR²σT⁴, the second model, the ends of the table, orbits and tides).

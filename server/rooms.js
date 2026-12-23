@@ -34,10 +34,13 @@ export function pose(m) {
 const MODES = ['ground', 'ship', 'look', 'away'], NAME = /^[\p{L}\p{N} .+\-*'’()\[\]:]{1,40}$/u;
 const three = (v, most) => Array.isArray(v) && v.length === 3 && v.every((x) => Number.isFinite(x) && Math.abs(x) <= most);
 export function whereabouts(m) {
-  const { mode, star, near, u, rel, pc } = m ?? {}; if (!MODES.includes(mode)) return null; const out = { mode };
+  const { mode, star, near, u, rel, pc, q, burn } = m ?? {}; if (!MODES.includes(mode)) return null; const out = { mode };
   for (const [k, v] of [['star', star], ['near', near]]) if (v !== undefined) { if (typeof v !== 'string' || !NAME.test(v)) return null; out[k] = v; }
   if (u !== undefined) { const d = direction(u); if (!d) return null; out.u = d; }
   for (const [k, v, most] of [['rel', rel, 1e6], ['pc', pc, 1e8]]) if (v !== undefined) { if (!three(v, most)) return null; out[k] = v; }
+  // how a ship is turned, and whether its engines run
+  if (q !== undefined) { if (!Array.isArray(q) || q.length !== 4 || !q.every(Number.isFinite) || Math.abs(Math.hypot(...q) - 1) > 0.02) return null; out.q = q; }
+  if (burn !== undefined) { if (burn !== true) return null; out.burn = true; }
   return out;
 }
 
@@ -59,7 +62,7 @@ const precisePlace = at => ({ ...coarsePlace(at),
   ...(at.mode === 'ship' && !at.pc && at.rel && { rel: at.rel }),
   ...(at.mode === 'ship' && at.pc && { pc: at.pc }) });
 const systemPlace = (at, receiver) => ({ ...coarsePlace(at),
-  ...(scope(receiver) && at.mode === 'ship' && scope(at) === scope(receiver) && at.rel && { rel: at.rel }) });
+  ...(scope(receiver) && at.mode === 'ship' && scope(at) === scope(receiver) && at.rel && { rel: at.rel, ...(at.q && { q: at.q }), ...(at.burn && { burn: true }) }) });
 
 export function createRooms() {
   const people = new Map(), rooms = new Map(), gone = new Set(); let next = 1;

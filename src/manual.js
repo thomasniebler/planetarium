@@ -18,7 +18,7 @@ const SECTIONS = [
     or select a star and press <b>B</b>.</p>
     <p>The panel on the right has every setting. The line at the bottom always shows the keys for what you are doing.</p>`],
   ['touch', 'On a phone or tablet', `
-    <p>Buttons appear as soon as you touch the screen, and only those that do something where you are. <b>More</b> has the rest. On a small screen, <b>Menu</b> has the viewpoints, search, this manual and the settings.</p>
+    <p>Buttons appear as soon as you touch the screen, and only those that do something where you are. <b>More</b> has the rest. On a small screen, <b>Menu</b> has the viewpoints, search, this manual and the settings. Tap the round map for another scale.</p>
     <table>
       <tr><td>In space</td><td>drag to turn, two fingers to zoom and move, tap a name to fly there</td></tr>
       <tr><td>Spaceship</td><td>drag to steer, hold <b>Faster</b> or <b>Slower</b>; tap a name to turn towards it, <b>Fly there</b> does the rest; <b>Land</b> goes down to the nearest body</td></tr>
@@ -101,7 +101,13 @@ const SECTIONS = [
       <tr><td>V</td><td>call the rover to you</td></tr>
       <tr><td>B</td><td>call the ship to you, from anywhere on the planet (you can walk or drive all the way round)</td></tr>
       <tr><td>N</td><td>to the foot of the highest mountain near by (on Earth: the measured Grossglockner; elsewhere mountains and their names are invented). There is a book on every summit</td></tr>
+      <tr><td>K</td><td>the map in the corner: another scale (or tap the map). See below</td></tr>
     </table>
+    <h4>The map</h4>
+    <p>Every world has one, in the corner. The way you look is up, N is north. It is read off the same ground you walk on, so hills, craters, lakes, lava and canals are where it says; round Würzburg it has the
+    real streets, railways and houses, on city worlds the boulevards, parks and towers. Marked are the ship (orange, at the rim with its distance when it is further away), the rover (blue), summits, landmarks, towns, things to pick up,
+    peaceful beings and other visitors (green). Not marked: whoever might want to eat you, and the speed camera on Mars, since devices that warn of those are not allowed at the wheel in Germany (§ 23 StVO).
+    Over a gas giant there is only your platform. That is accurate. <i>View → Map</i> in the settings hides it.</p>
     <h4>The rover</h4>
     <p>It waits next to the ship on every world with solid ground. Walk up to it and press E. How fast it gets depends on the real air
     (about 60 km/h on Venus, over 300 on the Moon), how far it jumps on the real gravity. It also floats. Ground-only stability assistance holds the direction you steer; sharp turns reduce speed automatically.

@@ -113,7 +113,22 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap:** on a planet of 700 km radius a change of frame moves things by 4.5 m, on Mars by 1 m. The small one makes a mistake stand out from ordinary movement.
 - **Not covered:** normal quality (grass, stones, clouds), workers, pictures, flights and take-off (#65 would not have been caught), Würzburg and the Grossglockner with their measured ground, dust in the air, and city worlds in the frame test, since they deal out their houses anew.
 
-## 2026-12-23 · LL-23: The life of the Sun (Claude)
+## 2026-12-23 · LL-23: A map that owes nothing to the frame (Claude)
+
+- **Observation and evidence:** the map on the ground (`src/surface/minimap.js`) shows every world without a line of its own for any of them, because LL-12's height function answers for any place and any grid. A finished sheet hangs on a place of the globe instead of the frame of the moment, so it is not in `reframe` and cannot be forgotten there.
+- **What surprised us:** the sampling was cheap (160 × 160 heights, spread over many pictures); the ink was not. Drawing Würzburg's streets and houses in one go held one picture up for 45 ms, stroke by stroke on a second sheet at most 25 ms (software canvas, once per sheet). The mean over a drive at 326 km/h was 0.2 ms per picture.
+- **Lesson / tradeoff:** tie new things to the globe where they do not have to stand in the scene. And measure the worst picture, not only the mean.
+- **Not covered:** a real phone. The knobs are `N`, `SHEET` and `SLICE`.
+
+## 2026-12-23 · LL-24: Two pages do not agree where a moon is (Claude)
+
+- **Observation and evidence:** other visitors' ships are now drawn in flight (`src/galaxy/mates.js`). Places in space used to count from the nearest body. Every page has its own date, so near Mars, with Phobos the nearest, the same report put a ship somewhere else on each page. They now count from the body a ship moves along with (`pilot.state.ref`).
+- **What we expected / what surprised us:** as marks on the sky nobody noticed. Drawing a ship 11 m long at 60 m made an old inaccuracy visible at once.
+- **Lesson / tradeoff:** before something is drawn closer up, ask again what its place is measured from and how finely it is rounded. Two browsers side by side found this, not a unit test.
+- **Second trap:** flying up to someone has more ends than arriving: they leave the system, land, or are already there when their exact place has not been sent yet. The first version simply stopped in the middle of space without a word.
+- **Not covered:** a real graphics card, real network delay, more than two visitors, following someone while they are between the stars.
+
+## 2026-12-23 · LL-25: The life of the Sun (Claude)
 
 - **A second source changed the text, not the code.** With the numbers of one paper the Earth is swallowed in the first giant phase, with the MIST 2.5 table it stays just outside until the second, with MIST 1.2 it is swallowed there. All are published. *Lesson:* before a page states a fate, compare two sources, and where they differ say so next to the result.
 - **Model star is not the Sun.** One solar mass at 4.57 billion years is 7 % too bright in the table, more than half of the 10 % that ends the seas. Taken as it is, the seas would go in 0.3 instead of 1 billion years. *Lesson:* use the model for the change, not for the level, and write down which.

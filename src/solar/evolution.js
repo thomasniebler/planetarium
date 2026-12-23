@@ -58,7 +58,9 @@ export function tidalRate(sun, a, planetMass) {
 const PLANETS = BODIES.filter((b) => b.el && !b.guest);
 const M0 = sunAt(TODAY_GYR).mass;
 // When each one ends inside the Sun: at (without tides), withTides (estimate); null: not before the table ends
-const FATE = Object.fromEntries(PLANETS.map((b) => {
+// (worked out once, when first asked for: it takes a moment)
+let fates = null;
+const fate = () => (fates ??= Object.fromEntries(PLANETS.map((b) => {
   const [a0, e] = b.el; let at = null, withTides = null, lost = 1;   // lost: the orbit's size with tides / without
   for (let i = 1; i < n && at === null; i++) {
     const from = TRACK.age[i - 1], step = (TRACK.age[i] - from) / 40;
@@ -71,15 +73,15 @@ const FATE = Object.fromEntries(PLANETS.map((b) => {
     }
   }
   return [b.name, { at, withTides }];
-}));
-export const fateOf = (name) => FATE[name] ?? null;
+})));
+export const fateOf = (name) => fate()[name] ?? null;
 
 // The planets at an age. state: 'orbit'; 'swallowed': inside the Sun, or was before; 'unsure': still outside by this model,
 // but by the estimate the tides it leaves out have already pulled it in
 export function planetsAt(age) {
   const s = sunAt(age);
   return PLANETS.map((b) => {
-    const [a0, e] = b.el, a = a0 * M0 / s.mass, f = FATE[b.name], state = f.at !== null && age >= f.at ? 'swallowed' : f.withTides !== null && age >= f.withTides ? 'unsure' : 'orbit';
+    const [a0, e] = b.el, a = a0 * M0 / s.mass, f = fate()[b.name], state = f.at !== null && age >= f.at ? 'swallowed' : f.withTides !== null && age >= f.withTides ? 'unsure' : 'orbit';
     return { name: b.name, a, e, state, flux: s.luminosity / a ** 2, inZone: a >= s.hz[0] && a <= s.hz[1] };
   });
 }

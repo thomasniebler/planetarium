@@ -64,6 +64,7 @@ import { EMOTES } from '../net/emotes.js';
 import { readInvitation, beside, roomOf, liveKey } from '../net/place.js';
 import { describe, wayTo, canLocate, resolveWay } from '../net/whereabouts.js';
 import { createMap } from '../net/map.js';
+import { createMates, SEEN as MATE_SEEN } from './mates.js';
 import { createVoice, CONSENT } from '../surface/voice.js';
 import { daysAt } from '../solar/spin.js';
 import { ODDITIES, oddityIndex } from '../solar/oddities.js';
@@ -90,7 +91,7 @@ const params = {
   speedExp: Number((FAR_START && query.get('speed')) || 2),
   paused: query.has('paused') || (FAR_START && !(query.has('run') || query.has('t') || query.has('speed'))),
   focus: 'Local Group', goto: '–', constellation: '–',
-  brightness: 0.7, paths: true, labels: true, sound: false,
+  brightness: 0.7, paths: true, labels: true, map: true, sound: false,
   constellations: true, photos: true, milkyway: true, exo: true, web: true,
   rewind: 0, // 0 = today … 1 = the Big Bang (log scale in redshift)
   lightTime: query.get('light') !== '0', novaExp: -1.6, disk: query.get('disk') !== '0',
@@ -600,7 +601,7 @@ function travel(name) {
   return trip.id;
 }
 function arrive() {
-  const { name, id } = trip;
+  const { name, id } = trip; if (chasing?.trip === id) chasing.there = performance.now();
   endTrip(true); setThrottle(0);
   if (!craft.local) { ship.stop(); toast(name === SGR_NAME ? 'Hovering 30 Schwarzschild radii from Sagittarius A*. Watch the gravity as you go closer: W, slowly.' : `Arrived at ${name}.`, 9); }
   emitApi('arrive', { name, trip: id });
@@ -612,6 +613,10 @@ function tripFrame() {
   if (craft.local) {
     const st = LL().pilot.state;
     if (st.aim < 0 && !st.far || st.throttle <= 0) { endTrip(); return; }
+    if (st.far && st.gap) {
+      const P = LL().pilot.position([0, 0, 0]), B = st.far([0, 0, 0]);
+      if (Math.hypot(B[0] - P[0], B[1] - P[1], B[2] - P[2]) < st.gap * 1.2) { const { name } = trip; arrive(); LL().pilot.aimFar(null); toast(`You are flying next to ${name}.`, 6); }
+    }
     if (st.aim >= 0) {
       const P = LL().pilot.position([0, 0, 0]), B = LL().bodyAU(st.aim, tmpA);
       if (st.hold && Math.hypot(B.x - P[0], B.y - P[1], B.z - P[2]) < st.hold * 1.03) arrive();
@@ -997,6 +1002,7 @@ fView.add(params, 'focus', FOCI).name('Focus').onChange(setFocus);
 fView.add(params, 'brightness', 0.2, 5, 0.01).name('Brightness');
 fView.add(params, 'paths').name('Galaxy paths');
 fView.add(params, 'labels').name('Labels').onChange((v) => { labelRoot.style.display = v ? '' : 'none'; });
+const mapCtl = fView.add(params, 'map').name('Map (on the ground)');
 
 gui.add(params, 'sound').name('Sound (M)').onChange((v) => setSound(v));
 gui.add({ forget: () => forgetMe() }, 'forget').name('Forget me (city peoples)');
@@ -1173,8 +1179,8 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
 skyReady.then(refreshSearch);
 const HELP_EARTH = 'drag: look around · wheel: zoom in · click a name: turn to it · E or Esc: back into space · ?: manual';
 const HELP_SHIP = 'W / S or wheel: faster / slower · drag or arrows: steer · Q / E: roll · click a name: turn towards it · J: fly there by itself · space: fire · Y: switch weapon · V: ship view · X: stop · G: next drive · , / . : time-lapse · R: relativistic view · Esc: leave the ship · ?: manual';
-const HELP_DRIVE = 'W A S D or arrow keys: drive · Shift: booster · Space: handbrake; in the air, with W A S D: tricks · C: view · L: lights · R: upright · F or click: laser · E: get out · ?: manual';
-const HELP_WALK = 'click: look with the mouse (Esc frees it) · W A S D: walk · Shift: run · space: jump · C: dive (in water) · F or click: laser · E: pick up / talk · G: drop · H: drink · P: you know · V, B: call the rover, the ship · T at the ship: take off · ?: manual';
+const HELP_DRIVE = 'W A S D or arrow keys: drive · K: map scale · Shift: booster · Space: handbrake; in the air, with W A S D: tricks · C: view · L: lights · R: upright · F or click: laser · E: get out · ?: manual';
+const HELP_WALK = 'click: look with the mouse (Esc frees it) · W A S D: walk · Shift: run · space: jump · C: dive (in water) · F or click: laser · E: pick up / talk · G: drop · H: drink · P: you know · K: map scale · V, B: call the rover, the ship · T at the ship: take off · ?: manual';
 const HELP_LOCAL = 'W / S or wheel: throttle · Shift: boost · drag or arrows: steer · Q / E: roll · click a name (a planet or a star): turn towards it · J: fly there by itself · L: land on the nearest body · space: fire · Y: switch weapon · V: ship view · X: stop · Esc: leave the ship · ?: manual';
 let shipInfo = null;
 const fmtYears = (y) => (y < 60 / 3.15576e7 ? `${(y * 3.15576e7).toPrecision(2)} seconds` : y < 3600 / 3.15576e7 ? `${(y * 525960).toFixed(1)} minutes` : y < 1 / 365.25 ? `${(y * 8766).toFixed(1)} hours` : y < 1 ? `${(y * 365.25).toFixed(1)} days` : y < 1e4 ? `${y.toFixed(y < 100 ? 2 : 0)} years`
@@ -1337,7 +1343,7 @@ const tally = { galaxies: 0, creatures: 0, sages: 0, buildings: 0, rocks: 0, tre
 const gravityPanel = createGravityPanel(document.getElementById('gravity'));
 let carrying = [];                 // what the astronaut has with them, from world to world
 let surface = null, surfaceLoading = null, onSurface = null, surfacePanel = '';
-const surfaceHud = { say: (text, seconds = 5) => toast(text, seconds), setPanel: (html) => { surfacePanel = html; }, soundOn: () => params.sound, toggleSound: () => setSound(!params.sound) };
+const surfaceHud = { say: (text, seconds = 5) => toast(text, seconds), setPanel: (html) => { surfacePanel = html; }, soundOn: () => params.sound, toggleSound: () => setSound(!params.sound), mapOn: () => params.map };
 
 // on board, close over a planet: it fills the view, and the stars' names would float on top of it
 const planetBelow = () => { if (!craft.local) return false; const L = LL(), st = L.pilot.state; return st.nearest > 0 && st.alt < 0.6 * L.radiusAU(st.nearest); };
@@ -1409,14 +1415,14 @@ function atHome(run) {
 }
 function oops(on) { return atHome(() => { const was = solar.sunGone; if (solar.oops(on) !== was) emitApi('oops', { sun: !solar.sunGone }); }); }
 // --- the Sun's whole life (src/solar/evolution.js), with a timeline over the scene ------------------------------------
-const sunPanel = createSunPanel(document.getElementById('sun-life'), { setAge: ageSun, close: () => solar.stopAging(), look: (name) => solar.setFocus(name), when: solar.whenText });
+let sunPanel = null; // made when it is first opened
 function ageSun(age) {
   let now; try { now = solar.setAge(age); } catch (e) { if (e instanceof RangeError) return null; throw e; }
   for (const body of now.eaten) emitApi('engulfed', { body, age });
   if (now.eaten.length) toast(`${now.eaten.join(' and ')} ${now.eaten.length > 1 ? 'are' : 'is'} inside the Sun now.`, 6);
   return now;
 }
-solar.onYoung = () => { sunPanel.hide(); if (location.hash === '#sun') history.replaceState(history.state, '', location.pathname + location.search); emitApi('sunlife', { on: false }); };
+solar.onYoung = () => { sunPanel?.hide(); if (location.hash === '#sun') history.replaceState(history.state, '', location.pathname + location.search); emitApi('sunlife', { on: false }); };
 // age: billion years; true: open the timeline today; false: back to today; nothing: only tell
 function sunLife(age) {
   const tell = () => { const a = solar.aging; return a && { age: a.age, mass: a.mass, radius: a.radius, radiusAU: a.radiusAU, luminosity: a.luminosity, tempK: a.tempK, hz: [...a.hz], phase: a.phase, earth: { state: a.earth.state, stage: a.earth.stage, distanceAU: a.earth.a, sunlight: a.earth.flux } }; };
@@ -1425,6 +1431,7 @@ function sunLife(age) {
   const to = age === true ? solar.aging?.age ?? TODAY_GYR : Number(age);
   if (!(to >= START_GYR && to <= END_GYR)) return null;
   if (solar.swarmActive) { toast('Switch off the satellite swarm first: it would not survive this.'); return null; }
+  sunPanel ??= createSunPanel(document.getElementById('sun-life'), { setAge: ageSun, close: () => solar.stopAging(), when: solar.whenText });
   const go = () => { const fresh = !solar.aging; if (fresh) solar.setFocus('Sun'); ageSun(to); if (fresh) solar.setFocus('Sun'); sunPanel.show(to); emitApi('sunlife', { on: true, age: to }); };
   atHome(go);
   return tell();
@@ -1623,8 +1630,10 @@ function whereIAm() {
   if (layer && !asEverybodySees(layer)) return { mode: 'away' };
   if (onSurface) { const u = surface?.active && surface.spot; return u ? named({ mode: 'ground', star, near: bodyName(onSurface.body), u: u.map((v) => +v.toFixed(7)) }) : null; }
   if (craft.local) {
-    const L = LL(), i = Math.max(0, L.pilot.state.nearest), P = L.pilot.position([0, 0, 0]), B = L.bodyAU(i, tmpA);
-    return named({ mode: 'ship', star, near: bodyName(i), rel: [P[0] - B.x, P[1] - B.y, P[2] - B.z].map((v) => +v.toPrecision(6)) });
+    // from the body the ship moves along with, not the nearest one: a moon is elsewhere on another page's date
+    const L = LL(), i = Math.max(0, L.pilot.state.ref);
+    return named({ mode: 'ship', star, near: bodyName(i), rel: L.pilot.state.rel.map((v) => +v.toFixed(12)),       // (to 15 cm: one can fly next to each other)
+      q: L.pilot.quat.toArray().map((v) => +v.toFixed(3)), ...(Math.abs(L.pilot.state.throttle) > 0.01 && { burn: true }) });
   }
   if (craft.on) return { mode: 'ship', pc: tmpA.subVectors(camera.position, sunWorld).multiplyScalar(1000).toArray().map((v) => +v.toPrecision(8)) };
   return named({ mode: 'look', near: sight.on ? sight.home?.name ?? 'Earth' : solar.owns ? solar.focusName : realFocus?.name ?? params.focus });
@@ -1645,7 +1654,7 @@ function toPlayer(p, out) {
 }
 const playerV = new THREE.Vector3();
 const playerMap = visitors && createMap({
-  root: labelRoot, live: visitors.live, know: knowPlaces, distance: distanceText, go: followPlayer,
+  root: labelRoot, live: visitors.live, know: knowPlaces, distance: (au) => (au * AU_M < 1000 ? `${Math.round(au * AU_M)} m` : distanceText(au)), go: followPlayer,
   here: () => (craft.local === 'exo' ? exoHost.name : camera.position.distanceTo(sunWorld) / AU_KPC < TAKE ? 'Sun' : null),
   toScreen(p) {
     const v = toPlayer(p, playerV); if (!v) return null; const au = v.length(); v.applyQuaternion(tmpQ.copy(camera.quaternion).invert());
@@ -1653,10 +1662,47 @@ const playerMap = visitors && createMap({
     const f = Math.tan(camera.fov * RAD / 2), x = v.x / (-v.z * f * camera.aspect), y = v.y / (-v.z * f); return Math.abs(x) < 1.02 && Math.abs(y) < 1.02 ? { x: (x * 0.5 + 0.5) * innerWidth, y: (0.5 - y * 0.5) * innerHeight, au } : null;
   },
 });
+// ---- their ships, when they are near enough to be seen (mates.js), and flying up to one of them
+const mates = visitors && createMates(), GAP = 60 / AU_M;      // m: this close, and no closer
+const besideOf = (p) => (craft.local === 'exo' && p.near === exoHost.name ? 0 : localIndex(p.near));       // the body its place is counted from
+const inMySystem = (p) => p?.mode === 'ship' && !!p.rel && !!craft.local && p.star === (craft.local === 'exo' ? exoHost.name : 'Sun') && besideOf(p) !== undefined;
+const mateV = new THREE.Vector3(), layerAt = (p, out) => { const L = LL(), i = besideOf(p), at = visitors.live.relOf(p), b = L.bodyAU(i, mateV); out[0] = b.x + at[0]; out[1] = b.y + at[1]; out[2] = b.z + at[2]; return out; };       // AU, the axes of the system
+let matesNear = [];
+function drawMates(show) {
+  matesNear = []; if (!mates) return; if (!show || !craft.local || vr.state.presenting || !visitors.on) { mates.clear(); return; }
+  const L = LL(), P = L.pilot.position([0, 0, 0]), Q = craft.local === 'exo' ? tmpQ.identity() : tmpQ.copy(SOLAR_Q), at = (x, y, z) => new THREE.Vector3(x - P[0], y - P[1], z - P[2]).applyQuaternion(Q).multiplyScalar(AU_M);
+  const list = []; let body = null, star = null;
+  for (const p of visitors.live.everyone.values()) {
+    if (!inMySystem(p)) continue; const o = layerAt(p, [0, 0, 0]), m = at(...o); if (m.length() > MATE_SEEN) continue; matesNear.push(o);
+    if (!list.length) {
+      const i = Math.max(0, L.pilot.state.nearest), b = L.bodyAU(i, new THREE.Vector3()); if (i > 0) body = { at: at(b.x, b.y, b.z), r: L.radiusAU(i) * AU_M };
+      if (craft.local === 'exo' || !solar.sunGone) { L.bodyAU(0, b); star = at(b.x, b.y, b.z); }
+    }
+    const t = visitors.live.turnOf(p) ?? [0, 0, 0, 1]; list.push({ id: p.id, at: m, quat: new THREE.Quaternion(...t).premultiply(Q), burn: p.burn, body, star });
+  }
+  for (const l of [solar, exoLayer]) if (l?.pilot) l.pilot.others = () => (l === LL() ? matesNear : []);
+  mates.render(renderer, list, camera.quaternion, camera.fov, camera.aspect);
+}
+let chasing = null;      // { id, trip, name }: on the way to somebody's ship
+function chase() {
+  if (!chasing) return; const p = visitors.live.everyone.get(chasing.id);
+  if (!trip && chasing.there && !chasing.last && performance.now() - chasing.there < 5000) {      // already where they are said to be, but not yet told where exactly
+    if (!inMySystem(p)) return; trip = { id: ++trips, name: chasing.name, body: null }; chasing.trip = trip.id;
+  }
+  if (!trip || trip.id !== chasing.trip) { chasing = null; return; }                 // next to them, or steered away by hand
+  if (chasing.last && !inMySystem(p)) { toast(p?.interstellar ? `${chasing.name} has left for the stars. You can follow once they have arrived somewhere.` : p ? `${chasing.name} is no longer flying here.` : `${chasing.name} is gone.`, 6); endTrip(); setThrottle(0); LL()?.pilot.aimFar(null); chasing = null; return; }
+  if (!inMySystem(p) || chasing.last) return;
+  // in the same system and heard of: from here on straight to the ship
+  const id = p.id; chasing.last = layerAt(p, [0, 0, 0]); course = null; trip.body = null;
+  LL().pilot.aimFar((out) => { const q = visitors.live.everyone.get(id); if (!inMySystem(q)) return out; layerAt(q, out);
+    mateV.set(0, -12 / AU_M, 0).applyQuaternion(LL().pilot.quat); out[0] += mateV.x; out[1] += mateV.y; out[2] += mateV.z; return out; }, GAP);       // (a little below them, or one's own ship would be in the way)
+  setThrottle(1);
+}
 // next to somebody on the ground, or to what they are flying around or looking at
 async function followPlayer(way, p) {
   if (way.look) { landing = null; const w = leaveSurface(); if (w || craft.on) setMode('space'); setFocus(way.look); return; }
-  if (way.fly) { const w = leaveSurface(); if (w) resumeShipAt(w); landing = null; if (!travel(way.fly)) toast(`No way to ${way.fly} from here.`, 5); return; }
+  if (way.fly) { const w = leaveSurface(); if (w) resumeShipAt(w); landing = null; const t = travel(way.fly); if (!t) { toast(`No way to ${way.fly} from here.`, 5); return; }
+    trip.name = p.name; chasing = { id: p.id, trip: t, name: p.name }; toast(`On course for ${p.name}. Steer or press X to take over.`, 6); return; }
   const mate = onSurface && surface?.others.find((o) => o.id === p.id); if (mate && surface.walkTo(`visitor-${p.id}`)) { toast(`${p.name} is just over there.`, 4); return; }
   goThere(way.land, `Off to ${p.name}, on ${way.land.name}.`);
 }
@@ -1995,7 +2041,7 @@ function frame(now, xrFrame) {
   }
 
   descend(dtReal);
-  tripFrame();
+  chase(); tripFrame();
   updateBeacon(dtReal);
 
   // Simulated particles stand in for a whole galaxy. Close to the Sun, where real stars are known, they step aside.
@@ -2139,6 +2185,7 @@ function frame(now, xrFrame) {
     }
   }
   if (ground.fade > 0) surface.descent.draw();
+  drawMates(!nearHole && ground.fade < 0.5);
   if (craft.on && !vr.state.presenting) {
     shipView ??= createShipView();
     shipView.render(renderer, camera.aspect, dtReal, showShip, shipInfo?.thrust, 1 - smooth(120, 700, ground.alt));
@@ -2212,6 +2259,7 @@ const { api, emit: emitApi } = createApi({
       rover: (onSurface && surface?.rover) || null,
       at: (onSurface && surface?.active && surface.at) || null,
       can: (onSurface && surface?.active && surface.can) || null,
+      map: (onSurface && surface?.map) || null,
     };
   },
   goTo(name) { if (onSurface) return false; landing = null; if (craft.on) setShip(false); setFocus(name); return true; },
@@ -2230,6 +2278,10 @@ const { api, emit: emitApi } = createApi({
   act(what) { return !!(onSurface && surface?.act?.(what)); },
   walkTo(what) { return (onSurface && surface?.walkTo(what)) || false; },
   drive(how) { return (onSurface && surface?.drive(how)) || false; },
+  map(how) {
+    if (typeof how === 'boolean') { params.map = how; mapCtl.updateDisplay(); return true; }
+    return !!(onSurface && surface?.zoomMap(how));
+  },
   oops: (on) => oops(on),
   revenge: () => plutosRevenge(),
   sunLife: (age) => sunLife(age),

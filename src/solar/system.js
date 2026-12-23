@@ -383,7 +383,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
 
   function handleCollisions() {
     if (!sim.events.length) return;
-    if (aging) { sim.events.length = 0; placePlanets(true); return; } // the table decides who falls in, not a chance near miss
+    if (aging) { sim.events.length = 0; placePlanets(true); sim.updateMasses(); return; } // the table decides who falls in, not a chance near miss
     diagnostics?.collisions(sim);
     for (const { dead, into } of sim.events) {
       const a = BODIES[dead].name, b = BODIES[into].name;
@@ -423,7 +423,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     say(`A second Sun is coming in from beyond Neptune at 30 km/s. It will pass about ${miss.toFixed(0)} AU from the Sun in ${(40 / speed / 365.25).toFixed(0)} years. Press R to put everything back.`, 16);
   }
   function applySunMass() {
-    if (aging) { setAge(aging.age); say('Its mass follows from its age now. Close “Life of the Sun” to change it yourself.'); return; }
+    if (aging) { sim.massMult[0] = aging.mass / start.mass; sim.updateMasses(); params.sunGravity = 1; if (focus === 0) params.focusMassExp = 0; refreshGui(); say('Its mass follows from its age now. Close “Life of the Sun” to change it yourself.'); return; }
     if (sunGone && sim.massMult[0]) { sim.massMult[0] = 0; say('There is no Sun to make heavier. Put it back first.'); }
     if (effects.exploded) { sim.massMult[0] = 0; say('There is no Sun left to make heavier. Press R to put everything back.'); }
     sim.updateMasses();
@@ -457,8 +457,8 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     if (all) { sim.parent.set(sim.parent0); sim.isMoon.set(sim.isMoon0); sim.baseMass.set(sim.mass0); sim.mergedInto.fill(-1); }
     for (let i = 1; i < N; i++) {
       if (BODIES[i].guest) continue;
-      const here = !gone.has(top(i)); sim.alive[i] = here ? 1 : 0;
-      if (!here) { for (let c = 0; c < 3; c++) vel[3 * i + c] = 0; continue; }
+      sim.alive[i] = gone.has(top(i)) ? 0 : 1;
+      if (!sim.alive[i]) vel.fill(0, 3 * i, 3 * i + 3);
     }
     // a planet with its moons is moved as one: the way from the Sun grows by 1/M, the speed shrinks by M
     for (let i = 1; i < N; i++) {
@@ -729,6 +729,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
 
   function resetSim() { setDate(Date.now()); }
   function resetParams() {
+    stopAging(false);
     sim.massMult.fill(1); sim.gMult = 1; sunMultBeforeBoom = null;
     Object.assign(params, { sunGravity: 1, G: 1, focusMassExp: 0, speedExp: 0.7, reverse: false });
     shared.paused = false;
