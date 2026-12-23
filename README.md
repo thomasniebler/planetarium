@@ -287,7 +287,10 @@ ship's place and gestures, to a small service that keeps none of it ([server/REA
   and `planetarium.follow(name)`) lists everybody. `src/net/whereabouts.js`: places in a form that does not depend on the page's own date (AU from
   the body near by, parsecs from the Sun between the stars), and only names that this page knows itself. `src/net/map.js`: marks and list.
 - *Invite someone here* copies a link that leads a few steps away from you, on other stars after the flight there.
-- Not yet: the ships of the others as models (they are marks), following someone between the stars, bumping into each other, seeing each other's laser, gas giants (everyone has a platform). Whoever blows up a planet or changes gravity is in
+- **Their ships**: within 30 km another visitor's ship in flight is drawn at its true size, turned the way it flies, with its engines and in the right
+  light (`src/galaxy/mates.js`). *Go there* flies up to it and stops 60 m away. Places in space count from the body a ship moves along with, so
+  they fit on pages with different dates.
+- Not yet: following someone while they are between the stars (once they have arrived it works), bumping into each other, seeing each other's laser, gas giants (everyone has a platform). Whoever blows up a planet or changes gravity is in
   a universe of their own. The date is each visitor's own, so the light can differ.
 
 ### Scripting API (for agents, and later multiplayer)
