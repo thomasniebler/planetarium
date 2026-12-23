@@ -11,6 +11,7 @@ import { aimGalaxy, createGalaxyBursts } from './galaxy-burst.js';
 import { discoverWorlds } from '../world-discovery.js';
 import { distanceText, planetName } from '../catalogue-search.js';
 import { installCommands } from '../commands.js';
+import { IDEAS, createIdeas, firstVisit } from '../ideas.js';
 import { createChase, ECLIPSES } from './eclipse-chase.js';
 import { openExperiment } from '../solar/experiment-panel.js';
 import { createSunPanel } from '../solar/sun-panel.js';
@@ -1801,10 +1802,12 @@ function followInvitation() {
 }
 // ---- Mars, made habitable (terraform.js, invented): the years go by over the globe, or around one's boots
 const steamEl = document.getElementById('steam'), onMars = () => onSurface?.layer === 'sun' && onSurface.body === solar.MARS;
+let greening = 0;                      // counts the wishes: one that waited for the maps is forgotten if somebody wants something else by then
 let marsWas = 0, growing = null;       // the year of the last picture; growing: on foot, while the air changes
 function terraform(year = 1000, seconds = null) {
   if (growing?.busy) return false;
-  if (!solar.marsReady && solar.sim.alive[solar.MARS]) { solar.marsMaps.then(() => terraform(year, seconds)); return true; }
+  const wish = ++greening;
+  if (!solar.marsReady && solar.sim.alive[solar.MARS]) { solar.marsMaps.then(() => { if (wish === greening) terraform(year, seconds); }); return true; }
   const now = solar.terra?.year ?? 0, idle = solar.terraTo === null && !growing, to = Math.round(Math.min(1000, Math.max(0, Number(year) || 0))), T = seconds ?? (onMars() ? 7 : 4 + 22 * Math.abs(to - now) / 1000);
   if (!solar.terraform(to, T)) { toast(solar.sim.alive[solar.MARS] ? 'The map of Mars has not loaded, and without it nobody knows where the water would go.' : 'There is no Mars left to terraform. Press R to put everything back.', 6); return false; }
   if (to === now && idle) return true;
@@ -1830,11 +1833,11 @@ const marsSpec = (year) => { const t = marsIn(year), s = onSurface.spec; return 
 async function rebuildMars(g) {
   g.busy = true; steamEl.classList.add('on');
   try {
-    await new Promise((done) => setTimeout(done, 750)); if (!onMars() || !surface?.active) return;
+    await new Promise((done) => setTimeout(done, 750)); if (growing !== g || !onMars() || !surface?.active) return;
     const u = surface.spot, { yaw, pitch } = surface.gaze, token = {};
     leaveSurface(); await landOn(solar.MARS, u, 'sun', { token, view: { yaw, pitch } });
-    if (onMars() && solar.terra?.wet && g.to > g.from) surface.sprout({ soil: [0.62, 0.36, 0.2], water: 14, seconds: 11 });
-  } finally { growing = null; setTimeout(() => steamEl.classList.remove('on'), 250); }
+    if (growing === g && onMars() && solar.terra?.wet && g.to > g.from) surface.sprout({ soil: [0.62, 0.36, 0.2], water: 14, seconds: 11 });
+  } finally { if (growing === g) growing = null; setTimeout(() => steamEl.classList.remove('on'), 250); }
 }
 const marsHere = () => (onSurface ? onMars() : craft.on ? craft.local === 'sun' && solar.pilot.state.nearest === solar.MARS && solar.pilot.state.alt < 40 * solar.radiusAU(solar.MARS) : solar.owns && !sight.on && solar.focusName === 'Mars');
 const marsPanel = createTerraformPanel({ root: document.getElementById('terraform'), host: {
@@ -1842,8 +1845,9 @@ const marsPanel = createTerraformPanel({ root: document.getElementById('terrafor
   go(year, how) { if (how === 'drag') { if (!onSurface) terraform(year, 0); } else if (how !== 'drop') terraform(year); else if (onSurface) terraform(year); },
   stop() { terraform(solar.terra?.year ?? 0, 0); },
 } });
-async function marsOnFoot({ lat, lon }) {
+async function marsOnFoot(at) {   // at: { lat, lon }, or what works it out once the maps are there
   leaveSurface(); if (craft.on) setShip(false); if (sight.on) setEarth(false); const token = landing = {}; ensureToday(); await Promise.all([solar.marsMaps, readySurface()]);
+  const { lat, lon } = typeof at === 'function' ? at() : at;
   if (token === landing && solar.sim.alive[solar.MARS]) { if (!solar.owns) solar.take(new THREE.Vector3(1, 1, 1)); await landOn(solar.MARS, onMap(lat, lon), 'sun', { token }); }
 }
 function toMars() { if (!marsHere()) { if (onSurface) leaveSurface(); landing = null; if (craft.on) setShip(false); if (sight.on) setEarth(false); setFocus('Mars'); } marsPanel.open(); }
@@ -2159,15 +2163,16 @@ function updateShipHud() {
 
 // --- main loop -----------------------------------------------------------------------------------
 let last = performance.now(), wanted = 0, realAcc = 0, exoCheck = 0, flyFrom = null;
-let frontier = null, openingFrontier = false;
+let frontier = null, openingFrontier = false, wantFrontier = false;
 async function startFrontier() {
+  wantFrontier = true;
   if (frontier || openingFrontier) return;
   if (vr.state.presenting || document.fullscreenElement && document.fullscreenElement !== document.documentElement)
     return toast('Leave VR or fullscreen to explore the frontier.', 5);
   openingFrontier = true;
   try {
     const { expedition } = await import('./frontier.js');
-    if (vr.state.presenting || document.querySelector('dialog[open]')) return;
+    if (!wantFrontier || vr.state.presenting || document.querySelector('dialog[open]')) return;
     document.exitPointerLock?.();
     const previous = document.activeElement;
     shipView ??= createShipView();
@@ -2573,7 +2578,6 @@ const { api, emit: emitApi } = createApi({
   parallel: (w, how) => lateral.to(w, how),
   goHome: () => histories.home() || lateral.home(),
   history: (id, myr) => histories.to(id, myr),
-  goHome: () => lateral.home(),
   encounter: async (rule, seconds) => { if (rule === false) return encounter.close(); await startEncounter(rule); if (Number.isFinite(seconds)) encounter.seek(seconds); return encounter.state; },
   minds: () => minds.list(),
   forgetMe: () => forgetMe(),
@@ -2588,8 +2592,54 @@ const { api, emit: emitApi } = createApi({
   eclipse: (what) => (what === undefined ? moonChase.info() : what === false ? (moonChase.end(), true) : ['stand', 'space', 'glass', 'fast'].includes(what) ? moonChase.act(what) : moonChase.start(what)),
   findLife: () => goToLife(),
   mountains: () => toMountains(),
+  ideas: (id) => (id === undefined ? IDEAS.map(({ id, title, text, kind }) => ({ id, title, text, kind })) : startIdea(id)),
 });
 window.planetarium = api;
+
+// "What can I do here?" (src/ideas.js). Whoever picks something there gets it, whatever they are in the middle of: all of
+// it ends first, and the Solar system is as it stands today
+function afresh() {
+  encounter.close(); greening++; growing = null; wantFrontier = false;      // also what is still loading
+  pizza.cancel(); lateral.close(); histories.close();
+  leaveSurface(); endDescent(); landing = null; prank = null;
+  if (craft.on) setShip(false);
+  if (sight.on) setEarth(false);
+  if (beacon.active) clearBeacon();
+  // from however far away, and whatever was in focus: the view the page opens with
+  camera.position.set(0, 2.6, 5.6).multiplyScalar(AU_KPC).applyQuaternion(SOLAR_Q).add(sunWorld); pendingPlanet = null; flyTo = null; takeSolar(); followSolar(); fadeNow = 1;
+  if (sky) sceneToEq(camera.position.clone().sub(sunWorld).multiplyScalar(1000).toArray()).forEach((x, k) => { sky.state.camLocal[k] = x; }); // findLife() looks from here
+  moonChase.end(); solar.stopAging(); solar.noSwarm(); solar.billiards.turn(false);
+  ensureToday(); solar.resetParams();       // the date, and gravity and masses as they are
+}
+const IDEA = {
+  wuerzburg: () => startOnEarth(null, { day: true }),
+  billiards: () => billiards(true),
+  pizza: () => pizza.start(),
+  mars: () => marsOnFoot(sunnyMars),
+  eclipse: () => moonChase.start('Luxor 2027'),
+  aliens: () => { const f = findLife(); if (!f) { toast('The neighbours are not in the catalogue yet. Try again in a moment.'); return; } travel(f.it.name); },
+  alps: () => toMountains(),
+  terraform: () => { toMars(); terraform(1000); },
+  oops: () => oops(true),
+  histories: () => { setShip(true); besideBody(solar.EARTH, 1.45, 0.5); histories.toggle(); },
+  sun: () => sunLife(true),
+  frontier: () => startFrontier(),
+};
+// where probes have landed on Mars, degrees north and east: Jezero, Gale, Meridiani, Gusev, Ares Vallis, Chryse, Utopia
+const LANDED = [[18.44, 77.45], [-4.59, 137.44], [-1.95, -5.53], [-14.57, 175.47], [19.1, -33.25], [22.27, -47.95], [25.07, 109.93]];
+// the one with the highest Sun just now: nobody's first step on Mars should be into the dark
+function sunnyMars() {
+  solar.settle();
+  const i = solar.MARS, d = solar.bodyAU(0, new THREE.Vector3()).sub(solar.bodyAU(i, new THREE.Vector3())).toArray(), sun = unit(invertRows(planetFor('sun', i).globe).map((row) => row.reduce((s, v, k) => s + v * d[k], 0)));
+  const high = ([lat, lon]) => onMap(lat, lon).reduce((s, v, k) => s + v * sun[k], 0), [lat, lon] = LANDED.reduce((a, b) => (high(b) > high(a) ? b : a));
+  return { lat, lon };
+}
+function startIdea(id) {
+  if (!Object.hasOwn(IDEA, id) || frontier || vr.state.presenting) return false;
+  afresh(); IDEA[id](); refreshGui();
+  return true;
+}
+const ideas = createIdeas({ root: document.getElementById('ideas'), buttons: [...document.querySelectorAll('.ideas-button')], storage: () => window.localStorage, start: startIdea, fingers: () => !!touch?.on });
 touch = createTouch({
   canvas: renderer.domElement, forced: query.has('touch') ? query.get('touch') !== '0' : null,
   move: (x, y) => { if (onSurface) surface?.stick(x, y); }, look: (dx, dy) => { if (onSurface) surface?.look(dx, dy); },
@@ -2626,6 +2676,7 @@ start().then(() => skyReady).then(() => {
   else if (query.has('alps')) toMountains();        // ?alps: start on foot below the Grossglockner
   else if (query.has('eclipse')) moonChase.start(query.get('eclipse')); // ?eclipse=Spain (or a date): along with the Moon's shadow
   else if (query.has('walk')) startOnEarth(earthPoint(query.get('walk'))); // ?walk: start on foot in Würzburg
+  if (firstVisit({ search: location.search, hash: location.hash, storage: () => window.localStorage }) && !onSurface && !craft.on && !sight.on && !document.querySelector('dialog[open]')) ideas.show(); // (unless somebody was quicker)
 });
 renderer.setAnimationLoop(frame);   // not requestAnimationFrame: a headset brings its own frame clock
 if (query.has('frontier')) startFrontier();

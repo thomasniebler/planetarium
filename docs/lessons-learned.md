@@ -214,7 +214,18 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - *Not covered:* a real phone, a real graphics card, VR.
 - **Followed up:** the maps of Mars now come six seconds after everything else, or at once when somebody turns to Mars (focus, link, course of the ship, terraforming, landing). The start loads 6.2 MB. Held back on purpose in the check, the maps kept a ship hovering over Mars until they arrived, and it then landed on the measured ground. *Whatever waits for late data needs a check in which the data does not come.*
 
-## 2026-12-23 · LL-35: Eight findings of a late review, all real (Claude)
+## 2026-12-23 · LL-35: One tap from anywhere (Claude)
+
+- **Observation and evidence:** more than thirty things to do had piled up behind keys, Search and Menu; on a phone the first picture named two of them. *What can I do here?* (`src/ideas.js`) now offers twelve with a picture each and opens on the first visit.
+- **Decision:** whatever is picked there starts from a fresh universe (`afresh` in `universe.js`): everything going on ends, and the camera is back at the planets at once. The features' own rules ("take off first") are right for somebody who knows where they are, and a dead end for somebody who has been here for a minute.
+- **What the check found:** starting each of the twelve after each other one (132 ordered pairs, phone size, in one tour through all of them) showed that only the way back from far outside failed. Boarding the ship and looking for the nearest life both read the camera's place from the last picture drawn. A dozen pictures then showed what the numbers had not: Mars still filled the view, with its panel, after the Sun had been deleted. The focus is part of the check now. *Lesson:* who moves the camera at once must also bring along what is only worked out once per picture.
+- **Codex found more of them in three rounds:** a wish that was still waiting for the maps of Mars came true later, on top of the next one, and the satellite swarm was not on the list of things to end; nor were a descent that had begun, a gravity somebody had changed, and Mars being rebuilt behind its steam. *Lesson:* ending everything includes what has not begun yet.
+- **Night is a bad first impression.** A tap on *Drive on Mars* sometimes ended in the dark, and none of the checks minded, for the place was right. It now takes the one of seven real landing sites with the highest Sun (nine tries at different times: all by day).
+- **Also found:** `planetarium.goHome()` did not lead back from another history of the Earth. Two merged branches had each added the same key to one object, and in JavaScript the later one wins without a word.
+- **The start stays as it was:** the pictures (about 90 KB together) are fetched when the sheet opens, and that is after the sky has loaded.
+- *Not covered:* a real phone, a real graphics card, and whether somebody new really finds it easier. Only somebody new can tell.
+
+## 2026-12-23 · LL-36: Eight findings of a late review, all real (Claude)
 
 - **Observation:** the review of nine merged pull requests found eight smaller faults (#143 to #150). Each could be reproduced on `main` in one script, and none had shown in tests, pictures or the joint check of LL-34. That one asked whether features survive each other, not whether a feature gives back *everything* it took: the course of the ship, the speed of time, the direction of view.
 - **Pattern:** state is saved in one place and put back in another by naming its parts, and the list was incomplete each time. The ship's is now taken and put back by one pair of functions for both drives (`shipNow`, `shipAsIt` in `universe.js`).
