@@ -108,46 +108,85 @@ function shapes() {
   return { walls, gable, ends, lid };
 }
 
-// at: from placeAt; H: height of the ground. Returns what surface.js and car.js need.
-export function createTown({ at, H, low, cloudU = {}, seed = 1, walls = null }) {
+// at: from placeAt; H: height of the ground. Returns what surface.js and car.js need. The houses are put up in squares of
+// CHUNK metres: those within reach of (x, z), nearest first, and those far behind are taken down again (update).
+export function createTown({ at, H, low, cloudU = {}, seed = 1, walls = null, x = 0, z = 0 }) {
   const group = new THREE.Group(), geo = shapes(), [wallM, roofM] = ['wall', 'roof'].map((k) => (walls ? fineMaterial(k, cloudU, walls) : material(k, low, null, cloudU)));
-  const reach = low ? 3500 : 12000, chunks = new Map(), grid = new Map(), list = [];
-  for (const b of at.place.houses) {
-    const x = b.x - at.ox, z = b.z - at.oz, d = Math.hypot(x, z);
-    if (d > reach || d < 30) continue;
-    // sheds and garages far away are not worth their triangles
-    if (b.l * b.w < (low ? 90 : 50) && d > (low ? 1200 : 4500)) continue;
-    const c = Math.cos(b.a), s = Math.sin(b.a);
-    let lo = Infinity, hi = -Infinity;
-    for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const h = Math.max(at.water ?? -1e9, H(x + (u * b.l * c - v * b.w * s) / 2, z + (u * b.l * s + v * b.w * c) / 2)); lo = Math.min(lo, h); hi = Math.max(hi, h); }
-    const rise = b.kind === 1 ? 0 : Math.min(b.h * 0.55, b.w / 2 * (b.kind === 2 ? 1.5 : 0.85 + 0.25 * hash(Math.round(x), Math.round(z), seed)));
-    const o = { x, z, l: b.l, w: b.w, c, s, y: lo - 0.5, eaves: (lo + hi) / 2 + b.h - rise, rise, kind: b.kind };
-    o.top = o.eaves + rise; list.push(o);
-    const k = `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`;
-    if (!chunks.has(k)) chunks.set(k, []); chunks.get(k).push(o);
-    const r = Math.hypot(b.l, b.w) / 2;
-    for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) {
-      const g = key(i, j); if (!grid.has(g)) grid.set(g, []); grid.get(g).push(o);
+  const reach = low ? 3500 : 9000, fine = low ? 1200 : 4500, chunks = new Map(), grid = new Map(), taken = new Set(); let list = [], job = null, look = 0;
+  // the houses that are known by now, dealt out to the squares they stand in
+  function take(id, houses) {
+    if (taken.has(id)) return; taken.add(id);
+    for (const b of houses) {
+      const X = b.x - at.ox, Z = b.z - at.oz, i = Math.floor(X / CHUNK), j = Math.floor(Z / CHUNK), k = `${i},${j}`; if (Math.hypot(X, Z) < 30) continue;
+      if (!chunks.has(k)) chunks.set(k, { x: (i + 0.5) * CHUNK, z: (j + 0.5) * CHUNK, all: [], up: null, level: 0 });
+      const c = chunks.get(k); c.all.push(b); if (c.up) c.level = 0;      // (more of them have arrived: once again)
     }
   }
+  const sync = () => { take('', at.place.houses); for (const [k, l] of at.place.tiles) take(k, l); };
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), sc = new THREE.Vector3();
-  const add = (g, mat, own, set) => {
-    if (!own.length) return;
-    const m = new THREE.InstancedMesh(g, mat, own.length);
-    own.forEach((o, i) => { set(o); q.setFromAxisAngle(up, -Math.atan2(o.s, o.c)); m.setMatrixAt(i, m4.compose(p, q, sc)); });
-    m.computeBoundingSphere(); m.castShadow = m.receiveShadow = !low; group.add(m);
-  };
-  for (const own of chunks.values()) {
+  // one square; level 1: without sheds and garages, which are not worth their triangles far away, 2: with them
+  function* raise(c, level) {
+    const own = []; let n = 0;
+    for (const b of c.all) {
+      if (level < 2 && b.l * b.w < (low ? 90 : 50)) continue; if (++n % 60 === 0) yield;
+      const x = b.x - at.ox, z = b.z - at.oz, c = Math.cos(b.a), s = Math.sin(b.a);
+      let lo = Infinity, hi = -Infinity;
+      for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const h = Math.max(at.water ?? -1e9, H(x + (u * b.l * c - v * b.w * s) / 2, z + (u * b.l * s + v * b.w * c) / 2)); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+      const rise = b.kind === 1 ? 0 : Math.min(b.h * 0.55, b.w / 2 * (b.kind === 2 ? 1.5 : 0.85 + 0.25 * hash(Math.round(b.x), Math.round(b.z), seed)));
+      const o = { x, z, l: b.l, w: b.w, c, s, y: lo - 0.5, eaves: (lo + hi) / 2 + b.h - rise, rise, kind: b.kind };
+      o.top = o.eaves + rise; own.push(o);
+    }
+    yield; const holder = new THREE.Group();
+    const add = (g, mat, own, set) => {
+      if (!own.length) return;
+      const m = new THREE.InstancedMesh(g, mat, own.length);
+      own.forEach((o, i) => { set(o); q.setFromAxisAngle(up, -Math.atan2(o.s, o.c)); m.setMatrixAt(i, m4.compose(p, q, sc)); });
+      m.computeBoundingSphere(); m.castShadow = m.receiveShadow = !low; holder.add(m);
+    };
     add(geo.walls, wallM, own, (o) => { p.set(o.x, o.y, o.z); sc.set(o.l, o.eaves - o.y, o.w); });
     const pitched = own.filter((o) => o.rise > 0), over = low ? 0 : 0.7;            // eaves stick out a little
     add(geo.gable, roofM, pitched, (o) => { p.set(o.x, o.eaves - over * o.rise / o.w, o.z); sc.set(o.l + over, o.rise * (1 + over / o.w), o.w + over); });
     add(geo.ends, wallM, pitched, (o) => { p.set(o.x, o.eaves, o.z); sc.set(o.l, o.rise, o.w); });
     add(geo.lid, roofM, own.filter((o) => o.rise <= 0), (o) => { p.set(o.x, o.eaves, o.z); sc.set(o.l, 1, o.w); });
+    fell(c); c.up = holder; c.own = own; c.level = level; group.add(holder); list = null;
+    for (const o of own) eachCell(o, (g) => { if (!grid.has(g)) grid.set(g, []); grid.get(g).push(o); });
   }
+  function eachCell(o, f) {
+    const r = Math.hypot(o.l, o.w) / 2;
+    for (let i = Math.floor((o.x - r) / CELL); i <= Math.floor((o.x + r) / CELL); i++) for (let j = Math.floor((o.z - r) / CELL); j <= Math.floor((o.z + r) / CELL); j++) f(key(i, j));
+  }
+  function fell(c) {
+    if (!c.up) return; c.up.removeFromParent(); for (const m of c.up.children) m.dispose();
+    for (const o of c.own) eachCell(o, (g) => { const l = grid.get(g), i = l ? l.indexOf(o) : -1; if (i >= 0) { l[i] = l.at(-1); l.pop(); if (!l.length) grid.delete(g); } });
+    c.up = c.own = null; c.level = 0; list = null;
+  }
+  // the square that is missing most, from (x, z): [square, level]
+  function next(x, z) {
+    let best = null, d = Infinity;
+    for (const c of chunks.values()) {
+      const e = Math.max(0, Math.hypot(c.x - x, c.z - z) - 0.7 * CHUNK), want = e < fine ? 2 : e < reach ? 1 : 0;
+      if (c.up && e > reach + 1500) { fell(c); continue; }
+      if (want > c.level && e < d) { d = e; best = [c, want]; }
+    }
+    return best;
+  }
+  function* fill(x, z) { sync(); for (let n; (n = next(x, z));) { yield* raise(...n); yield; } }
+  for (const _ of fill(x, z));
   roofM.side = THREE.DoubleSide;
   const around = (x, z) => grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? [];
   return {
-    group, list,
+    group, get list() { return (list ??= [...chunks.values()].flatMap((c) => c.own ?? [])); }, sync,
+    // where one is now; ms: for how long to go on building in this picture. H has to be that of the frame the houses are in
+    update(x, z, ms = 2) {
+      if (!job) { if (look-- > 0) return; sync(); const n = next(x, z); if (!n) { look = 30; return; } job = raise(...n); }
+      const t = performance.now(); do if (job.next().done) { job = null; look = 0; return; } while (performance.now() - t < ms);
+    },
+    // over into another frame of the ground: what is to be seen (M, Q: the change as a matrix and as a turn), and, if it is
+    // the one that the houses are counted in from now on (home: from the last such one, as rows), their numbers, too
+    carry(M, Q, home = null) {
+      job = null; look = 0; for (const c of chunks.values()) if (c.up) { c.up.position.applyMatrix4(M); c.up.quaternion.premultiply(Q); c.up.updateMatrixWorld(true); }
+      if (home) for (const c of chunks.values()) for (const o of c.own ?? []) { const d = home[1][0] * o.x + home[1][1] * o.y + home[1][2] * o.z + home[1][3] - o.y; o.y += d; o.eaves += d; o.top += d; if (o.posts) o.posts = null; }
+    },
     setDay(d) { wallM.userData.u.uDay.value = d; },
     // push a walker (radius r) out of the walls
     collide(v, r = 0.35) {

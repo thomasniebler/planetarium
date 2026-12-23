@@ -20,6 +20,8 @@ import { createCity } from './city.js';
 import { createAirTraffic } from './city-traffic.js';
 import { createSigns } from './city-signs.js';
 import { frameStep, nextFrame, placeUnder, carry, way } from './travel.js';
+import { createFrame } from './frame.js';
+import { inPlace } from './localground.js';
 import { createForest, createPlanting } from './trees.js';
 import { createCreatures, raySphere, fieldNote, greeting, lastWords, CAUGHT } from './creatures.js';
 import { createPets } from './pets.js';
@@ -38,7 +40,8 @@ import { createTown } from '../earth/town.js';
 import { createRoads } from '../earth/road.js';
 import { summitIn, squaresNear, summitText, createCross } from './summits.js';
 import { createLife, waysFor } from '../earth/life.js';
-import { COVER } from '../earth/data.js';
+import { COVER, loadHouses } from '../earth/data.js';
+import { signpost, townAt } from '../earth/towns.js';
 
 const EYE = 1.7;            // m
 const TRAP_DOWN = 'That was a speed camera. In Germany this is a criminal offence (§ 316b), and the next one is already being put up.';
@@ -128,11 +131,12 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   overlay.add(fader);
   const car = createCar({ scene, low: LOW, camera, hooks: {
     say, sayOnce: (...a) => sayOnce(...a), puff: (...a) => puff(...a), soundOn: () => !!hud?.soundOn?.(), event: (e) => S.events.push(e), pushed: (c) => pushed(c),
-    fell(t) { t.alive = false; S.world.trees.kill(t); }, crush: (r) => crush(r), houses: (...a) => [...town.solids(...a), ...(S.world.life?.solids(...a) ?? [])], trap: () => trap.at, ranOver() { trap.destroy(); say(TRAP_DOWN, 6); },
+    fell(t) { t.alive = false; S.world.trees.kill(t); }, crush: (r) => crush(r), houses: (x, z, r, y) => [...town.solids(x, z, r), ...(S.world.life?.solids(x, z, r, y) ?? [])], trap: () => trap.at, ranOver() { trap.destroy(); say(TRAP_DOWN, 6); },
+    deck: (x, z, y) => (S.back ? null : S.world.life?.deck(x, z, y) ?? null),
   } });
   const trap = createSpeedTrap({ scene, low: LOW, hooks: { say, puff: (...a) => puff(...a), H: (x, z) => S.world.terrain.meshAt(x, z), photo, event: (e) => S.events.push(e) } });
 
-  const others = visitors && createOthers({ scene, low: LOW, net: visitors.live, H: (x, z) => bareAt(x, z), deck: (x, z, y) => S.world?.towers?.deck(x, z, y) ?? -Infinity });      // the other visitors, if one has agreed to that
+  const others = visitors && createOthers({ scene, low: LOW, net: visitors.live, H: (x, z) => bareAt(x, z), deck: (x, z, y) => S.world?.towers?.deck(x, z, y) ?? (S.back ? null : S.world?.life?.deck(x, z, y)) ?? -Infinity });      // the other visitors, if one has agreed to that
 
   const S = {
     active: false, spec: null, hf: null, world: null, t: 0, yaw: 0, pitch: 0,
@@ -307,11 +311,19 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   const globe = () => descent.planet?.globe ?? [[S.hf.R, 0, 0], [0, S.hf.R, 0], [0, 0, S.hf.R]];
   function travel() {
     const f = S.hf.frame, w = S.world; if (!w.terrain || S.glide || S.lift) return;
+    // in measured country the frame of the houses and streets goes along: x and z stay what they are, only up is up again
+    if (w.place) {
+      const p = placeUnder(f, S.pos.x, S.pos.z), ax = S.hf.field.local?.axes, q = ax && inPlace(ax, S.hf.R, p);
+      if (q && w.place.holds(q[0] - w.place.ox, q[1] - w.place.oz) && (f !== S.home || Math.hypot(S.pos.x - f.x0, S.pos.z - f.z0) > frameStep(S.hf.R))) {
+        const g = globe(), was = S.home; S.home = createFrame(g, p, g.map((r) => r[0] * ax.e[0] + r[1] * ax.e[1] + r[2] * ax.e[2]), [q[0] - w.place.ox, q[1] - w.place.oz]); reframe(S.home, was); return;
+      }
+    }
     const step = frameStep(S.hf.R), reach = w.place ? 8000 : step, d = Math.hypot(S.pos.x - f.x0, S.pos.z - f.z0); if (d < (f === S.home ? reach : step)) return;
     const u = placeUnder(f, S.pos.x, S.pos.z), h = S.home.u0, far = Math.hypot(u[0] - h[0], u[1] - h[1], u[2] - h[2]) * S.hf.R;
     reframe(f !== S.home && far < 0.8 * reach ? S.home : nextFrame(globe(), f, S.pos.x, S.pos.z));
   }
-  function reframe(to) {
+  // was: the frame that the houses and streets were in, if `to` is their new one
+  function reframe(to, was = null) {
     const w = S.world, from = S.hf.frame, m = carry(from, to), M = new THREE.Matrix4().set(...m[0], ...m[1], ...m[2], 0, 0, 0, 1), Q = new THREE.Quaternion().setFromRotationMatrix(M);
     const go = (p) => m.map((r) => r[0] * p[0] + r[1] * p[1] + r[2] * p[2] + r[3]), far = Math.hypot(m[0][3], m[2][3]) > 20;
     const seen = new THREE.Quaternion().setFromEuler(new THREE.Euler(S.pitch, S.yaw, 0, 'YXZ')), ahead = new THREE.Vector3(-Math.sin(S.yaw), 0, -Math.cos(S.yaw)).applyQuaternion(Q), yaw = Math.atan2(-ahead.x, -ahead.z), turned = yaw - S.yaw;
@@ -320,10 +332,11 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     for (const k of w.skins) { if (k.map) level(k.map); const o = k.ground.userData.u.uMapO.value, q = go([o.x, from.sag(o.x, o.y), o.y]); o.set(q[0], q[2]); }
     S.hf.use(to); S.back = S.there = null;
     if (to !== S.home) { const b = carry(to, S.home); S.back = new THREE.Matrix4().set(...b[0], ...b[1], ...b[2], 0, 0, 0, 1); S.there = S.back.clone().invert(); }
-    S.origin = to === S.home ? [to.x0, to.z0] : far ? [S.origin[0] + Math.round(m[0][3]), S.origin[1] + Math.round(m[2][3])] : S.origin;
+    S.origin = to === S.home && !was ? [to.x0, to.z0] : far ? [S.origin[0] + Math.round(m[0][3]), S.origin[1] + Math.round(m[2][3])] : S.origin;
     for (const v of [S.pos, S.spawn, camera.position]) v.applyMatrix4(M); S.vel.applyQuaternion(Q); S.yaw = yaw;
     S.lean = (S.lean ?? new THREE.Quaternion()).premultiply(Q.clone().multiply(seen).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(S.pitch, S.yaw, 0, 'YXZ')).invert()));
-    for (const o of [ship, w.town?.group, w.life?.town, w.roads, ...tops.list.map((t) => t.cross), ...S.items.map((i) => i.mesh)]) if (o) { o.position.applyMatrix4(M); o.quaternion.premultiply(Q); o.updateMatrixWorld(true); }
+    for (const o of [ship, w.life?.town, w.roads, ...tops.list.map((t) => t.cross), ...S.items.map((i) => i.mesh)]) if (o) { o.position.applyMatrix4(M); o.quaternion.premultiply(Q); o.updateMatrixWorld(true); }
+    w.town?.carry(M, Q, was && carry(was, to)); if (was) { const b = carry(was, to); w.life?.level((x, z) => { const y = was.sag(x, z); return b[1][0] * x + b[1][1] * y + b[1][2] * z + b[1][3] - y; }); }
     if (S.incoming) S.incoming.to.applyMatrix4(M);
     sky.turn(Q); S.spec.sun = { ...S.spec.sun, dir: sky.sunDir.toArray() };
     w.terrain.carry(m); w.terrain.setSun(S.spec.sun.dir); w.water?.carry(m); w.trees?.carry(m); w.near?.carry(m, far); w.towers?.carry(S.pos.x, S.pos.z);
@@ -337,10 +350,22 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
 
   // ---- the ship, wherever it is --------------------------------------------------------------------------------------------
   // how far it is over the ground, m, and in which direction (radians to the left of where one looks)
+  const turn = (x, z) => { const a = Math.atan2(-x, -z) - (car.driving ? car.yaw() : S.yaw); return Math.atan2(Math.sin(a), Math.cos(a)); };   // how far to the left (x, z) from here is
   function shipWay() {
-    const s = ship.position, dx = s.x - S.pos.x, dz = s.z - S.pos.z, d = Math.hypot(dx, dz), turn = (x, z) => { const a = Math.atan2(-x, -z) - (car.driving ? car.yaw() : S.yaw); return Math.atan2(Math.sin(a), Math.cos(a)); };
+    const s = ship.position, dx = s.x - S.pos.x, dz = s.z - S.pos.z, d = Math.hypot(dx, dz);
     if ((d < 0.05 * S.hf.R && s.y > S.pos.y - S.hf.R) || S.spec.kind === 'gas') return { m: d, left: turn(dx, dz) };
     const u = S.hf.frame.place(s.x, s.y, s.z), l = Math.hypot(...u), t = way(S.hf.frame, placeUnder(S.hf.frame, S.pos.x, S.pos.z), u.map((v) => v / l)); return { m: t.m, left: turn(t.x, t.z) };
+  }
+  // the measured country round Würzburg: the town one is in, and the way to the others (only in walking distance of the ground)
+  function towns() {
+    const p = S.world?.place; if (!p?.place.wide || S.back) return null;
+    const X = S.pos.x + p.ox, Z = S.pos.z + p.oz; return p.mapped(S.pos.x, S.pos.z) ? { town: townAt(p.place, X, Z), ways: signpost(p.place, X, Z) } : null;
+  }
+  // the yellow sign at the entrance of a town, once each time one comes from somewhere else
+  function townSign() {
+    if (S.t < sayEnd && S.town !== undefined) return;
+    const t = towns()?.town ?? null; if (S.town === undefined) S.town = t;
+    if (t && t !== S.town) { S.town = t; say(`${t}, says the yellow sign.`, 4); }
   }
   const farAs = (m) => (m < 1000 ? `${Math.round(m)} m` : `${m < 1e5 ? (m / 1000).toFixed(1) : Math.round(m / 1000).toLocaleString('en')} km`);
   // ---- summits (summits.js) --------------------------------------------------------------------------------------------------
@@ -451,7 +476,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   }
 
   // the measured ground round a real place knows what grows where (createTown, placeAt: metres from where one started)
-  const coverAt = (x, z) => { const p = S.world?.place; if (!p) return null; const q = atHome(x, z); return Math.max(Math.abs(q[0] + p.ox), Math.abs(q[1] + p.oz)) < p.place.near.half ? p.cover(q[0], q[1]) : null; };
+  const coverAt = (x, z) => { const p = S.world?.place; if (!p) return null; const q = atHome(x, z); return p.mapped(q[0], q[1]) ? p.cover(q[0], q[1]) : null; };
   const builtAt = (x, z) => { const q = atHome(x, z); return S.world.place.built(q[0], q[1]); };
   function buildTrees(world, spec) {
     const isOcean = spec.kind === 'ocean', count = isOcean ? (LOW ? 200 : 2600) : Math.round(LOW ? 330 : 420 * 22);
@@ -573,7 +598,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   function setAir(spec, later = false) {
     if (S.world) disposeWorld();
     spec = S.spec = { ...spec, colors: colorsFor(spec), g: Math.max(1e-4, spec.g || 9.81), pressureBar: spec.pressureBar || 0 };
-    S.hf = heightField(spec); S.home = S.hf.frame; S.back = null; S.origin = [0, 0]; S.sunTurned = 0; S.lean = null; S.incoming = null; S.fresh = null;
+    S.hf = heightField(spec); S.home = S.hf.frame; S.back = null; S.origin = [0, 0]; S.sunTurned = 0; S.lean = null; S.incoming = null; S.fresh = null; S.asked = null;
     S.atm = atmosphereParams(spec); S.air = 1; waysFor(spec);
     sky.setup(spec, spec.colors);
     atmoU.uEye.value.set(0, 1, 0, 0); atmoU.uRp.value = S.hf.R;
@@ -692,7 +717,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     trap.start(spec.name === 'Mars', spec.earthLightS === undefined ? 750 : spec.earthLightS);      // (750 s: the mean, for the test page)
     S.spawn.copy(S.pos);
     S.vel.set(0, 0, 0); S.grounded = true; S.gEff = spec.g; S.fall = 0; S.flash = 0;
-    S.done = new Set(); S.events = []; S.keys.clear(); S.ctrl = null; S.goal = null; S.swimSaid = false; S.far = 0; S.look = 0;
+    S.done = new Set(); S.events = []; S.keys.clear(); S.ctrl = null; S.goal = null; S.swimSaid = false; S.far = 0; S.town = undefined; S.look = 0;
     particles.clear(); scorches.clear();
 
     if (car.here) car.root.visible = now;
@@ -1548,7 +1573,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       }
     }
     S.panelT -= dt;
-    if (S.panelT <= 0) { S.panelT = 0.5; passing(); judge(); if (S.t >= sayEnd) speakUp(); updatePanel(); }
+    if (S.panelT <= 0) { S.panelT = 0.5; passing(); judge(); townSign(); if (S.t >= sayEnd) speakUp(); updatePanel(); }
     return S.events.shift() || null;
   }
 
@@ -1561,6 +1586,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       for (const b of wd.boulders) b.update(S.pos.x, S.pos.z);
       wd.towers?.update(S.pos.x, S.pos.z);
       wd.trees?.update(S.t, S.pos.x, S.pos.z);
+      if (wd.town && !S.back) { const p = wd.place, x = S.pos.x, z = S.pos.z; if (p.place.wide && !(Math.hypot(x - S.asked?.x, z - S.asked?.z) < 300)) { S.asked = { x, z }; loadHouses(p.place, x + p.ox, z + p.oz, LOW ? 3500 : 7000); } wd.town.update(x, z); }
       wd.creatures.update(dt, S.t, S.pos, spec.g, S.day); if (wd.life) liven(dt, alt);
       updateItems(dt);
       updateTowers(dt);
@@ -1669,7 +1695,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       if (car.here && car.dist(S.pos) > 7) keys.push('V call the rover');
     }
     const to = shipWay(), away = to.m > 60 && !S.incoming; if (away) keys.push('B call the ship'); if (s.kind !== 'gas' && s.kind !== 'city') keys.push('N high mountains');
-    const at = here(), top = summitWay(), arrow = (left) => '↑↖←↙↓↘→↗'[(Math.round(left / (Math.PI / 4)) + 8) % 8];
+    const at = here(), top = summitWay(), signs = towns(), arrow = (left) => '↑↖←↙↓↘→↗'[(Math.round(left / (Math.PI / 4)) + 8) % 8];
     const ms = (s.missions || []).map((m) => `${S.done.has(m.id) ? '&#10003;' : '&#9744;'} ${m.text}`).join('<br>');
     const html = `<b>${s.name}</b>${s.host ? ` · ${s.host}` : ''}<br>`
       + `g ${TX.num(s.g)} m/s² (${TX.num(s.g / 9.81)}×) · ${TX.C(s.tempK)} °C · ${TX.fmtP(s.pressureBar)}<br>`
@@ -1677,6 +1703,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       + (pets.count ? `Kidnapped: ${pets.names()}<br>` : '')
       + (away ? `Ship: ${farAs(to.m)} ${arrow(to.left)}${at ? ` · ${at.text}` : ''}<br>` : '')
       + (top && top.distM < 12000 ? `Height ${(10 * Math.round(heightHere() / 10)).toLocaleString('en')} m · ${top.name}${top.invented ? ' (invented)' : ''} ${top.heightM.toLocaleString('en')} m${top.distM > 7 ? `, ${farAs(top.distM)} ${arrow(top.left)}` : ''}<br>` : '')
+      + (signs?.ways.length ? `${signs.town ? `In ${signs.town} · ` : ''}straight to ${signs.ways.map((w) => `${w.name} ${farAs(w.distM)} ${arrow(turn(w.x, w.z))}`).join(', ')}<br>` : '')
       + (ms ? `${ms}<br>` : '')
       + (S.mind && people() ? `<small>${people().folk} (invented) ${THINK[S.mind.stance]}</small><br>` : '')
       + (document.body.classList.contains('touch') ? '' : `<small>${keys.join(' · ')}</small><br>`)
@@ -1861,7 +1888,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     },
     get rover() { const i = car.info(), f = trap.record; return i && f.count ? { ...i, fines: f } : i; },
     // where one is on the planet (degrees), and the ship from here: metres over the ground, degrees to the right
-    get at() { const h = here(); if (!S.active) return null; const w = shipWay(), t = summitWay(); return { ...(h && { lat: +h.lat.toFixed(4), lon: +h.lon.toFixed(4) }), what: S.spec.site?.what ?? S.spec.kind, ...(S.spec.kind !== 'gas' && { heightM: Math.round(heightHere()), summit: t && { name: t.name, invented: t.invented, heightM: t.heightM, distM: t.distM, bearingDeg: Math.round(-t.left * 180 / Math.PI), x: Math.round(t.x), z: Math.round(t.z) } }), ship: { distM: Math.round(w.m), bearingDeg: Math.round(-w.left * 180 / Math.PI) } }; },
+    get at() { const h = here(); if (!S.active) return null; const w = shipWay(), t = summitWay(); return { ...(h && { lat: +h.lat.toFixed(4), lon: +h.lon.toFixed(4) }), what: S.spec.site?.what ?? S.spec.kind, ...(S.spec.kind !== 'gas' && { heightM: Math.round(heightHere()), summit: t && { name: t.name, invented: t.invented, heightM: t.heightM, distM: t.distM, bearingDeg: Math.round(-t.left * 180 / Math.PI), x: Math.round(t.x), z: Math.round(t.z) } }), ship: { distM: Math.round(w.m), bearingDeg: Math.round(-w.left * 180 / Math.PI) }, ...((q) => q && { town: q.town, towns: q.ways.map((v) => ({ name: v.name, distM: v.distM, bearingDeg: Math.round(-turn(v.x, v.z) * 180 / Math.PI), x: Math.round(S.pos.x + v.x), z: Math.round(S.pos.z + v.z) })) })(towns()) }; },
     get active() { return S.active; },
     get inventory() { return S.inventory; },
     set inventory(v) { S.inventory = Array.isArray(v) ? v : []; updatePanel(true); },

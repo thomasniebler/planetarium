@@ -1,0 +1,54 @@
+# 03 · C3 — Browser components
+
+[Architecture index](README.md) · [Surface zoom](04-surfaces.md) · [Research zoom](05-research.md)
+
+```mermaid
+flowchart TB
+  PERSON(["Visitor / script"])
+  subgraph B["Container · Browser client"]
+    INPUT["Component · UI and command API<br/>commands.js · manual.js · touch.js · api.js"]
+    START["Component · Startup<br/>galaxy/startup.js"]
+    ROOT["Component · Scene orchestrator<br/>galaxy/universe.js<br/>Mode, frame loop, camera and transition ownership"]
+    SKY["Component · Astronomical layers<br/>realsky · cosmos · blackhole · galaxyviews"]
+    SOL["Component · Solar and exo layers<br/>solar/system.js · solar/exolayer.js<br/>Sim, orbit cameras, pilot"]
+    FLIGHT["Component · Flight and time<br/>spaceship · journey · clocks · gravity"]
+    WORLD["Component · Surface subsystem<br/>surface/surface.js · lazy import"]
+    RESEARCH["Component · Experiments dialog<br/>solar/experiment-panel.js"]
+    DATA["Component · Data & discovery<br/>catalogue-search · world-discovery<br/>realsky · earth/data · exoworlds"]
+    NET["Component · Optional live client<br/>net/visitors.js · live.js · whereabouts"]
+    GFX["Component · Shared rendering<br/>common/gfx.js · Three.js"]
+    WORK["Execution contexts · Workers<br/>Galaxy, experiments, terrain, creatures"]
+    INPUT --> ROOT
+    START --> ROOT
+    INPUT --> RESEARCH
+    ROOT --> SKY & SOL & FLIGHT & WORLD & NET
+    ROOT --> DATA
+    SKY & SOL & WORLD --> GFX
+    SKY & WORLD & RESEARCH --> WORK
+  end
+  PERSON --> INPUT
+  DATA -->|Fetch bundles| STATIC["Static assets"]
+  NET -. optional .-> LIVE["Live service"]
+  GFX --> GPU["GPU"]
+```
+
+## Runtime ownership: zoom and landing
+
+```mermaid
+stateDiagram-v2
+  [*] --> Space
+  Space --> LocalOrbit: enter nearby planetary system
+  LocalOrbit --> Space: zoom/flight beyond local system
+  LocalOrbit --> Descent: land
+  Space --> Descent: route to surface
+  Descent --> Ground: prepared terrain and touchdown
+  Descent --> Space: cancel / change mode
+  Ground --> Descent: take off
+  Ground --> Ground: rebase moving local frame
+  Space --> EarthSky: Earth view
+  EarthSky --> Space: leave Earth view
+```
+
+The state chart is a conceptual view of mode/transition ownership, not a literal state-machine API. The Solar layer uses its own precise coordinates/camera; the orchestrator shares the renderer and reconciles ownership. Ground preparation is asynchronous and mode transitions cancel pending landings.
+
+Sources: [orchestrator](../../src/galaxy/universe.js), [Solar](../../src/solar/system.js), [clocks](../../src/galaxy/clocks.js), [startup](../../src/galaxy/startup.js), [API](../../src/api.js), [graphics](../../src/common/gfx.js).

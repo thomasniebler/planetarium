@@ -383,7 +383,7 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
   };
   const u = {
     ...clip, ...far, ...(kind === 'city' && field && planOf(field).uniforms),
-    ...(real && { tPhotoN: { value: photo(real.photoNear) }, tPhotoF: { value: photo(real.photoFar) }, uPhoto: { value: new THREE.Vector4(spec.place.ox, spec.place.oz, real.near.half, real.far.half) }, tPave: { value: null }, uPave: { value: new THREE.Vector4() }, uPaveK: { value: new THREE.Vector2() } }),
+    ...(real && { tPhotoN: { value: photo(real.photoNear) }, tPhotoF: { value: photo(real.photoFar) }, uPhoto: { value: new THREE.Vector4(spec.place.ox, spec.place.oz, real.near.half, real.far.half) }, ...(real.wide && { tPhotoW: { value: null }, uPhotoW: { value: new THREE.Vector4(real.wide.x0, real.wide.z0, real.wide.x1 - real.wide.x0, real.wide.z1 - real.wide.z0) }, uWideK: { value: 0 } }), tPave: { value: null }, uPave: { value: new THREE.Vector4() }, uPaveK: { value: new THREE.Vector2() } }),
     uC1: { value: new THREE.Color().fromArray((low ? (v) => v : natural)(c.ground || [0.5, 0.5, 0.5])) },
     uC2: { value: new THREE.Color().fromArray((low || spec.kind !== 'ocean' ? (v) => v : natural)(c.ground2 || c.ground || [0.4, 0.4, 0.4])) },
     uTime: { value: 0 },
@@ -399,9 +399,10 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
     ...(!low && { tGA: env.tex.use(det.a), tGB: env.tex.use(det.b), tGR: env.tex.use(det.r ?? 'rock'), tCA: env.tex.use(`${det.a}-c`), tCB: env.tex.use(`${det.b}-c`), tCR: env.tex.use(`${det.r ?? 'rock'}-c`), uGW: { value: new THREE.Vector3(...det.w) }, uRelief: env.relief, ...env.cloudU }),
     ...share,
   };
-  mat.userData.u = u; mat.userData.tint = tint;
-  mat.defines = { ...mat.defines, ...(low && { TLOW: '' }), ...(map && { SITE_MAP: '' }), ...(real && { PLACE: '' }), ...(clip ? { CLIP: '' } : { SKIN: '' }), ...(far && { FAR: '' }) };
-  patchMaterial(mat, 'terrain-' + kind + (hazy ? '-hazy' : '') + (low ? '-low' : '') + (map ? '-map' : '') + (real ? '-place' : '') + (clip ? '-clip' : '-skin') + (far ? '-far' : ''), {
+  mat.userData.u = u; mat.userData.tint = tint; let gone = false; mat.addEventListener('dispose', () => { gone = true; });
+  if (real?.wide) real.wide.photo?.then((img) => { if (img && !gone) { u.tPhotoW.value = photo(img); u.uWideK.value = 1; } });
+  mat.defines = { ...mat.defines, ...(low && { TLOW: '' }), ...(map && { SITE_MAP: '' }), ...(real && { PLACE: '' }), ...(real?.wide && { WIDE: '' }), ...(clip ? { CLIP: '' } : { SKIN: '' }), ...(far && { FAR: '' }) };
+  patchMaterial(mat, 'terrain-' + kind + (hazy ? '-hazy' : '') + (low ? '-low' : '') + (map ? '-map' : '') + (real ? '-place' : '') + (real?.wide ? '-wide' : '') + (clip ? '-clip' : '-skin') + (far ? '-far' : ''), {
     uniforms: u,
     ...TERRAIN_GLSL,
     fragPars: `${GLSL_NOISE}${GRASS_GLSL}${kind === 'city' ? PLAN_GLSL : ''}
@@ -419,6 +420,9 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
       #endif
       #ifdef PLACE   // the ground's true colour, from a satellite: share of light reflected
         uniform sampler2D tPhotoN, tPhotoF, tPave; uniform vec4 uPhoto, uPave; uniform vec2 uPaveK;
+        #ifdef WIDE
+          uniform sampler2D tPhotoW; uniform vec4 uPhotoW; uniform float uWideK;
+        #endif
         // the streets (earth/bridges.js): how much of one is here, lines on it, what it is made of
         vec3 paveAt(vec2 p) {
           if (uPaveK.x == 0.0) return vec3(0.0); p += uPhoto.xy; vec2 a = (p - uPave.xy) / uPaveK.x, b = (p - uPave.zw) / uPaveK.y;
@@ -428,6 +432,9 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
         vec3 photoAt(vec2 p) {
           p += uPhoto.xy; vec2 a = abs(p) / uPhoto.z; vec2 q = vec2(p.x, -p.y) * 0.5;
           vec3 f = texture2D(tPhotoF, q / uPhoto.w + 0.5).rgb, n = texture2D(tPhotoN, q / uPhoto.z + 0.5).rgb;
+          #ifdef WIDE     // the country around, sharper than the picture of everything
+            vec2 w = (p - uPhotoW.xy) / uPhotoW.zw, e = min(w, 1.0 - w); f = mix(f, texture2D(tPhotoW, vec2(w.x, 1.0 - w.y)).rgb, uWideK * smoothstep(0.0, 0.02, min(e.x, e.y)));
+          #endif
           return mix(n, f, smoothstep(0.9, 0.99, max(a.x, a.y))) * 0.356;
         }
       #endif
@@ -483,7 +490,7 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
       float bareK = 0.0, snowK = 0.0;   // rubble instead of plants, and how much snow lies on it all
       ${KIND_FRAG[kind]}
       #ifdef PLACE
-        vec2 pe = abs(wp.xz + uPhoto.xy) / uPhoto.w; float inK = 1.0 - smoothstep(0.62, 0.97, max(pe.x, pe.y) + 0.12 * (n1 - 0.5)); vec3 madeUp = col; float made = snowK;
+        vec2 pe = abs(wp.xz + uPhoto.xy) / uPhoto.w; float inK = 1.0 - smoothstep(${real?.wide ? '0.84' : '0.62'}, 0.97, max(pe.x, pe.y) + 0.12 * (n1 - 0.5)); vec3 madeUp = col; float made = snowK;
         vec3 seen = (photoAt(wp.xz) * vec3(1.45, 1.32, 1.05) + vec3(0.004, 0.003, 0.0));
         float green = smoothstep(0.86, 1.06, seen.g / max(seen.r, 0.004));
         // at one's feet grass and earth in the tone of the picture, further away the picture itself
@@ -498,7 +505,7 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
         vec3 pv = paveAt(wp.xz); float paved = smoothstep(0.1, 0.75, pv.r) * mix(1.0, 0.75 + 0.35 * n2, step(0.2, pv.b)), setts = smoothstep(0.6, 0.95, pv.b);
         vec3 street = mix(mix(vec3(0.085, 0.081, 0.075), vec3(0.2, 0.175, 0.14), smoothstep(0.15, 0.5, pv.b)), vec3(0.19, 0.17, 0.15), setts) * (0.82 + 0.36 * svn(wp.xz * 0.9)) * (0.9 + 0.2 * mix(0.5, svn(wp.xz * 14.0), clamp(1.0 - fw * 9.0, 0.0, 1.0)));
         vec2 sq = wp.xz * vec2(7.0, 7.0); sq.x += 0.5 * mod(floor(sq.y), 2.0); street *= 1.0 - 0.45 * setts * clamp(1.0 - fw * 10.0, 0.0, 1.0) * smoothstep(0.36, 0.48, max(abs(fract(sq.x) - 0.5), abs(fract(sq.y) - 0.5)));
-        street = mix(street, vec3(0.55), smoothstep(0.6, 0.95, pv.g)); street = mix(street, vec3(0.045, 0.036, 0.03), smoothstep(0.12, 0.34, pv.g) * (1.0 - smoothstep(0.5, 0.7, pv.g)));
+        float railK = smoothstep(0.2, 0.45, pv.b); street = mix(street, vec3(0.55), smoothstep(0.25, 0.7, pv.g) * (1.0 - railK)); street = mix(street, vec3(0.045, 0.036, 0.03), smoothstep(0.12, 0.34, pv.g) * railK);
         #ifdef TLOW
           col = mix(col, street, paved);
         #endif

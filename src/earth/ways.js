@@ -7,28 +7,32 @@ export const BRIDGE = 1, TUNNEL = 2, ONE_WAY = 4, STONES = 8, LOOSE = 16;
 export const forCars = (e) => e.cls < 8, forFeet = (e) => e.cls >= 4 && e.cls < 15, forTrains = (e) => e.cls === 15, forTrams = (e) => e.cls === 16;
 
 const loaded = new Map();
-export function loadWays(dir) {
+// wide: is there more of it, for the country around
+export function loadWays(dir, wide = false) {
   if (!loaded.has(dir)) loaded.set(dir, (async () => {
-    const r = await fetch(`${import.meta.env?.BASE_URL ?? '/'}earth/${dir}/ways.bin`); if (!r.ok) throw new Error(`ways: ${r.status}`);
-    return readWays(await inflate(await r.arrayBuffer()));
+    const file = async (f) => { const r = await fetch(`${import.meta.env?.BASE_URL ?? '/'}earth/${dir}/${f}`); if (!r.ok) throw new Error(`${f}: ${r.status}`); return inflate(await r.arrayBuffer()); };
+    return readWays(...await Promise.all([file('ways.bin'), ...(wide ? [file('wide/ways.bin').catch((e) => { console.warn('Streets of the country around not available:', e); return null; })] : [])]));
   })().catch((e) => { loaded.delete(dir); throw e; }));
   return loaded.get(dir);
 }
 
-export function readWays(bytes) {
-  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), [nN, nE, nP, nR, nS] = [0, 4, 8, 12, 16].map((o) => v.getUint32(o, true));
-  let o = 20; const u32 = () => { const x = v.getUint32(o, true); o += 4; return x; }, i16 = () => { const x = v.getInt16(o, true); o += 2; return x; }, many = (n, f) => Array.from({ length: n }, f);
-  const a = many(nE, u32), b = many(nE, u32), count = many(nE, i16), pts = new Float32Array(2 * nP);
-  for (let e = 0, k = 0; e < nE; e++) for (let i = 0, x = 0, z = 0; i < count[e]; i++) { x += i16(); z += i16(); pts[k++] = x / 4; pts[k++] = z / 4; }
-  const river = many(nR, () => ({ x: i16() / 4, z: i16() / 4, room: 0 })); for (const r of river) r.room = i16() / 4;
-  const spots = many(nS, () => ({ x: i16() / 4, z: i16() / 4, kind: 0 })), byte = () => v.getUint8(o++);
-  const cls = many(nE, byte), flags = many(nE, byte), width = many(nE, byte), speed = many(nE, byte); for (const s of spots) s.kind = byte();
-  const nodes = many(nN, () => ({ out: [] })), edges = [];
-  for (let e = 0, k = 0; e < nE; e++) {
-    const p = pts.subarray(k, k += 2 * count[e]), at = new Float32Array(count[e]);
-    for (let i = 1; i < at.length; i++) at[i] = at[i - 1] + Math.hypot(p[2 * i] - p[2 * i - 2], p[2 * i + 1] - p[2 * i - 1]);
-    const E = { id: e, cls: cls[e], flags: flags[e], width: width[e] / 10, speed: speed[e] / 3.6, a: a[e], b: b[e], p, at, len: at.at(-1), y: null };
-    edges.push(E); nodes[E.a].out.push(E); if (E.b !== E.a) nodes[E.b].out.push(E);
+// more: a second file that goes on from the first one (its streets may begin at the first one's junctions)
+export function readWays(bytes, more = null) {
+  const nodes = [], edges = [], river = [], spots = [];
+  for (const b of more ? [bytes, more] : [bytes]) {
+    const v = new DataView(b.buffer, b.byteOffset, b.byteLength), [nN, nE, , nR, nS] = [0, 4, 8, 12, 16].map((o) => v.getUint32(o, true)), many = (n, f) => Array.from({ length: n }, f);
+    let o = 20; const u32 = () => { const x = v.getUint32(o, true); o += 4; return x; }, i32 = () => { const x = v.getInt32(o, true); o += 4; return x; }, i16 = () => { const x = v.getInt16(o, true); o += 2; return x; }, byte = () => v.getUint8(o++);
+    const A = many(nE, u32), B = many(nE, u32), first = many(2 * nE, i32), bends = many(nR, () => ({ x: i32() / 4, z: i32() / 4, room: 0 })), own = many(nS, () => ({ x: i32() / 4, z: i32() / 4, kind: 0 })), count = many(nE, i16);
+    const lines = count.map((n, e) => { const p = new Float32Array(2 * n); let x = first[2 * e], z = first[2 * e + 1]; p[0] = x / 4; p[1] = z / 4; for (let i = 1; i < n; i++) { x += i16(); z += i16(); p[2 * i] = x / 4; p[2 * i + 1] = z / 4; } return p; });
+    for (const q of bends) q.room = i16() / 4;
+    const cls = many(nE, byte), flags = many(nE, byte), width = many(nE, byte), speed = many(nE, byte); for (const s of own) s.kind = byte();
+    for (let i = 0; i < nN; i++) nodes.push({ out: [] });
+    lines.forEach((p, e) => {
+      const at = new Float32Array(p.length / 2); for (let i = 1; i < at.length; i++) at[i] = at[i - 1] + Math.hypot(p[2 * i] - p[2 * i - 2], p[2 * i + 1] - p[2 * i - 1]);
+      const E = { id: edges.length, cls: cls[e], flags: flags[e], width: width[e] / 10, speed: speed[e] / 3.6, a: A[e], b: B[e], p, at, len: at.at(-1), y: null };
+      edges.push(E); nodes[E.a].out.push(E); if (E.b !== E.a) nodes[E.b].out.push(E);
+    });
+    river.push(...bends); spots.push(...own);
   }
   return makeWays({ nodes, edges, river, lamps: spots.filter((s) => s.kind === 0), benches: spots.filter((s) => s.kind === 1) });
 }
@@ -88,6 +92,12 @@ export function heights(ways, e, H, water, clear = 7.5) {
   for (let i = 1; i + 1 < n; i++) if (e.flags & BRIDGE && g(i) < water) { const t = e.at[i] / e.len; lift = Math.max(lift, (water + clear - (a + (b - a) * t)) / Math.max(0.35, 4 * t * (1 - t))); }
   for (let i = 0; i < n; i++) { const t = e.at[i] / e.len; y[i] = a + (b - a) * t + lift * 4 * t * (1 - t); }
   return (e.y = y);
+}
+// The heights that have been worked out so far are right for one frame of the ground. In another one (surface.js, reframe)
+// they are off by d(x, z); without d they are forgotten.
+export function lift(ways, d = null) {
+  for (const n of ways.nodes) if (n.y !== undefined) { if (!d) n.y = undefined; else { const e = n.out[0], q = ways.nodes[e.a] === n ? 0 : e.at.length - 1; n.y += d(e.p[2 * q], e.p[2 * q + 1]); } }
+  for (const e of ways.edges) if (e.y) { if (!d) e.y = null; else for (let i = 0; i < e.y.length; i++) e.y[i] += d(e.p[2 * i], e.p[2 * i + 1]); }
 }
 // a junction in the middle of a bridge or tunnel hangs between the ends: by distance along the way
 function deckAt(ways, k, H, water, clear) {
