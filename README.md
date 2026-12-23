@@ -18,6 +18,8 @@ and what is measured, simulated or invented.
 
 Choose **Experiments → Earth orbits** on the main toolbar. Compare two histories, replay an earlier day or share a [recipe](docs/scenarios.md). The dashed trail magnifies the difference for visibility. The readout shows the actual separation in kilometres.
 
+**Experiments → [Life of the Sun](docs/sun-life.md)** (`/#sun`) ages the Sun in the scene, after a published stellar model, until it is a red giant and the Earth is molten.
+
 The same dialog runs [stellar flybys](docs/ensemble.md) and [civilization signals](docs/civilizations.md). **Civilizations → Watch them meet** plays [The Universe That Forgot Itself](docs/lineages.md), also at `/?encounter`. Open the panels directly with `/#scenario`, `/#flybys` or `/#signals`.
 
 Run `npm run --silent experiment -- 30 1.01` to print daily JSON samples for 30 days from J2000.
