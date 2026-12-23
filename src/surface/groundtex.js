@@ -112,6 +112,16 @@ const PAINT = {
   }`,
 };
 
+// Which scans are kept at 2K: the n asked for last. want(name): is it to be loaded now, and which ones have to go for it?
+export const SHARP = 12;         // (one world asks for up to 9, some of them the smaller pictures of hue and height)
+export function sharpList(n) {
+  const list = [];
+  return {
+    has: (name) => list.includes(name), lost(name) { const i = list.indexOf(name); if (i >= 0) list.splice(i, 1); },
+    want(name) { const i = list.indexOf(name), now = i < 0; if (!now) list.splice(i, 1); list.push(name); return { now, drop: list.splice(0, Math.max(0, list.length - n)) }; },
+  };
+}
+
 const cache = new WeakMap();   // renderer -> { name: texture }
 
 // size: texels per side
@@ -155,16 +165,23 @@ export function groundTextures(renderer, size = 1024) {
   const plain = new THREE.DataTexture(new Uint8Array([128, 128, 255, 217]), 1, 1); plain.needsUpdate = true;
   const u = Object.fromEntries(Object.entries({ ...set, regolith: set.stones, scree: set.stones, snow: set.sand, strata: set.rock, basalt: set.rock, granite: set.rock })
     .flatMap(([k, value]) => [[k, { value }], [`${k}-c`, { value: plain }]])), asked = new Set();
+  // First the scan at 1K, so that there is soon something to see, then the same at 2K. All devices get both; but a 2K scan
+  // takes 22 MB on the graphics card, so only the latest SHARP of them stay, and worlds left behind go back to 1K.
+  const load = (file) => new Promise((done, fail) => new THREE.ImageLoader().load(`${import.meta.env.BASE_URL}surface/${file}.avif`, (img) => {
+    const t = new THREE.Texture(img);
+    Object.assign(t, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: aniso, needsUpdate: true });
+    (img.decode?.() ?? Promise.resolve()).catch(() => {}).then(() => done(t));       // (unpacked beside the page, not in the middle of a frame)
+  }, undefined, fail));
+  const plan = sharpList(SHARP), small = {};
+  const sharpen = (name) => {
+    const { now, drop } = plan.want(name);
+    for (const old of drop) if (u[old].value !== small[old] && small[old]) { const t = u[old].value; u[old].value = small[old]; t.dispose(); }
+    if (now) load(`${name}-2k`).then((t) => { if (plan.has(name) && u[name].value === small[name]) u[name].value = t; else t.dispose(); }, () => plan.lost(name));      // (no longer wanted, or another request was quicker)
+  };
   const lib = {
     use(name) {
-      if (!asked.has(name)) {
-        asked.add(name);
-        new THREE.ImageLoader().load(`${import.meta.env.BASE_URL}surface/${name}.avif`, (img) => {
-          const t = new THREE.Texture(img);
-          Object.assign(t, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: aniso, needsUpdate: true });
-          u[name].value = t;
-        }, undefined, () => {});
-      }
+      if (!asked.has(name)) { asked.add(name); load(name).then((t) => { small[name] = u[name].value = t; sharpen(name); }, () => {}); }
+      else if (small[name]) sharpen(name);
       return u[name];
     },
   };
@@ -189,7 +206,7 @@ float gheight(sampler2D a, sampler2D b, vec2 p, vec2 size, float k, vec2 deep, v
 }
 vec2 grelief(sampler2D a, sampler2D b, vec2 p, vec2 size, float k, vec3 V, vec2 deep, float fw, out float h) {
   const float N = 9.0;
-  vec2 lod = max(vec2(0.0), log2(fw * 512.0 / size)), way = -V.xz / max(V.y, 0.22); float D = mix(deep.x, deep.y, k), y = 0.0, was = 0.0;
+  vec2 lod = max(vec2(0.0), log2(fw * vec2(textureSize(a, 0).x, textureSize(b, 0).x) / size)), way = -V.xz / max(V.y, 0.22); float D = mix(deep.x, deep.y, k), y = 0.0, was = 0.0;
   h = gheight(a, b, p, size, k, deep, lod);
   for (float i = 1.0; i <= N; i++) {
     if (h >= y) break;
@@ -200,7 +217,7 @@ vec2 grelief(sampler2D a, sampler2D b, vec2 p, vec2 size, float k, vec3 V, vec2 
 }
 // share of the sun that the stones next to it leave to a place at height h
 float gshade(sampler2D a, sampler2D b, vec2 p, vec2 size, float k, vec3 S, vec2 deep, float fw, float h) {
-  vec2 lod = max(vec2(0.0), log2(fw * 512.0 / size)), way = S.xz / max(S.y, 0.12); float D = mix(deep.x, deep.y, k), over = 0.0;
+  vec2 lod = max(vec2(0.0), log2(fw * vec2(textureSize(a, 0).x, textureSize(b, 0).x) / size)), way = S.xz / max(S.y, 0.12); float D = mix(deep.x, deep.y, k), over = 0.0;
   for (float i = 1.0; i <= 5.0; i++) { float up = -h * i / 5.5; over = max(over, (gheight(a, b, p + way * up, size, k, deep, lod) - h - up) * (1.2 - i * 0.14)); }
   return 1.0 - smoothstep(0.02, 0.22, over / D);
 }`;

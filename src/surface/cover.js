@@ -66,13 +66,13 @@ function scatter(geo, n, side, seed) {
 }
 
 // ---- grass ---------------------------------------------------------------------------------------------------------
-// A tuft of bent, tapering blades. position = (offset across, height 0..1, offset along), blade = (side -1..1, turn)
+// A tuft of bent, tapering blades. position = (offset across, height 0..1, offset along), blade = (side -1..1, turn, height, its own random number)
 function tuft(blades, segs) {
   const pos = [], bl = [], idx = [], R = rng(23);
   for (let b = 0; b < blades; b++) {
-    const turn = R() * 6.283, r = Math.sqrt(R()) * 0.17, a = R() * 6.283, h = 0.55 + 0.45 * R(), base = pos.length / 3;
+    const turn = R() * 6.283, r = Math.sqrt(R()) * 0.17, a = R() * 6.283, h = 0.55 + 0.45 * R(), own = R(), base = pos.length / 3;
     for (let s = 0; s <= segs; s++) {
-      for (const side of s === segs ? [0] : [-1, 1]) { pos.push(Math.cos(a) * r, s / segs, Math.sin(a) * r); bl.push(side, turn, h, R()); }
+      for (const side of s === segs ? [0] : [-1, 1]) { pos.push(Math.cos(a) * r, s / segs, Math.sin(a) * r); bl.push(side, turn, h, own); }
       if (s < segs - 1) { const i = base + 2 * s; idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2); } else if (s < segs) { const i = base + 2 * s; idx.push(i, i + 1, i + 2); }
     }
   }
@@ -93,13 +93,13 @@ export function createGrass({ spec, near, ground, windK, cloudU, second = false 
   const sea = spec.kind === 'ocean', map = !!ground.tMap.value;
   const group = new THREE.Group(), meshes = [];
   // two belts: thick and fine at one's feet, thinner and coarser further out
-  for (const [n, side, blades, segs, wide, seed] of [[42000, 30, 13, 4, 0.9, 3], [42000, 92, 7, 2, 2.6, 7]]) {
+  for (const [n, side, blades, segs, wide, seed] of [[42000, 30, 13, 4, 2.6, 3], [42000, 92, 7, 2, 7, 7]]) {
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
     patchMaterial(mat, `grass-${side}${sea ? '-sea' : ''}${map ? '-map' : ''}${second ? '-2' : ''}`, {
       uniforms: u,
       vertexPars: `${GLSL_NOISE.replace(/\/\/ Bump the[\s\S]*$/, '')}${GRASS_GLSL}${NEAR_GLSL}
         attribute vec4 blade; attribute vec2 spot; attribute vec4 dice; uniform float uTime, uWindK, uMapHalf; uniform vec2 uMapO; uniform vec3 uC1, uC2; uniform sampler2D tMap;
-        varying vec3 vTone; varying vec3 vGN; varying vec3 vWPg; varying vec2 vTS;`,
+        varying vec3 vTone; varying vec3 vGN; varying vec3 vWPg; varying vec2 vTS, vBl;`,
       vertexNormal: `
         vec2 gxz = spot + floor((uEye.xz - spot) / ${side.toFixed(1)} + 0.5) * ${side.toFixed(1)};
         float gd = distance(gxz, uEye.xz) / ${(side / 2).toFixed(1)};
@@ -117,18 +117,26 @@ export function createGrass({ spec, near, ground, windK, cloudU, second = false 
         vec2 lean = gdir * (0.12 + 0.5 * blade.w * blade.w) + vec2(0.85, 0.5) * uWindK * (gust * 0.9 + 0.12 * ripple);
         vec2 off = lean * gt * gt * gh;
         float gw = (0.0017 + 0.0019 * dice.w) * ${wide.toFixed(1)} * (1.0 - 0.75 * gt) * size * (1.0 + 1.4 * gd);
-        vec2 at = gxz - uFoot + position.xz * size * ${(1 + wide * 0.35).toFixed(2)} + off + vec2(-gdir.y, gdir.x) * blade.x * gw;
+        vec2 at = gxz - uFoot + position.xz * size * ${(side > 50 ? 1.9 : 1.3).toFixed(1)} + off + vec2(-gdir.y, gdir.x) * blade.x * gw;
         vec3 gP = vec3(at.x, nearAt(gxz + position.xz * size).x - 0.015 + gt * gh * (1.0 - 0.28 * dot(lean, lean) * gt), at.y);
         objectNormal = normalize(vec3(gdir.x * 0.5 + blade.x * -gdir.y * 0.35, 1.0, gdir.y * 0.5 + blade.x * gdir.x * 0.35));
-        vGN = objectNormal; vWPg = vec3(gP.x + uFoot.x, gP.y, gP.z + uFoot.y); vTS = vec2(gt, gnd.z);
+        vGN = objectNormal; vWPg = vec3(gP.x + uFoot.x, gP.y, gP.z + uFoot.y); vTS = vec2(gt, gnd.z); vBl = blade.xw;
         vec3 tone = ${sea ? 'uC2 * (0.75 + 0.5 * n1)' : 'grassTone(uC1, uC2, n0, n1)'} * ${(ALBEDO[spec.kind] ?? 0.45).toFixed(2)};
         float straw = step(0.86, fract(dice.w * 7.0 + blade.w));
         tone = mix(tone, dot(tone, vec3(0.4, 0.5, 0.1)) * vec3(1.75, 1.45, 0.75), straw * 0.8) * (0.8 + 0.5 * fract(blade.w * 5.0 + dice.w));
         ${map ? 'tone *= 3.0 * texture2D(tMap, vec2(gxz.x - uMapO.x, uMapO.y - gxz.y) / uMapHalf * 0.5 + 0.5).rgb;' : ''}
         vTone = tone * mix(0.3, 1.25, gt);                       // little light gets down to the roots`,
       vertexBegin: 'transformed = gP;',
-      fragPars: `${CLOUD_GLSL} varying vec3 vTone; varying vec3 vGN; varying vec3 vWPg; varying vec2 vTS; uniform vec3 uSunCol, uSunDirW;`,
-      fragColor: 'vec3 tone = max(vTone, 0.0); diffuseColor.rgb = tone; float sunVis = clamp(vTS.y, 0.0, 1.0) * cloudSun(vWPg);',        // (blades thinner than a pixel can get values from beyond their edges)
+      fragPars: `${GLSL_NOISE.replace(/\/\/ Bump the[\s\S]*$/, '')}${CLOUD_GLSL} varying vec3 vTone; varying vec3 vGN; varying vec3 vWPg; varying vec2 vTS, vBl; uniform vec3 uSunCol, uSunDirW;`,
+      fragColor: `vec3 tone = max(vTone, 0.0);
+        // close by: the fold along the middle, fibres, blotches, and a dry tip on some
+        float bx = clamp(vBl.x, -1.0, 1.0), fineK = 1.0 - smoothstep(0.12, 0.5, fwidth(vBl.x));
+        if (fineK > 0.0) {
+          float fib = 0.5 + 0.5 * sin(bx * 21.0 + vBl.y * 40.0), blot = svn(vec2(bx * 1.5 + vBl.y * 90.0, vTS.x * 9.0));
+          tone *= mix(1.0, (0.86 + 0.2 * fib) * (0.82 + 0.36 * blot) * (1.0 - 0.3 * exp(-bx * bx * 60.0)) * (bx > 0.0 ? 1.08 : 0.92), fineK);
+          tone = mix(tone, dot(tone, vec3(0.4, 0.5, 0.1)) * vec3(1.7, 1.35, 0.7), fineK * step(0.55, fract(vBl.y * 13.0)) * smoothstep(0.72, 0.95, vTS.x + 0.2 * (blot - 0.5)));
+        }
+        diffuseColor.rgb = tone; float sunVis = clamp(vTS.y, 0.0, 1.0) * cloudSun(vWPg);`,        // (blades thinner than a pixel can get values from beyond their edges)
       fragNormal: 'normal = normalize(mat3(viewMatrix) * vGN);',
       // blades let light through: bright when one looks towards the sun
       fragEmissive: `vec3 toEye = normalize(cameraPosition - vWPg);
