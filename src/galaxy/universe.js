@@ -59,7 +59,7 @@ import { createMinds } from '../surface/minds.js';
 import { peopleOf } from '../surface/peoples.js';
 import { createVisitors } from '../net/visitors.js';
 import { EMOTES } from '../net/emotes.js';
-import { readInvitation, beside, roomOf } from '../net/place.js';
+import { readInvitation, beside, roomOf, liveKey } from '../net/place.js';
 import { describe, wayTo } from '../net/whereabouts.js';
 import { createMap } from '../net/map.js';
 import { createVoice, CONSENT } from '../surface/voice.js';
@@ -69,6 +69,9 @@ import { ODDITIES, oddityIndex } from '../solar/oddities.js';
 const QUALITY = Number(query.get('n') ?? (LOW ? 0.35 : 1));
 // The page opens at the planets, unless the link asks for something out in the galaxy (old Local Group links carry ?lg).
 const SOLAR_NAMES = { has: (name) => BODIES.some((b) => b.name === name) || oddityIndex(name ?? '') >= 0 }; // also the car and the teapot
+// Other visitors: private for now, only with the key from an invitation. It is taken out of the address, so that a link to anything else does not pass it on
+const meetKey = liveKey(query, () => window.localStorage);
+if (query.get('live')) { const l = new URL(location.href); l.searchParams.set('live', ''); history.replaceState(history.state, '', l); }
 const FAR_START = query.has('lg') || ['from', 'earth', 'look', 'ship', 'web', 'rewind', 'hole', 'boom', 'throw', 't', 'horizon', 'vt'].some((k) => query.has(k))
   || (query.has('focus') && !SOLAR_NAMES.has(query.get('focus')));
 const NG = GALAXIES.length;
@@ -1121,7 +1124,7 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
     { label: 'Oops · delete the Sun (or put it back)', aliases: ['Ups', 'Oops'], run: () => oops() },
     { label: 'Pluto’s revenge (invented)', aliases: ['Pluto’s revenge', 'Revenge'], run: () => plutosRevenge() },
     { label: 'Forget me · the city peoples lose their memory of you', aliases: ['Forget me', 'Delete memory'], run: () => forgetMe() },
-    ...(query.has('live') ? [{ label: 'Where everybody is · other visitors in the universe', aliases: ['Players', 'Visitors', 'Who is where'], run: () => playerMap.open() }] : []),
+    ...(meetKey ? [{ label: 'Where everybody is · other visitors in the universe', aliases: ['Players', 'Visitors', 'Who is where'], run: () => playerMap.open() }] : []),
     ...ODDITIES.map(o => ({ label: 'Go to ' + o.title, name: o.name, aliases: [o.title, ...o.aliases], secret: !o.listed,
       detail: () => searchDetail({ name: o.name }), run: () => { setMode('space'); pendingPlanet = null; setFocus(o.name); } })),
   ],
@@ -1548,8 +1551,9 @@ if (voice) {
   const folkAI = { on: voice.on };
   gui.add(folkAI, 'on').name('Lanternfolk speak (AI)').onChange((v) => { voice.on = v && window.confirm(CONSENT); if (folkAI.on !== voice.on) { folkAI.on = voice.on; gui.controllersRecursive().forEach((c) => c.object === folkAI && c.updateDisplay()); } });
 }
-// Other visitors (src/net): being tried out, so only with ?live in the address, and only after a yes
-const visitors = query.has('live') ? createVisitors({
+// Other visitors (src/net): only with the key, and only after a yes
+const visitors = meetKey ? createVisitors({
+  key: meetKey,
   url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/live`, toast, emit: (type, d) => emitApi(type, d), near: () => (onSurface && surface?.others) || [], where: whereIAm, tellOf: (p) => describe(p, knowPlaces),
   here() {
     if (!onSurface || !surface?.active) return null; const { layer, body: i } = onSurface, kind = onSurface.spec.kind, name = bodyName(i);
@@ -1566,7 +1570,7 @@ function asEverybodySees(layer) {
   return layer === 'exo' || (!solar.sunGone && !solar.angry);
 }
 if (visitors) {
-  const f = gui.addFolder('Other visitors (being tried out)'), v = { on: visitors.on, gesture: '–', invite: () => visitors.share(), who: () => playerMap.open() };
+  const f = gui.addFolder('Other visitors (private)'), v = { on: visitors.on, gesture: '–', invite: () => visitors.share(), who: () => playerMap.open() };
   f.add(v, 'on').name('See other visitors').onChange((on) => { visitors.turn(on); v.on = visitors.on; refreshGui(); });
   f.add(v, 'gesture', ['–', ...EMOTES.map((e) => e.id)]).name('Gesture (keys 1 to 9)').onChange((g) => { if (g === '–') return; if (!visitors.emote(g)) toast('A gesture needs a world to stand on, a connection, and a moment since the last one.', 4); v.gesture = '–'; refreshGui(); });
   f.add(v, 'invite').name('Invite someone here (copy link)'); f.add(v, 'who').name('Who is where');
@@ -2234,6 +2238,7 @@ start().then(() => skyReady).then(() => {
   if (query.has('boom')) { const id = setInterval(() => { if (flyTo === null) { clearInterval(id); explode(); } }, 300); } // once the camera has arrived
   if (query.has('throw')) throwAndromeda();
   if (query.has('trip')) travel(sky?.find(query.get('trip'))?.name ?? query.get('trip')); // ?trip=Proxima Centauri: all the way from the planets
+  if (query.has('meet') && !visitors) toast('This invitation has no key, so nobody would see you there. Ask for a new one.', 7);
   if (visitors && query.has('meet')) followInvitation();
   else if (query.has('alps')) toMountains();        // ?alps: start on foot below the Grossglockner
   else if (query.has('walk')) startOnEarth(earthPoint(query.get('walk'))); // ?walk: start on foot in Würzburg

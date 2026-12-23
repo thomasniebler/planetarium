@@ -1,6 +1,6 @@
 # The meeting point
 
-A small WebSocket service for several visitors in one universe. The page uses it only with `?live` in the address, and only after the visitor has agreed. It passes on who is where and
+A small WebSocket service for several visitors in one universe. **Private for now**: the service lets in only pages that send the key from a private link (`?live=…`), and connects only after the visitor has agreed. The key is not in this repository, only its SHA-256 (`DOOR` in `index.js`, with the command for a new one; after a change all old links are dead). Whoever is invited gets the key with the link and can pass it on. It passes on who is where and
 keeps nothing about visitors: no database, no log. Addresses are only counted in memory, while someone is connected.
 
 `rooms.js` holds the rules (no network), `index.js` the connections. Tests: `tests/server.test.mjs` in the main folder.
@@ -54,7 +54,7 @@ Set a monthly limit in the Claude Console as well. To switch it off: delete the 
 
 ```sh
 npm install --prefix server
-ORIGINS=http://localhost:5173 npm start --prefix server   # port 8765, or PORT=…
+DOOR=open ORIGINS=http://localhost:5173 npm start --prefix server   # port 8765, or PORT=…; then open the page with ?live=anything
 curl localhost:8765/live/health
 ```
 

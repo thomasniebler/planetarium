@@ -6,7 +6,7 @@ import { EMOTES as SERVED, roomName, whereabouts, ROOM_MAX } from '../server/roo
 import { createLive, between } from '../src/net/live.js';
 import { EMOTES } from '../src/net/emotes.js';
 import { createVisitors } from '../src/net/visitors.js';
-import { toGlobe, fromGlobe, invitation, readInvitation, roomOf, beside } from '../src/net/place.js';
+import { toGlobe, fromGlobe, invitation, readInvitation, roomOf, beside, liveKey } from '../src/net/place.js';
 import { describe, wayTo, groups } from '../src/net/whereabouts.js';
 import { createFrame } from '../src/surface/frame.js';
 import { nextFrame } from '../src/surface/travel.js';
@@ -42,7 +42,7 @@ test('half way between two places, by the shorter turn', () => {
 });
 
 async function two(t) {
-  const service = createService({ origins: [ORIGIN], tickMs: 20 }), port = await service.listen(0, '127.0.0.1'), all = [];
+  const service = createService({ door: null, origins: [ORIGIN], tickMs: 20 }), port = await service.listen(0, '127.0.0.1'), all = [];
   t.after(async () => { for (const l of all) l.on = false; await service.close(); }); class Socket extends WebSocket { constructor(url) { super(url, { origin: ORIGIN }); } }
   return { service, port, page: () => { const l = createLive({ url: `ws://127.0.0.1:${port}/live`, Socket }); all.push(l); return l; } };
 }
@@ -120,4 +120,12 @@ test('a ship glides from the last place heard of to the next, and a place is sen
   l.where({ mode: 'away' }); l.on = true; hear({ t: 'hi', id: 1, name: 'A' }); hear({ t: 'sky', all: true, at: [{ ...S, rel: [0, 0, 0] }] }); assert.deepEqual(l.relOf(l.everyone.get(2)), [0, 0, 0]);
   clock = 5000; hear({ t: 'sky', at: [{ ...S, rel: [2, 0, 0] }] }); clock = 5650; assert.ok(Math.abs(l.relOf(l.everyone.get(2))[0] - 1) < 1e-9); clock = 9000; assert.equal(l.relOf(l.everyone.get(2))[0], 2); hear({ t: 'sky', at: [{ ...S, near: 'Moon', rel: [9, 0, 0] }] }); assert.equal(l.relOf(l.everyone.get(2))[0], 9, 'measured from another body: no gliding');
   l.where({ mode: 'away' }); clock += 100; l.where({ mode: 'look' }); assert.equal(sent.length, 1); clock += 1000; l.where({ mode: 'look' }); clock += 2000; l.where({ mode: 'look' }); assert.equal(sent.length, 2); hear({ t: 'sky', at: [], gone: [2] }); assert.equal(l.everyone.size, 0); l.on = false;
+});
+
+test('the key comes from the link, is remembered, and goes on with an invitation', () => {
+  const box = new Map(), store = () => ({ getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v) }), q = (s) => new URLSearchParams(s), shut = () => { throw new Error('blocked'); };
+  assert.equal(liveKey(q(''), store), null); assert.equal(liveKey(q('live'), store), null); assert.equal(liveKey(q('live=<b>nonsense'), store), null); assert.equal(liveKey(q('live=first-key-1'), store), 'first-key-1'); assert.equal(liveKey(q('focus=Mars'), store), 'first-key-1');
+  assert.equal(liveKey(q('live=second-key'), store), 'second-key'); assert.equal(liveKey(q('live'), store), 'second-key'); assert.equal(liveKey(q('live=second-key'), shut), 'second-key'); assert.equal(liveKey(q(''), shut), null);
+  assert.equal(new URL(invitation('https://x.test/', 'Sun/Mars', [0, 0, 1], 'second-key')).searchParams.get('live'), 'second-key');
+  let said; const l = createLive({ url: 'x', key: 'second-key', Socket: class { constructor(url, protocol) { said = [url, protocol]; } close() {} } }); l.on = true; l.on = false; assert.deepEqual(said, ['x', 'key.second-key']);
 });
