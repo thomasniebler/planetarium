@@ -152,3 +152,11 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Second trap:** what is drawn over the hole must be bent as well. The customer's light is traced with the same equation as the shader, otherwise the beacon stands next to where they are.
 - **Colours:** the disc was cut off at white. Dimming a pixel as a whole instead of each channel by itself keeps its colour, and that made more difference than any new colour.
 - **Not covered:** a real graphics card and a real phone.
+
+## 2026-12-23 · LL-28: The probes that remember differently (Claude, #24)
+
+- **Observation and evidence:** the contradictions were meant to be written by hand. Most of them came out of the light's travel time by itself: two probes at 9.7 and 11.6 light-years hear the same silence in years 160 and 162, and both are wrong about when it began (150).
+- **What surprised us:** a rule such as "the newest entry wins" can hang on a third of a year. With the catalogue's distances one policy was newer in the test and the other in the first draft of the picture. The recipe now leaves four years between them, and a test names the winner the picture shows.
+- **Trap:** `Color.lerp()` given a `Vector3` makes NaN without a word, and an additive sheet of NaN simply is not there. Missing light needs looking for as much as a wrong one.
+- **Lesson / tradeoff:** let what is known (positions, the speed of light) make the story, and invent only what has to be invented. Keep what the reader knows in an object of its own, so that a test can lock it away.
+- **Not covered:** a real phone, a real graphics card, a headset. The knob is the number of points in `encounter-view.js`.

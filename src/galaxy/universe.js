@@ -60,6 +60,7 @@ import * as gravity from './gravity.js';
 import { createMilkyWayDetail } from './mwdetail.js';
 import { createApi } from '../api.js';
 import { createLateral } from './lateral.js';
+import { createEncounter } from './encounter.js';
 import { createMinds } from '../surface/minds.js';
 import { peopleOf } from '../surface/peoples.js';
 import { createVisitors } from '../net/visitors.js';
@@ -1148,6 +1149,7 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
     { label: 'High mountains · here, or the Grossglockner on Earth', aliases: ['Mountains', 'Grossglockner', 'Großglockner', 'Alps', 'Alpen', 'Berge'], run: () => toMountains() },
     ...TOWNS.map((name) => ({ label: `${name} · on foot, by the road to Würzburg`, aliases: [name], run: () => toTown(name) })),
     { label: 'Other universes · lateral drive (invented)', aliases: ['Paralleluniversum', 'Parallel universe', 'Fifth axis'], run: () => { if (!craft.on && !onSurface && !lateral.away) setShip(true); lateral.toggle(); } },
+    { label: 'The Universe That Forgot Itself · two probe families meet (invented)', aliases: ['Encounter', 'Probe families', 'Sonden', 'Ember and Tide'], run: () => startEncounter().catch(() => {}) },
     { label: 'Oops · delete the Sun (or put it back)', aliases: ['Ups', 'Oops'], run: () => oops() },
     { label: 'Deliver a pizza to the black hole (invented, with real clocks)', aliases: ['Pizza', 'Pizza delivery', 'Pizza liefern', 'Schwarzes Loch'], run: () => pizza.start() },
     { label: 'Life of the Sun · until it is a red giant', aliases: ['Life of the Sun', 'Red giant', 'Roter Riese', 'Sonne altern', 'Stellar evolution'], run: () => sunLife(true) },
@@ -1779,6 +1781,27 @@ const lateral = createLateral({ root: document.getElementById('lateral'), host: 
 } });
 solar.onDate = () => { if (lateral.forget()) toast('Back in your own universe, at the date you asked for.', 6); };
 // five radii off, on the sunny side, looking at it
+// ---- two probe families meet (encounter.js)
+let figures = true;
+const encounter = createEncounter({ scene, camera, glow: glowTex, root: document.getElementById('encounter'), low: LOW, host: {
+  why: () => (vr.state.presenting ? 'The encounter does not work in a headset yet.' : onSurface || craft.on || sight.on ? 'The encounter is watched from space.' : null),
+  ready: () => skyReady,
+  local: (name) => sky?.find(name)?.local.map((x) => x * PC_LY) ?? null,
+  arrive: (name) => setFocus(name),
+  fly(kpc, dir) { flyTo = kpc; flyDir = dir?.clone() ?? null; },
+  quiet(on) { if (on) { figures = params.constellations; params.constellations = false; } else params.constellations = figures; refreshGui(); },
+  star: (v) => focusPoint(v), sun: (v) => v.copy(sunWorld),
+  holds: () => !solar.owns && realFocus?.name === 'Ross 248' && fadeNow > 0.5,
+  changed: (s) => emitApi('encounter', { step: s?.step ?? null, rule: s?.rule ?? null }),
+} });
+async function startEncounter(rule) {
+  try {
+    if (lateral.away) throw new Error('The probes are in your own universe. Go back home first.');
+    if (!encounter.on) { if (solar.aging) solar.stopAging(); setMode('space'); }
+    return await encounter.start(rule);
+  } catch (e) { if (e.message !== 'cancelled') toast(`The encounter does not start: ${e.message}`, 7); throw e; }
+}
+document.getElementById('start-encounter').onclick = () => { document.getElementById('experiment').close(); startEncounter().catch(() => {}); };
 function besideBody(i) {
   const b = solar.bodyAU(i, new THREE.Vector3()), d = solar.bodyAU(0, new THREE.Vector3()).sub(b).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.7).multiplyScalar(5 * solar.radiusAU(i));
   const look = new THREE.Matrix4().lookAt(d, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
@@ -1988,6 +2011,7 @@ function updateShipHud() {
 // --- main loop -----------------------------------------------------------------------------------
 let last = performance.now(), wanted = 0, realAcc = 0, exoCheck = 0, flyFrom = null;
 function frame(now, xrFrame) {
+  encounter.check();
   if (onSurface && surface?.active) { const r = now - last; last = now; meter.tick(r); surfaceFrame(Math.min(r / 1000, 0.1)); return; }
   if (onSurface) { last = now; return; } // still loading the surface
   vr.begin();
@@ -2117,6 +2141,7 @@ function frame(now, xrFrame) {
   descend(dtReal);
   chase(); tripFrame();
   lateral.update();
+  encounter.update(dtReal);
   updateBeacon(dtReal);
 
   // Simulated particles stand in for a whole galaxy. Close to the Sun, where real stars are known, they step aside.
@@ -2326,7 +2351,7 @@ const { api, emit: emitApi } = createApi({
       onSurface: onSurface ? (onSurface.spec.name ?? bodyName(onSurface.body)) : null,
       // (on the real Earth degrees east of Greenwich, elsewhere from the left edge of the globe's map)
       site: onSurface?.spec.site ? { what: onSurface.spec.site.what, name: onSurface.spec.site.name ?? null, lat: +onSurface.spec.site.lat.toFixed(2), lon: +(onSurface.spec.site.lon - (onSurface.spec.site.real ? 180 : 0)).toFixed(2) } : null,
-      universe: lateral.away, pizza: pizza.state,
+      universe: lateral.away, encounter: encounter.state, pizza: pizza.state,
       sunGone: solar.sunGone, plutoAngry: solar.angry,
       focus: solar.owns && !craft.on ? solar.focusName : realFocus?.name ?? params.focus, carrying: [...(onSurface && surface ? surface.inventory : carrying)], tally: { ...tally, ...(onSurface && surface?.tally) },
       missions: MISSIONS.map((m) => ({ id: m.id, text: m.text, done: !!m.done })),
@@ -2365,6 +2390,7 @@ const { api, emit: emitApi } = createApi({
   sunLife: (age) => sunLife(age),
   parallel: (w, how) => lateral.to(w, how),
   goHome: () => lateral.home(),
+  encounter: async (rule, seconds) => { if (rule === false) return encounter.close(); await startEncounter(rule); if (Number.isFinite(seconds)) encounter.seek(seconds); return encounter.state; },
   minds: () => minds.list(),
   forgetMe: () => forgetMe(),
   join: () => !!visitors?.turn(true),
@@ -2406,6 +2432,7 @@ start().then(() => skyReady).then(() => {
   if (query.has('hole')) visitHole(Number(query.get('hole')) || 30); // ?hole=3: start 3 Schwarzschild radii out
   if (query.has('boom')) { const id = setInterval(() => { if (flyTo === null) { clearInterval(id); explode(); } }, 300); } // once the camera has arrived
   if (query.has('throw')) throwAndromeda();
+  if (query.has('encounter')) startEncounter(query.get('encounter') || undefined).catch(() => {}); // ?encounter, ?encounter=newest
   if (query.has('trip')) travel(sky?.find(query.get('trip'))?.name ?? query.get('trip')); // ?trip=Proxima Centauri: all the way from the planets
   if (query.has('meet') && !visitors) toast('This invitation has no key, so nobody would see you there. Ask for a new one.', 7);
   if (visitors && query.has('meet')) followInvitation();
