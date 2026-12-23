@@ -143,3 +143,12 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **three.js took another planet's shader.** Materials with the same `onBeforeCompile` source share one program, even if that function branches on something outside. The Earth stayed blue without any error. *Lesson:* set `customProgramCacheKey` when the patch depends on a variable.
 - **Reversible beats clever.** The orbits at any age are made from the state at the start, so the timeline runs both ways. Merging a planet into the Sun could not have been undone.
 - *Not verified:* a real phone or graphics card.
+
+## 2026-12-23 · LL-27: Planet billiards (Claude)
+
+- **At true size nobody would ever hit anything.** The picture enlarges planets 100 times, the simulation did not, so a throw that looked like a hit was a miss by a hundred radii. Bodies now touch at the size they are drawn at, but only after a throw and never on board the ship. The energy that gravity would still have added on the last stretch is calculated and put on top. *Lesson:* where the picture cheats, the rules of a game have to cheat the same way, and the page has to say so.
+- **The planets are not on a table.** Orbits are tilted against each other by a few degrees, which is many planet sizes. A drag on a flat screen cannot aim at that. A weak aiming aid turns near misses into hits, also up and down.
+- **Predict with a table.** The other bodies hardly notice a thrown planet, so their way is calculated once when it is picked up (about 1 ms) and every try after that costs one falling body (1 to 5 ms in Node, 300 days). The full simulation hits what was predicted, at the same speed within 5 % (`tests/billiards.test.mjs`).
+- **One source for the breaking.** Whether worlds merge or shatter follows a published scaling law (Leinhardt & Stewart 2012), so there is no threshold of ours to argue about. It takes every hit as head-on, a grazing hit would do less.
+- **Seen from the Sun, all trails point the same way.** Pieces share the planet's 30 km/s round the Sun. Trails are drawn relative to the body the pieces came from.
+- *Not verified:* frame rate and feel on a real phone. The knobs are `DUST` and `LINKS` in `src/solar/impact-fx.js`.
