@@ -1,5 +1,7 @@
 // Full N-body gravity (every body attracts every other), leapfrog (kick-drift-kick) integrator.
 import { G0, AU_KM, MSUN_KG } from './bodies.js';
+import { moonBeside } from './solar/eclipse.js';
+import { catchShards, collide, moveShards, pullShards } from './solar/shards.js';
 
 const D = Math.PI / 180;
 export const EPS2 = 1e-13;      // softening^2 (AU^2), ~50 km: only matters for direct hits
@@ -58,6 +60,9 @@ export class Sim {
     this.events = [];                         // collisions since the caller last drained this: { dead, into, t }
     this.sweep = 0;                           // how far two bodies can approach each other in the current step (AU)
     this.index = new Map(defs.map((d, i) => [d.name, i]));
+    this.breakup = false;                     // hard hits break bodies to pieces (solar/shards.js); off for recorded experiments
+    this.shards = null;                       // those pieces
+    this.grown = null;                        // radii at which bodies count as touching, if not their own (AU; not for moons)
     this.tracers = null;                      // things that feel gravity but weigh nothing (see trace)
     defs.forEach((d, i) => {
       this.baseMass[i] = d.mass ?? d.massKg / MSUN_KG;
@@ -80,13 +85,13 @@ export class Sim {
   }
 
   // Real solar system state at the given epoch (multipliers do not affect the initial state).
-  // datedMoons: the moons have gone round since J2000, too. Without it they start from the same place at any epoch, as
+  // datedMoons: the moons have gone round since J2000, too, and ours stands where it really does. Without it they start from the same place at any epoch, as
   // recorded experiments expect.
   reset(epochDays, { datedMoons = false } = {}) {
     const { defs, pos, vel, baseMass, n } = this;
     pos.fill(0); vel.fill(0);
     baseMass.set(this.mass0); this.parent.set(this.parent0); this.isMoon.set(this.isMoon0);
-    this.alive.fill(1); this.mergedInto.fill(-1); this.events.length = 0; this.sweep = 0;
+    this.alive.fill(1); this.mergedInto.fill(-1); this.events.length = 0; this.sweep = 0; this.shards = null;
     defs.forEach((d, i) => { if (d.guest) { this.alive[i] = 0; pos[3 * i] = 1e6; } });   // guests sleep far away until summoned
     defs.forEach((d, i) => {
       if (i === 0 || d.guest) return;
@@ -104,6 +109,12 @@ export class Sim {
         r = [0, 1, 2].map((k) => a * (c * u[k] + s * w[k]));
         v = [0, 1, 2].map((k) => speed * (-s * u[k] + c * w[k]));
         this.period0[i] = 2 * Math.PI * Math.sqrt(a ** 3 / mu);
+        // our own Moon: measured, for the few thousand years its theory holds. Its speed from where it is a minute earlier and later
+        if (datedMoons && d.name === 'Moon' && Math.abs(epochDays) < 1e6) {
+          const at = (s) => moonBeside(Date.UTC(2000, 0, 1, 12) + epochDays * 86400000 + 1000 * s, [0, 1, 2].map((k) => pos[k] - pos[3 * p + k] - vel[3 * p + k] * s / 86400));
+          const a0 = at(-60), a1 = at(60);
+          r = at(0).map((x) => x / AU_KM); v = a1.map((x, k) => (x - a0[k]) / AU_KM * 720);
+        }
       }
       for (let k = 0; k < 3; k++) { pos[3 * i + k] = pos[3 * p + k] + r[k]; vel[3 * i + k] = vel[3 * p + k] + v[k]; }
     });
@@ -153,7 +164,7 @@ export class Sim {
   }
 
   computeAcc() {
-    const { n, pos, acc, mass, alive, radius, sweep } = this;
+    const { n, pos, acc, mass, alive, radius, sweep, grown, isMoon } = this;
     const G = G0 * this.gMult;
     acc.fill(0);
     let hits = null;
@@ -166,7 +177,7 @@ export class Sim {
         const jx = 3 * j;
         const dx = pos[jx] - xi, dy = pos[jx + 1] - yi, dz = pos[jx + 2] - zi;
         const r2 = dx * dx + dy * dy + dz * dz + EPS2;
-        const reach = ri + radius[j];
+        const reach = grown && !isMoon[i] && !isMoon[j] ? grown[i] + grown[j] + sweep : ri + radius[j];
         if (r2 < reach * reach) (hits ??= []).push(i, j); // close enough to have touched during this step
         const inv = G / (r2 * Math.sqrt(r2));
         const sj = inv * mass[j], si = inv * mi;
@@ -175,13 +186,14 @@ export class Sim {
       }
       acc[ix] += ax; acc[ix + 1] += ay; acc[ix + 2] += az;
     }
+    if (this.shards) pullShards(this);
     if (this.tracers) this.pullTracers();
     return hits;
   }
 
   // Did i and j touch during the last step of length dt? Tests the straight path they just flew (closest approach).
   touched(i, j, dt) {
-    const { pos, vel, radius } = this, R = radius[i] + radius[j];
+    const { pos, vel, isMoon } = this, radius = this.grown && !isMoon[i] && !isMoon[j] ? this.grown : this.radius, R = radius[i] + radius[j];
     const d = [0, 1, 2].map((k) => pos[3 * j + k] - pos[3 * i + k]), w = [0, 1, 2].map((k) => (vel[3 * j + k] - vel[3 * i + k]) * dt);
     const ww = dot(w, w), back = ww > 0 ? Math.min(1, Math.max(0, dot(d, w) / ww)) : 0; // fraction of the step to rewind
     return Math.hypot(d[0] - w[0] * back, d[1] - w[1] * back, d[2] - w[2] * back) < R;
@@ -228,6 +240,7 @@ export class Sim {
       let vmax = 0;
       for (let k = 0; k < m; k++) { vel[k] += acc[k] * h; pos[k] += vel[k] * dt; const a = Math.abs(vel[k]); if (a > vmax) vmax = a; }
       for (let k = 0; k < mt; k++) { T.vel[k] += T.acc[k] * h; T.pos[k] += T.vel[k] * dt; }
+      if (this.shards) moveShards(this.shards, h, dt);
       this.sweep = 3.5 * vmax * Math.abs(dt); // two bodies at up to sqrt(3)·vmax each
       const hits = this.computeAcc();
       this.sweep = 0;
@@ -236,12 +249,14 @@ export class Sim {
         let merged = false;
         for (let q = 0; q < hits.length; q += 2) {
           const i = hits[q], j = hits[q + 1];
-          if (alive[i] && alive[j] && this.touched(i, j, dt)) { this.merge(i, j); merged = true; }
+          if (alive[i] && alive[j] && this.touched(i, j, dt)) { if (this.breakup) collide(this, i, j); else this.merge(i, j); merged = true; }
         }
         if (merged) this.updateMasses();
       }
+      if (this.shards && catchShards(this, dt)) this.updateMasses();
       for (let k = 0; k < m; k++) vel[k] += acc[k] * h;
       for (let k = 0; k < mt; k++) T.vel[k] += T.acc[k] * h;
+      if (this.shards) moveShards(this.shards, h, 0);
       // a swallowed body rides along inside the one that swallowed it
       for (let i = 0; i < this.n; i++) if (!alive[i] && this.mergedInto[i] >= 0) {
         let o = this.mergedInto[i]; while (!alive[o]) o = this.mergedInto[o];

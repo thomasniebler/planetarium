@@ -10,10 +10,11 @@ import { createSky } from './sky.js';
 import { createShip, createPistol, createItem } from './ship.js';
 import { rockGeometry, boulderGeometry, rockMaterial, rockMaterialHQ, rockUniforms, createPlatform, createClouds,
   createPlaza, PLATFORM_R, GATE } from './props.js';
-import { atmosphereParams, atmosphereUniforms, applyAtmosphere, skyRadianceJS, sunAtGroundJS, gloom, acesToSRGB, CHEAP_ACES_OK } from './atmosphere.js';
+import { atmosphereParams, mixAtmosphere, atmosphereUniforms, applyAtmosphere, skyRadianceJS, sunAtGroundJS, gloom, acesToSRGB, CHEAP_ACES_OK } from './atmosphere.js';
 import { createPost } from './post.js';
 import { groundTextures } from './groundtex.js';
 import { createCloudSky } from './clouds.js';
+import { coronaShown, DARK, viewFrom } from './eclipse-sky.js';
 import { createNearMap, createGrass, createStones } from './cover.js';
 import { createBoulders } from './boulders.js';
 import { createCity } from './city.js';
@@ -639,8 +640,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   // The air, the sky and the light over a place, and the view of the ground from there. later: the clouds' panorama is
   // painted bit by bit (clouds.more)
   function setAir(spec, later = false) {
-    if (S.world) disposeWorld();
-    spec = S.spec = { ...spec, colors: colorsFor(spec), g: Math.max(1e-4, spec.g || 9.81), pressureBar: spec.pressureBar || 0 };
+    if (S.world) disposeWorld(); S.glass = false; S.turning = null;
+    spec = S.spec = { ...spec, clear: S.clear, colors: colorsFor(spec), g: Math.max(1e-4, spec.g || 9.81), pressureBar: spec.pressureBar || 0 };
     S.hf = heightField(spec); S.home = S.hf.frame; S.back = null; S.origin = [0, 0]; S.sunTurned = 0; S.lean = null; S.incoming = null; S.fresh = null; S.asked = null;
     S.atm = atmosphereParams(spec); S.air = 1; waysFor(spec);
     sky.setup(spec, spec.colors);
@@ -654,11 +655,34 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       if (spec.kind === 'gas') dens *= 0.8;
       scene.fog = new THREE.FogExp2(0x000000, dens); S.fogDensity = dens;
     } else scene.fog = null;
-    S.t = 0; sayEnd = 0;
+    S.t = 0; sayEnd = 0; S.breath = S.grow = null;
     resize();
     applyLight();
     clouds?.setup(spec, S.atm, 0, later);
     buildEnvironment();
+  }
+
+  // ---- a world that changes while one stands on it (Mars, src/solar/terraform.js) -----------------------------------------
+  // The air first: k: 0..1 on the way to what `to` (a spec like this one) says
+  function breathe(to, k) {
+    if (!S.active) return; if (S.breath?.goal !== to) S.breath = null; const from = S.breath ??= { goal: to, atm: S.atm, p: S.spec.pressureBar, T: S.spec.tempK, to: atmosphereParams({ ...to, airKind: to.kind }) };
+    S.atm = mixAtmosphere(from.atm, from.to, k); S.spec = { ...S.spec, pressureBar: from.p + (to.pressureBar - from.p) * k, tempK: from.T + (to.tempK - from.T) * k };
+    if (k >= 1) { S.breath = null; clouds?.setup(S.spec, S.atm); buildEnvironment(); }
+  }
+  // Then the ground, once it has been built anew: from bare soil of a colour to what grows there now, and water coming in
+  // from `water` metres lower
+  function sprout({ soil, water = 0, seconds = 10 }) {
+    const w = S.world; if (!w?.terrain) return; const c = new THREE.Color().fromArray(LOW ? soil : natural(soil));
+    S.grow = { t: 0, T: seconds, w, water, tint: w.skins.filter((k) => LIVING.includes(k.id)).flatMap((k) => { const u = k.ground.userData.u; return [u.uC1.value, u.uC2.value].map((v) => [v, c.clone().multiplyScalar(0.9), v.clone()]); }) }; grow(0);
+  }
+  function grow(dt) {
+    const g = S.grow; if (!g) return; if (g.w !== S.world) { S.grow = null; return; }
+    g.t += dt; const k = smooth(0, 1, g.t / g.T), full = DETAIL_STEPS[S.detail].cover, late = smooth(0.35, 1, g.t / g.T);
+    for (const [v, a, b] of g.tint) v.lerpColors(a, b, k);
+    for (const s of g.w.skins) if (LIVING.includes(s.id)) s.cover?.setDensity(full * k);
+    for (const m of g.w.trees?.meshes ?? []) m.visible = late > 0.02; if (late >= 1 || Math.floor(g.t * 4) !== Math.floor((g.t - dt) * 4)) g.w.trees?.setDensity?.(full * late);
+    if (g.w.water) g.w.water.mesh.position.y = -g.water * (1 - k);
+    if (g.t >= g.T) S.grow = null;
   }
 
   // Everything that stands and lives at the landing site, piece by piece, so that it can be made during the approach.
@@ -881,13 +905,40 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   // big bodies in the sky ("earthshine"). Exposure adapts a little to night, like an eye.
   const skyAdd = new THREE.Color();
   const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  // An eclipse (eclipse-sky.js). heavens: Sun and Moon in the Earth's axes, or null; u: the place it is seen from
+  const eSun = new THREE.Vector3(), eMoon = new THREE.Vector3();
+  function setEclipse(heavens, u) {
+    const f = S.hf?.frame;
+    if (!heavens || !u || !f || sky.state.dead) { if (S.ecl) { S.ecl = S.dimAir = null; atmoU.uUmbHere.value = 0; sky.eclipse(null, null, 0, 0, null); } return null; }
+    const e = S.ecl = viewFrom(heavens, u), turn = (v) => [f.bx, f.by, f.bz].map((b) => (b[0] * v[0] + b[1] * v[1] + b[2] * v[2]) * f.R);
+    eSun.fromArray(turn(e.sun)).normalize(); eMoon.fromArray(turn(e.moon)).normalize();
+    S.sunTurned += eSun.angleTo(sky.sunDir); e.up = eSun.y;
+    // 1 in the shadow, 0 from a tenth of the light on. The world is lit as the eye sees it (e.seen), so lamps and corona stay as bright as they are
+    const dark = e.dark = Math.min(1, Math.max(0, 1 - Math.log(e.light / DARK) / Math.log(60)));
+    sky.eclipse(eSun, eMoon, e.rs, e.rm, { glass: S.glass, corona: (S.glass ? 2.6 : 4) * coronaShown(e), bead: e.total ? 0 : 4 * Math.exp(-(1 - e.share) / 0.004), dark, disc: e.total ? 0 : (0.12 + 0.88 * smooth(0.002, 0.2, e.light)) / e.seen });
+    // no sunlight comes down here to make the haze shine round the Sun
+    S.dimAir = { ...S.atm, tauMsca: S.atm.tauMsca.clone().multiplyScalar(1 - 0.94 * dark) };
+    S.spec.sun = { ...S.spec.sun, dir: eSun.toArray() }; S.world?.terrain?.setSun(S.spec.sun.dir);
+    const s = e.shadow; atmoU.uUmbHere.value = s ? Math.max(s.floor, e.light) : 0;
+    if (s) {
+      const to = turn(s.to), l = Math.hypot(eSun.x, eSun.z) || 1;
+      atmoU.uUmb.value.set(to[0], to[2], s.radius, s.fall); atmoU.uUmbAx.value.set(eSun.x / l, eSun.z / l, s.stretch, s.floor);
+    }
+    return e;
+  }
+  function face(yaw, pitch, gently) { if (gently) S.turning = { yaw, pitch, at: [S.yaw, S.pitch] }; else { S.yaw = yaw; S.pitch = pitch; S.turning = null; } }
+  function turnOn(dt) {
+    const t = S.turning; if (!t) return; if (car.driving || S.yaw !== t.at[0] || S.pitch !== t.at[1]) { S.turning = null; return; }
+    const a = Math.atan2(Math.sin(t.yaw - S.yaw), Math.cos(t.yaw - S.yaw)), b = t.pitch - S.pitch, k = Math.min(1, dt * 1.1); S.yaw += a * k; S.pitch += b * k; t.at = [S.yaw, S.pitch];
+    if (Math.abs(a) + Math.abs(b) < 0.004) S.turning = null;
+  }
   function applyLight() {
-    const spec = S.spec, sd = sky.sunDir, alive = sky.state.alive, neb = sky.state.nebula, prm = S.atm;
+    const ecl = S.ecl?.seen ?? 1, spec = S.spec, sd = sky.sunDir, full = sky.state.alive, alive = full * ecl, neb = sky.state.nebula, prm = S.dimAir ?? S.atm;
     const sc = spec.sun.color || [1, 1, 1];
     applyAtmosphere(atmoU, prm, sd, sc, alive);
     const atm = prm.on ? Math.min(1, prm.tauR.z + prm.tauMext + 0.3) : 0;
     // the sun's disc sets gradually; in air, twilight lingers a bit longer
-    const day = smooth(-0.06 - 0.1 * atm, 0.1, sd.y) * alive;
+    const day = smooth(-0.06 - 0.1 * atm, 0.1, sd.y) * full * (S.ecl ? 1 - S.ecl.dark : 1);
     S.day = day;
     const sg = sunAtGroundJS(prm, sd, sc);
     const sunUp = smooth(-0.03, 0.06, sd.y) * alive;
@@ -916,9 +967,10 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     atmoU.uSkyHor.value.setRGB(hor[0], hor[1], hor[2]);
     atmoU.uSkyAmb.value.setRGB(amb[0], amb[1], amb[2]);
     // Night: a little starlight/airglow (more over a lit city) so the world does not drop to pure black.
-    const night = (spec.kind === 'city' ? 0.035 : 0.03) * (1 - day);
-    const floor = 0.004 + 0.01 * alive * sunUp;                           // vacuum: crisp, nearly black shadows
+    const night = S.ecl ? 0 : (spec.kind === 'city' ? 0.035 : 0.03) * (1 - day);
+    const floor = 0.004 * ecl + 0.01 * alive * sunUp;                           // vacuum: crisp, nearly black shadows
     hemi.color.setRGB(amb[0] + night * 0.55 + floor, amb[1] + night * 0.6 + floor, amb[2] + night * 0.85 + floor);
+    if (S.ecl) { const k = 0.05 * S.ecl.dark; hemi.color.r += 1.1 * k; hemi.color.g += 0.75 * k; hemi.color.b += k; }     // the sunset all the way round
     if (neb > 0) hemi.color.r += 0.03 * neb, hemi.color.b += 0.04 * neb;  // nebula glow after the star died
     const g = spec.colors.ground, gl = (sunUp * SUN_I * Math.max(0, sd.y)) / Math.PI;
     hemi.groundColor.setRGB(g[0] * (sg[0] * gl + amb[0]), g[1] * (sg[1] * gl + amb[1]), g[2] * (sg[2] * gl + amb[2]));
@@ -927,6 +979,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     // exposure: a fixed "sunny 16" by day, opening up by up to ~2.5 stops at night (dark adaptation)
     const thick = smooth(1.6, 3, prm.on ? prm.tauRx.y + prm.tauMext : 0);
     S.exposure = (0.74 + 1.6 * (1 - day)) * (1 + thick * day * (gloom(lum(sg) * SUN_I * sunUp * Math.max(0, sd.y), lum(amb)) - 1) * (S.air ?? 1));
+    if (S.ecl) S.exposure = 0.74;
+    scene.environmentIntensity = overlay.environmentIntensity = S.ecl && S.envLight ? Math.min(20, alive / S.envLight) : 1;
     osun.position.copy(sd).applyQuaternion(camera.quaternion.clone().invert());
     osun.color.copy(sun.color);
     osun.intensity = sun.intensity * 0.9;
@@ -938,7 +992,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     }
     skyAdd.setRGB(zen[0], zen[1], zen[2]);
     S.starVis = Math.max(0, Math.min(1, 1 - lum(zen) * S.exposure * 25)) * (1 - thick);   // stars vanish once the sky is lit
-    sky.setSunColor(new THREE.Color(sc[0] * alive, sc[1] * alive, sc[2] * alive));
+    if (S.ecl) S.starVis = 0.28 * smooth(0.6, 1, S.ecl.dark);                                // (only the brightest, and only for minutes)
+    sky.setSunColor(new THREE.Color(sc[0] * full, sc[1] * full, sc[2] * full));
     for (const u of [...(S.world?.terrain?.meshes ?? []).map((m) => m.material.userData.u), ...descent.materials()]) if (u) {
       u.uDay.value = day; u.uTime.value = S.t;
       u.uSunCol.value.copy(sun.color).multiplyScalar(sun.intensity); u.uSunDirW.value.copy(sd);
@@ -964,9 +1019,9 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     envRT = pmrem.fromScene(envScene, 0.03, 0.1, 1000);
     scene.environment = envRT.texture; overlay.environment = envRT.texture;
     old?.dispose();
-    S.envDead = sky.state.dead;
+    S.envDead = sky.state.dead; S.envLight = sky.state.alive * (S.ecl?.seen ?? 1);
   }
-  const bodyLight = (dir) => skyRadianceJS(S.atm, sky.sunDir, S.spec.sun.color || [1, 1, 1], sky.state.alive, [dir.x, Math.max(0.01, dir.y), dir.z]);
+  const bodyLight = (dir) => skyRadianceJS(S.dimAir ?? S.atm, sky.sunDir, S.spec.sun.color || [1, 1, 1], sky.state.alive * (S.ecl ? S.ecl.seen * (1 - 0.8 * S.ecl.dark) : 1), [dir.x, Math.max(0.01, dir.y), dir.z]);
 
   // Keep the shadow map centred on the player, snapped to whole shadow texels so the edges do not shimmer.
   const lr = new THREE.Vector3(), lu = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
@@ -1562,7 +1617,10 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       wd.terrain?.follow(S.pos.x, S.pos.z);
       wd.water?.follow(S.pos.x, S.pos.z);
       camera.position.set(S.pos.x, S.pos.y + EYE, S.pos.z);
-      camera.rotation.set(S.pitch, S.yaw, 0);
+      turnOn(dt); camera.rotation.set(S.pitch, S.yaw, 0);
+      if (S.glass && S.ecl) camera.lookAt(tmpV.copy(camera.position).add(sky.sunDir));
+      const fov = S.glass && S.ecl ? 8 : 70;
+      if (!S.glide && !S.lift && camera.fov !== fov) { camera.fov = Math.abs(camera.fov - fov) < 0.3 ? fov : camera.fov + (fov - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix(); }
       if (S.lean) { camera.quaternion.premultiply(S.lean); S.lean.slerp(tmpQ.identity(), Math.min(1, dt * 1.5)); if (S.lean.w > 0.9999999) S.lean = null; }     // (up has changed a little: one gets used to it slowly)
       camera.updateMatrixWorld();
     }
@@ -1577,10 +1635,10 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (!S.fresh || Math.hypot(S.pos.x - S.fresh.x, S.pos.z - S.fresh.z) > 60) { S.fresh = { x: S.pos.x, z: S.pos.z }; wd.creatures.setObstacles(obstaclesOf(wd)); }
     if (spec.kind !== 'gas') S.hf.h0 += (groundAt(S.pos.x, S.pos.z) - S.hf.h0) * Math.min(1, dt / 8);     // (heights of the air count from the ground around)
     moveView(dt); meet(dt);
-    pistol.visible = !car.driving && !S.glide && !S.lift;
+    pistol.visible = !car.driving && !S.glide && !S.lift && !(S.glass && S.ecl);
     S.peace = Math.max(0, S.peace - dt); wake(dt); pets.update(camera);
     liveWorld(dt);
-    if (S.sunTurned > 0.035) { S.sunTurned = 0; clouds?.sunMoved(); buildEnvironment(); }
+    if (S.sunTurned > 0.035 || (S.ecl && S.envLight && !(S.ecl.seen / S.envLight > 0.3))) { S.sunTurned = 0; clouds?.sunMoved(); buildEnvironment(); }
     sky.update(dt, camera, S.starVis, bodyLight, S.t);
     if (sky.state.dead && !S.envDead && sky.state.deadT > 1) { clouds?.repaint(S.t); buildEnvironment(); }   // the star is gone: relight
     if (S.incoming) ship.userData.flame.material.color.setRGB(3, 1.6, 0.7); else ship.userData.flame.material.color.setRGB(0.02, 0.008, 0.004);      // engines off, still a little warm
@@ -1642,7 +1700,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       if (wd.clouds) wd.clouds.update(S.t);
       if (wd.platform) wd.platform.userData.beacon.color.setRGB(S.t % 1.2 < 0.25 ? 1 : 0.25, 0.05, 0.03);
     }
-    applyLight();
+    grow(dt); applyLight();
     clouds?.update(S.t);
   }
   // Life on Earth (earth/life.js). Its streets arrive a little later than the ground, which then gets a picture of them
@@ -1726,7 +1784,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   // the place one is at, on the planet's map: degrees (on the Earth east of Greenwich, elsewhere from the map's left edge)
   function here() {
     if (!S.active || !descent.planet) return null;
-    const { lat, lon } = siteLatLon(placeUnder(S.hf.frame, S.pos.x, S.pos.z)), real = S.spec.site?.real, o = real ? ((lon + 360) % 360) - 180 : lon;
+    const { lat, lon } = siteLatLon(placeUnder(S.hf.frame, S.pos.x, S.pos.z)), real = S.spec.site?.east, o = real ? ((lon + 360) % 360) - 180 : lon;
     return { lat, lon: o, text: `${Math.abs(lat).toFixed(2)}° ${lat < 0 ? 'S' : 'N'}, ${Math.abs(o).toFixed(2)}°${real ? (o < 0 ? ' W' : ' E') : ''}` };
   }
   function updatePanel(force) {
@@ -1925,7 +1983,13 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     enter, leave, forgotten, get others() { return others?.list() ?? []; }, alone() { others?.clear(); },
     // the place where one stands, as a direction on the globe
     get spot() { return S.active ? placeUnder(S.hf.frame, S.pos.x, S.pos.z) : null; },
-    descent, update, render, resize, takeoff, camera, skyBodyGone, control, act, nearby, walkTo, drive, stick, look,
+    // an eclipse: see setEclipse; clearSky: no clouds from the next landing on; glass: the Sun through a telescope
+    setEclipse, get eclipse() { return S.ecl ?? null; }, set clearSky(v) { S.clear = !!v; }, get glass() { return !!S.glass; }, set glass(v) { S.glass = !!v; },
+    // look towards the Sun, with the land below it in the picture, or to where the shadow comes from. gently: turn there, unless one looks around oneself
+    faceSun(gently) { const d = sky.sunDir; face(Math.atan2(-d.x, -d.z), Math.max(-0.05, Math.min(1.3, Math.asin(d.y) - 0.28)), gently); },
+    faceShadow() { const q = atmoU.uUmb.value; if (atmoU.uUmbHere.value) face(Math.atan2(-q.x, -q.y), 0.14); },
+    get gaze() { return { yaw: S.yaw, pitch: S.pitch }; },
+    descent, breathe, sprout, update, render, resize, takeoff, camera, skyBodyGone, control, act, nearby, walkTo, drive, stick, look,
     // what can be done right here: use = what E would do, in a word or two (null: nothing)
     get can() {
       const h = S.hint ?? '', use = car.driving ? 'Get out' : /drive/.test(h) ? 'Drive' : /pick up/.test(h) ? 'Pick up' : /talk/.test(h) ? 'Talk' : /notes/.test(h) ? 'Look' : /lift/.test(h) ? 'Lift' : /rescue/.test(h) ? 'Rescue' : null;

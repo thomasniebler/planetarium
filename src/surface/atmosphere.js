@@ -10,6 +10,7 @@
 // dust/haze term uses the haze colour as single-scattering albedo. Extinction then automatically reddens (or blues)
 // the low sun: on Mars, where red is scattered more strongly, the sunset turns blue, as the rovers have photographed.
 import * as THREE from 'three';
+import { UMBRA_GLSL } from './eclipse-sky.js';
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
@@ -72,6 +73,13 @@ export function atmosphereParams(spec) {
   };
 }
 
+// The air on its way from one state (a) to another (b), k: 0..1
+export function mixAtmosphere(a, b, k) {
+  const out = { ...(k < 0.5 ? a : b), on: a.on || b.on };
+  for (const n in out) if (typeof a[n] === 'number' && typeof b[n] === 'number') out[n] = a[n] + (b[n] - a[n]) * k; else if (a[n]?.isVector3) out[n] = a[n].clone().lerp(b[n], k);
+  return out;
+}
+
 // Shared uniforms (one object, referenced by every material that needs the atmosphere).
 export function atmosphereUniforms() {
   return {
@@ -85,6 +93,7 @@ export function atmosphereUniforms() {
     uEye: { value: new THREE.Vector4(0, 1, 0, 0) },      // straight up where the eye is, and how high it is (m)
     uRp: { value: 6.4e6 },                               // radius of the globe, m
     uHs: { value: 8000 }, uDusty: { value: 0 },
+    uUmb: { value: new THREE.Vector4() }, uUmbAx: { value: new THREE.Vector4(1, 0, 1, 0) }, uUmbHere: { value: 0 },   // an eclipse (eclipse-sky.js); 0: none
     uAtmOn: { value: 0 },
     uNightSky: { value: new THREE.Vector3(0.002, 0.0025, 0.004) },
     uSunG: { value: new THREE.Color(1, 1, 1) },          // direct sunlight at the ground (set by the surface each frame)
@@ -115,6 +124,7 @@ export const SKY_E = 1.7;   // sky radiance per unit sun colour (sun-lit white g
 // GLSL twin of the model. atmoScatter(dir, mR, mM, out T) returns the in-scattered radiance along a path whose
 // Rayleigh / Mie optical lengths are mR / mM zenith-units; T receives the path transmittance.
 export const ATMO_GLSL = /* glsl */`
+${UMBRA_GLSL}
 uniform vec3 uSunDir, uSunE, uTauR, uTauRx, uTauMs, uMieG, uNightSky, uSunG, uSkyAmb, uSkyZen, uSkyHor; uniform float uTauMx, uHs, uAtmOn, uDusty, uRp; uniform vec4 uEye;
 float atmoSunAt = -9.0;   // height of the sun (sine) where the light is scattered, if that is not where the eye is
 float atmoAirmass(float c) {

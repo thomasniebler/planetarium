@@ -3,7 +3,7 @@
 // seamless globe can use the same maps later.
 import { COVER_KINDS } from '../surface/zones.js';
 const BASE = `${import.meta.env?.BASE_URL ?? '/'}earth/`;
-const get = async (file) => { const r = await fetch(BASE + file); if (!r.ok) throw new Error(`${file}: ${r.status}`); return r; };
+const get = async (file, base = BASE) => { const r = await fetch(base + file); if (!r.ok) throw new Error(`${file}: ${r.status}`); return r; };
 
 export async function inflate(bytes) {
   return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
@@ -24,8 +24,8 @@ export function unpack(bytes, width, layers) {
   }
   return out;
 }
-const numbers = async (file, width, layers = 1) => unpack(await inflate(await (await get(file)).arrayBuffer()), width, layers);
-const picture = async (file) => createImageBitmap(await (await get(file)).blob(), { colorSpaceConversion: 'none', imageOrientation: 'flipY' });
+const numbers = async (file, width, layers = 1, base = BASE) => unpack(await inflate(await (await get(file, base)).arrayBuffer()), width, layers);
+const picture = async (file, base = BASE) => createImageBitmap(await (await get(file, base)).blob(), { colorSpaceConversion: 'none', imageOrientation: 'flipY' });
 
 // ---- the globe: equirectangular, rows from north to south, columns from 180 degrees west ------------------------------
 export const GLOBE_W = 2048, GLOBE_H = 1024;
@@ -35,6 +35,12 @@ export const coverIndex = (cover, lat, lon) => cover[Math.min(COVER_W / 2 - 1, M
 export async function loadGlobe() {
   const [[h, land], colour, [cover]] = await Promise.all([numbers('height.bin', GLOBE_W, 2), picture('colour.jpg'), numbers('cover.bin', COVER_W).catch(() => [null])]);
   return { width: GLOBE_W, height: GLOBE_H, metres: Float32Array.from(h, (v) => v - 12000), land: Uint8Array.from(land), colour, coverAt: (lat, lon) => (cover ? COVER_KINDS[coverIndex(cover, lat, lon)] || null : null) };
+}
+
+// Mars, the same way: Viking's colours and the heights of the laser altimeter MOLA, m above the areoid (tools/mars)
+export async function loadMars() {
+  const base = BASE.replace(/earth\/$/, 'mars/'), [[h], colour] = await Promise.all([numbers('height.bin', GLOBE_W, 1, base), picture('colour.jpg', base)]);
+  return { width: GLOBE_W, height: GLOBE_H, metres: Float32Array.from(h, (v) => v - 10000), colour };
 }
 
 // ---- places ------------------------------------------------------------------------------------------------------------

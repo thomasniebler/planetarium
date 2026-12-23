@@ -11,7 +11,7 @@ const check = (ok, message) => { if (!ok) throw new RangeError(message); };
 const integer = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
 const fields = (o, keys) => check(o && typeof o === 'object' && !Array.isArray(o) &&
   Object.keys(o).length === keys.length && keys.every(k => Object.hasOwn(o, k)), 'Invalid fields: ' + keys.join(', '));
-const freeze = o => {
+export const freeze = o => {
   if (o && typeof o === 'object' && !Object.isFrozen(o)) {
     for (const v of Object.values(o)) freeze(v);
     Object.freeze(o);
@@ -22,7 +22,7 @@ const freeze = o => {
 const canonical = o => Array.isArray(o) ? '[' + o.map(canonical).join(',') + ']' :
   o && typeof o === 'object' ? '{' + Object.keys(o).sort().map(k => JSON.stringify(k) + ':' + canonical(o[k])).join(',') + '}' :
   JSON.stringify(o);
-async function digest(prefix, value) {
+export async function digest(prefix, value) {
   const hash = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical(value)));
   return prefix + Array.from(new Uint8Array(hash), x => x.toString(16).padStart(2, '0')).join('');
 }

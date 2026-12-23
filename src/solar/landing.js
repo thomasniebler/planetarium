@@ -6,6 +6,8 @@
 // that spot, how large, and how much of each is lit.
 import { MSUN_KG } from '../bodies.js';
 import { applySite } from './site.js';
+import { earthAxes } from './eclipse.js';
+import { kindIn } from './terraform.js';
 
 const G = 6.674e-11;
 // name: [kind, tempK, pressureBar, ground, ground2, sky, haze]
@@ -39,7 +41,9 @@ const W = {
   Eris: ['ice', 30, 0, [0.95, 0.95, 0.93], [0.85, 0.85, 0.84]],
 };
 
-export const kindOf = (def) => W[def.name]?.[0] ?? 'rock';
+export const kindOf = (def) => (def.terra ? kindIn(def.terra) : W[def.name]?.[0] ?? 'rock');
+// Mars in a year of its terraforming (terraform.js, invented)
+const changed = (t, w) => [kindIn(t), t.tempK, t.pressureBar, t.wet ? [0.2, 0.4, 0.13] : w[3], w[4], t.sky, t.haze];
 const hex = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16) / 255);
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -66,7 +70,7 @@ export function localFrame(pole, up) {
 export function solarSpec(sim, i, up, { missions = [], pickups = [], tally, host = 'Sun', sunColor = [1, 0.97, 0.9], sunName = 'Sun', map = null, place = null, view = null, frame: local = null } = {}) {
   const defs = sim.defs, def = defs[i], ww = def.world;
   const w = ww ? [ww.kind, ww.tempK, ww.pressureBar, ww.colors.ground, ww.colors.ground2, ww.colors.sky, ww.colors.haze]
-    : W[def.name] ?? ['rock', 150, 0, hex(def.color), hex(def.color)];
+    : def.terra ? changed(def.terra, W[def.name]) : W[def.name] ?? ['rock', 150, 0, hex(def.color), hex(def.color)];
   const pos = (j) => { const p = sim.pos; return [p[3 * j], p[3 * j + 2], -p[3 * j + 1]]; };
   const pole = (j) => { const q = sim.pole[j]; return [q[0], q[2], -q[1]]; };
   const R = sim.radius[i], centre = pos(i);
@@ -97,19 +101,17 @@ export function solarSpec(sim, i, up, { missions = [], pickups = [], tally, host
     sun: { dir: frame.toLocal(unit(sunV)), color: sunColor, angularDiameterDeg: 2 * Math.asin(Math.min(1, sim.radius[0] / sunD)) * DEG, name: sunName },
     sky: { bodies, starSeed: 7 },
     life: ww?.life ?? { aliens: 0, wise: 0, cityDensity: 0 },
-    missions, pickups, real: !ww, tally,
+    missions, pickups, real: !ww, tally, terra: def.terra ?? null, ...(def.terra && { snowM: def.snowM }),
     earthLightS: earth > 0 && earth !== i && sim.alive[earth] ? len(sub(pos(earth), site)) * AU_LIGHT_S : null,     // how long a message home takes
   }, place ? null : map);
   return place ? { ...spec, place, view, site: { what: 'place', name: place.place.name, lat: map?.lat ?? 0, lon: map?.lon ?? 0, real: true } } : spec;
 }
 
-// Würzburg on the Earth at a given time: the unit vector from the Earth's centre (layer axes). The Earth turns once
-// per sidereal day; Greenwich sidereal time (IAU 1982, enough here) gives where it has turned to.
+// Würzburg on the Earth at a given time: the unit vector from the Earth's centre (layer axes), by sidereal time and with
+// the slow wobble of the axis (earthAxes in eclipse.js).
 export function siteOnEarth(ms, latDeg = 49.79, lonDeg = 9.95) {
-  const jd = ms / 86400000 + 2440587.5, gmst = 280.46061837 + 360.98564736629 * (jd - 2451545);
-  const ra = (gmst + lonDeg) / DEG, lat = latDeg / DEG, eps = 23.4392911 / DEG;
-  const e = [Math.cos(lat) * Math.cos(ra), Math.cos(lat) * Math.sin(ra), Math.sin(lat)];
-  const ecl = [e[0], Math.cos(eps) * e[1] + Math.sin(eps) * e[2], -Math.sin(eps) * e[1] + Math.cos(eps) * e[2]];
+  const lat = latDeg / DEG, lon = lonDeg / DEG, A = earthAxes(ms), e = [Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)];
+  const ecl = [0, 1, 2].map((k) => A[0][k] * e[0] + A[1][k] * e[1] + A[2][k] * e[2]);
   return [ecl[0], ecl[2], -ecl[1]]; // physics (x, y, z) -> layer (x, z, -y)
 }
 

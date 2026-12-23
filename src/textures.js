@@ -113,6 +113,10 @@ ${NOISE_GLSL}
 #ifdef REAL_EARTH
 uniform sampler2D tEarth; uniform sampler2D tRelief; uniform float uLod; // NASA's Blue Marble; height above the sea in km and share of land
 #endif
+#ifdef REAL_MARS
+uniform sampler2D tMars; uniform sampler2D tMarsKm; uniform float uMarsLod; // Viking's colours; MOLA's heights in km
+uniform vec4 uTerra; uniform vec2 uTerra2; // terraform.js: zero of the heights (km), warm, green, sine of the latitude where ice begins; is there a sea, line of snow (km)
+#endif
 vec3 hash3(vec3 p){
   p=vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),dot(p,vec3(113.5,271.9,124.6)));
   return fract(sin(p)*43758.5453);
@@ -315,6 +319,39 @@ void surface(vec3 p,out vec3 col,out float h,out float rough){
     col+=vec3(0.22)*smoothstep(0.3,0.6,cr);
     h=0.5+0.28*cr-0.06*mar+0.03*d;
   } else if(uType==4){ // Mars
+#ifdef REAL_MARS
+    vec2 uv=vec2(texU(p),0.5+asin(clamp(p.y,-1.0,1.0))/3.14159265359);
+    col=textureLod(tMars,uv,uMarsLod).rgb;
+    float d=fbm(p*40.0,4), light=dot(col,vec3(0.3,0.59,0.11));
+    float ice=smoothstep(0.50,0.64,min(col.r,min(col.g,col.b)))*smoothstep(0.93,0.965,lat);
+    // the three pictures were stretched one by one, which turned the dark rock blue: back to browns
+    vec3 soil=vec3(max(col.r,col.g*1.32),col.g*0.94,min(col.b,col.g*0.60));
+    col=mix(soil*1.12*(1.0+0.07*d),col*vec3(1.0,1.04,1.02),ice);
+    float e=textureLod(tMarsKm,uv,0.0).r+0.03*d-uTerra.x;     // (made up, faint: what is smaller than the map's 10 km)
+    ice*=smoothstep(uTerra.w-0.012,uTerra.w+0.004,lat+0.01*d);
+    // invented from here on, on the measured heights
+    float sea=uTerra2.x*(1.0-smoothstep(-0.008,0.008,e)), veg=0.0;
+    if(uTerra.y>0.0){
+      float m=fbm(p*5.0+3.0,5), abslat=degrees(asin(clamp(lat,0.0,1.0)));
+      float line=uTerra2.y*(1.0-clamp((abslat-30.0)/45.0,0.0,1.0));
+      float snow=uTerra.y*smoothstep(-0.5,0.7,e-max(line,0.06)+0.9*d+0.5*m);
+      float top=mix(-0.6,6.8,uTerra.z);
+      veg=uTerra.z>0.0?smoothstep(0.0,-1.6,e-top+2.6*m)*smoothstep(0.30,0.02,fbm(p*2.3+40.0,5)+0.35*m+0.055*e-0.12):0.0;
+      vec3 moss=mix(vec3(0.38,0.42,0.13),vec3(0.13,0.38,0.09),clamp(uTerra.z*0.95-0.12+0.9*m,0.0,1.0));
+      col=mix(col,moss*(0.62+0.9*light+0.16*d),veg*0.94);
+      ice=max(ice,snow*(1.0-sea));
+      col=mix(col,vec3(0.94,0.96,0.99)*(0.96+0.06*d),snow*(1.0-sea));
+      float deep=clamp(-e/2.6,0.0,1.0);
+      vec3 water=mix(vec3(0.06,0.50,0.55),vec3(0.012,0.17,0.42),smoothstep(0.0,0.35,deep));
+      water=mix(water,vec3(0.008,0.055,0.22),smoothstep(0.25,1.0,deep))*(0.95+0.1*d);
+      float pack=sea*smoothstep(uTerra.w-0.004,uTerra.w+0.003,lat+0.008*d);
+      water=mix(water,vec3(0.86,0.90,0.94)*(1.0+0.05*d),pack);
+      col=mix(col,water,sea); ice=max(ice,pack); veg*=1.0-sea; sea*=1.0-pack;
+    }
+    rough=mix(mix(0.97,0.36,sea),0.75,ice);
+    h=0.3+(uTerra2.x>0.5?max(e,0.0):e+uTerra.x+8.2)*0.045; gRel=e*0.05; // as for the Earth: 1 = 20 km
+    gGround=vec4(sea,ice,(1.0-ice)*(1.0-sea)*(1.0-veg),0.0);
+#else
     float n=fbm(p*1.7+uSeed,7), n2=fbm(p*6.0+uSeed+5.0,5);
     float cr=craters(p,4.0,4);
     col=mix(vec3(0.78,0.43,0.22),vec3(0.38,0.20,0.12),smoothstep(-0.02,0.3,n+0.18*n2));
@@ -326,6 +363,7 @@ void surface(vec3 p,out vec3 col,out float h,out float rough){
     col=mix(col,vec3(0.96,0.94,0.92),cap);
     h=0.5+0.3*n+0.16*cr-0.2*canyon+0.03*n2;
     gGround=vec4(0.0,cap,1.0-cap,0.0);
+#endif
   } else if(uType==5){ // Jupiter
     float t=bandT(p,1.0);
     float v=bandV(t,8.0);
@@ -754,12 +792,14 @@ export function createBaker(renderer) {
     depthTest: false, depthWrite: false, blending: THREE.NoBlending,
   };
   const uniforms = { uMode: { value: 0 }, uSeed: { value: 0 }, uTint: { value: new THREE.Vector3(0.6, 0.6, 0.6) }, uIce: { value: -1 },
+    tMars: { value: null }, tMarsKm: { value: null }, uMarsLod: { value: 0 }, uTerra: { value: new THREE.Vector4(0, 0, 0, 0.9) }, uTerra2: { value: new THREE.Vector2(0, 12) },
     tEarth: { value: null }, tRelief: { value: null }, uLod: { value: 0 },
     uPatch: { value: 0 }, uC: { value: new THREE.Vector3() }, uE: { value: new THREE.Vector3() }, uN: { value: new THREE.Vector3() } };
+  let mars = null;        // Mars as measured, likewise (setMars)
   let globe = null;       // the real Earth's maps, once they are there (setGlobe)
   const mats = new Map(); // one specialised program per texture type
   const matFor = (type) => {
-    if (!mats.has(type)) mats.set(type, new THREE.ShaderMaterial({ ...common, fragmentShader: BAKE_FRAG, defines: { uType: type, ...(type === TEX.earth && globe && { REAL_EARTH: '' }) }, uniforms }));
+    if (!mats.has(type)) mats.set(type, new THREE.ShaderMaterial({ ...common, fragmentShader: BAKE_FRAG, defines: { uType: type, ...(type === TEX.earth && globe && { REAL_EARTH: '' }), ...(type === TEX.mars && mars && { REAL_MARS: '' }) }, uniforms }));
     return mats.get(type);
   };
   const nmat = new THREE.ShaderMaterial({
@@ -789,24 +829,28 @@ export function createBaker(renderer) {
   function use(def, size = 0) {
     const u = uniforms;
     if (globe && def.tex === 'earth') uniforms.uLod.value = size ? Math.max(0, Math.log2(globe.colour.width / size)) : 0;
+    if (mars && def.tex === 'mars') {
+      const t = def.terra; u.uMarsLod.value = size ? Math.max(0, Math.log2(mars.colour.width / size)) : 0;
+      u.uTerra.value.set((t?.wet ? t.seaM : 0) / 1000, t?.warm ?? 0, t?.green ?? 0, t?.iceFrom ?? 0.9); u.uTerra2.value.set(t?.wet ? 1 : 0, (def.snowM ?? 12000) / 1000);
+    }
     u.uSeed.value = def.seed || 0;
     if (def.tint) u.uTint.value.set(...def.tint); else u.uTint.value.set(0.6, 0.6, 0.6);
     u.uIce.value = def.ice ?? -1;
     return matFor(TEX[def.tex]);
   }
 
+  const HEIGHTS = { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
+  function slopes(def, hrt, size) { const u = nmat.uniforms; u.tH.value = hrt.texture; u.uPx.value.set(1 / size, 2 / size); u.uBump.value = def.bump || 0.03; }
+
   // Returns { map (rgb = albedo, a = roughness), normalMap?, clouds?, lights? (sRGB night-side emissive) }
   function bake(def, size) {
     const u = uniforms, mat = use(def, size);
     u.uMode.value = 0;
-    const out = { map: finish(render(mat, size, final(true))) };
+    const rt = render(mat, size, final(true)), out = { map: finish(rt), rt };
     if (!GAS.has(def.tex)) {
       u.uMode.value = 1;
-      const hrt = render(mat, size, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-      nmat.uniforms.tH.value = hrt.texture;
-      nmat.uniforms.uPx.value.set(1 / size, 2 / size);
-      nmat.uniforms.uBump.value = def.bump || 0.03;
-      out.normalMap = finish(render(nmat, size, final(false)));
+      const hrt = render(mat, size, HEIGHTS); slopes(def, hrt, size);
+      out.nrt = render(nmat, size, final(false)); out.normalMap = finish(out.nrt);
       hrt.dispose();
     }
     if (def.clouds) { u.uMode.value = 2; out.clouds = finish(render(mat, size, final(false))); }
@@ -815,6 +859,17 @@ export function createBaker(renderer) {
     }
     return out;
   }
+
+  // The colours alone once more, into the picture that is already there (Mars changing colour, src/solar/terraform.js)
+  // to: { rt, nrt } from bake(); relief: the slopes, too
+  bake.again = (def, to, relief) => {
+    const size = to.rt.width, mat = use(def, size), before = renderer.getRenderTarget(), draw = (m, rt) => { quad.material = m; renderer.setRenderTarget(rt); renderer.render(scene, cam); };
+    uniforms.uMode.value = 0; draw(mat, to.rt);
+    if (relief && to.nrt) { uniforms.uMode.value = 1; const hrt = render(mat, size, HEIGHTS); slopes(def, hrt, size); draw(nmat, to.nrt); hrt.dispose(); }
+    renderer.setRenderTarget(before);
+  };
+  // one more layer of clouds for a world that had none
+  bake.clouds = (def, size) => { const mat = use(def, size); uniforms.uMode.value = 2; return finish(render(mat, size, final(false))); };
 
   // The same pattern again, but only a square around one spot, read back for the ground there (src/surface/site.js).
   // at: { c, e, n } unit vectors to the spot, east and north, in the globe's own axes; half: half the square's width
@@ -832,7 +887,7 @@ export function createBaker(renderer) {
     u.uPatch.value = 1; u.uC.value.set(...at.c); u.uE.value.set(...at.e).multiplyScalar(half); u.uN.value.set(...at.n).multiplyScalar(half);
     const c = read(5), h = read(4), g = read(6), N = n * n;
     u.uPatch.value = 0; renderer.setRenderTarget(before); rt.dispose();
-    const out = { n, half, real: !!globe && def.tex === 'earth', rgb: new Float32Array(3 * N), relief: new Float32Array(N), ground: new Float32Array(4 * N) };
+    const out = { n, half, real: !!globe && def.tex === 'earth', measured: (!!globe && def.tex === 'earth') || (!!mars && def.tex === 'mars'), rgb: new Float32Array(3 * N), relief: new Float32Array(N), ground: new Float32Array(4 * N) };
     for (let i = 0; i < N; i++) {
       for (let k = 0; k < 3; k++) out.rgb[3 * i + k] = c[4 * i + k] / 255;
       out.relief[i] = 4 * (h[4 * i] / 255 + h[4 * i + 1] / 65025 + h[4 * i + 2] / 16581375 - 0.5);
@@ -864,5 +919,17 @@ export function createBaker(renderer) {
     uniforms.tEarth.value = colour; uniforms.tRelief.value = relief;
     mats.get(TEX.earth)?.dispose(); mats.delete(TEX.earth);
   };
+  // Mars as well. g: from loadMars in src/earth/data.js
+  bake.setMars = (g) => {
+    mars = g;
+    const colour = new THREE.Texture(g.colour), px = new Uint16Array(g.width * g.height), half = THREE.DataUtils.toHalfFloat;
+    Object.assign(colour, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, colorSpace: THREE.NoColorSpace, flipY: false, needsUpdate: true });
+    for (let y = 0; y < g.height; y++) for (let x = 0; x < g.width; x++) px[(g.height - 1 - y) * g.width + x] = half(g.metres[y * g.width + x] / 1000);
+    const relief = new THREE.DataTexture(px, g.width, g.height, THREE.RedFormat, THREE.HalfFloatType);
+    Object.assign(relief, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, needsUpdate: true });
+    uniforms.tMars.value = colour; uniforms.tMarsKm.value = relief;
+    mats.get(TEX.mars)?.dispose(); mats.delete(TEX.mars);
+  };
+  bake.hasMars = () => !!mars;
   return bake;
 }

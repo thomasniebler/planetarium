@@ -40,7 +40,7 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
   function open(p) {
     if (planet?.key === p.key) return;
     close(); planet = p; back = invertRows(p.globe);
-    const plan = { kind: p.kind, living: p.living, seed: p.seed, R: p.R, real: p.real };
+    const plan = { kind: p.kind, living: p.living, seed: p.seed, R: p.R, real: p.real, shape: p.shape, snowM: p.snowM };
     field = createField(plan); ground = createGround(field, plan);
     queue = p.map ? ['0', '1', '2', '3', '4', '5'] : [];
   }
@@ -199,7 +199,7 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
     if (H !== null) {
       const d = deck.u; d.uAt.value.set(pos[0] - up[0] * above, pos[1] - up[1] * above, pos[2] - up[2] * above, H);
       // the sun on top of the clouds has come through less air than the one on the ground
-      const top = sunAtGroundJS(S.atm, sky.sunDir, S.spec.sun.color || [1, 1, 1], Math.exp(-Math.max(H, 0) / atmoU.uHs.value)), lit = smooth(-0.03, 0.06, sky.sunDir.y) * sky.state.alive * SUN_I;
+      const top = sunAtGroundJS(S.atm, sky.sunDir, S.spec.sun.color || [1, 1, 1], Math.exp(-Math.max(H, 0) / atmoU.uHs.value)), lit = smooth(-0.03, 0.06, sky.sunDir.y) * sky.state.alive * (S.ecl?.seen ?? 1) * SUN_I;
       d.uSunTop.value.setRGB(top[0] * lit, top[1] * lit, top[2] * lit); post?.volume?.mat.uniforms.uSunTop.value.copy(d.uSunTop.value);
       d.uReach.value = Math.min(1.2 * R, 1.3 * Math.sqrt(2 * R * Math.max(h, 1000) + h * h) + 1e4); d.uShow.value = smooth(0, 2.2 * thick, above); deck.mesh.visible = d.uShow.value > 0.01;
       deck.mesh.material.depthWrite = !!planet.cover && d.uShow.value > 0.99;     // (nothing is seen through it: the haze counts up to there)

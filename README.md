@@ -20,7 +20,7 @@ Choose **Experiments → Earth orbits** on the main toolbar. Compare two histori
 
 **Experiments → [Life of the Sun](docs/sun-life.md)** (`/#sun`) ages the Sun in the scene, after a published stellar model, until it is a red giant and the Earth is molten.
 
-The same dialog runs [stellar flybys](docs/ensemble.md) and [civilization signals](docs/civilizations.md). Open the panels directly with `/#scenario`, `/#flybys` or `/#signals`.
+The same dialog runs [stellar flybys](docs/ensemble.md) and [civilization signals](docs/civilizations.md). **Civilizations → Watch them meet** plays [The Universe That Forgot Itself](docs/lineages.md), also at `/?encounter`. Open the panels directly with `/#scenario`, `/#flybys` or `/#signals`.
 
 Run `npm run --silent experiment -- 30 1.01` to print daily JSON samples for 30 days from J2000.
 The arguments are whole days (1–365) and a Jupiter mass multiplier (0.9–1.1). Use 1 for a null experiment.
@@ -44,6 +44,10 @@ were. The changed mass is invented. Its consequences are computed with the page'
 a year, changed, and integrated forward to the same moment (`src/solar/parallel.js`). The way between two neighbours is a picture, not
 physics. Jupiter gets the new mass at once and keeps its size; which moon hits which can depend on tiny details.
 Scripts: `await planetarium.parallel(3)`, `planetarium.goHome()`.
+
+## Other histories of the Earth
+
+On board the ship among the planets, **H** opens a tree of seven histories: ours, which ends today, and six invented ones that fork from it. The Earth in front of the ship shows two of them side by side, and one can jump, cross over and go home. When things happen is decided by [Genesis](docs/genesis.md) with one shared seed, so up to its fork every branch is our own past. From scripts: `await planetarium.history('saur', 4700)`, `planetarium.goHome()`. Details and limits: [reality contract](docs/reality-contract.md#the-f3-adapter-111).
 
 ## Earth light beacon
 
@@ -333,8 +337,12 @@ await planetarium.mountains() // on foot below the highest mountain near by, els
 planetarium.travel('Proxima Centauri') // from anywhere to anywhere; resolves on arrival, rejects if you steer away or set another target
 planetarium.gravity()         // { ms2, g, sources: [{ name, ms2, share }], tidalMs2 }
 planetarium.goTo('Starman')   // the Tesla Roadster; travel, aim and fire work on it too
+planetarium.pizza()           // a pizza for the black hole; then throttle(1), and throttle(0) in time; where().pizza has the clocks
+planetarium.eclipse('Luxor')  // chase the Moon's shadow; then 'stand', 'glass', 'fast', 'space', false; or a date; without anything: how it stands
 planetarium.oops()            // deletes the Sun; again (or oops(false)) puts it back
 planetarium.revenge()         // Pluto's revenge
+planetarium.terraform(1000)   // Mars, made habitable (invented): on the way to that year, 0 is today
+planetarium.standAt(18.4, 77.5, 'Mars') // on foot at a place on Mars (here: Jezero crater)
 planetarium.say('hello')
 planetarium.on('land', (ev) => …) // land, takeoff, jump, arrive, interrupted, destroyed, supernova, mission, system, say ('*' for all)
 planetarium.events()          // the last 200 events
@@ -357,17 +365,31 @@ planetarium.events()          // the last 200 events
   planets as a massless particle. Focus on it, or fly there with the ship.
 - **Pluto's revenge** (*Solar system → Physics*): Pluto returns with Jupiter's mass and flies at the Earth. Pluto's steering is
   invented, the damage on the way is not.
+- **Terraform Mars** (button at Mars, from space and on foot): a thousand invented years in half a minute, with thicker air, a
+  sea and plants. The relief it happens on is measured (MOLA), so Hellas and the northern lowlands fill up. All known ice gives
+  a sea at −4,630 m; the end of the story, an old shoreline at −3,792 m, takes nearly four times that. The carbon dioxide within reach
+  would give about 20 mbar (Jakosky & Edwards 2018), so the dense air is invented, like the years and the plants.
+- **Pizza express** (*Pizza* or P on board, `?pizza`): deliver a pizza to somebody hovering 3, 1.5 or 1.05 Schwarzschild radii from Sagittarius A*,
+  in 30 minutes or it is free – by whose clock? Invented: pizza, pizzeria, customers. Computed: the clocks of the pizzeria (far away), the
+  courier and the customer, added up in the Schwarzschild metric along the way really flown (`src/galaxy/pizza.js`, tested against hovering,
+  free orbits, free fall and special relativity). The drive stays below the speed of light for once: 80 %, with boost 95 %, as measured on the spot.
+  Left out: spin, the time an order takes to travel, and what the engine would weigh.
+- **Chase the Moon's shadow** (*Search → Solar eclipse*): umbra and penumbra on the globe, worked out from where Sun, Moon and Earth stand; the
+  camera goes along, or one stands in its way – or tries to stay in it with the rover. Six real eclipses from 1973 to 2081, any other by its date.
+  Against NASA's predictions: greatest eclipse within 13 s, durations within 1.5 s, central line within about 20 km (46 km near the end of
+  the path of 2026), see `tests/eclipse.test.mjs`. The Moon follows Meeus' series at a jump to a date; after a month of simulated time it has
+  drifted some 350 km. Invented: the corona's shape, the weather, the marks on the globe.
 - **Russell's teapot**: between the Earth and Mars, invented, and in no list. Search for it by name.
 - **Meteor showers** (*Solar system → Meteor showers*): the 37 showers of the IMO 2026 visual list as streams through
   the point of Earth's orbit where they peak – one at a time or all at once – plus a sky chart of the radiants for an
   observer on Earth. Details and sources: [src/meteors/README.md](src/meteors/README.md).
 - **Satellite swarm** (*Solar system → Satellite swarm*): see below.
-- Planet textures are generated procedurally on startup (no image assets)
+- Planet textures are generated procedurally on startup, except the Earth and Mars, which use measured maps
 - Works without a GPU: detects CPU rendering and lowers texture size and resolution automatically
 - Sizes are magnified by default ("Body size ×"); set it to 1 for true scale.
 
 URL options: `?walk` (start on foot in Würzburg; `?walk=28,86.9`: anywhere on the Earth, degrees north and east), `?alps` (start below the Grossglockner), `?focus=Saturn`, `?tex=0.5` (texture scale), `?quality=low|high`, `?speed=1` (log10 days/s), `?paused`,
-`?sun2` (second Sun), `?oops`, `?revenge`, `?focus=Starman`, `?meteors=one|all`, `?iau=7`, `?sky`, `?lat=…&lon=…`, `?swarm` (with `?scenario=1…4`, `?period=long`, `?algo=NH`, `?metric=…`).
+`?sun2` (second Sun), `?oops`, `?revenge`, `?eclipse=Spain`, `?terraform` (or `?terraform=400`), `?pizza`, `?focus=Starman`, `?meteors=one|all`, `?iau=7`, `?sky`, `?lat=…&lon=…`, `?swarm` (with `?scenario=1…4`, `?period=long`, `?algo=NH`, `?metric=…`).
 
 ## Milky Way
 
@@ -482,6 +504,9 @@ models, shown with their photographs while the simulation is at today. Near the 
   first 250,000 years (dwarf galaxies and globular clusters within 120 million years). *Restart from today* brings it back.
 - Planets and the Sun in the Earth view come from Kepler ellipses (good to about a degree). The Moon, precession
   since 2000, refraction and the brightness of the daytime sky are left out.
+
+Mars: heights from MOLA (NASA/GSFC), colours from the Viking orbiters (NASA/JPL/USGS), both public domain, made by
+`tools/mars/build-globe.py`; see `public/mars/LICENSE.txt`.
 
 The assets in `public/sky/` are built by `node tools/sky/build.mjs` (needs curl, ImageMagick and ffmpeg),
 `node tools/sky/build-exo.mjs` (planets), `python3 tools/sky/build-gaia.py` (Gaia stars; needs numpy) and

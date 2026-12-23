@@ -30,6 +30,13 @@ nav.scenes a[aria-current] { color: #000; background: var(--ink); border-color: 
 #oops { align-self: flex-start; pointer-events: auto; font: inherit; font-weight: 600; color: #fff; padding: 5px 14px; border: 1px solid #ff8d84; border-radius: 14px; background: #a81f18; cursor: pointer; }
 #oops[hidden] { display: none; }
 #oops:hover { background: #cf2a21; }
+#table-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+#table-buttons button { pointer-events: auto; font: inherit; font-weight: 600; color: #fff; padding: 5px 14px; border: 1px solid #6fd3c2; border-radius: 14px; background: #0c5a50; cursor: pointer; }
+#table-buttons button[hidden] { display: none; }
+#table-buttons button:hover { background: #12786b; }
+#table-buttons button[aria-pressed=true] { background: #7ff0dc; color: #04231f; border-color: #fff; }
+.cue { position: absolute; left: 0; top: 0; pointer-events: none; padding: 4px 9px; border-radius: 9px; background: rgba(10,8,26,.82); border: 1px solid #ff4fd8; color: #fff; font-size: 13px; font-weight: 600; max-width: calc(100vw - 16px); width: max-content; box-sizing: border-box; }
+.cue[hidden] { display: none; }
 .events { margin: 8px 0 0; padding: 0 0 0 16px; max-width: 520px; color: var(--ink); }
 .events li { margin: 2px 0; }
 .card { pointer-events: auto; box-sizing: border-box; padding: 8px 10px 10px; background: var(--card); border: 1px solid var(--line);
@@ -279,6 +286,8 @@ body.touch canvas { touch-action: none; }
 body.touch :is(input, textarea) { -webkit-user-select: text; user-select: text; }
 body.touch :is(#help, #flight-controls) { display: none; }
 body.touch .label { touch-action: none; }
+body.touch #table-buttons { flex-direction: column-reverse; align-items: flex-start; }
+body.touch #table-buttons button { padding: 11px 16px; border-radius: 22px; touch-action: manipulation; }
 body.touch #oops { padding: 11px 16px; border-radius: 22px; touch-action: manipulation; }
 body.touch nav.scenes button { padding: 7px 11px; border-radius: 16px; }
 #touch[hidden], #touch .stick[hidden] { display: none; }
@@ -350,6 +359,32 @@ body.surface #beacon-status { display: none; }
 #players button:hover { background: #2a3850; }
 #players .close { min-width: 36px; font-size: 20px; }
 
+/* chasing a solar eclipse (src/galaxy/eclipse-chase.js) */
+#eclipse-card { position: fixed; z-index: 5; right: 276px; top: 64px; width: 268px; border-color: rgba(255,150,70,.45); background: linear-gradient(160deg, rgba(38,16,46,.88), rgba(10,12,26,.88)); }
+#eclipse-card header { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--ink-2); }
+#eclipse-card select, #eclipse-card button { font: inherit; color: #fff; background: rgba(8,12,20,.66); border: 1px solid rgba(255,255,255,.3); border-radius: 14px; padding: 5px 10px; cursor: pointer; touch-action: manipulation; }
+#eclipse-card .big { margin-top: 6px; font-size: 20px; font-weight: 600; color: #ffb070; font-variant-numeric: tabular-nums; }
+#eclipse-card .big.in { color: #ff6f9c; }
+#eclipse-card .now { font-variant-numeric: tabular-nums; color: var(--ink); min-height: 3.6em; }
+#eclipse-card .do { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+#eclipse-card .do button:first-child { background: #ff9a4d; border-color: #ffd0a6; color: #1d0d05; font-weight: 600; }
+@media (max-width: 960px) { #eclipse-card { right: 12px; top: 112px; } }
+body.touch #eclipse-card { right: auto; left: max(12px, env(safe-area-inset-left)); top: calc(max(10px, env(safe-area-inset-top)) + 92px); width: min(232px, 58vw); }
+body.touch #eclipse-card button { padding: 8px 11px; }
+body.touch.menu #eclipse-card { visibility: hidden; }
+/* on the ground of a phone the sky stays free: a flat bar above the stick and the buttons */
+body.touch #eclipse-card.ground { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 178px); width: auto; max-width: calc(100vw - 24px); padding: 6px 8px 8px; }
+body.touch #eclipse-card.ground :is(label, .now) { display: none; }
+body.touch #eclipse-card.ground header { float: right; }
+body.touch #eclipse-card.ground .big { margin-top: 0; font-size: 17px; line-height: 34px; }
+body.touch #eclipse-card.ground .do { clear: both; flex-wrap: nowrap; gap: 5px; margin-top: 4px; }
+body.touch[data-touch=drive] #eclipse-card.ground .do { display: none; }
+body.touch #eclipse-card.ground .do button { padding: 8px 9px; font-size: 12.5px; white-space: nowrap; }
+@media (max-height: 500px) {
+  body.touch #eclipse-card { top: max(10px, env(safe-area-inset-top)); left: 34vw; }
+  body.touch #eclipse-card.ground { top: max(6px, env(safe-area-inset-top)); bottom: auto; left: 30vw; }
+}
+
 /* life of the Sun (src/solar/sun-panel.js) */
 #sun-life { width: min(340px, 100%); max-height: calc(100dvh - 190px); overflow: auto; font-variant-numeric: tabular-nums; }
 #sun-life header { display: flex; justify-content: space-between; align-items: center; }
@@ -387,22 +422,123 @@ body.sun-life #dock :is(#gravity, .facts, #credits, #curve) { display: none; }
 }
 
 /* the lateral drive (src/galaxy/lateral.js) and the neighbouring universe it shows */
-#lateral { position: fixed; z-index: 21; top: 138px; left: 16px; width: min(360px, calc(100vw - 32px)); max-height: calc(100vh - 156px); overflow: auto; box-sizing: border-box; padding: 10px 14px 12px;
+:is(#lateral, #histories) { position: fixed; z-index: 21; top: 138px; left: 16px; width: min(360px, calc(100vw - 32px)); max-height: calc(100vh - 156px); overflow: auto; box-sizing: border-box; padding: 10px 14px 12px;
   color: var(--ink); background: #150f22ec; border: 1px solid #7d5fb0; border-radius: 10px; }
-#lateral[hidden], #lateral [hidden], body.surface #lateral { display: none; }
-#lateral .lat-head span, #lateral .sub { color: #c79bff; }
-#lateral p { margin: 4px 0; }
-#lateral summary { cursor: pointer; color: #c79bff; }
-@media (max-width: 700px) { #lateral { padding: 8px 12px 10px; } #lateral .sub { display: none; } }  /* the heading still says so */
-#lateral .warn { color: #ffcf8a; }
-#lateral input { width: 100%; margin: 8px 0 0; accent-color: #c79bff; height: 24px; }
-#lateral .lat-marks { position: relative; height: 18px; margin: 0 8px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-#lateral .lat-marks i { position: absolute; transform: translateX(-50%); font-style: normal; }
-#lateral .lat-buttons { display: flex; gap: 8px; margin-top: 8px; }
-#lateral button { min-height: 40px; padding: 0 16px; font: inherit; color: var(--ink); background: #2a1f40; border: 1px solid #7d5fb0; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
-#lateral button:disabled { opacity: .45; cursor: default; }
+:is(#lateral, #histories)[hidden], :is(#lateral, #histories) [hidden], body.surface :is(#lateral, #histories) { display: none; }
+:is(#lateral, #histories) .lat-head span, :is(#lateral, #histories) .sub { color: #c79bff; }
+:is(#lateral, #histories) p { margin: 4px 0; }
+:is(#lateral, #histories) summary { cursor: pointer; color: #c79bff; }
+@media (max-width: 700px) { :is(#lateral, #histories) { padding: 8px 12px 10px; } :is(#lateral, #histories) .sub { display: none; } }  /* the heading still says so */
+:is(#lateral, #histories) .warn { color: #ffcf8a; }
+:is(#lateral, #histories) input { width: 100%; margin: 8px 0 0; accent-color: #c79bff; height: 24px; }
+:is(#lateral, #histories) .lat-marks { position: relative; height: 18px; margin: 0 8px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+:is(#lateral, #histories) .lat-marks i { position: absolute; transform: translateX(-50%); font-style: normal; }
+:is(#lateral, #histories) .lat-buttons { display: flex; gap: 8px; margin-top: 8px; }
+:is(#lateral, #histories) button { min-height: 40px; padding: 0 16px; font: inherit; color: var(--ink); background: #2a1f40; border: 1px solid #7d5fb0; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
+:is(#lateral, #histories) button:disabled { opacity: .45; cursor: default; }
+/* the tree of histories (src/galaxy/history-panel.js) */
+#histories { border-color: var(--c, #c79bff); }
+#histories .lat-text { min-height: 84px; }
+#histories .cause { color: var(--c); }
+#histories svg { display: block; width: 100%; margin-top: 4px; touch-action: manipulation; }
+#histories g { cursor: pointer; opacity: .62; outline: none; }
+#histories g path { fill: none; stroke: var(--c); }
+#histories g rect { fill: transparent; }
+#histories g text { fill: var(--c); font-size: 11px; }
+#histories g:hover, #histories g:focus-visible, #histories g.on, #histories g.here { opacity: 1; }
+#histories g:focus-visible rect { stroke: var(--c); stroke-dasharray: 2 3; }
+#histories g.on path { filter: drop-shadow(0 0 5px var(--c)) brightness(1.25); }
+#histories g.on text { font-weight: 700; }
+#histories .now { stroke: #fff; stroke-width: 1; stroke-dasharray: 2 3; opacity: .8; pointer-events: none; }
+#histories .his-age { display: flex; gap: 8px; align-items: center; }
+#histories .his-age input { margin: 0; accent-color: var(--c); }
+#histories .play { min-width: 44px; padding: 0 8px; }
+/* on a phone: the tree above, the rest below, and between them the Earth */
+@media (max-width: 700px) {
+  #histories { inset: 0; width: auto; max-height: none; padding: 0; border: 0; border-radius: 0; background: none; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+  #histories > div { pointer-events: auto; background: #150f22ec; padding: 8px 14px; }
+  #histories .his-top { padding-top: max(8px, env(safe-area-inset-top)); border-bottom: 1px solid var(--c); }
+  #histories .his-bottom { padding-bottom: max(10px, env(safe-area-inset-bottom)); border-top: 1px solid var(--c); }
+  #histories svg { height: min(27vh, 210px); }
+  #histories .lat-text { min-height: 78px; }
+  #histories .cause { display: none; }
+  body.histories #touch { display: none; }
+}
+@media (max-height: 500px) and (min-width: 701px) { #histories { top: 8px; max-height: calc(100vh - 16px); } body.histories #touch { display: none; } }
 .ghost { position: absolute; left: 0; top: 0; pointer-events: none; color: #d9bcff; font-size: 11px; text-shadow: 0 1px 3px #000; white-space: nowrap; }
 .ghost::before { content: ""; position: absolute; left: -7px; top: -7px; width: 12px; height: 12px; border: 1.5px solid #c79bff; border-radius: 50%; }
 .ghost { text-indent: 12px; }
 .ghost.gone { margin-top: 14px; color: #ffcf8a; }
 .ghost.gone::before { display: none; }
+
+/* Mars, made habitable (src/galaxy/terraform-panel.js) */
+#terraform { position: fixed; z-index: 20; bottom: 92px; left: 50%; transform: translateX(-50%); box-sizing: border-box; color: var(--ink); }
+#terraform[hidden], #terraform [hidden], #lateral:not([hidden]) ~ #terraform, body.touch.menu #terraform { display: none; }
+#terraform .tf-body { width: min(320px, calc(100vw - 32px)); box-sizing: border-box; padding: 10px 14px 12px; background: #0c1a16ec; border: 1px solid #3f8f6b; border-radius: 10px; }
+#terraform .tf-head { display: flex; gap: 8px; align-items: center; }
+#terraform .tf-head span, #terraform summary { color: #7fe0b0; }
+#terraform .tf-close { margin-left: auto; min-width: 36px; padding: 0; font-size: 20px; background: none; border: 0; }
+#terraform .tf-year { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#terraform .tf-facts { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+#terraform input { width: 100%; height: 32px; margin: 4px 0; accent-color: #4fd08f; touch-action: none; }
+#terraform .tf-buttons { display: flex; gap: 8px; }
+#terraform button { min-height: 40px; padding: 0 14px; font: inherit; color: var(--ink); background: #143a2b; border: 1px solid #3f8f6b; border-radius: 8px; cursor: pointer; touch-action: manipulation; }
+#terraform button:disabled { opacity: .45; cursor: default; }
+#terraform summary { cursor: pointer; margin-top: 8px; }
+#terraform p { margin: 4px 0; }
+body.surface #terraform { bottom: 72px; }
+body.touch.surface #terraform { top: calc(max(10px, env(safe-area-inset-top)) + 92px); bottom: auto; left: max(12px, env(safe-area-inset-left)); transform: none; }
+@media (max-width: 700px) { body.touch:not(.surface) #terraform { bottom: 168px; } body.touch.surface #terraform .tf-body { width: calc(100vw - 156px); } body.touch.surface #terraform details { display: none; } }
+@media (max-height: 500px) { #terraform details { display: none; } }
+/* white, while the ground is built anew */
+#steam { position: fixed; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(#fff, #dfeaf0); opacity: 0; transition: opacity .7s; }
+#steam.on { opacity: 1; }
+/* the pizza run to the black hole (src/galaxy/pizza-view.js) */
+#pizza { position: fixed; z-index: 21; top: 138px; left: 16px; width: min(372px, calc(100vw - 32px)); max-height: calc(100vh - 156px); overflow: auto; box-sizing: border-box; padding: 10px 14px 12px;
+  background: linear-gradient(160deg, rgba(38,12,20,.9), rgba(10,14,28,.9)); border: 1px solid #ff7a3d; border-radius: 10px; box-shadow: 0 0 26px rgba(255,90,40,.28); }
+#pizza[hidden], #pizza [hidden], body.surface #pizza { display: none; }
+#pizza p { margin: 4px 0; }
+#pizza .pz-head { display: flex; justify-content: space-between; } #pizza .pz-head b { color: #ffcf6b; font-size: 15px; } #pizza .pz-head span { color: #ff9a6b; }
+#pizza .pz-head .bad { color: #ff6b6b; font-weight: 700; } #pizza .pz-head .good { color: #58e08a; font-weight: 700; }
+#pizza .pz-clocks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0; }
+#pizza .pz-clocks > div { --c: #ffb52e; display: flex; flex-direction: column; min-width: 0; } #pizza .pz-clocks .pz-courier { --c: #35d6ff; } #pizza .pz-clocks .pz-theirs { --c: #ff5cc0; }
+#pizza .pz-clocks i { font-style: normal; color: var(--c); } #pizza .pz-clocks small { color: var(--ink-2); font-size: 11px; white-space: nowrap; }
+#pizza .pz-clocks b { font-size: 25px; line-height: 1.15; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 0 12px var(--c); }
+#pizza .pz-clocks .late b { color: #ff6b6b; }
+#pizza .pz-clocks u { display: block; height: 4px; margin-top: 4px; border-radius: 2px; background: rgba(255,255,255,.14); overflow: hidden; } #pizza .pz-clocks s { display: block; height: 100%; width: 0; background: var(--c); }
+#pizza .pz-note { color: var(--ink-2); font-size: 11px; line-height: 1.35; }
+#pizza .pz-buttons { display: flex; gap: 8px; margin-top: 8px; }
+#pizza button { min-height: 40px; padding: 0 16px; font: inherit; color: #fff; background: #54202a; border: 1px solid #ff7a3d; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
+#pizza .go { background: #b8361d; }
+.label.pizza-customer { color: #ff9ad6; font-weight: 700; font-size: 13px; padding: 8px 10px 8px 0; margin-top: -17px; }
+body:has(#pizza:not([hidden])) #dock :is(#gravity, .facts) { display: none; }   /* room for the clocks */
+@media (max-width: 700px) { #pizza { top: calc(max(10px, env(safe-area-inset-top)) + 48px); left: 12px; width: calc(100vw - 24px); padding: 8px 12px; } #pizza:not(.done) .pz-note { display: none; } #pizza .pz-clocks { margin: 4px 0; } }
+@media (max-height: 500px) { #pizza { top: 60px; width: min(340px, 46vw); max-height: calc(100vh - 70px); } #pizza:not(.done) .pz-note { display: none; } }
+@media (max-width: 700px) { body:has(#pizza:not([hidden])) #event { display: none; } }
+@media (max-height: 500px) { body.touch #pizza { left: auto; right: max(12px, env(safe-area-inset-right)); top: 58px; width: min(340px, 44vw); max-height: calc(100vh - 146px); } }   /* the left edge has the throttle */
+
+/* the meeting of the two probe families (src/galaxy/encounter.js) */
+#encounter { position: fixed; z-index: 21; left: 16px; bottom: 34px; width: min(370px, calc(100vw - 32px)); max-height: calc(100vh - 170px); overflow: auto; box-sizing: border-box; padding: 10px 14px 12px;
+  color: var(--ink); background: #0a0d18e8; border: 1px solid #ffffff30; border-image: linear-gradient(100deg, #ff7a2a, #ffd46a, #28d4ff) 1; }
+#encounter[hidden], #encounter-names[hidden], #encounter-names [hidden] { display: none; }
+#encounter .enc-head { display: flex; align-items: center; justify-content: space-between; color: var(--ink-strong); }
+#encounter :is(p, h2, ul) { margin: 4px 0; } #encounter ul { padding-left: 16px; }
+#encounter h2 { font-size: 17px; color: var(--ink-strong); font-variant-numeric: tabular-nums; }
+#encounter .enc-sub, #encounter small { color: var(--ink-2); font-size: 12px; } #encounter small { display: block; }
+#encounter .enc-now { min-height: 84px; }
+#encounter .ember, #encounter-names .ember { color: #ff9a5c; } #encounter .tide, #encounter-names .tide { color: #5fdcff; }
+#encounter .enc-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } #encounter .enc-pair b { display: block; }
+#encounter .enc-score, #encounter .after, #encounter .truth.right { color: #ffd46a; } #encounter .truth.wrong { color: #ff8f8f; }
+#encounter .enc-play { display: flex; gap: 10px; align-items: center; } #encounter .enc-play input { flex: 1; min-width: 0; height: 28px; accent-color: #ffd46a; }
+#encounter .enc-rules { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0; }
+#encounter button { min-height: 40px; min-width: 40px; padding: 0 10px; font: inherit; color: var(--ink); background: #182034; border: 1px solid #4a5a7c; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
+#encounter button[aria-pressed=true] { color: #1b1204; background: #ffd46a; border-color: #ffd46a; font-weight: 600; }
+#encounter .enc-close { background: none; border: 0; font-size: 22px; }
+#encounter summary { cursor: pointer; padding: 6px 0; color: #ffd46a; }
+#encounter table { width: 100%; border-collapse: collapse; table-layout: fixed; } #encounter :is(td, th) { text-align: left; vertical-align: top; padding: 4px 6px 4px 0; overflow-wrap: anywhere; } #encounter tbody th { padding-top: 10px; border-top: 1px solid var(--line); color: var(--ink-strong); }
+#encounter-names { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+#encounter-names div { position: absolute; left: 8px; top: -8px; font-size: 12px; color: var(--ink); text-shadow: 0 0 4px #000, 0 0 8px #000; white-space: nowrap; }
+#encounter-names :is(.ember, .tide) { left: -20px; font-size: 14px; font-weight: 600; letter-spacing: .08em; } #encounter-names .above { top: -26px; } #encounter-names .home { color: #ffd46a; font-weight: 600; }
+body.encounter :is(#touch, #pizza, #dock, #help, #gravity, #speed, #event, #labels, .lil-gui.root), body.surface :is(#encounter, #encounter-names) { display: none; }
+@media (orientation: portrait) { #encounter { left: 0; right: 0; bottom: 0; width: auto; max-height: 46vh; padding: 8px 14px max(10px, env(safe-area-inset-bottom)); } #encounter .enc-sub { margin: 0; } #encounter .enc-now { min-height: 96px; } }
+@media (max-height: 500px) and (orientation: landscape) { #encounter { bottom: 8px; left: max(8px, env(safe-area-inset-left)); width: 330px; max-height: calc(100vh - 16px); } body.encounter #top { display: none; } }

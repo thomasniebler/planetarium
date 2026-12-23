@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { rng, GLSL_NOISE } from './noise.js';
 import { ATMO_GLSL, SKY_E } from './atmosphere.js';
 import { CLOUD_SKY_GLSL } from './clouds.js';
+import { CORONA_GLSL } from './eclipse-sky.js';
 
 export const SKY_R = 3.0e5;        // dome radius (m); camera far plane is beyond it
 const BODY_D = 2.6e5;              // distance at which sky bodies are drawn
@@ -23,6 +24,7 @@ function domeMaterial(atmoU, low, cloudU) {
       ...atmoU, ...cloudU,
       uSunAng: { value: 0.003 }, uThin: { value: 0 }, uHaze: { value: new THREE.Color() },
       uAlive: { value: 1 }, uNebula: { value: 0 }, uTime: { value: 0 }, uGround: { value: new THREE.Color() },
+      uMoonAt: { value: new THREE.Vector4(0, 1, 0, 0.005) }, uCorona: { value: new THREE.Vector4() }, uDisc: { value: 1 },
     },
     defines: low ? { SKY_LOW: 1 } : {},
     vertexShader: `${LOGDEPTH_V[0]}
@@ -49,6 +51,7 @@ function domeMaterial(atmoU, low, cloudU) {
       ${GLSL_NOISE}
       ${ATMO_GLSL}
       ${low ? '' : CLOUD_SKY_GLSL}
+      ${CORONA_GLSL}
       uniform vec3 uGround, uHaze; uniform float uSunAng, uThin, uAlive, uNebula, uTime;
       varying vec3 vDir;
       #ifdef SKY_LOW
@@ -63,6 +66,7 @@ function domeMaterial(atmoU, low, cloudU) {
         #else
           vec3 T; vec3 col = atmoSky(dh, T);
         #endif
+        col = dusk(col, d, lift);
         float cs = dot(d, uSunDir);
         // angle from the sun's centre: 2 asin(|d - s| / 2) ~ |d - s| near the sun, where it matters (no acos per pixel)
         float ang = length(d - uSunDir);
@@ -70,9 +74,10 @@ function domeMaterial(atmoU, low, cloudU) {
         // the sun's disc (limb darkened), dimmed and reddened by the air in front of it; HDR-bright so it blooms
         float disc = 1.0 - smoothstep(uSunAng * 0.85, uSunAng * 1.05, ang);
         float limb = sqrt(max(0.0, 1.0 - pow(ang / uSunAng, 2.0)));
-        col += sunC * T * disc * (18.0 * (0.4 + 0.6 * limb));
+        col += sunC * T * uDisc * disc * (18.0 * (0.4 + 0.6 * limb));
         // a small corona even in vacuum (scattering in your eye and visor)
         col += sunC * T * (0.5 * exp(-ang / (uSunAng * 2.5)) + 0.03 * exp(-ang * 12.0));
+        if (uCorona.x > 0.0) col += (corona(d, uSunDir, uSunAng) + bead(d, uSunDir, uSunAng)) * T;
         // tenuous atmosphere (e.g. Pluto): black sky with a thin blue haze ring at the limb
         float sunUp = 0.25 + 0.75 * smoothstep(-0.3, 0.1, uSunDir.y);
         if (uThin > 0.0) col += uHaze * uThin * (exp(-abs(lift) * 60.0) * 0.35 + exp(-abs(lift) * 12.0) * 0.05) * sunUp * uAlive;
@@ -305,6 +310,21 @@ export function createSky(low, atmoU, cloudU = {}) {
     for (const d of debris) d.centre.applyQuaternion(q);
   }
 
+  // An eclipse: the Sun and the Moon go on through the sky. sunTo, moonTo: directions (unit vectors); rs, rm: angular radii;
+  // show: { corona, bead, dark, disc, glass }, or null when it is over
+  function eclipse(sunTo, moonTo, rs, rm, show) {
+    const u = dome.material.uniforms;
+    if (!show) { u.uCorona.value.set(0, 0, 0, 0); u.uDisc.value = 1; return; }
+    sunDir.copy(sunTo); sunAng = u.uSunAng.value = rs;
+    for (const b of bodies) {
+      // the Moon has the Sun straight behind it; a planet that close to the Sun is mostly beyond it, and full
+      const near = b.dir.dot(sunDir) > 0.97; b.mesh.material.uniforms.uSun.value.copy(sunDir);
+      if (b.id !== 'Moon') { if (near) { b.mesh.material.uniforms.uSun.value.copy(b.dir).negate(); b.mesh.scale.setScalar(BODY_D * Math.sin(b.angRad) * (show.glass ? 0.15 : 1)); } }
+      else { b.mesh.material.uniforms.uSun.value.copy(moonTo); b.dir.copy(moonTo); b.angRad = rm; b.mesh.scale.setScalar(BODY_D * Math.sin(rm)); b.holder.position.copy(moonTo).multiplyScalar(BODY_D); }
+    }
+    u.uMoonAt.value.set(moonTo.x, moonTo.y, moonTo.z, rm); u.uCorona.value.set(show.corona, show.bead, 0, show.dark); u.uDisc.value = show.disc;
+  }
+
   function clearBodies() {
     for (const b of bodies) {
       b.holder.traverse((o) => { if (o.material) o.material.dispose(); if (o.userData.ownGeo) o.geometry.dispose(); });
@@ -398,7 +418,7 @@ export function createSky(low, atmoU, cloudU = {}) {
   }
 
   return {
-    group, setup, turn, pick, bodyGone, update, state: st, domeMaterial: dome.material,
+    group, setup, turn, eclipse, pick, bodyGone, update, state: st, domeMaterial: dome.material,
     get sunDir() { return sunDir; },
     get sunAng() { return sunAng; },
     setSunColor(c) { sunColNow.copy(c); },

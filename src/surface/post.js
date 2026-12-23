@@ -70,7 +70,7 @@ export function createPost(renderer, atmoU, cloudU = {}, field = null) {
             if (uSub < 0.0) {
               vec3 T;
               vec3 L = atmoAerial(dW, dist, uCamY + 0.5 * dW.y * dist, T);
-              c = c * T + L;
+              float shade = umbra(dW.xz * dist * 0.001); c = (c * T + L) * shade;     // (an eclipse: its edge runs over the land)
             }
           }
         }
