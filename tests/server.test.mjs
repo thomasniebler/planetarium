@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
+import { createHash } from 'node:crypto';
 import { WebSocket } from 'ws';
 import { createLive } from '../server/index.js';
 import { createRooms, pose, roomName, rollName, ROOM_MAX } from '../server/rooms.js';
 
 const ORIGIN = 'https://planetarium.test', AT = { u: [0, 0, 1], h: 12, yaw: 1, doing: 'walk' };
 async function house(t, options = {}) {
-  const live = createLive({ origins: [ORIGIN], tickMs: 20, ...options }), port = await live.listen(0, '127.0.0.1'), open = [];
+  const live = createLive({ door: null, origins: [ORIGIN], tickMs: 20, ...options }), port = await live.listen(0, '127.0.0.1'), open = [];
   t.after(async () => { for (const c of open) c.ws.terminate(); await live.close(); });
   // a visitor; next(t): the next message of that kind that has not been looked at yet
   const visit = (headers = {}, origin = ORIGIN, path = '/live') => new Promise((resolve, reject) => {
@@ -74,4 +75,12 @@ test('a dead connection is noticed and leaves its room', async (t) => {
 test('a room has room for so many', () => {
   const rooms = createRooms(), got = []; for (let i = 0; i <= ROOM_MAX; i++) { const p = rooms.enter((m) => got[i] = m); assert.ok(rooms.hear(p, { t: 'join', room: 'Sun/Mars' })); }
   assert.equal(got[ROOM_MAX].t, 'full'); assert.equal(got[ROOM_MAX - 1].players.length, ROOM_MAX - 1);
+});
+
+test('nobody gets in without the key from the private link, and that is how it is unless told otherwise', async (t) => {
+  const key = 'a-key_for-this-test', { port, visit } = await house(t, { door: createHash('sha256').update(key).digest('hex') });
+  for (const h of [{}, { 'sec-websocket-protocol': 'key.wrong-key' }, { 'sec-websocket-protocol': key }, { 'sec-websocket-protocol': 'key.' }]) await assert.rejects(visit(h), /401/);
+  const knock = (live, k) => new Promise((r) => { const ws = new WebSocket(`ws://127.0.0.1:${live}/live`, k ? [`key.${k}`] : [], { origin: ORIGIN }); ws.on('open', () => { ws.terminate(); r('in'); }); ws.on('error', () => r('out')); });
+  assert.equal(await knock(port, key), 'in'); assert.equal(await knock(port, null), 'out');
+  const live = createLive({ origins: [ORIGIN] }), other = await live.listen(0, '127.0.0.1'); t.after(() => live.close()); assert.equal(await knock(other, null), 'out'); assert.equal(await knock(other, key), 'out');
 });

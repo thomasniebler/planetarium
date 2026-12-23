@@ -36,7 +36,7 @@ import { research } from './solar/research-client.js';
 //   planetarium.minds()            → what the peoples of the city worlds (invented) remember of you, for every city world you have visited:
 //                                    [{ world, visits, first, last, deeds, trust, fear, curiosity, stance, beliefs }]; kept in this browser, fades in 90 days
 //   planetarium.forgetMe()         → they forget all of it
-//   planetarium.join()             → be seen by, and see, others on the same world (asks the visitor first; so far only with ?live in the address)
+//   planetarium.join()             → be seen by, and see, others on the same world (asks the visitor first; so far only with a private link, ?live=…)
 //   planetarium.leave()            → alone again
 //   planetarium.players()          → { on, me, room, online, players: [{ name, doing, distM }], everyone: [{ name, mode, where: 'flying near Mars' }] }; players: on the same world, everyone: in the universe; near ones are in where().nearby too, so walkTo('visitor') works
 //   planetarium.follow('Dusty Otter') → to somebody from that list: next to them on the ground, or to what they fly around or look at

@@ -75,3 +75,10 @@ Date / author:
 - **Verification or open question:**
 
 Review cadence: after a notable bug, a performance milestone, an architectural decision or a surprising experiment. Revisit open actions at milestone reviews rather than making an empty recurring ritual.
+
+## 2026-12-23 · Meeting other visitors (Claude)
+
+- **A hidden switch is not a lock.** Until now `?live` kept the unfinished feature out of sight, but the source is public, so anyone who read it could join. When it had to be private, the check went into the service: a random key in the link, only its SHA-256 in the repository, refused before a connection exists. The page sends the key as a WebSocket subprotocol and takes it out of the address bar, so that it does not end up in logs or in other shared links. *Open:* whoever has a link can pass it on; the remedy is a new key for everybody.
+- **The page's clock is not a shared clock.** The first version let people meet only on the same date. In a test with two pages nobody ever met, because the clock runs ahead by days while one looks at the planets (#82). Places relative to the ground or to the nearest body made the date irrelevant. *Lesson:* before two pages compare a value, find out who owns it.
+- **A test that waits for time is a test of the machine.** One of ours passed here and stopped the deployment: a place told before the service had answered was never sent (#83). The failure was real, the test only showed it at random. *Lesson:* drive the order of messages by hand in the test, and keep the timing out of it.
+- **Check which program answers.** While testing the key, the old local service still held the port, the new one had quit, and every key was accepted. *Lesson:* a check for "refused" has to be seen failing and passing against the same process.

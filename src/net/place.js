@@ -21,7 +21,13 @@ export function fromGlobe(frame, u, heading) {
 export const roomOf = (host, name) => { const r = `${host}/${name}`; return r.length <= 80 && /^[\p{L}\p{N} .+\-*'’()\[\]:]+\/[\p{L}\p{N} .+\-*'’()\[\]:]+$/u.test(r) ? r : null; };
 
 // ---- an invitation: a link that leads to where someone stands
-export const invitation = (base, room, u) => { const l = new URL(base); l.search = ''; l.hash = ''; l.search = `?live&meet=${encodeURIComponent(room)}&at=${u.map((v) => +v.toFixed(8)).join(',')}`; return l.href; };
+export const invitation = (base, room, u, key = null) => { const l = new URL(base); l.search = ''; l.hash = ''; l.search = `?live${key ? `=${key}` : ''}&meet=${encodeURIComponent(room)}&at=${u.map((v) => +v.toFixed(8)).join(',')}`; return l.href; };
+// ---- the key to the meeting point: from a link (?live=…), then remembered, so that one opens the link only once. Null: no key, no meeting
+export function liveKey(query, storage) {
+  const good = (k) => (/^[\w-]{8,64}$/.test(k ?? '') ? k : null), KEY = 'planetarium.live.key', given = good(query.get('live')); let kept = null;
+  try { if (given) storage().setItem(KEY, given); kept = good(storage().getItem(KEY)); } catch { /* blocked: the link is needed every time */ }
+  return given ?? kept;
+}
 // { host, name, u } or null. It comes from someone else, so everything in it is checked
 export function readInvitation(query) {
   const room = query.get('meet'), u = (query.get('at') ?? '').split(',').map(Number), at = room?.indexOf('/') ?? -1;

@@ -8,7 +8,8 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), unit = (a) => { const 
 const near = (v) => +v.toFixed(9);        // a few millimetres on the Earth
 export function between(a, b, k) { return { u: unit(a.u.map((v, i) => v + (b.u[i] - v) * k)), h: a.h + (b.h - a.h) * k, yaw: a.yaw + wrap(b.yaw - a.yaw) * k, doing: k < 0.5 ? a.doing : b.doing }; }
 
-export function createLive({ url, Socket = globalThis.WebSocket, now = () => performance.now(), later = setTimeout, storage = () => null }) {
+// key: from the private link; the service lets nobody in without it
+export function createLive({ url, key = null, Socket = globalThis.WebSocket, now = () => performance.now(), later = setTimeout, storage = () => null }) {
   // players: in the same room; everyone: in the universe, with where they are (whereabouts.js); news: counts their changes
   const players = new Map(), everyone = new Map(), listeners = new Map(), emit = (type, d) => { for (const cb of listeners.get(type) ?? []) cb(d); };
   let on = false, ws = null, me = null, room = null, pose = null, sent = '', sentAt = -Infinity, emoteAt = -Infinity, tries = 0, who = null, inside = false, full = false, placeSent = '', placeAt = -Infinity, news = 0;     // inside: the service has let us into the room
@@ -33,7 +34,7 @@ export function createLive({ url, Socket = globalThis.WebSocket, now = () => per
     who(m) { tries = 0; who = { online: m.online, rooms: m.rooms }; if (full && room) say({ t: 'join', room, ...(pose && { pose }) }); emit('who', who); },       // (perhaps someone has left)
   };
   function connect() {
-    if (!on || ws) return; let s; try { s = new Socket(url); } catch { return; } ws = s;
+    if (!on || ws) return; let s; try { s = key ? new Socket(url, `key.${key}`) : new Socket(url); } catch { return; } ws = s;
     s.onmessage = (e) => { if (ws !== s) return; let m = null; try { m = JSON.parse(e.data); } catch { return; } if (m && typeof m.t === 'string' && Object.hasOwn(hear, m.t)) hear[m.t](m); };
     s.onerror = () => {};
     s.onclose = () => {
