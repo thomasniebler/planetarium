@@ -10,7 +10,7 @@ export function registry(names, { go, mode, experiment, sky, distance, beacon, e
     ...(beacon ? [{ label: 'Launch Earth light beacon', run: beacon }] : []),
     ...[['View from Earth', 'earth'], ['Fly through space', 'space'], ['Spaceship', 'ship'], ['On foot', 'walk']]
       .map(([label, id]) => ({ label, run: () => mode(id) })),
-    ...[['Jupiter experiment · Earth orbits', 'orbits'], ['Stellar flybys', 'flyby'], ['Civilizations · signals', 'signals'], ['Space Detective · exoplanet transits', 'transits'], ['Research agent · Jupiter mass sweep', 'research']]
+    ...[['Jupiter experiment · Earth orbits', 'orbits'], ['Stellar flybys', 'flyby'], ['Civilizations · signals', 'signals'], ['Space Detective · exoplanet transits', 'transits'], ['Research agent · Jupiter mass sweep', 'research'], ['Genesis · evolution and terraforming', 'genesis']]
       .map(([label, id]) => ({ label, run: () => experiment(id) })),
   ];
   let count, search;
