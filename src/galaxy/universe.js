@@ -1157,6 +1157,7 @@ function searchDetail({ name, item, planet }) {
 const TOWNS = ['Lohr am Main', 'Marktheidenfeld', 'Wertheim'];      // one can start above them (toTown)
 const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => b.name), ...GOTO.slice(1), ...FOCI.slice(1)], {
   extra: [
+    { label: 'Beyond the Frontier · lost ring (fiction)', aliases: ['Frontier', 'Cosmic archaeology', 'Ruins', 'Archäologie'], run: startFrontier },
     { label: 'High mountains · here, or the Grossglockner on Earth', aliases: ['Mountains', 'Grossglockner', 'Großglockner', 'Alps', 'Alpen', 'Berge'], run: () => toMountains() },
     ...TOWNS.map((name) => ({ label: `${name} · on foot, by the road to Würzburg`, aliases: [name], run: () => toTown(name) })),
     ...ECLIPSES.map((e) => ({ label: `Solar eclipse · ${e.name}`, aliases: ['Solar eclipse', 'Eclipse', 'Moon shadow', 'Sonnenfinsternis', 'Mondschatten', e.name], run: () => moonChase.start(e.name) })),
@@ -2153,7 +2154,34 @@ function updateShipHud() {
 
 // --- main loop -----------------------------------------------------------------------------------
 let last = performance.now(), wanted = 0, realAcc = 0, exoCheck = 0, flyFrom = null;
+let frontier = null, openingFrontier = false;
+async function startFrontier() {
+  if (frontier || openingFrontier) return;
+  if (vr.state.presenting || document.fullscreenElement && document.fullscreenElement !== document.documentElement)
+    return toast('Leave VR or fullscreen to explore the frontier.', 5);
+  openingFrontier = true;
+  try {
+    const { expedition } = await import('./frontier.js');
+    if (vr.state.presenting || document.querySelector('dialog[open]')) return;
+    document.exitPointerLock?.();
+    const previous = document.activeElement;
+    shipView ??= createShipView();
+    frontier = expedition({ renderer, low: LOW, ship: shipView, exit() {
+      frontier.close();
+      frontier = null;
+      last = performance.now();
+      previous?.focus?.({preventScroll:true});
+    } });
+  } catch (e) { console.error(e); toast('The expedition could not load.', 5); }
+  finally { openingFrontier = false; }
+}
 function frame(now, xrFrame) {
+  if (frontier) {
+    const dt = Math.min(.1, Math.max(0, (now - last) / 1000));
+    last = now;
+    frontier.render(dt);
+    return;
+  }
   encounter.check();
   if (onSurface && surface?.active) { const r = now - last; last = now; meter.tick(r); surfaceFrame(Math.min(r / 1000, 0.1)); return; }
   if (onSurface) { last = now; return; } // still loading the surface
@@ -2595,3 +2623,4 @@ start().then(() => skyReady).then(() => {
   else if (query.has('walk')) startOnEarth(earthPoint(query.get('walk'))); // ?walk: start on foot in Würzburg
 });
 renderer.setAnimationLoop(frame);   // not requestAnimationFrame: a headset brings its own frame clock
+if (query.has('frontier')) startFrontier();

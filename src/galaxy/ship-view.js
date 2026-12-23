@@ -17,12 +17,13 @@ export function createShipView() {
   let pulse = 0, mode = false, load = null;
   return {
     fire(galaxy = false) { pulse = galaxy ? 0.45 : 0.23; mode = galaxy; },
-    render(renderer, aspect, dt, show, thrust = 0, away = 0, cargo = null) {   // away: 0..1, out of the picture while it lands; cargo: strapped to the hull
+    render(renderer, aspect, dt, show, thrust = 0, away = 0, cargo = null, expedition = false) {   // away: 0..1, out of the picture while it lands; cargo: strapped to the hull
       if (cargo !== load) { if (load) model.remove(load); if (cargo) model.add(cargo); load = cargo; }
       if (load?.userData.turn) load.userData.turn.rotation.z += 0.25 * dt;
       if (camera.aspect !== aspect) { camera.aspect = aspect; camera.updateProjectionMatrix(); }
       model.visible = show && away < 1;
       model.position.set(0, -6.1 - 16 * away, -22 - Math.max(0, 1 - aspect) * 5);
+      if (expedition) model.position.set(0, aspect < .75 ? -11 : -13, -48);
       model.userData.flame.material.color.setHex(thrust ? 0xffd17a : 0xff8050);
       pulse = Math.max(0, pulse - dt);
       beam.visible = pulse > 0;
