@@ -415,3 +415,27 @@ body.sun-life #dock :is(#gravity, .facts, #credits, #curve) { display: none; }
 .ghost { text-indent: 12px; }
 .ghost.gone { margin-top: 14px; color: #ffcf8a; }
 .ghost.gone::before { display: none; }
+
+/* the pizza run to the black hole (src/galaxy/pizza-view.js) */
+#pizza { position: fixed; z-index: 21; top: 138px; left: 16px; width: min(372px, calc(100vw - 32px)); max-height: calc(100vh - 156px); overflow: auto; box-sizing: border-box; padding: 10px 14px 12px;
+  background: linear-gradient(160deg, rgba(38,12,20,.9), rgba(10,14,28,.9)); border: 1px solid #ff7a3d; border-radius: 10px; box-shadow: 0 0 26px rgba(255,90,40,.28); }
+#pizza[hidden], #pizza [hidden], body.surface #pizza { display: none; }
+#pizza p { margin: 4px 0; }
+#pizza .pz-head { display: flex; justify-content: space-between; } #pizza .pz-head b { color: #ffcf6b; font-size: 15px; } #pizza .pz-head span { color: #ff9a6b; }
+#pizza .pz-head .bad { color: #ff6b6b; font-weight: 700; } #pizza .pz-head .good { color: #58e08a; font-weight: 700; }
+#pizza .pz-clocks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0; }
+#pizza .pz-clocks > div { --c: #ffb52e; display: flex; flex-direction: column; min-width: 0; } #pizza .pz-clocks .pz-courier { --c: #35d6ff; } #pizza .pz-clocks .pz-theirs { --c: #ff5cc0; }
+#pizza .pz-clocks i { font-style: normal; color: var(--c); } #pizza .pz-clocks small { color: var(--ink-2); font-size: 11px; white-space: nowrap; }
+#pizza .pz-clocks b { font-size: 25px; line-height: 1.15; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 0 12px var(--c); }
+#pizza .pz-clocks .late b { color: #ff6b6b; }
+#pizza .pz-clocks u { display: block; height: 4px; margin-top: 4px; border-radius: 2px; background: rgba(255,255,255,.14); overflow: hidden; } #pizza .pz-clocks s { display: block; height: 100%; width: 0; background: var(--c); }
+#pizza .pz-note { color: var(--ink-2); font-size: 11px; line-height: 1.35; }
+#pizza .pz-buttons { display: flex; gap: 8px; margin-top: 8px; }
+#pizza button { min-height: 40px; padding: 0 16px; font: inherit; color: #fff; background: #54202a; border: 1px solid #ff7a3d; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
+#pizza .go { background: #b8361d; }
+.label.pizza-customer { color: #ff9ad6; font-weight: 700; font-size: 13px; padding: 8px 10px 8px 0; margin-top: -17px; }
+body:has(#pizza:not([hidden])) #dock :is(#gravity, .facts) { display: none; }   /* room for the clocks */
+@media (max-width: 700px) { #pizza { top: calc(max(10px, env(safe-area-inset-top)) + 48px); left: 12px; width: calc(100vw - 24px); padding: 8px 12px; } #pizza:not(.done) .pz-note { display: none; } #pizza .pz-clocks { margin: 4px 0; } }
+@media (max-height: 500px) { #pizza { top: 60px; width: min(340px, 46vw); max-height: calc(100vh - 70px); } #pizza:not(.done) .pz-note { display: none; } }
+@media (max-width: 700px) { body:has(#pizza:not([hidden])) #event { display: none; } }
+@media (max-height: 500px) { body.touch #pizza { left: auto; right: max(12px, env(safe-area-inset-right)); top: 58px; width: min(340px, 44vw); max-height: calc(100vh - 146px); } }   /* the left edge has the throttle */

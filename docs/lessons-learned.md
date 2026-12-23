@@ -144,11 +144,20 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Reversible beats clever.** The orbits at any age are made from the state at the start, so the timeline runs both ways. Merging a planet into the Sun could not have been undone.
 - *Not verified:* a real phone or graphics card.
 
-## 2026-12-23 · LL-27: Planet billiards (Claude)
+## 2026-12-23 · LL-27: Pizza for the black hole (Claude)
+
+- **Observation and evidence:** the pizza run (#124) adds up the ship's proper time from the way it has really flown (`src/galaxy/pizza.js`). For that the ship must stay below the speed of light, which the cruise drive never did. A limit that depends on place and direction is enough: 80 or 95 % of c as measured on the spot. The ship then slows down towards the horizon for the distant clock and cannot fall in, without a rule for it.
+- **What surprised us:** with one second as one minute, 30 Schwarzschild radii take just under or just over 30 minutes. Sgr A* has the right size for the joke by nature.
+- **Trap:** the limit at the start of a step is too high for its end. In steps of 0.1 s the ship would have been faster than light close to the horizon and its clock would have stopped. The limit now looks one step ahead; the test flies at 10 and at 60 pictures per second.
+- **Second trap:** what is drawn over the hole must be bent as well. The customer's light is traced with the same equation as the shader, otherwise the beacon stands next to where they are.
+- **Colours:** the disc was cut off at white. Dimming a pixel as a whole instead of each channel by itself keeps its colour, and that made more difference than any new colour.
+- **Not covered:** a real graphics card and a real phone.
+
+## 2026-12-23 · LL-28: Planet billiards (Claude)
 
 - **At true size nobody would ever hit anything.** The picture enlarges planets 100 times, the simulation did not, so a throw that looked like a hit was a miss by a hundred radii. Bodies now touch at the size they are drawn at, but only after a throw and never on board the ship. The energy that gravity would still have added on the last stretch is calculated and put on top. *Lesson:* where the picture cheats, the rules of a game have to cheat the same way, and the page has to say so.
 - **The planets are not on a table.** Orbits are tilted against each other by a few degrees, which is many planet sizes. A drag on a flat screen cannot aim at that. A weak aiming aid turns near misses into hits, also up and down.
 - **Predict with a table.** The other bodies hardly notice a thrown planet, so their way is calculated once when it is picked up (about 1 ms) and every try after that costs one falling body (1 to 5 ms in Node, 300 days). The full simulation hits what was predicted, at the same speed within 5 % (`tests/billiards.test.mjs`).
-- **One source for the breaking.** Whether worlds merge or shatter follows a published scaling law (Leinhardt & Stewart 2012), so there is no threshold of ours to argue about. It takes every hit as head-on, a grazing hit would do less.
+- **One source for the breaking.** Whether worlds merge or shatter follows a published scaling law (Leinhardt & Stewart 2012), ours is only that less than 5 % lost counts as a merger. It takes every hit as head-on, a grazing hit would do less.
 - **Seen from the Sun, all trails point the same way.** Pieces share the planet's 30 km/s round the Sun. Trails are drawn relative to the body the pieces came from.
 - *Not verified:* frame rate and feel on a real phone. The knobs are `DUST` and `LINKS` in `src/solar/impact-fx.js`.
