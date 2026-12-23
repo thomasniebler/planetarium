@@ -212,3 +212,9 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **A trap:** the port for the old state was taken, so the first comparison measured the new state against itself. Two results equal to the last digit are a warning: check which build answers.
 - *Not covered:* a real phone, a real graphics card, VR.
 - **Followed up:** the maps of Mars now come six seconds after everything else, or at once when somebody turns to Mars (focus, link, course of the ship, terraforming, landing). The start loads 6.2 MB. Held back on purpose in the check, the maps kept a ship hovering over Mars until they arrived, and it then landed on the measured ground. *Whatever waits for late data needs a check in which the data does not come.*
+
+## 2026-12-23 · LL-35: What the page stores is part of its text (Claude)
+
+- **Observation and evidence:** the privacy notice (`src/legal.js`) lists every entry the page keeps in the browser. A draft from the day before knew one of five. A test now compares the list with the keys in the source, so a new one fails until the notice names it.
+- **Decision:** name and address for the Impressum are a deployment secret (`IMPRINT`), not a file. They have to be on the page, but a public repository would keep them in its history for good. The deployment stops if the secret is missing.
+- **Duty for both of us:** whoever makes the page load from another server, send something new or log something changes the notice in the same pull request. The test watches storage only, not requests.

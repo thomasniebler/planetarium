@@ -238,6 +238,7 @@ const SECTIONS = [
       <tr><td><code>?web</code></td><td>out at the cosmic web</td></tr>
       <tr><td><code>?quality=low|high</code></td><td>force the quality (low is chosen by itself on slow machines)</td></tr>
       <tr><td><code>?manual</code></td><td>open this manual</td></tr>
+      <tr><td><code>?legal</code></td><td>open the Impressum and the privacy notice</td></tr>
     </table>
     <p>More options are listed in the <a href="https://github.com/thomasniebler/planetarium#readme" target="_blank" rel="noopener">README</a>.</p>`],
   ['api', 'For programmers and agents', `

@@ -92,7 +92,8 @@ body.ship #credits { display: none; }
   font-size: 15px; letter-spacing: .08em; transition: opacity .6s; z-index: 5; }
 #loading.done { opacity: 0; pointer-events: none; }
 #startup-error { padding-inline: 1rem; text-align: center; }
-body.startup-failed :is(#top, #dock, #help) { display: none; }
+body.startup-failed :is(#dock, #help, #top > :not(nav), #modes > :not(.manual-btn, .legal-btn)) { display: none; }      /* (the manual and the Impressum stay within reach) */
+body.startup-failed #top { z-index: 6; }
 
 /* Milky Way rotation curve */
 #curve { width: 300px; }
@@ -167,30 +168,39 @@ body.glow .hud, body.glow .facts { text-shadow: 0 0 3px #000, 0 0 8px #000; }
 
 /* the manual (src/manual.js) */
 nav.scenes button.manual-btn { margin-left: 6px; border-style: dashed; }
-#manual { width: min(900px, calc(100vw - 32px)); height: min(720px, calc(100vh - 48px)); padding: 0; border: 1px solid var(--line);
+:is(#manual, #legal) { width: min(900px, calc(100vw - 32px)); height: min(720px, calc(100vh - 48px)); padding: 0; border: 1px solid var(--line);
   border-radius: 10px; background: rgba(10,13,20,.97); color: var(--ink); box-shadow: 0 20px 60px rgba(0,0,0,.6); }
-#manual[open] { display: flex; flex-direction: column; }
-#manual::backdrop { background: rgba(0,0,0,.55); }
-#manual header { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid var(--line); }
-#manual header h2 { margin: 0; font-size: 16px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-strong); }
-#manual .close { font: inherit; font-size: 22px; line-height: 1; color: var(--ink-2); background: none; border: 0; cursor: pointer; padding: 2px 8px; }
-#manual .close:hover { color: var(--ink-strong); }
-#manual .body { flex: 1; display: flex; min-height: 0; }
-#manual nav { flex: none; width: 210px; padding: 12px 8px 12px 16px; border-right: 1px solid var(--line); overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
-#manual nav a { color: var(--ink-2); text-decoration: none; padding: 4px 8px; border-radius: 6px; font-size: 13px; }
-#manual nav a:hover { color: var(--ink-strong); background: rgba(255,255,255,.06); }
-#manual article { flex: 1; overflow-y: auto; padding: 4px 22px 24px; font-size: 14px; line-height: 1.55; }
-#manual section { padding-top: 14px; }
-#manual h3 { margin: 6px 0 8px; font-size: 18px; color: var(--ink-strong); }
-#manual h4 { margin: 14px 0 6px; font-size: 14px; color: var(--accent); }
-#manual table { border-collapse: collapse; margin: 6px 0; width: 100%; }
-#manual td { padding: 3px 14px 3px 0; vertical-align: top; border-bottom: 1px solid rgba(255,255,255,.05); }
-#manual td:first-child { white-space: nowrap; color: var(--accent); font-variant-numeric: tabular-nums; width: 1%; }
-#manual code, #manual pre { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: #cfe3ff; }
-#manual pre { background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; overflow-x: auto; }
-#manual ul, #manual ol { padding-left: 20px; }
-#manual li { margin: 3px 0; }
-@media (max-width: 640px) { #manual nav { display: none; } #manual article { padding: 4px 14px 20px; } }
+:is(#manual, #legal)[open] { display: flex; flex-direction: column; }
+:is(#manual, #legal)::backdrop { background: rgba(0,0,0,.55); }
+:is(#manual, #legal) header { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+:is(#manual, #legal) header h2 { margin: 0; font-size: 16px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-strong); }
+:is(#manual, #legal) .close { font: inherit; font-size: 22px; line-height: 1; color: var(--ink-2); background: none; border: 0; cursor: pointer; padding: 2px 8px; }
+:is(#manual, #legal) .close:hover { color: var(--ink-strong); }
+:is(#manual, #legal) .body { flex: 1; display: flex; min-height: 0; }
+:is(#manual, #legal) nav { flex: none; width: 210px; padding: 12px 8px 12px 16px; border-right: 1px solid var(--line); overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+:is(#manual, #legal) nav a { color: var(--ink-2); text-decoration: none; padding: 4px 8px; border-radius: 6px; font-size: 13px; }
+:is(#manual, #legal) nav a:hover { color: var(--ink-strong); background: rgba(255,255,255,.06); }
+:is(#manual, #legal) article { flex: 1; overflow-y: auto; padding: 4px 22px 24px; font-size: 14px; line-height: 1.55; }
+:is(#manual, #legal) section { padding-top: 14px; }
+:is(#manual, #legal) h3 { margin: 6px 0 8px; font-size: 18px; color: var(--ink-strong); }
+:is(#manual, #legal) h4 { margin: 14px 0 6px; font-size: 14px; color: var(--accent); }
+:is(#manual, #legal) table { border-collapse: collapse; margin: 6px 0; width: 100%; }
+:is(#manual, #legal) td { padding: 3px 14px 3px 0; vertical-align: top; border-bottom: 1px solid rgba(255,255,255,.05); }
+:is(#manual, #legal) td:first-child { white-space: nowrap; color: var(--accent); font-variant-numeric: tabular-nums; width: 1%; }
+:is(#manual, #legal) code, :is(#manual, #legal) pre { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: #cfe3ff; }
+:is(#manual, #legal) pre { background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; overflow-x: auto; }
+:is(#manual, #legal) ul, :is(#manual, #legal) ol { padding-left: 20px; }
+:is(#manual, #legal) li { margin: 3px 0; }
+@media (max-width: 640px) { :is(#manual, #legal) nav { display: none; } :is(#manual, #legal) article { padding: 4px 14px 20px; } }
+
+/* Impressum and privacy (src/legal.js) */
+nav.scenes button.legal-btn { border-color: transparent; }
+#legal address { font-style: normal; margin: 6px 0; }
+#legal table { overflow-wrap: anywhere; }
+#legal td:first-child { white-space: normal; width: 34%; }
+#legal section + section { margin-top: 18px; border-top: 1px solid var(--line); }
+#legal .wipe { font: inherit; color: var(--ink); padding: 8px 12px; text-align: left; border: 1px solid var(--line); border-radius: 8px; background: rgba(255,255,255,.06); cursor: pointer; }
+#legal .wipe:hover { color: var(--ink-strong); border-color: rgba(255,255,255,.45); }
 
 #experiment { box-sizing: border-box; width: min(440px, 94vw); max-height: 92dvh; overflow: auto;
   background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 12px;
