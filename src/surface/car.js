@@ -24,7 +24,7 @@ export function createCar({ scene, low, camera, hooks }) {
   const sound = createCarSound(), gauge = createGauge(), dust = createDust(low ? 2500 : 14000), tracks = createTracks(low ? 250 : 900);
   let W = null;                 // the world one is in: { spec, hf, world, phys, … }
   const S = { driving: false, view: 'chase', lights: null, script: null, goal: null, mem: {}, boost: 0, out: false, dirt: 0.12, best: 0, km: 0 };
-  const cam = { pos: new THREE.Vector3(), yaw: 0, fov: 70, lookYaw: 0, lookPitch: 0, idle: 9, shake: 0, blend: 1, off: 0, fwd: new THREE.Vector3() };
+  const cam = { pos: new THREE.Vector3(), yaw: 0, fov: 70, lookYaw: 0, lookPitch: 0, idle: 9, shake: 0, back: 0, sway: 0, blend: 1, off: 0, fwd: new THREE.Vector3() };
   const col = new THREE.Color(), dustC = new THREE.Color(), leafC = new THREE.Color(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), q0 = new THREE.Quaternion(), white = new THREE.Color(0.8, 0.85, 0.9), smoke = new THREE.Color(0.5, 0.5, 0.52);
   const off = { y: 0 };         // the drawn ground differs a little from the height function far from the grid's middle
 
@@ -262,6 +262,10 @@ export function createCar({ scene, low, camera, hooks }) {
     cam.shake *= Math.exp(-dt * 5);
     const rough = Math.min(1, v / 60) * (s.touching ? 0.35 : 0.05) + S.boost * 0.3 + cam.shake * 2.5;
     const root = model.root, shake = (k) => noise(W.t, k) * rough;
+    // farther back in the air, and back again gently: a landing must not jerk the picture. For the same reason the camera
+    // takes up the quick part of the car's ups and downs, as an arm with a damper would.
+    cam.back += ((s.air ? Math.min(2, s.air.t * 0.6) : 0) - cam.back) * (1 - Math.exp(-dt * (s.air ? 6 : 2.5)));
+    cam.sway = THREE.MathUtils.clamp((cam.sway - s.v[1] * dt) * Math.exp(-dt * 9), -0.45, 0.45);
     let fov = 70;
     if (S.view === 'cockpit') {
       v3.copy(model.eyes); root.localToWorld(v3); camera.position.copy(v3); camera.position.y += shake(1) * 0.008;
@@ -275,8 +279,8 @@ export function createCar({ scene, low, camera, hooks }) {
       const nose = W.phys.yaw();
       const turn = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
       cam.yaw += turn(cam.yaw, nose) * (1 - Math.exp(-dt * (7.5 + Math.min(4, v * 0.12))));
-      const yaw = cam.yaw + cam.lookYaw, pitch = THREE.MathUtils.clamp(0.2 - cam.lookPitch, -0.05, 1.3), D = 5.7 + Math.min(1.5, v * 0.02) + S.boost * 0.6 + (s.air ? Math.min(2, s.air.t * 0.6) : 0);
-      v4.set(s.p[0], s.p[1] + off.y + 0.95, s.p[2]);
+      const yaw = cam.yaw + cam.lookYaw, pitch = THREE.MathUtils.clamp(0.2 - cam.lookPitch, -0.05, 1.3), D = 5.7 + Math.min(1.5, v * 0.02) + S.boost * 0.6 + cam.back;
+      v4.set(s.p[0], s.p[1] + off.y + 0.95 + cam.sway, s.p[2]);
       v3.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(D).add(v4);
       // never inside a hill, nor behind one or a wall
       for (let k = 1; k <= 3; k++) { const f = k / 3, h = H(v4.x + (v3.x - v4.x) * f, v4.z + (v3.z - v4.z) * f) + 0.55 * f + 0.15, y = v4.y + (v3.y - v4.y) * f; if (y < h) v3.y += (h - y) / f; }
