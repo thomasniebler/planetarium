@@ -439,3 +439,29 @@ body:has(#pizza:not([hidden])) #dock :is(#gravity, .facts) { display: none; }   
 @media (max-height: 500px) { #pizza { top: 60px; width: min(340px, 46vw); max-height: calc(100vh - 70px); } #pizza:not(.done) .pz-note { display: none; } }
 @media (max-width: 700px) { body:has(#pizza:not([hidden])) #event { display: none; } }
 @media (max-height: 500px) { body.touch #pizza { left: auto; right: max(12px, env(safe-area-inset-right)); top: 58px; width: min(340px, 44vw); max-height: calc(100vh - 146px); } }   /* the left edge has the throttle */
+
+/* the meeting of the two probe families (src/galaxy/encounter.js) */
+#encounter { position: fixed; z-index: 21; left: 16px; bottom: 34px; width: min(370px, calc(100vw - 32px)); max-height: calc(100vh - 170px); overflow: auto; box-sizing: border-box; padding: 10px 14px 12px;
+  color: var(--ink); background: #0a0d18e8; border: 1px solid #ffffff30; border-image: linear-gradient(100deg, #ff7a2a, #ffd46a, #28d4ff) 1; }
+#encounter[hidden], #encounter-names[hidden], #encounter-names [hidden] { display: none; }
+#encounter .enc-head { display: flex; align-items: center; justify-content: space-between; color: var(--ink-strong); }
+#encounter :is(p, h2, ul) { margin: 4px 0; } #encounter ul { padding-left: 16px; }
+#encounter h2 { font-size: 17px; color: var(--ink-strong); font-variant-numeric: tabular-nums; }
+#encounter .enc-sub, #encounter small { color: var(--ink-2); font-size: 12px; } #encounter small { display: block; }
+#encounter .enc-now { min-height: 84px; }
+#encounter .ember, #encounter-names .ember { color: #ff9a5c; } #encounter .tide, #encounter-names .tide { color: #5fdcff; }
+#encounter .enc-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } #encounter .enc-pair b { display: block; }
+#encounter .enc-score, #encounter .after, #encounter .truth.right { color: #ffd46a; } #encounter .truth.wrong { color: #ff8f8f; }
+#encounter .enc-play { display: flex; gap: 10px; align-items: center; } #encounter .enc-play input { flex: 1; min-width: 0; height: 28px; accent-color: #ffd46a; }
+#encounter .enc-rules { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0; }
+#encounter button { min-height: 40px; min-width: 40px; padding: 0 10px; font: inherit; color: var(--ink); background: #182034; border: 1px solid #4a5a7c; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
+#encounter button[aria-pressed=true] { color: #1b1204; background: #ffd46a; border-color: #ffd46a; font-weight: 600; }
+#encounter .enc-close { background: none; border: 0; font-size: 22px; }
+#encounter summary { cursor: pointer; padding: 6px 0; color: #ffd46a; }
+#encounter table { width: 100%; border-collapse: collapse; table-layout: fixed; } #encounter :is(td, th) { text-align: left; vertical-align: top; padding: 4px 6px 4px 0; overflow-wrap: anywhere; } #encounter tbody th { padding-top: 10px; border-top: 1px solid var(--line); color: var(--ink-strong); }
+#encounter-names { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+#encounter-names div { position: absolute; left: 8px; top: -8px; font-size: 12px; color: var(--ink); text-shadow: 0 0 4px #000, 0 0 8px #000; white-space: nowrap; }
+#encounter-names :is(.ember, .tide) { left: -20px; font-size: 14px; font-weight: 600; letter-spacing: .08em; } #encounter-names .above { top: -26px; } #encounter-names .home { color: #ffd46a; font-weight: 600; }
+body.encounter :is(#touch, #pizza, #dock, #help, #gravity, #speed, #event, #labels, .lil-gui.root), body.surface :is(#encounter, #encounter-names) { display: none; }
+@media (orientation: portrait) { #encounter { left: 0; right: 0; bottom: 0; width: auto; max-height: 46vh; padding: 8px 14px max(10px, env(safe-area-inset-bottom)); } #encounter .enc-sub { margin: 0; } #encounter .enc-now { min-height: 96px; } }
+@media (max-height: 500px) and (orientation: landscape) { #encounter { bottom: 8px; left: max(8px, env(safe-area-inset-left)); width: 330px; max-height: calc(100vh - 16px); } body.encounter #top { display: none; } }

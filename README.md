@@ -20,7 +20,7 @@ Choose **Experiments → Earth orbits** on the main toolbar. Compare two histori
 
 **Experiments → [Life of the Sun](docs/sun-life.md)** (`/#sun`) ages the Sun in the scene, after a published stellar model, until it is a red giant and the Earth is molten.
 
-The same dialog runs [stellar flybys](docs/ensemble.md) and [civilization signals](docs/civilizations.md). Open the panels directly with `/#scenario`, `/#flybys` or `/#signals`.
+The same dialog runs [stellar flybys](docs/ensemble.md) and [civilization signals](docs/civilizations.md). **Civilizations → Watch them meet** plays [The Universe That Forgot Itself](docs/lineages.md), also at `/?encounter`. Open the panels directly with `/#scenario`, `/#flybys` or `/#signals`.
 
 Run `npm run --silent experiment -- 30 1.01` to print daily JSON samples for 30 days from J2000.
 The arguments are whole days (1–365) and a Jupiter mass multiplier (0.9–1.1). Use 1 for a null experiment.
