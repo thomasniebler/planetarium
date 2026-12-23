@@ -79,7 +79,7 @@ export const legalHtml = (who) => `
       <b>Objection:</b> you can object at any time, on grounds relating to your particular situation, to processing based on Art. 6(1)(f) GDPR (Art. 21 GDPR).</p></section>`;
 
 export function wipe(storage) {
-  let gone = 0; for (const key of Object.keys(storage)) if (key.startsWith('planetarium.')) { storage.removeItem(key); gone++; } return gone;
+  let gone = 0; for (const key of Object.keys(storage)) if (/^planetarium[.-]/.test(key)) { storage.removeItem(key); gone++; } return gone;
 }
 
 export function createLegal(who = readImprint(import.meta.env?.VITE_IMPRINT)) {

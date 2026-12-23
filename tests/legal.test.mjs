@@ -24,7 +24,7 @@ test('the notice names everything the page keeps in the browser, and nothing els
 });
 
 test('deleting takes only what is ours', () => {
-  const store = { 'planetarium.pets': '1', 'planetarium.minds': '2', other: '3' };
+  const store = { 'planetarium.pets': '1', 'planetarium-seen': '2', other: '3' };
   Object.defineProperty(store, 'removeItem', { value(k) { delete this[k]; } });
   assert.equal(wipe(store), 2); assert.deepEqual(store, { other: '3' });
 });
