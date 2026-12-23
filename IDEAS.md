@@ -5,10 +5,8 @@ Things that would be fun (or useful) to add later. Nothing here is implemented y
 ## Funny
 - **Blinking micro black hole near Uranus** – stationary, pops in and out of existence at random
   intervals; while it exists it has real mass, so Uranus' moons get yanked around. Tiny lensing shader.
-- **Planet slingshot** – grab any planet with the mouse and fling it; velocity = drag vector.
 - **Death Star moon** around a gas giant; fires a green beam at whatever is focused.
 - **Moon made of cheese** texture toggle; flat-Earth toggle (a disc, physics unchanged, turtle optional).
-- **Planet billiards** – enable collisions: bodies merge (or shatter into debris) on impact.
 - **Gravity sign flip** – G < 0, everything repels. Also: gravity that pulses to a beat.
 - **Disco Sun** – cycles colours, planets get lit accordingly.
 - **Honest scale mode with a "you are here" sign** – 1× sizes and a sad little arrow at Earth.

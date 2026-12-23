@@ -47,3 +47,13 @@ nav.back();
 - **Home** is the checkpoint taken at the jump: simulation, car and teapot, ship, course and throttle. No time passes there. Setting a date ("Back to today") also ends the branch.
 - **Bounds:** one worker, one neighbour at a time, four at most, closed with the panel. The preview is up to 17 lines and names, no second scene.
 
+## The F3 adapter (#111)
+
+`src/galaxy/histories.js` (model, addresses, looks as numbers), `src/galaxy/history-panel.js` (tree, slider, transaction), `src/solar/history-view.js` (one globe, one ring, lifts and lights); the page's part is `histories` in `universe.js`.
+
+- **What branches is the Earth's history, not the universe.** Home and six neighbours are Genesis recipes (`genesis-v1`) with the same seed. A neighbour differs only in its intervention: fork epoch and habitability after it. Genesis draws the same three numbers per epoch in every branch, so the prefix is identical by construction (`tests/histories.test.mjs` compares every epoch).
+- **Epoch is the age of the planet**, 0 to 5000 Myr in steps of 10, and is neither the date of the simulation nor the wall clock. The simulation is not touched: planets and Moon stay where they are today. Home ends at 4540 Myr. An age a history does not know is refused, not rounded.
+- **Addresses:** `HistoryRegistry` offers `address`, `resolve` and `preview` like `RealityRegistry`, so `RealityNavigation` works with it unchanged. Lineage has depth one, because Genesis knows one intervention. Links join every pair of histories in both directions at the same age and are separate from the lineage. From an age one side does not know, one crosses at the last shared age.
+- **What is what:** the dice are the toy's. The seed was picked, from some hundred million, because its undisturbed history resembles ours (life at 500, animals at 4010, technology at 4510 Myr); it is no evidence for anything. Names, colours, cities, rings and causes are invented.
+- **Limits:** the continents are today's at every age. There is no ground: the ship stops at 12 % of the radius, and landing on the Earth, leaving the ship or setting a date ends the history. From other bodies the Earth in the sky looks as at home. Not together with the lateral drive or the satellite swarm; not in a headset. Other visitors do not see each other across histories.
+- **Bounds:** seven recipes of 501 samples, made when first asked for, no worker. One shader globe takes the place of the Earth's own; while comparing, both histories are cut from the same globe instead of drawing two.

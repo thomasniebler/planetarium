@@ -21,6 +21,14 @@ export function invariants(sim) {
       energy -= G0 * gMult * m * mass[j] / Math.sqrt(squared + EPS2);
     }
   }
+  const S = sim.shards; // pieces of broken worlds (shards.js): they and the bodies feel each other
+  if (S?.count) for (let s = 0; s < S.n; s++) {
+    if (!(S.mass[s] > 0)) continue;
+    const k = 3 * s, m = S.mass[s], p = S.pos, u = S.vel;
+    energy += 0.5 * m * (u[k] ** 2 + u[k+1] ** 2 + u[k+2] ** 2);
+    for (let d = 0; d < 3; d++) { const a = k + (d+1)%3, b = k + (d+2)%3; angular[d] += m * (p[a]*u[b] - p[b]*u[a]); }
+    for (let j = 0; j < sim.n; j++) if (alive[j]) energy -= G0 * gMult * m * mass[j] / Math.sqrt((p[k]-r[3*j]) ** 2 + (p[k+1]-r[3*j+1]) ** 2 + (p[k+2]-r[3*j+2]) ** 2 + EPS2);
+  }
   return { energy, angular };
 }
 

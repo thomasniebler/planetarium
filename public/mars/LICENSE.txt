@@ -1,0 +1,4 @@
+Files in this folder and where they come from. They are made by tools/mars/build-globe.py.
+
+height.bin   Mars Global Surveyor, laser altimeter MOLA: MGS MOLA DEM mosaic, global, 463 m (NASA, GSFC, USGS Astrogeology). Public domain.
+colour.jpg   Viking Orbiter 1 and 2: Viking colour mosaic, global, 925 m (NASA, JPL, USGS Astrogeology). Public domain.

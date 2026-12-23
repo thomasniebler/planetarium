@@ -14,7 +14,7 @@ export const NOW_MYR = 4540;      // the age of the Earth, on the grid of Genesi
 // 4,010 (really about 4,000), technology after 4,510 (30 million years early, or five minutes ago, as geology goes).
 const BASE = { version: GENESIS_VERSION, seed: 455083, habitability: 25, hazard: 5 };
 
-// fork: Myr. after: habitability from then on. look: see src/solar/history-view.js
+// fork: Myr. after: habitability from then on. see: where to look first, if today there is nothing to see yet. look: see src/solar/history-view.js
 export const HISTORIES = freeze([
   { id: 'home', name: 'Our own history', color: '#ffffff', fork: null, after: BASE.habitability,
     what: 'The Earth as you know it.', cause: 'It ends today. What comes next is not known here.' },
@@ -26,9 +26,9 @@ export const HISTORIES = freeze([
     what: 'Ice down to the equator', cause: 'The snowball Earth never thaws.' },
   { id: 'saur', name: 'The asteroid missed', color: '#5dff8f', fork: 4470, after: 100,
     what: 'Dinosaurs with a space programme', cause: 'It was close. Nobody down there noticed, and lunch went on.' },
-  { id: 'garden', name: 'The long summer', color: '#ff9a5d', fork: NOW_MYR, after: 100,
+  { id: 'garden', name: 'The long summer', color: '#ff9a5d', fork: NOW_MYR, after: 100, see: 4700,
     what: 'A garden with a ring round it', cause: 'From today on, everybody is sensible. (Invented, as mentioned.)' },
-  { id: 'last', name: 'The last light', color: '#ff5d6e', fork: NOW_MYR, after: 0,
+  { id: 'last', name: 'The last light', color: '#ff5d6e', fork: NOW_MYR, after: 0, see: 4600,
     what: 'The cities go dark, one by one', cause: 'From today on, nobody is.' },
 ]);
 const byId = new Map(HISTORIES.map((h) => [h.id, h]));
@@ -36,6 +36,9 @@ export const historyOf = (id) => { const h = byId.get(id); if (!h) throw new Ran
 export const lastEpoch = (id) => (historyOf(id).fork === null ? NOW_MYR : END_MYR);
 // to the grid, and to what this history knows
 export const epochIn = (id, myr) => Math.max(0, Math.min(lastEpoch(id), Math.round((Number.isFinite(myr) ? myr : NOW_MYR) / STEP_MYR) * STEP_MYR));
+
+// the age to begin with, coming from `myr`
+export const firstLook = (id, myr) => (myr === NOW_MYR && historyOf(id).see) || epochIn(id, myr);
 
 export const recipeOf = (h) => ({ ...BASE, after: h.after, interventionMyr: h.fork ?? END_MYR });
 const runs = new Map();   // seven short lists, worked out when first asked for

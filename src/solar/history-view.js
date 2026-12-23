@@ -83,7 +83,7 @@ void main(){
   float town=smoothstep(0.05,0.75,0.45+0.6*n+0.35*m)*(1.0-wet)*smoothstep(0.93,0.7,lat+0.1*n);
   if(is(kind,1.0)) town=max(town,0.8*(1.0-wet)+wet*smoothstep(-0.1,0.5,m+0.3*n)*0.8);     // some build on the water
   if(is(kind,4.0)||is(kind,5.0)) town=max(town,wet*smoothstep(0.35,0.6,m+0.3*n)*0.8);
-  float on=max(P.w*(kind<0.5?0.0:1.0),0.0); if(is(kind,6.0)) on*=smoothstep(0.0,0.12,1.0-since*1.05-hash(floor(p*9.0))*0.75+0.35)*(0.75+0.25*sin(uTime*(3.0+9.0*hash(floor(p*60.0)))));
+  float on=max(P.w*(kind<0.5?0.0:1.0),0.0); if(is(kind,6.0)) on*=smoothstep(0.0,0.15,1.0-1.15*since+0.45*snoise(p*6.0))*(0.75+0.25*sin(uTime*(3.0+9.0*hash(floor(p*60.0)))));
   vec3 lamp=mix(L1,L2,smoothstep(-0.15,0.35,snoise(p*5.0)));
   light+=lamp*on*town*(1.7*cells(p,130.0,0.34)+1.5*cells(p,52.0,0.14)+2.0*streets+0.05);
   c=mix(c,cloudC,cloud*(1.0-P.x)*0.85); light*=1.0-0.7*cloud;

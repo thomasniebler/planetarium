@@ -58,6 +58,11 @@ const SECTIONS = [
     <p>Among the planets, <b>K</b> opens the <i>lateral drive</i>. Slide along the axis (or A / D) to a Solar system in which Jupiter has had another mass for a year:
     purple shows where things would be, and the text what became of its moons. <b>Jump</b> (Enter) takes you there, near Jupiter you see the most. Leave the ship and let time run
     to watch the orbits change. <b>Back home</b> (K) puts you and the planets back exactly where you left. Jupiter’s mass is invented, everything after that is computed.</p>
+    <h4>Other histories of the Earth (invented)</h4>
+    <p><b>H</b> (or <i>Histories</i> in the lateral drive’s panel) opens a tree of what else could have become of the Earth: dinosaurs with a space programme, purple seas, a winter without end.
+    Tap a branch to see it side by side with the Earth you are at, and <b>Jump</b> (Enter) to go there. From there you can cross over to any other branch, or go <b>Back home</b>. The slider (or A / D) and ▶ run through
+    five billion years; the thicker a branch, the more advanced life is. Up to the fork a branch is our own past. When what happens is decided by the dice of the <i>Genesis</i> experiment, the looks and the jokes are ours.
+    Only the Earth changes: the planets stay where they are today, the continents too, and there is no ground to land on.</p>
     <h4>Among the stars</h4>
     <table>
       <tr><td>W / S, wheel</td><td>faster / slower</td></tr>
@@ -159,15 +164,28 @@ const SECTIONS = [
     <p>The laser hits everything: creatures, sages, buildings, rocks, trees, moons, planets and stars – the Sun included.
     A destroyed body is gone from the simulation; its moons fly on with their own speed and real gravity decides where they go.
     A star you shoot goes supernova, and its light needs time to reach anyone else.</p>
-    <p>Choose <i>Experiments</i> in the toolbar to compare two Solar systems. Change Jupiter’s mass multiplier, choose a day and press <i>Compare</i>. Drag the day slider to replay. Magnification changes the drawing only. The share link opens the recipe in this same view. Under <i>Flybys</i>, run or cancel a batch and save its results. Under <i>Civilizations</i>, move through the years and reveal the source events to compare what happened with what Earth heard. Under <i>Space Detective</i>, infer a planet by fitting transit dips, then reveal aliases. Under <i>Research agent</i>, run a bounded mass sweep for Jupiter, validate the null control and download the fine-step report. Close the dialog to return to your flight.</p>
+    <p>Choose <i>Experiments</i> in the toolbar to compare two Solar systems. Change Jupiter’s mass multiplier, choose a day and press <i>Compare</i>. Drag the day slider to replay. Magnification changes the drawing only. The share link opens the recipe in this same view. Under <i>Flybys</i>, run or cancel a batch and save its results. Under <i>Civilizations</i>, move through the years and reveal the source events to compare what happened with what Earth heard. Under <i>Space Detective</i>, infer a planet by fitting transit dips, then reveal aliases. <i>Watch them meet</i> under <i>Civilizations</i> shows two families of probes comparing their memories at Ross 248: an invented story on real stars, with two rules for making one memory out of two. Under <i>Research agent</i>, run a bounded mass sweep for Jupiter, validate the null control and download the fine-step report. Close the dialog to return to your flight.</p>
+    <h4>Life of the Sun</h4>
+    <p><i>Experiments → Life of the Sun</i> lets the Sun grow old, right here in the scene: drag the timeline, press ▶ or tap one of the stages. It gets brighter, the seas evaporate in about a billion years, in seven it is a red giant that swallows Mercury. The green ring is the habitable zone.
+    The Sun follows a published stellar model (MIST). The orbits are an approximation without tides; “probably gone” marks planets for which those would decide. What the scorched Earth looks like is made up. × brings back today, and so do boarding the ship and landing.</p>
+    <h4>Terraforming Mars (invented)</h4>
+    <p>Fly to Mars, look at it or stand on it, and press <i>Terraform Mars</i>. Within a thousand invented years the air gets thicker, the sky blue, the sea fills the lowlands and something starts to grow. Slide through the years, or run them while you stand there.
+    The heights are measured (MOLA), so the water collects where it really would. The rest is a story: all the ice we know of would only give a sea at −4.6 km, and the carbon dioxide within reach about 20 millibars.</p>
     <p>More ways to break things (all in the right-hand panel): <i>Solar system → Physics</i> – Sun gravity "over 9000",
     a second Sun flying through, the gravitational constant, any body's mass; <i>The universe</i> – gravity for the galaxies,
     throw Andromeda at the Milky Way, rewind to the Big Bang; <i>Black hole</i> – fly to Sagittarius A* from wherever you are.</p>
     <p><b>Oops</b> (below the Sun's facts) deletes the Sun. The planets fly on in straight lines and in the dark; press again to put it back, though the planets
     will not be where you left them. In reality light and gravity would both take 8 minutes to tell the Earth; here gravity acts at once.</p>
+    <p><b>Planet billiards</b> (button below the facts): drag a planet and let go. The drag is its new speed, the line shows where it will go and what it hits. Slow planets
+    merge, fast ones shatter, and moons come along with their planet. You are then in a universe of your own; <i>Put the planets back</i> or R ends it.
+    Computed: how much is left after a hit (a scaling law for colliding planets by Leinhardt and Stewart, 2012, taking every hit as head-on), masses and momentum, and the way of the pieces under real gravity.
+    Invented: the number of pieces and their directions, the look of the explosion, a little help with aiming, and that planets touch at the size they are drawn at. At true size you would never hit anything.</p>
     <p><b>Pluto’s revenge</b> (<i>Solar system → Physics</i>): Pluto returns with the mass of Jupiter and flies at the Earth. Its flight is invented; what its mass does to everyone on the way is real gravity.</p>
     <p><b>Starman:</b> Elon Musk's Tesla Roadster is out there on its real orbit (JPL Horizons), launched on 6 February 2018. Pick <i>Starman</i> as the focus, or fly there with the ship.
     It is true to size, so it takes some getting close.</p>
+    <p><b>Pizza express</b> (<b>P</b> on board, or search for <i>pizza</i>): take a Margherita to somebody hovering at the black hole, in 30 minutes or it is free. From anywhere the ship first
+    flies to the pizzeria. Then W to go (Shift: hurry), and brake at the door. The pizza and the customers are invented; the three clocks are not. They follow from the way you fly and the Schwarzschild metric,
+    and one second of watching is a minute at the pizzeria. The next customers live deeper and deeper.</p>
     <p>There is also a china teapot in an elliptical orbit between the Earth and Mars. We were careful to make it too small to be seen, so you will not find it in any list. You can only believe in it, or search for it by name.</p>
     <p><b>R</b> (or <i>Back to today</i>) brings the Solar system back; <i>Undo the supernova</i> brings the star back.</p>`],
   ['panels', 'The panels', `

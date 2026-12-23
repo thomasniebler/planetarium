@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HISTORIES, NOW_MYR, END_MYR, STEP_MYR, HistoryRegistry, openHistories, chartOf, historyAt, eventsOf, lookOf, recipeOf, epochIn, lastEpoch } from '../src/galaxy/histories.js';
+import { HISTORIES, NOW_MYR, END_MYR, STEP_MYR, HistoryRegistry, openHistories, chartOf, historyAt, eventsOf, lookOf, recipeOf, epochIn, lastEpoch, firstLook } from '../src/galaxy/histories.js';
 import { genesisRecipe } from '../src/galaxy/genesis.js';
 
 const others = HISTORIES.filter((h) => h.id !== 'home');
@@ -24,6 +24,10 @@ test('what the panel says about them is what the dice say', () => {
   assert.equal(now('elder'), 4); assert.equal(now('purple'), 1); assert.equal(now('snow'), 1); assert.equal(now('saur'), 4);
   assert.equal(historyAt('garden', 4700).stage, 4);
   assert.ok(historyAt('last', 4700).stage < 3 && historyAt('last', END_MYR).stage < 2);
+});
+test('wherever one jumps from today there is something to see', () => {
+  for (const h of others) { const t = firstLook(h.id, NOW_MYR); assert.equal(historyAt(h.id, t).shared, false, h.id); assert.ok(lookOf(h.id, t).since > 0); }
+  assert.equal(firstLook('garden', 4800), 4800); assert.equal(firstLook('home', END_MYR), NOW_MYR);
 });
 test('our own history ends today; nothing is rounded silently and bad ages are refused', () => {
   assert.throws(() => historyAt('home', NOW_MYR + STEP_MYR), RangeError);
