@@ -46,7 +46,7 @@ export function verdict({ mine, still, drove, kmS, ring }) {
   return `${spoken(mine)} in the shadow, just as if you had stayed put, only with ${km} km more on the clock.${pace}`;
 }
 
-// host: { solar, surface(), standing(): on the Earth's ground?, landed(): on any ground?, home(run), stand(ms, lat, lon), toSpace(), toast, emit, paused(v) }
+// host: { solar, surface(), standing(): on the Earth's ground?, landed(): on any ground?, busy(): is something else going on that needs the Solar system or the same corner of the screen?, home(run), stand(ms, lat, lon), toSpace(), toast, emit, paused(v) }
 export function createChase(host) {
   const { solar } = host, card = document.createElement('section');
   card.id = 'eclipse-card'; card.className = 'card'; card.hidden = true; card.setAttribute('aria-label', 'Solar eclipse');
@@ -154,7 +154,7 @@ export function createChase(host) {
     if (late && !host.landed()) { late = false; if (!on) solar.resetSim(); }      // back to today on leaving
     if (!on || host.standing()) return; const e = on, t = solar.dateMs();
     // it is over for whoever goes elsewhere or to another time (had: one was there already)
-    if (host.landed() || (e.had && !solar.owns)) { end(); return; } if (Math.abs(t - e.ms) > 5 * 3600000) { if (e.had) end(); return; } if (solar.owns) e.had = true;
+    if (host.landed() || (e.had && (host.busy() || !solar.owns))) { end(); return; } if (Math.abs(t - e.ms) > 5 * 3600000) { if (e.had) end(); return; } if (solar.owns) e.had = true;
     if (tick-- > 0) return; tick = 6; card.classList.remove('ground'); big.classList.remove('in');
     const h = solar.shadowNow();
     if (!e.over && t > e.to + 120000 && solar.chasing) { e.over = true; host.paused(true); host.toast('The shadow has left the Earth and goes on into space. Next time stand in its way.', 8); }

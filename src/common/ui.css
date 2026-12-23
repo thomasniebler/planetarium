@@ -452,6 +452,7 @@ body.sun-life #dock :is(#gravity, .facts, #credits, #curve) { display: none; }
 #histories .now { stroke: #fff; stroke-width: 1; stroke-dasharray: 2 3; opacity: .8; pointer-events: none; }
 #histories .his-age { display: flex; gap: 8px; align-items: center; }
 #histories .his-age input { margin: 0; accent-color: var(--c); }
+@media (max-height: 800px) and (min-width: 701px) { body.histories #facts { visibility: hidden; } }   /* no room for both */
 #histories .play { min-width: 44px; padding: 0 8px; }
 /* on a phone: the tree above, the rest below, and between them the Earth */
 @media (max-width: 700px) {

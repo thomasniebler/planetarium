@@ -202,3 +202,12 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Values in uniforms instead of in the shader's text** let one program serve all zones, so crossing a border loads pictures but compiles nothing.
 - **Compare against the same `main`.** A first measurement blamed this change for 22 %; part of it was the minimap, merged in between. Against the same state: no difference from the air, about 14 % more on a meadow (software rendering, one run each).
 - *Not covered:* a real phone and a real graphics card. The trees stay those of the zone one landed in when driving into another. No tundra was seen in a picture: the places tried are under snow on the map or lie in the sea.
+
+## 2026-12-23 · LL-34: Eleven features merged in parallel, checked together (Claude)
+
+- **Observation and evidence:** each feature of the day (PRs 125 to 135) was fine by itself. The faults sat between them: every feature entered after every other one, about 200 pairs per screen size, showed that the end of an eclipse goes back to today and thereby undid whatever had just been started ("Oops", the Sun's ageing, billiards), and that the pizza order lay on top of the panels of the lateral drive and the histories.
+- **Decision:** whoever starts something ends what does not go with it *first* (`atHome`, `prepare` in `universe.js`), instead of the old feature noticing a frame later and cleaning up over the new one.
+- **For the next feature:** try it after and before each of the others, on the desktop and in phone size, with the state read from `planetarium.where()` and the buttons tested with `elementFromPoint`. This takes minutes and no single feature's check can replace it.
+- **Measured:** four rounds through eleven features leave geometries, textures, programs and listeners where they were after the first round. The first visit loads 9.4 MB instead of 6.4 MB, nearly all of it the measured Mars.
+- **A trap:** the port for the old state was taken, so the first comparison measured the new state against itself. Two results equal to the last digit are a warning: check which build answers.
+- *Not covered:* a real phone, a real graphics card, VR.

@@ -2,6 +2,7 @@
 // This is the panel, the worker and the order of things; the neighbours are made in src/solar/parallel.js, and the page
 // gives a host that knows the ship and the running simulation:
 //   why()              → null, or why it does not work here and now
+//   prepare()              → called before something is opened: ends what does not go together with it
 //   capture()          → { state, ship, body }: the simulation, the ship, and the body the ship moves along with
 //   ghost(home, there, alpha) / noGhost()
 //   go(state, ship)    → put the ship and the simulation into that state; ship null: keep it next to its body, a name: next to that one
@@ -94,7 +95,7 @@ export function createLateral({ root, host, makeWorker = () => new Worker(new UR
   }
   function start() {
     if (open || away) return !!open;
-    const no = host.why(); if (no) { host.say(no, 7); return false; }
+    host.prepare(); const no = host.why(); if (no) { host.say(no, 7); return false; }
     let from, worker;
     try { from = host.capture(); worker = makeWorker(); } catch (e) { console.warn('lateral drive:', e); host.say('The lateral drive does not start here.'); return false; }
     const id = ++opening, day = changeDay(from.state.t);
@@ -118,7 +119,7 @@ export function createLateral({ root, host, makeWorker = () => new Worker(new UR
   }
   function jump() {
     if (!isReady()) return false;
-    const no = host.why(); if (no) { host.say(no, 7); return false; }
+    host.prepare(); const no = host.why(); if (no) { host.say(no, 7); return false; }
     const { nav, plan, station, day } = open, { state, diff } = open.ready.get(station.w);
     const from = host.capture(); // the ship has flown on since the panel was opened
     const { body, missing } = arrivalAt(from.body, diff);
@@ -159,7 +160,7 @@ export function createLateral({ root, host, makeWorker = () => new Worker(new UR
     async to(w, { elsewhere = false } = {}) {
       if (away) throw new Error('already in another universe: goHome() first');
       if (!STATIONS.some((s) => s.w === w && w !== 0)) throw new Error(`no such universe: ${STATIONS.filter((s) => s.w).map((s) => s.w).join(', ')}`);
-      const no = host.why(); if (no) throw new Error(no);
+      host.prepare(); const no = host.why(); if (no) throw new Error(no);
       if (!start()) throw new Error('the lateral drive does not start here');
       choose(w);
       if (open.failed) throw new Error(open.failed);
