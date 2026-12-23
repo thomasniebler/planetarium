@@ -167,13 +167,13 @@ export function createField(p) {
     const m = share(f, x, y, !!base[f]) * (1 - sea) * (wild ? 1 - 0.6 * ice : 1); if (m <= 0) return h;
     peaks.size = ranges.size; peaks.high = ranges.high + (wild ? Math.min(1600, 0.25 * Math.max(0, up)) : 0); peaks.old = ranges.old;
     const cut = wild ? Math.min(0.28 * peaks.high, 0.6 * Math.max(0, up)) : 0;
-    peaks.snow = p.living ? line - up + cut : p.kind === 'ice' ? 0.2 * peaks.high : null;
+    peaks.snow = p.living && !p.shape ? line - up + cut : p.kind === 'ice' ? 0.2 * peaks.high : null;
     return h * (1 - 0.8 * m) + m * (mountains(Math.atan(x) * R, -Math.atan(y) * R, s0 + f * 1009 + 7, env.cell, peaks) - cut);
   }
 
   // the rest of the made-up part on one face
   function hills(f, x, y, sea, ice, dry) {
-    const X = Math.atan(x) * R, Z = -Math.atan(y) * R, s = s0 + f * 1009, k = GROUND[p.kind] ? p.kind : 'rock';
+    const X = Math.atan(x) * R, Z = -Math.atan(y) * R, s = s0 + f * 1009, k = GROUND[p.shape ?? p.kind] ? p.shape ?? p.kind : 'rock';
     if (!p.living || !base[f]) {
       if (ice > 0 && k !== 'ice') { env.sheet = true; const h = GROUND.ice(X, Z, s, env); env.sheet = false; return ice >= 1 ? h : h * ice + (1 - ice) * GROUND[k](X, Z, s, env); }
       return GROUND[k](X, Z, s, env);
@@ -213,7 +213,7 @@ export function createField(p) {
     if (boroughs) return boroughs.height(u, cell);
     const f = faceOf(u); onFace(f, u, st); const x = st[0], y = st[1], g = gridFor(f, x, y, cell);
     let F = 0, sea = 0, ice = 0, dry = 0;
-    env.cell = cell; env.heat = 0.25; env.rugged = p.living && !g ? 0.3 : 0; env.inland = 1;
+    env.cell = cell; env.heat = 0.25; env.rugged = p.living && !g && !p.shape ? 0.3 : 0; env.inland = 1;
     if (g) {
       F = gridHeight(g, g.height, x, y); gridGround(g, x, y, G);
       ice = smooth(0.4, 0.6, G[1]);
