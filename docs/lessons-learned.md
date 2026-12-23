@@ -232,3 +232,9 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Second pattern:** a value from the last frame (`fadeNow`) was asked about a change made in this one. Whatever decides right after a jump has to work it out afresh.
 - **Habit:** run the reproducing script against the old build first. A check that has never failed proves little.
 - **And one of our own:** a remark inserted into the middle of a line switched off the code behind it, and the eclipse card stayed hidden. Our script had asked for the speed only, not looked at the card. The review caught it before the merge. *Remarks go to the end of a line, and a check of a fix also looks at what stands next to it.*
+
+## 2026-12-23 · LL-37: The tab that was older than the server (Claude)
+
+- **Observation (from a visitor):** "On foot" did nothing but lead to the planets, minutes after two versions had gone live. A fresh page was fine. The deployment deleted the files of the version before, and the ground is loaded only when it is needed: a tab opened earlier asked for `surface-<old name>.js` and got a 404. Answering that request with a 404 shows exactly what was reported: planets, no message. That the visitor's tab was an old one is the likely explanation, not a proven one.
+- **Change:** the deployment adds the new parts first and keeps those of earlier versions for three days. If a part is missing all the same, the page says so (`src/outdated.js`), and "On foot" loads the new version and starts there. While the ground is loading, the page says that too.
+- **Lesson:** whatever is loaded late can fail late. A page that goes live several times a day is always open somewhere in an old version, and checks on a fresh page never see that.
