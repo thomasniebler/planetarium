@@ -381,7 +381,7 @@ planetarium.events()          // the last 200 events
 - Sizes are magnified by default ("Body size ×"); set it to 1 for true scale.
 
 URL options: `?walk` (start on foot in Würzburg; `?walk=28,86.9`: anywhere on the Earth, degrees north and east), `?alps` (start below the Grossglockner), `?focus=Saturn`, `?tex=0.5` (texture scale), `?quality=low|high`, `?speed=1` (log10 days/s), `?paused`,
-`?sun2` (second Sun), `?oops`, `?revenge`, `?terraform` (or `?terraform=400`), `?pizza`, `?focus=Starman`, `?meteors=one|all`, `?iau=7`, `?sky`, `?lat=…&lon=…`, `?swarm` (with `?scenario=1…4`, `?period=long`, `?algo=NH`, `?metric=…`).
+`?sun2` (second Sun), `?oops`, `?revenge`, `?eclipse=Spain`, `?terraform` (or `?terraform=400`), `?pizza`, `?focus=Starman`, `?meteors=one|all`, `?iau=7`, `?sky`, `?lat=…&lon=…`, `?swarm` (with `?scenario=1…4`, `?period=long`, `?algo=NH`, `?metric=…`).
 
 ## Milky Way
 

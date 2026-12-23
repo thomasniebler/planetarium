@@ -222,6 +222,7 @@ const SECTIONS = [
     <table>
       <tr><td><code>?walk</code></td><td>start on foot in Würzburg; <code>?walk=28,86.9</code> anywhere else on the Earth (degrees north, east)</td></tr>
       <tr><td><code>?alps</code></td><td>start below the Grossglockner</td></tr>
+      <tr><td><code>?eclipse=Spain</code></td><td>along with the Moon's shadow; also <code>Luxor</code>, or a date like <code>2045-08-12</code></td></tr>
       <tr><td><code>?focus=Saturn</code></td><td>start looking at something (any name in the Go to list)</td></tr>
       <tr><td><code>?lg</code></td><td>start out among the galaxies</td></tr>
       <tr><td><code>?ship</code></td><td>start in the spaceship</td></tr>

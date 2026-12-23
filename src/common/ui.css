@@ -368,6 +368,7 @@ body.surface #beacon-status { display: none; }
 #eclipse-card .now { font-variant-numeric: tabular-nums; color: var(--ink); min-height: 3.6em; }
 #eclipse-card .do { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 #eclipse-card .do button:first-child { background: #ff9a4d; border-color: #ffd0a6; color: #1d0d05; font-weight: 600; }
+@media (max-width: 960px) { #eclipse-card { right: 12px; top: 112px; } }
 body.touch #eclipse-card { right: auto; left: max(12px, env(safe-area-inset-left)); top: calc(max(10px, env(safe-area-inset-top)) + 92px); width: min(232px, 58vw); }
 body.touch #eclipse-card button { padding: 8px 11px; }
 body.touch.menu #eclipse-card { visibility: hidden; }

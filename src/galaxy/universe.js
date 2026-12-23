@@ -1999,7 +1999,7 @@ async function startOnEarth(to = null, { day = false } = {}) {   // day: not at 
 // The Moon's shadow (eclipse-chase.js)
 const onEarth = () => !!onSurface && !!surface?.active && onSurface.layer === 'sun' && onSurface.body === solar.EARTH;
 const moonChase = createChase({
-  solar, toast, emit: (type, d) => emitApi(type, d), surface: () => surface, standing: onEarth, home: atHome, paused(v) { params.paused = v; refreshGui(); },
+  solar, toast, emit: (type, d) => emitApi(type, d), surface: () => surface, standing: onEarth, landed: () => !!onSurface, home: atHome, paused(v) { params.paused = v; refreshGui(); },
   toSpace() { landing = null; leaveSurface(); prank = null; },
   async stand(ms, lat, lon) {
     leaveSurface(); if (craft.on) setShip(false); if (sight.on) setEarth(false);
@@ -2012,7 +2012,7 @@ const moonChase = createChase({
 solar.eclipseFolder.add({ go: () => moonChase.start() }, 'go').name('Chase the Moon’s shadow');
 function surfaceFrame(dt) {
   marsTime(dt); marsPanel.update(); if (!onSurface || !surface.active) return;
-  if (onEarth()) moonChase.ground(dt); else surface.setEclipse(null);
+  if (onEarth()) moonChase.ground(dt); else { surface.setEclipse(null); moonChase.space(); }
   const ev = surface.update(dt);
   handleSurface(ev);
   if (!onSurface) return; // just took off
@@ -2540,6 +2540,7 @@ start().then(() => skyReady).then(() => {
   if (visitors && query.has('meet')) followInvitation();
   else if (location.hash === '#sun') sunLife(true);
   else if (query.has('alps')) toMountains();        // ?alps: start on foot below the Grossglockner
+  else if (query.has('eclipse')) moonChase.start(query.get('eclipse')); // ?eclipse=Spain (or a date): along with the Moon's shadow
   else if (query.has('walk')) startOnEarth(earthPoint(query.get('walk'))); // ?walk: start on foot in Würzburg
 });
 renderer.setAnimationLoop(frame);   // not requestAnimationFrame: a headset brings its own frame clock

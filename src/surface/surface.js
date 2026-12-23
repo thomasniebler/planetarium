@@ -638,7 +638,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   // The air, the sky and the light over a place, and the view of the ground from there. later: the clouds' panorama is
   // painted bit by bit (clouds.more)
   function setAir(spec, later = false) {
-    if (S.world) disposeWorld();
+    if (S.world) disposeWorld(); S.glass = false; S.turning = null;
     spec = S.spec = { ...spec, clear: S.clear, colors: colorsFor(spec), g: Math.max(1e-4, spec.g || 9.81), pressureBar: spec.pressureBar || 0 };
     S.hf = heightField(spec); S.home = S.hf.frame; S.back = null; S.origin = [0, 0]; S.sunTurned = 0; S.lean = null; S.incoming = null; S.fresh = null; S.asked = null;
     S.atm = atmosphereParams(spec); S.air = 1; waysFor(spec);
@@ -1633,7 +1633,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (!S.fresh || Math.hypot(S.pos.x - S.fresh.x, S.pos.z - S.fresh.z) > 60) { S.fresh = { x: S.pos.x, z: S.pos.z }; wd.creatures.setObstacles(obstaclesOf(wd)); }
     if (spec.kind !== 'gas') S.hf.h0 += (groundAt(S.pos.x, S.pos.z) - S.hf.h0) * Math.min(1, dt / 8);     // (heights of the air count from the ground around)
     moveView(dt); meet(dt);
-    pistol.visible = !car.driving && !S.glide && !S.lift && !S.glass;
+    pistol.visible = !car.driving && !S.glide && !S.lift && !(S.glass && S.ecl);
     S.peace = Math.max(0, S.peace - dt); wake(dt); pets.update(camera);
     liveWorld(dt);
     if (S.sunTurned > 0.035 || (S.ecl && S.envLight && !(S.ecl.seen / S.envLight > 0.3))) { S.sunTurned = 0; clouds?.sunMoved(); buildEnvironment(); }

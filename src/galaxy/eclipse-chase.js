@@ -46,7 +46,7 @@ export function verdict({ mine, still, drove, kmS, ring }) {
   return `${spoken(mine)} in the shadow, just as if you had stayed put, only with ${km} km more on the clock.${pace}`;
 }
 
-// host: { solar, surface(), standing(): on the Earth's ground?, home(run), stand(ms, lat, lon), toSpace(), toast, emit, paused(v) }
+// host: { solar, surface(), standing(): on the Earth's ground?, landed(): on any ground?, home(run), stand(ms, lat, lon), toSpace(), toast, emit, paused(v) }
 export function createChase(host) {
   const { solar } = host, card = document.createElement('section');
   card.id = 'eclipse-card'; card.className = 'card'; card.hidden = true; card.setAttribute('aria-label', 'Solar eclipse');
@@ -54,7 +54,7 @@ export function createChase(host) {
     <div class="big"></div><p class="now"></p><div class="do"></div>`;
   document.body.append(card);
   const big = card.querySelector('.big'), now = card.querySelector('.now'), row = card.querySelector('.do'), select = card.querySelector('select');
-  let on = null, shown = '', tick = 0;             // on: the eclipse, and how one is doing
+  let on = null, shown = '', tick = 0, late = false;             // on: the eclipse, and how one is doing; late: over, but still standing there
   const button = (id, label) => `<button type="button" data-do="${id}">${label}</button>`;
   function buttons(list) { const s = list.map(([a, b]) => button(a, b)).join(''); if (s !== shown) { shown = s; row.innerHTML = s; } }
   card.addEventListener('click', (e) => { const what = e.target.dataset?.do; if (what) { act(what); e.target.blur(); } });
@@ -71,7 +71,7 @@ export function createChase(host) {
     return fromSpace();
   }
   function fromSpace() {
-    const e = on; host.toSpace();
+    const e = on; e.had = false; host.toSpace();
     return host.home(() => {
       if (on !== e) return;
       e.speed ??= solar.params.speedExp; e.over = false;
@@ -83,7 +83,7 @@ export function createChase(host) {
   }
   function stand() {
     const c = contacts(on.ms, on.lat, on.lon), e = on, first = c.from ?? c.max;
-    Object.assign(e, { c, mine: 0, still: 0, was: false, done: false, begin: null, drove: 0, last: null, rate: 1, faced: false });
+    Object.assign(e, { c, had: false, mine: 0, still: 0, was: false, done: false, begin: null, drove: 0, last: null, rate: 1, faced: false });
     solar.markEclipse(null); host.stand(first - LEAD * 1000, e.lat, e.lon).then((ok) => {
       if (!ok || on !== e) return; tick = 0;
       host.toast(`${e.place[0].toUpperCase()}${e.place.slice(1)}. The Moon’s shadow is on its way. Watch the horizon, then the Sun. Or race it: into the rover, and ${compass(solar.shadowNow()?.heading ?? 135)} as fast as it goes.`, 12);
@@ -94,7 +94,7 @@ export function createChase(host) {
     if (!on) return; const e = on; on = null; card.hidden = true;
     solar.markEclipse(null); solar.chaseShadow(false); if (host.surface()) { host.surface().glass = false; host.surface().clearSky = false; }
     if (e.speed !== undefined) solar.params.speedExp = e.speed;
-    if (!host.standing()) solar.resetSim();
+    if (host.landed()) late = true; else solar.resetSim();
   }
   function act(what) {
     if (!on) return false; const s = host.surface();
@@ -151,9 +151,11 @@ export function createChase(host) {
   }
   // from space, every picture
   function space() {
+    if (late && !host.landed()) { late = false; if (!on) solar.resetSim(); }      // back to today on leaving
     if (!on || host.standing()) return; const e = on, t = solar.dateMs();
-    if (Math.abs(t - e.ms) > 5 * 3600000 && !e.waiting) { if (e.speed !== undefined && solar.owns) end(); return; }
-    if (tick-- > 0) return; tick = 6; card.classList.remove('ground');
+    // it is over for whoever goes elsewhere or to another time (had: one was there already)
+    if (host.landed() || (e.had && !solar.owns)) { end(); return; } if (Math.abs(t - e.ms) > 5 * 3600000) { if (e.had) end(); return; } if (solar.owns) e.had = true;
+    if (tick-- > 0) return; tick = 6; card.classList.remove('ground'); big.classList.remove('in');
     const h = solar.shadowNow();
     if (!e.over && t > e.to + 120000 && solar.chasing) { e.over = true; host.paused(true); host.toast('The shadow has left the Earth and goes on into space. Next time stand in its way.', 8); }
     big.textContent = h ? `${Math.abs(h.lat).toFixed(1)}° ${h.lat < 0 ? 'S' : 'N'}, ${Math.abs(h.lon).toFixed(1)}° ${h.lon < 0 ? 'W' : 'E'}` : t < e.ms ? 'The shadow is coming' : 'The shadow has gone';
