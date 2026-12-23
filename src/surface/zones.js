@@ -25,7 +25,7 @@ export function zoneOf({ kind, lat, lon = 0, cover = null, colour: map = null, r
   return b < 16 ? 'jungle' : null;
 }
 
-// ground: what differs from DETAIL in terrain.js. patch: how readily the second scan (b) lies in patches of its own, 0..1;
+// ground: what differs from DETAIL in terrain.js. maskK: factor on the kind's own mask for the second scan; patch: how readily the second scan (b) lies in patches of its own, 0..1;
 // tint: how far the ground takes the scan's true hue instead of the map's, for the two scans.
 // grass: [share of the tufts, height]; trees: { much: how many, kinds: [shape, share] on the Earth }
 export const ZONES = {
@@ -40,7 +40,7 @@ export const ZONES = {
   tundra: { ground: { a: 'turf', b: 'lichen', size: [2.0, 3.0, 2.7], w: [0.8, 0.5, 0.45], deep: [0.04, 0.06], hue: 0.6, patch: 1, tint: [0.35, 0.6] },
     grass: [0.45, 0.45], trees: { much: 0.05, kinds: [['bush', 1]] } },
   // seas of pale sand, with pans of cracked clay in the hollows instead of stones
-  erg: { ground: { a: 'sand', b: 'clay', size: [2.5, 4.0, 1.8], w: [0.7, 0.5, 0.5], deep: [0.015, 0.03], mask: 0, patch: 0.12, tint: [0.4, 0.4] }, stones: 0.1 },
+  erg: { ground: { a: 'sand', b: 'clay', size: [2.5, 4.0, 1.8], w: [0.7, 0.5, 0.5], deep: [0.015, 0.03], maskK: 0, patch: 0.12, tint: [0.4, 0.4] }, stones: 0.1 },
 };
 
 // mean hue of the scans, relative to their brightness (build-ground.py prints it)
