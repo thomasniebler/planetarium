@@ -1440,7 +1440,9 @@ function shootOddity(o) {
 }
 // Two ways to ruin the Solar system. From anywhere: the camera or the ship goes there first.
 let prank = null;
-function atHome(run) {
+// one: whoever starts something else there gives up the eclipse first, for its end would undo what was just started
+function atHome(run, chase = false) {
+  if (!chase && !onSurface) moonChase.end();
   if (onSurface) { toast('Not while you are standing on something. Take off first.'); return false; }
   if (craft.on) setShip(false);
   if (sight.on) setEarth(false);
@@ -1499,7 +1501,7 @@ cueBtn.onclick = (e) => { billiards(); if (e.detail) cueBtn.blur(); };
 rackBtn.onclick = (e) => { solar.resetSim(); solar.table(); toast('Every planet is back where it is today.'); if (e.detail) rackBtn.blur(); };
 for (const b of [cueBtn, rackBtn]) b.onkeydown = (e) => { if (e.code === 'Space') e.stopPropagation(); };
 function showBilliards() {
-  const show = solar.owns && !craft.on && !onSurface && !sight.on && !solar.swarmActive, on = solar.billiards.on;
+  const show = solar.owns && !craft.on && !onSurface && !sight.on && !solar.swarmActive && !solar.aging, on = solar.billiards.on;
   if (cueBtn.hidden === show) cueBtn.hidden = !show;
   if (rackBtn.hidden === (show && solar.billiards.thrown)) rackBtn.hidden = !rackBtn.hidden;
   if (cueBtn.getAttribute('aria-pressed') !== String(on)) { cueBtn.setAttribute('aria-pressed', String(on)); }
@@ -1843,8 +1845,11 @@ async function marsOnFoot({ lat, lon }) {
 function toMars() { if (!marsHere()) { if (onSurface) leaveSurface(); landing = null; if (craft.on) setShip(false); if (sight.on) setEarth(false); setFocus('Mars'); } marsPanel.open(); }
 
 // ---- the lateral drive: into a neighbouring Solar system and back (lateral.js, src/solar/parallel.js)
+const endEclipse = () => { if (!onSurface) moonChase.end(); };      // the eclipse has its own date, all these begin today
+const PIZZA_FIRST = 'One thing at a time: there is a pizza on order. Deliver it or cancel it first.';
 const lateral = createLateral({ root: document.getElementById('lateral'), host: {
-  why: () => (histories.away ? 'One thing at a time: back to our own history first.' : vr.state.presenting ? 'The lateral drive does not work in a headset yet.'
+  prepare: endEclipse,
+  why: () => (histories.away ? 'One thing at a time: back to our own history first.' : pizza.state ? PIZZA_FIRST : vr.state.presenting ? 'The lateral drive does not work in a headset yet.'
     : craft.local !== 'sun' || onSurface ? 'The lateral drive works on board the ship, among the planets of the Solar system.'
       : solar.hold ? 'Too close to the ground for the lateral drive. Climb a little first.'
         : !solar.pristine() ? 'The lateral drive needs the Solar system as it is. Press R to put everything back.' : null),
@@ -1908,17 +1913,18 @@ const pizza = createPizza({ root: document.getElementById('pizza'), host: {
   ship, camera, renderer, rs: RS, axis: hole.mesh.material.uniforms.uDiskN.value,
   hole: () => (sgr ? sky.world(sgr, holeWorld) : holeWorld), radii: () => holeInfo?.r ?? Infinity,
   why: () => (onSurface ? 'Take off first: the pizza is 26,700 light-years away.' : vr.state.presenting ? 'No deliveries in a headset yet.' : !sky || !sgr ? 'The pizzeria is not open yet. One moment.'
-    : lateral.away ? 'This universe has no pizzeria. Go home first.' : null),
-  ready: () => craft.on && !craft.local && craft.drive === 'cruise' && !fellAt,
+    : lateral.away ? 'This universe has no pizzeria. Go home first.' : histories.away ? 'In this history nobody has invented the pizza. Go home first.' : null),
+  aboard: () => craft.on, ready: () => craft.on && !craft.local && craft.drive === 'cruise' && !fellAt,
   relativistic: () => craft.relativity, crowded: () => ground.fade >= 0.5,
-  atPizzeria: () => visitHole(), travel: () => { if (lateral.on) lateral.close(); return travel(sgr.name); }, arrive() { if (trip) arrive(); course = null; },
+  atPizzeria: () => visitHole(), travel: () => { lateral.close(); histories.close(); return travel(sgr.name); }, arrive() { if (trip) arrive(); course = null; },
   say: toast, changed: () => { hudTick = 0; touch?.update(); }, emit: (type, data) => emitApi(type, data),
 } });
 // ---- other histories of the Earth (histories.js, history-panel.js, src/solar/history-view.js). Only the Earth changes; the date and everything else stay
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const byTheEarth = () => { const s = solar.pilot.state; return s.ref === solar.EARTH && Math.hypot(...s.rel) < 12 * solar.radiusAU(solar.EARTH); };
 const histories = createHistoryPanel({ root: document.getElementById('histories'), host: {
-  why: () => (vr.state.presenting ? 'The histories do not open in a headset yet.' : craft.local !== 'sun' || onSurface ? 'The histories open on board the ship, among the planets of the Solar system.'
+  prepare: endEclipse,
+  why: () => (pizza.state ? PIZZA_FIRST : vr.state.presenting ? 'The histories do not open in a headset yet.' : craft.local !== 'sun' || onSurface ? 'The histories open on board the ship, among the planets of the Solar system.'
     : lateral.away ? 'One thing at a time: back to your own universe first (K).' : solar.hold ? 'Too close to the ground. Climb a little first.'
       : !solar.alive(solar.EARTH) ? 'There is no Earth left to have a history. Press R to put everything back.' : solar.swarmActive ? 'Switch off the satellite swarm first: it belongs to this history.' : null),
   near: byTheEarth,
@@ -2039,7 +2045,7 @@ async function startOnEarth(to = null, { day = false } = {}) {   // day: not at 
 // The Moon's shadow (eclipse-chase.js)
 const onEarth = () => !!onSurface && !!surface?.active && onSurface.layer === 'sun' && onSurface.body === solar.EARTH;
 const moonChase = createChase({
-  solar, toast, emit: (type, d) => emitApi(type, d), surface: () => surface, standing: onEarth, landed: () => !!onSurface, home: atHome, paused(v) { params.paused = v; refreshGui(); },
+  solar, toast, emit: (type, d) => emitApi(type, d), surface: () => surface, standing: onEarth, landed: () => !!onSurface, home: (run) => atHome(run, true), busy: () => !!(lateral.on || lateral.away || histories.on || histories.away || pizza.state || marsHere()), paused(v) { params.paused = v; refreshGui(); },
   toSpace() { landing = null; leaveSurface(); prank = null; },
   async stand(ms, lat, lon) {
     leaveSurface(); if (craft.on) setShip(false); if (sight.on) setEarth(false);
@@ -2051,7 +2057,7 @@ const moonChase = createChase({
 });
 solar.eclipseFolder.add({ go: () => moonChase.start() }, 'go').name('Chase the Moon’s shadow');
 function surfaceFrame(dt) {
-  marsTime(dt); marsPanel.update(); if (!onSurface || !surface.active) return;
+  showOops(); showBilliards(); marsTime(dt); marsPanel.update(); if (!onSurface || !surface.active) return;
   if (onEarth()) moonChase.ground(dt); else { surface.setEclipse(null); moonChase.space(); }
   const ev = surface.update(dt);
   handleSurface(ev);

@@ -2,6 +2,7 @@
 // when it arrives. What the clocks say is worked out in pizza.js. The page gives a host:
 //   ship, camera, renderer; hole() → its place in the scene, rs: its radius there; radii(): distance from it, in r_s
 //   why() → null, or why there is no pizza to be had here; atPizzeria(): put the ship there; travel(): fly there by itself
+//   aboard() → on board the ship, wherever that is
 //   ready() → on board, between the stars, with the cruise drive; relativistic() → show the view of somebody moving fast
 //   axis: the axis of the disc; crowded(): do not draw the beacon now; say(text, s), changed(), emit(type, data)
 import * as THREE from 'three';
@@ -58,7 +59,7 @@ export function createPizza({ root, host }) {
   root.hidden = true;
   const label = document.createElement('div'); label.className = 'label pizza-customer'; label.style.display = 'none'; document.getElementById('labels').append(label);
 
-  let phase = null, turn = 0, run = null, bill = null, tick = 0, viewBeta = 0, cargo = null, sky = null, burst = -1, last = null;      // phase: null | 'ordered' | 'flying' | 'done'
+  let phase = null, turn = 0, run = null, bill = null, tick = 0, viewBeta = 0, cargo = null, sky = null, burst = -1, last = null, boarded = false;      // phase: null | 'ordered' | 'flying' | 'done'
   const customer = () => CUSTOMERS[turn % CUSTOMERS.length], v = new THREE.Vector3(), fwd = new THREE.Vector3(), inv = new THREE.Quaternion();
   const here = () => v.copy(host.ship.pos).sub(host.hole()).divideScalar(host.rs).toArray();
   const place = (out) => out.fromArray(run.at).multiplyScalar(host.rs).add(host.hole());
@@ -132,7 +133,7 @@ export function createPizza({ root, host }) {
     const no = host.why(); if (no) { host.say(no, 6); return false; }
     const r = host.radii();
     if (host.ready() && r < 200) { if (r < PICKUP - 3 || r > AT_PIZZERIA) host.atPizzeria(); pickUp(); return true; }
-    phase = 'ordered'; run = bill = null;
+    phase = 'ordered'; run = bill = null; boarded = false;
     if (!host.travel()) { phase = null; show(); return false; }
     host.say('Order taken. The pizzeria is 30 Schwarzschild radii from Sagittarius A*, and the ship is on its way there.', 8); show(); return true;
   }
@@ -183,6 +184,7 @@ export function createPizza({ root, host }) {
     },
     // once per picture, after the scene
     frame(dt) {
+      if (host.aboard()) boarded = true; else if (boarded && phase === 'ordered') close('Order cancelled: nobody is on board any more.'); else if (phase === 'done') close();      // (whoever leaves in flight: below)
       if (phase === 'ordered' && host.ready() && host.radii() < AT_PIZZERIA) { host.arrive(); pickUp(); }
       else if (phase === 'flying' && (!host.ready() || host.radii() > 120)) close('You have left with the pizza. That is one way to do it.');
       if (phase || burst >= 0) draw(dt); else if (label.style.display !== 'none') label.style.display = 'none';

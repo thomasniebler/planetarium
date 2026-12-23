@@ -1,6 +1,7 @@
 // The panel for other histories of the Earth: a tree one can tap, a slider for the age, and the way there, across and
 // home. What the histories are is in histories.js, what they look like in src/solar/history-view.js. The host is the page:
 //   why()                     → null, or why it does not work here and now
+//   prepare()              → called before something is opened: ends what does not go together with it
 //   near()                    → is the Earth in front of the ship
 //   show(here, there, half)   → looks (lookOf) side by side, or only `here`
 //   sweep(there)              → the seam runs across, and `there` is what is
@@ -94,14 +95,14 @@ export function createHistoryPanel({ root, host }) {
 
   function start() {
     if (open) return true;
-    const no = host.why(); if (no) { host.say(no, 7); return false; }
+    host.prepare(); const no = host.why(); if (no) { host.say(no, 7); return false; }
     open = true; pick = cur; load(); refresh(); host.changed(); return true;
   }
   function close() { if (!open) return; open = playing = false; pick = cur; if (cur === 'home') myr = NOW_MYR; refresh(); host.changed(); }
   function jump() {
     if (pick === cur || pick === 'home') return cur !== 'home' && home();
     if (!ways) return false;
-    const no = host.why(); if (no) { host.say(no, 7); return false; }
+    host.prepare(); const no = host.why(); if (no) { host.say(no, 7); return false; }
     const shared = Math.min(epochIn(cur, myr), epochIn(pick, myr));      // one crosses at an age both know, and goes on from there
     const nav = navigationAt(ways, cur, shared), plan = nav.begin(chartOf(cur, pick), 1);
     ways.address({ ...plan.target, epochMyr: myr });
@@ -140,7 +141,7 @@ export function createHistoryPanel({ root, host }) {
       const h = historyOf(id), t = age === undefined ? (id === cur ? myr : firstLook(id, myr)) : age;
       historyAt(id, t);                                                   // refuses an age this history does not know
       if (h.id === 'home') { if (t !== NOW_MYR) throw new RangeError('At home it is today'); home(); return null; }
-      const no = host.why(); if (no) throw new Error(no);
+      host.prepare(); const no = host.why(); if (no) throw new Error(no);
       await load(); if (failed) throw new Error(failed);
       playing = false; myr = t; pick = h.id;
       if (h.id === cur) { refresh(); return state(); }
