@@ -315,3 +315,11 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap:** two parts of a shader that both bring the noise functions along do not compile, and three.js draws everything else without a word on the page. The checking script has to read the console.
 - **Drawn larger than life, and said so on the page:** mountains, thickness of the air, height of the clouds.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates.
+
+## 2026-12-24 · LL-46: A black spot on Mars, from three pixels below zero (Claude)
+
+- **Observation (from another branch's check):** now and then a black spot with an orange rim hung in the picture on Mars. The HDR picture held values below zero, and the new bloom spread them over a hundred pixels. Before LL-42 they were single dark pixels nobody saw.
+- **Cause:** pebbles thinner than a pixel. With multisampling a varying is worked out at the middle of the pixel, which lies outside a sliver of a triangle, and runs past its limits. "Share of sunlight" became negative. On the Moon the ground did the same, a little.
+- **Change:** the shares are clamped in the shaders of stones and ground, and both the bloom and the last pass drop whatever is below zero, not a number or beyond 60 000. `grep` found the same trap already noted at the grass: a remark in one shader does not protect the next.
+- **Check:** read the HDR target back and count values below zero, over many views. Counting needs no good eye.
+- *Not covered:* a real graphics card. How far varyings run depends on it.

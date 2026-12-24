@@ -54,7 +54,7 @@ export function createPost(renderer, atmoU, cloudU = {}, field = null, sun = nul
       varying vec2 vUv;
       ${VIEWW}
       void main() {
-        vec3 c = texture2D(tColor, vUv).rgb;
+        vec3 c = texture2D(tColor, vUv).rgb; c = mix(vec3(0.0), min(c, vec3(6e4)), greaterThan(c, vec3(0.0)));
         float dz = texture2D(tDepth, vUv).x;
         vec4 v = uInvProj * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
         vec3 dirV = normalize(v.xyz / v.w);
