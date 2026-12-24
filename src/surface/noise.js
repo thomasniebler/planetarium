@@ -95,7 +95,9 @@ vec3 sbump(vec3 pos, vec3 n, float h) {
 `;
 
 // How much of the sun reaches this point (terrain in the way, clouds): a factor on the light of the sun only.
-const SUN_LINE = 'getDirectionalLightInfo( directionalLight, directLight );';
+// Three's shader lines for the Sun, dimmed by `by`: shadowed ground has a SunLight (sun-shadow.js), LOW and other scenes a DirectionalLight
+export const sunTimes = (by) => ['getSunLightInfo( sunLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );']
+  .reduce((s, line) => s.replace(line, `${line}\ndirectLight.color *= ${by};`), THREE.ShaderChunk.lights_fragment_begin);
 
 // Inject code into a built-in material (Lambert/Phong) and give it a unique program cache key.
 export function patchMaterial(mat, key, p) {
@@ -121,8 +123,7 @@ export function patchMaterial(mat, key, p) {
     if (p.fragSpecular) sh.fragmentShader = sh.fragmentShader.replace('#include <specularmap_fragment>', `#include <specularmap_fragment>\n${p.fragSpecular}`);
     if (p.fragShininess) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_phong_fragment>', `#include <lights_phong_fragment>\nmaterial.specularShininess = ${p.fragShininess};`);
     if (p.sunVis) {
-      sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>',
-        THREE.ShaderChunk.lights_fragment_begin.replace(SUN_LINE, `${SUN_LINE}\ndirectLight.color *= ${p.sunVis};`));
+      sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', sunTimes(p.sunVis));
     }
     mat.userData.shader = sh;
   };

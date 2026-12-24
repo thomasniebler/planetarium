@@ -20,7 +20,7 @@ export const BODIES = [
 
   { name: 'Earth', tex: 'earth', seed: 4.1, mass: 3.0035e-6, radiusKm: 6371, rotH: 23.934, tilt: 23.44, poleLon: 90,
     el: [1.00000261, 0.01671123, -0.00001531, 100.46457166, 102.93768193, 0],
-    color: '#6fa8ff', bump: 0.02, clouds: true, atmo: { color: [0.35, 0.6, 1.0], strength: 1.0, dense: 0.27, height: 0.0026, haze: [1, 1, 1, 0.03], ozone: 1 } },
+    color: '#6fa8ff', bump: 0.02, clouds: true, atmo: { color: [0.35, 0.6, 1.0], strength: 1.0, dense: 0.21, height: 0.0026, haze: [1, 1, 1, 0.022], ozone: 1 } },
   { name: 'Moon', parent: 'Earth', tex: 'moon', seed: 5.9, massKg: 7.342e22, radiusKm: 1737.4, aKm: 384400,
     plane: 'ecliptic', incl: 5.14, phase: 0.8, color: '#c9c9c9', bump: 0.035 },
 

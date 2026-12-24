@@ -36,7 +36,8 @@ export const patchEarth = (mat, u) => wrap(mat, 'earth ground', u, (s) => {
           totalEmissiveRadiance += dark * veil * (vec3(1.0, 0.56, 0.22) * l * 1.6 + vec3(1.0, 0.86, 0.66) * l * l * 5.0); } }`)
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       { float up = dot(gP, uSunL); reflectedLight.indirectDiffuse *= vec3(0.3, 0.42, 0.7); if (up > -0.05) { vec3 at = gP + (uSunL - gP * up) * ${HIGH_UP.toFixed(4)} / max(up, 0.12);
-          float shut = 1.0 - 0.72 * over(at, lodOf(gPx) + 1.5); reflectedLight.directDiffuse *= shut; reflectedLight.directSpecular *= 0.6 * shut * shut * (1.0 - over(gP, 2.0)); } }`);
+          float shut = 1.0 - 0.72 * over(at, lodOf(gPx) + 1.5); reflectedLight.directDiffuse *= 1.25 * shut;      // (eyes adapt to so much dark sea)
+          reflectedLight.directSpecular *= 0.6 * shut * shut * (1.0 - over(gP, 2.0)); } }`);
 });
 
 export const patchClouds = (mat, u, LOW) => wrap(mat, `clouds ${LOW}`, u, (s) => {
@@ -52,5 +53,5 @@ export const patchClouds = (mat, u, LOW) => wrap(mat, `clouds ${LOW}`, u, (s) =>
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       { float up = dot(gP, uSunL), lit = 1.0; vec3 to = uSunL - gP * up;      // higher clouds towards the Sun take the light away
         ${LOW ? '' : 'if (up > -0.1) for (int i = 1; i < 5; i++) { float d = 0.0016 * float(i * i) * 0.6; lit -= 0.55 * clamp(cover(gP + to * d, lod + 0.5) - gCov - max(up, 0.0) * d * 160.0, 0.0, 1.0); }'}
-        reflectedLight.directDiffuse *= max(lit, 0.25) * (0.92 + 0.28 * gCov) * vec3(0.97, 1.0, 1.05); reflectedLight.indirectDiffuse *= vec3(0.22, 0.27, 0.36); }`);
+        reflectedLight.directDiffuse *= max(lit, 0.25) * (1.0 + 0.34 * gCov) * vec3(0.97, 1.0, 1.05); reflectedLight.indirectDiffuse *= vec3(0.22, 0.27, 0.36); }`);
 });

@@ -1,7 +1,7 @@
 // Renderer set-up shared by the galaxy scenes (CPU-rendering detection like the solar system page).
 import * as THREE from 'three';
 
-export const query = new URLSearchParams(location.search);
+export const query = new URLSearchParams(globalThis.location?.search ?? '');      // (none in the unit tests)
 
 export const glName = (() => {
   try {
