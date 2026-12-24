@@ -273,3 +273,13 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: made-up craters all alike.** The first ones had one size and one depth and read as a pattern of dots at once. Few large, many small, most worn flat, and some plains with hardly any: then nobody sees the grid.
 - **Trap: mosaics that begin at 180 degrees.** The files say so in their projection (`lon_0`), not in their name. A crater whose place is known is the check (tests/worlds-maps.test.mjs).
 - *Not covered:* a real graphics card, a real phone, a headset. The repository grew by about 50 MB.
+
+## 2026-12-24 · LL-42: An Earth as satellites see it, and air that is computed (Claude)
+
+- **Decision:** the glow round planets is gone. Sunlight is scattered step by step along the line of sight (`src/solar/air.js`), in the material of the ground and of the clouds for what lies in front of the globe, and in a shell for what lies beside it. Red dusk, a blue edge by day, Pluto's ring of light against the Sun and Titan's thick haze all come from the same few lines, with other numbers.
+- **Why not one shell over everything:** the picture is blended in screen encoding (LL-38). A thin veil of light added there comes out several times too bright. Inside a material the sum is linear, and right.
+- **Clouds were invented until now.** NOAA puts the mosaic of all weather satellites into an open bucket, hour by hour. Eight hours of one day give every place its noon; the second darkest of nine days is the ground without clouds, and what is brighter is cloud. Storms with their spiral arms cannot be invented that well.
+- **Colours:** Sentinel-2 alone looked washed out, and it is an average over seasons in the north. Its detail on the tones of the old picture keeps the ground, which was matched to that picture, as it was.
+- **Trap:** two parts of a shader that both bring the noise functions along do not compile, and three.js draws everything else without a word on the page. The checking script has to read the console.
+- **Drawn larger than life, and said so on the page:** mountains, thickness of the air, height of the clouds.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates.
