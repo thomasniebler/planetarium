@@ -3,6 +3,7 @@
 // pattern sticks to the skin while the animal moves. Hide and cloth are pictures that tile (public/surface/hide-*.avif, from
 // scans of leather and linen, tools/surface/build-hide.py); until one has arrived, a plainer one painted on the CPU serves.
 import * as THREE from 'three';
+import { sunTimes } from './noise.js';
 import { CLOUD_GLSL } from './clouds.js';
 
 const N = 512;
@@ -171,9 +172,9 @@ export function skinMaterial(sp, { atmoU, cloudU = {}, low = false }) {
           vec3 wn = inverseTransformDirection(normal, viewMatrix); float nl = dot(wn, uSunDir);
           totalEmissiveRadiance += diffuseColor.rgb * uSunG * sunVis * (through * (0.1 + 0.3 * max(-nl, 0.0)) + (kind == 0 ? 0.045 * smoothstep(-0.45, 0.05, nl) * smoothstep(0.4, 0.0, nl) : 0.0) * vec3(1.0, 0.45, 0.3)) * ao + glow;
         }`)
-      .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\ndirectLight.color *= sunVis * mix(0.75, 1.0, ao);'))
+      .replace('#include <lights_fragment_begin>', sunTimes('sunVis * mix(0.75, 1.0, ao)'))
       // sky light comes twice (hemisphere light and the picture of the sky): take the mean; little of it reaches into folds
-      .replace('#include <aomap_fragment>', `float occ = 0.28 + 0.72 * ao * ao; reflectedLight.indirectDiffuse *= ${low ? 'occ' : '(0.4 + 0.2 * smoothstep(-0.7, 0.5, inverseTransformDirection(normal, viewMatrix).y)) * occ'}; reflectedLight.indirectSpecular *= mix(0.25, 1.0, occ) * (kind == 0 ? 0.6 : kind == 5 ? 0.35 : 1.0);`);
+      .replace('#include <aomap_fragment>', `float occ = 0.28 + 0.72 * ao * ao; reflectedLight.indirectDiffuse *= ${low ? 'occ' : '(0.65 + 0.3 * smoothstep(-0.7, 0.5, inverseTransformDirection(normal, viewMatrix).y)) * occ'}; reflectedLight.indirectSpecular *= mix(0.25, 1.0, occ) * (kind == 0 ? 0.6 : kind == 5 ? 0.35 : 1.0);`);
   };
   return mat;
 }

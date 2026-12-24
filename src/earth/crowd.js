@@ -2,6 +2,7 @@
 // the bones come out of a small picture with the finished movements (bake() in bodies.js).
 import * as THREE from 'three';
 import { GLSL_NOISE, patchMaterial } from '../surface/noise.js';
+import { nearOnly } from '../surface/sun-shadow.js';
 import { CLOUD_GLSL } from '../surface/clouds.js';
 import { build, bake, planOf } from './bodies.js';
 import { ANIMALS } from './species.js';
@@ -104,7 +105,7 @@ export function createCrowd({ name, max, low = false, cloudU = {}, shadows = fal
   for (const far of low ? [true] : [false, true]) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
     const mesh = new THREE.InstancedMesh(geo, mat, max), I = {}; for (const [k, n] of [['iMove', 4], ['iTop', 3], ['iLow', 3], ['iSkin', 3], ['iHair', 3]]) { I[k] = new THREE.InstancedBufferAttribute(new Float32Array(max * n), n); I[k].setUsage(THREE.DynamicDrawUsage); }
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.count = 0; mesh.frustumCulled = false; mesh.customDepthMaterial = depth; mesh.castShadow = shadows; mesh.receiveShadow = shadows; mesh.visible = false; group.add(mesh);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.count = 0; mesh.frustumCulled = false; mesh.customDepthMaterial = depth; mesh.castShadow = shadows; mesh.receiveShadow = shadows; mesh.visible = false; nearOnly(mesh); group.add(mesh);
     const M = { mesh, I, far, ready: false, n: 0 }; meshes.push(M);
     buildLater(name, far, (d) => { if (gone) return; for (const [k, v] of Object.entries(d)) if (k === 'index') geo.setIndex(new THREE.BufferAttribute(v, 1)); else geo.setAttribute(k, new THREE.BufferAttribute(v, k === 'aMat' || k === 'aBone' ? 4 : 3)); for (const [k, v] of Object.entries(I)) geo.setAttribute(k, v); M.ready = true; mesh.visible = true; });
   }

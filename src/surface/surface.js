@@ -11,7 +11,9 @@ import { createShip, createPistol, createItem } from './ship.js';
 import { rockGeometry, boulderGeometry, rockMaterial, rockMaterialHQ, rockUniforms, createPlatform, createClouds,
   createPlaza, PLATFORM_R, GATE } from './props.js';
 import { atmosphereParams, mixAtmosphere, atmosphereUniforms, applyAtmosphere, skyRadianceJS, sunAtGroundJS, gloom, acesToSRGB, CHEAP_ACES_OK } from './atmosphere.js';
+import { HIGH, query } from '../common/gfx.js';
 import { createPost } from './post.js';
+import { createSun } from './sun-shadow.js';
 import { groundTextures } from './groundtex.js';
 import { createCloudSky } from './clouds.js';
 import { coronaShown, DARK, viewFrom } from './eclipse-sky.js';
@@ -58,7 +60,6 @@ const JUMP_V = 2.5;         // m/s take-off speed, same legs on every world
 const MAX_APEX_T = 5;       // s: longer hops get the "courtesy thrusters" so Phobos/Ceres stay playable
 // steps down on slow machines: share of the grass and stones, share of the resolution
 const DETAIL_STEPS = [{ cover: 1, scale: 1 }, { cover: 0.6, scale: 1 }, { cover: 0.4, scale: 0.8 }, { cover: 0.25, scale: 0.62 }];
-const SHADOW_R = 65;        // m around the player that the shadow map covers
 const THINK = { come: 'are glad to see you.', calm: 'have no fixed opinion of you.', away: 'turn their backs on you.', apart: 'keep their distance from you.' };
 const RUN = 4 / 1.4;        // running is this much faster than walking
 const SHIP_R = 1.9;         // m, collision radius around the ship's axis
@@ -94,9 +95,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 4e5);
   camera.rotation.order = 'YXZ'; camera.layers.enable(AFTER);
-  const sun = new THREE.DirectionalLight(0xffffff, 2.5);
   const hemi = new THREE.HemisphereLight(0x8899aa, 0x332211, 0.5);
-  scene.add(sun, hemi, sun.target);
+  scene.add(hemi);
   // Normal quality: HDR target + composite (aerial perspective, bloom, glare) and a sun shadow map around the player.
   // LOW: straight to the screen with exponential fog and no shadows.
   const ext = renderer.extensions;
@@ -104,14 +104,12 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   const SHADOWS = !LOW;
   // LOW renders straight to the screen with a matrix-free ACES curve (see atmosphere.js); the LOW fog colour matches it
   const CHEAP_TM = LOW && CHEAP_ACES_OK;
-  const SUN_I = 3.2;          // sun illuminance in three's light units (sets the overall brightness)
-  if (SHADOWS) {
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(3072, 3072);
-    const sc = sun.shadow.camera;
-    sc.left = -SHADOW_R; sc.right = SHADOW_R; sc.top = SHADOW_R; sc.bottom = -SHADOW_R; sc.near = 1; sc.far = 1400;
-    sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.05;
-  }
+  // Sun illuminance in three's light units. The sky's model gives radiance for a Sun of about 20 (SKY_E × 4π); at 3.2 the sky was
+  // several times brighter than the sunlight that makes it, and shadows could hardly be seen. The exposure makes up for it (applyLight).
+  const SUN_BASE = 3.2, SUN_I = LOW ? SUN_BASE : 11, DOME = Math.PI * 0.7;    // DOME: ~70 % of the sky is open above a typical spot
+  const SHADOW = HIGH ? { size: 3072, near: 42, far: 700 } : { size: 2048, near: 28, far: 260 };
+  const sun = SHADOWS ? createSun(SHADOW) : new THREE.DirectionalLight(0xffffff, 2.5);
+  scene.add(sun); if (sun.target) scene.add(sun.target);
   const atmoU = atmosphereUniforms();
   // close-up textures of the ground and the clouds (normal quality only)
   const clouds = LOW ? null : createCloudSky(renderer, atmoU, cloudSize), cloudU = clouds?.uniforms ?? {};
@@ -988,18 +986,26 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (neb > 0) hemi.color.r += 0.03 * neb, hemi.color.b += 0.04 * neb;  // nebula glow after the star died
     const g = spec.colors.ground, gl = (sunUp * SUN_I * Math.max(0, sd.y)) / Math.PI;
     hemi.groundColor.setRGB(g[0] * (sg[0] * gl + amb[0]), g[1] * (sg[1] * gl + amb[1]), g[2] * (sg[2] * gl + amb[2]));
-    hemi.intensity = Math.PI * 0.7;           // ~70% of the sky dome is open above a typical spot
+    // Where there is a picture of the sky (scene.environment), three lights everything with it, the ground too: the hemisphere light
+    // only fills in what the picture lacks, above all at night. Both in full lit every shadow twice.
+    hemi.intensity = LOW ? DOME : DOME * (1 - 0.8 * day);
     if (spec.kind === 'gas') hemi.groundColor.copy(new THREE.Color().fromArray(g)).multiplyScalar(gl * 0.8 + lum(amb));
     // exposure: a fixed "sunny 16" by day, opening up by up to ~2.5 stops at night (dark adaptation)
     const thick = smooth(1.6, 3, prm.on ? prm.tauRx.y + prm.tauMext : 0);
-    S.exposure = (0.74 + 1.6 * (1 - day)) * (1 + thick * day * (gloom(lum(sg) * SUN_I * sunUp * Math.max(0, sd.y), lum(amb)) - 1) * (S.air ?? 1));
+    S.exposure = (0.74 + 1.6 * (1 - day)) * (1 + thick * day * (gloom(lum(sg) * SUN_BASE * sunUp * Math.max(0, sd.y), lum(amb)) - 1) * (S.air ?? 1));
     if (S.ecl) S.exposure = 0.74;
-    scene.environmentIntensity = overlay.environmentIntensity = S.ecl && S.envLight ? Math.min(20, alive / S.envLight) : 1;
+    // as bright as ever on level ground, with more of it from the Sun and less from the sky
+    const flat = lum(sg) * sunUp * Math.max(0, sd.y), dome = lum(amb) * Math.PI;
+    // The sky can only give what the air took from the Sun: about half of that comes down, the rest goes back out. Its picture is brighter (made for the eye)
+    const share = LOW ? 1 : Math.min(1, 0.45 * SUN_I * (lum(sc) * alive * Math.max(0, sd.y + 0.12) - flat) / Math.max(dome, 1e-6)), lit = S.ecl ? 1 : 1 + (Math.max(0.25, share) - 1) * day;
+    if (!LOW) S.exposure *= (flat * SUN_BASE + dome * 1.7 + 0.02) / (flat * SUN_I + dome * (1.7 - 0.56 * day) * lit + 0.02);
+    overlay.environmentIntensity = S.ecl && S.envLight ? Math.min(20, alive / S.envLight) : 1; scene.environmentIntensity = overlay.environmentIntensity * lit;
+    if (!LOW) hemi.intensity *= lit;
     osun.position.copy(sd).applyQuaternion(camera.quaternion.clone().invert());
     osun.color.copy(sun.color);
     osun.intensity = sun.intensity * 0.9;
     ohemi.color.copy(hemi.color); ohemi.groundColor.copy(hemi.groundColor);
-    ohemi.intensity = hemi.intensity * 1.2 + 0.3;
+    ohemi.intensity = DOME * 1.2 + 0.3;
     if (scene.fog) {     // LOW mode: fog fades into the tone-mapped horizon colour (fog is applied after tone mapping)
       const f = acesToSRGB(hor, S.exposure, CHEAP_TM);
       scene.fog.color.setRGB(f[0], f[1], f[2]);
@@ -1027,28 +1033,21 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       envGround = new THREE.Mesh(new THREE.SphereGeometry(90, 24, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshBasicMaterial({ side: THREE.BackSide }));
       envScene.add(envGround);
     }
-    envGround.material.color.copy(hemi.groundColor).multiplyScalar(hemi.intensity / Math.PI);   // the lit ground, seen in shiny metal
+    envGround.material.color.copy(hemi.groundColor).multiplyScalar(DOME / Math.PI);   // the lit ground, seen in shiny metal
     pmrem ??= new THREE.PMREMGenerator(renderer);
     const old = envRT;
-    envRT = pmrem.fromScene(envScene, 0.03, 0.1, 1000);
+    const asLight = sky.domeMaterial.uniforms.uAsLight; asLight.value = 1;
+    envRT = pmrem.fromScene(envScene, 0.03, 0.1, 1000); asLight.value = 0;
     scene.environment = envRT.texture; overlay.environment = envRT.texture;
     old?.dispose();
     S.envDead = sky.state.dead; S.envLight = sky.state.alive * (S.ecl?.seen ?? 1);
   }
   const bodyLight = (dir) => skyRadianceJS(S.dimAir ?? S.atm, sky.sunDir, S.spec.sun.color || [1, 1, 1], sky.state.alive * (S.ecl ? S.ecl.seen * (1 - 0.8 * S.ecl.dark) : 1), [dir.x, Math.max(0.01, dir.y), dir.z]);
 
-  // Keep the shadow map centred on the player, snapped to whole shadow texels so the edges do not shimmer.
-  const lr = new THREE.Vector3(), lu = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  // (the maps follow the camera by themselves, sun-shadow.js; without direct sunlight the last one will do)
   function placeSun() {
-    const sd = sky.sunDir;
-    if (!SHADOWS) { sun.position.copy(sd); sun.target.position.set(0, 0, 0); return; }
-    lr.crossVectors(Math.abs(sd.y) > 0.99 ? new THREE.Vector3(1, 0, 0) : up, sd).normalize();
-    lu.crossVectors(sd, lr);
-    const texel = 2 * SHADOW_R / sun.shadow.mapSize.x, p = S.pos;
-    const a = Math.round(p.dot(lr) / texel) * texel, b = Math.round(p.dot(lu) / texel) * texel, c = p.dot(sd);
-    sun.target.position.copy(lr).multiplyScalar(a).addScaledVector(lu, b).addScaledVector(sd, c);
-    sun.position.copy(sun.target.position).addScaledVector(sd, 600);
-    sun.target.updateMatrixWorld();
+    sun.position.copy(sky.sunDir);
+    if (SHADOWS) { sun.shadow.autoUpdate = sun.intensity > 0; const size = S.detail > 1 ? SHADOW.size / 2 : SHADOW.size; sun.shadow.mapSize.set(size, size); }
   }
 
   // ---- items ---------------------------------------------------------------------------------------------------------
@@ -1869,7 +1868,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     renderer.shadowMap.enabled = SHADOWS;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     if (POST) {
-      post ??= createPost(renderer, atmoU, cloudU, clouds?.field);
+      post ??= createPost(renderer, atmoU, cloudU, clouds?.field, HIGH || query.has('beams') ? sun : null); post.beams = S.detail < 2;
       post.scale = DETAIL_STEPS[S.detail].scale;
       const wm = S.world?.water, e = camera.position, over = wm && !alone && S.swimming ? waterAt(e.x, e.z) + wm.lift(e.x, e.z) - e.y : -1, pu = post.uniforms;
       post.water = wm ? wm.mesh : null; post.clear = S.detail < 2 || S.dive > 0;
