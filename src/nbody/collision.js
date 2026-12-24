@@ -105,7 +105,7 @@ const SHOW = /* glsl */ `
   void main(){
     vec4 s = texture2D(tSoft, vUv);          // its fourth channel: how much light the dust lets through, red more than blue
     vec3 c = s.rgb + texture2D(tSharp, vUv).rgb * pow(vec3(clamp(s.a, 0.0, 1.0)), vec3(0.75, 1.0, 1.3));
-    c = max(mix(vec3(dot(c, vec3(0.3, 0.5, 0.2))), c, 1.45), 0.0); float l = max(c.r, max(c.g, c.b));      // stronger colours than the eye would see, as in any poster of a galaxy
+    c = max(mix(vec3(dot(c, vec3(0.3, 0.5, 0.2))), c, 1.35), 0.0); float l = max(c.r, max(c.g, c.b));      // stronger colours than the eye would see, as in any poster of a galaxy
     if (l < 1e-4) discard;
     c *= asinh(14.0 * l) / (l * 4.4);
     gl_FragColor = vec4(c, max(c.r, max(c.g, c.b)));

@@ -248,3 +248,12 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Second surprise:** the cut at 1 had been hiding mistakes. Moon trails lie dozens of times over each other; without the cut Jupiter shone like a second Sun. They now take the maximum instead of the sum. And the map of the Milky Way has a grey floor of 0.12, which made all of space grey.
 - **Measured** (software rendering, 960 × 540, one run each): a picture takes about 150 ms instead of 70. This says that the pass is not free, not what it costs on a graphics card.
 - *Not covered:* a real graphics card, a real phone, a headset. `?picture=0` switches the pass off for comparison.
+
+## 2026-12-24 · LL-39: Landing by hand, the first piece of a game (Claude)
+
+- **Decision:** the page gets a game with goals (expeditions into the unknown), and exploring freely stays as it is. The first piece is the last 130 metres of a landing. The flying is a model without any drawing (`src/game/lander.js`), so a pilot of three lines lands on eight worlds in the tests, at 12, 30 and 60 pictures per second.
+- **What had to be invented, and is labelled:** on Phobos a real fall from 100 m takes three minutes. Thrusters press the ship down with at least 1.3 m/s². Everywhere else it is the gravity of the world.
+- **Trap: a shader that draws nothing and says nothing.** This page uses a logarithmic depth buffer. A `ShaderMaterial` without the four `logdepthbuf` includes compiles, runs, and fails every depth test. Painting it plain red was the quickest way to see that it was not the colour.
+- **Trap in our own check:** to step quickly through a flight the script switched off `renderer.render`. The height maps are drawn on the graphics card as well, so Mars lay 39 km too deep and was black. Only what goes to the screen may be skipped.
+- **Trap: a thing that is there before it has a place.** The rover's model stood at the origin until its first picture on foot, just where one lands. Ask the physics (`car.dist`), not the mesh.
+- *Not covered:* a real graphics card, a real phone, sound (it runs without errors, nobody has listened to it yet).
