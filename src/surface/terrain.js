@@ -577,7 +577,7 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
       // sunlight that gets here: not behind a mountain, not under a cloud, not down between the stones
       // roughness of the scan, smoothed by water or ice; further away slopes too small to see add to it
       float wetK = clamp(${det.wet}, 0.0, 1.0), rough = mix(mix(hue.a, 0.28, wetK), 0.95, 0.8 * (1.0 - wetK) * smoothstep(30.0, 300.0, dist));
-      float sunVis = dug * vShade * cloudSun(wp) * smoothstep(0.1, 0.75, gd.w);`}
+      float sunVis = dug * clamp(vShade, 0.0, 1.0) * cloudSun(wp) * smoothstep(0.1, 0.75, gd.w);`}
       // cavity darkening: hollows in the bump field get less sky light
       col *= 0.85 + 0.15 * smoothstep(-0.15, 0.1, hd);
       #ifdef FAR
@@ -600,7 +600,7 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
           ${low ? '' : 'gN *= 1.0 - seaK; sunVis = mix(sunVis, vShade, max(farK, seaK));'}
         #endif
       #endif
-      diffuseColor.rgb = col;`,
+      diffuseColor.rgb = max(col, 0.0);`,
     fragNormal: `normal = sbump(-vViewPosition, normal, hd);
       ${low ? '' : 'normal = normalize(normal + mat3(viewMatrix) * gN);'}`,
     ...(!low && { sunVis: 'sunVis', fragSpecular: `specularStrength = gd.w * (1.0 + ${det.glint ?? '0.0'});`, fragShininess: '2.0 / max(rough * rough * rough * rough, 0.002) - 2.0 + 0.5' }),

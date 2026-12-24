@@ -20,6 +20,7 @@ export function createGlow(renderer, { read = 'vec3 lightOf(vec3 c) { return c; 
     uniform sampler2D t; uniform vec2 uPx; uniform float uMost; varying vec2 vUv; ${read}
     vec3 at(vec2 o) {
       vec3 c = lightOf(texture2D(t, vUv + o * uPx).rgb);
+      c = mix(vec3(0.0), min(c, vec3(6e4)), greaterThan(c, vec3(0.0)));        // one broken pixel (below zero, not a number) must not spoil its surroundings
       float m = max(c.r, max(c.g, c.b)); if (m > uMost) { c *= uMost / m; m = uMost; }
       return c * (0.03 + 0.97 * smoothstep(${from.toFixed(2)}, ${to.toFixed(2)}, m));
     }

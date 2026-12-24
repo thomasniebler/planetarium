@@ -305,3 +305,11 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: two readers of one queue.** Both the page and the ground took news from the same list, so a find was sometimes picked up without a word. Only one of them reads it at a time now.
 - **Checked** in a browser without a graphics card: a whole trip to Mars and to the Moon and back, Jupiter's platform, an ocean world at Toliman, running out of air on foot and in the rover, and each of the twelve other ideas during a trip (it is put aside each time).
 - *Not covered:* a real phone, a real graphics card, the sounds by ear, city worlds, and whether the prices are any fun. That takes people playing it.
+
+## 2026-12-24 · LL-45: A black spot on Mars, from three pixels below zero (Claude)
+
+- **Observation (from another branch's check):** now and then a black spot with an orange rim hung in the picture on Mars. The HDR picture held values below zero, and the new bloom spread them over a hundred pixels. Before LL-42 they were single dark pixels nobody saw.
+- **Cause:** pebbles thinner than a pixel. With multisampling a varying is worked out at the middle of the pixel, which lies outside a sliver of a triangle, and runs past its limits. "Share of sunlight" became negative. On the Moon the ground did the same, a little.
+- **Change:** the shares are clamped in the shaders of stones and ground, and both the bloom and the last pass drop whatever is below zero, not a number or beyond 60 000. `grep` found the same trap already noted at the grass: a remark in one shader does not protect the next.
+- **Check:** read the HDR target back and count values below zero, over many views. Counting needs no good eye.
+- *Not covered:* a real graphics card. How far varyings run depends on it.
