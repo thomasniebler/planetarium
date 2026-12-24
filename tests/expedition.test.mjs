@@ -71,3 +71,9 @@ test('air: a warning means real seconds, also where the suit has to work hard', 
   while (x.breathe(0.1) !== 'faint') { s += 0.1; for (const e of all(x)) if (e.what === 'air') told[e.left] = s; }
   for (const left of [60, 30, 10]) assert.ok(Math.abs(s - told[left] - left) < 0.5, `${left}: ${s - told[left]}`);
 });
+test('finds: on a gas platform the ship is off centre, and still everything lies on the platform', () => {
+  for (let seed = 1; seed < 300; seed++) {
+    const on = (x, z) => Math.hypot(x, z + 15) < 18 && Math.hypot(x, z) > 4.2, list = finds({ seed, kind: 'gas', deck: 20, spot: on });
+    assert.equal(list.length, 3, `seed ${seed}`); assert.ok(list.every((f) => on(f.x, f.z)));
+  }
+});

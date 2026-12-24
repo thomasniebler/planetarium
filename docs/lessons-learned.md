@@ -265,7 +265,16 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Measuring:** `?fps` or the search entry "Frame rate" shows the times between pictures and copies them as text, with place, pixels, level and card. Typical and 95 % times are given, for an average hides stutter. If a machine stays below about 26 pictures a second for six seconds, the resolution goes down in steps to 55 % at the lowest. A phone that is held to 30 by its saving mode does not count as slow.
 - *Not covered:* the guess and the steps have been tried with invented names and software rendering only, not on real devices.
 
-## 2026-12-24 · LL-41: An expedition, and what it does to everything else (Claude)
+## 2026-12-24 · LL-41: Real maps for the solid worlds (Claude)
+
+- **Decision:** thirteen worlds get the mosaics of the probes that went there instead of invented noise (`src/solar/worlds.js`, `tools/worlds/build.py`), five of them with measured heights. All come as a 280 KB preview first; the large maps load when a world is near and are dropped again. Colour, slopes and heights are separate files, because light should come from the page's Sun and not from the photograph.
+- **What made the difference:** not the resolution but the light. Bare dust reflects back to where the light comes from (McEwen's lunar-Lambert law), so a full moon is as bright at its edge as in the middle. With an ordinary matte material the same map looks like a painted ball. The second thing was shadows: a walk over the height map towards the Sun, 10 or 18 steps per pixel.
+- **Trap: a planet's map on a globe of triangles** bends near the poles and has a seam. The place on the map is now worked out per pixel, with derivatives that know about the seam.
+- **Trap: made-up craters all alike.** The first ones had one size and one depth and read as a pattern of dots at once. Few large, many small, most worn flat, and some plains with hardly any: then nobody sees the grid.
+- **Trap: mosaics that begin at 180 degrees.** The files say so in their projection (`lon_0`), not in their name. A crater whose place is known is the check (tests/worlds-maps.test.mjs).
+- *Not covered:* a real graphics card, a real phone, a headset. The repository grew by about 50 MB.
+
+## 2026-12-24 · LL-42: An expedition, and what it does to everything else (Claude)
 
 - **Decision:** the game is a layer of prices and purposes over what was there, not a second way to fly or walk. The rules (`src/game/expedition.js`) know nothing about drawing and are asked at four places only: touching down, lifting off, every moment on foot, and coming home. Whoever has not set out never meets them.
 - **The worlds set the difficulty.** Temperature, pressure and gravity decide how long the air lasts, escape speed and distance decide what a trip costs. Those are the page's own numbers. The rates, points, finds and ruins are invented, and the page says so.
