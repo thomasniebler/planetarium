@@ -306,7 +306,17 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Checked** in a browser without a graphics card: a whole trip to Mars and to the Moon and back, Jupiter's platform, an ocean world at Toliman, running out of air on foot and in the rover, and each of the twelve other ideas during a trip (it is put aside each time).
 - *Not covered:* a real phone, a real graphics card, the sounds by ear, city worlds, and whether the prices are any fun. That takes people playing it.
 
-## 2026-12-24 · LL-45: A black spot on Mars, from three pixels below zero (Claude)
+## 2026-12-24 · LL-45: An Earth as satellites see it, and air that is computed (Claude)
+
+- **Decision:** the glow round planets is gone. Sunlight is scattered step by step along the line of sight (`src/solar/air.js`), in the material of the ground and of the clouds for what lies in front of the globe, and in a shell for what lies beside it. Red dusk, a blue edge by day, Pluto's ring of light against the Sun and Titan's thick haze all come from the same few lines, with other numbers.
+- **Why not one shell over everything:** the picture is blended in screen encoding (LL-38). A thin veil of light added there comes out several times too bright. Inside a material the sum is linear, and right.
+- **Clouds were invented until now.** NOAA puts the mosaic of all weather satellites into an open bucket, hour by hour. Eight hours of one day give every place its noon; the second darkest of nine days is the ground without clouds, and what is brighter is cloud. Storms with their spiral arms cannot be invented that well.
+- **Colours:** Sentinel-2 alone looked washed out, and it is an average over seasons in the north. Its detail on the tones of the old picture keeps the ground, which was matched to that picture, as it was.
+- **Trap:** two parts of a shader that both bring the noise functions along do not compile, and three.js draws everything else without a word on the page. The checking script has to read the console.
+- **Drawn larger than life, and said so on the page:** mountains, thickness of the air, height of the clouds.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates.
+
+## 2026-12-24 · LL-46: A black spot on Mars, from three pixels below zero (Claude)
 
 - **Observation (from another branch's check):** now and then a black spot with an orange rim hung in the picture on Mars. The HDR picture held values below zero, and the new bloom spread them over a hundred pixels. Before LL-42 they were single dark pixels nobody saw.
 - **Cause:** pebbles thinner than a pixel. With multisampling a varying is worked out at the middle of the pixel, which lies outside a sliver of a triangle, and runs past its limits. "Share of sunlight" became negative. On the Moon the ground did the same, a little.
