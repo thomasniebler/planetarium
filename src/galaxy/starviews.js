@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { NOISE_GLSL } from '../textures.js';
 import { blackBodyRGB } from './cosmology.js';
 import { EQ2SCENE } from './skymath.js';
+import { HDR } from '../common/picture.js';
 
 const PC = 1e-3; // scene units (kpc) per parsec
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -14,11 +15,11 @@ export function createStarViews({ scene, sky, low = false, slots = 3 }) {
   const E = EQ2SCENE;
   const sphere = new THREE.SphereGeometry(1, low ? 48 : 96, low ? 24 : 48);
   const surface = () => new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color() }, uTime: { value: 0 }, uOpacity: { value: 0 }, uCool: { value: 0 } },
+    uniforms: { uColor: { value: new THREE.Color() }, uTime: { value: 0 }, uOpacity: { value: 0 }, uCool: { value: 0 }, uHdr: HDR, uHot: { value: 0 } },
     defines: low ? { LOW: 1 } : {},
     vertexShader: `varying vec3 vP; varying vec3 vN; varying vec3 vV;
       void main(){ vP = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform vec3 uColor; uniform float uTime; uniform float uOpacity; uniform float uCool; varying vec3 vP; varying vec3 vN; varying vec3 vV;
+    fragmentShader: `uniform vec3 uColor; uniform float uTime; uniform float uOpacity; uniform float uCool, uHdr, uHot; varying vec3 vP; varying vec3 vN; varying vec3 vV;
       ${NOISE_GLSL}
       void main(){
         float t = uTime * 0.05;
@@ -33,7 +34,7 @@ export function createStarViews({ scene, sky, low = false, slots = 3 }) {
         float mu = max(dot(normalize(vN), normalize(vV)), 0.0);
         vec3 c = uColor * v * (0.4 + 0.6 * pow(mu, 0.55));
         c = mix(c, uColor * 1.15 + 0.1, 0.4 * smoothstep(0.9, 1.3, v)); // the hottest spots are brighter
-        gl_FragColor = vec4(c * 0.95 * uOpacity, 1.0);
+        gl_FragColor = vec4(c * (0.95 + uHdr * mix(0.3, 7.0, uHot)) * uOpacity, 1.0);      // far off it burns out, close up one looks through a filter
       }`,
     transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
   });
@@ -84,10 +85,10 @@ export function createStarViews({ scene, sky, low = false, slots = 3 }) {
         if (!s.ball.visible) return;
         const col = blackBodyRGB(st.T);
         const u = s.ball.material.uniforms;
-        u.uColor.value.setRGB(col[0], col[1], col[2]); u.uTime.value = time; u.uOpacity.value = f; u.uCool.value = smooth(4500, 3300, st.T) * smooth(10, 100, st.rSun);
+        u.uColor.value.setRGB(col[0], col[1], col[2]); u.uTime.value = time; u.uOpacity.value = f; u.uCool.value = smooth(4500, 3300, st.T) * smooth(10, 100, st.rSun); u.uHot.value = 1 - smooth(20, 130, px);
         s.ball.position.copy(world); s.ball.scale.setScalar(R); s.ball.updateMatrixWorld();
         s.glow.position.copy(world); s.glow.scale.setScalar(R * (5 + 3 * smooth(6000, 20000, st.T)));
-        s.glow.material.color.setRGB(col[0], col[1], col[2]); s.glow.material.opacity = 0.8 * f;
+        s.glow.material.color.setRGB(col[0], col[1], col[2]); s.glow.material.opacity = (HDR.used ? 0.3 : 0.8) * f;
         s.glow.updateMatrixWorld();
         state.shown.push({ index: st.index, rSun: st.rSun, T: st.T, px });
       });

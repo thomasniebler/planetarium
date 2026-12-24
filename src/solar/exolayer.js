@@ -208,6 +208,7 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
     get pilot() { return pilot; },
     get pilotEvent() { const e = pilotEvent; pilotEvent = null; return e; },
     get belts() { return beltList; },
+    glare: () => (bodies[0] && !starGone && glow > 0.3 ? { at: bodies[0].group.position, R: sim.radius[0] * U } : null),
     get glow() { return glow; }, // how far this layer's star has replaced the catalogue's point of light
     get t() { return t; },
     get painting() { return bakeQueue.length; },
