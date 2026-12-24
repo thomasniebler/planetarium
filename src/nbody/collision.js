@@ -12,7 +12,7 @@ const KPC_LY = 3261.56;
 // every star of the simulation is drawn as a few, close together: they share its path
 const COMMON = /* glsl */ `
   precision highp sampler2D;
-  uniform sampler2D tPlace, tSpeed; uniform float uAhead, uScale, uBright, uMinPx, uOrigin; uniform int uEach;
+  uniform sampler2D tPlace, tSpeed; uniform float uAhead, uScale, uBright, uMinPx, uOrigin, uDust; uniform int uEach;
   varying vec3 vCol; varying float vA;
   ${REL_GLSL}
   float hash(int i, int k){ uint h = uint(i) * 747796405u + uint(k) * 2891336453u + 1u; h = ((h >> ((h >> 28u) + 4u)) ^ h) * 277803737u; return float((h >> 22u) ^ h) / 4294967295.0; }
@@ -26,29 +26,34 @@ const COMMON = /* glsl */ `
     gl_PointSize = clamp(px, uMinPx, max(cap, uMinPx));
     if (vA < 0.0012 || mv.z > 0.0) { gl_PointSize = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }
   }`;
-const STARS = (dust) => /* glsl */ `${COMMON}
+// what: 'sharp' (single stars, on top), 'soft' (the light of the many that are too faint to be seen one by one, and glowing
+// gas; at half the resolution) or 'dust' (takes light away from both)
+const STARS = (what) => /* glsl */ `${COMMON}
   void main(){
     int id = gl_VertexID / uEach, sub = gl_VertexID - id * uEach;
     ivec2 c = ivec2(id % 512, id / 512);
     vec4 x = texelFetch(tPlace, c, 0), v = texelFetch(tSpeed, c, 0);
-    float gal = floor(x.w / 8.0 + 0.01), kind = x.w - 8.0 * gal, h = hash(id, 7), young = kind > 1.5 && kind < 2.5 ? 1.0 : 0.0;
+    float gal = floor(x.w / 8.0 + 0.01), kind = x.w - 8.0 * gal, h = hash(id, 7), spark = hash(gl_VertexID, 11); spark = 0.25 + 3.5 * spark * spark * spark * spark;
     // how crowded it is there, in solar masses within about a kiloparsec: gas and new stars follow it
-    float crowd = v.w / 6e7;
-    vec3 col; float inten, size, cap = 6.0;
-    // every fourth old star also stands for the light of the many that are too faint to be seen one by one
-    bool haze = sub == 0 && kind < 1.5 && hash(id, 90) < 0.25;
-    if (kind < 0.5) { col = mix(vec3(1.0, 0.78, 0.56), vec3(1.0, 0.92, 0.84), h); inten = 0.20; size = 0.10; if (haze) { col = vec3(1.0, 0.80, 0.62); inten = 0.016; size = 1.3; cap = 48.0; } }
-    else if (kind < 1.5) { col = mix(vec3(1.0, 0.66, 0.32), vec3(1.0, 0.84, 0.60), h); inten = 0.16; size = 0.10; if (haze) { col = vec3(1.0, 0.68, 0.36); inten = 0.030; size = 0.9; cap = 48.0; } }
-    else if (kind < 2.5) { float f = min(crowd, 5.0); col = mix(vec3(0.24, 0.50, 1.0), vec3(0.55, 0.78, 1.0), h); inten = 0.30 + 0.75 * f * (0.3 + 1.6 * h * h); size = 0.10; }
-    else if (kind < 3.5) { float f = smoothstep(0.7, 3.0, crowd) * (1.0 - 0.7 * smoothstep(6.0, 14.0, crowd)); col = mix(vec3(1.0, 0.16, 0.38), vec3(1.0, 0.42, 0.62), h); inten = 0.34 * f * h * h; size = 0.14 + 0.30 * h; cap = 60.0; if (sub > 0) inten = 0.0; }
-    // no dust to speak of where it is crowded most, in the bulge
-    else { float f = smoothstep(0.35, 1.8, crowd) * (1.0 - 0.85 * smoothstep(4.0, 9.0, crowd)); col = vec3(0.50, 0.62, 0.74); inten = 0.15 * f; size = 0.30 + 0.35 * h; cap = 90.0; if (sub > 1) inten = 0.0; }
-    if ((kind > 3.5) != ${dust ? 'true' : 'false'}) inten = 0.0;
-    if (uOrigin > 0.0) col = mix(col, gal < 0.5 ? vec3(1.0, 0.62, 0.22) : vec3(0.28, 0.62, 1.0), uOrigin * ${dust ? '0.0' : '1.0'});
+    float crowd = v.w / 6e7, arms = 1.0 - 0.93 * smoothstep(2.5, 8.0, crowd);
+    vec3 col = vec3(0.0); float inten = 0.0, size = 0.10, cap = 6.0;
+    ${{ sharp: `
+    if (kind < 0.5) { col = mix(vec3(1.0, 0.72, 0.46), vec3(1.0, 0.92, 0.84), h); inten = 0.055 * spark; }
+    else if (kind < 1.5) { col = mix(vec3(1.0, 0.60, 0.26), vec3(1.0, 0.82, 0.56), h); inten = 0.05 * spark; }
+    else if (kind < 2.5) { col = mix(vec3(0.20, 0.46, 1.0), vec3(0.55, 0.78, 1.0), h); inten = (0.10 + 0.30 * min(crowd, 5.0)) * arms * spark; }`,
+    soft: `cap = 64.0; float wide = clamp(pow(max(crowd, 1e-5), -0.3333), 0.6, 5.0);      // the fewer there are, the wider each is spread: no grain
+    if (kind < 0.5) { col = vec3(1.0, 0.74, 0.50); size = 3.0 * wide; inten = 0.026 / (size * size); }
+    else if (kind < 1.5) { col = vec3(1.0, 0.62, 0.28); size = 2.0 * wide; inten = 0.030 / (size * size); }
+    else if (kind < 2.5) { col = vec3(0.24, 0.50, 1.0); size = 2.3 * wide; inten = (0.022 + 0.040 * min(crowd, 4.0)) * arms / (size * size); }
+    else if (kind < 3.5) { col = mix(vec3(1.0, 0.12, 0.34), vec3(1.0, 0.38, 0.58), h); inten = 0.42 * smoothstep(0.7, 3.0, crowd) * (1.0 - 0.7 * smoothstep(6.0, 14.0, crowd)) * h * h; size = 0.20 + 0.40 * h; }`,
+    // (no dust to speak of where it is crowded most, in the bulge)
+    dust: `cap = 90.0;
+    if (kind > 3.5) { col = vec3(0.52, 0.64, 0.76); inten = 0.085 * uDust * smoothstep(0.6, 2.2, crowd) * (1.0 - 0.92 * smoothstep(2.5, 7.0, crowd)); size = 0.6 + 0.7 * h; }` }[what]}
+    ${what === 'dust' ? '' : 'if (uOrigin > 0.0) col = mix(col, gal < 0.5 ? vec3(1.0, 0.50, 0.12) : vec3(0.16, 0.52, 1.0), uOrigin);'}
     vec3 p = x.xyz + v.xyz * uAhead;
     if (sub > 0) { vec3 o = vec3(hash(id, 3 * sub), hash(id, 3 * sub + 1), hash(id, 3 * sub + 2)) + vec3(hash(id, 40 + 3 * sub), hash(id, 41 + 3 * sub), hash(id, 42 + 3 * sub)) - 1.0; p += o * 0.5; }
     put(shown(p), col, inten, size, cap);
-    ${dust ? 'vA = min(vA / max(uBright, 1e-3), 0.9);' : ''}
+    ${what === 'dust' ? 'vA = min(vA / max(uBright, 1e-3), 0.9);' : ''}
   }`;
 const DARK = /* glsl */ `${COMMON}
   uniform sampler2D tA, tB; uniform float uNodes;
@@ -61,20 +66,27 @@ const DARK = /* glsl */ `${COMMON}
   }`;
 // Far galaxies behind it all, made up: without them there is nothing to see the two move against
 const FAR = /* glsl */ `${COMMON}
-  attribute vec4 aLook;
+  attribute vec4 aLook; attribute vec2 aLie; varying vec3 vLie;
   void main(){
     vec4 mv = modelViewMatrix * vec4(position, 1.0); float doppler; mv.xyz = aberrate(mv.xyz, doppler); gl_Position = projectionMatrix * mv;
-    vCol = aLook.rgb * dopplerTint(doppler, 0.0); vA = 0.35; gl_PointSize = aLook.a * uMinPx;
+    vCol = aLook.rgb * dopplerTint(doppler, 0.0); vA = 1.0; vLie = vec3(cos(aLie.x), sin(aLie.x), aLie.y); gl_PointSize = aLook.a * uMinPx;
   }`;
-function farGalaxies(uniforms, count = 1400) {
-  const r = rng(77), pos = new Float32Array(3 * count), look = new Float32Array(4 * count);
+const FAR_LOOK = /* glsl */ `
+  varying vec3 vCol, vLie; varying float vA;
+  void main(){
+    vec2 c = gl_PointCoord * 2.0 - 1.0; c = vec2(dot(c, vLie.xy), dot(c, vec2(-vLie.y, vLie.x)) / vLie.z); float r = length(c); if (r > 1.0) discard;
+    float core = exp(-r * r * 22.0), disc = exp(-r * 3.2) * (1.0 - r);
+    gl_FragColor = vec4(vCol * disc * 0.10 + mix(vCol, vec3(1.0, 0.80, 0.55), 0.6) * core * 0.16, 0.0);
+  }`;
+function farGalaxies(uniforms, count = 7000) {
+  const r = rng(77), pos = new Float32Array(3 * count), look = new Float32Array(4 * count), lie = new Float32Array(2 * count);
   for (let i = 0; i < count; i++) {
-    const z = 2 * r() - 1, a = 2 * Math.PI * r(), s = Math.sqrt(1 - z * z), b = Math.min(1, 0.05 / (r() + 0.03)), old = r();
+    const z = 2 * r() - 1, a = 2 * Math.PI * r(), s = Math.sqrt(1 - z * z), near = Math.min(1, 0.03 / (r() + 0.02)), b = 0.25 + 0.75 * near, old = r();
     pos.set([s * Math.cos(a) * 4e4, z * 4e4, s * Math.sin(a) * 4e4], 3 * i);
-    look.set([(0.62 + 0.38 * old) * b, (0.72 + 0.06 * old) * b, (1 - 0.45 * old) * b, 1.1 + 2.6 * b], 4 * i);
+    look.set([(0.45 + 0.55 * old) * b, (0.62 + 0.04 * old) * b, (1 - 0.65 * old) * b, 2.0 + 15 * near], 4 * i); lie.set([Math.PI * r(), 0.25 + 0.75 * r()], 2 * i);
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aLook', new THREE.BufferAttribute(look, 4));
-  const p = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms, vertexShader: FAR, fragmentShader: FRAG(false), transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, premultipliedAlpha: true }));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aLook', new THREE.BufferAttribute(look, 4)); g.setAttribute('aLie', new THREE.BufferAttribute(lie, 2));
+  const p = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms, vertexShader: FAR, fragmentShader: FAR_LOOK, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }));
   p.frustumCulled = false; p.renderOrder = -1; return p;
 }
 const FRAG = (dust) => /* glsl */ `
@@ -82,54 +94,58 @@ const FRAG = (dust) => /* glsl */ `
   void main(){
     vec2 c = gl_PointCoord - 0.5; float d2 = dot(c, c) * 4.0; if (d2 > 1.0) discard;
     vec3 lit = vCol * min(vA * exp(-d2 * 4.0) * (1.0 - d2), ${dust ? '0.9' : '64.0'});
-    gl_FragColor = vec4(lit, max(lit.r, max(lit.g, lit.b)));
+    gl_FragColor = vec4(lit, dot(lit, vec3(0.333)));
   }`;
 
 // The light is added up in a picture of its own with room for a million times the faintest star, and shown the way
 // astronomers show galaxies (asinh stretch, Lupton et al. 2004): the core does not burn out, the faint tails stay visible,
 // and every spot keeps its colour.
 const SHOW = /* glsl */ `
-  uniform sampler2D tLight; varying vec2 vUv;
+  uniform sampler2D tSharp, tSoft; varying vec2 vUv;
   void main(){
-    vec3 c = texture2D(tLight, vUv).rgb; float l = max(c.r, max(c.g, c.b));
+    vec4 s = texture2D(tSoft, vUv);          // its fourth channel: how much light the dust lets through, red more than blue
+    vec3 c = s.rgb + texture2D(tSharp, vUv).rgb * pow(vec3(clamp(s.a, 0.0, 1.0)), vec3(0.75, 1.0, 1.3));
+    c = max(mix(vec3(dot(c, vec3(0.3, 0.5, 0.2))), c, 1.45), 0.0); float l = max(c.r, max(c.g, c.b));      // stronger colours than the eye would see, as in any poster of a galaxy
     if (l < 1e-4) discard;
-    c *= asinh(22.0 * l) / (l * 4.6);
+    c *= asinh(14.0 * l) / (l * 4.4);
     gl_FragColor = vec4(c, max(c.r, max(c.g, c.b)));
   }`;
 
 // how much a device gets: particles that pull, stars to look at, and how many points each star is drawn as
-export function sizeFor({ low, phone, cores }) {
-  if (low) return { n: 12000, stars: 32768, each: 2 };
-  if (phone) return { n: 36000, stars: 98304, each: 3 };
-  return cores >= 8 ? { n: 100000, stars: 393216, each: 3 } : { n: 60000, stars: 262144, each: 3 };
+export function sizeFor({ low, high }) {
+  if (low) return { n: 12000, stars: 32768, each: 2 };                   // no graphics chip at all
+  return high ? { n: 100000, stars: 393216, each: 3 } : { n: 36000, stars: 98304, each: 3 };       // a graphics card of its own, or a phone, a tablet, a laptop
 }
 
-export function createCollision({ renderer, scene, rel, low, panel, label, say, emit, onState, onEnd, size = null }) {
-  const phone = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 500;
-  const amount = size ?? sizeFor({ low, phone, cores: navigator.hardwareConcurrency || 2 });
-  const S = { on: false, ready: false, way: null, t: 0, begun: 0, steps: 0, where: null, going: null, sun: null, books: null, dark: true, showDark: false, origin: false, n: 0, stars: 0, rate: 0, passes: [], merged: null, small: amount.small ?? 0 };
-  const group = new THREE.Scene(), light = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+export function createCollision({ renderer, scene, rel, low, high, panel, label, say, emit, onState, onEnd, size = null }) {
+  const amount = size ?? sizeFor({ low, high });
+  const S = { on: false, ready: false, way: null, t: 0, begun: 0, steps: 0, where: null, going: null, sun: null, books: null, dark: true, showDark: false, origin: false, n: 0, stars: 0, rate: 0, passes: [], merged: null };
+  const target = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+  const sharp = new THREE.Scene(), soft = new THREE.Scene(), sharpLight = target(), softLight = target();
   const sheet = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), new THREE.ShaderMaterial({
-    uniforms: { tLight: { value: light.texture } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: SHOW,
+    uniforms: { tSharp: { value: sharpLight.texture }, tSoft: { value: softLight.texture } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: SHOW,
     transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }));
   sheet.frustumCulled = false; sheet.visible = false; scene.add(sheet);
   const pixels = new THREE.Vector2(), black = new THREE.Color(0), wasColor = new THREE.Color();
-  let workers = [], tracers = null, points = [], uniforms = null, queue = [], cur = null, generation = 0, rows = 8, asked = 0, owed = 0, ahead = 0, pace = 0.05, lastStep = 0, rateFrom = null, near = null;
+  let workers = [], tracers = null, points = [], uniforms = null, half = null, cloud = null, queue = [], cur = null, generation = 0, rows = 8, asked = 0, owed = 0, ahead = 0, pace = 0.05, lastStep = 0, rateFrom = null, near = null;
 
   function build(stars, count, cap) {
     tracers = createTracers(renderer, stars, cap);
     uniforms = { tPlace: { value: null }, tSpeed: { value: null }, tA: { value: tracers.nodesA }, tB: { value: tracers.nodesB }, uNodes: { value: 0 }, uAhead: { value: 0 }, uScale: { value: 1 }, uBright: { value: 1 }, uMinPx: { value: 1.5 }, uOrigin: { value: S.origin ? 1 : 0 }, uEach: { value: amount.each }, ...rel };
-    const make = (vertexShader, dust, number, order) => {
+    half = { ...uniforms, uScale: { value: 1 }, uMinPx: { value: 1.5 }, uBright: { value: 1 }, uEach: { value: 1 }, uDust: { value: 98304 / tracers.n } };       // (as thick with more of it)
+    const make = (where, set, vertexShader, dust, number, order) => {
       const g = new THREE.BufferGeometry(); g.setDrawRange(0, number);
-      const m = new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader: FRAG(dust), transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
-        blendSrc: dust ? THREE.ZeroFactor : THREE.OneFactor, blendDst: dust ? THREE.OneMinusSrcColorFactor : THREE.OneFactor, blendSrcAlpha: dust ? THREE.OneMinusDstAlphaFactor : THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
-      const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = order; group.add(p); return p;
+      const m = new THREE.ShaderMaterial({ uniforms: set, vertexShader, fragmentShader: FRAG(dust), transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
+        blendSrc: dust ? THREE.ZeroFactor : THREE.OneFactor, blendDst: dust ? THREE.OneMinusSrcColorFactor : THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: dust ? THREE.OneMinusSrcAlphaFactor : THREE.OneFactor });
+      const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = order; where.add(p); return p;
     };
-    points = [make(STARS(false), false, tracers.n * amount.each, 0), make(STARS(true), true, tracers.n * amount.each, 1), make(DARK, false, cap, 2), farGalaxies(uniforms)]; group.add(points[3]);
+    cloud = make(soft, half, DARK, false, cap, 2);
+    points = [make(sharp, uniforms, STARS('sharp'), false, tracers.n * amount.each, 0), make(soft, half, STARS('soft'), false, tracers.n, 0), make(soft, { ...half, uEach: { value: 2 } }, STARS('dust'), true, tracers.n * 2, 1), cloud, farGalaxies(uniforms)];
+    sharp.add(points.at(-1));
   }
   function clear() {
     workers.forEach((w) => w.terminate()); workers = []; queue = []; cur = null; asked = 0;
-    points.forEach((p) => { group.remove(p); p.geometry.dispose(); p.material.dispose(); }); points = [];
+    points.forEach((p) => { p.removeFromParent(); p.geometry.dispose(); p.material.dispose(); }); points = [];
     tracers?.dispose(); tracers = null; sheet.visible = false; label.hidden = true;
   }
   const ask = (back = null) => { asked++; workers[0].postMessage({ cmd: 'step', back }, back ? [back.A.buffer, back.B.buffer] : []); };
@@ -211,13 +227,16 @@ export function createCollision({ renderer, scene, rel, low, panel, label, say, 
   // draws the stars; what comes of it is a sheet in the page's scene
   function look({ camera, scale, brightness, minPx, visible }) {
     sheet.visible = S.ready && visible; if (!sheet.visible) return;
-    const u = uniforms; u.uScale.value = scale; u.uMinPx.value = minPx; u.uOrigin.value = S.origin ? 1 : 0;
-    u.uBright.value = brightness * 393216 / tracers.n * 3 / amount.each;       // as bright with fewer stars
-    points[2].visible = S.showDark;
-    renderer.getDrawingBufferSize(pixels); if (light.width !== pixels.x || light.height !== pixels.y) light.setSize(pixels.x, pixels.y);
+    const few = 393216 / tracers.n; uniforms.uOrigin.value = S.origin ? 1 : 0;
+    // as bright with fewer stars: the soft light makes up for all that is missing, a single star only for a part, or one would see the grain
+    uniforms.uScale.value = scale; uniforms.uMinPx.value = minPx; uniforms.uBright.value = brightness * Math.sqrt(few) * 3 / amount.each;
+    half.uScale.value = scale / 2; half.uMinPx.value = 2; half.uBright.value = brightness * few;
+    cloud.visible = S.showDark;
+    renderer.getDrawingBufferSize(pixels); if (sharpLight.width !== pixels.x || sharpLight.height !== pixels.y) { sharpLight.setSize(pixels.x, pixels.y); softLight.setSize(Math.ceil(pixels.x / 2), Math.ceil(pixels.y / 2)); }
     const was = { target: renderer.getRenderTarget(), xr: renderer.xr.enabled, tone: renderer.toneMapping, auto: renderer.autoClear, alpha: renderer.getClearAlpha() }; renderer.getClearColor(wasColor);
-    renderer.xr.enabled = false; renderer.toneMapping = THREE.NoToneMapping; renderer.autoClear = true; renderer.setClearColor(black, 0);
-    renderer.setRenderTarget(light); renderer.render(group, camera); renderer.setRenderTarget(was.target);
+    renderer.xr.enabled = false; renderer.toneMapping = THREE.NoToneMapping; renderer.autoClear = true;
+    renderer.setClearColor(black, 0); renderer.setRenderTarget(sharpLight); renderer.render(sharp, camera);
+    renderer.setClearColor(black, 1); renderer.setRenderTarget(softLight); renderer.render(soft, camera); renderer.setRenderTarget(was.target);
     renderer.xr.enabled = was.xr; renderer.toneMapping = was.tone; renderer.autoClear = was.auto; renderer.setClearColor(wasColor, was.alpha);
   }
 

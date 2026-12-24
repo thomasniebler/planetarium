@@ -2702,6 +2702,7 @@ function afresh() {
   ensureToday(); solar.resetParams();       // the date, and gravity and masses as they are
 }
 const IDEA = {
+  collision: () => collide(),
   wuerzburg: () => startOnEarth(null, { day: true }),
   billiards: () => billiards(true),
   pizza: () => pizza.start(),

@@ -560,6 +560,8 @@ nav.scenes button.ideas-button:hover { color: #000; background: #ffe39a; }
 #ideas .ideas-body { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 2px max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
 #ideas .ideas-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(140px, 23%), 1fr)); gap: 10px; }
 #ideas .idea { display: flex; flex-direction: column; gap: 2px; padding: 0 0 8px; overflow: hidden; text-align: left; font: inherit; color: var(--ink); background: #151b2b; border: 1px solid #33405a; border-radius: 10px; cursor: pointer; touch-action: manipulation; }
+#ideas .idea.big { grid-column: 1 / -1; }
+@media (min-width: 701px) { #ideas .idea.big { grid-column: span 2; grid-row: span 2; } #ideas .idea.big img { flex: 1; min-height: 0; } #ideas .idea.big b { font-size: 18px; } }
 #ideas .idea:is(:hover, :focus-visible) { border-color: #ffd46a; }
 #ideas .idea:active { background: #26304a; }
 #ideas .idea img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; margin-bottom: 4px; background: #0a0e18; }
