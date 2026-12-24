@@ -100,7 +100,7 @@ export function createPicture(renderer, { samples = 4 } = {}) {
       if (m > ${KNEE}) {
         float s = ${KNEE} + ${1 - KNEE} * (1.0 - exp(-(m - ${KNEE}) / ${1 - KNEE}));
         // the colour is kept, but whatever is many times brighter than white loses it, on film and in the eye
-        vec3 soft = mix(c / m, vec3(1.0), 1.0 - exp(-max(m - 1.0, 0.0) * 0.16)) * s;
+        vec3 soft = mix(c / m, vec3(1.0), 1.0 - exp(-max(m - 1.6, 0.0) * 0.16)) * s;
         c = mix(min(c, vec3(1.0)), soft, uK);
       }
       c = toScreen(c);

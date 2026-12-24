@@ -2506,7 +2506,7 @@ function frame(now, xrFrame) {
     shipView.render(renderer, camera.aspect, dtReal, showShip, shipInfo?.thrust, 1 - smooth(120, 700, ground.alt), pizza.cargo);
   }
   // the ground has a picture of its own (surface/post.js): the more of it one sees, the less is done here
-  if (picture?.on) picture.end({ k: 1 - ground.fade, glow: (0.55 - 0.43 * (holeInfo?.near ?? 0)) * (1 - 0.6 * smooth(0.04, 0.12, glare?.front ? glare.r : 0)), most: glare || nearSun ? 40 : 7, sun: glare, time: now / 1000 });
+  if (picture?.on) picture.end({ k: 1 - ground.fade, glow: (0.55 - 0.43 * (holeInfo?.near ?? 0)) * (1 - 0.88 * smooth(0.04, 0.12, glare?.front ? glare.r : 0)), most: glare || nearSun ? 40 : 7, sun: glare, time: now / 1000 });
   if (hudTick-- <= 0) {
     updateGravity(fadeNear > 0.5, z);
     if (craft.local) updateLocalShipHud();

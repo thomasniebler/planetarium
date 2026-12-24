@@ -16,6 +16,7 @@ import { createBelts, ringRows } from './belts.js';
 import { createDots, smooth } from './dots.js';
 import { beltsOf, moonsOf } from '../galaxy/debris.js';
 import { createBaker, TEX } from '../textures.js';
+import { createCorona, lightSun, sunMaterial } from './sun-look.js';
 import { AU_KM, MSUN_KG } from '../bodies.js';
 import { EQ2SCENE } from '../galaxy/skymath.js';
 import { ellipsePoint } from '../galaxy/planetmath.js';
@@ -37,30 +38,13 @@ function glowTexture() {
   x.fillStyle = g; x.fillRect(0, 0, 128, 128);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-function starMat(color) {
-  return new THREE.ShaderMaterial({
-    uniforms: { uCol: { value: new THREE.Color(...color) } },
-    vertexShader: `${LOG_V} varying vec3 vN; varying vec3 vV; varying vec3 vP;
-      void main(){ vP=position; vec4 mv=modelViewMatrix*vec4(position,1.0); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv;
-        #include <logdepthbuf_vertex>
-      }`,
-    fragmentShader: `${LOG_F} uniform vec3 uCol; varying vec3 vN; varying vec3 vV; varying vec3 vP;
-      float h(vec3 p){ return fract(sin(dot(floor(p), vec3(12.9898,78.233,45.164)))*43758.5453); }
-      void main(){
-        #include <logdepthbuf_fragment>
-        float mu=max(dot(normalize(vN),normalize(vV)),0.0);
-        float g=0.85+0.15*h(vP*40.0);                          // granulation, coarse
-        gl_FragColor=vec4(uCol*(0.55+0.6*pow(mu,0.45))*g*1.3, 1.0);   // limb darkening
-      }`,
-  });
-}
-
 export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 1e-3, 1e10);
   const light = new THREE.PointLight(0xffffff, 3.3, 0, 0);
   scene.add(light, new THREE.AmbientLight(0xffffff, 0.03));
   const sphere = LOW ? new THREE.SphereGeometry(1, 64, 32) : new THREE.SphereGeometry(1, 128, 64);
+  const clock = { value: 0 }, axis = new THREE.Vector3();
   const bake = createBaker(renderer), glowTex = glowTexture();
   const origin = [0, 0, 0];
   let it = null, layout = null, t = 0, bodies = [], bakeQueue = [], sim = null, pilot = null, starGone = false, belts = null, beltList = [], dots = null, listeners = null, glow = 0;
@@ -73,6 +57,7 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
       b.mesh.material.map?.dispose(); b.mesh.material.normalMap?.dispose(); b.mesh.material.emissiveMap?.dispose(); b.mesh.material.dispose();
       if (b.clouds) { b.clouds.material.map?.dispose(); b.clouds.material.dispose(); }
       if (b.glow) { scene.remove(b.glow); b.glow.material.dispose(); }
+      if (b.corona) { scene.remove(b.corona); b.corona.geometry.dispose(); b.corona.material.dispose(); }
       b.label.remove();
     }
     belts?.dispose(); dots?.dispose(); listeners?.abort(); belts = dots = listeners = null; beltList = []; glow = 0;
@@ -114,9 +99,10 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
     bodies = defs.map((def, i) => {
       const group = new THREE.Group(), b = { def, i, group, radiusAU: sim.radius[i] };
       if (i === 0) {
-        b.mesh = new THREE.Mesh(sphere, starMat(sc));
+        b.mesh = new THREE.Mesh(sphere, sunMaterial({ LOG_V, LOG_F, LOW, time: clock, color: sc }));
         b.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(...sc), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
         scene.add(b.glow);
+        if (!LOW) { b.corona = createCorona({ LOG_V, LOG_F, time: clock, star: true }); scene.add(b.corona); }
       } else {
         b.mesh = new THREE.Mesh(sphere, new THREE.MeshStandardMaterial({ color: new THREE.Color(...def.tint), roughness: 1 }));
         bakeQueue.push(b);
@@ -268,6 +254,7 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
     },
     // plain: only the bodies and belts (the free camera's view draws orbits, dots and names itself)
     layout(dt, { labels = true, plain = false, fade = 1, showBelts = true } = {}) {
+      clock.value += dt;
       if (!it) return;
       const w = innerWidth, h = innerHeight, dist = Math.hypot(origin[0], origin[1], origin[2]) / U; // from the star, AU
       const pxPerRad = h / 2 / Math.tan((camera.fov * Math.PI) / 360);
@@ -298,6 +285,8 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
         if (b.glow) {
           b.glow.visible = !starGone && glow > 0.003; b.glow.material.opacity = glow; b.glow.position.copy(b.group.position);
           b.glow.scale.setScalar(Math.max(sim.radius[0] * U * 8, b.group.position.length() * 0.05));
+          if (b.corona) b.corona.visible = false;
+          if (b.glow.visible) lightSun({ mesh: b.mesh, glow: b.glow, corona: b.corona, camera, at: b.group.position, R: sim.radius[0] * U, axis: axis.set(0, 1, 0), k: glow });
         }
         // names: a planet once it stands clear of its star, a moon once it stands clear of its planet
         let show = labels && b.group.visible && i > 0 && (b.size / away) * pxPerRad > 14 && !(plain && !b.def.moon); // (the star's own name comes from the sky)

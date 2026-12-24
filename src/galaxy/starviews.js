@@ -34,7 +34,7 @@ export function createStarViews({ scene, sky, low = false, slots = 3 }) {
         float mu = max(dot(normalize(vN), normalize(vV)), 0.0);
         vec3 c = uColor * v * (0.4 + 0.6 * pow(mu, 0.55));
         c = mix(c, uColor * 1.15 + 0.1, 0.4 * smoothstep(0.9, 1.3, v)); // the hottest spots are brighter
-        gl_FragColor = vec4(c * (0.95 + uHdr * mix(0.3, 7.0, uHot)) * uOpacity, 1.0);      // far off it burns out, close up one looks through a filter
+        gl_FragColor = vec4(c * (0.95 + uHdr * mix(0.3, 14.0, uHot)) * uOpacity, 1.0);      // far off it burns out, close up one looks through a filter
       }`,
     transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
   });
@@ -85,7 +85,7 @@ export function createStarViews({ scene, sky, low = false, slots = 3 }) {
         if (!s.ball.visible) return;
         const col = blackBodyRGB(st.T);
         const u = s.ball.material.uniforms;
-        u.uColor.value.setRGB(col[0], col[1], col[2]); u.uTime.value = time; u.uOpacity.value = f; u.uCool.value = smooth(4500, 3300, st.T) * smooth(10, 100, st.rSun); u.uHot.value = 1 - smooth(20, 130, px);
+        u.uColor.value.setRGB(col[0], col[1], col[2]); u.uTime.value = time; u.uOpacity.value = f; u.uCool.value = smooth(4500, 3300, st.T) * smooth(10, 100, st.rSun); u.uHot.value = 1 - smooth(60, 260, px);
         s.ball.position.copy(world); s.ball.scale.setScalar(R); s.ball.updateMatrixWorld();
         s.glow.position.copy(world); s.glow.scale.setScalar(R * (5 + 3 * smooth(6000, 20000, st.T)));
         s.glow.material.color.setRGB(col[0], col[1], col[2]); s.glow.material.opacity = (HDR.used ? 0.3 : 0.8) * f;
