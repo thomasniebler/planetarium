@@ -64,7 +64,7 @@ import { loadPlace, placeAt, placeNear, placeInReach, placeStart, offsetFrom, po
 import { createExoLayer } from '../solar/exolayer.js';
 import { cityWorlds, worldOf } from './exoworlds.js';
 import { inventSystem } from './starsystems.js';
-import { BODIES } from '../bodies.js';
+import { BODIES, untouched } from '../bodies.js';
 import { WORLDS } from '../solar/worlds.js';
 import { createGalaxyViews } from './galaxyviews.js';
 import { createSStars } from './sstars.js';
@@ -224,12 +224,14 @@ async function start() {
   mw?.restart(); mwWanted = 0;
   loadingEl.textContent = 'Placing galaxies…';
   loadingEl.classList.remove('done');
-  await new Promise((r) => setTimeout(r, 30));
   const H = new Halos(GALAXIES, { friction: params.friction });
   H.setMassMult(iMW, params.mwMass); H.setMassMult(iM31, params.m31Mass);
   initialHalos(H, GALAXIES, { m31Tangential: params.m31Tangential, m31Radial: params.thrown });
-  S = buildStars(H, GALAXIES, QUALITY);
+  // it is today at once, not only when the stars stand there: until then the page would hide the planets again from whoever goes there
   halo = { pos: H.pos.slice(), vel: H.vel.slice(), t: 0 };
+  gal.forEach((b) => { b.count = 0; b.head = 0; b.lastT = -1e9; b.pos.set(H.pos[3 * b.i], H.pos[3 * b.i + 2], -H.pos[3 * b.i + 1]); });
+  await new Promise((r) => setTimeout(r, 30));
+  S = buildStars(H, GALAXIES, QUALITY);
   posArr = new Float32Array(3 * S.n); valArr = new Float32Array(S.n);
   copyPos(0, S.pos); valArr.set(S.val);
   if (points) { scene.remove(points); points.geometry.dispose(); }
@@ -246,7 +248,6 @@ async function start() {
     const side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize();
     camera.position.copy(side.multiplyScalar(-1).add(new THREE.Vector3(0, 0.45, 0)).setLength(Number(query.get('dist') ?? 1100)));
   }
-  gal.forEach((b) => { b.count = 0; b.head = 0; b.lastT = -1e9; b.pos.set(H.pos[3 * b.i], H.pos[3 * b.i + 2], -H.pos[3 * b.i + 1]); });
   events = []; watch = { prev: Infinity, falling: false, mergedSince: null, lmcPrev: Infinity, lmcFalling: false, lmcDone: false };
 
   pool?.terminate();
@@ -270,6 +271,7 @@ function copyPos(a, pos) {
 }
 const onSlice = (a, pos) => copyPos(a, pos);
 function onAll(data) {
+  if (!ready) return;      // (a step of the run before)
   points.geometry.attributes.position.needsUpdate = true;
   if (!collision.ready) { moved({ pos: data.halos.pos, vel: data.halos.vel, t: data.t }); watchEvents(); }
 }
@@ -344,7 +346,7 @@ const skyReady = createRealSky({ scene, camera, labelRoot, low: LOW, rel, onPick
 
 // The real sky is known for today only: before showing it, go back to today and hold time.
 function ensureToday() {
-  if (!solar.owns) params.paused = true;
+  if (!solar.owns) pause.release();      // (held by the page, not by hand: back home the planets run on)
   params.rewind = 0; rewinding = 0;
   if (halo && halo.t > 0.02 && ready) start();
   collision.stop();      // (one that is still being put together has not moved the time yet)
@@ -355,7 +357,7 @@ const unitOf = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x /
 
 // home: a star to stand at instead of the Sun ("the sky from Vega"); only its place matters
 function setEarth(on, home = null) {
-  landing = null;
+  landing = visiting = null;
   if (on === sight.on && home === sight.home) return;
   if (on) {
     if (!sky) { skyReady.then(() => sky && setEarth(true, home)); return; }
@@ -411,7 +413,7 @@ function walkFromHere() {
   startOnEarth();
 }
 const setMode = (mode) => {
-  landing = null;
+  landing = visiting = null;
   if (mode === 'ship' && onSurface && surface?.active && surface.descent.canFly) { surface.takeoff(true); return; }
   const w = leaveSurface();
   if (mode === 'walk') { if (w) landOn(w.body, w.u, w.layer); else walkFromHere(); return; }
@@ -421,7 +423,7 @@ const setMode = (mode) => {
 
 // The spaceship takes over the camera where it is. The world stays at today while flying.
 function setShip(on) {
-  landing = null;   // whoever goes elsewhere while the maps are still loading does not want to land any more
+  landing = visiting = null;   // whoever goes elsewhere while the maps are still loading does not want to land any more
   if (on === craft.on) return;
   if (on) {
     solar.stopAging();
@@ -515,6 +517,7 @@ const satItem = (k, s) => ({ kind: 'sat', name: 'Satellite', title: s.nameOf(k),
 // whoever wants to go there first has to have it there
 const seat = (name) => {
   if (rockIndex(name) >= 0) solar.seatRock(name);
+  else if (name === 'Satellite') { if (!solar.alive(solar.indexOf(name))) solar.seatSat(0); }      // (any one will do for whoever names none)
   else { const r = craft.local === 'exo' && starRock(name); if (r && r.star.toLowerCase() === exoHost.name.toLowerCase()) exoLayer.seatRock(r.id); }
 };
 // the same round another star, while one is there: exoLayer's axes are the page's own
@@ -674,7 +677,9 @@ function setThrottle(v) { if (craft.local) LL().pilot.state.throttle = v; else s
 // Fly to a star, a planet or moon, the black hole, a nebula, a galaxy – from anywhere to anywhere, without a cut.
 function travel(name) {
   if (onSurface || vr.state.presenting || !sky) return false;
-  seat(name); let body = null, it = null;
+  visiting = null; seat(name); let body = null, it = null;
+  const gone = craft.local === 'exo' ? -1 : solar.indexOf(name) ?? -1;
+  if (gone > 0 && !solar.alive(gone)) { toast(name === 'Satellite' ? 'Switch on the satellite swarm first.' : `${name} is not there just now.`); return false; }
   const local = craft.local ? localIndex(name) : undefined, solarName = SOLAR_NAMES.has(name) && name !== 'Sun';
   if (local === undefined) {
     if (solarName) { body = name; it = sky.find('Sun'); }
@@ -703,7 +708,8 @@ function travel(name) {
 let visiting = null;
 const visitCities = () => (exo ? (knownCities ??= cityWorlds(exo.hosts.map((h) => h.system))) : NO_CITIES);
 async function visit(name) {
-  if (onSurface || vr.state.presenting || !sky || !exo || !deep) return false;
+  if (onSurface) { toast('Take off first: only the ship can go there.'); return null; }
+  if (vr.state.presenting || !sky || !exo || !deep) return false;
   seat(name);
   if (SOLAR_NAMES.has(name) || name === 'Sun') return landHere('sun', name === 'Sun' ? 'Earth' : name);
   const token = visiting = { name }, small = sky.find(name) ? null : starRock(name);      // (a small body of another star: to the star first)
@@ -711,7 +717,7 @@ async function visit(name) {
   if ((!it && /^SDSS /i.test(name)) || it?.kind === 'web') {
     toast('Looking it up in the galaxy survey…', 8);
     await cosmos.ensure();
-    if (visiting !== token || onSurface) return false;
+    if (visiting !== token || onSurface) return null;      // (somebody has gone elsewhere meanwhile)
     it ??= sky.find(name) ?? null;
   }
   if (it?.kind === 'con') it = null;      // (a constellation is no place, but Andromeda is also a galaxy)
@@ -1010,7 +1016,7 @@ function focusPoint(v) {
   return k >= 0 ? v.copy(gal[k].pos) : v.addVectors(gal[iMW].pos, gal[iM31].pos).multiplyScalar(0.5);
 }
 function setFocus(name, destination = null) {
-  seat(name);
+  visiting = null; seat(name);
   if (pickCard && pickCard.item?.name !== name) pickCard.hide();
   trackedPlanet = null;
   if (name === '–') return;
@@ -1250,7 +1256,7 @@ async function collide(way = 'measured') {
   toastUntil = 0; refreshGui();
   return true;
 }
-function endCollision() { if (!collision.on) return false; collision.stop(); params.paused = true; start(); setFocus('Milky Way'); emitApi('collision', { what: 'end' }); return true; }
+function endCollision() { if (!collision.on) return false; collision.stop(); pause.release(); start(); setFocus('Milky Way'); emitApi('collision', { what: 'end' }); return true; }
 collision.onWay((way) => { if (way) collide(way); else endCollision(); });
 collision.onHold(() => { params.paused = !params.paused; pause.manual(); });
 function cinemaFrame(dt) {
@@ -1733,7 +1739,8 @@ function fireLaser() {
 function shootOddity(o) {
   solar.shootOdd(o); endTrip(); LL().pilot.state.aim = -1;
   emitApi('destroyed', { body: ODDITIES[o].name, moons: [] });
-  toast(o === 0 ? 'You shot the Roadster. The warranty does not cover lasers. Starman kept both hands where you could see them. R brings everything back.'
+  toast(ODDITIES[o].sat ? `You shot ${ODDITIES[o].title}. The ground station will spend a week looking for the mistake in its own software. R brings everything back.`
+    : o === 0 ? 'You shot the Roadster. The warranty does not cover lasers. Starman kept both hands where you could see them. R brings everything back.'
     : 'You destroyed Russell’s teapot. Now nobody can prove it was ever here. R brings everything back.', 10);
 }
 // Two ways to ruin the Solar system. From anywhere: the camera or the ship goes there first.
@@ -1742,6 +1749,7 @@ let prank = null;
 function atHome(run, chase = false) {
   if (!chase && !onSurface) moonChase.end();
   if (onSurface) { toast('Not while you are standing on something. Take off first.'); return false; }
+  visiting = null; pickCard.hide();
   if (craft.on) setShip(false);
   if (sight.on) setEarth(false);
   if (solar.owns) { run(); return true; }
@@ -1978,7 +1986,7 @@ function endDescent() {
 }
 // On foot at once, without a flight. u: the place on the body's map; token: whoever goes elsewhere in the meantime wins
 async function landOn(i, u, layer = craft.local === 'exo' ? 'exo' : 'sun', { token = {}, top = null, view = null } = {}) {
-  landing = token; solar.stopAging();
+  landing = token; visiting = null; solar.stopAging();
   const { lat, lon } = siteLatLon(u), near = layer === 'sun' && i === solar.EARTH ? placeNear(lat, lon - 180) : null;
   const [place] = await Promise.all([near && measure(near.dir).then(async (p) => { if (p) { const o = offsetFrom(p, lat, lon - 180); await loadHouses(p, o.x, o.z, 1500); } return p; }), layer === 'sun' && (i === solar.EARTH ? solar.earthMaps : i === solar.MARS ? solar.marsMaps : solar.mapped(i)), readySurface()]);
   if (token !== landing || onSurface) return;
@@ -2044,7 +2052,7 @@ const visitors = meetKey ? createVisitors({
 // ahead while one looks at the planets, the ground does not change with it, and only the light may differ between visitors
 function asEverybodySees(layer) {
   const L = layer === 'exo' ? exoLayer : solar, s = L.sim; if (s.gMult !== undefined && s.gMult !== 1) return false;
-  for (let i = 0; i < s.n; i++) if (!s.defs[i].guest && (!s.alive[i] || (s.massMult?.[i] ?? 1) !== 1)) return false;
+  if (!untouched(s)) return false;
   return layer === 'exo' || (!solar.sunGone && !solar.angry && !solar.aging && !solar.billiards.thrown && !solar.terra && solar.terraTo === null && !solar.tearing && !histories.away);
 }
 if (visitors) {
@@ -2408,7 +2416,7 @@ function resumeShipAt({ layer, body: i, up }) {
 // the astronaut's day starts in Würzburg, next to the ship, with a crate for Mars
 // to: another place on the Earth, { lat, lon } in degrees
 async function startOnEarth(to = null, { day = false } = {}) {   // day: not at night, the clock is put forward for that
-  solar.stopAging();
+  visiting = null; solar.stopAging();
   if (craft.on) setShip(false);
   if (sight.on) setEarth(false);
   const token = landing = {};
@@ -3008,7 +3016,7 @@ window.planetarium = api;
 // "What can I do here?" (src/ideas.js). Whoever picks something there gets it, whatever they are in the middle of: all of
 // it ends first, and the Solar system is as it stands today
 function afresh() {
-  expedition.pause(); office.hide();
+  expedition.pause(); office.hide(); pickCard.hide(); visiting = null; toastUntil = 0;
   if (collision.on) endCollision();
   encounter.close(); greening++; growing = null; wantFrontier = false;      // also what is still loading
   pizza.cancel(); lateral.close(); histories.close();
@@ -3021,6 +3029,7 @@ function afresh() {
   if (sky) sceneToEq(camera.position.clone().sub(sunWorld).multiplyScalar(1000).toArray()).forEach((x, k) => { sky.state.camLocal[k] = x; }); // findLife() looks from here
   moonChase.end(); solar.stopAging(); solar.noSwarm(); solar.billiards.turn(false);
   ensureToday(); solar.resetParams();       // the date, and gravity and masses as they are
+  params.paused = false; pause.manual();    // whatever was held: what one picks shall move
 }
 const IDEA = {
   expedition: () => { ideas.hide(); office.show(); },
@@ -3086,7 +3095,7 @@ start().then(() => skyReady).then(() => {
   if (query.has('phobos')) phobos();
   if (query.has('collision')) collide(query.get('collision') || undefined).catch((e) => toast(e.message)); // ?collision, ?collision=headon
   if (query.has('encounter')) startEncounter(query.get('encounter') || undefined).catch(() => {}); // ?encounter, ?encounter=newest
-  if (query.has('land')) { const go = () => (deep && exo ? visit(query.get('land')).then((ok) => { if (!ok) toast(`${query.get('land')} is not known here.`); }) : setTimeout(go, 200)); go(); }      // ?land=Shapley Supercluster: all the way down
+  if (query.has('land')) { const go = () => (deep && exo ? visit(query.get('land')).then((ok) => { if (ok === false) toast(`${query.get('land')} is not known here.`); }) : setTimeout(go, 200)); go(); }      // ?land=Shapley Supercluster: all the way down
   if (query.has('trip')) travel(sky?.find(query.get('trip'))?.name ?? query.get('trip')); // ?trip=Proxima Centauri: all the way from the planets
   if (query.has('meet') && !visitors) toast('This invitation has no key, so nobody would see you there. Ask for a new one.', 7);
   if (visitors && query.has('meet')) followInvitation();

@@ -651,7 +651,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   } });
   // the inner planets from above, filling the picture
   function table() {
-    stopAging();
+    stopAging(); endTear();
     if (params.magnification < 50) { params.magnification = 100; refreshGui(); }
     setFocus(0); flyDist = (1.9 * U) / (Math.tan((camera.fov * Math.PI) / 360) * Math.min(1, camera.aspect)); flyDir = new THREE.Vector3(0, 0.82, 0.57);
   }

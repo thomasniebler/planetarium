@@ -132,7 +132,8 @@ export function createApi(adapter) {
       try { return await Promise.race([once('arrive', (ev) => ev.trip === trip, timeoutMs, arrival.signal), interrupted]); } finally { off(); arrival.abort(); }
     },
     async visit(name, timeoutMs = 600000) {
-      if (!await adapter.visit(String(name))) throw new Error(`${name}: nothing to land on`);
+      const going = await adapter.visit(String(name));
+      if (!going) throw new Error(going === null ? `no journey to ${name}: something else came first, or one still stands on the ground` : `${name}: nothing to land on`);
       return once('land', () => true, timeoutMs);
     },
     pick: (x, y) => adapter.pick(Number(x), Number(y)),

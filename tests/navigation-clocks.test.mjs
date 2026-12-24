@@ -73,3 +73,12 @@ test('provenance distinguishes assumptions, missing data and generated planets',
   assert.equal(evidence({ kind: 'glob' })[0][0], 'Simulated');
   assert.deepEqual(evidence(null, true).map(r => r[0]), ['Measured', 'Unknown']);
 });
+
+test('after the galaxies have run by hand, the planets run on for whoever comes home', () => {
+  const p = { paused: false }, token = cameraPause(p);
+  token.release(); p.paused = false; token.manual();        // out to the galaxies, and the collision starts their clock
+  assert.equal(token.release(), true);                      // back to today: held by the page
+  token.release();                                          // (asked for more than once on the way)
+  token.resume();
+  assert.equal(p.paused, false);
+});
