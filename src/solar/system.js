@@ -280,7 +280,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     b.mesh.material.dispose(); b.mesh.material = mat; b.world = { u, mat, full: null, version: 0 };
   }
   function mapGiant(b) {
-    const u = giantUniforms(GIANTS[b.def.name], b.def.oblate), mat = airy(b, patchGiant(new THREE.MeshStandardMaterial({ map: giants.small(b.def.name), metalness: 0, roughness: 1 }), u, LOW));
+    const u = giantUniforms(GIANTS[b.def.name], b.def.oblate), mat = airy(b, patchGiant(new THREE.MeshStandardMaterial({ map: giants.small(b.def.name), color: new THREE.Color().setScalar(GIANTS[b.def.name].dim ?? 1), metalness: 0, roughness: 1 }), u, LOW));
     if (b.def.ring?.style === 0) { u.tRing = b.ring.material.uniforms.tRing; u.uRing.value = b.ring.material.uniforms.uRing.value; }        // (Uranus' rings are too narrow for a shadow one could see)
     b.mesh.material.dispose(); b.mesh.material = mat; b.giant = { u, mat, full: null, moons: BODIES.map((d, i) => i).filter((i) => BODIES[i].parent === b.def.name).slice(0, MOONS) };
   }

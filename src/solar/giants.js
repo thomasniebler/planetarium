@@ -7,9 +7,10 @@ import { RING_GLSL } from './rings.js';
 
 // In the order of the pictures in giants.webp. minnaert: how much the edge darkens in red, green and blue, as measured in
 // the exposures (1: like a ball of plaster, 0.5: not at all at full light; Uranus and Neptune in red a little more than measured, where the telescope's blur flattens the edge); wild: how much made-up fine structure there is
-// where the map ends; relief: the bright clouds stand a little higher (invented, it shows along the edge of the night)
+// where the map ends; relief: the bright clouds stand a little higher (invented, it shows along the edge of the night);
+// dim: so much darker than measured, or the white zones would run out of the screen's range and lose their colours
 export const GIANTS = {
-  Jupiter: { minnaert: [1.0, 0.95, 0.85], wild: 1, relief: 0.5 }, Saturn: { minnaert: [0.85, 0.78, 0.6], wild: 0.5, relief: 0.2 },
+  Jupiter: { minnaert: [1.0, 0.95, 0.85], wild: 1, relief: 0.5, dim: 0.82 }, Saturn: { minnaert: [0.85, 0.78, 0.6], wild: 0.5, relief: 0.2, dim: 0.82 },
   Uranus: { minnaert: [0.74, 0.77, 0.8], wild: 0.12, relief: 0 }, Neptune: { minnaert: [0.76, 0.79, 0.82], wild: 0.3, relief: 0.1 },
 };
 const NAMES = Object.keys(GIANTS), BASE = `${import.meta.env?.BASE_URL ?? '/'}worlds/`;
