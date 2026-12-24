@@ -53,10 +53,10 @@ Scripts: `await planetarium.parallel(3)`, `planetarium.goHome()`.
 **Search → Milky Way × Andromeda**, `?collision`, Physics → *Collide*, or the big picture under *What can I do here?* `src/nbody/` calculates
 the collision with a self-consistent N-body model, in place of the page's rigid haloes (see [The simulation](#the-simulation-the-future)).
 
-- **What pulls:** 36,000 particles (100,000 with a graphics card of its own, 12,000 without any graphics chip): dark halo, bulge and disc of both
+- **What pulls:** 36,000 particles (100,000 with a graphics card of its own, 8,000 without any graphics chip): dark halo, bulge and disc of both
   galaxies, every one pulling on all others through a Barnes–Hut tree (θ 0.9, softening 0.4 kpc) and a leapfrog of one million years, in web workers, with
   a WebAssembly SIMD kernel. Nobody tells the galaxies to brake or to merge: orbital energy goes into the haloes by itself.
-- **What one sees:** 98,000 to 393,000 stars without mass that follow the same tree on the graphics card. Each is drawn as up to three points. New stars, glowing
+- **What one sees:** 98,000 stars without mass (393,000 with such a card) that follow the same tree on the graphics card. Each is drawn as up to three points. New stars, glowing
   gas and dust are drawn stronger where it is crowded, by a rule of thumb: there is no gas pressure and no starburst in the calculation.
 - **How it starts:** haloes and bulges from Eddington's formula (Hernquist profiles), discs with their measured tilt, masses and paths of the page's
   model until the centres are 200 kpc apart. Triangulum and the Magellanic Clouds are left out. With them, a collision within ten billion years is only about as likely as a coin toss

@@ -1022,7 +1022,7 @@ async function throwAndromeda() {
 // --- Milky Way and Andromeda, with the gravity of every particle on every other (src/nbody) -------------------------------
 // It takes the place of the simple model above, from shortly before they meet; "back to today" ends it.
 let cinema = false;        // the camera keeps both in the picture, until somebody takes hold of it
-const collision = createCollision({ renderer, scene, rel, low: LOW, panel: document.getElementById('collision'), label: Object.assign(document.createElement('div'), { className: 'label', textContent: 'The Sun, perhaps', hidden: true }),
+const collision = createCollision({ renderer, scene, rel, low: LOW, high: HIGH, panel: document.getElementById('collision'), label: Object.assign(document.createElement('div'), { className: 'label', textContent: 'The Sun, perhaps', hidden: true }),
   say: toast, emit: (d) => emitApi('collision', d), size: query.has('particles') ? { n: Math.max(4000, Math.min(200000, Number(query.get('particles')) || 0)), stars: Math.max(8192, Math.min(1048576, Number(query.get('stars')) || 131072)), each: 3 } : null,
   onState(c) { const pos = Float64Array.from(halo.pos), vel = Float64Array.from(halo.vel); pos.set(c.where); vel.set(c.going); moved({ pos, vel, t: c.t }); },
   onEnd: () => start() });

@@ -6,6 +6,7 @@ import { REL_GLSL } from '../galaxy/relativity.js';
 import { WORKERS } from '../common/gfx.js';
 import { KMS, rng } from '../galaxy/units.js';
 import { DT, WAYS } from './pair.js';
+import { createPacer } from './pacer.js';
 import { canTrace, createTracers } from './tracers.js';
 
 const KPC_LY = 3261.56;
@@ -41,10 +42,11 @@ const STARS = (what) => /* glsl */ `${COMMON}
     if (kind < 0.5) { col = mix(vec3(1.0, 0.72, 0.46), vec3(1.0, 0.92, 0.84), h); inten = 0.055 * spark; }
     else if (kind < 1.5) { col = mix(vec3(1.0, 0.60, 0.26), vec3(1.0, 0.82, 0.56), h); inten = 0.05 * spark; }
     else if (kind < 2.5) { col = mix(vec3(0.20, 0.46, 1.0), vec3(0.55, 0.78, 1.0), h); inten = (0.10 + 0.30 * min(crowd, 5.0)) * arms * spark; }`,
-    soft: `cap = 64.0; float wide = clamp(pow(max(crowd, 1e-5), -0.3333), 0.6, 5.0);      // the fewer there are, the wider each is spread: no grain
-    if (kind < 0.5) { col = vec3(1.0, 0.74, 0.50); size = 3.0 * wide; inten = 0.026 / (size * size); }
+    soft: `cap = 64.0; float wide = clamp(pow(max(crowd, 1e-5), -0.3333), 0.6, 4.5), faint = pow(wide, 0.8);      // the fewer there are, the wider each is spread: no grain. Torn-out arms are shown brighter than they are
+   
+    if (kind < 0.5) { col = vec3(1.0, 0.74, 0.50); size = 3.0 * wide; inten = 0.026 * faint / (size * size); }
     else if (kind < 1.5) { col = vec3(1.0, 0.62, 0.28); size = 2.0 * wide; inten = 0.030 / (size * size); }
-    else if (kind < 2.5) { col = vec3(0.24, 0.50, 1.0); size = 2.3 * wide; inten = (0.022 + 0.040 * min(crowd, 4.0)) * arms / (size * size); }
+    else if (kind < 2.5) { col = vec3(0.24, 0.50, 1.0); size = 2.3 * wide; inten = (0.022 * faint + 0.040 * min(crowd, 4.0)) * arms / (size * size); }
     else if (kind < 3.5) { col = mix(vec3(1.0, 0.12, 0.34), vec3(1.0, 0.38, 0.58), h); inten = 0.42 * smoothstep(0.7, 3.0, crowd) * (1.0 - 0.7 * smoothstep(6.0, 14.0, crowd)) * h * h; size = 0.20 + 0.40 * h; }`,
     // (no dust to speak of where it is crowded most, in the bulge)
     dust: `cap = 90.0;
@@ -113,7 +115,7 @@ const SHOW = /* glsl */ `
 
 // how much a device gets: particles that pull, stars to look at, and how many points each star is drawn as
 export function sizeFor({ low, high }) {
-  if (low) return { n: 12000, stars: 32768, each: 2 };                   // no graphics chip at all
+  if (low) return { n: 8000, stars: 24576, each: 2 };                    // no graphics chip at all
   return high ? { n: 100000, stars: 393216, each: 3 } : { n: 36000, stars: 98304, each: 3 };       // a graphics card of its own, or a phone, a tablet, a laptop
 }
 
@@ -127,10 +129,10 @@ export function createCollision({ renderer, scene, rel, low, high, panel, label,
     transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }));
   sheet.frustumCulled = false; sheet.visible = false; scene.add(sheet);
   const pixels = new THREE.Vector2(), black = new THREE.Color(0), wasColor = new THREE.Color();
-  let workers = [], tracers = null, points = [], uniforms = null, half = null, cloud = null, queue = [], cur = null, generation = 0, rows = 8, asked = 0, owed = 0, ahead = 0, pace = 0.05, lastStep = 0, rateFrom = null, near = null;
+  let workers = [], tracers = null, points = [], uniforms = null, half = null, cloud = null, queue = [], cur = null, generation = 0, pacer = createPacer(1), asked = 0, owed = 0, ahead = 0, pace = 0.05, lastStep = 0, rateFrom = null, near = null;
 
   function build(stars, count, cap) {
-    tracers = createTracers(renderer, stars, cap);
+    tracers = createTracers(renderer, stars, cap); pacer = createPacer(tracers.rows);
     uniforms = { tPlace: { value: null }, tSpeed: { value: null }, tA: { value: tracers.nodesA }, tB: { value: tracers.nodesB }, uNodes: { value: 0 }, uAhead: { value: 0 }, uScale: { value: 1 }, uBright: { value: 1 }, uMinPx: { value: 1.5 }, uOrigin: { value: S.origin ? 1 : 0 }, uEach: { value: amount.each }, ...rel };
     half = { ...uniforms, uScale: { value: 1 }, uMinPx: { value: 1.5 }, uBright: { value: 1 }, uEach: { value: 1 }, uDust: { value: 98304 / tracers.n } };       // (as thick with more of it)
     const make = (where, set, vertexShader, dust, number, order) => {
@@ -155,7 +157,7 @@ export function createCollision({ renderer, scene, rel, low, high, panel, label,
     stop();
     if (!Object.hasOwn(WAYS, way)) return Promise.reject(new Error(`${way}: not a way to begin (${Object.keys(WAYS).join(', ')})`));
     if (!canTrace(renderer)) { say('This needs a graphics card that can calculate with floating-point textures. Yours says it cannot.', 8); return Promise.resolve(false); }
-    const gen = ++generation; near = null; rows = 8; rateFrom = null;
+    const gen = ++generation; near = null; rateFrom = null;
     Object.assign(S, { on: true, ready: false, way, steps: 0, books: null, dark: true, passes: [], merged: null, rate: 0 });
     const count = Math.max(1, WORKERS);
     workers = Array.from({ length: count }, () => new Worker(new URL('./collision.worker.js', import.meta.url), { type: 'module' }));
@@ -201,8 +203,7 @@ export function createCollision({ renderer, scene, rel, low, high, panel, label,
     if (!S.ready) return;
     const wait = S.steps * DT;
     if (running) owed = Math.min(owed + dt * speed, 3 * DT + dt * speed); else owed = 0;
-    // as many rows per picture as leave it fluid: grows while there is time, shrinks fast when there is not
-    if (dt > 0.024) rows = Math.max(Math.ceil(tracers.rows / 16), Math.floor(rows * 0.8)); else if (cur) rows = Math.min(4 * tracers.rows, rows + Math.max(1, rows >> 4));
+    const rows = running && (cur || queue.length) ? pacer.next(dt) : pacer.rows;
     let left = all ? Infinity : rows;
     while (left > 0) {
       if (!cur) {
@@ -250,7 +251,7 @@ export function createCollision({ renderer, scene, rel, low, high, panel, label,
       <p><b>Computed:</b> <span class="nb-n"></span> particles of dark matter, stars and gas clouds, and every one pulls on every other (Barnes–Hut tree, leapfrog, one million years per step). Nobody told the galaxies to merge: their haloes brake each other. <span class="nb-s"></span> stars without mass of their own follow that gravity on your graphics card; each is drawn as a few points.</p>
       <p><b>Measured:</b> where Andromeda is and how it moves (van der Marel et al. 2012), and how both discs are tilted. The masses are estimates. The quiet flight until they are 650,000 light-years apart is taken from the page’s simpler model.</p>
       <p><b>Not certain:</b> with today’s measurements and the pull of the Triangulum galaxy and the Large Magellanic Cloud, which are left out here, a collision within 10 billion years is only about as likely as a coin toss (<a href="https://www.nature.com/articles/s41550-025-02563-1" target="_blank" rel="noopener">Sawala et al. 2025</a>). This is one possible future.</p>
-      <p><b>Made up:</b> colours. New stars (blue), glowing gas (pink) and dust get stronger where it is crowded, by a rule of thumb; there is no gas pressure here and no starburst is computed. The faint galaxies far behind are made up, too. “The Sun, perhaps” is a particle that starts as far from the centre as the Sun.</p></details>`;
+      <p><b>Made up:</b> colours, and faint arms are shown brighter than they are. New stars (blue), glowing gas (pink) and dust get stronger where it is crowded, by a rule of thumb; there is no gas pressure here and no starburst is computed. The faint galaxies far behind are made up, too. “The Sun, perhaps” is a particle that starts as far from the centre as the Sun.</p></details>`;
   const $ = (s) => panel.querySelector(s);
   function toggle(what, on = null) {
     if (!S.ready) return false;
@@ -278,7 +279,7 @@ export function createCollision({ renderer, scene, rel, low, high, panel, label,
   return {
     state: S, label, start, stop, frame, look, toggle, show, amount,
     get on() { return S.on; }, get ready() { return S.ready; },
-    get waiting() { return !queue.length && !cur; }, get rows() { return rows; },
+    get waiting() { return !queue.length && !cur; }, get rows() { return pacer.rows; },
     onWay(cb) { panel.querySelectorAll('[data-way]').forEach((b) => { b.onclick = () => cb(b.dataset.way); }); $('.nb-x').onclick = () => cb(null); },
     onHold(cb) { $('.nb-hold').onclick = cb; }, held(on) { const b = $('.nb-hold'), t = on ? 'Go on' : 'Pause'; if (b.textContent !== t) b.textContent = t; },
     tell: () => (!S.on ? null : { way: S.way, ready: S.ready, myr: S.t, apartLy: S.ready ? Math.round(S.apart * KPC_LY) : null, kmS: S.ready ? Math.round(S.speed) : null, passes: S.passes.map((p) => ({ myr: p.t, distanceLy: Math.round(p.kpc * KPC_LY), kmS: Math.round(p.kmS) })), mergedMyr: S.merged, darkMatter: S.dark, particles: S.n, stars: S.stars, energyError: S.books?.energy ?? null }),

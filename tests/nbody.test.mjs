@@ -1,5 +1,6 @@
 // The gravity of many particles on each other (src/nbody): the tree against the sum over every pair, what must be kept,
 // and galaxies that stand still when nobody disturbs them
+import { createPacer } from '../src/nbody/pacer.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -115,6 +116,14 @@ test('nobody tells the galaxies to merge: they do', async () => {
   for (let k = 0; k < 1700; k++) { await p.step(); if (k % 3 === 2) { const d = apart(); if (d < near) near = d; if (k > 500) later = Math.max(later, d); end = d; } }
   assert.ok(near < 12, `${near}`); assert.ok(later < 0.6 * far, `${later}: braked by their haloes`); assert.ok(end < 10, `${end}: one galaxy in the end`);
   const { books } = p.state(true); assert.ok(Math.abs(books.energy) < 0.01, `${books.energy}`); assert.ok(books.drift < 3 * KMS, `${books.drift / KMS} km/s`);
+});
+
+test('the graphics card gets as much work as it can take, also where 30 pictures a second are the most', () => {
+  // a picture takes `idle` s or what the work takes on top of `own`, whichever is longer
+  const run = (idle, own, perRow) => { const p = createPacer(192); let dt = idle; for (let i = 0; i < 1500; i++) dt = Math.max(idle, own + perRow * p.next(dt)); return { rows: p.rows, dt }; };
+  assert.equal(run(1 / 30, 0.004, 2e-5).rows, 768, 'a telephone that saves power still finishes four steps per picture');
+  const slow = run(1 / 60, 0.014, 1e-3); assert.ok(slow.dt < 0.028 && slow.rows >= 12, JSON.stringify(slow));
+  const lame = run(0.07, 0.07, 1e-3); assert.ok(lame.dt < 0.11 && lame.rows > 15, JSON.stringify(lame));
 });
 
 test('the bytes in pull.js are kernel.wat', async () => {
