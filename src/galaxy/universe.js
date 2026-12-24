@@ -58,6 +58,7 @@ import { createExoLayer } from '../solar/exolayer.js';
 import { cityWorlds, worldOf } from './exoworlds.js';
 import { inventSystem } from './starsystems.js';
 import { BODIES } from '../bodies.js';
+import { WORLDS } from '../solar/worlds.js';
 import { createGalaxyViews } from './galaxyviews.js';
 import { createSStars } from './sstars.js';
 import { createStarViews } from './starviews.js';
@@ -810,6 +811,7 @@ function focusPoint(v) {
 function setFocus(name, destination = null) {
   trackedPlanet = null;
   if (name === '–') return;
+  if (collision.on && gal.some((b) => b.i > iM31 && b.name === name)) endCollision();      // (the small galaxies are not part of it)
   if (!craft.on && !sight.on && SOLAR_NAMES.has(name) && name !== 'Sun') { goPlanet(name); return; }
   if (craft.local) { // among the planets: turn the nose, towards something here or far away
     const i = craft.local === 'exo' && exoHost.name === name ? 0 : localIndex(name);
@@ -1321,6 +1323,7 @@ function fillCredits() {
     <p>Photographs (CC BY 4.0): ${sky.photoCredits.map((p) => `<a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.name)}</a> – ${esc(p.credit)}`).join('; ')}.</p>
     <p>The Earth: NASA <a href="https://visibleearth.nasa.gov/collection/1484/blue-marble" target="_blank" rel="noopener">Blue Marble</a>; heights from <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (NASA, NOAA, USGS; EU-DEM, produced using Copernicus data and information funded by the European Union); coastlines: Natural Earth. Würzburg: buildings © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, Overture Maps Foundation (ODbL); land cover © ESA WorldCover 2021 (CC BY 4.0); contains modified Copernicus Sentinel data 2025. Grossglockner: heights © offene Daten Österreichs, Digitales Geländemodell (CC BY 3.0 AT); roads and land cover as in Würzburg; contains modified Copernicus Sentinel data 2023.</p>
     <p>Mars: heights from the laser altimeter MOLA on Mars Global Surveyor (NASA/GSFC), colours from the Viking orbiters (NASA/JPL), both as published by <a href="https://astrogeology.usgs.gov/" target="_blank" rel="noopener">USGS Astrogeology</a>.</p>
+    <p>Moons, dwarf planets and Mercury, from the same place: Moon (Clementine, Lunar Reconnaissance Orbiter), Mercury (MESSENGER), Phobos (Viking), Ceres (Dawn), Io, Europa, Ganymede and Callisto (Galileo, Voyager), Enceladus and Rhea (Cassini), Triton (Voyager 2), Pluto and Charon (New Horizons). Shapes are measured on the Moon, Mercury, Ceres, Pluto and Charon. Invented: the colours of the grey pictures (after published ones), what no probe has seen of Pluto, Charon and Triton, relief on the other moons, and everything smaller than a few kilometres. The relief of Mars is drawn 1.8 times too steep from space.</p>
     <p class="note">The five large galaxies are a simulation. Everything else here is measured, and shown for today only.</p>`;
 }
 function updateHud() {
@@ -1648,7 +1651,7 @@ function planetFor(layer, i) {
       const { lat, lon } = siteLatLon(u), goal = placeInReach(lat, lon - 180), here = placeNear(lat, lon - 180); if (!goal || measured?.dir !== goal.dir) return goal && measuring ? undefined : null;
       if (goal.open && here) return { u };             // (in the mountains there is room everywhere)
       const s = placeStart(measured, lat, lon - 180); return { u: onMap(s.lat, s.lon) };
-    } : !exo && i === solar.MARS ? () => (solar.marsReady ? null : undefined) : null,      // (nobody lands on Mars before its map is there)
+    } : !exo && i === solar.MARS ? () => (solar.marsReady ? null : undefined) : !exo ? () => (solar.waiting(i) ? undefined : null) : null,      // (nobody lands on a mapped world before its map is there)
     spec(frame, landing, map) {
       const up = unit(frame.O), more = { tally, map, frame, ...(exo && { host: exoHost.name, sunName: exoHost.name, sunColor: exoLayer.starColor() }) };
       if (earth && measured && !landing) {        // seen from the air: the measured ground in its true colours
@@ -1714,7 +1717,7 @@ function endDescent() {
 async function landOn(i, u, layer = craft.local === 'exo' ? 'exo' : 'sun', { token = {}, top = null, view = null } = {}) {
   landing = token; solar.stopAging();
   const { lat, lon } = siteLatLon(u), near = layer === 'sun' && i === solar.EARTH ? placeNear(lat, lon - 180) : null;
-  const [place] = await Promise.all([near && measure(near.dir).then(async (p) => { if (p) { const o = offsetFrom(p, lat, lon - 180); await loadHouses(p, o.x, o.z, 1500); } return p; }), layer === 'sun' && (i === solar.EARTH ? solar.earthMaps : i === solar.MARS && solar.marsMaps), readySurface()]);
+  const [place] = await Promise.all([near && measure(near.dir).then(async (p) => { if (p) { const o = offsetFrom(p, lat, lon - 180); await loadHouses(p, o.x, o.z, 1500); } return p; }), layer === 'sun' && (i === solar.EARTH ? solar.earthMaps : i === solar.MARS ? solar.marsMaps : solar.mapped(i)), readySurface()]);
   if (token !== landing || onSurface) return;
   const L = layer === 'exo' ? exoLayer : solar;
   endDescent(); L.settle(); L.hold = true; heldAt = L.sim.t + (L.t ?? 0);
@@ -1944,10 +1947,12 @@ const marsPanel = createTerraformPanel({ root: document.getElementById('terrafor
   go(year, how) { if (how === 'drag') { if (!onSurface) terraform(year, 0); } else if (how !== 'drop') terraform(year); else if (onSurface) terraform(year); },
   stop() { terraform(solar.terra?.year ?? 0, 0); },
 } });
-async function marsOnFoot(at) {   // at: { lat, lon }, or what works it out once the maps are there
-  leaveSurface(); if (craft.on) setShip(false); if (sight.on) setEarth(false); const token = landing = {}; ensureToday(); await Promise.all([solar.marsMaps, readySurface()]);
+const marsOnFoot = (at) => worldOnFoot(solar.MARS, at);
+// On foot at a latitude and longitude of a world that has real maps. at: { lat, lon }, or what works it out once they are there
+async function worldOnFoot(i, at) {
+  leaveSurface(); if (craft.on) setShip(false); if (sight.on) setEarth(false); const token = landing = {}; ensureToday(); await Promise.all([i === solar.MARS ? solar.marsMaps : solar.mapped(i), readySurface()]);
   const { lat, lon } = typeof at === 'function' ? at() : at;
-  if (token === landing && solar.sim.alive[solar.MARS]) { if (!solar.owns) solar.take(new THREE.Vector3(1, 1, 1)); await landOn(solar.MARS, onMap(lat, lon), 'sun', { token }); }
+  if (token === landing && solar.sim.alive[i]) { if (!solar.owns) solar.take(new THREE.Vector3(1, 1, 1)); await landOn(i, onMap(lat, lon), 'sun', { token }); }
 }
 function toMars() { if (!marsHere()) { if (onSurface) leaveSurface(); landing = null; if (craft.on) setShip(false); if (sight.on) setEarth(false); setFocus('Mars'); } marsPanel.open(); }
 
@@ -2717,7 +2722,7 @@ const { api, emit: emitApi } = createApi({
   emote: (what) => !!visitors?.emote(what),
   follow(name) { const p = [...(visitors?.live.everyone.values() ?? [])].find((q) => q.name === name), way = p && wayTo(p, knowPlaces); if (way) { followPlayer(way,p);return true; } if(p&&canLocate(p,knowPlaces)){ resolveWay(p,knowPlaces,visitors.live).then(to=>{if(to)followPlayer(to,p);else toast('That visitor could not be located.',5);});return true;} return false; },
   say: (text) => toast(text, 6),
-  standAt(lat, lon, body = 'Earth') { if (body === 'Mars') { const to = earthPoint({ lat, lon }); if (to) marsOnFoot(to); return !!to; } const town = typeof lat === 'string' && TOWNS.find((n) => n.toLowerCase().startsWith(lat.trim().toLowerCase() || '?')); if (town) { toTown(town); return true; } const to = earthPoint({ lat, lon }); if (!to) return false; leaveSurface(); startOnEarth(to); return true; },
+  standAt(lat, lon, body = 'Earth') { if (body !== 'Earth') { const i = solar.indexOf(body), to = i > 0 && BODIES[i]?.name in WORLDS && solar.sim.alive[i] ? earthPoint({ lat, lon }) : null; if (to) worldOnFoot(i, to); return !!to; } const town = typeof lat === 'string' && TOWNS.find((n) => n.toLowerCase().startsWith(lat.trim().toLowerCase() || '?')); if (town) { toTown(town); return true; } const to = earthPoint({ lat, lon }); if (!to) return false; leaveSurface(); startOnEarth(to); return true; },
   eclipse: (what) => (what === undefined ? moonChase.info() : what === false ? (moonChase.end(), true) : ['stand', 'space', 'glass', 'fast'].includes(what) ? moonChase.act(what) : moonChase.start(what)),
   findLife: () => goToLife(),
   mountains: () => toMountains(),
