@@ -257,3 +257,10 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap in our own check:** to step quickly through a flight the script switched off `renderer.render`. The height maps are drawn on the graphics card as well, so Mars lay 39 km too deep and was black. Only what goes to the screen may be skipped.
 - **Trap: a thing that is there before it has a place.** The rover's model stood at the origin until its first picture on foot, just where one lands. Ask the physics (`car.dist`), not the mesh.
 - *Not covered:* a real graphics card, a real phone, sound (it runs without errors, nobody has listened to it yet).
+
+## 2026-12-24 · LL-40: Two levels of graphics, and a way to measure them (Claude)
+
+- **Decision:** `HIGH` in `src/common/gfx.js` is true with a graphics card of its own, false on phones, tablets and laptops without one (`LEVEL` says it as a word; `LOW` stays for machines without any graphics chip). It is fixed while the page is open, and switching loads the page anew. That way shaders, textures and buffers can be chosen once, at the start, and nobody has to write code that rebuilds them.
+- **How it is guessed:** from the name the browser gives for the card. Safari hides it ("Apple GPU"), so a strong Mac starts with Standard there. Names of chips inside a processor also contain "Radeon", "Vega" and "Arc"; the list in `tests/picture.test.mjs` is the place to add one that was guessed wrong.
+- **Measuring:** `?fps` or the search entry "Frame rate" shows the times between pictures and copies them as text, with place, pixels, level and card. Typical and 95 % times are given, for an average hides stutter. If a machine stays below about 26 pictures a second for six seconds, the resolution goes down in steps to 55 % at the lowest. A phone that is held to 30 by its saving mode does not count as slow.
+- *Not covered:* the guess and the steps have been tried with invented names and software rendering only, not on real devices.
