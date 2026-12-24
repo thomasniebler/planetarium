@@ -19,17 +19,20 @@ export const hasMap = (def) => NAMES.includes(def.name);
 
 // ---- light on bare ground ---------------------------------------------------------------------------------------------
 // The slopes in the maps are shares of 45 degrees, on a square root scale (enc in tools/worlds/build.py).
+export const GLOBE_GLSL = /* glsl */`
+vec2 globeUv(vec3 p) { return vec2(fract(atan(p.z, -p.x) / 6.28318530718 + 1.0), 0.5 + asin(clamp(p.y, -1.0, 1.0)) / 3.14159265359); }
+vec2 gUv, gDx, gDy; vec3 gP; float gPx;
+// the place on the map, worked out for every pixel (a globe made of triangles would bend the map near the poles)
+void globePlace(vec3 at) {
+  gP = normalize(at); gUv = globeUv(gP); gPx = max(length(dFdx(at)), length(dFdy(at)));
+  vec2 a = dFdx(gUv), b = dFdy(gUv); gDx = vec2(a.x - floor(a.x + 0.5), a.y); gDy = vec2(b.x - floor(b.x + 0.5), b.y);
+}`;
 const PARS = /* glsl */`
 varying vec3 vGlobe;
 uniform mat3 normalMatrix; uniform sampler2D tSlope, tKm; uniform vec3 uSunL; uniform int uSteps; uniform float uKmIs, uWet, uPits, uHasSlope, uGain, uHasKm, uRough, uMoonlike, uTexel;
 ${NOISE_GLSL}
-vec2 globeUv(vec3 p) { return vec2(fract(atan(p.z, -p.x) / 6.28318530718 + 1.0), 0.5 + asin(clamp(p.y, -1.0, 1.0)) / 3.14159265359); }
-vec2 gUv, gDx, gDy; vec3 gP; float gPx, gSea = 0.0;
-// the place on the map, worked out for every pixel (a globe made of triangles would bend the map near the poles)
-void globePlace() {
-  gP = normalize(vGlobe); gUv = globeUv(gP); gPx = max(length(dFdx(vGlobe)), length(dFdy(vGlobe)));
-  vec2 a = dFdx(gUv), b = dFdy(gUv); gDx = vec2(a.x - floor(a.x + 0.5), a.y); gDy = vec2(b.x - floor(b.x + 0.5), b.y);
-}
+${GLOBE_GLSL}
+float gSea = 0.0;
 float grain(vec3 p, float f) { return snoise(p * f) * smoothstep(0.7, 0.25, f * gPx); }
 // what is smaller than the map can show: made up, and only there once one is close enough to miss it. Small craters, as slopes
 vec3 dice(vec3 p) { p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return fract(sin(mod(p, 6283.0)) * 43758.5453); }
@@ -90,7 +93,7 @@ export function patchWorld(mat, u, plain) {
     before?.call(mat, s, r); Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGlobe;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlobe = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <map_pars_fragment>', `#include <map_pars_fragment>\n${plain ? '#define PLAIN' : ''}\n${PARS}`)
-      .replace('#include <map_fragment>', 'globePlace(); vec4 ground = textureGrad(map, gUv, gDx, gDy); diffuseColor *= vec4(ground.rgb, 1.0); if (uWet > 0.5) gSea = 1.0 - smoothstep(0.45, 0.75, ground.a);')
+      .replace('#include <map_fragment>', 'globePlace(vGlobe); vec4 ground = textureGrad(map, gUv, gDx, gDy); diffuseColor *= vec4(ground.rgb, 1.0); if (uWet > 0.5) gSea = 1.0 - smoothstep(0.45, 0.75, ground.a);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = uWet > 0.5 ? ground.a : 1.0;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize(normalMatrix * globeNormal(normal)); diffuseColor.rgb *= 1.0 + 0.05 * gFine;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>

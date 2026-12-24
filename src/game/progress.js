@@ -1,15 +1,29 @@
 // What one has achieved, kept in this browser only: the landings by hand, one entry for every world. Whatever game comes on
 // top of it (goals, rewards) keeps its things here too, so that there is one place to save, to read and to forget.
 // storage: () => localStorage, or anything like it. Where that is blocked or full, it lasts until the page is closed.
+import { GEAR } from './expedition.js';
+
 const KEY = 'planetarium.game';
 const RANK = { crash: 0, rough: 1, good: 2, feather: 3 };
+const names = (l, most) => (Array.isArray(l) ? [...new Set(l.filter((x) => typeof x === 'string').map((x) => x.slice(0, 80)))].slice(0, most) : []);
 const whole = (v, most = 1e9) => (Number.isFinite(v) && v >= 0 ? Math.min(most, Math.floor(v)) : 0);
 
+const place = (p) => (typeof p?.star === 'string' && typeof p.body === 'string' && [p.au, p.ly].every((v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) ? { star: p.star.slice(0, 80), body: p.body.slice(0, 80), au: p.au, ly: p.ly } : null);
+const find = (f) => f && ['id', 'what', 'name', 'world', 'place', 'star'].every((k) => typeof f[k] === 'string') && ['points', 'tempK', 'g', 'ly'].every((k) => Number.isFinite(f[k]));
+// expedition.js: the account, and the trip one is on. After the page has been closed that trip waits (rest)
+function account(a) {
+  const out = { points: whole(a?.points), total: whole(a?.total), trips: whole(a?.trips), gear: {}, tasks: names(a?.tasks, 50), species: names(a?.species, 2000), worlds: {}, trip: null }, t = a?.trip;
+  for (const g of GEAR) out.gear[g.id] = whole(a?.gear?.[g.id], g.levels.length - 1);
+  for (const [w, n] of Object.entries(a?.worlds ?? {}).slice(0, 2000)) out.worlds[w.slice(0, 120)] = whole(n);
+  if (t && Number.isFinite(t.fuel) && place(t.home) && place(t.from) && Array.isArray(t.hold)) out.trip = { fuel: Math.max(0, Math.min(1000, t.fuel)), home: place(t.home), from: place(t.from), hold: t.hold.filter(find).slice(0, 400), worlds: names(t.worlds, 200), rest: true };
+  return out;
+}
+
 function read(text) {          // (whatever is in there, nobody may crash the page with it)
-  const out = { v: 1, landings: {} };
+  const out = { v: 1, landings: {}, expedition: account(null) };
   try {
     const got = JSON.parse(text);
-    if (got?.v !== 1) return out;
+    if (got?.v !== 1) return out; out.expedition = account(got.expedition);
     for (const [world, l] of Object.entries(got.landings ?? {}).slice(0, 2000)) if (l && Object.hasOwn(RANK, l.grade)) out.landings[world.slice(0, 80)] = { n: whole(l.n), crashes: whole(l.crashes), best: whole(l.best, 100), grade: l.grade };
   } catch { /* begin anew */ }
   return out;
@@ -18,6 +32,7 @@ export function createProgress({ storage = () => null } = {}) {
   let data; try { data = read(storage()?.getItem(KEY)); } catch { data = read(null); }
   const save = () => { try { storage()?.setItem(KEY, JSON.stringify(data)); } catch { /* then only until the page closes */ } };
   return {
+    get expedition() { return data.expedition; }, save,
     // world: 'Sun/Mars'. Returns { best, record: better than ever before here, first: the first time this world has been landed on by hand }
     landed(world, { grade, points }) {
       const l = Object.hasOwn(data.landings, world) ? data.landings[world] : (data.landings[world] = { n: 0, crashes: 0, best: 0, grade: 'crash' }), stood = l.n - l.crashes;

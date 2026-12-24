@@ -69,17 +69,19 @@ export const ROCK_FRAG = {
   fragPars: `${GLSL_NOISE}${GROUND_GLSL}${HUE_GLSL}${CLOUD_GLSL} uniform sampler2D tGA, tGR, tCR; uniform vec3 uC1, uC2; uniform float uAlb;
     varying vec3 vWP; varying vec3 vWN; varying vec4 vRk;`,
   fragColor: `
-    vec3 rn = normalize(vWN), rp = vWP + vRk.x * vec3(3.1, 7.7, 5.3);
+    // (stones thinner than a pixel get values from beyond their edges: light below zero, which the glow spreads as a black spot)
+    vec4 rk = clamp(vRk, vec4(0.0, 0.0, 0.0, 0.1), vec4(1.0, 1.0, 1.0, 3.0));
+    vec3 rn = normalize(vWN), rp = vWP + rk.x * vec3(3.1, 7.7, 5.3);
     float rbr, rop;
-    vec3 rN = gcliff(tGR, rp, rn, vRk.w * 3.0, 0.0, rbr, rop);
-    vec4 rt = gtap(tGA, rp.xz / vRk.w);
+    vec3 rN = gcliff(tGR, rp, rn, rk.w * 3.0, 0.0, rbr, rop);
+    vec4 rt = gtap(tGA, rp.xz / rk.w);
     float top = smoothstep(0.45, 0.9, rn.y);
     rN = mix(rN, vec3(-rt.g, 0.0, -rt.b), top * 0.7) * 0.8;
     float big = svn(rp.xy * 1.7 + rp.z * 1.3);
-    vec3 col = mix(uC2, uC1, 0.25 + 0.4 * vRk.x + 0.25 * big) * (0.72 + 0.5 * fract(vRk.x * 7.7)) * mix(rbr, rt.r * 2.0, top * 0.6) * mix(vec3(1.0), gcliffhue(tCR, rp, rn, vRk.w * 3.0).rgb, 0.6 - 0.4 * top);
+    vec3 col = mix(uC2, uC1, 0.25 + 0.4 * rk.x + 0.25 * big) * (0.72 + 0.5 * fract(rk.x * 7.7)) * mix(rbr, rt.r * 2.0, top * 0.6) * mix(vec3(1.0), gcliffhue(tCR, rp, rn, rk.w * 3.0).rgb, 0.6 - 0.4 * top);
     col = mix(col, uC1 * 1.05 * rt.r * 2.0, smoothstep(0.7, 0.97, rn.y) * 0.5);                // dust settled on top
-    diffuseColor.rgb *= col * uAlb * mix(0.4, 1.0, vRk.y) * mix(0.55, 1.0, rop);
-    float sunVis = vRk.z * cloudSun(vWP);`,
+    diffuseColor.rgb *= col * uAlb * mix(0.4, 1.0, rk.y) * mix(0.55, 1.0, rop);
+    float sunVis = rk.z * cloudSun(vWP);`,
   fragNormal: 'normal = normalize(normal + mat3(viewMatrix) * rN);',
   sunVis: 'sunVis',
 };

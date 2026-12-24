@@ -1,6 +1,17 @@
 Files in this folder and where they come from. They are made by tools/earth.
 
-colour.jpg   NASA Earth Observatory, Blue Marble: Next Generation. Public domain.
+colour.jpg, colour-8k.avif
+             Land up to 60 degrees north: (c) ESA WorldCover project 2021, Sentinel-2 composite / Contains modified Copernicus Sentinel
+             data (2021) processed by ESA WorldCover consortium. CC BY 4.0, https://creativecommons.org/licenses/by/4.0/.
+             Changed: resampled, its tones brought close to NASA's picture. Everything else: NASA Earth Observatory, Blue Marble:
+             Next Generation. Public domain. Changed: the relief of the sea floor made fainter.
+clouds.avif  Clouds of 20 March 2026, every place at its noon: NOAA GMGSI, visible light (weather satellites GOES, Meteosat, Himawari),
+             eight hours of nine days. Public domain. Changed: the ground taken out. Beyond about 65 degrees, which these
+             satellites do not see, there are clouds from elsewhere (made up).
+lights.avif  Lights at night: VIIRS Day/Night Band, from "Light Every Night", World Bank, University of Michigan, NOAA.
+             CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Changed: resampled; moonlit snow and bush fires taken out.
+slopes.avif, slopes-8k.avif
+             Slopes of the land, from the same Terrain Tiles as height.bin.
 height.bin   Terrain Tiles on AWS (Mapzen, Tilezen Joerd): ETOPO1 (NOAA), GMTED2010 (USGS), SRTM (NASA). Ice sheets: NASA relief map.
              Coastlines: Natural Earth, public domain.
 cover.bin    What grows where on the globe, one value per 0.35 degrees.
