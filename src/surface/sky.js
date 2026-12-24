@@ -24,7 +24,7 @@ function domeMaterial(atmoU, low, cloudU) {
       ...atmoU, ...cloudU,
       uSunAng: { value: 0.003 }, uThin: { value: 0 }, uHaze: { value: new THREE.Color() },
       uAlive: { value: 1 }, uNebula: { value: 0 }, uTime: { value: 0 }, uGround: { value: new THREE.Color() },
-      uMoonAt: { value: new THREE.Vector4(0, 1, 0, 0.005) }, uCorona: { value: new THREE.Vector4() }, uDisc: { value: 1 },
+      uMoonAt: { value: new THREE.Vector4(0, 1, 0, 0.005) }, uCorona: { value: new THREE.Vector4() }, uDisc: { value: 1 }, uAsLight: { value: 0 },
     },
     defines: low ? { SKY_LOW: 1 } : {},
     vertexShader: `${LOGDEPTH_V[0]}
@@ -52,7 +52,7 @@ function domeMaterial(atmoU, low, cloudU) {
       ${ATMO_GLSL}
       ${low ? '' : CLOUD_SKY_GLSL}
       ${CORONA_GLSL}
-      uniform vec3 uGround, uHaze; uniform float uSunAng, uThin, uAlive, uNebula, uTime;
+      uniform vec3 uGround, uHaze; uniform float uSunAng, uThin, uAlive, uNebula, uTime, uAsLight;
       varying vec3 vDir;
       #ifdef SKY_LOW
         varying vec3 vSky; varying vec3 vT;
@@ -74,9 +74,9 @@ function domeMaterial(atmoU, low, cloudU) {
         // the sun's disc (limb darkened), dimmed and reddened by the air in front of it; HDR-bright so it blooms
         float disc = 1.0 - smoothstep(uSunAng * 0.85, uSunAng * 1.05, ang);
         float limb = sqrt(max(0.0, 1.0 - pow(ang / uSunAng, 2.0)));
-        col += sunC * T * uDisc * disc * (18.0 * (0.4 + 0.6 * limb));
+        col += sunC * T * uDisc * (1.0 - uAsLight) * disc * (18.0 * (0.4 + 0.6 * limb));
         // a small corona even in vacuum (scattering in your eye and visor)
-        col += sunC * T * (0.5 * exp(-ang / (uSunAng * 2.5)) + 0.03 * exp(-ang * 12.0));
+        col += sunC * T * (0.5 * exp(-ang / (uSunAng * 2.5)) + 0.03 * exp(-ang * 12.0)) * (1.0 - uAsLight);
         if (uCorona.x > 0.0) col += (corona(d, uSunDir, uSunAng) + bead(d, uSunDir, uSunAng)) * T;
         // tenuous atmosphere (e.g. Pluto): black sky with a thin blue haze ring at the limb
         float sunUp = 0.25 + 0.75 * smoothstep(-0.3, 0.1, uSunDir.y);
@@ -96,6 +96,8 @@ function domeMaterial(atmoU, low, cloudU) {
           col += vec3(0.8, 0.9, 1.0) * exp(-length(p) * 30.0) * 2.0;   // the remnant (a tiny neutron star)
         }
         ${low ? '' : 'vec4 cl = cloudSky(d); col = col * cl.a + cl.rgb * uAlive;'}
+        // as the light of the sky (surface.js, buildEnvironment): without the Sun and the glare round it. That light comes from the Sun's own lamp and throws shadows
+        if (uAsLight > 0.0) col = min(col, (uSkyHor + uSkyZen) * 1.3 + 0.02);
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

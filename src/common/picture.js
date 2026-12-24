@@ -12,10 +12,9 @@
 //
 // Low quality and headsets do without: they draw to the screen as before, and values above 1 are cut off there.
 import * as THREE from 'three';
+import { createGlow, VERT } from './glow.js';
 
 export const KNEE = 0.6;                 // linear light; 0.8 as a screen value
-const LEVELS = 7;                        // each half the size of the one before
-const WEIGHTS = [0.30, 0.24, 0.17, 0.12, 0.08, 0.055, 0.035];       // how the spread light is shared out: narrow to wide
 
 // 1 while layers are drawn into the HDR target, else 0. For shaders that shine brighter than white where that is kept.
 // used: whether the space views are drawn that way at all just now, for whoever sets things up before the first layer.
@@ -24,49 +23,18 @@ export const HDR = { value: 0, used: false };
 // what the screen shows for linear light x (one channel, the brightest): the curve of the shader below, for tests
 export const rollOff = (x) => (x <= KNEE ? x : KNEE + (1 - KNEE) * (1 - Math.exp(-(x - KNEE) / (1 - KNEE))));
 
-const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const CODE = /* glsl */`
   // (above 1 the screen's curve goes on as a straight line: there light that adds up adds up as light does)
   vec3 toLight(vec3 c) { c = max(c, 0.0); vec3 over = max(c - 1.0, 0.0); c = min(c, 1.0); return over * 2.275 + mix(pow(c * 0.9478672986 + 0.0521327014, vec3(2.4)), c * 0.0773993808, vec3(lessThanEqual(c, vec3(0.04045)))); }
   vec3 toScreen(vec3 c) { c = max(c, 0.0); return mix(pow(c, vec3(0.41666)) * 1.055 - 0.055, c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308)))); }`;
 
 export function createPicture(renderer, { samples = 4 } = {}) {
-  let rt = null, chain = [];
+  let rt = null;
   const size = new THREE.Vector2(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   quad.frustumCulled = false; scene.add(quad);
   const pass = (uniforms, fragmentShader, more) => new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader, depthTest: false, depthWrite: false, toneMapped: false, ...more });
 
-  // the first step down: light instead of screen values, and only what is brighter than a sunlit white wall counts in full
-  const first = pass({ t: { value: null }, uPx: { value: new THREE.Vector2() }, uMost: { value: 40 } }, /* glsl */`
-    uniform sampler2D t; uniform vec2 uPx; uniform float uMost; varying vec2 vUv; ${CODE}
-    vec3 at(vec2 o) {
-      vec3 c = toLight(texture2D(t, vUv + o * uPx).rgb);
-      float m = max(c.r, max(c.g, c.b)); if (m > uMost) { c *= uMost / m; m = uMost; }
-      return c * (0.03 + 0.97 * smoothstep(0.7, 1.6, m));
-    }
-    void main() {       // four by four pixels, weighted so that a single star does not flicker while it crosses them
-      vec3 a = at(vec2(-1.0, -1.0)), b = at(vec2(1.0, -1.0)), c = at(vec2(-1.0, 1.0)), d = at(vec2(1.0, 1.0)), e = at(vec2(0.0));
-      gl_FragColor = vec4((a + b + c + d) * 0.2 + e * 0.2, 1.0);
-    }`);
-  const down = pass({ t: { value: null }, uPx: { value: new THREE.Vector2() } }, /* glsl */`
-    uniform sampler2D t; uniform vec2 uPx; varying vec2 vUv;
-    vec3 at(float x, float y) { return texture2D(t, vUv + vec2(x, y) * uPx).rgb; }
-    void main() {
-      vec3 c = at(0.0, 0.0) * 0.125;
-      c += (at(-2.0, 2.0) + at(2.0, 2.0) + at(-2.0, -2.0) + at(2.0, -2.0)) * 0.03125;
-      c += (at(0.0, 2.0) + at(-2.0, 0.0) + at(2.0, 0.0) + at(0.0, -2.0)) * 0.0625;
-      c += (at(-1.0, 1.0) + at(1.0, 1.0) + at(-1.0, -1.0) + at(1.0, -1.0)) * 0.125;
-      gl_FragColor = vec4(c, 1.0);
-    }`);
-  // one step up: the smaller picture, softened, on top of the next larger one
-  const up = pass({ t: { value: null }, uPx: { value: new THREE.Vector2() }, uK: { value: 1 } }, /* glsl */`
-    uniform sampler2D t; uniform vec2 uPx; uniform float uK; varying vec2 vUv;
-    vec3 at(float x, float y) { return texture2D(t, vUv + vec2(x, y) * uPx).rgb; }
-    void main() {
-      vec3 c = at(0.0, 0.0) * 4.0 + (at(-1.0, 0.0) + at(1.0, 0.0) + at(0.0, -1.0) + at(0.0, 1.0)) * 2.0 + at(-1.0, -1.0) + at(1.0, -1.0) + at(-1.0, 1.0) + at(1.0, 1.0);
-      gl_FragColor = vec4(c / 16.0 * uK, 1.0);
-    }`, { transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
-
+  const glowing = createGlow(renderer, { read: `${CODE} vec3 lightOf(vec3 c) { return toLight(c); }` });
   const u = {
     t: { value: null }, tGlow: { value: null }, tSmall: { value: null },
     uSun: { value: new THREE.Vector4(0.5, 0.5, 0, 0) },      // where the Sun stands (0..1), its radius as a share of the height, 1: it is in front of the camera
@@ -115,13 +83,8 @@ export function createPicture(renderer, { samples = 4 } = {}) {
     rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples, colorSpace: THREE.SRGBColorSpace });
     // three writes plain linear light into its targets; one that counts as a headset's is encoded like the screen instead
     rt.isXRRenderTarget = true;
-    let w = size.x, h = size.y;
-    for (let k = 0; k < LEVELS && Math.min(w, h) > 4; k++) {
-      w = Math.max(1, w >> 1); h = Math.max(1, h >> 1);
-      chain.push(new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false }));
-    }
   }
-  function free() { rt?.dispose(); for (const c of chain) c.dispose(); rt = null; chain = []; }
+  function free() { rt?.dispose(); glowing.free(); rt = null; }
   function draw(mat, to) { quad.material = mat; renderer.setRenderTarget(to); renderer.render(scene, cam); }
 
   return {
@@ -134,22 +97,16 @@ export function createPicture(renderer, { samples = 4 } = {}) {
     // k: share of this pass (0: the picture as it was drawn); glow: how much light is spread; most: what counts at most
     // (thousands of points on top of each other, a galaxy's core, would outshine everything); sun: { x, y, r, front }, see uSun
     end({ k = 1, glow = 0.55, most = 40, sun = null, time = 0 } = {}) {
-      HDR.value = 0; first.uniforms.uMost.value = most; u.uGlow.value = glow;
+      HDR.value = 0; u.uGlow.value = glow;
+      glowing.render(rt.texture, rt.width, rt.height, most);
       const auto = renderer.autoClear; renderer.autoClear = false;
-      let from = rt.texture, w = rt.width, h = rt.height;
-      chain.forEach((c, i) => { const m = i ? down : first; m.uniforms.t.value = from; m.uniforms.uPx.value.set(1 / w, 1 / h); draw(m, c); from = c.texture; w = c.width; h = c.height; });
-      for (let i = chain.length - 1; i > 0; i--) {
-        const c = chain[i];
-        up.uniforms.t.value = c.texture; up.uniforms.uPx.value.set(1 / c.width, 1 / c.height);
-        up.uniforms.uK.value = WEIGHTS[i] / WEIGHTS[i - 1]; draw(up, chain[i - 1]);
-      }
-      u.t.value = rt.texture; u.tGlow.value = chain[0].texture; u.tSmall.value = chain[Math.min(1, chain.length - 1)].texture;
+      u.t.value = rt.texture; u.tGlow.value = glowing.wide; u.tSmall.value = glowing.small;
       u.uAspect.value = rt.width / rt.height; u.uK.value = k; u.uTime.value = time % 61;
       if (sun) u.uSun.value.set(sun.x, sun.y, sun.r, sun.front ? 1 : 0); else u.uSun.value.w = 0;
       draw(last, null);
       renderer.autoClear = auto;
     },
     free,       // gives the memory back; the next begin() takes it again
-    dispose() { free(); for (const m of [first, down, up, last]) m.dispose(); quad.geometry.dispose(); },
+    dispose() { free(); glowing.dispose(); last.dispose(); quad.geometry.dispose(); },
   };
 }

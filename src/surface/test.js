@@ -12,7 +12,7 @@ import { loadGlobe, loadPlace, placeAt } from '../earth/data.js';
 import { readSite, applySite, siteAxes } from '../solar/site.js';
 
 const q = new URLSearchParams(location.search);
-const renderer = new THREE.WebGLRenderer({ antialias: false, logarithmicDepthBuffer: true, preserveDrawingBuffer: q.has('shot') });
+const renderer = new THREE.WebGLRenderer({ antialias: q.get('aa') !== '0', logarithmicDepthBuffer: true, preserveDrawingBuffer: q.has('shot') });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 document.body.prepend(renderer.domElement);

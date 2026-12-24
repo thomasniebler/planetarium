@@ -96,6 +96,7 @@ export function rockUniforms(spec, env) {
 }
 export function rockMaterialHQ(spec, env, sharp, rockU = rockUniforms(spec, env)) {
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: !!sharp });
+  mat.shadowSide = THREE.DoubleSide;        // (they stand in the ground: with their backs only, a strip of light stays at their feet)
   patchMaterial(mat, 'rock-hq' + (sharp ? '-sharp' : ''), {
     uniforms: { ...rockU, ...env.cloudU },
     vertexPars: 'varying vec3 vWP; varying vec3 vWN; varying vec4 vRk;',
