@@ -23,7 +23,8 @@ import { evidence } from './evidence.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import GUI from 'three/addons/libs/lil-gui.module.min.js';
-import { query, LOW, createRenderer, WORKERS, fpsMeter } from '../common/gfx.js';
+import { query, LOW, createRenderer, WORKERS, fpsMeter, glName, HIGH, LEVEL, TOUCH, chooseLevel } from '../common/gfx.js';
+import { createPerformance } from '../common/performance.js';
 import { createPicture, HDR } from '../common/picture.js';
 import { GALAXIES, Halos, initialHalos, buildStars, m31Velocity } from './lgmodel.js';
 import { KMS } from './units.js';
@@ -139,7 +140,7 @@ const FLY = { 'Local Group': 1100, 'Milky Way': 110, 'Andromeda (M31)': 160, 'Tr
 // --- renderer --------------------------------------------------------------------------------
 const renderer = createRenderer({ antialias: !LOW, logDepth: true });
 // the HDR picture of the space views (?picture=0: straight to the screen, for comparison)
-const picture = LOW || query.get('picture') === '0' || !renderer.extensions.has('EXT_color_buffer_float') ? null : createPicture(renderer);
+const picture = LOW || query.get('picture') === '0' || !renderer.extensions.has('EXT_color_buffer_float') ? null : createPicture(renderer, { samples: HIGH || TOUCH ? 4 : 2 });
 const glareV = new THREE.Vector3();
 // where a star stands on the screen and how large it is, for the glare (picture.js)
 function glareOf(g, cam) {
@@ -942,6 +943,7 @@ function releaseSolar(out = false) {
   showClock();
 }
 const push = () => pool?.broadcast({ cmd: 'params', friction: params.friction, massMult: GALAXIES.map((g, i) => params.gravity * (i === iMW ? params.mwMass : i === iM31 ? params.m31Mass : 1)) });
+if (!LOW) gui.add({ level: LEVEL }, 'level', { High: 'high', Standard: 'standard' }).name('Graphics').onChange((v) => chooseLevel(v));
 const fSky = gui.addFolder('Real sky (today)');
 fSky.add(params, 'evidence').name('Show data sources & assumptions');
 fSky.add(params, 'goto', GOTO).name('Go to').onChange(setFocus);
@@ -1203,6 +1205,8 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
     { label: 'Life of the Sun · until it is a red giant', aliases: ['Life of the Sun', 'Red giant', 'Roter Riese', 'Sonne altern', 'Stellar evolution'], run: () => sunLife(true) },
     { label: 'Planet billiards · fling planets at each other', aliases: ['Billiards', 'Billard', 'Planeten-Billard', 'Fling'], run: () => billiards(true) },
     { label: 'Pluto’s revenge (invented)', aliases: ['Pluto’s revenge', 'Revenge'], run: () => plutosRevenge() },
+    ...(LOW ? [] : [['high', 'High'], ['standard', 'Standard']].filter(([k]) => k !== LEVEL).map(([k, n]) => ({ label: `Graphics: ${n}${k === 'high' ? ' · for a graphics card of its own' : ' · for phones and laptops'} (loads the page anew)`, aliases: ['Graphics', 'Quality', 'Grafik', 'Qualität'], run: () => chooseLevel(k) }))),
+    { label: 'Frame rate · how smoothly this runs here', aliases: ['FPS', 'Frame rate', 'Performance', 'Bildrate', 'Ruckeln'], run: () => smoothness.open() },
     { label: 'Forget me · the city peoples lose their memory of you', aliases: ['Forget me', 'Delete memory'], run: () => forgetMe() },
     ...(meetKey ? [{ label: 'Where everybody is · other visitors in the universe', aliases: ['Players', 'Visitors', 'Who is where'], run: () => playerMap.open() }] : []),
     ...ODDITIES.map(o => ({ label: 'Go to ' + o.title, name: o.name, aliases: [o.title, ...o.aliases], secret: !o.listed,
@@ -1257,6 +1261,9 @@ const fmtLy = (l) => (l < 1e-9 ? `${Math.round(l * 9.4607e12).toLocaleString('en
 const nines = (b) => { const n = Math.floor(-Math.log10(1 - b)); return n > 14 ? '1 − 10⁻¹⁵' : b.toFixed(Math.max(3, n + 2)); };
 const fmtSpeed = (i) => (i.warp ? `${i.c < 100 ? i.c.toFixed(1) : i.c < 1e6 ? Math.round(i.c).toLocaleString('en') : i.c.toExponential(1)} c` : `${i.beta < 0.99 ? i.beta.toFixed(3) : i.gamma > 1e5 ? `(1 − ${(0.5 / (i.gamma * i.gamma)).toExponential(1)})` : nines(i.beta)} c`);
 const meter = fpsMeter();
+const smoothness = createPerformance({ renderer, name: glName, level: LEVEL, resized: () => dispatchEvent(new Event('resize')),
+  place: () => (frontier ? 'Beyond the Frontier' : onSurface ? `on foot, ${surface?.placeName ?? '?'}` : `${craft.on ? 'on board' : 'space'}, ${solar.owns ? solar.focusName : realFocus?.name ?? params.focus}`), more: () => (onSurface && surface ? { detail: surface.detail } : {}) });
+if (query.has('fps')) setTimeout(() => smoothness.open(true), 0);
 let effSpeed = 0, lastPoolT = 0, hudTick = 0;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const rows = (list) => `<table>${list.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table>`;
@@ -2238,20 +2245,20 @@ async function startFrontier() {
 }
 function frame(now, xrFrame) {
   if (frontier) {
-    const dt = Math.min(.1, Math.max(0, (now - last) / 1000));
-    last = now;
+    const r = now - last, dt = Math.min(.1, Math.max(0, r / 1000));
+    last = now; smoothness.tick(r, false);
     HDR.used = !!picture; picture?.begin();
     frontier.render(dt);
     picture?.end({ time: now / 1000 });
     return;
   }
   encounter.check();
-  if (onSurface && surface?.active) { const r = now - last; last = now; meter.tick(r); surfaceFrame(Math.min(r / 1000, 0.1)); return; }
+  if (onSurface && surface?.active) { const r = now - last; last = now; meter.tick(r); smoothness.tick(r, false); surfaceFrame(Math.min(r / 1000, 0.1)); return; }
   if (onSurface) { last = now; return; } // still loading the surface
   vr.begin();
   HDR.used = !!picture && !vr.state.presenting;
   const raw = now - last; last = now;
-  meter.tick(raw);
+  meter.tick(raw); smoothness.tick(raw, !LOW && !vr.state.presenting && !solar.painting && now > 15000);
   showOops(); showBilliards();
   const dtReal = Math.min(raw / 1000, 0.1);
   exo?.advance(dtReal, craft.on);
@@ -2631,6 +2638,7 @@ const { api, emit: emitApi } = createApi({
     if (typeof how === 'boolean') { params.map = how; mapCtl.updateDisplay(); return true; }
     return !!(onSurface && surface?.zoomMap(how));
   },
+  performance: (on) => { if (on !== undefined) smoothness.open(!!on); return smoothness.report(); },
   byHand: (on) => landByHand(on),
   steer: (how) => byHand.hand?.control(how) ?? false,
   oops: (on) => oops(on),

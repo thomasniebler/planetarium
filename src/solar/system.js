@@ -25,6 +25,7 @@ import { facing, towards, turnAt } from './spin.js';
 import { planetOf } from './globemap.js';
 import { loadGlobe, loadMars } from '../earth/data.js';
 import { marsIn } from './terraform.js';
+import { HIGH } from '../common/gfx.js';
 import { createWorlds, hasMap, patchWorld, WORLDS, worldUniforms } from './worlds.js';
 import { ODDITIES, oddityIndex, placeOddities } from './oddities.js';
 import { createRevenge } from './revenge.js';
@@ -181,7 +182,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   // or at once when somebody turns to Mars. Until then it is a plain ball, never made-up ground.
   let marsReady = false, marsLoad = null;
   const getMars = () => (marsLoad ??= loadMars().then((g) => bake.setMars(g)).catch((e) => console.warn('Measured Mars not available, it is made up:', e)).finally(() => { marsReady = true; }));
-  const rich = !LOW && !matchMedia('(pointer: coarse)').matches;     // the upper of the two levels of detail
+  const rich = HIGH;     // the upper of the two levels of graphics
   // the other worlds somebody has mapped: a small picture each at first, the large maps when one comes near (see nearWorlds)
   const worlds = createWorlds({ renderer, LOW, rich, ...(query.has('maps') && { size: Number(query.get('maps')) }) }); let smallReady = false;
   worlds.preview.catch((e) => console.warn('Maps of the moons not available, they are made up:', e)).finally(() => { smallReady = true; });

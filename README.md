@@ -392,7 +392,7 @@ planetarium.events()          // the last 200 events
 - Works without a GPU: detects CPU rendering and lowers texture size and resolution automatically
 - Sizes are magnified by default ("Body size ×"); set it to 1 for true scale.
 
-URL options: `?walk` (start on foot in Würzburg; `?walk=28,86.9`: anywhere on the Earth, degrees north and east), `?alps` (start below the Grossglockner), `?focus=Saturn`, `?tex=0.5` (texture scale), `?quality=low|high`, `?speed=1` (log10 days/s), `?paused`,
+URL options: `?walk` (start on foot in Würzburg; `?walk=28,86.9`: anywhere on the Earth, degrees north and east), `?alps` (start below the Grossglockner), `?focus=Saturn`, `?tex=0.5` (texture scale), `?quality=low|high`, `?graphics=high|standard` (level of graphics; by default High with a graphics card of its own, Standard on phones and laptops, also a switch in the panel that is remembered in `localStorage`), `?fps` (frame rate panel with a text to copy), `?picture=0` (space without the HDR pass), `?speed=1` (log10 days/s), `?paused`,
 `?sun2` (second Sun), `?oops`, `?revenge`, `?eclipse=Spain`, `?terraform` (or `?terraform=400`), `?pizza`, `?focus=Starman`, `?meteors=one|all`, `?iau=7`, `?sky`, `?lat=…&lon=…`, `?swarm` (with `?scenario=1…4`, `?period=long`, `?algo=NH`, `?metric=…`).
 
 ## Milky Way

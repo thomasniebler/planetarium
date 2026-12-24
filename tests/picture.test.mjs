@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HDR, KNEE, rollOff } from '../src/common/picture.js';
+import { createGuard, figures } from '../src/common/performance.js';
 
 test('colours up to the knee are shown exactly as they were written', () => {
   for (const x of [0, 0.01, 0.2, KNEE]) assert.equal(rollOff(x), x);
@@ -14,3 +15,24 @@ test('above it light rolls off: always brighter, never beyond white, without a k
 });
 
 test('nothing counts as HDR before a picture has been begun', () => { assert.equal(HDR.value, 0); assert.equal(HDR.used, false); });
+
+test('frame rate: the slow pictures are not hidden by the mean', () => {
+  const f = figures([...Array(95).fill(10), ...Array(5).fill(100)]);
+  assert.equal(f.medianMs, 10); assert.equal(f.p95Ms, 100); assert.equal(f.worstMs, 100); assert.ok(Math.abs(f.fps - 1000 / 14.5) < 1e-9);
+  assert.equal(figures([]), null);
+});
+
+test('the level of graphics follows the name of the card', async () => {
+  globalThis.location ??= { search: '', href: 'http://x/' };
+  const { strongCard } = await import('../src/common/gfx.js');
+  for (const n of ['ANGLE (AMD, AMD Radeon RX 9060 XT (0x7590) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Direct3D11)', 'NVIDIA GeForce GTX 980, or similar', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max)', 'ANGLE (Intel, Intel(R) Arc(TM) A770 Graphics)']) assert.equal(strongCard(n), true, n);
+  for (const n of ['Apple GPU', 'ANGLE (Intel, Intel(R) Iris(R) Xe Graphics Direct3D11)', 'ANGLE (AMD, AMD Radeon(TM) Graphics Direct3D11)', 'ANGLE (AMD, AMD Radeon(TM) 780M Graphics)', 'ANGLE (AMD, AMD Radeon(TM) RX Vega 10 Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)', 'Intel(R) HD Graphics, or similar', 'ANGLE (Intel, Intel(R) Arc(TM) Graphics)', 'Adreno (TM) 740', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M2)', '']) assert.equal(strongCard(n), false, n);
+  assert.equal(strongCard('NVIDIA GeForce RTX 4070', true), false);
+});
+
+test('the guard lowers the resolution of a slow device, not of one held at 30, and not for a hiccup', () => {
+  const run = (ms, s) => { const g = createGuard(); let hits = 0; for (let t = 0; t < s * 1000; t += ms) hits += g.tick(ms); return hits; };
+  assert.equal(run(1000 / 30, 60), 0); assert.equal(run(1000 / 60, 60), 0); assert.ok(run(50, 7) === 1);
+  const g = createGuard(); assert.equal(g.tick(5000), false);
+  for (let k = 0; k < 40; k++) g.tick(50); let hits = 0; for (let k = 0; k < 600; k++) hits += g.tick(16); assert.equal(hits, 0);
+});

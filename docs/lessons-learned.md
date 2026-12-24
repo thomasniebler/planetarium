@@ -258,7 +258,14 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: a thing that is there before it has a place.** The rover's model stood at the origin until its first picture on foot, just where one lands. Ask the physics (`car.dist`), not the mesh.
 - *Not covered:* a real graphics card, a real phone, sound (it runs without errors, nobody has listened to it yet).
 
-## 2026-12-24 · LL-40: Real maps for the solid worlds (Claude)
+## 2026-12-24 · LL-40: Two levels of graphics, and a way to measure them (Claude)
+
+- **Decision:** `HIGH` in `src/common/gfx.js` is true with a graphics card of its own, false on phones, tablets and laptops without one (`LEVEL` says it as a word; `LOW` stays for machines without any graphics chip). It is fixed while the page is open, and switching loads the page anew. That way shaders, textures and buffers can be chosen once, at the start, and nobody has to write code that rebuilds them.
+- **How it is guessed:** from the name the browser gives for the card. Safari hides it ("Apple GPU"), so a strong Mac starts with Standard there. Names of chips inside a processor also contain "Radeon", "Vega" and "Arc"; the list in `tests/picture.test.mjs` is the place to add one that was guessed wrong.
+- **Measuring:** `?fps` or the search entry "Frame rate" shows the times between pictures and copies them as text, with place, pixels, level and card. Typical and 95 % times are given, for an average hides stutter. If a machine stays below about 26 pictures a second for six seconds, the resolution goes down in steps to 55 % at the lowest. A phone that is held to 30 by its saving mode does not count as slow.
+- *Not covered:* the guess and the steps have been tried with invented names and software rendering only, not on real devices.
+
+## 2026-12-24 · LL-41: Real maps for the solid worlds (Claude)
 
 - **Decision:** thirteen worlds get the mosaics of the probes that went there instead of invented noise (`src/solar/worlds.js`, `tools/worlds/build.py`), five of them with measured heights. All come as a 280 KB preview first; the large maps load when a world is near and are dropped again. Colour, slopes and heights are separate files, because light should come from the page's Sun and not from the photograph.
 - **What made the difference:** not the resolution but the light. Bare dust reflects back to where the light comes from (McEwen's lunar-Lambert law), so a full moon is as bright at its edge as in the middle. With an ordinary matte material the same map looks like a painted ball. The second thing was shadows: a walk over the height map towards the Sun, 10 or 18 steps per pixel.
