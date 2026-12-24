@@ -69,10 +69,10 @@ float hills() {
   float up = dot(gP, uSunL); if (uHasKm < 0.5) return smoothstep(-0.004, 0.006, up);
   if (up > 0.45) return 1.0;
   if (up < -0.12) return 0.0;
-  vec3 t = normalize(uSunL - gP * up); float slope = up / sqrt(max(1.0 - up * up, 1e-4)), h0 = kmAt(gP) + 2e-5, lit = 1.0, s = 0.0016 * (0.75 + 0.5 * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))));
+  vec3 t = normalize(uSunL - gP * up); float slope = up / sqrt(max(1.0 - up * up, 1e-4)), h0 = kmAt(gP) + 2e-5, lit = 1.0, soft = 0.009 + 4.0 * gPx, s = max(0.0016, 1.5 * gPx) * (0.75 + 0.5 * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))));
   for (int i = 0; i < 18; i++) { if (i >= uSteps) break;
     float over = (h0 + s * slope + 0.5 * s * s - kmAt(normalize(gP + t * s))) / s;     // (0.5 s^2: the ground curves away)
-    lit = min(lit, 0.5 + over / 0.009); if (lit <= 0.0) return 0.0; s *= uSteps > 12 ? 1.26 : 1.5;
+    lit = min(lit, 0.5 + over / soft); if (lit <= 0.0) return 0.0; s *= uSteps > 12 ? 1.26 : 1.5;
   }
   return smoothstep(0.0, 1.0, lit);
 }

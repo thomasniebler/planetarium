@@ -905,7 +905,7 @@ export function createBaker(renderer) {
     u.uPatch.value = 1; u.uC.value.set(...at.c); u.uE.value.set(...at.e).multiplyScalar(half); u.uN.value.set(...at.n).multiplyScalar(half);
     const c = read(5), h = read(4), g = read(6), N = n * n;
     u.uPatch.value = 0; renderer.setRenderTarget(before); rt.dispose();
-    const out = { n, half, real: !!globe && def.tex === 'earth', measured: (!!globe && def.tex === 'earth') || (!!mars && def.tex === 'mars') || !!worlds.get(def.name)?.km, rgb: new Float32Array(3 * N), relief: new Float32Array(N), ground: new Float32Array(4 * N) };
+    const out = { n, half, mapped: worlds.has(def.name), real: !!globe && def.tex === 'earth', measured: (!!globe && def.tex === 'earth') || (!!mars && def.tex === 'mars') || !!worlds.get(def.name)?.km, rgb: new Float32Array(3 * N), relief: new Float32Array(N), ground: new Float32Array(4 * N) };
     for (let i = 0; i < N; i++) {
       for (let k = 0; k < 3; k++) out.rgb[3 * i + k] = c[4 * i + k] / 255;
       out.relief[i] = 4 * (h[4 * i] / 255 + h[4 * i + 1] / 65025 + h[4 * i + 2] / 16581375 - 0.5);

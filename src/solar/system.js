@@ -336,6 +336,11 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   }
   const mapsOf = (i) => { const def = BODIES[i]; if (!def || !(def.name in WORLDS)) return null; return worlds.near(def.name, def.radiusKm * 1000); };
   const waiting = (i) => { const e = hasMap(BODIES[i]) ? worlds.peek(BODIES[i].name) : null; return !!e && !e.failed && (!e.ready || bodies[i].world?.full !== e); };
+  // resolves once the large maps of a body are there and the ground can be made of them
+  async function mapped(i) {
+    const e = mapsOf(i), b = bodies[i]; if (!e) return; await e.done; if (!e.ready || e.gone) return;
+    if (b.world) { if (b.world.full !== e) dress(b, e); } else if (hasMap(b.def)) bake.setWorld(b.def.name, { map: e.map, km: e.km });
+  }
   const invTurn = new THREE.Quaternion();
   function nearWorlds() {
     const pxPerRad = innerHeight / 2 / Math.tan((camera.fov * Math.PI) / 360), on = pilot.state.on;
@@ -1316,7 +1321,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     eclipseSky, shadowNow, markEclipse, chaseShadow(on = true) { chase = on ? { up: null } : null; }, get chasing() { return !!chase; },
     // the clock alone goes on by so many seconds while someone stands on the ground (the globe is turned again on leaving)
     pass(seconds) { sim.advance(seconds / 86400); handleCollisions(); },
-    mapsOf: (i) => mapsOf(i)?.done.then((e) => { if (e.ready && bodies[i].world) dress(bodies[i], e); }) ?? null, waiting,      // the large maps of a world: a promise; are they on their way?
+    mapped, waiting,      // the large maps of a world: a promise; are they on their way?
     settle,                // every globe turned to where it is at the current date, at once
     earthMaps,             // settled when the Earth's maps are there, or are known not to come
     // a laser shot from the ship: returns the body hit (or -1); the beam is drawn for a moment

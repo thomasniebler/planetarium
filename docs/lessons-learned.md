@@ -257,3 +257,12 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap in our own check:** to step quickly through a flight the script switched off `renderer.render`. The height maps are drawn on the graphics card as well, so Mars lay 39 km too deep and was black. Only what goes to the screen may be skipped.
 - **Trap: a thing that is there before it has a place.** The rover's model stood at the origin until its first picture on foot, just where one lands. Ask the physics (`car.dist`), not the mesh.
 - *Not covered:* a real graphics card, a real phone, sound (it runs without errors, nobody has listened to it yet).
+
+## 2026-12-24 · LL-40: Real maps for the solid worlds (Claude)
+
+- **Decision:** thirteen worlds get the mosaics of the probes that went there instead of invented noise (`src/solar/worlds.js`, `tools/worlds/build.py`), five of them with measured heights. All come as a 280 KB preview first; the large maps load when a world is near and are dropped again. Colour, slopes and heights are separate files, because light should come from the page's Sun and not from the photograph.
+- **What made the difference:** not the resolution but the light. Bare dust reflects back to where the light comes from (McEwen's lunar-Lambert law), so a full moon is as bright at its edge as in the middle. With an ordinary matte material the same map looks like a painted ball. The second thing was shadows: a walk over the height map towards the Sun, 10 or 18 steps per pixel.
+- **Trap: a planet's map on a globe of triangles** bends near the poles and has a seam. The place on the map is now worked out per pixel, with derivatives that know about the seam.
+- **Trap: made-up craters all alike.** The first ones had one size and one depth and read as a pattern of dots at once. Few large, many small, most worn flat, and some plains with hardly any: then nobody sees the grid.
+- **Trap: mosaics that begin at 180 degrees.** The files say so in their projection (`lon_0`), not in their name. A crater whose place is known is the check (tests/worlds-maps.test.mjs).
+- *Not covered:* a real graphics card, a real phone, a headset. The repository grew by about 50 MB.
