@@ -46,6 +46,10 @@ export async function createExoplanets({ scene, sky, rel, sunPlanets = true }) {
   for (const sys of data.systems) {
     planets += sys.planets.length;
     sys.transit = sys.planets.some((p) => p[8] === TRANSIT);
+    if (!sys.planets.some((p) => p[1])) { // no orbit measured for any of them: from the period and the star's mass, or else where such planets are mostly found
+      sys.planets.forEach((p, k) => { p[1] = p[2] ? Math.cbrt((p[2] / 365.25) ** 2 * Math.max(sys.mass ?? 1, 0.05)) : 3 * 1.8 ** k; });
+      sys.assumedOrbits = true;
+    }
     const outer = Math.max(...sys.planets.map((p) => p[1] ?? 0)), hz = habitableZone(sys.lum);
     sys.hz = hz;
     let it = sys.star !== undefined ? sky.starItem(sys.star) : null;
@@ -56,6 +60,7 @@ export async function createExoplanets({ scene, sky, rel, sunPlanets = true }) {
       fresh.push(it);
     }
     it.system = sys;
+    if (sys.assumedOrbits) it.note = 'The planets are real, but nobody has measured the size of their orbits: it is assumed here.';
     it.flightPc = Math.max(2.8 * Math.max(outer, hz ? hz[1] * 0.8 : 0), 0.05) * AU_PC;
     if (sys.transit) { // edge-on from the Sun: come in from 30° above the orbits instead, or all there is to see is a line
       const los = unit(it.local), n = unit(cross(los, Math.abs(los[2]) < 0.95 ? [0, 0, 1] : [1, 0, 0]));

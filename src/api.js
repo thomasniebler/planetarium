@@ -12,6 +12,9 @@ import { research } from './solar/research-client.js';
 //   planetarium.flyTo('Mars')      → aim and full throttle; the drive slows down near the ground
 //   planetarium.land('Mars')       → the same, and the promise resolves on landing ({ body })
 //   planetarium.travel('Proxima Centauri') → from anywhere to anywhere, without a cut; resolves on arrival ({ name })
+//   planetarium.visit('Sloan Great Wall') → all the way down: to a planet of that star, or of a star in that nebula, cluster or galaxy (invented where none is known);
+//                                    resolves on landing ({ body, system }). Stars inside other galaxies have names that are addresses: 'M31 C3.0.1f.2'
+//   planetarium.pick(x, y)         → what the dot at that place of the window is (CSS pixels): { name, kind, distLy, about } or null; the name works in travel and visit
 //   planetarium.byHand(true)       → land the ship yourself: possible once the ship heads for a landing site (some kilometres up); from about 130 m on it is yours. false: back to the autopilot
 //   planetarium.steer({ x, y, thrust, turn, seconds }) → then: lean right / forwards (-1..1), engine (0..1); { auto: true, seconds: 60 } lets a few lines of code do it.
 //                                    where().lander has { heightM, sinkMs, driftMs, fuel (0..1), offM, thrust, bumps } meanwhile, where().landings the best so far on every world
@@ -127,6 +130,11 @@ export function createApi(adapter) {
       const arrival = new AbortController();
       try { return await Promise.race([once('arrive', (ev) => ev.trip === trip, timeoutMs, arrival.signal), interrupted]); } finally { off(); arrival.abort(); }
     },
+    async visit(name, timeoutMs = 600000) {
+      if (!await adapter.visit(String(name))) throw new Error(`${name}: nothing to land on`);
+      return once('land', () => true, timeoutMs);
+    },
+    pick: (x, y) => adapter.pick(Number(x), Number(y)),
     byHand: (on = true) => adapter.byHand(!!on),
     steer: (how = {}) => adapter.steer({ ...(how?.auto && { auto: true }), ...Object.fromEntries(['x', 'y', 'thrust', 'turn', 'seconds'].filter((k) => Number.isFinite(how?.[k])).map((k) => [k, how[k]])) }),
     expedition: (what) => adapter.expedition(typeof what === 'boolean' ? what : what === undefined ? undefined : String(what)),

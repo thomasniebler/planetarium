@@ -341,3 +341,12 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Decision:** rings are a table of depth and brightness by radius, asked by the rings themselves, by their unlit side and by the globe for the shadow on it. Saturn's comes from the same exposures. In 2026 the Sun stands low over the rings, so the shadow is a narrow dark band, as it really is.
 - **An old hole, found while looking at the approach:** from 900 km down to the clouds there was only black sky below Jupiter and Saturn. The deck of clouds was drawn with the mean radius, almost a thousand kilometres above the eye, because both planets are flattened. Lengths near a flattened globe must come from the place itself.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates. The clouds do not drift with the winds.
+
+## 2026-12-24 · LL-49: Every dot is a place (Claude)
+
+- **What:** any star, nebula or galaxy on the screen can be clicked, flown to and landed on, up to the Sloan Great Wall. 600,000 galaxies got stars and planets without a byte of data: a star is a function of galaxy, cell and number, and its name is that address.
+- **Decision: ask the whole list.** Picking runs through all visible stars and galaxies on the processor, in 64 bits, once per click. 5 to 21 ms on a slow machine, no picking picture, no tree to keep up to date. It also works a billion light-years from home, where 32 bits are off by whole light-years.
+- **Trap: a name taken twice.** `find('Andromeda')` is the constellation, so "land in Andromeda" said there was nothing to land on. Ask for the kind of thing that is wanted, not for the first thing of that name.
+- **Trap: checking every kind, not a few examples.** Going through all 5,782 named things showed seven stars with planets but without a single measured orbit, so with nothing to land on. No sample had one.
+- **Surprise: right and hardly visible.** The first survey galaxies had correct arms and were almost black: 9,000 points do not make a surface. One point in ten is now a wide, faint haze that stands for all stars too faint to tell apart.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates.

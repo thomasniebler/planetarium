@@ -37,6 +37,10 @@ import { relUniforms } from './relativity.js';
 import { createSupernova } from './supernova.js';
 import { createExoplanets } from './exoplanets.js';
 import { createCosmos } from './cosmos.js';
+import { createDeepView } from './deepview.js';
+import { assumeDistance, bestWorld } from './deepfield.js';
+import { pickPoint, projector } from './picking.js';
+import { createPickCard, originOf } from './pick-card.js';
 import { ageGyr, temperatureK, epoch, blackBodyRGB } from './cosmology.js';
 import { createBlackHole, SGR_A, hoverDilation, shadowAngle } from './blackhole.js';
 import { lookback, brightnessWords } from './timetravel.js';
@@ -49,7 +53,7 @@ import { createExpeditionPanel } from '../game/expedition-panel.js';
 import { createLanderPanel } from '../game/lander-panel.js';
 import { verdict } from '../game/words.js';
 import { createVR } from './vr.js';
-import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView, eqDir, solarToScene } from './skymath.js';
+import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView, eqDir, solarToScene, apparentMag, EQ2SCENE } from './skymath.js';
 import { createSolarSystem, U as SOLAR_U } from '../solar/system.js';
 import { entryOf, isOutdated, walkAddress, watchParts } from '../outdated.js';
 import { daylightAt, solarSpec } from '../solar/landing.js';
@@ -195,7 +199,7 @@ const PATH = 700, PATH_DT = 10; // points, Myr between points
 const gal = GALAXIES.map((g, i) => {
   const el = document.createElement('div');
   el.className = 'label'; el.innerHTML = `<i style="background:${g.color}"></i>${g.name}`;
-  el.addEventListener('click', () => setFocus(g.name));
+  el.addEventListener('click', () => { setFocus(g.name); showPick({ name: g.name }); });
   labelRoot.appendChild(el);
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: g.color, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true }));
   glow.renderOrder = 2; scene.add(glow);
@@ -322,15 +326,17 @@ function setSound(on) { params.sound = on; sound.set(on); refreshGui(); if (on) 
 const SGR_NAME = 'Sagittarius A* (Galactic centre)', RS = SGR_A.rsKpc;
 const earth = createEarthView({ camera, dom: renderer.domElement, scene, state: sight });
 const ship = createShip({ camera, dom: renderer.domElement, state: craft });
-const skyReady = createRealSky({ scene, camera, labelRoot, low: LOW, rel, onPick: (it) => setFocus(it.name) })
+const skyReady = createRealSky({ scene, camera, labelRoot, low: LOW, rel, onPick: (it) => { setFocus(it.name); if (it.kind !== 'mark' && it.kind !== 'planet') showPick(realFocus?.name === it.name ? realFocus : it); } })
   .then((s) => { sky = s; boom = createSupernova({ group: s.group, rel }); sgr = s.find(SGR_NAME); fillCredits();
     if (sgr) sStars = createSStars({ scene, sgr });
     starViews = createStarViews({ scene, sky: s, low: LOW });
     cosmos = createCosmos({ scene, sky: s, rel, low: LOW });
+    s.lookFurther = deepItem; s.hideField = (name, on) => deep?.hide(name, on);
     pulsars = PULSARS.map(([name, ra, dec, pc, period, note], k) => ({ kind: 'dso', name, local: eqDir(ra, dec).map((x) => x * pc), distPc: pc, prio: 30 + k, type: 'Pulsar (a spinning neutron star)',
       note: `${note} Switch on the sound (M) to hear it turn.`, period, col: [0.7, 1.0, 0.9] }));
     s.addItems(pulsars, ' (pulsar)');
-    createGalaxyViews({ sky: s, rel }).then((g) => { galViews = g; }).catch((e) => console.error('galaxy photos failed to load', e));
+    createGalaxyViews({ sky: s, rel }).then((g) => { galViews = g; }).catch((e) => console.error('galaxy photos failed to load', e))
+      .then(() => { deep = createDeepView({ scene, sky: s, cosmos, rel, low: LOW, high: HIGH }); });      // (after the photos: it needs to know how each disc lies)
     // the planets belong to the catalogue: wait for them, so that their names can be found from the first moment
     return createExoplanets({ scene, sky: s, rel, sunPlanets: false }).then((x) => { exo = x; fillCredits(); }).catch((e) => console.error('exoplanets failed to load', e)); })
   .catch((e) => { console.error('real sky failed to load', e); });
@@ -483,14 +489,32 @@ const localIndex = (name) => (craft.local === 'sun' ? solar.indexOf(name) : LL()
 // Every star has planets: the known ones where there are any, invented ones (starsystems.js) everywhere else.
 const inventedHosts = new Map(); // stars outside the item list (unnamed catalogue stars, Gaia stars), by key
 function giveSystem(it, s) { it.teff ??= s.T; it.system = inventSystem({ key: s.key, name: it.name, absMag: s.absMag, T: s.T }); return it; }
-const starName = (s) => (s.index !== undefined ? `Star ${s.index}` : `Gaia star ${s.deep}`);
+// Everything shown as a point has a home here: invented stars in other galaxies, galaxies of the survey, and stars with a
+// direction but no distance (deepfield.js, deepview.js). By name: the item, or undefined
+let deep = null, pickCard = null;
+function deepItem(name) {
+  const n = /^star\s*#?\s*(\d+)$/i.exec(name.trim());
+  if (n) return sky && Number(n[1]) >= sky.counts.withDistance && Number(n[1]) < sky.counts.stars ? hostOfFar(Number(n[1])) : undefined;
+  const found = deep?.find(name);
+  if (found?.star) return hostOfStar(found.star);
+  if (found?.item) { if (!sky.items.includes(found.item)) sky.addItems([found.item], ' (galaxy)'); return found.item; }
+}
+// a star too far away for its parallax to be measured: its distance is assumed from its colour and brightness
+function hostOfFar(i) {
+  const { absMag, T, local } = sky.starInfo(i), d = Math.hypot(...local), mag = apparentMag(absMag, d), to = assumeDistance(mag, T, i);
+  return hostOfStar({ key: `far${i}`, title: `Star ${i}`, assumed: true, local: local.map((x) => (x / d) * to), absMag: mag - 5 * Math.log10(to / 10), T });
+}
+const starName = (s) => (s.title || s.field ? s.title ?? s.name : s.index !== undefined ? `Star ${s.index}` : `Gaia star ${s.deep}`);
 function hostOfStar(s) {
   const named = s.index !== undefined ? sky.starItem(s.index) : null;
   if (named) return named.system ? named : giveSystem(named, s);
   let it = inventedHosts.get(s.key);
   if (!it) {
     it = { kind: 'star', index: s.index, name: starName(s), local: s.local, absMag: s.absMag, teff: s.T, distPc: Math.hypot(...s.local), prio: 0 };
+    if (s.field || s.assumed) { it.island = s.island; it.assumed = s.assumed; it.name = s.title ?? s.name; }
     inventedHosts.set(s.key, giveSystem(it, s));
+    // (close enough to see its planets, though never so close that 64 bits run out: far from the Sun places are coarser)
+    if (s.field || s.assumed) it.flightPc = Math.max(2.8 * Math.max(...it.system.planets.map((p) => p[1]), 0.05) / 206264.806, 1.1e-13 * it.distPc);
     sky.addItems([it], ' (star)'); // now it can be found by name and flown to
   }
   return it;
@@ -509,7 +533,7 @@ function findLife() {
   const c = sky.state.camLocal, dist = (h) => Math.hypot(h.local[0] - c[0], h.local[1] - c[1], h.local[2] - c[2]);
   for (let r = 15; r <= 2000; r *= 3) {
     // the drawn stars, and the hosts of known planets that are not in the star catalogue
-    const cands = [...sky.starsWithin(c, r), ...(exo?.hosts ?? []).filter((h) => h.index === undefined && !h.isSun && dist(h) < r).map((h) => ({ host: h, dPc: dist(h) }))]
+    const cands = [...sky.starsWithin(c, r), ...(deep?.within(c, r) ?? []), ...(exo?.hosts ?? []).filter((h) => h.index === undefined && !h.isSun && dist(h) < r).map((h) => ({ host: h, dPc: dist(h) }))]
       .sort((a, b) => a.dPc - b.dPc);
     for (const s of cands) {
       if (s.dPc < 1e-4) continue; // the star we are at
@@ -551,7 +575,7 @@ function nearestHost() {
   if (!exo || !sky) return null;
   const c = sky.state.camLocal, take = TAKE / 206264.806, known = nearestKnown(take);
   if (known) return known.host;
-  const s = sky.nearestStar(c, take);
+  const s = sky.nearestStar(c, take) ?? (deep?.nearest?.dPc < take ? deep.nearest.star : null);
   return s ? hostOfStar(s) : null;
 }
 // between the systems, at the speed the planets' pilot had
@@ -579,6 +603,7 @@ function cruiseKpc(pos, target, boost) {
   if (pizza.flying) return pizza.limit(boost);
   let near = pos.distanceTo(sunWorld), floor = 0;
   if (starNear && sky) near = Math.min(near, pos.distanceTo(sky.world(starNear, starWorld)));
+  if (deep) near = Math.min(near, deep.pace() / 1000);      // (inside other galaxies, and between them)
   if (sgr) {
     const d = pos.distanceTo(sky.world(sgr, starWorld)) - RS;
     if (d < near) { near = Math.max(d, 0); floor = 0.02 * RS; } // the last bit to the horizon can be crossed
@@ -647,6 +672,137 @@ function travel(name) {
   toast(`On course for ${trip.name}. The ship speeds up as it leaves and slows down as it arrives. Steer or press X to take over.`, 7);
   refreshGui();
   return trip.id;
+}
+// --- landing on anything -----------------------------------------------------------------------------------
+// visit(name): from wherever one is to a planet of that star, or of a star in that cluster, nebula or galaxy, and down to
+// the ground. Whoever steers, or picks something else, ends it.
+let visiting = null;
+const visitCities = () => (exo ? (knownCities ??= cityWorlds(exo.hosts.map((h) => h.system))) : NO_CITIES);
+async function visit(name) {
+  if (onSurface || vr.state.presenting || !sky || !exo || !deep) return false;
+  if (SOLAR_NAMES.has(name) || name === 'Sun') return landHere('sun', name === 'Sun' ? 'Earth' : name);
+  const token = visiting = { name };
+  let it = sky.find(name) ?? null;
+  if ((!it && /^SDSS /i.test(name)) || it?.kind === 'web') {
+    toast('Looking it up in the galaxy survey…', 8);
+    await cosmos.ensure();
+    if (visiting !== token || onSurface) return false;
+    it ??= sky.find(name) ?? null;
+  }
+  if (it?.kind === 'con') it = null;      // (a constellation is no place, but Andromeda is also a galaxy)
+  const isle = it ? null : deep.galaxyNamed(name);
+  if (!it && !isle) { visiting = null; return false; }
+  let star = it?.kind === 'star' || it?.kind === 'exo' ? it : null;
+  if (!star) { const s = deep.gate(it ?? { island: isle }); star = s && hostOfStar(s); }
+  if (star) ensureSystem(star);
+  const world = star && bestWorld(star.system, visitCities());
+  if (!world) { visiting = null; toast(`${name} has no planet that anybody could find.`); return false; }
+  Object.assign(token, { star, world: world.name, title: it?.name ?? isle.name });
+  if (craft.local === 'exo' && exoHost === star) return landHere('exo', world.name);
+  if (!travel(star.name)) { visiting = null; return false; }
+  token.trip = trip.id; visiting = token;
+  toast(star.name === token.title ? `To ${star.name}, and down to ${world.name}. Steer or press X to take over.`
+    : `To ${token.title}: a star in it is ${star.name}, with ${world.name} to land on${star.island ? ' (both invented)' : ''}. Steer or press X to take over.`, 10);
+  return true;
+}
+// down to a planet of the system one is in (the Sun's: fly there first if need be)
+function landHere(layer, name) {
+  visiting = null;
+  if (layer === 'sun') {
+    const i = solar.indexOf(name);
+    if (!(i > 0) || i >= solar.sim.n) return !!travel(name);
+    if (craft.local === 'sun') { endTrip(); course = null; solar.pilot.aimAt(i); solar.pilot.state.throttle = 1; return true; }
+    if (!travel(name)) return false;
+    visiting = { solar: name, trip: trip.id };
+    return true;
+  }
+  const i = exoLayer.sim.index.get(name);
+  if (i === undefined) return false;
+  endTrip(true); course = null;
+  exoLayer.pilot.aimAt(i); exoLayer.pilot.state.throttle = 1;
+  toast(`Down to ${name}.`, 5);
+  return true;
+}
+function visitFrame() {
+  const v = visiting;
+  if (!v?.trip) return;
+  if (v.star ? craft.local === 'exo' && exoHost === v.star : craft.local === 'sun') { landHere(v.star ? 'exo' : 'sun', v.world ?? v.solar); return; }
+  if (trip?.id !== v.trip) visiting = null;
+}
+// --- pointing at a dot --------------------------------------------------------------------------------------
+pickCard = createPickCard({
+  root: document.getElementById('pick'), ring: document.getElementById('pick-ring'),
+  fly(it) { if (craft.on) travel(it.name); else setFocus(it.name, it.local ? it : null); },
+  land: (it) => { visit(it.name); },
+});
+const galaxyAt = new THREE.Vector3(), dotShift = new THREE.Vector3(), mwShift = new THREE.Vector3(), ringAt = [0, 0];
+function showPick(it) {
+  if (!it || it.kind === 'con' || it.isSun || onSurface) { pickCard.hide(); return; }
+  if (it.local) sky.world(it, galaxyAt); else galaxyPoint(it.name, galaxyAt);
+  const kind = it.kind === 'star' || it.kind === 'exo' ? 'Star' : it.type ?? 'Galaxy';
+  pickCard.show(it, { what: `${kind} · ${distanceText(galaxyAt.distanceTo(camera.position) / AU_KPC)} from here`,
+    tag: it.local ? originOf(it) : { kind: 'mixed', text: 'Place and size measured. Its single stars and planets are invented' } });
+}
+const screenOf = () => projector({ view: camera.matrixWorldInverse.elements, projection: camera.projectionMatrix.elements, width: innerWidth, height: innerHeight, beta: rel.uBeta.value });
+const camPc = () => sceneToEq(tmpA.subVectors(camera.position, sunWorld).toArray()).map((x) => x * 1000);
+// the thing under the pointer, as an item of the catalogue, or null
+function pickAt(x, y, reach = 9) {
+  if (!sky || !deep || onSurface || collision.on) return null;
+  const inSpace = !sight.on;
+  if (inSpace) {      // a planet in front of it
+    const discs = craft.local === 'exo' ? exoLayer.discs([]) : solar.discs ? solar.discs([]) : [];
+    if (discs.some((d) => Math.hypot(x - d[0], y - d[1]) < d[2])) return null;
+  }
+  const limit = sky.state.limit ?? 6.5, cam = camPc();
+  const items = sky.items.filter((it) => ['dso', 'glob', 'gal'].includes(it.kind) || (it.kind === 'exo' && params.exo));
+  const sources = [...sky.starSources(limit), { n: items.length, at: (i, q) => { const l = items[i].local; q[0] = l[0]; q[1] = l[1]; q[2] = l[2]; }, cost: () => 1, item: (i) => items[i] }];
+  if (inSpace) sources.push(...deep.sources(limit), ...(cosmos?.sources() ?? []), ...dotsOfGalaxies());
+  const hit = pickPoint({ sources, project: screenOf(), cam, x, y, reach });
+  if (!hit) return null;
+  const { src, i } = hit;
+  if (src.item) return src.item(i);
+  if (src.index) return hostOfStar(sky.starRecord(src.index(i)));
+  if (src.deep) return hostOfStar(sky.starRecord(src.deep(i), true));
+  if (src.far) return hostOfFar(src.far(i));
+  if (src.star) return hostOfStar(src.star(i));
+  if (src.key || src.galaxy) return deepItem(src.key ? src.key(i) : src.galaxy(i).key) ?? null;
+  const p = [0, 0, 0];
+  src.at(i, p);
+  return hostOfStar(deep.starAt(p));      // one of the simulated dots: a star at that place
+}
+// the dots the simulated galaxies are made of (each stands for millions of stars)
+function dotsOfGalaxies() {
+  const out = [];
+  const add = (arr, n, shift, shown) => out.push({ n, cost: (i) => (shown(i) ? 3 : null), at(i, q) {
+    const x = arr[3 * i] + shift.x, y = arr[3 * i + 1] + shift.y, z = arr[3 * i + 2] + shift.z;
+    for (let k = 0; k < 3; k++) q[k] = 1000 * (EQ2SCENE[0][k] * x + EQ2SCENE[1][k] * y + EQ2SCENE[2][k] * z);
+  } });
+  if (points?.visible) { const show = starMat.uniforms.uShow.value; add(posArr, S.n, dotShift.copy(sunWorld).negate(), (i) => show[3 * S.gal[i] + S.type[i]] > 0.3); }
+  const m = mw?.dots;
+  if (m) add(m.pos, m.n, mwShift.copy(gal[iMW].pos).sub(sunWorld), () => true);
+  return out;
+}
+function pickFrame() {
+  const it = pickCard.item;
+  if (!it) return;
+  const l = it.local ?? sceneToEq(galaxyPoint(it.name, galaxyAt).sub(sunWorld).toArray()).map((x) => x * 1000), cam = camPc();
+  pickCard.mark(screenOf()(l[0] - cam[0], l[1] - cam[1], l[2] - cam[2], ringAt) ? ringAt : null);
+}
+// a click or a tap that did not drag anything
+{
+  let down = null;
+  const dom = renderer.domElement;
+  dom.addEventListener('pointerdown', (e) => { down = e.isPrimary && e.button === 0 ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null; });
+  dom.addEventListener('pointerup', (e) => {
+    const d = down; down = null;
+    if (!d || !e.isPrimary || e.timeStamp - d.t > 400 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > (e.pointerType === 'mouse' ? 4 : 8)) return;
+    if (onSurface || frontier || vr.state.presenting || byHand.flying || solar.billiards?.on) return;
+    const finger = e.pointerType !== 'mouse';
+    const nearLabel = (el) => { const r = el.getBoundingClientRect(); return r.width && Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom)) < 16; };
+    if (finger && [...labelRoot.children].some(nearLabel)) return;      // (a name was meant: touch.js)
+    const it = pickAt(e.clientX, e.clientY, finger ? 22 : 9);
+    if (it) { showPick(it); emitApi('pick', { name: it.name }); } else pickCard.hide();
+  });
 }
 function arrive() {
   const { name, id } = trip; if (chasing?.trip === id) chasing.there = performance.now();
@@ -786,6 +942,7 @@ function setRewind(v, play = 0) {
 // --- supernova on demand ---------------------------------------------------------------------------
 function explode() {
   if (!boom || !realFocus || realFocus.kind !== 'star') { toast('Select a star first: click its name or pick one under “Go to”.'); return; }
+  if (realFocus.distPc > 1e5) { toast('Too far out: supernovae go off in the Milky Way only.'); return; }
   unexplode();
   boom.ignite(realFocus);
 }
@@ -813,6 +970,7 @@ function focusPoint(v) {
   return k >= 0 ? v.copy(gal[k].pos) : v.addVectors(gal[iMW].pos, gal[iM31].pos).multiplyScalar(0.5);
 }
 function setFocus(name, destination = null) {
+  if (pickCard && pickCard.item?.name !== name) pickCard.hide();
   trackedPlanet = null;
   if (name === '–') return;
   if (!craft.on && !sight.on && SOLAR_NAMES.has(name) && name !== 'Sun') { goPlanet(name); return; }
@@ -1290,7 +1448,7 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
       planet = item.system.planets.find(p => p[0] === suffix);
     }
     if (planet) params.exo = true;
-    setFocus(item?.name ?? name, item);
+    setFocus(item?.name ?? name, item); if (item) showPick(item);
     if (planet?.[1]) {
       trackedPlanet = { host: item, planet };
       flyTo = Math.max(0.01, planet[1] * 0.4) * AU_KPC;
@@ -2141,7 +2299,7 @@ function pack() {
   if (surface.tally) Object.assign(surface.tally, tally);
 }
 function onFoot() {
-  solar.hideLabels(); exoLayer?.hideLabels(); labelRoot.style.display = 'none';
+  solar.hideLabels(); exoLayer?.hideLabels(); labelRoot.style.display = 'none'; pickCard.hide(); visiting = null;
   document.body.classList.add('surface');
   showMode();
 }
@@ -2438,6 +2596,7 @@ function frame(now, xrFrame) {
       // stars with planets are not always among the drawn ones, or stand at another measured distance there
       const known = exo && nearestKnown(starNear?.dPc);
       if (known) starNear = known;
+      if (deep?.nearest && deep.nearest.dPc < (starNear?.dPc ?? Infinity)) starNear = { ...deep.nearest.star, local: deep.nearest.star.local, dPc: deep.nearest.dPc };
       passing = !course && starNear && starNear.dPc * 206265 < PASSING ? starNear.host ?? hostOfStar(starNear) : null;
     }
     prevPos.copy(camera.position);
@@ -2593,9 +2752,14 @@ function frame(now, xrFrame) {
   ensureSystem(realFocus);
   planetLabels = exo && sky ? exo.update({ focus: craft.on ? null : realFocus, camLocal: sky.state.camLocal, sunWorld, fade: fadeNear, show: params.exo, pixelRatio: pr, limit: sky.state.limit ?? 6.5,
     own: craft.on && (craft.local === 'exo' || exoAhead) && exoLayer.glow > 0.5 ? exoLayer.it : null }) : [];
+  if (deep && sky) {
+    deep.update({ camLocal: camPc(), sunWorld, goal: craft.on ? course?.it ?? exoHost ?? realFocus : realFocus, fade: sight.on || collision.on ? 0 : fadeNear, web: params.web, dt: dtReal,
+      pxScale: scale, pixelRatio: pr, brightness: params.brightness, limit: sky.state.limit ?? 6.5, minPx: LOW ? 1.2 : 1.5 * pr });
+  }
+  visitFrame(); pickFrame();
   sky?.update({ away: sight.on ? sight.home : null, standIn: holeInfo?.near ?? 0, galaxyVisibility, sunWorld, fadeNear, fadeFar, earth: sight.on, fov: camera.fov, brightness: params.brightness, pxScale: scale, pixelRatio: pr,
     show: { constellations: params.constellations, photos: params.photos, milkyway: params.milkyway, labels: params.labels && !nearHole && !planetBelow(), exo: params.exo }, hideSun: sunHidden,
-    beta: rel.uBeta.value, horizonUp: sight.on ? earthInfo.horizonUp : null, extra: params.labels ? [...(sight.on ? earthInfo.extra : []), ...planetLabels, ...sLabels] : null, occupied, focusItem: realFocus,
+    beta: rel.uBeta.value, horizonUp: sight.on ? earthInfo.horizonUp : null, extra: params.labels ? [...(sight.on ? earthInfo.extra : []), ...planetLabels, ...sLabels, ...(craft.local ? [] : deep?.names ?? [])] : null, occupied, focusItem: realFocus,
     discs: craft.local === 'exo' || exoAhead ? exoLayer.discs([]) : solarWasShown && solar.discs ? solar.discs([]) : null });
   // another star's system ahead (or around the free camera): drawn in its own pass, below
   const exoAt = followAhead(dtReal, fadeNear > 0.5 && !sight.on && !vr.state.presenting);
@@ -2720,6 +2884,7 @@ const { api, emit: emitApi } = createApi({
     return {
       mode: onSurface ? 'walk' : craft.local ? 'ship-local' : craft.on ? 'ship-interstellar' : sight.on ? 'earth-sky' : 'free',
       system: craft.local === 'exo' || onSurface?.layer === 'exo' ? exoHost?.name : craft.local === 'sun' || onSurface ? 'Sun' : null,
+      galaxy: solar.owns ? 'Milky Way' : (exoHost?.island ?? deep?.active)?.name ?? null,
       near: st && st.nearest >= 0 ? bodyName(st.nearest) : null,
       altKm: st ? st.alt * AU_KM : null, speedKmS: st ? st.speed * AU_KM : null, throttle: st?.throttle ?? null,
       onSurface: onSurface ? (onSurface.spec.name ?? bodyName(onSurface.body)) : null,
@@ -2744,6 +2909,8 @@ const { api, emit: emitApi } = createApi({
   aim(name) { const i = apiBody(name); if (i < 0) { if (!craft.on || !sky?.find(name)) return false; setFocus(name); return true; } endTrip(); course = null; LL().pilot.aimAt(i, i >= LL().sim.n ? holdAt(i) : 0); return true; },
   throttle(v) { if (!craft.on || (!craft.local && craft.drive !== 'cruise')) return false; setThrottle(Math.max(-0.3, Math.min(1, v || 0))); return true; },
   travel: (name) => travel(sky?.find(name)?.name ?? name),
+  visit: (name) => visit(sky?.find(name)?.name ?? name),
+  pick(x, y) { const it = pickAt(x, y); if (it) showPick(it); return it && { name: it.name, kind: it.kind, distLy: (it.distPc ?? 0) * PC_LY, about: originOf(it).text }; },
   gravity() {
     if (onSurface) return { ms2: onSurface.spec.g, g: onSurface.spec.g / gravity.G_EARTH, sources: [{ name: onSurface.spec.name, ms2: onSurface.spec.g, share: 1 }], tidalMs2: null };
     const n = gravityNow; // plain JSON knows no Infinity: null is "no engine can hold you here"
@@ -2856,7 +3023,7 @@ touch = createTouch({
     return { mode: sight.on ? 'earth' : 'space', paused: params.paused };
   },
 });
-window.__dbg = { renderer, frame, collision, stopCinema: () => { cinema = false; }, get trip() { return trip; }, scene, solar, camera, controls, get sky() { return sky; }, hostOfStar: (s) => hostOfStar(s), get exoLayer() { return exoLayer; }, get exoHost() { return exoHost?.name; }, enterExoShip: (name) => enterExoShip(sky.find(name)), get craft() { return craft; }, get surface() { return surface; }, missions: MISSIONS, tally, setShip, startOnEarth };
+window.__dbg = { renderer, frame, collision, stopCinema: () => { cinema = false; }, get trip() { return trip; }, scene, solar, camera, controls, get sky() { return sky; }, hostOfStar: (s) => hostOfStar(s), get exoLayer() { return exoLayer; }, get deep() { return deep; }, get cosmos() { return cosmos; }, get course() { return course; }, pickAt, visit, get exoHost() { return exoHost?.name; }, enterExoShip: (name) => enterExoShip(sky.find(name)), get craft() { return craft; }, get surface() { return surface; }, missions: MISSIONS, tally, setShip, startOnEarth };
 window.__stats = () => ({ fps: meter.fps, stars: starViews?.state.shown, near: camera.near, orbit: camera.position.distanceTo(controls.target), solar: { owns: solar.owns, focus: solar.focusName, camSunAU: camera.position.distanceTo(sunWorld) / AU_KPC, date: new Date(solar.dateMs()).toISOString(), painting: solar.painting, band: clockBand, paused: params.paused }, n: S?.n, workers: pool?.workers.length, t: halo?.t, effSpeed, events,
   sky: sky && { ...sky.state, sunWorld: undefined, counts: sky.counts }, focus: realFocus?.name ?? params.focus, flying: flyTo !== null,
   earth: sight.on ? { ...earthInfo, extra: earthInfo?.extra.map((e) => e.name) } : null, ship: craft.on ? { ...shipInfo, ...ship.ship, lapseExp: craft.lapseExp } : null, camSunPc: camera.position.distanceTo(sunWorld) * 1000 });
@@ -2878,6 +3045,7 @@ start().then(() => skyReady).then(() => {
   if (query.has('phobos')) phobos();
   if (query.has('collision')) collide(query.get('collision') || undefined).catch((e) => toast(e.message)); // ?collision, ?collision=headon
   if (query.has('encounter')) startEncounter(query.get('encounter') || undefined).catch(() => {}); // ?encounter, ?encounter=newest
+  if (query.has('land')) { const go = () => (deep && exo ? visit(query.get('land')).then((ok) => { if (!ok) toast(`${query.get('land')} is not known here.`); }) : setTimeout(go, 200)); go(); }      // ?land=Shapley Supercluster: all the way down
   if (query.has('trip')) travel(sky?.find(query.get('trip'))?.name ?? query.get('trip')); // ?trip=Proxima Centauri: all the way from the planets
   if (query.has('meet') && !visitors) toast('This invitation has no key, so nobody would see you there. Ask for a new one.', 7);
   if (visitors && query.has('meet')) followInvitation();
