@@ -66,3 +66,8 @@ test('assignments: three at a time, every one of them once', () => {
   const done = []; for (let t; (t = tasksNow(done)).length;) { assert.ok(t.length <= 3); done.push(t[0].id); } assert.equal(done.length, TASKS.length); assert.equal(new Set(done).size, done.length);
   assert.equal(rankOf(0), 'Intern'); assert.notEqual(rankOf(5000), 'Intern');
 });
+test('air: a warning means real seconds, also where the suit has to work hard', () => {
+  const { x } = fresh(); x.start(EARTH); x.land(MARS, venus); all(x); const told = {}; let s = 0;
+  while (x.breathe(0.1) !== 'faint') { s += 0.1; for (const e of all(x)) if (e.what === 'air') told[e.left] = s; }
+  for (const left of [60, 30, 10]) assert.ok(Math.abs(s - told[left] - left) < 0.5, `${left}: ${s - told[left]}`);
+});

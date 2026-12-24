@@ -17,6 +17,7 @@ const SECTIONS = [
     </ul>
     <p>Three quick things to try: press <b>On foot</b> and walk to the crate; open <i>Real sky → Fly to the nearest life</i>;
     or select a star and press <b>B</b>.</p>
+    <p>Does it stutter? Search for <b>Frame rate</b>: it shows how smoothly the page runs on your device, and <b>Copy</b> makes a text of it to send. <b>Graphics</b>, in the panel or by search, has two levels: High for a graphics card of its own, Standard for phones and laptops. The page picks one by itself; changing it loads the page anew.</p>
     <p>The panel on the right has every setting. The line at the bottom always shows the keys for what you are doing.</p>`],
   ['touch', 'On a phone or tablet', `
     <p>Buttons appear as soon as you touch the screen, and only those that do something where you are. <b>More</b> has the rest. On a small screen, <b>Menu</b> has the viewpoints, search, this manual and the settings. Tap the round map for another scale.</p>

@@ -574,6 +574,11 @@ body:not(.touch) #ideas { left: calc((100vw - 262px) / 2); width: min(960px, 100
 @media (max-width: 700px), (max-height: 500px) { body.touch:is([data-touch=space], [data-touch=earth]):not(.menu) #ideas-pill { display: block; }
   body.touch:is([data-touch=space], [data-touch=earth]) #top :is(.date, #speed) { margin-right: 74px; } }   /* beside the button; the messages below keep their width */
 body.encounter #ideas-pill, body.startup-failed :is(#ideas, #ideas-pill) { display: none !important; }
+#performance { position: fixed; z-index: 8; right: 12px; top: 64px; width: 260px; font-size: 12px; }
+@media (min-width: 900px) { #performance { right: 290px; } }      /* (beside the settings panel) */
+#performance canvas { width: 240px; height: 60px; display: block; }
+#performance pre { margin: 6px 0; font: inherit; white-space: pre-wrap; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
+#performance button { font: inherit; color: var(--ink); background: none; border: 1px solid rgba(255,255,255,.25); border-radius: 4px; padding: 5px 9px; margin-right: 6px; cursor: pointer; }
 
 /* landing by hand (src/game) */
 #lander { position: fixed; z-index: 5; left: 50%; bottom: 24px; transform: translateX(-50%); width: 340px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 10px 14px 8px; border-radius: 12px;

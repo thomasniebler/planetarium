@@ -136,7 +136,7 @@ export function createExpedition({ kept, save = () => {} }) {
       if (!api.outside) return null; if (free) return null;
       if (ship) { air = Math.min(1, air + dt * 0.35); api.stow(); return null; }
       const was = air * cap('tank'), now = was - dt * site.strain * (ride ? RIDE_AIR : run ? RUN_AIR : 1); air = Math.max(0, now / cap('tank'));
-      for (const s of [60, 30, 10]) if (was > s && now <= s) note('air', { left: s });
+      for (const s of [60, 30, 10]) if (was / site.strain > s && now / site.strain <= s) note('air', { left: s });        // (as the gauge shows it: seconds on this world)
       if (now > 0) return null; const lost = bag.length; bag = []; air = 1; note('faint', { lost }); return 'faint';
     },
     // caught by something with teeth: the bag stays there
