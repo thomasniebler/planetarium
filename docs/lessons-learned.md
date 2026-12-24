@@ -323,3 +323,12 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Change:** the shares are clamped in the shaders of stones and ground, and both the bloom and the last pass drop whatever is below zero, not a number or beyond 60 000. `grep` found the same trap already noted at the grass: a remark in one shader does not protect the next.
 - **Check:** read the HDR target back and count values below zero, over many views. Counting needs no good eye.
 - *Not covered:* a real graphics card. How far varyings run depends on it.
+
+## 2026-12-24 · LL-47: A moon that breaks by itself (Claude)
+
+- **What:** `src/nbody/rubble.js` holds Phobos together by its own gravity, contacts, friction and weak bonds. Mars is a point mass. No line of code says when it breaks. On today's orbit it holds, near 5,600 km it is drawn out and torn.
+- **Trap: a correction that hid a bug.** The tree was asked for the pull on `n` boulders, but the argument counts tree nodes. The outer boulders felt no gravity at all. The mean pull was then subtracted "to keep the momentum", which spread the error evenly and made it look like a small constant. Only a comparison with the exact sum, boulder by boulder, showed it. **Rule:** measure what a correction takes away; if it is not tiny, it covers something.
+- **Trap: strength per bond.** The same strength per bond makes a heap of many small boulders weaker than one of few large ones. It is scaled with the number of boulders now, so that every graphics setting breaks at the same place.
+- **Surprise: the light decides.** The first version broke in the shadow of Mars and nobody could see it. The orbit now arrives so that the heap is let go at a time of day from which it breaks in the sun.
+- **Surprise: too far away.** Following the longest piece, the camera went back 600 km and the break-up was a smudge. It keeps to the middle of the debris now, 70 to 400 km away.
+- *Not covered:* a real graphics card, a real phone, a headset. The boulders are spheres to the calculation, whatever they look like; the craters of Phobos and its true, longish shape are left out.
