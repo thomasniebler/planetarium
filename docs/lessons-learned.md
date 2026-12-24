@@ -285,7 +285,18 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap:** the preparing scenes for new ground clone every light, and three then builds the shadow with no arguments. The unit tests did not see it, the landing check did.
 - *Not covered:* a real graphics card, a real phone, a headset. In software a picture takes as long as before (1.9 s against 2.0 s at 960 × 540, one run). `?beams` shows the beams on Standard.
 
-## 2026-12-24 · LL-43: An expedition, and what it does to everything else (Claude)
+## 2026-12-24 · LL-43: Two galaxies that really pull (Claude)
+
+- **What:** `src/nbody/` replaces scripted braking by gravity between particles. The tree is built and walked in workers; its nodes also go to the graphics card as two float textures, where a fragment shader walks the same tree for every visible star. So the visible stars cost no transfer and no extra tree.
+- **Measured** (30,000 particles, θ = 1, one thread here): walking the tree for each particle 185 ms, for groups of up to 48 with one shared list and a WebAssembly SIMD kernel 51 ms. The shared list is what makes SIMD worth it.
+- **Surprise 1:** a halo cut off at 250 kpc and then scaled back up to its full mass turned the Sun's orbit 261 km/s fast. Cut off means lighter, not denser. A test holds the rotation curve now.
+- **Surprise 2:** 500 km/s, the page's "throw Andromeda" speed, is above escape speed: with real gravity the two pass and never come back. The old model merged them because its friction was a formula. The merging test uses the head-on way at today's speed.
+- **Surprise 3:** "35 % energy error" was a wrong yardstick: for a nearly unbound pair the total energy is close to zero. Errors are given as a share of the potential energy.
+- **Surprise 4:** work per picture was cut whenever a picture took longer than 24 ms. A telephone that saves power shows 30 a second and would have taken twenty minutes to the merger. `pacer.js` measures every four seconds how long a picture takes without the work. **Rule:** a slow picture is only a reason to do less if the work is what makes it slow.
+- **Found only on the running page, not by stepping frames by hand:** letting go of the planets holds the time, so the collision stood still from the first moment. Every check so far had driven the frames itself. **Rule:** at least one check must leave the page's own clock running.
+- *Not covered:* a real graphics card, a real phone, a headset. No gas pressure, no star formation; Triangulum and the Magellanic Clouds are left out.
+
+## 2026-12-24 · LL-44: An expedition, and what it does to everything else (Claude)
 
 - **Decision:** the game is a layer of prices and purposes over what was there, not a second way to fly or walk. The rules (`src/game/expedition.js`) know nothing about drawing and are asked at four places only: touching down, lifting off, every moment on foot, and coming home. Whoever has not set out never meets them.
 - **The worlds set the difficulty.** Temperature, pressure and gravity decide how long the air lasts, escape speed and distance decide what a trip costs. Those are the page's own numbers. The rates, points, finds and ruins are invented, and the page says so.

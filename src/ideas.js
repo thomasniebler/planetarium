@@ -1,9 +1,11 @@
 // "What can I do here?": a sheet of pictures, each starts something with one tap. It opens by itself on the first visit,
 // after that from its button (and planetarium.ideas()). How each thing is started: universe.js.
 
-// kind: what one can expect of it, for the page says what is invented. The pictures: public/ideas/<id>.webp
+// kind: what one can expect of it, for the page says what is invented. big: takes four places (two by two), so that
+// one big and twelve small ones fill two, three and four columns. The pictures: public/ideas/<id>.webp
 export const IDEAS = [
   { id: 'expedition', title: 'Expedition into the unknown', text: 'Five minutes of air, one tank of fuel, and ruins nobody has read. Only what you bring home counts.', kind: 'a game: real worlds, invented finds', wide: true },
+  { id: 'collision', title: 'Crash two galaxies', text: 'The Milky Way meets Andromeda. Do not panic, you have about four billion years to pack.', kind: 'measured start, computed star by star', big: true },
   { id: 'wuerzburg', title: 'Stroll through Würzburg', text: 'Vineyards, river, old town. Nobody checks tickets on the tram.', kind: 'real map, invented people' },
   { id: 'billiards', title: 'Play planet billiards', text: 'Fling Venus at the Earth. For science.', kind: 'invented rules' },
   { id: 'pizza', title: 'Pizza to the black hole', text: '30 minutes or it is free. By whose clock?', kind: 'invented, real relativity' },
@@ -39,9 +41,9 @@ export function createIdeas({ root, buttons, storage, start, fingers }) {
     const head = document.createElement('header'), grid = document.createElement('div'), foot = document.createElement('p');
     head.innerHTML = '<div><h2 id="ideas-title">What can I do here?</h2><p></p></div>'; head.append(close);
     grid.className = 'ideas-grid'; foot.className = 'ideas-foot';
-    for (const { id, title, text, kind, wide } of IDEAS) {
-      const b = button(wide ? 'idea wide' : 'idea', `<img src="/ideas/${id}.webp" alt="" width="320" height="200" decoding="async"><b>${title}</b><span>${text}</span><small>${kind}</small>`);
-      b.dataset.idea = id;
+    for (const { id, title, text, kind, big, wide } of IDEAS) {
+      const b = button('idea', `<img src="/ideas/${id}.webp" alt="" width="${big ? 640 : 320}" height="${big ? 400 : 200}" decoding="async"><b>${title}</b><span>${text}</span><small>${kind}</small>`);
+      b.dataset.idea = id; b.classList.toggle('big', !!big); b.classList.toggle('wide', !!wide);
       b.onclick = () => { hide(); start(id); };
       grid.append(b);
     }

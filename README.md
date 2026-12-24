@@ -48,6 +48,26 @@ a year, changed, and integrated forward to the same moment (`src/solar/parallel.
 physics. Jupiter gets the new mass at once and keeps its size; which moon hits which can depend on tiny details.
 Scripts: `await planetarium.parallel(3)`, `planetarium.goHome()`.
 
+## The Milky Way meets Andromeda, particle by particle
+
+**Search → Milky Way × Andromeda**, `?collision`, Physics → *Collide*, or the big picture under *What can I do here?* `src/nbody/` calculates
+the collision with a self-consistent N-body model, in place of the page's rigid haloes (see [The simulation](#the-simulation-the-future)).
+
+- **What pulls:** 36,000 particles (100,000 with a graphics card of its own, 8,000 without any graphics chip): dark halo, bulge and disc of both
+  galaxies, every one pulling on all others through a Barnes–Hut tree (θ 0.9, softening 0.4 kpc) and a leapfrog of one million years, in web workers, with
+  a WebAssembly SIMD kernel. Nobody tells the galaxies to brake or to merge: orbital energy goes into the haloes by itself.
+- **What one sees:** 98,000 stars without mass (393,000 with such a card) that follow the same tree on the graphics card. Each is drawn as up to three points. New stars, glowing
+  gas and dust are drawn stronger where it is crowded, by a rule of thumb: there is no gas pressure and no starburst in the calculation.
+- **How it starts:** haloes and bulges from Eddington's formula (Hernquist profiles), discs with their measured tilt, masses and paths of the page's
+  model until the centres are 200 kpc apart. Triangulum and the Magellanic Clouds are left out. With them, a collision within ten billion years is only about as likely as a coin toss
+  ([Sawala et al. 2025](https://www.nature.com/articles/s41550-025-02563-1)); the page says so.
+- **Checked by tests** (`tests/nbody.test.mjs`): force against direct summation, energy and momentum, a lone galaxy that stays as it is, the rotation curve at the Sun,
+  and that the two merge. The panel shows the energy error while it runs.
+- **To play with:** *Who is who* colours the stars by origin, *Show dark matter*, *Delete dark matter* (the stars keep their speed and nothing holds them),
+  two invented ways to begin.
+- Scripts: `await planetarium.collision()`, `('headon')`, `('fast')`, `('origin')`, `('show')`, `('dark')`, `(false)`; without arguments it tells how things stand.
+  `?particles=60000&stars=262144` sets the amounts by hand.
+
 ## Other histories of the Earth
 
 On board the ship among the planets, **H** opens a tree of seven histories: ours, which ends today, and six invented ones that fork from it. The Earth in front of the ship shows two of them side by side, and one can jump, cross over and go home. When things happen is decided by [Genesis](docs/genesis.md) with one shared seed, so up to its fork every branch is our own past. From scripts: `await planetarium.history('saur', 4700)`, `planetarium.goHome()`. Details and limits: [reality contract](docs/reality-contract.md#the-f3-adapter-111).

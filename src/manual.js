@@ -2,7 +2,7 @@
 // Plain HTML in one place, so it is easy to keep in step with the page (keys are listed as the page handles them).
 const SECTIONS = [
   ['start', 'Getting started', `
-    <p><b>What can I do here?</b> (top left; on a phone <b>Ideas</b> at the top right, or behind Menu) shows thirteen things to try, each one tap away. It opens by itself on your first visit. Whatever was going on ends, and the Solar system is put back as it stands today.</p>
+    <p><b>What can I do here?</b> (top left; on a phone <b>Ideas</b> at the top right, or behind Menu) shows fourteen things to try, each one tap away. It opens by itself on your first visit. Whatever was going on ends, and the Solar system is put back as it stands today.</p>
     <p>Use <b>Search</b> (Ctrl or Cmd + K) to find a destination, view or experiment. Try Saturn, Proxima Centauri b, Kepler-22b or #12345 (internal star index). Distances are from your camera when you search. Exoplanets follow modelled orbits. If the orbit is unknown you will visit the host star. Tap a result or use ↑ and ↓ then Enter. Escape returns to the previous control. Choosing a destination leaves the current flight.</p>
     <p>Open <b>Worlds</b> to browse Earth-like candidates, planets in the habitable zone, or fictional inhabited and city worlds. Results are ordered by distance to their host, with pages and a name filter. Switch scope to include generated nearby planets or all HYG stars. Earth is the only confirmed inhabited world in the list.</p>
     <p>In the ship, <b>V</b> toggles the external ship view, <b>Y</b> switches between the laser and Galaxy pulse, and <b>Space</b> fires. You can also use the controls at the bottom of the view. Aim at a galaxy from outside it: it disperses and gradually reappears over 12 seconds. This is a fictional visual effect; the gravity model continues unchanged. Use <b>Beacon</b> (U, or More → Beacon on touch devices) while flying or search for Launch Earth light beacon. The cyan sphere expands at light speed in a local inertial model. With the relativistic drives the beacon uses coordinate time; cruise, warp and free camera use the separate playback speed. Clear the beacon with the same button.</p>
@@ -226,6 +226,17 @@ const SECTIONS = [
     and one second of watching is a minute at the pizzeria. The next customers live deeper and deeper.</p>
     <p>There is also a china teapot in an elliptical orbit between the Earth and Mars. We were careful to make it too small to be seen, so you will not find it in any list. You can only believe in it, or search for it by name.</p>
     <p><b>R</b> (or <i>Back to today</i>) brings the Solar system back; <i>Undo the supernova</i> brings the star back.</p>`],
+  ['collision', 'Two galaxies collide', `
+    <p>Search for <i>Collision</i> (or <i>Physics</i> in the panel, or the big picture under <b>What can I do here?</b>): Andromeda and the Milky Way fall towards each other, pass, tear out long arms, fall back and become one.
+    Nothing of that is scripted. Tens of thousands of particles of dark matter, stars and gas pull on one another, and that brakes the galaxies by itself. Turn and zoom as you like: from then on the camera is yours.</p>
+    <table>
+      <tr><td>Who is who</td><td>orange came from the Milky Way, blue from Andromeda</td></tr>
+      <tr><td>Show dark matter</td><td>most of the mass, violet</td></tr>
+      <tr><td>Delete dark matter</td><td>the stars keep their speed, and nothing holds them any more</td></tr>
+      <tr><td>Head-on, Far too fast</td><td>two invented ways to begin: without the sideways part of the speed, or at 500 km/s</td></tr>
+      <tr><td>×</td><td>back to today</td></tr>
+    </table>
+    <p>The start is measured, the masses are estimates, and whether the two will meet at all is about a coin toss. Colours, new stars, gas and dust are painted by a rule of thumb. <i>What is behind this</i> in the panel has the details.</p>`],
   ['panels', 'The panels', `
     <table>
       <tr><td>Solar system</td><td>focus, body size (magnified by default; 1 is true scale), orbits, trails, belts, physics, diagnostics, meteor showers, satellite swarm</td></tr>
