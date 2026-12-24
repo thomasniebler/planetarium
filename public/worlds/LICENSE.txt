@@ -1,0 +1,22 @@
+Files in this folder and where they come from. They are made by tools/worlds/build.py from mosaics published by USGS Astrogeology
+(https://astrogeology.usgs.gov/, S3 bucket asc-pds-services). All of them are NASA data in the public domain; the missions ask to be named.
+
+<name>.avif colour, <name>-n.avif slopes, <name>.bin heights, *-8k.avif the same at twice the width, preview.webp all colour maps small.
+
+moon       colour: Clementine UVVIS (NASA, NRL, USGS); heights: Lunar Reconnaissance Orbiter, LOLA (NASA, GSFC)
+mercury    colour and heights: MESSENGER, MDIS (NASA, JHU APL, Carnegie Institution, USGS)
+mars-n     slopes: Mars Global Surveyor, MOLA (NASA, GSFC); colour and heights are in public/mars
+phobos     Viking Orbiter (NASA, JPL, DLR, USGS)
+ceres      colour and heights: Dawn, Framing Camera (NASA, JPL, UCLA, MPS, DLR, IDA)
+io, europa, ganymede, callisto     Galileo SSI and Voyager 1 and 2 (NASA, JPL, University of Arizona, USGS)
+enceladus, rhea     Cassini ISS, for Rhea also Voyager (NASA, JPL, Space Science Institute, USGS)
+triton     Voyager 2 (NASA, JPL, USGS)
+pluto, charon     colour and heights: New Horizons, LORRI and MVIC (NASA, JHU APL, SwRI, LPI, USGS)
+
+What is not measured:
+- Most of these mosaics are grey. The colours of Mercury, Ganymede, Io and Triton follow colour images; those of the Moon follow the ratio of two of
+  Clementine's filters; those of Europa, Callisto, Ceres, Enceladus, Rhea, Pluto, Charon and Phobos were put on by hand after
+  published colour pictures.
+- No probe has seen all of Pluto, Charon and Triton (their far south, and most of Triton's north and far side), nor all of Ceres's or
+  Mercury's heights. Those parts are filled with a pattern made up from the parts that were seen.
+- Brightness and contrast were set by eye.

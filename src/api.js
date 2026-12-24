@@ -29,6 +29,7 @@ import { research } from './solar/research-client.js';
 //   planetarium.drive({ x, z })    → in the rover: it drives there by itself (metres east and south of the ship); its state is in where().rover
 //   planetarium.standAt(28, 86.9) → on foot anywhere on the Earth (degrees north and east); false if that is no such place
 //                                    standAt(18.4, 77.5, 'Mars') → the same on Mars (here Jezero crater, on measured heights)
+//                                    standAt(0.67, 23.47, 'Moon') → on any world with real maps (see src/solar/worlds.js); its shape between the measured points is made up
 //                                    standAt('Lohr'), 'Marktheidenfeld' or 'Wertheim': above that town. Between them and Würzburg where().at has the town you are in and
 //                                    towns: [{ name, distM, bearingDeg, x, z }], in a straight line (drive({ x, z }) goes there, but knows no roads)
 //   planetarium.map(3000)         → the map in the corner on the ground: metres from its middle to the rim (nearest of 200, 800, 3000, 10000); map() is the next scale,
