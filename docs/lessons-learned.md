@@ -316,7 +316,24 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Drawn larger than life, and said so on the page:** mountains, thickness of the air, height of the clouds.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates.
 
-## 2026-12-24 · LL-46: The giants from raw Hubble exposures, and a hole in Jupiter (Claude)
+## 2026-12-24 · LL-46: A black spot on Mars, from three pixels below zero (Claude)
+
+- **Observation (from another branch's check):** now and then a black spot with an orange rim hung in the picture on Mars. The HDR picture held values below zero, and the new bloom spread them over a hundred pixels. Before LL-42 they were single dark pixels nobody saw.
+- **Cause:** pebbles thinner than a pixel. With multisampling a varying is worked out at the middle of the pixel, which lies outside a sliver of a triangle, and runs past its limits. "Share of sunlight" became negative. On the Moon the ground did the same, a little.
+- **Change:** the shares are clamped in the shaders of stones and ground, and both the bloom and the last pass drop whatever is below zero, not a number or beyond 60 000. `grep` found the same trap already noted at the grass: a remark in one shader does not protect the next.
+- **Check:** read the HDR target back and count values below zero, over many views. Counting needs no good eye.
+- *Not covered:* a real graphics card. How far varyings run depends on it.
+
+## 2026-12-24 · LL-47: A moon that breaks by itself (Claude)
+
+- **What:** `src/nbody/rubble.js` holds Phobos together by its own gravity, contacts, friction and weak bonds. Mars is a point mass. No line of code says when it breaks. On today's orbit it holds, near 5,600 km it is drawn out and torn.
+- **Trap: a correction that hid a bug.** The tree was asked for the pull on `n` boulders, but the argument counts tree nodes. The outer boulders felt no gravity at all. The mean pull was then subtracted "to keep the momentum", which spread the error evenly and made it look like a small constant. Only a comparison with the exact sum, boulder by boulder, showed it. **Rule:** measure what a correction takes away; if it is not tiny, it covers something.
+- **Trap: strength per bond.** The same strength per bond makes a heap of many small boulders weaker than one of few large ones. It is scaled with the number of boulders now, so that every graphics setting breaks at the same place.
+- **Surprise: the light decides.** The first version broke in the shadow of Mars and nobody could see it. The orbit now arrives so that the heap is let go at a time of day from which it breaks in the sun.
+- **Surprise: too far away.** Following the longest piece, the camera went back 600 km and the break-up was a smudge. It keeps to the middle of the debris now, 70 to 400 km away.
+- *Not covered:* a real graphics card, a real phone, a headset. The boulders are spheres to the calculation, whatever they look like; the craters of Phobos and its true, longish shape are left out.
+
+## 2026-12-24 · LL-48: The giants from raw Hubble exposures, and a hole in Jupiter (Claude)
 
 - **Surprise:** finished maps of the outer planets lie on servers that are closed to us, but the telescope's raw exposures are in an open bucket. A dozen of them cover one turn of the planet. Edge of the disc, the IAU's rotation and Minnaert's law are enough to turn them into a map: `tools/worlds/build-giants.py`, two minutes a planet. The Great Red Spot, the storm of August 2020 and Neptune's dark spot are the real ones.
 - **Trap: a fit without a range.** How much the edge darkens cannot be measured where every pixel is near the edge. Fitted there all the same, it gave Jupiter turquoise poles. Latitudes now count by how much of the range they cover.

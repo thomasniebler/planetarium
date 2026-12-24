@@ -42,6 +42,7 @@ import { createGhost } from './ghost.js';
 import { createHistoryView } from './history-view.js';
 import { createBilliards } from './billiards.js';
 import { createCorona, lightSun, sunMaterial } from './sun-look.js';
+import { createPhobosShow, sizeFor as phobosSize } from './phobos.js';
 
 export const U = 1e5;
 export const J2000_MS = Date.UTC(2000, 0, 1, 12);
@@ -78,6 +79,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     secondSun: () => secondSun(),
     oops: () => oops(),
     revenge: () => revenge(),
+    phobos: () => (api.askPhobos ?? phobos)(),
     resetSim: () => resetSim(),
     resetParams: () => resetParams(),
   };
@@ -184,7 +186,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   const oddOn = ODDITIES.map(() => true);  // false: shot
   const oddHere = (o) => oddOn[o] && sim.t >= ODDITIES[o].since;
   const alive = (i) => (i < N ? !!sim.alive[i] : oddHere(i - N));
-  const pilot = createPilot({ sim, bodies, camera, dom: renderer.domElement, landable: (i) => i !== 0 && !BODIES[i].guest && !billiards.molten(i), solid: (i) => i !== 0 || !sunGone,
+  const pilot = createPilot({ sim, bodies, camera, dom: renderer.domElement, landable: (i) => i !== 0 && !BODIES[i].guest && !billiards.molten(i) && !(i === PHOBOS && tearing()), solid: (i) => i !== 0 || !sunGone,
     extras: { n: NO, on: oddHere, radius: (o) => ODDITIES[o].radiusKm / AU_KM,
       position(o, out) { const p = sim.tracers.pos; out[0] = p[3 * o]; out[1] = p[3 * o + 2]; out[2] = -p[3 * o + 1]; return out; } } });
   const dots = createDots(scene, [...bodies, ...ODDITIES].map((b) => new THREE.Color(b.color)));
@@ -350,6 +352,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   // to a year of the story within so many seconds (0: at once). false: Mars is not there, or not as it was measured
   function terraform(year, seconds = 24) {
     if (!bake.hasMars() || !sim.alive[MARS]) return false;
+    if (Number(year) > 0) endTear();
     const to = Math.round(Math.min(1000, Math.max(0, Number(year) || 0))); if (to === terra.year && !terra.run) return true;
     terra.run = { from: terra.year, to, t: 0, T: Math.max(0, seconds) };
     if (!terra.run.T) terraTick(0); return true;
@@ -395,7 +398,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   // --- the Sun, deleted -------------------------------------------------------------------------------
   let sunShown = 1, sunMultBeforeOops = 1; // sunShown: 1 = shining … 0 = gone
   function oops(on = !sunGone) {
-    stopAging();
+    stopAging(); endTear();
     if (on === sunGone) return sunGone;
     if (on && effects.exploded) { say('There is no Sun left to delete. Press R to put everything back.'); return false; }
     sunGone = on;
@@ -412,7 +415,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   // --- Pluto, with a grudge ---------------------------------------------------------------------------
   const grudge = createRevenge(sim), PLUTO = grudge.pluto;
   function revenge() {
-    stopAging();
+    stopAging(); endTear();
     if (grudge.on) { say('Pluto is already on its way.'); return true; }
     if (!grudge.start()) { say(sim.alive[EARTH] ? 'Pluto is gone. So is its grudge. Press R to put everything back.' : 'There is no Earth left to be angry with. Press R to put everything back.'); return false; }
     diagnostics?.reset(sim); clearTrails(); overShoulder = false;
@@ -555,6 +558,56 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     Object.assign(params, asBefore); params.sunGravity = 1; if (focus === 0) params.focusMassExp = 0;
     if (reset) setDate(Date.now());
     refreshGui(); api?.onYoung?.();
+  }
+
+  // --- Phobos becomes a ring (phobos.js) ---------------------------------------------------------------------------
+  const PHOBOS = sim.index.get('Phobos'), axes = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], tearAt = [0, 0, 0];
+  let tear = null, tearDist = 0, tearAngle = 0;
+  const kmU = () => U * params.magnification / AU_KM, tearing = () => !!tear?.state.on;
+  // the planets wait while it goes on. Whatever else wants them puts Phobos back first; the finished ring may stay
+  const tearBusy = () => tearing() && !(tear.state.act === 'ring' && tear.state.x >= 1), endTear = () => { if (tearBusy()) resetSim(); };
+  function phobos(on = true) {
+    if (!on) { if (!tearing()) return false; resetSim(); return true; }
+    if (!sim.alive[MARS] || !sim.alive[PHOBOS] || aging) return false;
+    const sunward = new THREE.Vector3(-sim.pos[3 * MARS], -sim.pos[3 * MARS + 2], sim.pos[3 * MARS + 1]);
+    tear ??= createPhobosShow({ parent: scene, amount: phobosSize({ low: LOW, high: HIGH }), LOG_V, LOG_F, onEvent: tearEvent });
+    billiards.turn(false);
+    const rel = (A, k) => A[3 * PHOBOS + k] - A[3 * MARS + k], v3 = (A) => new THREE.Vector3(rel(A, 0), rel(A, 2), -rel(A, 1));
+    axes[0].copy(v3(sim.pos)).normalize(); axes[2].copy(axes[0]).cross(v3(sim.vel)).normalize(); axes[1].copy(axes[2]).cross(axes[0]);
+    tear.start(Math.atan2(sunward.dot(axes[1]), sunward.dot(axes[0]))); bodies[PHOBOS].trail.count = 0; tearDist = 0;
+    look(MARS, 24000, [0.35, 0.8, 0.42]);
+    return true;
+  }
+  // the camera flies to body i, `km` away, on the side given by shares of: away from Mars, towards the Sun, up from the orbit
+  function look(i, km, [out, sunny, up]) {
+    if (!owning || pilot.state.on) return;
+    setFocus(i); flyDist = km * kmU() * Math.max(1, 1.1 / camera.aspect);
+    const p = sim.pos, s = new THREE.Vector3(-p[3 * MARS], -p[3 * MARS + 2], p[3 * MARS + 1]).normalize(); s.addScaledVector(axes[2], -s.dot(axes[2]));
+    tear.at(tearAt); flyDir = axes[0].clone().multiplyScalar(tearAt[0]).addScaledVector(axes[1], tearAt[1]).normalize().multiplyScalar(out).addScaledVector(s, sunny).addScaledVector(axes[2], up).normalize();
+  }
+  function tearEvent(e) {
+    // (whoever has gone to look at something else meanwhile, or flies a ship, is left alone)
+    if (e.what === 'heap') { if (focus === MARS || focus === PHOBOS) look(PHOBOS, 52, [0.75, 0.5, 0.42]); tearAngle = Math.atan2(tear.at(tearAt)[1], tearAt[0]); }
+    if (e.what === 'ring') { const held = focus === PHOBOS; sim.destroy(PHOBOS); bodies[PHOBOS].label.style.display = 'none'; if (held) { setFocus(MARS); look(MARS, 17000, [0.15, 0.75, 0.5]); } diagnostics?.reset(sim); }
+    if (e.what === 'failed') resetSim();
+    api.onPhobos?.(e);
+  }
+  // one picture further. Returns whether the planets have to wait meanwhile
+  function tearStep(dt) {
+    if (!tearing()) return false;
+    tear.step(dt); const S = tear.state; if (!S.on) return false;
+    if (S.act !== 'ring') {
+      tear.at(tearAt); const w = Math.sqrt(42828.37 / S.a ** 3) * 86400, conv = (a, b, c) => axes[0].clone().multiplyScalar(a).addScaledVector(axes[1], b).addScaledVector(axes[2], c).divideScalar(AU_KM), p = conv(...tearAt), v = conv(-tearAt[1] * w, tearAt[0] * w, 0);
+      [p.x, -p.z, p.y].forEach((x, k) => { sim.pos[3 * PHOBOS + k] = sim.pos[3 * MARS + k] + x; }); [v.x, -v.z, v.y].forEach((x, k) => { sim.vel[3 * PHOBOS + k] = sim.vel[3 * MARS + k] + x; });
+    }
+    if (S.act === 'heap' && focus === PHOBOS && owning && !pilot.state.on) {
+      // Mars stays where it is in the picture, and the camera steps back while the pieces spread
+      const a = Math.atan2(tearAt[1], tearAt[0]), d = Math.atan2(Math.sin(a - tearAngle), Math.cos(a - tearAngle)); tearAngle = a;
+      camera.position.applyAxisAngle(axes[2], d); flyDir?.applyAxisAngle(axes[2], d);
+      const far = [[0.95, 1100], [0.75, 420], [0.4, 200], [0.1, 110], [0.01, 72]].find(([l]) => S.loose > l)?.[1] ?? 0;
+      if (far > tearDist) { tearDist = far; flyDist = Math.max(camera.position.length(), far * kmU() * Math.max(1, 1.1 / camera.aspect)); flying = true; }
+    }
+    return S.act !== 'ring' || S.x < 1;
   }
 
   // --- planet billiards ---------------------------------------------------------------------------------------------
@@ -718,6 +771,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   fPhys.add(params, 'secondSun').name('Throw in a second Sun');
   fPhys.add(params, 'oops').name('Oops (delete the Sun, or put it back)');
   fPhys.add(params, 'revenge').name('Pluto’s revenge');
+  fPhys.add(params, 'phobos').name('Tear Phobos into a ring');
   fPhys.add(params, 'G', 0, 5, 0.01).name('Gravitational constant ×').onChange((v) => { sim.gMult = v; sim.computeAcc(); diagnostics?.reset(sim); });
   fPhys.add(params, 'focusMassExp', -2, 4, 0.01).name('Focused body mass × 10^').onChange((v) => {
     if (odd >= 0) { params.focusMassExp = 0; refreshGui(); say(`${odds[odd].def.name} weighs nothing in this simulation, and ten times nothing is nothing.`); return; }
@@ -748,7 +802,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     if (sunGone) { sunGone = false; sim.radius[0] = bodies[0].radiusAU; sim.massMult[0] = 1; params.sunGravity = 1; if (focus === 0) params.focusMassExp = 0; refreshGui(); }
     // after an explosion the Sun comes back with normal gravity, or the Earth would fall straight back in
     if (sunMultBeforeBoom !== null) { sim.massMult[0] = 1; sunMultBeforeBoom = null; params.sunGravity = 1; if (focus === 0) params.focusMassExp = 0; refreshGui(); }
-    effects.reset(); billiards.reset();
+    effects.reset(); billiards.reset(); tear?.stop(); bodies[PHOBOS].mesh.visible = true;
   }
   function readMasses() {
     params.G = sim.gMult; params.sunGravity = Math.min(10, sim.massMult[0]); params.focusMassExp = odd >= 0 ? 0 : Math.log10(Math.max(sim.massMult[focus], 0.01));
@@ -760,7 +814,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   const ghost = createGhost({ scene, labelRoot, U });
   let past = null;          // the Earth of another history (history-view.js), made when it is first looked at
   // nothing has been blown up, swallowed, called in or made heavier: the system can be followed back in time
-  const pristine = () => !branch && !billiards.thrown && !aging && !sunGone && !grudge.on && !effects.exploded && sim.gMult === 1
+  const pristine = () => !branch && !tearing() && !billiards.thrown && !aging && !sunGone && !grudge.on && !effects.exploded && sim.gMult === 1
     && BODIES.every((d, i) => (d.guest ? !sim.alive[i] : sim.alive[i] && sim.massMult[i] === 1));
   const checkpoint = () => ({ state: capture(sim), odd: [...oddOn], t: sim.t });
   // home: the checkpoint this is to come back to, or null: this is home
@@ -965,6 +1019,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     // on board the planets move in real time: at the usual time-lapse they would not be there when the ship arrives
     billiards.before(pilot.state.on);
     if (hold || billiards.aiming) run = false;   // while aiming, too; close over a planet: everything stands still, or the ground would slide away below
+    if (tearStep(run ? dtReal : 0)) run = false;
     const days = pilot.state.on ? dtReal / 86400 : dtReal * Math.pow(10, params.speedExp) * (params.reverse ? -1 : 1);
     const angry = run && grudge.on && days > 0 && !!sim.alive[PLUTO] && !!sim.alive[EARTH];
     if (grudge.on && !(sim.alive[PLUTO] && sim.alive[EARTH])) grudge.stop();
@@ -1066,6 +1121,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       b.group.position.set(disp[3 * i] - origin[0], disp[3 * i + 1] - origin[1], disp[3 * i + 2] - origin[2]);
       b.group.scale.setScalar(R);
       b.mesh.rotation.y = b.spin;
+      if (i === PHOBOS && tear) b.mesh.visible = tear.state.act !== 'heap';
       if (b.clouds) { b.clouds.rotation.y = b.spin + cloudTime * 0.004; if (i === EARTH) { cloudTurn.value = cloudTime * 0.004; b.clouds.material.opacity = 1 - earthAge.uDry.value; b.clouds.visible &&= earthAge.uDry.value < 1; } }
       if (b.air) b.air.uStrength.value = sunShown * (i === EARTH ? 1 - 0.75 * earthAge.uDry.value : 1);
       if (b.look) { b.look.uTurn.value = cloudTurn.value; b.look.uThin.value = b.clouds.visible ? 1 - earthAge.uDry.value : 0; b.look.uHasLights.value = b.look.tLights.value && !aging && !earthAge.uDry.value ? 1 : 0; }
@@ -1107,9 +1163,10 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     bodies.forEach((b) => {
       const i = b.i, j = sim.parent[i], moon = sim.isMoon[i];
       const orbit = i === 0 ? 0 : b.group.position.distanceTo(moon ? bodies[j].group.position : sunPos);
-      dots.set(i, b.group.position, { orbit, radius: radiusOf(i), dist: camera.position.distanceTo(b.group.position), pxPerRad, on: i > 0 && !!sim.alive[i] && !(i === EARTH && swarmOn) });
+      dots.set(i, b.group.position, { orbit, radius: radiusOf(i), dist: camera.position.distanceTo(b.group.position), pxPerRad, on: i > 0 && !!sim.alive[i] && !(i === EARTH && swarmOn) && !(i === PHOBOS && tear?.state.act === 'heap') });
     });
     zone.visible = !!aging && fade > 0.02;
+    tear?.place(bodies[MARS].group.position, ...axes, kmU(), sunPos, pxPerRad * renderer.getPixelRatio(), fade);
     if (zone.visible) { zone.position.copy(sunPos); zone.scale.setScalar(aging.hz[1] * U); zone.material.uniforms.uInner.value = aging.hz[0] / aging.hz[1]; zone.material.uniforms.uOpacity.value = fade * Math.min(1, Math.max(0, camera.position.length() / (0.25 * aging.hz[0] * U) - 0.2)); }   // (next to a planet it would fill the whole sky)
     placeOdds(pxPerRad);
     past?.update(dtReal, sunPos);
@@ -1167,6 +1224,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
         const pb = bodies[j];
         if (Math.hypot(b.sx - pb.sx, b.sy - pb.sy) < (sim.isMoon[b.i] ? 26 : 12)) ok = false;
       }
+      if (b.i === PHOBOS && tear?.state.act === 'heap') ok = false;
       b.label.style.display = ok ? '' : 'none';
       if (ok) b.label.style.transform = `translate(${b.sx.toFixed(1)}px,${b.sy.toFixed(1)}px)`;
     });
@@ -1227,6 +1285,9 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     get marsMaps() { return getMars(); }, get marsReady() { return marsReady; },      // marsMaps: asking for them loads them
     // the year Mars is in, or null: as it is today. running: the year it is on the way to
     get terra() { return mars.def.terra ?? null; }, get terraTo() { return terra.run?.to ?? null; }, get canTerraform() { return bake.hasMars() && !!sim.alive[MARS]; },
+    phobos, get phobosShow() { return tear; }, get tearing() { return tearing(); }, get tearBusy() { return tearBusy(); },
+    askPhobos: null,       // set by the page: what else has to end first
+    onPhobos: null,        // set by the page: something has happened to it
     oops, revenge, alive, setAge, stopAging, whenText,
     get aging() { return aging; },
     onYoung: null,         // set by the page: the Sun is as today again
