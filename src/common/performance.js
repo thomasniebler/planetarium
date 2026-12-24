@@ -42,6 +42,8 @@ export function createPerformance({ renderer, name, level, place, more = () => (
   const LABEL = { fps: 'Pictures per second', medianMs: 'Typical picture', p95Ms: '95 % faster than', worstMs: 'Slowest', place: 'Place', pixels: 'Pixels', resolution: 'Resolution', quality: 'Graphics level', detail: 'Detail on the ground', graphics: 'Graphics chip' };
   const text = () => { const r = report(); return Object.keys(LABEL).filter((k) => r[k] !== undefined).map((k) => `${LABEL[k]}: ${r[k]}${/Ms$/.test(k) ? ' ms' : ''}`).join('\n'); };
   function draw() {
+    const host = document.querySelector('#frontier[open]') ?? document.body;      // (an open dialog lies above everything outside it)
+    if (el.parentNode !== host) host.append(el);
     const g = el.querySelector('canvas'), x = g.getContext('2d'), w = g.width, h = g.height;
     el.querySelector('pre').textContent = text();
     x.clearRect(0, 0, w, h);
@@ -60,7 +62,7 @@ export function createPerformance({ renderer, name, level, place, more = () => (
       else try { await navigator.clipboard.writeText(text()); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1500); }
       catch { const r = document.createRange(); r.selectNodeContents(el.querySelector('pre')); getSelection().removeAllRanges(); getSelection().addRange(r); }      // then it can be copied by hand
     });
-    document.body.append(el); draw(); return true;
+    draw(); return true;
   }
   return {
     open, report, text,

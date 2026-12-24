@@ -1254,7 +1254,7 @@ const nines = (b) => { const n = Math.floor(-Math.log10(1 - b)); return n > 14 ?
 const fmtSpeed = (i) => (i.warp ? `${i.c < 100 ? i.c.toFixed(1) : i.c < 1e6 ? Math.round(i.c).toLocaleString('en') : i.c.toExponential(1)} c` : `${i.beta < 0.99 ? i.beta.toFixed(3) : i.gamma > 1e5 ? `(1 − ${(0.5 / (i.gamma * i.gamma)).toExponential(1)})` : nines(i.beta)} c`);
 const meter = fpsMeter();
 const smoothness = createPerformance({ renderer, name: glName, level: LEVEL, resized: () => dispatchEvent(new Event('resize')),
-  place: () => (onSurface ? `on foot, ${surface?.placeName ?? '?'}` : `${craft.on ? 'on board' : 'space'}, ${solar.owns ? solar.focusName : realFocus?.name ?? params.focus}`), more: () => (onSurface && surface ? { detail: surface.detail } : {}) });
+  place: () => (frontier ? 'Beyond the Frontier' : onSurface ? `on foot, ${surface?.placeName ?? '?'}` : `${craft.on ? 'on board' : 'space'}, ${solar.owns ? solar.focusName : realFocus?.name ?? params.focus}`), more: () => (onSurface && surface ? { detail: surface.detail } : {}) });
 if (query.has('fps')) setTimeout(() => smoothness.open(true), 0);
 let effSpeed = 0, lastPoolT = 0, hudTick = 0;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -2216,8 +2216,8 @@ async function startFrontier() {
 }
 function frame(now, xrFrame) {
   if (frontier) {
-    const dt = Math.min(.1, Math.max(0, (now - last) / 1000));
-    last = now;
+    const r = now - last, dt = Math.min(.1, Math.max(0, r / 1000));
+    last = now; smoothness.tick(r, false);
     HDR.used = !!picture; picture?.begin();
     frontier.render(dt);
     picture?.end({ time: now / 1000 });
