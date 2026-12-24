@@ -52,6 +52,7 @@ nav.scenes a[aria-current] { color: #000; background: var(--ink); border-color: 
   padding: 2px 6px 2px 0; color: #cfd8e6; font-size: 12px; white-space: nowrap; cursor: pointer;
   pointer-events: auto; user-select: none; text-shadow: 0 1px 3px #000; will-change: transform; }
 .label i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid rgba(255,255,255,.55); box-sizing: border-box; flex: none; }
+.label[hidden] { display: none; }
 .label.moon { font-size: 11px; color: var(--ink-2); }
 .label.focus { color: var(--ink-strong); font-weight: 600; }
 .label:hover { color: var(--ink-strong); }
@@ -560,6 +561,8 @@ nav.scenes button.ideas-button:hover { color: #000; background: #ffe39a; }
 #ideas .ideas-body { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 2px max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
 #ideas .ideas-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(140px, 23%), 1fr)); gap: 10px; }
 #ideas .idea { display: flex; flex-direction: column; gap: 2px; padding: 0 0 8px; overflow: hidden; text-align: left; font: inherit; color: var(--ink); background: #151b2b; border: 1px solid #33405a; border-radius: 10px; cursor: pointer; touch-action: manipulation; }
+#ideas .idea.big { grid-column: 1 / -1; }
+@media (min-width: 701px) { #ideas .idea.big { grid-column: span 2; grid-row: span 2; } #ideas .idea.big img { flex: 1; min-height: 0; } #ideas .idea.big b { font-size: 18px; } }
 #ideas .idea:is(:hover, :focus-visible) { border-color: #ffd46a; }
 #ideas .idea:active { background: #26304a; }
 #ideas .idea img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; margin-bottom: 4px; background: #0a0e18; }
@@ -580,6 +583,31 @@ body.encounter #ideas-pill, body.startup-failed :is(#ideas, #ideas-pill) { displ
 #performance pre { margin: 6px 0; font: inherit; white-space: pre-wrap; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
 #performance button { font: inherit; color: var(--ink); background: none; border: 1px solid rgba(255,255,255,.25); border-radius: 4px; padding: 5px 9px; margin-right: 6px; cursor: pointer; }
 
+/* Milky Way × Andromeda (src/nbody/collision.js) */
+#collision { width: min(340px, 100%); max-height: calc(100dvh - 190px); overflow: auto; font-variant-numeric: tabular-nums; }
+#collision header { display: flex; justify-content: space-between; align-items: center; }
+#collision button { font: inherit; font-size: 12px; color: var(--ink); background: #101725; border: 1px solid #354153; border-radius: 6px; padding: 5px 8px; min-height: 30px; cursor: pointer; touch-action: manipulation; }
+#collision button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); background: #19344a; }
+#collision .nb-x { font-size: 18px; line-height: 1; min-width: 34px; }
+#collision .nb-when b { color: var(--ink-strong); font-size: 17px; font-weight: 600; }
+#collision .nb-when span { display: block; color: var(--ink-2); min-height: 1.4em; }
+#collision .nb-row { display: flex; flex-wrap: wrap; gap: 5px; margin: 7px 0; }
+#collision dl { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; margin: 6px 0; }
+#collision details dl { display: none; }
+#collision dt { color: var(--ink-2); font-size: 11px; }
+#collision dd { margin: 0; color: var(--ink); }
+#collision summary { color: var(--accent); cursor: pointer; padding: 5px 0; }
+body.collision #help { display: none; }
+body.collision #dock :is(#gravity, .facts, #credits, #curve, #oops, #table-buttons) { display: none; }
+@media (max-width: 700px) {
+  #collision { width: auto; max-height: 46dvh; }
+  #collision header { float: right; }
+  #collision :is(h3, .nb-when + dl) { display: none; }
+  #collision details dl { display: grid; }
+}
+body.touch.collision[data-touch=space] #touch { display: none; }     /* the panel has what is needed */
+body.touch #collision button { min-height: 40px; padding: 6px 10px; }
+
 /* landing by hand (src/game) */
 #lander { position: fixed; z-index: 5; left: 50%; bottom: 24px; transform: translateX(-50%); width: 340px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 10px 14px 8px; border-radius: 12px;
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 10px; background: rgba(8,12,20,.6); border: 1px solid rgba(140,205,255,.28); color: var(--ink); pointer-events: none; font-variant-numeric: tabular-nums; }
@@ -596,3 +624,33 @@ body.landing :is(#flight-controls, #gravity, #facts, #help, #terraform, #speed, 
 body.touch #lander { bottom: auto; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); transform: none; width: min(300px, calc(100vw - 110px)); padding: 7px 11px 6px; }
 body.touch #lander b { font-size: 16px; }
 body.touch.landing #top { top: calc(max(10px, env(safe-area-inset-top)) + 122px); } body.touch.landing #top :is(.date, h1, nav) { display: none; }
+
+/* expedition into the unknown (src/game): the gauge while one is out, the office, and the dark when the air runs out */
+#trip-gauge { position: fixed; z-index: 5; top: 72px; right: 278px; width: 300px; box-sizing: border-box; padding: 8px 14px; border-radius: 12px; border: 1px solid rgba(140,190,230,.35); background: rgba(8,14,24,.78); color: #eef4fb; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
+#trip-gauge[hidden], #trip-gauge [hidden], body.landing #trip-gauge, body.office #trip-gauge, body.touch.menu #trip-gauge, body.encounter #trip-gauge { display: none; }
+#trip-gauge div { display: grid; grid-template-columns: 34px 1fr 40px; align-items: center; gap: 8px; height: 20px; }
+#trip-gauge span { font-size: 12px; color: #b7c4d6; } #trip-gauge b { font-size: 15px; text-align: right; font-variant-numeric: tabular-nums; }
+#trip-gauge u { position: relative; height: 8px; border-radius: 4px; background: rgba(255,255,255,.16); text-decoration: none; }
+#trip-gauge s { display: block; height: 100%; border-radius: 4px; background: #45c8ff; } #trip-gauge .xp-fuel s { background: #63e6a0; }
+#trip-gauge s[data-is=mind] { background: #ffd166; } #trip-gauge s[data-is=bad] { background: #ff6a55; }
+#trip-gauge i { position: absolute; top: -3px; width: 2px; height: 14px; margin-left: -1px; background: #fff; }
+#trip-gauge p { margin: 3px 0 0; font-size: 12px; line-height: 1.3; color: #d3deec; } #trip-gauge p[data-is=bad] { color: #ff8674; }
+body:not(.touch):has(#trip-gauge:not([hidden])) :is(#speed, #event) { max-width: calc(100vw - 620px); }        /* (long sentences wrap beside the gauge) */
+#xp-dark { position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 18%, rgba(2,4,10,.96) 82%); transition: opacity .3s; }
+body.expedition :is(#terraform, #oops, #table-buttons) { display: none !important; }
+#expedition { position: fixed; z-index: 31; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(620px, calc(100vw - 24px)); max-height: min(88vh, 760px); max-height: min(88dvh, 760px); overflow-y: auto; overscroll-behavior: contain; background: #0d1422; border: 1px solid #3b5a7c; border-radius: 14px; color: var(--ink); }
+#expedition[hidden] { display: none; }
+#expedition header { position: sticky; top: 0; display: flex; justify-content: space-between; gap: 8px; padding: 14px 8px 8px 18px; background: #0d1422; }
+#expedition h2 { margin: 0; font-size: 19px; color: var(--ink-strong); } #expedition h3 { margin: 16px 0 6px; font-size: 14px; color: var(--ink-strong); } #expedition p { margin: 4px 0; } #expedition header p { color: var(--ink-2); }
+#expedition .xp-body { padding: 0 18px 16px; }
+#expedition button { font: inherit; min-height: 44px; padding: 0 18px; color: var(--ink); background: #1a2a42; border: 1px solid #4a6d96; border-radius: 8px; cursor: pointer; touch-action: manipulation; }
+#expedition button:disabled { opacity: .45; cursor: default; }
+#expedition .xp-close { flex: none; width: 44px; padding: 0; font-size: 26px; line-height: 1; background: none; border: 0; }
+#expedition .xp-go { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; } #expedition .xp-go button:first-child { min-width: 150px; font-weight: 600; color: #1b1204; background: #ffd46a; border-color: #ffe9b0; } #expedition .xp-go .quiet { background: none; }
+#expedition ul { list-style: none; margin: 0; padding: 0; } #expedition li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #22304a; } #expedition li b { color: #ffd46a; }
+#expedition .xp-gear { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; } #expedition .xp-gear > div { display: flex; flex-direction: column; gap: 2px; padding: 10px; background: #131d30; border-radius: 10px; } #expedition .xp-gear button { margin-top: 8px; padding: 0 6px; } #expedition .xp-gear small, #expedition .xp-foot { font-size: 12px; color: var(--ink-2); } #expedition .xp-foot { margin-top: 14px; }
+#expedition .xp-result { margin-bottom: 12px; padding: 12px 14px; background: #14283a; border-radius: 10px; } #expedition .xp-result > b:first-child { font-size: 20px; color: #ffd46a; }
+body:not(.touch) #expedition { left: calc((100vw - 262px) / 2); width: min(620px, 100vw - 286px); }   /* beside the control panel */
+#ideas .idea.wide { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(130px, 32%) 1fr; grid-template-rows: auto auto 1fr; padding: 0; border-color: #ffd46a; } #ideas .idea.wide img { grid-row: 1 / -1; height: 100%; max-height: 130px; margin: 0; } #ideas .idea.wide b { padding-top: 12px; font-size: 17px; } #ideas .idea.wide small { margin: 0; padding-bottom: 10px; }
+body.touch #trip-gauge { left: max(10px, env(safe-area-inset-left)); right: auto; top: calc(max(10px, env(safe-area-inset-top)) + 96px); width: min(250px, calc(100vw - 156px)); padding: 6px 10px; }
+@media (max-height: 500px) { body.touch #trip-gauge { top: max(8px, env(safe-area-inset-top)); left: 34vw; width: 240px; } }

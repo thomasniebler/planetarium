@@ -133,10 +133,11 @@ const SHAPES = {
   rover(x) { x.fillStyle = '#6fd0ff'; x.rect(-7, -10, 14, 20); }, item(x) { x.fillStyle = '#ffe27a'; x.rect(-6, -6, 12, 12); },
   summit(x) { x.fillStyle = '#fff'; x.moveTo(0, -10); x.lineTo(10, 8); x.lineTo(-10, 8); x.closePath(); },
   sight(x) { x.fillStyle = '#e7b8ff'; for (let k = 0; k < 10; k++) { const r = k % 2 ? 4.5 : 11, a = k * Math.PI / 5; x[k ? 'lineTo' : 'moveTo'](r * Math.sin(a), -r * Math.cos(a)); } x.closePath(); },
+  find(x) { x.fillStyle = '#ff7ad9'; x.moveTo(0, -11); x.lineTo(8, -3); x.lineTo(0, 11); x.lineTo(-8, -3); x.closePath(); }, ruin(x) { x.fillStyle = '#4fe8ff'; x.rect(-10, -9, 5, 18); x.rect(5, -9, 5, 18); x.rect(-10, -12, 20, 5); },
   visitor(x) { x.fillStyle = '#4fe0a0'; x.moveTo(0, -11); x.lineTo(9, 0); x.lineTo(0, 11); x.lineTo(-9, 0); x.closePath(); },
   town(x) { x.fillStyle = '#ffe04a'; x.arc(0, 0, 7, 0, 7); }, folk(x) { x.fillStyle = '#ffd9a0'; x.arc(0, 0, 6, 0, 7); }, animal(x) { x.fillStyle = '#d8f0a0'; x.arc(0, 0, 4.5, 0, 7); },
 };
-const KEPT = new Set(['ship', 'visitor', 'town']), NAMED = new Set(['town', 'visitor', 'sight', 'summit']);       // stay at the rim; have a name on the map
+const KEPT = new Set(['ship', 'visitor', 'town', 'find', 'ruin']), NAMED = new Set(['town', 'visitor', 'sight', 'summit']);       // stay at the rim; have a name on the map
 export const far = (m) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(m < 1e4 ? 1 : 0)} km`);
 // where a mark goes: metres and radians to the left of where one looks → pixels from the middle; null: not on this map
 export function markAt({ what, m, left }, r, rim) {
