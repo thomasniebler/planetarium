@@ -41,7 +41,7 @@ const W = {
   Eris: ['ice', 30, 0, [0.95, 0.95, 0.93], [0.85, 0.85, 0.84]],
 };
 
-export const kindOf = (def) => (def.terra ? kindIn(def.terra) : W[def.name]?.[0] ?? 'rock');
+export const kindOf = (def) => (def.terra ? kindIn(def.terra) : W[def.name]?.[0] ?? def.world?.kind ?? 'rock');
 // Mars in a year of its terraforming (terraform.js, invented)
 const changed = (t, w) => [kindIn(t), t.tempK, t.pressureBar, t.wet ? [0.2, 0.4, 0.13] : w[3], w[4], t.sky, t.haze];
 const hex = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16) / 255);
@@ -76,7 +76,7 @@ export function solarSpec(sim, i, up, { missions = [], pickups = [], tally, host
   const R = sim.radius[i], centre = pos(i);
   const site = centre.map((x, k) => x + up[k] * R);
   const frame = local ? { toLocal: local.turnIn } : localFrame(pole(i), up);
-  const massKg = sim.mass[i] * MSUN_KG, g = (G * massKg) / (def.radiusKm * 1e3) ** 2;
+  const massKg = def.rock ? def.massKg : sim.mass[i] * MSUN_KG, g = (G * massKg) / (def.radiusKm * 1e3) ** 2;
   const sunV = sub(pos(0), site), sunD = len(sunV);
   const bodies = [];
   for (let j = 1; j < sim.n; j++) {

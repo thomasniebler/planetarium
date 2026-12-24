@@ -389,6 +389,9 @@ export function createSwarmLayer(host) {
   return {
     params, step, followOffset, place, hideLabels,
     get active() { return active; },
+    // the satellites, to pick one and fly to it: place k in Earth radii (the layer's axes), as they stand in this picture
+    get count() { return active && pos && sim ? sim.n : 0; }, nameOf: (k) => sim?.scenario.sats[k]?.name ?? `Satellite ${k + 1}`,
+    satAt: (k, out) => out.set(pos[3 * k], pos[3 * k + 1], pos[3 * k + 2]).applyQuaternion(frameGroup.quaternion),
     get following() { return active && params.follow; },
     hud: () => (active && sim ? ` · snapshot ${k + 1} / ${per().steps} · ${timeLabel(k)} after start` : ''),
     stepSnapshot(d) { jumpTo(k + d); host.setPaused(true); },

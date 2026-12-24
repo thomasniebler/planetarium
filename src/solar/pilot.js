@@ -69,7 +69,7 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal, extras
       const j = sim.parent[i] >= 0 ? sim.parent[i] : 0;
       bodyPos(i, B); bodyPos(j, R0);
       const a = Math.hypot(B[0] - R0[0], B[1] - R0[1], B[2] - R0[2]);
-      const soi = Math.max(a * Math.pow(sim.mass[i] / Math.max(sim.mass[j], 1e-30), 0.4), 3 * radius(i));
+      const soi = Math.max(a * Math.pow(sim.mass[i] / Math.max(sim.mass[j], 1e-30), 0.4), 3 * radius(i), sim.defs[i].rock ? COMPANY : 0);     // (a small body pulls on nobody, but one keeps up with it)
       const d = Math.hypot(p[0] - B[0], p[1] - B[1], p[2] - B[2]);
       if (d < soi && soi < bestSoi) { best = i; bestSoi = soi; }
     }

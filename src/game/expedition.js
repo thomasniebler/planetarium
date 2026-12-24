@@ -21,8 +21,10 @@ export const RUN_AIR = 1.7, RIDE_AIR = 0.6;       // running, and sitting in the
 // Lifting off, from the speed one needs to get away, km/s: Moon 7, Mars 10, Venus 16. From the pad at home: nothing
 export const liftCost = (escKmS) => Math.round(Math.min(45, 4 + 1.2 * Math.max(0, escKmS)));
 // Between two places: { star, body, au: [x, y, z] from its star, ly: [x, y, z] of the star }
+// (never more than AT_HOME round one star: a comet at 100,000 AU is dearer than Pluto, not dearer than another galaxy)
+const AT_HOME = 26;
 export function legCost(a, b) {
-  if (a.star === b.star) return a.body === b.body ? 2 : Math.round(3 + 2.2 * Math.sqrt(Math.hypot(...a.au.map((v, k) => v - b.au[k]))));
+  if (a.star === b.star) return a.body === b.body ? 2 : Math.min(AT_HOME, Math.round(3 + 2.2 * Math.sqrt(Math.hypot(...a.au.map((v, k) => v - b.au[k])))));
   return Math.round(12 + 14 * Math.log10(1 + Math.hypot(...a.ly.map((v, k) => v - b.ly[k]))));
 }
 export const CALL_SHIP = 4;       // fetching the ship
