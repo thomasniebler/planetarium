@@ -602,6 +602,7 @@ body.touch.landing #top { top: calc(max(10px, env(safe-area-inset-top)) + 122px)
 #trip-gauge s[data-is=mind] { background: #ffd166; } #trip-gauge s[data-is=bad] { background: #ff6a55; }
 #trip-gauge i { position: absolute; top: -3px; width: 2px; height: 14px; margin-left: -1px; background: #fff; }
 #trip-gauge p { margin: 3px 0 0; font-size: 12px; line-height: 1.3; color: #d3deec; } #trip-gauge p[data-is=bad] { color: #ff8674; }
+body:not(.touch):has(#trip-gauge:not([hidden])) :is(#speed, #event) { max-width: calc(100vw - 620px); }        /* (long sentences wrap beside the gauge) */
 #xp-dark { position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 18%, rgba(2,4,10,.96) 82%); transition: opacity .3s; }
 body.expedition :is(#terraform, #oops, #table-buttons) { display: none !important; }
 #expedition { position: fixed; z-index: 31; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(620px, calc(100vw - 24px)); max-height: min(88vh, 760px); max-height: min(88dvh, 760px); overflow-y: auto; overscroll-behavior: contain; background: #0d1422; border: 1px solid #3b5a7c; border-radius: 14px; color: var(--ink); }
