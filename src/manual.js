@@ -95,6 +95,17 @@ const SECTIONS = [
     wholes. The white mark is Earth's surface; the scale runs in powers of ten, from the calm between the galaxies to the edge of a black hole. The arrow
     points where it pulls. In orbit or falling you would not feel it; standing or hovering you do. Near Sagittarius A* it follows
     general relativity: what an engine must push to hover, without limit towards the horizon. Its two metres from head to feet hardly matter there – the hole is so large that its tides are gentle.</p>`],
+  ['lander', 'Landing by hand', `
+    <p>The ship lands by itself. If you would rather do it yourself, press <b>G</b> (<b>Land by hand</b>) on the way down, as soon as the landing site is announced. From about 130 metres on you have the ship, seen from outside.</p>
+    <table>
+      <tr><td>Space</td><td>engine: hold to brake</td></tr>
+      <tr><td>W A S D or arrow keys</td><td>lean the ship; the engine then also pushes it sideways</td></tr>
+      <tr><td>Q / E</td><td>turn the view</td></tr>
+      <tr><td>G or Esc</td><td>back to the autopilot</td></tr>
+    </table>
+    <p>The mark on the ground is green when you are slow enough. Below 2.4 m/s it is a good landing, above 5 m/s a crash (the insurance sends another ship). Points are for speed, for how close to the middle of the blue ring you come down, and for fuel left over.
+    Your best on every world is kept in this browser only.</p>
+    <p>Real: the gravity of each world, and drag where there is air. Invented: the ship, its fuel, the gusts, and thrusters that press it down on worlds where falling would take minutes.</p>`],
   ['walk', 'On foot', `
     <p>Touch down on a planet, moon or dwarf planet (or press L) and you get out. Gravity, temperature and air pressure are those
     of that body, and the Sun, the planets and the moons hang in the sky at their real size and phase.</p>

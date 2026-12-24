@@ -249,7 +249,16 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Measured** (software rendering, 960 × 540, one run each): a picture takes about 150 ms instead of 70. This says that the pass is not free, not what it costs on a graphics card.
 - *Not covered:* a real graphics card, a real phone, a headset. `?picture=0` switches the pass off for comparison.
 
-## 2026-12-24 · LL-39: Two levels of graphics, and a way to measure them (Claude)
+## 2026-12-24 · LL-39: Landing by hand, the first piece of a game (Claude)
+
+- **Decision:** the page gets a game with goals (expeditions into the unknown), and exploring freely stays as it is. The first piece is the last 130 metres of a landing. The flying is a model without any drawing (`src/game/lander.js`), so a pilot of three lines lands on eight worlds in the tests, at 12, 30 and 60 pictures per second.
+- **What had to be invented, and is labelled:** on Phobos a real fall from 100 m takes three minutes. Thrusters press the ship down with at least 1.3 m/s². Everywhere else it is the gravity of the world.
+- **Trap: a shader that draws nothing and says nothing.** This page uses a logarithmic depth buffer. A `ShaderMaterial` without the four `logdepthbuf` includes compiles, runs, and fails every depth test. Painting it plain red was the quickest way to see that it was not the colour.
+- **Trap in our own check:** to step quickly through a flight the script switched off `renderer.render`. The height maps are drawn on the graphics card as well, so Mars lay 39 km too deep and was black. Only what goes to the screen may be skipped.
+- **Trap: a thing that is there before it has a place.** The rover's model stood at the origin until its first picture on foot, just where one lands. Ask the physics (`car.dist`), not the mesh.
+- *Not covered:* a real graphics card, a real phone, sound (it runs without errors, nobody has listened to it yet).
+
+## 2026-12-24 · LL-40: Two levels of graphics, and a way to measure them (Claude)
 
 - **Decision:** `HIGH` in `src/common/gfx.js` is true with a graphics card of its own, false on phones, tablets and laptops without one (`LEVEL` says it as a word; `LOW` stays for machines without any graphics chip). It is fixed while the page is open, and switching loads the page anew. That way shaders, textures and buffers can be chosen once, at the start, and nobody has to write code that rebuilds them.
 - **How it is guessed:** from the name the browser gives for the card. Safari hides it ("Apple GPU"), so a strong Mac starts with Standard there. Names of chips inside a processor also contain "Radeon", "Vega" and "Arc"; the list in `tests/picture.test.mjs` is the place to add one that was guessed wrong.

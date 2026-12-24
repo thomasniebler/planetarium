@@ -30,7 +30,7 @@ const unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l
 const mul = (m, v) => m.map((r) => dot(r, v));
 const turnY = (v, a) => [v[0] * Math.cos(a) - v[2] * Math.sin(a), v[1], v[0] * Math.sin(a) + v[2] * Math.cos(a)];
 
-export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, cloudU, clouds, sky, env, S, ship, setAir, buildSite, disposeWorld, liveWorld, show, bodyLight, getPost, cabin, arrive, render }) {
+export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, cloudU, clouds, sky, env, S, ship, setAir, buildSite, disposeWorld, liveWorld, show, bodyLight, getPost, cabin, arrive, render, hand }) {
   let planet = null, field = null, ground = null, back = null, queue = [], cur = null, next = null, site = null, deck = null;
   let fade = 0, grown = 0, sheet = 0, flying = false, alt = Infinity, high = Infinity, steady = 0, rise = null, blendRT = null, blendQuad = null;
   const pos = [0, 0, 0], last = [NaN, 0, 0], vel = [0, 0, 0], up = [0, 1, 0];
@@ -102,7 +102,7 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
     w.height = planet.cover || (c?.cover > 0 ? 0.55 * c.base + 0.45 * c.top : planet.cloudMap ? 3000 : null);
     w.round = !planet.cover && c?.cover > 0; d.uNearK.value = w.round ? 1 : 0;
   }
-  function leaveSite() { site = null; if (cur) cur.landing = false; if (S.world) disposeWorld(); sheet = 0; if (cur?.set) { cur.set.uniforms.uSink.value = 0; cur.set.group.visible = true; } }
+  function leaveSite() { hand.stop(); site = null; if (cur) cur.landing = false; if (S.world) disposeWorld(); sheet = 0; if (cur?.set) { cur.set.uniforms.uSink.value = 0; cur.set.group.visible = true; } }
 
   // ---- per picture -------------------------------------------------------------------------------------------------------
   function pose(p) {
@@ -178,7 +178,7 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
       return;
     }
     if (!site.warm) return;
-    if (!site.shown) { site.shown = true; show(true); }
+    if (!site.shown) { site.shown = true; show(true); ship.visible = hand.flying; }      // (one is on board of it)
     const wd = S.world, near = alt < 40;                                      // the ground for walking on, once one cannot tell
     if (wd.terrain) { wd.terrain.mesh.visible = near; cur.set.group.visible = !near; }
     if (wd.water) { sheet = Math.min(1, Math.max(0, sheet + (alt < 2500 ? dt : -dt) / 0.8)); wd.water.mesh.visible = near || sheet > 0.5; cur.set.uniforms.uSink.value = sheet; }
@@ -188,7 +188,7 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
     // (on foot, the air counts from the ground one stands on: over into that on the last kilometres)
     const g0 = planet.gas ? 0 : S.hf.h0 * (1 - smooth(600, 4000, alt)), h = Math.max(high - g0, 0), R = planet.R; S.base = g0; const post = getPost(), thin = Math.exp(-h / atmoU.uHs.value), H = cur.height; S.air = planet.cover ? 1 - smooth(0.6 * planet.cover, planet.cover, h) : thin;
     camera.position.fromArray(pos); camera.quaternion.copy(q); camera.fov = p.fov;
-    camera.near = Math.max(0.05, Math.min(alt * 0.05, 500)); camera.far = Math.max(4e5, 12 * R); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    camera.near = Math.max(0.05, Math.min(alt * 0.05, 500)); camera.far = Math.max(4e5, 12 * R); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); hand.view(camera, dt); hand.after(dt);
     atmoU.uEye.value.set(up[0], up[1], up[2], h); atmoU.uRp.value = R;
     sky.group.scale.setScalar(Math.max(1, camera.far / 4e5));
     S.pos.set(pos[0], pos[1] - Math.min(alt, 400), pos[2]);
@@ -247,9 +247,18 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
       for (let k = 0; k < 3; k++) pos[k] += up[k] * lack; return out(speed);
     };
     if (!cur.landing || next) return free();
+    if (hand.flying) {      // whoever wants to does it themselves (src/game)
+      const down = hand.fly(dt); pos[0] = ship.position.x; pos[1] = ship.position.y + cabin.high; pos[2] = ship.position.z; if (!down) cur.yaw = hand.yaw;
+      q.setFromEuler(e.set(-0.06, cur.yaw ?? 0, 0, 'YXZ')); return out(down ? 0 : hand.speed, { steers: true, landed: down });
+    }
     const g = goal(), a = pos[1] - g.y; round(g, a); const dx = pos[0] - g.x, dz = pos[2] - g.z, off = Math.hypot(dx, dz), R = planet.R;
     if (p.throttle <= 0.02 || p.hands < 0.8 || (v3.y > 0.12 && steady < 0.2)) { steady = Math.max(0, steady - dt); return free(); }
     const far = cur.far0 && off > 1.2 * a + 300, take = cur.far0 ? 1 : smooth(Math.min(1400, 0.1 * R), Math.min(300, 0.03 * R), a); if (take <= 0) return null;
+    if (hand.armed && site?.shown && a < 70) { cur.climb = true; }      // (too late for that: up again first)
+    if (hand.armed && cur.climb) { if (a > 110) cur.climb = false; else { pos[1] += Math.min(28, 4 + a) * dt - v3.y * speed * dt; pos[0] -= v3.x * speed * dt; pos[2] -= v3.z * speed * dt; return out(speed, { steers: true }); } }
+    if (hand.armed && site?.shown && a < hand.top - 15 && off < 70) {
+      hand.begin([pos[0], pos[1] - cabin.high, pos[2]], vel, cur.yaw ?? cur.spec.view?.yaw ?? Math.atan2(-v3.x, -v3.z)); return out(speed, { steers: true });
+    }
     // from here on the way leads to the pad, ever more upright
     steady = Math.min(1, steady + dt * take);
     const wait = (!site?.shown && a < Math.min(130, 0.012 * R + 40)) || (planet.gas && a < 105 && a > 25 && off > 5), sink = far ? -Math.max(0, Math.min(0.12 * off + 60 - a, 300 + 0.3 * a), 200 - heightOver(p.pos)) : wait ? 0 : Math.min(Math.abs(speed), Math.max(2.5, a * 0.7));
@@ -268,6 +277,7 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
   }
 
   function close() {
+    hand.clear();
     drop(cur); drop(next); cur = next = null; tidy(); planOf(field)?.dispose(); if (S.world && !S.active) disposeWorld(); ground?.dispose(); blendRT?.dispose(); blendRT = null;
     if (deck) deck.mesh.visible = false;
     site = planet = field = ground = null; queue = []; fade = grown = 0; flying = false; alt = high = Infinity; rise = null; steady = 0; sheet = 0;
@@ -276,7 +286,7 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
   return {
     open, close, fly, guide, setPlace, heightOver,
     get planet() { return planet; }, get fade() { return flying ? fade : 1; }, get flying() { return flying; }, get alt() { return alt; },
-    get landing() { return !!cur?.landing; }, get rising() { return !!rise; }, get canFly() { return !!cur; }, get ready() { return !cur?.set || cur.set.ready; }, get there() { return !!cur; },
+    get landing() { return !!cur?.landing; }, hand, get canLandByHand() { return !!cur?.landing && !rise && flying && !hand.flying; }, get rising() { return !!rise; }, get canFly() { return !!cur; }, get ready() { return !cur?.set || cur.set.ready; }, get there() { return !!cur; },
     get spec() { return cur?.spec; },
     get debug() { return { cur, next, site, field, queue, ground, steady, pos, deck, vel, cloudU }; },
     materials: () => [cur?.set?.material.userData.u, next?.set?.material.userData.u],
@@ -291,11 +301,11 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
       return cur.spec;
     },
     // the ship stands: one gets out
-    touchdown() {
+    touchdown(verdict = null) {
       flying = false; sheet = 1; S.pos.copy(S.spawn);
       if (cur.set) { cur.set.group.visible = false; cur.set.uniforms.uSink.value = 1; } deck.mesh.visible = false;
       for (const m of [S.world.terrain, S.world.water]) if (m) m.mesh.visible = true;
-      arrive({ pos: camera.position.clone(), quat: camera.quaternion.clone(), fov: camera.fov });
+      arrive({ pos: camera.position.clone(), quat: camera.quaternion.clone(), fov: camera.fov }, verdict);
       return cur.spec;
     },
     // one has walked into another frame (travel.js); the ground as it is drawn from the air follows when it is needed

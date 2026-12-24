@@ -33,6 +33,10 @@ import * as TX from './texts.js';
 import { createCar } from './car.js';
 import { createSpeedTrap } from './speedtrap.js';
 import { createDescent } from './descent.js';
+import { createHand } from '../game/hand.js';
+import { createSfx } from '../game/sfx.js';
+import { NO_ROOM } from '../game/words.js';
+import { airDensity } from './car-physics.js';
 import { createOthers, HULL } from './others.js';
 import { toGlobe } from '../net/place.js';
 import { AFTER } from './waves.js';
@@ -349,7 +353,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     for (const b of w.boulders) b.carry(m);
     w.creatures.carry(m, turned); w.life?.carry(m, turned); particles.carry(go); scorches.carry(M); beam.hide(); car.carry(m, Q); trap.carry(M, Q);
     for (const k of w.skins) { const u = k.ground.userData.u; if (u.uPhoto) { const q = atHome(S.pos.x, S.pos.z); u.uPhoto.value.x = w.place.ox + q[0] - S.pos.x; u.uPhoto.value.y = w.place.oz + q[1] - S.pos.z; } }
-    descent.reframe(to);
+    hand.clear(); descent.reframe(to);
     S.sunTurned += 2 * Math.acos(Math.min(1, Math.abs(Q.w)));
   }
 
@@ -791,7 +795,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   }
 
   // Out of the ship: from now on one walks. from: the pose of the ship's window, for the camera to come from
-  function arrive(from = null) {
+  function arrive(from = null, verdict = null) {
     S.active = true; S.hint = ''; S.hintDue = false; S.lift = null;
     ship.visible = !from; S.world.group.visible = true; if (car.here) car.root.visible = true;
     S.glide = from && { t: 0, T: 2.6, pos: from.pos.clone(), quat: from.quat.clone(), fov: from.fov };
@@ -803,7 +807,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     resize();
     S.panel = '';
     updatePanel(true);
-    say(TX.welcome(S.spec), 7);
+    S.later = verdict ? TX.welcome(S.spec) : null; say(verdict ?? TX.welcome(S.spec), 7);
     S.peace = 14; S.woken = null; pets.arrive();
     S.folk = S.spec.kind === 'city' ? { before: minds.visit(worldKey()), said: false, met: new Set(), told: 0 } : null; judge();
   }
@@ -1634,7 +1638,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if ((S.look -= dt) < 0) { S.look = 1; explore(); if (S.world?.terrain && !S.glide && !S.lift) topsNear(); if (!S.glide && !S.lift) { const m = shipWay().m; ship.visible = m < 60000; milestones(m); } }
     if (!S.fresh || Math.hypot(S.pos.x - S.fresh.x, S.pos.z - S.fresh.z) > 60) { S.fresh = { x: S.pos.x, z: S.pos.z }; wd.creatures.setObstacles(obstaclesOf(wd)); }
     if (spec.kind !== 'gas') S.hf.h0 += (groundAt(S.pos.x, S.pos.z) - S.hf.h0) * Math.min(1, dt / 8);     // (heights of the air count from the ground around)
-    moveView(dt); meet(dt);
+    moveView(dt); hand.after(dt, camera); meet(dt);
+    if (S.later && S.t >= sayEnd) { const text = S.later; S.later = null; say(text, 7); }
     pistol.visible = !car.driving && !S.glide && !S.lift && !(S.glass && S.ecl);
     S.peace = Math.max(0, S.peace - dt); wake(dt); pets.update(camera);
     liveWorld(dt);
@@ -1976,7 +1981,21 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     }
   }
 
-  const descent = createDescent({ SUN_I, renderer, scene, camera, low: LOW, atmoU, cloudU, clouds, sky, env, S, ship, setAir, buildSite, disposeWorld, liveWorld, show, bodyLight,
+  // landing by hand (src/game): what it has to know about the ground here
+  const hand = createHand({ scene, ship, low: LOW, sfx: createSfx({ on: () => !!hud?.soundOn?.() }), calm: () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+    ground: () => ({ g: S.spec.g, air: airDensity(S.spec), colour: S.spec.kind === 'gas' || S.spec.kind === 'city' ? null : [...S.spec.colors.ground] }), day: () => S.day ?? 1, pixels: () => renderer.domElement.height,
+    floor: (x, z) => (S.spec.kind === 'gas' ? (Math.hypot(x, z) < PLATFORM_R ? 0 : -14) : Math.max(S.hf.H(x, z), waterAt(x, z)) - 0.05),
+    clear(x, z) {
+      const far = (p, r) => Math.hypot(p.x - x, p.z - z) > r;
+      if (S.spec.kind === 'gas' ? Math.hypot(x, z) > PLATFORM_R - 3 : S.hf.H(x, z) < waterAt(x, z)) return false;
+      return far(S.spawn, 3.6) && !(car.here && car.dist({ x, z }) < 5) && S.items.every((i) => !i.alive || far(i.mesh.position, 3.4)) && !(S.world.towers?.edge?.(x, z) < 3);
+    },
+    bump: () => say(pick(NO_ROOM), 4),
+    boom(at) {
+      const p = at.clone(); p.y += 2; ship.userData.hull.color.set(0x55504a);
+      particles.burst(p, LOW ? 160 : 420, 17, [0xfff2c0, 0xffb347, 0xff6a1f, 0x8a3a1a], at.y, 3.2, 0.9); particles.burst(p, LOW ? 40 : 90, 9, [0xff4fa3, 0x45c8ff, 0xffe14d, 0x57e06c], at.y, 5, 1.4);
+    } });
+  const descent = createDescent({ hand, SUN_I, renderer, scene, camera, low: LOW, atmoU, cloudU, clouds, sky, env, S, ship, setAir, buildSite, disposeWorld, liveWorld, show, bodyLight,
     getPost: () => (POST ? (post ??= createPost(renderer, atmoU, cloudU, clouds?.field)) : null), cabin, arrive, render: () => render(true) });
 
   const api = {
