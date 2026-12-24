@@ -189,6 +189,9 @@ or dwarf planet – and on to other stars and land on their planets too.
   rule at every scale: each second it can cover the distance to the nearest thing, or on course to whichever is closer, where it set
   out or its target (`src/galaxy/journey.js`). Around a star things appear as they get large enough in the sky: comet cloud, outer belt, orbits and
   planets, and near a planet its moons. Speed, throttle, course and view are handed over at the edge of a system. G still switches to the drives below that keep to the speed of light.
+- **Every star and galaxy shown as a dot is a place.** Click or tap one: a card says what it is and what about it is measured, and offers *Fly there* and *Land there*.
+  Stars inside other galaxies, single galaxies of the Sloan survey, the Fornax and Shapley clusters and stars without a measured distance get invented stars and planets, always the same ones
+  (`src/galaxy/deepfield.js`). A star's name is its address: `?land=SDSS G5` goes down in a galaxy 1.15 billion light-years away.
 - **Gravity here**: a gauge with the gravity acting on you, summed over planets, moons, the nearest stars, Sagittarius A* and the galaxies
   as wholes (`src/galaxy/gravity.js`), with its sources and direction. Newton, except at the black hole: there it is the acceleration needed to
   hover in the Schwarzschild metric, GM/r² / √(1 − r_s/r). Most stars' masses are estimated from their brightness and colour.
@@ -367,6 +370,8 @@ planetarium.standAt(28, 86.9) // on foot anywhere on the Earth (degrees north, e
 planetarium.findLife()        // camera to the nearest star with aliens or a city world
 await planetarium.mountains() // on foot below the highest mountain near by, else the Grossglockner; where().at.summit: the way up
 planetarium.travel('Proxima Centauri') // from anywhere to anywhere; resolves on arrival, rejects if you steer away or set another target
+planetarium.visit('Sloan Great Wall')   // … and all the way down to a planet: of any star, nebula, cluster or galaxy (invented where none is known)
+planetarium.pick(400, 300)    // what is the dot at that place of the window? Its name works in travel and visit
 planetarium.gravity()         // { ms2, g, sources: [{ name, ms2, share }], tidalMs2 }
 planetarium.goTo('Starman')   // the Tesla Roadster; travel, aim and fire work on it too
 planetarium.pizza()           // a pizza for the black hole; then throttle(1), and throttle(0) in time; where().pizza has the clocks

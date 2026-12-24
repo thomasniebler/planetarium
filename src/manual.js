@@ -46,6 +46,7 @@ const SECTIONS = [
       <tr><td>right-drag</td><td>move sideways</td></tr>
       <tr><td>wheel</td><td>zoom – near the planets, out past the stars to the galaxies and the cosmic web</td></tr>
       <tr><td>click a name</td><td>fly there (also: <i>Real sky → Go to</i>, or <i>Solar system → View → Focus</i>)</td></tr>
+      <tr><td>click a dot</td><td>what it is, how far, and what about it is measured or invented. <b>Fly there</b>, or <b>Land there</b>: the ship goes all the way down to a planet</td></tr>
       <tr><td>Space</td><td>run / pause time</td></tr>
       <tr><td>, &nbsp;.</td><td>time slower / faster</td></tr>
       <tr><td>R</td><td>planets back to today</td></tr>
@@ -81,6 +82,7 @@ const SECTIONS = [
       <tr><td>W / S, wheel</td><td>faster / slower</td></tr>
       <tr><td>drag, arrows</td><td>steer; Q / E roll</td></tr>
       <tr><td>click a name</td><td>turn the nose towards it</td></tr>
+      <tr><td>click a dot</td><td>any star, nebula or galaxy: fly there, or land there (also in galaxies of the Sloan survey, where stars and planets are invented)</td></tr>
       <tr><td>G</td><td>next drive: cruise → sublight (up to 0.9999 c, real relativity) → engine with constant thrust → warp (fiction, labelled so)</td></tr>
       <tr><td>, &nbsp;.</td><td>time-lapse slower / faster (not for the cruise drive, which runs in real time)</td></tr>
       <tr><td>R</td><td>relativistic view on / off (aberration and Doppler colours)</td></tr>
@@ -286,6 +288,8 @@ const SECTIONS = [
     <pre>planetarium.where()            // where you are, what is nearby, missions
 planetarium.goTo('Vega')       // camera to anything by name
 await planetarium.travel('Proxima Centauri') // the ship flies there, from anywhere
+planetarium.visit('Sloan Great Wall')        // … and down to a planet: any star, nebula, cluster or galaxy
+planetarium.pick(400, 300)     // what is the dot at that place of the window?
 planetarium.gravity()          // { ms2, g, sources, tidalMs2 } where you are
 planetarium.ship(true)         // board the ship
 await planetarium.land('Mars') // aim, fly, land

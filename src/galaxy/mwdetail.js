@@ -175,6 +175,7 @@ export function createMilkyWayDetail({ scene, gui, rel, quality, workers, curveE
     get busy() { return !pool || pool.busy; },
     get t() { return sun.t; },
     get n() { return S?.n ?? 0; },
+    get dots() { return group.visible ? { pos: posArr, n: S.dustStart } : null; },      // where its points are now (kpc from its centre, scene axes)
     // start the first time it is needed; restart (back to today) when the page goes back to today
     ensure() { if (!starting) starting = start(); return starting; },
     restart() { if (starting) starting = start(); return starting; },
