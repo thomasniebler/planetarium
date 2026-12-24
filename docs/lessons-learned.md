@@ -295,3 +295,12 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Surprise 4:** work per picture was cut whenever a picture took longer than 24 ms. A telephone that saves power shows 30 a second and would have taken twenty minutes to the merger. `pacer.js` measures every four seconds how long a picture takes without the work. **Rule:** a slow picture is only a reason to do less if the work is what makes it slow.
 - **Found only on the running page, not by stepping frames by hand:** letting go of the planets holds the time, so the collision stood still from the first moment. Every check so far had driven the frames itself. **Rule:** at least one check must leave the page's own clock running.
 - *Not covered:* a real graphics card, a real phone, a headset. No gas pressure, no star formation; Triangulum and the Magellanic Clouds are left out.
+
+## 2026-12-24 · LL-NN: A moon that breaks by itself (Claude)
+
+- **What:** `src/nbody/rubble.js` holds Phobos together by its own gravity, contacts, friction and weak bonds. Mars is a point mass. No line of code says when it breaks. On today's orbit it holds, near 5,600 km it is drawn out and torn.
+- **Trap: a correction that hid a bug.** The tree was asked for the pull on `n` boulders, but the argument counts tree nodes. The outer boulders felt no gravity at all. The mean pull was then subtracted "to keep the momentum", which spread the error evenly and made it look like a small constant. Only a comparison with the exact sum, boulder by boulder, showed it. **Rule:** measure what a correction takes away; if it is not tiny, it covers something.
+- **Trap: strength per bond.** The same strength per bond makes a heap of many small boulders weaker than one of few large ones. It is scaled with the number of boulders now, so that every graphics setting breaks at the same place.
+- **Surprise: the light decides.** The first version broke in the shadow of Mars and nobody could see it. The orbit now arrives so that the heap is let go at a time of day from which it breaks in the sun.
+- **Surprise: too far away.** Following the longest piece, the camera went back 600 km and the break-up was a smudge. It keeps to the middle of the debris now, 70 to 400 km away.
+- *Not covered:* a real graphics card, a real phone, a headset. The boulders are spheres to the calculation, whatever they look like; the craters of Phobos and its true, longish shape are left out.

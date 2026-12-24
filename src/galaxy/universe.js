@@ -42,6 +42,7 @@ import { createBlackHole, SGR_A, hoverDilation, shadowAngle } from './blackhole.
 import { lookback, brightnessWords } from './timetravel.js';
 import { createSound, PULSARS } from './sound.js';
 import { createCollision } from '../nbody/collision.js';
+import { createPhobosPanel } from './phobos-panel.js';
 import { createProgress } from '../game/progress.js';
 import { createLanderPanel } from '../game/lander-panel.js';
 import { verdict } from '../game/words.js';
@@ -1243,6 +1244,7 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
     { label: 'Other histories of the Earth (invented)', aliases: ['Histories', 'Alternate history', 'Dinosaurs', 'Purple Earth', 'Snowball Earth', 'Zeitverlauf', 'Alternative Geschichte'], run: () => { if (!craft.on && !onSurface) setShip(true); if (lateral.on) lateral.close(); if (!histories.on) histories.toggle(); } },
     { label: 'The Universe That Forgot Itself · two probe families meet (invented)', aliases: ['Encounter', 'Probe families', 'Sonden', 'Ember and Tide'], run: () => startEncounter().catch(() => {}) },
     { label: 'Milky Way × Andromeda · the collision, particle by particle', aliases: ['Galaxy collision', 'Collision', 'Andromeda collision', 'Milkomeda', 'N-body', 'Galaxienkollision', 'Kollision'], run: () => collide() },
+    { label: 'Phobos · torn into a ring around Mars', aliases: ['Rings of Mars', 'Roche limit', 'Marsring', 'Phobos ring'], run: () => phobos() },
     { label: 'Oops · delete the Sun (or put it back)', aliases: ['Ups', 'Oops'], run: () => oops() },
     { label: 'Terraform Mars (invented)', aliases: ['Mars bewohnbar machen', 'Terraforming', 'Green Mars'], run: () => toMars() },
     { label: 'Deliver a pizza to the black hole (invented, with real clocks)', aliases: ['Pizza', 'Pizza delivery', 'Pizza liefern', 'Schwarzes Loch'], run: () => pizza.start() },
@@ -1565,6 +1567,23 @@ function sunLife(age) {
   atHome(go);
   return tell();
 }
+// Phobos torn into a ring (src/solar/phobos.js)
+const phobosPanel = createPhobosPanel(document.getElementById('phobos'), { end: () => phobos(false), again: () => phobos(true), hold: () => { params.paused = !params.paused; pause.manual(); } });
+function phobos(on = true) {
+  if (!on) return solar.phobos(false);
+  if (onSurface) { toast('Not while you are standing on something. Take off first.'); return false; }
+  if (solar.swarmActive) { toast('Switch off the satellite swarm first: it would not survive this.'); return false; }
+  atHome(() => { solar.terraform(0, 0); solar.stopAging(); solar.resetSim(); params.paused = false; pause.manual(); if (!solar.phobos(true)) toast('Mars or Phobos is missing. Press R to put everything back.', 6); });
+  return true;
+}
+solar.askPhobos = () => phobos();
+solar.onPhobos = (e) => {
+  if (e.what === 'failed') toast(`Phobos could not be calculated here (${e.message}).`, 9);
+  if (e.what === 'heap') toast('Look closer: Phobos is a heap of boulders, and little holds it together.', 6);
+  if (e.what === 'breaks') toast('Mars pulls harder on the near side than on the far side. Phobos gives way.', 6);
+  if (e.what === 'done') toast('Mars has rings. It took fifty million years, or one coffee.', 7);
+  emitApi('phobos', e);
+};
 function plutosRevenge() { return atHome(() => { if (solar.revenge()) emitApi('revenge', { body: 'Pluto', target: 'Earth' }); }); }
 const oopsBtn = document.getElementById('oops');
 oopsBtn.onclick = (e) => { oops(); if (e.detail) oopsBtn.blur(); };
@@ -1593,7 +1612,7 @@ cueBtn.onclick = (e) => { billiards(); if (e.detail) cueBtn.blur(); };
 rackBtn.onclick = (e) => { solar.resetSim(); solar.table(); toast('Every planet is back where it is today.'); if (e.detail) rackBtn.blur(); };
 for (const b of [cueBtn, rackBtn]) b.onkeydown = (e) => { if (e.code === 'Space') e.stopPropagation(); };
 function showBilliards() {
-  const show = solar.owns && !craft.on && !onSurface && !sight.on && !solar.swarmActive && !solar.aging, on = solar.billiards.on;
+  const show = solar.owns && !craft.on && !onSurface && !sight.on && !solar.swarmActive && !solar.aging && !solar.tearBusy, on = solar.billiards.on;
   if (cueBtn.hidden === show) cueBtn.hidden = !show;
   if (rackBtn.hidden === (show && solar.billiards.thrown)) rackBtn.hidden = !rackBtn.hidden;
   if (cueBtn.getAttribute('aria-pressed') !== String(on)) { cueBtn.setAttribute('aria-pressed', String(on)); }
@@ -1785,7 +1804,7 @@ const visitors = meetKey ? createVisitors({
 function asEverybodySees(layer) {
   const L = layer === 'exo' ? exoLayer : solar, s = L.sim; if (s.gMult !== undefined && s.gMult !== 1) return false;
   for (let i = 0; i < s.n; i++) if (!s.defs[i].guest && (!s.alive[i] || (s.massMult?.[i] ?? 1) !== 1)) return false;
-  return layer === 'exo' || (!solar.sunGone && !solar.angry && !solar.aging && !solar.billiards.thrown && !solar.terra && solar.terraTo === null && !histories.away);
+  return layer === 'exo' || (!solar.sunGone && !solar.angry && !solar.aging && !solar.billiards.thrown && !solar.terra && solar.terraTo === null && !solar.tearing && !histories.away);
 }
 if (visitors) {
   const f = gui.addFolder('Other visitors (private)'), v = { on: visitors.on, gesture: '–', invite: () => visitors.share(), who: () => playerMap.open() };
@@ -1946,7 +1965,7 @@ async function rebuildMars(g) {
 }
 const marsHere = () => (onSurface ? onMars() : craft.on ? craft.local === 'sun' && solar.pilot.state.nearest === solar.MARS && solar.pilot.state.alt < 40 * solar.radiusAU(solar.MARS) : solar.owns && !sight.on && solar.focusName === 'Mars');
 const marsPanel = createTerraformPanel({ root: document.getElementById('terraform'), host: {
-  near: marsHere, ready: () => solar.canTerraform, year: () => solar.terra?.year ?? 0, to: () => solar.terraTo,
+  near: marsHere, ready: () => solar.canTerraform && !solar.tearBusy, year: () => solar.terra?.year ?? 0, to: () => solar.terraTo,
   go(year, how) { if (how === 'drag') { if (!onSurface) terraform(year, 0); } else if (how !== 'drop') terraform(year); else if (onSurface) terraform(year); },
   stop() { terraform(solar.terra?.year ?? 0, 0); },
 } });
@@ -2176,7 +2195,7 @@ const moonChase = createChase({
 solar.eclipseFolder.add({ go: () => moonChase.start() }, 'go').name('Chase the Moon’s shadow');
 function surfaceFrame(dt) {
   landerPanel.update(null);
-  showOops(); showBilliards(); marsTime(dt); marsPanel.update(); if (!onSurface || !surface.active) return;
+  showOops(); showBilliards(); marsTime(dt); marsPanel.update(); phobosPanel.update(null); if (!onSurface || !surface.active) return;
   if (onEarth()) moonChase.ground(dt); else { surface.setEclipse(null); moonChase.space(); }
   const ev = surface.update(dt);
   handleSurface(ev);
@@ -2309,7 +2328,7 @@ function frame(now, xrFrame) {
   HDR.used = !!picture && !vr.state.presenting;
   const raw = now - last; last = now;
   meter.tick(raw); smoothness.tick(raw, !LOW && !vr.state.presenting && !solar.painting && now > 15000);
-  showOops(); showBilliards();
+  showOops(); showBilliards(); phobosPanel.update(solar.owns && !craft.on && !sight.on ? solar.phobosShow : null, params.paused);
   const dtReal = Math.min(raw / 1000, 0.1);
   exo?.advance(dtReal, craft.on);
   bursts.update(dtReal, camera);
@@ -2663,7 +2682,7 @@ const { api, emit: emitApi } = createApi({
       onSurface: onSurface ? (onSurface.spec.name ?? bodyName(onSurface.body)) : null,
       // (on the Earth and on Mars degrees east of the prime meridian, elsewhere from the left edge of the globe's map)
       site: onSurface?.spec.site ? { what: onSurface.spec.site.what, ...(onSurface.spec.site.zone && { zone: onSurface.spec.site.zone }), name: onSurface.spec.site.name ?? null, lat: +onSurface.spec.site.lat.toFixed(2), lon: +(onSurface.spec.site.lon - (onSurface.spec.site.east ? 180 : 0)).toFixed(2) } : null,
-      collision: collision.tell(), universe: lateral.away, history: histories.away, encounter: encounter.state, pizza: pizza.state, mars: solar.terra && { ...solar.terra, sky: undefined, haze: undefined, glow: undefined },
+      collision: collision.tell(), phobos: phobosPanel.tell(solar.phobosShow), universe: lateral.away, history: histories.away, encounter: encounter.state, pizza: pizza.state, mars: solar.terra && { ...solar.terra, sky: undefined, haze: undefined, glow: undefined },
       sunGone: solar.sunGone, plutoAngry: solar.angry,
       focus: solar.owns && !craft.on ? solar.focusName : realFocus?.name ?? params.focus, carrying: [...(onSurface && surface ? surface.inventory : carrying)], tally: { ...tally, ...(onSurface && surface?.tally) },
       missions: MISSIONS.map((m) => ({ id: m.id, text: m.text, done: !!m.done })),
@@ -2706,6 +2725,7 @@ const { api, emit: emitApi } = createApi({
   pizza: (on) => (on ? pizza.start() : pizza.cancel()),
   sunLife: (age) => sunLife(age),
   billiards: (on) => billiards(on),
+  phobos(on) { return on === undefined ? phobosPanel.tell(solar.phobosShow) : phobos(on); },
   collision(way, on) {
     if (way === undefined) return collision.tell();
     if (way === false) return endCollision();
@@ -2808,6 +2828,7 @@ start().then(() => skyReady).then(() => {
   if (query.has('hole')) visitHole(Number(query.get('hole')) || 30); // ?hole=3: start 3 Schwarzschild radii out
   if (query.has('boom')) { const id = setInterval(() => { if (flyTo === null) { clearInterval(id); explode(); } }, 300); } // once the camera has arrived
   if (query.has('throw')) throwAndromeda();
+  if (query.has('phobos')) phobos();
   if (query.has('collision')) collide(query.get('collision') || undefined).catch((e) => toast(e.message)); // ?collision, ?collision=headon
   if (query.has('encounter')) startEncounter(query.get('encounter') || undefined).catch(() => {}); // ?encounter, ?encounter=newest
   if (query.has('trip')) travel(sky?.find(query.get('trip'))?.name ?? query.get('trip')); // ?trip=Proxima Centauri: all the way from the planets

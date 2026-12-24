@@ -583,30 +583,30 @@ body.encounter #ideas-pill, body.startup-failed :is(#ideas, #ideas-pill) { displ
 #performance pre { margin: 6px 0; font: inherit; white-space: pre-wrap; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
 #performance button { font: inherit; color: var(--ink); background: none; border: 1px solid rgba(255,255,255,.25); border-radius: 4px; padding: 5px 9px; margin-right: 6px; cursor: pointer; }
 
-/* Milky Way × Andromeda (src/nbody/collision.js) */
-#collision { width: min(340px, 100%); max-height: calc(100dvh - 190px); overflow: auto; font-variant-numeric: tabular-nums; }
-#collision header { display: flex; justify-content: space-between; align-items: center; }
-#collision button { font: inherit; font-size: 12px; color: var(--ink); background: #101725; border: 1px solid #354153; border-radius: 6px; padding: 5px 8px; min-height: 30px; cursor: pointer; touch-action: manipulation; }
-#collision button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); background: #19344a; }
-#collision .nb-x { font-size: 18px; line-height: 1; min-width: 34px; }
-#collision .nb-when b { color: var(--ink-strong); font-size: 17px; font-weight: 600; }
-#collision .nb-when span { display: block; color: var(--ink-2); min-height: 1.4em; }
-#collision .nb-row { display: flex; flex-wrap: wrap; gap: 5px; margin: 7px 0; }
-#collision dl { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; margin: 6px 0; }
-#collision details dl { display: none; }
-#collision dt { color: var(--ink-2); font-size: 11px; }
-#collision dd { margin: 0; color: var(--ink); }
-#collision summary { color: var(--accent); cursor: pointer; padding: 5px 0; }
-body.collision #help { display: none; }
-body.collision #dock :is(#gravity, .facts, #credits, #curve, #oops, #table-buttons) { display: none; }
+/* Milky Way × Andromeda (src/nbody/collision.js), Phobos (src/galaxy/phobos-panel.js) */
+#dock .nb-card { width: min(340px, 100%); max-height: calc(100dvh - 190px); overflow: auto; font-variant-numeric: tabular-nums; }
+#dock .nb-card header { display: flex; justify-content: space-between; align-items: center; }
+#dock .nb-card button { font: inherit; font-size: 12px; color: var(--ink); background: #101725; border: 1px solid #354153; border-radius: 6px; padding: 5px 8px; min-height: 30px; cursor: pointer; touch-action: manipulation; }
+#dock .nb-card button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); background: #19344a; }
+#dock .nb-card .nb-x { font-size: 18px; line-height: 1; min-width: 34px; }
+#dock .nb-card .nb-when b { color: var(--ink-strong); font-size: 17px; font-weight: 600; }
+#dock .nb-card .nb-when span { display: block; color: var(--ink-2); min-height: 1.4em; }
+#dock .nb-card .nb-row { display: flex; flex-wrap: wrap; gap: 5px; margin: 7px 0; }
+#dock .nb-card dl { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; margin: 6px 0; }
+#dock .nb-card details dl { display: none; }
+#dock .nb-card dt { color: var(--ink-2); font-size: 11px; }
+#dock .nb-card dd { margin: 0; color: var(--ink); }
+#dock .nb-card summary { color: var(--accent); cursor: pointer; padding: 5px 0; }
+body:is(.collision, .phobos) #help { display: none; }
+body:is(.collision, .phobos) #dock :is(#gravity, .facts, #credits, #curve, #oops, #table-buttons) { display: none; }
 @media (max-width: 700px) {
-  #collision { width: auto; max-height: 46dvh; }
-  #collision header { float: right; }
-  #collision :is(h3, .nb-when + dl) { display: none; }
-  #collision details dl { display: grid; }
+  #dock .nb-card { width: auto; max-height: 46dvh; }
+  #dock .nb-card header { float: right; }
+  #dock .nb-card :is(h3, .nb-when + dl) { display: none; }
+  #dock .nb-card details dl { display: grid; }
 }
-body.touch.collision[data-touch=space] #touch { display: none; }     /* the panel has what is needed */
-body.touch #collision button { min-height: 40px; padding: 6px 10px; }
+body.touch:is(.collision, .phobos)[data-touch=space] #touch { display: none; }     /* the panel has what is needed */
+body.touch #dock .nb-card button { min-height: 40px; padding: 6px 10px; }
 
 /* landing by hand (src/game) */
 #lander { position: fixed; z-index: 5; left: 50%; bottom: 24px; transform: translateX(-50%); width: 340px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 10px 14px 8px; border-radius: 12px;

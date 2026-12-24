@@ -215,6 +215,10 @@ const SECTIONS = [
     and one second of watching is a minute at the pizzeria. The next customers live deeper and deeper.</p>
     <p>There is also a china teapot in an elliptical orbit between the Earth and Mars. We were careful to make it too small to be seen, so you will not find it in any list. You can only believe in it, or search for it by name.</p>
     <p><b>R</b> (or <i>Back to today</i>) brings the Solar system back; <i>Undo the supernova</i> brings the star back.</p>`],
+  ['phobos', 'Phobos becomes a ring', `
+    <p>Search for <b>Phobos</b> (<i>torn into a ring around Mars</i>), or <i>Solar system → Physics → Tear Phobos into a ring</i>. The tides bring this moon a little closer to Mars every year. Here you see where that ends.</p>
+    <p><b>Computed:</b> Phobos as a heap of boulders that attract each other, touch, rub and stick together, and the pull of Mars, which is stronger on the near side than on the far side. When and how it breaks follows from that. Every piece then keeps its own orbit until they have closed a ring.</p>
+    <p><b>A guess:</b> how firmly the boulders stick. <b>Made up:</b> how the ring flattens and spreads over the next fifty million years, its bands and its colour. <b>×</b> or <b>R</b> puts Phobos back.</p>`],
   ['collision', 'Two galaxies collide', `
     <p>Search for <i>Collision</i> (or <i>Physics</i> in the panel, or the big picture under <b>What can I do here?</b>): Andromeda and the Milky Way fall towards each other, pass, tear out long arms, fall back and become one.
     Nothing of that is scripted. Tens of thousands of particles of dark matter, stars and gas pull on one another, and that brakes the galaxies by itself. Turn and zoom as you like: from then on the camera is yours.</p>

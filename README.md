@@ -66,6 +66,15 @@ the collision with a self-consistent N-body model, in place of the page's rigid 
 - **To play with:** *Who is who* colours the stars by origin, *Show dark matter*, *Delete dark matter* (the stars keep their speed and nothing holds them),
   two invented ways to begin.
 - Scripts: `await planetarium.collision()`, `('headon')`, `('fast')`, `('origin')`, `('show')`, `('dark')`, `(false)`; without arguments it tells how things stand.
+
+### Phobos becomes a ring
+
+**Search → Phobos · torn into a ring around Mars**, `?phobos`, Physics → *Tear Phobos into a ring*, or `planetarium.phobos(true)`; `(false)` puts it back, without arguments it tells how things stand.
+
+- *Real:* Phobos comes about 2 cm closer to Mars every year, and in 20 to 40 million years it falls apart or down ([Black & Mittal 2015](https://doi.org/10.1038/ngeo2583)).
+- *Computed* (`src/nbody/rubble.js`, in a worker): 900, 1,800 or 3,500 boulders, depending on the graphics, with gravity among them, soft contacts, friction and bonds that can break, in the field of Mars.
+  Left alone, or on today's orbit, the heap holds; at about 5,600 km it is torn apart. Afterwards each piece follows its own Kepler orbit, and the differences close the ring.
+- *A guess:* the strength of the bonds, chosen so that Phobos gives way near 1.7 radii of Mars. *Made up:* the last fall takes hours, not ages; how the ring flattens and spreads, its bands and colour; the speed at which the pieces are seen to turn.
   `?particles=60000&stars=262144` sets the amounts by hand.
 
 ## Other histories of the Earth
