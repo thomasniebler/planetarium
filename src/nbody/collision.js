@@ -62,7 +62,7 @@ const DARK = /* glsl */ `${COMMON}
     vec4 a = texelFetch(tA, c, 0), b = texelFetch(tB, c, 0);
     bool halo = b.x < 0.0 && b.z < 0.5 && float(gl_VertexID) < uNodes;
     float w = clamp(log(max(a.w, 1.0) / 2e6) / 5.0, 0.2, 1.0);
-    put(shown(a.xyz), mix(vec3(0.42, 0.20, 1.0), vec3(0.75, 0.25, 0.95), hash(gl_VertexID, 1)), halo ? 0.16 : 0.0, 1.0 + 2.6 * w, 60.0);
+    put(shown(a.xyz), mix(vec3(0.42, 0.20, 1.0), vec3(0.75, 0.25, 0.95), hash(gl_VertexID, 1)), halo ? 0.10 / (1.0 + 5.0 * w) : 0.0, 5.0 + 9.0 * w, 64.0);
   }`;
 // Far galaxies behind it all, made up: without them there is nothing to see the two move against
 const FAR = /* glsl */ `${COMMON}
@@ -244,9 +244,9 @@ export function createCollision({ renderer, scene, rel, low, high, panel, label,
   const fmt = (x) => Math.round(x).toLocaleString('en');
   panel.innerHTML = `<header><h3>Milky Way × Andromeda</h3><button type="button" class="nb-x" aria-label="End the collision, back to today" title="Back to today">×</button></header>
     <div class="nb-when"><b></b> <span></span></div><dl></dl>
-    <div class="nb-row"><button type="button" data-do="origin" aria-pressed="false">Who is who</button><button type="button" data-do="show" aria-pressed="false">Show dark matter</button><button type="button" data-do="dark" aria-pressed="false">Delete dark matter</button></div>
-    <div class="nb-row">${Object.entries(WAYS).map(([k, w]) => `<button type="button" data-way="${k}">${w.title}</button>`).join('')}</div>
-    <details><summary>What is behind this</summary>
+    <div class="nb-row"><button type="button" class="nb-hold">Pause</button><button type="button" data-do="origin" aria-pressed="false">Who is who</button><button type="button" data-do="show" aria-pressed="false">Show dark matter</button><button type="button" data-do="dark" aria-pressed="false">Delete dark matter</button></div>
+    <details><summary>Begin differently</summary><div class="nb-row">${Object.entries(WAYS).map(([k, w]) => `<button type="button" data-way="${k}">${w.title}</button>`).join('')}</div></details>
+    <details class="nb-more"><summary>What is behind this</summary><dl></dl>
       <p><b>Computed:</b> <span class="nb-n"></span> particles of dark matter, stars and gas clouds, and every one pulls on every other (Barnes–Hut tree, leapfrog, one million years per step). Nobody told the galaxies to merge: their haloes brake each other. <span class="nb-s"></span> stars without mass of their own follow that gravity on your graphics card; each is drawn as a few points.</p>
       <p><b>Measured:</b> where Andromeda is and how it moves (van der Marel et al. 2012), and how both discs are tilted. The masses are estimates. The quiet flight until they are 650,000 light-years apart is taken from the page’s simpler model.</p>
       <p><b>Not certain:</b> with today’s measurements and the pull of the Triangulum galaxy and the Large Magellanic Cloud, which are left out here, a collision within 10 billion years is only about as likely as a coin toss (<a href="https://www.nature.com/articles/s41550-025-02563-1" target="_blank" rel="noopener">Sawala et al. 2025</a>). This is one possible future.</p>
@@ -272,7 +272,7 @@ export function createCollision({ renderer, scene, rel, low, high, panel, label,
     $('.nb-when span').textContent = !S.dark ? 'Without dark matter the discs fly apart.' : S.merged !== null ? 'One galaxy is left. Some call it Milkomeda.' : last && near.falling ? 'Falling back towards each other.' : last ? `Pass ${S.passes.length} is over: ${fmt(last.kpc * KPC_LY)} light-years apart at ${fmt(last.kmS)} km/s.` : S.apart > 90 ? 'Falling towards each other.' : 'Here they come.';
     const rows = [['Distance', `${fmt(S.apart * KPC_LY / 1000)} thousand light-years`], ['Relative speed', `${fmt(S.speed)} km/s`], ['Computing', S.rate ? `${fmt(S.rate)} million years per second` : 'getting going']];
     if (S.books) rows.push(['Energy error so far', `${(Math.abs(S.books.energy) * 100).toFixed(2)} %`], ['Momentum error', `${(S.books.drift / KMS).toFixed(2)} km/s`]);
-    $('dl').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+    const html = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(''); panel.querySelectorAll('dl').forEach((dl) => { dl.innerHTML = html; });
     $('.nb-n').textContent = fmt(S.n); $('.nb-s').textContent = fmt(S.stars);
   }
   return {
@@ -280,6 +280,7 @@ export function createCollision({ renderer, scene, rel, low, high, panel, label,
     get on() { return S.on; }, get ready() { return S.ready; },
     get waiting() { return !queue.length && !cur; }, get rows() { return rows; },
     onWay(cb) { panel.querySelectorAll('[data-way]').forEach((b) => { b.onclick = () => cb(b.dataset.way); }); $('.nb-x').onclick = () => cb(null); },
+    onHold(cb) { $('.nb-hold').onclick = cb; }, held(on) { const b = $('.nb-hold'), t = on ? 'Go on' : 'Pause'; if (b.textContent !== t) b.textContent = t; },
     tell: () => (!S.on ? null : { way: S.way, ready: S.ready, myr: S.t, apartLy: S.ready ? Math.round(S.apart * KPC_LY) : null, kmS: S.ready ? Math.round(S.speed) : null, passes: S.passes.map((p) => ({ myr: p.t, distanceLy: Math.round(p.kpc * KPC_LY), kmS: Math.round(p.kmS) })), mergedMyr: S.merged, darkMatter: S.dark, particles: S.n, stars: S.stars, energyError: S.books?.energy ?? null }),
   };
 }

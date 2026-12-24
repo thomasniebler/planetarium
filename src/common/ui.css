@@ -52,6 +52,7 @@ nav.scenes a[aria-current] { color: #000; background: var(--ink); border-color: 
   padding: 2px 6px 2px 0; color: #cfd8e6; font-size: 12px; white-space: nowrap; cursor: pointer;
   pointer-events: auto; user-select: none; text-shadow: 0 1px 3px #000; will-change: transform; }
 .label i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid rgba(255,255,255,.55); box-sizing: border-box; flex: none; }
+.label[hidden] { display: none; }
 .label.moon { font-size: 11px; color: var(--ink-2); }
 .label.focus { color: var(--ink-strong); font-weight: 600; }
 .label:hover { color: var(--ink-strong); }
@@ -587,6 +588,7 @@ body.encounter #ideas-pill, body.startup-failed :is(#ideas, #ideas-pill) { displ
 #collision .nb-when span { display: block; color: var(--ink-2); min-height: 1.4em; }
 #collision .nb-row { display: flex; flex-wrap: wrap; gap: 5px; margin: 7px 0; }
 #collision dl { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; margin: 6px 0; }
+#collision details dl { display: none; }
 #collision dt { color: var(--ink-2); font-size: 11px; }
 #collision dd { margin: 0; color: var(--ink); }
 #collision summary { color: var(--accent); cursor: pointer; padding: 5px 0; }
@@ -595,8 +597,11 @@ body.collision #dock :is(#gravity, .facts, #credits, #curve, #oops, #table-butto
 @media (max-width: 700px) {
   #collision { width: auto; max-height: 46dvh; }
   #collision header { float: right; }
-  #collision h3 { display: none; }
+  #collision :is(h3, .nb-when + dl) { display: none; }
+  #collision details dl { display: grid; }
 }
+body.touch.collision[data-touch=space] #touch { display: none; }     /* the panel has what is needed */
+body.touch #collision button { min-height: 40px; padding: 6px 10px; }
 
 /* landing by hand (src/game) */
 #lander { position: fixed; z-index: 5; left: 50%; bottom: 24px; transform: translateX(-50%); width: 340px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 10px 14px 8px; border-radius: 12px;

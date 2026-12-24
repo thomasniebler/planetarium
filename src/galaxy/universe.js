@@ -1032,18 +1032,21 @@ async function collide(way = 'measured') {
   if (!same) { releaseSolar(); toast('Two galaxies are being put together, particle by particle.', 6); }
   if (!await begun) return false;
   gal.forEach((b) => { b.count = 0; b.head = 0; b.lastT = -1e9; });
-  params.paused = false; pause.manual(); params.speedExp = 1.7;
   if (!same) { releaseSolar(); realFocus = null; params.focus = 'Local Group'; params.goto = '–'; params.constellation = '–'; focusPoint(lastFocus); controls.target.copy(lastFocus); flyTo = null; flyDir = null;
     // from the side, so that the way they come lies across the picture
-    const d = tmpA.subVectors(gal[iM31].pos, gal[iMW].pos), side = tmpB.crossVectors(d, tmpC.set(0, 1, 0)).normalize(); camera.position.copy(controls.target).addScaledVector(side, 215).addScaledVector(tmpC, 105); setUp(GAL_UP); cinema = true; }
+    const d = tmpA.subVectors(gal[iM31].pos, gal[iMW].pos), side = tmpB.crossVectors(d, tmpC.set(0, 1, 0)).normalize();
+    if (camera.aspect < 1) side.applyAxisAngle(tmpC, 0.85);      // on an upright screen one behind the other
+    camera.position.copy(controls.target).addScaledVector(side, 260).addScaledVector(tmpC, camera.aspect < 1 ? 50 : 120); setUp(GAL_UP); cinema = true; }
+  params.paused = false; pause.manual(); params.speedExp = 1.7;        // (letting go of the planets holds the time)
   toastUntil = 0; refreshGui();
   return true;
 }
 function endCollision() { if (!collision.on) return false; collision.stop(); params.paused = true; start(); setFocus('Milky Way'); emitApi('collision', { what: 'end' }); return true; }
 collision.onWay((way) => { if (way) collide(way); else endCollision(); });
+collision.onHold(() => { params.paused = !params.paused; pause.manual(); });
 function cinemaFrame(dt) {
   if (!cinema || !collision.ready) return;
-  const off = tmpC.subVectors(camera.position, controls.target), room = Math.min(1, camera.aspect / 1.5), want = Math.max(75, Math.min(260, 0.8 * collision.state.apart + 42)) / Math.max(room, 0.45), d = off.length();
+  const off = tmpC.subVectors(camera.position, controls.target), room = Math.min(1, camera.aspect / 1.5), want = Math.max(75, Math.min(300, 1.25 * collision.state.apart + 32)) / Math.max(room, 0.7), d = off.length();
   off.applyAxisAngle(GAL_UP, 0.035 * dt).setLength(d * (want / d) ** (1 - Math.exp(-0.7 * dt)));
   camera.position.copy(controls.target).add(off);
 }
@@ -1329,7 +1332,7 @@ function updateHud() {
   timeEl.textContent = sight.on ? (sight.home ? `The sky from ${sight.home.name}` : sight.horizon ? `${fmtUTC(sight.ms)} UTC` : 'The sky from Earth') : today ? 'Today' : `Today + ${fmtT(halo.t)}`;
   const want = Math.pow(10, params.speedExp);
   if (collision.on) {
-    collision.show(); infoEl.innerHTML = ''; eventEl.textContent = performance.now() < toastUntil ? toastText : ''; const c = collision.state;
+    collision.show(); collision.held(params.paused); infoEl.innerHTML = ''; eventEl.textContent = performance.now() < toastUntil ? toastText : ''; const c = collision.state;
     timeEl.textContent = c.ready ? `Today + ${fmtT(c.t)}` : 'Building two galaxies…';
     speedEl.textContent = c.ready ? `${params.paused ? 'time stands still' : `up to ${want.toFixed(0)} million years per second`} · ${c.n.toLocaleString('en')} particles pull on each other, ${c.stars.toLocaleString('en')} stars · ${meter.fps.toFixed(0)} fps` : '';
     return;
@@ -2466,7 +2469,8 @@ function frame(now, xrFrame) {
   });
   if (collision.ready) {
     const [x, y, z] = collision.state.sun, el = collision.label; tmpC.set(x, z, -y).applyMatrix4(camera.matrixWorldInverse); const front = tmpC.z < 0; tmpC.applyMatrix4(camera.projectionMatrix);
-    el.hidden = !params.labels || !front; el.style.transform = `translate(${((tmpC.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px,${((-tmpC.y * 0.5 + 0.5) * h).toFixed(1)}px)`;
+    el.hidden = !params.labels || !front || camera.position.distanceTo(controls.target) > 90 || camera.position.distanceTo(tmpB.set(x, z, -y)) > 90;      // (from afar it lies on the name of its galaxy)
+     el.style.transform = `translate(${((tmpC.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px,${((-tmpC.y * 0.5 + 0.5) * h).toFixed(1)}px)`;
   }
   if (sky && sgr) {
     sky.world(sgr, holeWorld);
