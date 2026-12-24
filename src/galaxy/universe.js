@@ -24,6 +24,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import GUI from 'three/addons/libs/lil-gui.module.min.js';
 import { query, LOW, createRenderer, WORKERS, fpsMeter } from '../common/gfx.js';
+import { createPicture, HDR } from '../common/picture.js';
 import { GALAXIES, Halos, initialHalos, buildStars, m31Velocity } from './lgmodel.js';
 import { KMS } from './units.js';
 import { Pool, sliceArrays } from './pool.js';
@@ -136,6 +137,16 @@ const FLY = { 'Local Group': 1100, 'Milky Way': 110, 'Andromeda (M31)': 160, 'Tr
 
 // --- renderer --------------------------------------------------------------------------------
 const renderer = createRenderer({ antialias: !LOW, logDepth: true });
+// the HDR picture of the space views (?picture=0: straight to the screen, for comparison)
+const picture = LOW || query.get('picture') === '0' || !renderer.extensions.has('EXT_color_buffer_float') ? null : createPicture(renderer);
+const glareV = new THREE.Vector3();
+// where a star stands on the screen and how large it is, for the glare (picture.js)
+function glareOf(g, cam) {
+  if (!g) return null;
+  const d = glareV.copy(g.at).sub(cam.position).length(); glareV.copy(g.at).applyMatrix4(cam.matrixWorldInverse);
+  const front = glareV.z < 0; glareV.applyMatrix4(cam.projectionMatrix);
+  return { x: glareV.x * 0.5 + 0.5, y: glareV.y * 0.5 + 0.5, r: g.R / Math.max(d, g.R) / Math.tan(cam.fov * Math.PI / 360) / 2, front };
+}
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 1e8);
 camera.position.set(-500, 650, 1050);
@@ -2225,13 +2236,16 @@ function frame(now, xrFrame) {
   if (frontier) {
     const dt = Math.min(.1, Math.max(0, (now - last) / 1000));
     last = now;
+    HDR.used = !!picture; picture?.begin();
     frontier.render(dt);
+    picture?.end({ time: now / 1000 });
     return;
   }
   encounter.check();
   if (onSurface && surface?.active) { const r = now - last; last = now; meter.tick(r); surfaceFrame(Math.min(r / 1000, 0.1)); return; }
   if (onSurface) { last = now; return; } // still loading the surface
   vr.begin();
+  HDR.used = !!picture && !vr.state.presenting;
   const raw = now - last; last = now;
   meter.tick(raw);
   showOops(); showBilliards();
@@ -2488,20 +2502,26 @@ function frame(now, xrFrame) {
   // in a headset: the focus floats 1.5 m away; in the Earth view and on board only the head's turning counts
   vr.end(xrFrame, sight.on || craft.on ? 0 : camera.position.distanceTo(controls.target) / 1.5);
   const covered = ground.fade >= 1;      // nothing but the ground, its air and its own sky
+  let glare = null; const nearSun = dSunKpc < 0.5;
+  if (covered) HDR.used = false;
+  if (HDR.used) picture.begin(); else picture?.free();
   if (!covered) renderer.render(scene, camera);
   if (solarShown && !covered) {
     renderer.autoClear = false; renderer.clearDepth();
     renderer.render(solar.scene, solar.camera);
     renderer.autoClear = true;
+    glare = glareOf(solar.glare(), solar.camera);
   }
   if (craft.local === 'exo' || exoAt) {
     const dStar = tmpA.subVectors(camera.position, exoWorld).length() / AU_KPC, plain = !craft.on;
     exoLayer.layout(dtReal, { labels: params.labels && !nearHole && ground.fade < 0.5, plain, showBelts: solar.params.belts, fade: 1 - smooth(Math.log(PREVIEW / 6), Math.log(PREVIEW), Math.log(dStar)) });
+    picture?.bind();      // (it may just have painted a planet's texture)
     if (craft.on) sky.setStarMag(exoLayer.it, exoLayer.glow > 0.5 || boom?.nova.item === exoLayer.it ? 99 : null);
     if (!covered) {
       renderer.autoClear = false; renderer.clearDepth();
       renderer.render(exoLayer.scene, exoLayer.camera);
       renderer.autoClear = true;
+      glare = glareOf(exoLayer.glare(), exoLayer.camera) ?? glare;
     }
   }
   if (ground.fade > 0) surface.descent.draw();
@@ -2511,6 +2531,8 @@ function frame(now, xrFrame) {
     shipView ??= createShipView();
     shipView.render(renderer, camera.aspect, dtReal, showShip, shipInfo?.thrust, 1 - smooth(120, 700, ground.alt), pizza.cargo);
   }
+  // the ground has a picture of its own (surface/post.js): the more of it one sees, the less is done here
+  if (picture?.on) picture.end({ k: 1 - ground.fade, glow: (0.55 - 0.43 * (holeInfo?.near ?? 0)) * (1 - 0.88 * smooth(0.04, 0.12, glare?.front ? glare.r : 0)), most: glare || nearSun ? 40 : 7, sun: glare, time: now / 1000 });
   if (hudTick-- <= 0) {
     updateGravity(fadeNear > 0.5, z);
     if (craft.local) updateLocalShipHud();

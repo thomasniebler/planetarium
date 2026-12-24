@@ -35,6 +35,7 @@ import { capture, put } from './parallel.js';
 import { createGhost } from './ghost.js';
 import { createHistoryView } from './history-view.js';
 import { createBilliards } from './billiards.js';
+import { createCorona, lightSun, sunMaterial } from './sun-look.js';
 
 export const U = 1e5;
 export const J2000_MS = Date.UTC(2000, 0, 1, 12);
@@ -94,40 +95,6 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   const toThree = (v) => new THREE.Vector3(v[0], v[2], -v[1]);
   const Y = new THREE.Vector3(0, 1, 0);
   const timeUniform = { value: 0 };
-
-  function sunMaterial() {
-    return new THREE.ShaderMaterial({
-      uniforms: { uTime: timeUniform, uTint: { value: new THREE.Vector3(1, 1, 1) }, uGiant: { value: 0 } },
-      defines: LOW ? { LOW: 1 } : {},
-      vertexShader: `${LOG_V} varying vec3 vP; varying vec3 vN; varying vec3 vV;
-        void main(){ vP=position; vec4 mv=modelViewMatrix*vec4(position,1.0); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz);
-          gl_Position=projectionMatrix*mv;
-          #include <logdepthbuf_vertex>
-        }`,
-      fragmentShader: `${LOG_F} uniform float uTime; uniform vec3 uTint; uniform float uGiant; varying vec3 vP; varying vec3 vN; varying vec3 vV;
-        ${NOISE_GLSL}
-        void main(){
-          #include <logdepthbuf_fragment>
-          float t=uTime*0.04;
-          #ifdef LOW
-          float n=fbm(vP*3.0+vec3(0.0,t,0.0),3);
-          float g=snoise(vP*26.0+vec3(t*3.0,0.0,t*2.0))*0.6, spots=0.0;
-          #else
-          float n=fbm(vP*3.0+vec3(0.0,t,0.0),5);
-          float g=snoise(vP*26.0+vec3(t*3.0,0.0,t*2.0))*0.5+snoise(vP*60.0-vec3(0.0,t*4.0,0.0))*0.25;
-          float spots=smoothstep(0.42,0.6,fbm(vP*5.0+vec3(t*0.5),4));
-          #endif
-          // a giant has a few huge bubbles of rising gas instead of millions of small ones, and no such spots
-          float cells=uGiant>0.0?fbm(vP*1.7+vec3(t*0.6,0.0,t*0.4),4):0.0;
-          float v=0.62-0.14*uGiant+0.5*mix(n,cells*1.5,uGiant)+0.16*g*(1.0-0.75*uGiant)-0.5*spots*(1.0-uGiant);
-          vec3 c=mix(vec3(1.0,0.36,0.03),vec3(1.0,0.78,0.30),clamp(v,0.0,1.0));
-          c=mix(c,vec3(1.0,0.97,0.85),smoothstep(0.85,1.25,v));
-          float mu=max(dot(normalize(vN),normalize(vV)),0.0);
-          c*=mix(0.45+0.75*pow(mu,0.5),0.16+0.94*pow(mu,0.75),uGiant)*uTint;
-          gl_FragColor=vec4(c*1.25,1.0);
-        }`,
-    });
-  }
 
   function atmosphereMaterial(a) {
     return new THREE.ShaderMaterial({
@@ -216,13 +183,16 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   const toPaint = () => bakeQueue.length - (!marsReady && bakeQueue.some((b) => b.i === MARS));      // what is only waiting for them does not count
   const ORBIT_SEG = 256, MARS = sim.index.get('Mars');
   const tmpSpin = new THREE.Vector3(), qSpin = new THREE.Quaternion();
+  // a moon goes round many times on the same path: its trails lie over each other without adding up
+  const TRACE = { blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor };
   const bodies = BODIES.map((def, i) => {
     const group = new THREE.Group(), tilt = new THREE.Group();
     group.add(tilt); scene.add(group);
     tilt.quaternion.setFromUnitVectors(Y, toThree(sim.pole[i]).normalize());
     const b = { def, i, group, tilt, spin: 0, color: new THREE.Color(def.color), radiusAU: def.radiusKm / AU_KM };
     if (def.tex === 'sun') {
-      b.mesh = new THREE.Mesh(sphereGeo, sunMaterial());
+      b.mesh = new THREE.Mesh(sphereGeo, sunMaterial({ LOG_V, LOG_F, LOW, time: timeUniform }));
+      if (!LOW) { b.corona = createCorona({ LOG_V, LOG_F, time: timeUniform }); scene.add(b.corona); }
       b.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
       scene.add(b.glow);
     } else {
@@ -256,7 +226,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array((max + 1) * 3), 3));
     tg.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     b.trail = { max, buf: new Float64Array(max * 3), head: 0, count: 0, lastT: sim.t,
-      line: new THREE.Line(tg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })) };
+      line: new THREE.Line(tg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, ...TRACE })) };
     b.trail.line.frustumCulled = false;
     scene.add(b.trail.line);
     return b;
@@ -687,10 +657,11 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       tr.buf.set([rel(0), rel(1), rel(2)], tr.head * 3);
       tr.head = (tr.head + 1) % tr.max; tr.count = Math.min(tr.count + 1, tr.max); tr.lastT = sim.t;
     }
-    // at extreme time-lapse a fast body moves a large part of its orbit per frame: a trail would be a zigzag
-    tr.line.visible = params.trails && fadeNow > 0.003 && tr.count > 0 && (i === 0 || Math.abs(frameAdvance) < sim.period0[i] / 14);
+    // in fast time-lapse a body moves a large part of its orbit per frame: a trail would be a zigzag, and is forgotten
+    if (i !== 0 && Math.abs(frameAdvance) > sim.period0[i] / 40) tr.count = 0;
+    tr.line.visible = params.trails && fadeNow > 0.003 && tr.count > 0;
     if (!tr.line.visible) return;
-    tr.line.material.opacity = fadeNow;
+    tr.line.material.color.setScalar(fadeNow);
     const s = U * (moon ? params.magnification : 1);
     const bx = (moon ? disp[3 * j] : 0) - origin[0], by = (moon ? disp[3 * j + 1] : 0) - origin[1], bz = (moon ? disp[3 * j + 2] : 0) - origin[2];
     const arr = tr.line.geometry.attributes.position.array;
@@ -1066,7 +1037,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       b.group.visible = !!sim.alive[i];
       if (i === GUEST) { guestLight.visible = !!sim.alive[i]; guestLight.position.set(disp[3 * i] - origin[0], disp[3 * i + 1] - origin[1], disp[3 * i + 2] - origin[2]); }
       if (!sim.alive[i]) b.group.position.set(disp[3 * i] - origin[0], disp[3 * i + 1] - origin[1], disp[3 * i + 2] - origin[2]); // its flash stays put
-      if (!sim.alive[i]) { if (b.orbit) b.orbit.visible = false; b.trail.line.visible = false; if (b.glow) b.glow.visible = false; return; }
+      if (!sim.alive[i]) { if (b.orbit) b.orbit.visible = false; b.trail.line.visible = false; if (b.glow) b.glow.visible = false; if (b.corona) b.corona.visible = false; return; }
       if (i === 0) b.mesh.visible = sunLeft > 0;
       if (i === EARTH) { b.mesh.visible = !swarmOn; if (b.clouds) b.clouds.visible = !swarmOn; }
       b.group.position.set(disp[3 * i] - origin[0], disp[3 * i + 1] - origin[1], disp[3 * i + 2] - origin[2]);
@@ -1085,6 +1056,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
         b.glow.position.copy(b.group.position);
         b.glow.scale.setScalar(Math.max(R * (i === 0 && aging ? 3.4 + 5.6 / Math.sqrt(aging.radius) : 9), camera.position.distanceTo(b.group.position) * 0.07) * (0.12 + 0.88 * sunLeft));
         b.glow.material.opacity = fg;
+        if (i === 0) { if (b.corona) b.corona.visible = false; if (b.glow.visible) lightSun({ mesh: b.mesh, glow: b.glow, corona: b.corona, camera, at: b.group.position, R, axis: tmpSpin.set(0, 1, 0).applyQuaternion(b.tilt.quaternion), k: fg * sunLeft, aging: !!aging }); }
       }
       if (b.orbit) updateOrbit(b);
       updateTrail(b);
@@ -1255,6 +1227,8 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     },
     release() { owning = false; controls.enabled = false; flying = recentering = false; [...bodies, ...odds].forEach((b) => { b.label.style.display = 'none'; }); },
     // the camera, relative to the Sun, in layer units; and the point it orbits (the focus), relative to the Sun
+    // the Sun as it is drawn, for its glare in the picture: { at, R } in this layer's units, or null when there is none to see
+    glare: () => (sim.alive[0] && sunShown > 0 && fadeNow > 0.3 && !effects.exploded ? { at: bodies[0].group.position, R: radiusOf(0) } : null),
     cameraFromSun: (out) => out.copy(camera.position).sub(sunPos.set(disp[0] - origin[0], disp[1] - origin[1], disp[2] - origin[2])),
     targetFromSun: (out) => out.set(origin[0] - disp[0], origin[1] - disp[1], origin[2] - disp[2]),
     // following the page's camera: its place relative to the Sun (layer units) and its orientation (layer axes)

@@ -16,6 +16,8 @@
 import * as THREE from 'three';
 import { REL_GLSL } from './relativity.js';
 import { EQ2SCENE } from './skymath.js';
+import { MILKYWAY_GLSL } from './realsky.js';
+import { HDR } from '../common/picture.js';
 
 export const SGR_A = {
   massSun: 4.3e6,
@@ -53,6 +55,7 @@ export function createBlackHole({ scene, rel, low = false }) {
   const E = EQ2SCENE;
   const mat = new THREE.ShaderMaterial({
     uniforms: {
+      uHdr: HDR,
       uCam: { value: new THREE.Vector3(0, 0, 100) }, uRot: { value: new THREE.Matrix3() }, uTan: { value: new THREE.Vector2(1, 1) },
       uToEq: { value: new THREE.Matrix3().set(E[0][0], E[1][0], E[2][0], E[0][1], E[1][1], E[2][1], E[0][2], E[1][2], E[2][2]) },
       map: { value: null }, uTime: { value: 0 }, uDisk: { value: 1 }, uOpacity: { value: 1 }, uGain: { value: 1 },
@@ -63,14 +66,15 @@ export function createBlackHole({ scene, rel, low = false }) {
     fragmentShader: /* glsl */ `
       precision highp float;
       uniform vec3 uCam; uniform mat3 uRot; uniform vec2 uTan; uniform mat3 uToEq; uniform sampler2D map;
-      uniform float uTime, uDisk, uOpacity, uGain; uniform vec3 uDiskN;
+      uniform float uTime, uDisk, uOpacity, uGain, uHdr; uniform vec3 uDiskN;
       varying vec2 vNdc;
       ${REL_GLSL}
       const float BMAX = ${BMAX.toFixed(1)}, RSTART = ${(BMAX + 10).toFixed(1)}, RIN = 3.0, ROUT = 13.0;
+      ${MILKYWAY_GLSL}
       vec3 sky(vec3 d){
         vec3 e = uToEq * d;
         float u = 0.5 - atan(e.y, e.x) / 6.28318530718, v = 0.5 + asin(clamp(e.z, -1.0, 1.0)) / 3.14159265359;
-        return pow(texture2D(map, vec2(u, v)).rgb, vec3(1.3)) * 1.2;
+        return milkyWay(texture2D(map, vec2(u, v)).rgb);
       }
       // colour and gain of a 5200 K surface seen shifted by the factor D
       vec3 shift(float D){ return bbColor(5200.0 * D) / bbColor(5200.0) * clamp(exp(lnSurface(D, 5200.0)), 0.0, 5.0); }
@@ -140,7 +144,7 @@ export function createBlackHole({ scene, rel, low = false }) {
         }
         if (!lost) col += trans * sky(normalize(v)) * shift(shiftObs);
         col *= uGain;                                              // too bright for a screen: dimmed as a whole, so that it keeps its colour
-        float top = max(col.r, max(col.g, col.b)); col *= 1.15 * (1.0 - exp(-top / 1.15)) / max(top, 1e-4);
+        float top = max(col.r, max(col.g, col.b)), most = uHdr > 0.5 ? 2.2 : 1.15; col *= most * (1.0 - exp(-top / most)) / max(top, 1e-4);     // (what glows, glows: picture.js)
         gl_FragColor = vec4(col, mask * uOpacity);
       }`,
     transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
