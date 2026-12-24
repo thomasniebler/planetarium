@@ -12,7 +12,7 @@
 import { dayLength, facing, towards, turnAt } from './spin.js';
 import * as THREE from 'three';
 import { createPilot } from './pilot.js';
-import { createBelts, ringRows } from './belts.js';
+import { createBelts, rockRound, rocksOf, rowPlace } from './belts.js';
 import { createDots, smooth } from './dots.js';
 import { beltsOf, moonsOf } from '../galaxy/debris.js';
 import { createBaker, TEX } from '../textures.js';
@@ -52,7 +52,7 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
   const clock = { value: 0 }, axis = new THREE.Vector3();
   const bake = createBaker(renderer), glowTex = glowTexture();
   const origin = [0, 0, 0];
-  let it = null, layout = null, t = 0, bodies = [], bakeQueue = [], sim = null, pilot = null, starGone = false, belts = null, beltList = [], dots = null, listeners = null, glow = 0;
+  let it = null, layout = null, t = 0, bodies = [], bakeQueue = [], sim = null, pilot = null, starGone = false, belts = null, beltList = [], rows = [], turn = null, dots = null, listeners = null, glow = 0;
   const flashes = [];
 
   // --- the system ---------------------------------------------------------------------------------
@@ -92,6 +92,8 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
         defs.push({ name: w.name, color: toHex(w.tint), radiusKm: w.radiusEarth * EARTH_KM, world: w, moon: m, parent: i, tex: w.tex, tint: w.tint, seed: (m.phase * 1000) % 97, clouds: w.clouds, lights: false, bump: 0.03 });
       }
     }
+    // the last one stands for whichever dot of the belts somebody goes to (seatRock)
+    defs.push({ name: `${host.name} rock`, color: '#998877', tint: [0.6, 0.5, 0.45], radiusKm: 10, rock: true, tex: 'grayrock', seed: 1, world: { name: '', kind: 'rock', tex: 'grayrock', tint: [0.6, 0.5, 0.45], tempK: 100, pressureBar: 0, massEarth: 0, radiusEarth: 0.0016, g: 0, colors: {}, life: { aliens: 0, wise: 0, cityDensity: 0 } } });
     const n = defs.length, [ex, ey, nn] = layout.basis.map(col);
     sim = {
       n, defs, t: 0, pos: new Float64Array(3 * n), vel: new Float64Array(3 * n), alive: new Uint8Array(n).fill(1),
@@ -109,7 +111,8 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
         b.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(...sc), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
         scene.add(b.glow);
         if (!LOW) { b.corona = createCorona({ LOG_V, LOG_F, time: clock, star: true }); scene.add(b.corona); }
-      } else {
+      } else if (def.rock) b.mesh = new THREE.Mesh(sphere, new THREE.MeshStandardMaterial({ roughness: 1 }));
+      else {
         b.mesh = new THREE.Mesh(sphere, new THREE.MeshStandardMaterial({ color: new THREE.Color(...def.tint), roughness: 1 }));
         bakeQueue.push(b);
         // the orbit, in the orbits' plane (ex, ey), around the star or the planet
@@ -140,9 +143,9 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
     listeners = new AbortController();
     pilot = createPilot({ sim, bodies, camera, dom: renderer.domElement, landable: (i) => i > 0, signal: listeners.signal });
     dots = createDots(scene, defs.map((d) => new THREE.Color(d.color).lerp(new THREE.Color(0xffffff), 0.35)));
-    beltList = beltsOf(sys);
-    const turn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...ex), new THREE.Vector3(...nn), new THREE.Vector3(...ey).negate()));
-    belts = createBelts({ scene, U, LOW, rows: ringRows(beltList, [...sys.name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7), LOW ? 0.4 : 1), mass: sys.mass ?? 1, turn });
+    beltList = beltsOf(sys); rows = rocksOf(sys, beltList); sim.alive[n - 1] = 0;
+    turn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...ex), new THREE.Vector3(...nn), new THREE.Vector3(...ey).negate()));
+    belts = createBelts({ scene, U, LOW, rows, mass: sys.mass ?? 1, turn });
     place();
   }
   // where everything is at time t (days)
@@ -150,16 +153,32 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
     const [ex, ey] = layout.basis.map(col), p = sim.pos;
     p[0] = p[1] = p[2] = 0; // the star stays put (its wobble is far smaller than anything shown)
     for (let i = 1; i < sim.n; i++) {
+      const { rock, row } = bodies[i].def;
+      if (rock) { if (row) rockPlace(row, tmp); else tmp.set(1e6, 0, 0); p[3 * i] = tmp.x; p[3 * i + 1] = -tmp.z; p[3 * i + 2] = tmp.y; continue; }
       const { orbit, moon, parent = 0 } = bodies[i].def, o = orbit ?? { e: 0, turn: 0, ...moon }, j = 3 * parent; // planets come before their moons
       const [x, y] = ellipsePoint(o.a, o.e, o.phase + (2 * Math.PI * t) / o.days), c = Math.cos(o.turn), s = Math.sin(o.turn);
       const u = x * c - y * s, v = x * s + y * c, sx = ex[0] * u + ey[0] * v, sy = ex[1] * u + ey[1] * v, sz = ex[2] * u + ey[2] * v;
       p[3 * i] = p[j] + sx; p[3 * i + 1] = p[j + 1] - sz; p[3 * i + 2] = p[j + 2] + sy; // stored like the physics: layer (x, y, z) = (x, z, -y)
     }
   }
+  // where a small body of the belts is now: AU from the star, the layer's axes (as the shader draws its dot)
+  const spot = [0, 0, 0], rockPlace = (row, out) => { rowPlace(row, t, spot, Math.sqrt(it.system.mass ?? 1)); return out.set(spot[0], spot[2], -spot[1]).applyQuaternion(turn); };
+  // The dots of the belts are not among the bodies. The one somebody goes to takes the last body's place, there where its dot is.
+  function seatRock(id) {
+    const i = sim.n - 1, b = bodies[i], def = rockRound(it, beltList, rows, id); if (!def) return null; if (b.def.id === id && sim.alive[i]) return def.name;
+    const st = pilot.state, near = st.on && (st.ref === i || st.nearest === i) ? pilot.position([0, 0, 0]) : null, how = near && { throttle: st.throttle, speed: st.speed };
+    sim.index.delete(b.def.name); b.def = sim.defs[i] = def; sim.index.set(def.name, i);
+    sim.radius[i] = b.radiusAU = def.radiusKm / AU_KM; sim.mass[i] = def.world.massEarth * MEARTH; sim.alive[i] = 1; b.size = def.el[0];
+    b.mesh.scale.set(...def.shape); b.mesh.material.map?.dispose(); b.mesh.material.normalMap?.dispose(); b.mesh.material.dispose(); b.mesh.material = new THREE.MeshStandardMaterial({ color: new THREE.Color(...def.tint), roughness: 1 });
+    b.label.innerHTML = `<i style="background:${def.color}"></i>${def.name} <span class="kind">invented</span>`;
+    if (!bakeQueue.includes(b)) bakeQueue.unshift(b);
+    place(); if (near) { const q = pilot.quat.clone(), keys = [...pilot.keys]; pilot.enter(near, q, how); for (const k of keys) pilot.keys.add(k); }
+    return def.name;
+  }
   // How body i is turned at time t: an invented day; moons, and planets close to their star, always show it the same side.
   function spinNow(b) {
     if (b.i === 0) return 0;
-    const { orbit, parent = 0 } = b.def, day = orbit ? dayLength(b.def.seed, orbit.days) : null, p = sim.pos, j = 3 * parent, i = 3 * b.i;
+    const { orbit, parent = 0 } = b.def, day = orbit ? dayLength(b.def.seed, orbit.days) : b.def.rock ? (b.def.rotH ?? 10) / 24 : null, p = sim.pos, j = 3 * parent, i = 3 * b.i;
     if (day) return turnAt(t, day);
     toParent.set(p[j] - p[i], p[j + 2] - p[i + 2], p[i + 1] - p[j + 1]).applyQuaternion(untilt.copy(b.tilt.quaternion).invert());
     return facing(toParent.x, toParent.z);
@@ -209,12 +228,16 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
     get glow() { return glow; }, // how far this layer's star has replaced the catalogue's point of light
     get t() { return t; },
     get painting() { return bakeQueue.length; },
-    build, clear,
+    build, clear, seatRock,
+    get withRock() { const i = sim ? sim.n - 1 : 0, st = pilot?.state; return !!(i && sim.alive[i] && st?.on && (st.aim === i || st.nearest === i)); },      // as in system.js: a comet may be far out
+    // the dots of the belts, for a finger that points at one: as in system.js
+    rocks() { const s = belts.source(), v = new THREE.Vector3(), dist = Math.hypot(...origin) / U; return { n: s.n, id: s.id, light: (k) => s.light(k, dist), at(k, out) { rockPlace(rows[s.id(k)], v); out[0] = v.x; out[1] = v.y; out[2] = v.z; } }; },
+    rock: (id) => rockRound(it, beltList, rows, id), rockPlace: (id, out) => rockPlace(rows[id], out),
     settle() { for (const b of bodies) { b.show = 0; b.mesh.rotation.y = spinNow(b); } },   // every globe the way it is at this date, at once
     hold: false,     // close over a planet: everything stands still, or the ground would slide away below
     // body i for src/surface/descent.js
-    planetKey: (i) => `${it.name}/${i}`,
-    planet: (i, more) => planetOf({ bake, b: bodies[i], key: `${it.name}/${i}`, kind: sim.defs[i].world.kind, ...more }),
+    planetKey: (i) => (sim.defs[i].rock ? sim.defs[i].name : `${it.name}/${i}`),
+    planet: (i, more) => planetOf({ bake, b: bodies[i], key: api.planetKey(i), kind: sim.defs[i].world.kind, ...more }),
     name: (i) => sim.defs[i].name,
     world: (i) => sim.defs[i].world,
     bodyAU: (i, out) => layerPos(i, out),

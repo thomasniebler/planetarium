@@ -82,7 +82,7 @@ const SECTIONS = [
       <tr><td>W / S, wheel</td><td>faster / slower</td></tr>
       <tr><td>drag, arrows</td><td>steer; Q / E roll</td></tr>
       <tr><td>click a name</td><td>turn the nose towards it</td></tr>
-      <tr><td>click a dot</td><td>any star, nebula or galaxy: fly there, or land there (also in galaxies of the Sloan survey, where stars and planets are invented)</td></tr>
+      <tr><td>click a dot</td><td>any star, nebula or galaxy, any asteroid or comet of the belts: fly there, or land there (also in galaxies of the Sloan survey, where stars and planets are invented)</td></tr>
       <tr><td>G</td><td>next drive: cruise → sublight (up to 0.9999 c, real relativity) → engine with constant thrust → warp (fiction, labelled so)</td></tr>
       <tr><td>, &nbsp;.</td><td>time-lapse slower / faster (not for the cruise drive, which runs in real time)</td></tr>
       <tr><td>R</td><td>relativistic view on / off (aberration and Doppler colours)</td></tr>

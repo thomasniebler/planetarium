@@ -92,7 +92,7 @@ import { createMates, SEEN as MATE_SEEN } from './mates.js';
 import { createVoice, CONSENT } from '../surface/voice.js';
 import { daysAt } from '../solar/spin.js';
 import { ODDITIES, oddityIndex } from '../solar/oddities.js';
-import { rockAt, rockIndex } from '../solar/belts.js';
+import { rockAt, rockIndex, starRock } from '../solar/belts.js';
 
 const QUALITY = Number(query.get('n') ?? (LOW ? 0.35 : 1));
 // The page opens at the planets, unless the link asks for something out in the galaxy (old Local Group links carry ?lg).
@@ -513,7 +513,16 @@ function rockItem(id) {
 }
 const satItem = (k, s) => ({ kind: 'sat', name: 'Satellite', title: s.nameOf(k), sat: k, type: 'Satellite of the swarm experiment', distPc: 0, get local() { const now = solar.satellites(); return k < now.n ? toEqPc(now.at(k, [0, 0, 0])) : null; } });
 // whoever wants to go there first has to have it there
-const seat = (name) => { if (rockIndex(name) >= 0) solar.seatRock(name); };
+const seat = (name) => {
+  if (rockIndex(name) >= 0) solar.seatRock(name);
+  else { const r = craft.local === 'exo' && starRock(name); if (r && r.star.toLowerCase() === exoHost.name.toLowerCase()) exoLayer.seatRock(r.id); }
+};
+// the same round another star, while one is there: exoLayer's axes are the page's own
+function exoRockItem(id) {
+  const host = exoHost, r = exoLayer.rock(id), v = new THREE.Vector3(); if (!smallItems.has(r.name)) smallItems.set(r.name, { kind: 'rock', host, name: r.name, type: `${r.type}, ${Math.round(2 * r.radiusKm)} km across`, prio: 900, get distPc() { return Math.hypot(...this.local); },
+    get local() { return exoHost === host && exoLayer.active ? sceneToEq(exoLayer.rockPlace(id, v).toArray()).map((x, k) => host.local[k] + x / 206264.806) : host.local; } });
+  return smallItems.get(r.name);
+}
 // a star too far away for its parallax to be measured: its distance is assumed from its colour and brightness
 function hostOfFar(i) {
   const { absMag, T, local } = sky.starInfo(i), d = Math.hypot(...local), mag = apparentMag(absMag, d), to = assumeDistance(mag, T, i);
@@ -697,8 +706,8 @@ async function visit(name) {
   if (onSurface || vr.state.presenting || !sky || !exo || !deep) return false;
   seat(name);
   if (SOLAR_NAMES.has(name) || name === 'Sun') return landHere('sun', name === 'Sun' ? 'Earth' : name);
-  const token = visiting = { name };
-  let it = sky.find(name) ?? null;
+  const token = visiting = { name }, small = sky.find(name) ? null : starRock(name);      // (a small body of another star: to the star first)
+  let it = sky.find(small ? small.star : name) ?? null;
   if ((!it && /^SDSS /i.test(name)) || it?.kind === 'web') {
     toast('Looking it up in the galaxy survey…', 8);
     await cosmos.ensure();
@@ -711,7 +720,7 @@ async function visit(name) {
   let star = it?.kind === 'star' || it?.kind === 'exo' ? it : null;
   if (!star) { const s = deep.gate(it ?? { island: isle }); star = s && hostOfStar(s); }
   if (star) ensureSystem(star);
-  const world = star && bestWorld(star.system, visitCities());
+  const world = !star ? null : small ? { name: `${star.name} rock ${small.id + 1}` } : bestWorld(star.system, visitCities());
   if (!world) { visiting = null; toast(`${name} has no planet that anybody could find.`); return false; }
   Object.assign(token, { star, world: world.name, title: it?.name ?? isle.name });
   if (craft.local === 'exo' && exoHost === star) return landHere('exo', world.name);
@@ -732,7 +741,7 @@ function landHere(layer, name) {
     visiting = { solar: name, trip: trip.id };
     return true;
   }
-  const i = exoLayer.sim.index.get(name);
+  seat(name); const i = exoLayer.sim.index.get(name);
   if (i === undefined) return false;
   endTrip(true); course = null;
   exoLayer.pilot.aimAt(i); exoLayer.pilot.state.throttle = 1;
@@ -772,7 +781,7 @@ function pickAt(x, y, reach = 9) {
   const limit = sky.state.limit ?? 6.5, cam = camPc();
   const items = sky.items.filter((it) => ['dso', 'glob', 'gal'].includes(it.kind) || (it.kind === 'exo' && params.exo));
   const sources = [...sky.starSources(limit), { n: items.length, at: (i, q) => { const l = items[i].local; q[0] = l[0]; q[1] = l[1]; q[2] = l[2]; }, cost: () => 1, item: (i) => items[i] }];
-  if (inSpace) sources.push(...dotsOfSun());
+  if (inSpace) sources.push(...dotsOfSun(), ...dotsOfStar());
   if (inSpace) sources.push(...deep.sources(limit), ...(cosmos?.sources() ?? []), ...dotsOfGalaxies());
   const hit = pickPoint({ sources, project: screenOf(), cam, x, y, reach });
   if (!hit) return null;
@@ -789,6 +798,11 @@ function pickAt(x, y, reach = 9) {
   return hostOfStar(deep.starAt(p));      // one of the simulated dots: a star at that place
 }
 // the belts, the comet cloud and the satellites round the Earth
+function dotsOfStar() {
+  if (craft.local !== 'exo' || !exoLayer.active) return [];
+  const v = [0, 0, 0], r = exoLayer.rocks(), h = exoHost.local;
+  return [{ n: r.n, item: (i) => exoRockItem(r.id(i)), at(i, q) { r.at(i, v); const e = sceneToEq(v); for (let k = 0; k < 3; k++) q[k] = h[k] + e[k] / 206264.806; }, cost(i) { const l = r.light(i); return l < 0.08 ? null : 4 - 2 * Math.min(1, l); } }];
+}
 function dotsOfSun() {
   const dAU = camera.position.distanceTo(sunWorld) / AU_KPC; if (!solarWasShown || dAU > 2e5) return [];
   const v = [0, 0, 0], r = solar.rocks(dAU), s = solar.satellites();
@@ -905,7 +919,7 @@ function enterExoShip(host, from = null) {
   if (craft.on && !craft.local) ship.leave();
   craft.on = true; craft.local = 'exo'; controls.enabled = false; flyTo = null; flyDir = null; shipInfo = null; rel.uBeta.value = 0; exoAhead = null;
   if (here) { realFocus = host; if (arriving && course) exoLayer.pilot.aimAt(0, trip ? holdAt(0) : 0); course = null; } else farCourse();
-  const sys = host.system, worlds = exoLayer.sim.defs.slice(1).map((d) => d.world);
+  const sys = host.system, worlds = exoLayer.sim.defs.slice(1).filter((d) => !d.rock).map((d) => d.world);
   const cityHere = worlds.filter((w) => w.kind === 'city').map((w) => w.name), lifeHere = worlds.filter((w) => w.kind !== 'city' && w.life.aliens > 0).map((w) => w.name);
   const belts = exoLayer.belts.filter((b) => b.kind !== 'cloud'), extra = ` Belts: ${belts.map(beltText).join('; ')}. Moons, where there are any, are invented.`;
   const n = sys.planets.length, what = `${n} ${sys.invented ? 'invented' : 'known'} planet${n === 1 ? '' : 's'}`;
@@ -2610,7 +2624,7 @@ function frame(now, xrFrame) {
   if (craft.local === 'exo') {
     exoLayer.step(dtReal, viewFov);
     handlePilot(exoLayer.pilotEvent); if (onSurface) { surfaceFrame(dtReal); return; }
-    if (craft.local === 'exo' && exoLayer.shipFromStar(tmpA).length() > RELEASE) leaveExoShip();
+    if (craft.local === 'exo' && exoLayer.shipFromStar(tmpA).length() > RELEASE && !exoLayer.withRock) leaveExoShip();
   }
 
   let orbit = 1;

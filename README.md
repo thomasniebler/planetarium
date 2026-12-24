@@ -370,6 +370,7 @@ planetarium.standAt(28, 86.9) // on foot anywhere on the Earth (degrees north, e
 planetarium.findLife()        // camera to the nearest star with aliens or a city world
 await planetarium.mountains() // on foot below the highest mountain near by, else the Grossglockner; where().at.summit: the way up
 planetarium.travel('Proxima Centauri') // from anywhere to anywhere; resolves on arrival, rejects if you steer away or set another target
+planetarium.visit('Comet 12')           // … or to a dot of the belts: 'Belt rock 5', 'Kuiper object 77', 'AU Mic rock 7000'
 planetarium.visit('Sloan Great Wall')   // … and all the way down to a planet: of any star, nebula, cluster or galaxy (invented where none is known)
 planetarium.pick(400, 300)    // what is the dot at that place of the window? Its name works in travel and visit
 planetarium.gravity()         // { ms2, g, sources: [{ name, ms2, share }], tidalMs2 }
