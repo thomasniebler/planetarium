@@ -248,3 +248,10 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Second surprise:** the cut at 1 had been hiding mistakes. Moon trails lie dozens of times over each other; without the cut Jupiter shone like a second Sun. They now take the maximum instead of the sum. And the map of the Milky Way has a grey floor of 0.12, which made all of space grey.
 - **Measured** (software rendering, 960 × 540, one run each): a picture takes about 150 ms instead of 70. This says that the pass is not free, not what it costs on a graphics card.
 - *Not covered:* a real graphics card, a real phone, a headset. `?picture=0` switches the pass off for comparison.
+
+## 2026-12-24 · LL-39: Two levels of graphics, and a way to measure them (Claude)
+
+- **Decision:** `HIGH` in `src/common/gfx.js` is true with a graphics card of its own, false on phones, tablets and laptops without one (`LEVEL` says it as a word; `LOW` stays for machines without any graphics chip). It is fixed while the page is open, and switching loads the page anew. That way shaders, textures and buffers can be chosen once, at the start, and nobody has to write code that rebuilds them.
+- **How it is guessed:** from the name the browser gives for the card. Safari hides it ("Apple GPU"), so a strong Mac starts with Standard there. Names of chips inside a processor also contain "Radeon", "Vega" and "Arc"; the list in `tests/picture.test.mjs` is the place to add one that was guessed wrong.
+- **Measuring:** `?fps` or the search entry "Frame rate" shows the times between pictures and copies them as text, with place, pixels, level and card. Typical and 95 % times are given, for an average hides stutter. If a machine stays below about 26 pictures a second for six seconds, the resolution goes down in steps to 55 % at the lowest. A phone that is held to 30 by its saving mode does not count as slow.
+- *Not covered:* the guess and the steps have been tried with invented names and software rendering only, not on real devices.
