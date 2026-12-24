@@ -8,9 +8,9 @@ export function airOf(w, light = [1, 1, 1]) {
   const height = clamp(2 * (8.314 * w.tempK / (mol * 1e-3 * w.g)) / (w.radiusEarth * 6.371e6), 0.0012, gas ? 0.008 : 0.014), under = (c) => c.map((x, i) => x * light[i]);
   if (gas) {
     const hot = clamp((w.tempK - 900) / 900, 0, 1);
-    return { color: under(mix([0.5, 0.72, 1], w.tint, 0.3 + 0.4 * hot)), dense: 0.05 + 0.1 * (1 - hot), height, haze: [...under(mix(w.tint, [1, 1, 1], 0.4)), 0.04 + 0.05 * hot], forward: 0.6 };
+    return { color: under(mix([0.5, 0.72, 1], w.tint, 0.3 + 0.4 * hot)), dense: 0.012 + 0.05 * (1 - hot), height, haze: [...under(mix(w.tint, [1, 1, 1], 0.25)), 0.03], forward: 0.6 };
   }
-  if (mol === 29) return { color: under([0.35, 0.6, 1]), dense: 0.21 * p ** 0.6, height, haze: [...under([1, 0.95, 0.88]), 0.035 * p ** 0.5], ozone: 0.8 };
+  if (mol === 29) return { color: under([0.35, 0.6, 1]), dense: 0.13 * p ** 0.6, height, haze: [...under([1, 0.95, 0.88]), 0.02 * p ** 0.5], ozone: 0.8 };
   const dust = w.kind === 'desert' ? 0.12 : w.kind === 'lava' ? 0.6 : 0.05;
   return { color: under(w.colors.sky ?? [0.5, 0.6, 0.8]), dense: 0.16 * p ** 0.7, height, haze: [...under(w.colors.haze), dust * p ** 0.35], forward: 0.7 };
 }
