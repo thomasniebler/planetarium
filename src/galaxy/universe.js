@@ -39,6 +39,7 @@ import { ageGyr, temperatureK, epoch, blackBodyRGB } from './cosmology.js';
 import { createBlackHole, SGR_A, hoverDilation, shadowAngle } from './blackhole.js';
 import { lookback, brightnessWords } from './timetravel.js';
 import { createSound, PULSARS } from './sound.js';
+import { createCollision } from '../nbody/collision.js';
 import { createVR } from './vr.js';
 import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView, eqDir, solarToScene } from './skymath.js';
 import { createSolarSystem, U as SOLAR_U } from '../solar/system.js';
@@ -85,7 +86,7 @@ const SOLAR_NAMES = { has: (name) => BODIES.some((b) => b.name === name) || oddi
 // Other visitors: private for now, only with the key from an invitation. It is taken out of the address, so that a link to anything else does not pass it on
 const meetKey = liveKey(query, () => window.localStorage);
 if (query.get('live')) { const l = new URL(location.href); l.searchParams.set('live', ''); history.replaceState(history.state, '', l); }
-const FAR_START = query.has('lg') || ['from', 'earth', 'look', 'ship', 'web', 'rewind', 'hole', 'pizza', 'boom', 'throw', 't', 'horizon', 'vt'].some((k) => query.has(k))
+const FAR_START = query.has('lg') || ['from', 'earth', 'look', 'ship', 'web', 'rewind', 'hole', 'pizza', 'boom', 'throw', 't', 'horizon', 'vt', 'collision'].some((k) => query.has(k))
   || (query.has('focus') && !SOLAR_NAMES.has(query.get('focus')));
 const NG = GALAXIES.length;
 const iMW = 0, iM31 = 1;
@@ -194,6 +195,7 @@ let pool, S, points, posArr, valArr, ready = false, halo = null, events = [], wa
 const loadingEl = document.getElementById('loading');
 
 async function start() {
+  collision.stop();      // (back to today)
   ready = false;
   mw?.restart(); mwWanted = 0;
   loadingEl.textContent = 'Placing galaxies…';
@@ -245,7 +247,11 @@ function copyPos(a, pos) {
 const onSlice = (a, pos) => copyPos(a, pos);
 function onAll(data) {
   points.geometry.attributes.position.needsUpdate = true;
-  halo = { pos: data.halos.pos, vel: data.halos.vel, t: data.t };
+  if (!collision.ready) { moved({ pos: data.halos.pos, vel: data.halos.vel, t: data.t }); watchEvents(); }
+}
+// the galaxies' centres are somewhere else now
+function moved(to) {
+  halo = to;
   gal.forEach((b) => {
     const p = halo.pos, i = b.i;
     b.pos.set(p[3 * i], p[3 * i + 2], -p[3 * i + 1]);
@@ -254,7 +260,6 @@ function onAll(data) {
       b.head = (b.head + 1) % PATH; b.count = Math.min(b.count + 1, PATH); b.lastT = halo.t;
     }
   });
-  watchEvents();
 }
 
 const sep = (i, j) => {
@@ -834,7 +839,7 @@ function setFocus(name, destination = null) {
   gal.forEach((b) => b.el.classList.toggle('focus', b.def.name === params.focus));
   refreshGui();
 }
-controls.addEventListener('start', () => { flyTo = null; flyDir = null; });
+controls.addEventListener('start', () => { flyTo = null; flyDir = null; cinema = false; });
 // names lie on top of the canvas: pass the wheel through, so zooming works with the pointer on one
 labelRoot.addEventListener('wheel', (e) => {
   e.preventDefault();
@@ -998,7 +1003,38 @@ async function throwAndromeda() {
   params.paused = false; refreshGui();
   toast('Andromeda is on its way: head-on at 500 km/s, five times its real speed. They meet in about 1.4 billion years. “Restart from today” puts it back.', 9);
 }
-fPhys.add({ go: throwAndromeda }, 'go').name('Throw Andromeda at the Milky Way');
+// --- Milky Way and Andromeda, with the gravity of every particle on every other (src/nbody) -------------------------------
+// It takes the place of the simple model above, from shortly before they meet; "back to today" ends it.
+let cinema = false;        // the camera keeps both in the picture, until somebody takes hold of it
+const collision = createCollision({ renderer, scene, rel, low: LOW, panel: document.getElementById('collision'), label: Object.assign(document.createElement('div'), { className: 'label', textContent: 'The Sun, perhaps', hidden: true }),
+  say: toast, emit: (d) => emitApi('collision', d), size: query.has('particles') ? { n: Math.max(4000, Math.min(200000, Number(query.get('particles')) || 0)), stars: Math.max(8192, Math.min(1048576, Number(query.get('stars')) || 131072)), each: 3 } : null,
+  onState(c) { const pos = Float64Array.from(halo.pos), vel = Float64Array.from(halo.vel); pos.set(c.where); vel.set(c.going); moved({ pos, vel, t: c.t }); },
+  onEnd: () => start() });
+labelRoot.append(collision.label);
+async function collide(way = 'measured') {
+  if (onSurface) { toast('Not while you are standing on something. Take off first.'); return false; }
+  if (!collision.on) afresh();
+  const same = collision.on, begun = collision.start(way, { m31Tangential: way === 'measured' ? params.m31Tangential : null });
+  if (!same) { releaseSolar(); toast('Two galaxies are being put together, particle by particle.', 6); }
+  if (!await begun) return false;
+  gal.forEach((b) => { b.count = 0; b.head = 0; b.lastT = -1e9; });
+  params.paused = false; pause.manual(); params.speedExp = 1.7;
+  if (!same) { releaseSolar(); realFocus = null; params.focus = 'Local Group'; params.goto = '–'; params.constellation = '–'; focusPoint(lastFocus); controls.target.copy(lastFocus); flyTo = null; flyDir = null;
+    // from the side, so that the way they come lies across the picture
+    const d = tmpA.subVectors(gal[iM31].pos, gal[iMW].pos), side = tmpB.crossVectors(d, tmpC.set(0, 1, 0)).normalize(); camera.position.copy(controls.target).addScaledVector(side, 215).addScaledVector(tmpC, 105); setUp(GAL_UP); cinema = true; }
+  toastUntil = 0; refreshGui();
+  return true;
+}
+function endCollision() { if (!collision.on) return false; collision.stop(); params.paused = true; start(); setFocus('Milky Way'); emitApi('collision', { what: 'end' }); return true; }
+collision.onWay((way) => { if (way) collide(way); else endCollision(); });
+function cinemaFrame(dt) {
+  if (!cinema || !collision.ready) return;
+  const off = tmpC.subVectors(camera.position, controls.target), want = Math.max(80, Math.min(260, 0.95 * collision.state.apart + 55)), d = off.length();
+  off.applyAxisAngle(GAL_UP, 0.035 * dt).setLength(d * (want / d) ** (1 - Math.exp(-0.7 * dt)));
+  camera.position.copy(controls.target).add(off);
+}
+fPhys.add({ go: () => collide() }, 'go').name('Milky Way × Andromeda, particle by particle');
+fPhys.add({ go: throwAndromeda }, 'go').name('Throw Andromeda at the Milky Way (simple model)');
 const fStart = gui.addFolder('Starting conditions (restart)').close();
 fStart.add(params, 'm31Tangential', 0, 200, 1).name('M31 sideways speed km/s').onFinishChange(() => start());
 fStart.add(params, 'restart').name('Restart from today');
@@ -1178,6 +1214,7 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
     { label: 'Other universes · lateral drive (invented)', aliases: ['Paralleluniversum', 'Parallel universe', 'Fifth axis'], run: () => { if (!craft.on && !onSurface && !lateral.away) setShip(true); lateral.toggle(); } },
     { label: 'Other histories of the Earth (invented)', aliases: ['Histories', 'Alternate history', 'Dinosaurs', 'Purple Earth', 'Snowball Earth', 'Zeitverlauf', 'Alternative Geschichte'], run: () => { if (!craft.on && !onSurface) setShip(true); if (lateral.on) lateral.close(); if (!histories.on) histories.toggle(); } },
     { label: 'The Universe That Forgot Itself · two probe families meet (invented)', aliases: ['Encounter', 'Probe families', 'Sonden', 'Ember and Tide'], run: () => startEncounter().catch(() => {}) },
+    { label: 'Milky Way × Andromeda · the collision, particle by particle', aliases: ['Galaxy collision', 'Collision', 'Andromeda collision', 'Milkomeda', 'N-body', 'Galaxienkollision', 'Kollision'], run: () => collide() },
     { label: 'Oops · delete the Sun (or put it back)', aliases: ['Ups', 'Oops'], run: () => oops() },
     { label: 'Terraform Mars (invented)', aliases: ['Mars bewohnbar machen', 'Terraforming', 'Green Mars'], run: () => toMars() },
     { label: 'Deliver a pizza to the black hole (invented, with real clocks)', aliases: ['Pizza', 'Pizza delivery', 'Pizza liefern', 'Schwarzes Loch'], run: () => pizza.start() },
@@ -1273,6 +1310,12 @@ function updateHud() {
   }
   timeEl.textContent = sight.on ? (sight.home ? `The sky from ${sight.home.name}` : sight.horizon ? `${fmtUTC(sight.ms)} UTC` : 'The sky from Earth') : today ? 'Today' : `Today + ${fmtT(halo.t)}`;
   const want = Math.pow(10, params.speedExp);
+  if (collision.on) {
+    collision.show(); infoEl.innerHTML = ''; eventEl.textContent = performance.now() < toastUntil ? toastText : ''; const c = collision.state;
+    timeEl.textContent = c.ready ? `Today + ${fmtT(c.t)}` : 'Building two galaxies…';
+    speedEl.textContent = c.ready ? `${params.paused ? 'time stands still' : `up to ${want.toFixed(0)} million years per second`} · ${c.n.toLocaleString('en')} particles pull on each other, ${c.stars.toLocaleString('en')} stars · ${meter.fps.toFixed(0)} fps` : '';
+    return;
+  }
   const lag = !params.paused && effSpeed < 0.8 * want ? ` (running at ${effSpeed.toFixed(0)} – CPU limit)` : '';
   speedEl.textContent = (sight.on
     ? `${sight.horizon && !sight.home ? `${Math.abs(sight.lat).toFixed(2)}° ${sight.lat < 0 ? 'S' : 'N'}, ${Math.abs(sight.lon).toFixed(2)}° ${sight.lon < 0 ? 'W' : 'E'} · ` : ''}field of view ${earth.view.fov >= 1 ? earth.view.fov.toFixed(0) : earth.view.fov.toFixed(2)}°`
@@ -2213,8 +2256,9 @@ function frame(now, xrFrame) {
   const dtReal = Math.min(raw / 1000, 0.1);
   exo?.advance(dtReal, craft.on);
   bursts.update(dtReal, camera);
-  const galaxyRunning = ready && orbitOwner(solar.owns, params.paused, sight.on, craft) === 'galaxy';
-  if (galaxyRunning) {
+  const galaxyRunning = (ready || collision.ready) && orbitOwner(solar.owns, params.paused, sight.on, craft) === 'galaxy';
+  collision.frame(dtReal, { running: galaxyRunning, speed: Math.pow(10, params.speedExp) });
+  if (galaxyRunning && !collision.on) {
     const speed = Math.pow(10, params.speedExp);
     wanted = Math.min(wanted + dtReal * speed, Math.max(speed * 0.15, 2));
     realAcc += dtReal;
@@ -2222,7 +2266,7 @@ function frame(now, xrFrame) {
     mwWanted = Math.min(mwWanted + dtReal * speed, Math.max(speed * 0.15, 2));
     if (mw.ready && halo.t < 3500 && !mw.busy) { mw.step(mwWanted); mwWanted = 0; }
     if (realAcc > 0.5) { effSpeed = (pool.t - lastPoolT) / realAcc; lastPoolT = pool.t; realAcc = 0; }
-  } else if (ready) { lastPoolT = pool.t; realAcc = 0; }
+  } else if (ready && !collision.on) { lastPoolT = pool.t; realAcc = 0; }
 
   // the Sun rides along with the Milky Way; the real sky fades once the simulation has left today
   sunWorld.copy(gal[iMW].pos).add(SUNV);
@@ -2323,6 +2367,7 @@ function frame(now, xrFrame) {
       tmpC.subVectors(camera.position, controls.target).applyAxisAngle(camera.up, -turn * 1.2 * dtReal).multiplyScalar(Math.exp(dolly * 1.5 * dtReal));
       camera.position.copy(controls.target).add(tmpC);
     }
+    cinemaFrame(dtReal);
     // "up": the planets' north near the Sun, the Milky Way's north from a light-year out
     const lg = Math.log(camSunAU), f = smooth(Math.log(RELEASE), Math.log(UP_TURNED), lg);
     setUp(tmpC.copy(ECL_UP).lerp(GAL_UP, f).normalize());
@@ -2345,7 +2390,9 @@ function frame(now, xrFrame) {
   const scale = pointScale(renderer, camera), pr = renderer.getPixelRatio();
   starMat.uniforms.uScale.value = scale; starMat.uniforms.uBright.value = params.brightness * simFade;
   starMat.uniforms.uMinPx.value = LOW ? 1.2 : 1.5 * pr;
-  if (points) points.visible = simFade > 0.002;
+  if (points) points.visible = simFade > 0.002 && !collision.ready;
+  collision.look({ camera, scale, brightness: params.brightness * simFade, minPx: LOW ? 1.2 : 1.5 * pr, visible: simFade > 0.002 });
+  const left = (b) => collision.ready && b.i > iM31;       // the small galaxies are not part of the collision
   const h = innerHeight, occupied = [], nearHole = (holeInfo?.r ?? Infinity) < 2000; // names would sit at their unbent places
 
   gal.forEach((b) => {
@@ -2353,7 +2400,7 @@ function frame(now, xrFrame) {
     const dist = camera.position.distanceTo(b.pos), px = (25 * scale) / dist / pr;
     b.glow.position.copy(b.pos);
     b.glow.scale.setScalar(dist * 0.05 * b.lum);
-    b.glow.material.opacity = galaxyVisibility(b.def.name) * 0.45 * params.brightness * simFade * Math.max(0, Math.min(1, 1.6 - px / 60)) * (1 - smooth(0.02, 0.2, rel.uBeta.value));
+    b.glow.material.opacity = (left(b) ? 0 : 1) * galaxyVisibility(b.def.name) * 0.45 * params.brightness * simFade * Math.max(0, Math.min(1, 1.6 - px / 60)) * (1 - smooth(0.02, 0.2, rel.uBeta.value));
     const arr = b.path.geometry.attributes.position.array;
     arr.set([b.pos.x, b.pos.y, b.pos.z], 0);
     for (let q = 0; q < b.count; q++) {
@@ -2362,7 +2409,7 @@ function frame(now, xrFrame) {
     }
     b.path.geometry.setDrawRange(0, b.count + 1);
     b.path.geometry.attributes.position.needsUpdate = true;
-    b.path.visible = params.paths && !sight.on && !craft.on && z < 0.005;
+    b.path.visible = params.paths && !collision.ready && !sight.on && !craft.on && z < 0.005;
 
     // labels of the simulated galaxies; hide one sitting on top of a bigger galaxy's label (e.g. the LMC next to
     // the Milky Way from afar), and the Milky Way's own when we are inside it
@@ -2370,7 +2417,7 @@ function frame(now, xrFrame) {
     if (rel.uBeta.value > 0) aberrateView(tmpB, rel.uBeta.value);
     tmpC.copy(tmpB).applyMatrix4(camera.projectionMatrix);
     const x = (tmpC.x * 0.5 + 0.5) * innerWidth, y = (-tmpC.y * 0.5 + 0.5) * h;
-    let show = params.labels && !nearHole && tmpB.z < 0 && Math.abs(tmpC.x) < 1.1 && Math.abs(tmpC.y) < 1.1;
+    let show = params.labels && !left(b) && !nearHole && tmpB.z < 0 && Math.abs(tmpC.x) < 1.1 && Math.abs(tmpC.y) < 1.1;
     if (show && b.i === iMW && (sight.on || (fadeNear > 0.5 && dist < 4))) show = false;
     if (show && sight.on && sight.horizon && tmpA.subVectors(b.pos, sunWorld).dot(tmpC.fromArray(eqToScene(earth.frame.up))) < 0) show = false;
     if (show && occupied.some((s) => Math.hypot(s[0] - x, s[1] + 8 - y) < 16)) show = false;
@@ -2378,6 +2425,10 @@ function frame(now, xrFrame) {
     b.el.style.display = show ? '' : 'none';
     if (show) b.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
   });
+  if (collision.ready) {
+    const [x, y, z] = collision.state.sun, el = collision.label; tmpC.set(x, z, -y).applyMatrix4(camera.matrixWorldInverse); const front = tmpC.z < 0; tmpC.applyMatrix4(camera.projectionMatrix);
+    el.hidden = !params.labels || !front; el.style.transform = `translate(${((tmpC.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px,${((-tmpC.y * 0.5 + 0.5) * h).toFixed(1)}px)`;
+  }
   if (sky && sgr) {
     sky.world(sgr, holeWorld);
     const starR = realFocus && sky.starRadiusPc(realFocus);
@@ -2416,7 +2467,7 @@ function frame(now, xrFrame) {
   starViews?.update({ camera, sunWorld, focus: realFocus, fade: sight.on ? 0 : fadeNear, dt: dtReal });
   // the simulated galaxies hand over to their photo (today), and the Milky Way to its detailed model
   const shown = galViews ? galViews.update({ camera, fadeNear, fadeFar, visibility: galaxyVisibility, show: params.photos, pxScale: scale, pixelRatio: pr }) : {};
-  const mwWeight = mw.ready ? 1 - smooth(2500, 3500, t) : 0;
+  const mwWeight = mw.ready && !collision.ready ? 1 - smooth(2500, 3500, t) : 0;
   gal.forEach((b) => { const o = b.i === iMW ? mwWeight : shown[b.def.name] ?? 0; for (let k = 0; k < 3; k++) starMat.uniforms.uShow.value[3 * b.i + k] = (1 - o) * galaxyVisibility(b.def.name); });
   mw.update({ center: gal[iMW].pos, weight: mwWeight * simFade * galaxyVisibility(gal[iMW].def.name), brightness: params.brightness / 0.7, pxScale: scale, minPx: LOW ? 1.2 : 1.5 * pr, cameraDistKpc: dSunKpc });
   ensureSystem(realFocus);
@@ -2546,7 +2597,7 @@ const { api, emit: emitApi } = createApi({
       onSurface: onSurface ? (onSurface.spec.name ?? bodyName(onSurface.body)) : null,
       // (on the Earth and on Mars degrees east of the prime meridian, elsewhere from the left edge of the globe's map)
       site: onSurface?.spec.site ? { what: onSurface.spec.site.what, ...(onSurface.spec.site.zone && { zone: onSurface.spec.site.zone }), name: onSurface.spec.site.name ?? null, lat: +onSurface.spec.site.lat.toFixed(2), lon: +(onSurface.spec.site.lon - (onSurface.spec.site.east ? 180 : 0)).toFixed(2) } : null,
-      universe: lateral.away, history: histories.away, encounter: encounter.state, pizza: pizza.state, mars: solar.terra && { ...solar.terra, sky: undefined, haze: undefined, glow: undefined },
+      collision: collision.tell(), universe: lateral.away, history: histories.away, encounter: encounter.state, pizza: pizza.state, mars: solar.terra && { ...solar.terra, sky: undefined, haze: undefined, glow: undefined },
       sunGone: solar.sunGone, plutoAngry: solar.angry,
       focus: solar.owns && !craft.on ? solar.focusName : realFocus?.name ?? params.focus, carrying: [...(onSurface && surface ? surface.inventory : carrying)], tally: { ...tally, ...(onSurface && surface?.tally) },
       missions: MISSIONS.map((m) => ({ id: m.id, text: m.text, done: !!m.done })),
@@ -2585,6 +2636,11 @@ const { api, emit: emitApi } = createApi({
   pizza: (on) => (on ? pizza.start() : pizza.cancel()),
   sunLife: (age) => sunLife(age),
   billiards: (on) => billiards(on),
+  collision(way, on) {
+    if (way === undefined) return collision.tell();
+    if (way === false) return endCollision();
+    return ['origin', 'show', 'dark'].includes(way) ? collision.toggle(way, on) : collide(way);
+  },
   fling: (name, how) => fling(name, how),
   parallel: (w, how) => lateral.to(w, how),
   goHome: () => histories.home() || lateral.home(),
@@ -2610,6 +2666,7 @@ window.planetarium = api;
 // "What can I do here?" (src/ideas.js). Whoever picks something there gets it, whatever they are in the middle of: all of
 // it ends first, and the Solar system is as it stands today
 function afresh() {
+  if (collision.on) endCollision();
   encounter.close(); greening++; growing = null; wantFrontier = false;      // also what is still loading
   pizza.cancel(); lateral.close(); histories.close();
   leaveSurface(); endDescent(); landing = null; prank = null;
@@ -2660,7 +2717,7 @@ touch = createTouch({
     return { mode: sight.on ? 'earth' : 'space', paused: params.paused };
   },
 });
-window.__dbg = { renderer, frame, get trip() { return trip; }, scene, solar, camera, controls, get sky() { return sky; }, hostOfStar: (s) => hostOfStar(s), get exoLayer() { return exoLayer; }, get exoHost() { return exoHost?.name; }, enterExoShip: (name) => enterExoShip(sky.find(name)), get craft() { return craft; }, get surface() { return surface; }, missions: MISSIONS, tally, setShip, startOnEarth };
+window.__dbg = { renderer, frame, collision, stopCinema: () => { cinema = false; }, get trip() { return trip; }, scene, solar, camera, controls, get sky() { return sky; }, hostOfStar: (s) => hostOfStar(s), get exoLayer() { return exoLayer; }, get exoHost() { return exoHost?.name; }, enterExoShip: (name) => enterExoShip(sky.find(name)), get craft() { return craft; }, get surface() { return surface; }, missions: MISSIONS, tally, setShip, startOnEarth };
 window.__stats = () => ({ fps: meter.fps, stars: starViews?.state.shown, near: camera.near, orbit: camera.position.distanceTo(controls.target), solar: { owns: solar.owns, focus: solar.focusName, camSunAU: camera.position.distanceTo(sunWorld) / AU_KPC, date: new Date(solar.dateMs()).toISOString(), painting: solar.painting, band: clockBand, paused: params.paused }, n: S?.n, workers: pool?.workers.length, t: halo?.t, effSpeed, events,
   sky: sky && { ...sky.state, sunWorld: undefined, counts: sky.counts }, focus: realFocus?.name ?? params.focus, flying: flyTo !== null,
   earth: sight.on ? { ...earthInfo, extra: earthInfo?.extra.map((e) => e.name) } : null, ship: craft.on ? { ...shipInfo, ...ship.ship, lapseExp: craft.lapseExp } : null, camSunPc: camera.position.distanceTo(sunWorld) * 1000 });
@@ -2679,6 +2736,7 @@ start().then(() => skyReady).then(() => {
   if (query.has('hole')) visitHole(Number(query.get('hole')) || 30); // ?hole=3: start 3 Schwarzschild radii out
   if (query.has('boom')) { const id = setInterval(() => { if (flyTo === null) { clearInterval(id); explode(); } }, 300); } // once the camera has arrived
   if (query.has('throw')) throwAndromeda();
+  if (query.has('collision')) collide(query.get('collision') || undefined).catch((e) => toast(e.message)); // ?collision, ?collision=headon
   if (query.has('encounter')) startEncounter(query.get('encounter') || undefined).catch(() => {}); // ?encounter, ?encounter=newest
   if (query.has('trip')) travel(sky?.find(query.get('trip'))?.name ?? query.get('trip')); // ?trip=Proxima Centauri: all the way from the planets
   if (query.has('meet') && !visitors) toast('This invitation has no key, so nobody would see you there. Ask for a new one.', 7);
