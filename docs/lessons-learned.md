@@ -341,3 +341,10 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Decision:** rings are a table of depth and brightness by radius, asked by the rings themselves, by their unlit side and by the globe for the shadow on it. Saturn's comes from the same exposures. In 2026 the Sun stands low over the rings, so the shadow is a narrow dark band, as it really is.
 - **An old hole, found while looking at the approach:** from 900 km down to the clouds there was only black sky below Jupiter and Saturn. The deck of clouds was drawn with the mean radius, almost a thousand kilometres above the eye, because both planets are flattened. Lengths near a flattened globe must come from the place itself.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates. The clouds do not drift with the winds.
+
+## 2026-12-24 · LL-50: Invented worlds get computed air (Claude)
+
+- **Decision:** the planets of other stars use the same air, clouds, rings and giants' clouds as the Solar system. How deep and how high their air is follows from the pressure, temperature and gravity the page already gave them (`src/solar/exoair.js`), so a new kind of world needs no look of its own. Everything that comes out of `worldOf()` gets it.
+- **Gas planets looked like wood.** One noise bent the bands and a steep ramp coloured them, which draws growth rings. Now the place is carried along by the wind in six steps, each smaller, before the bands are read, and brightness and colour go their own ways.
+- **Trap: thin air shows the triangles.** Where the air is thinner than the gap between a ball and its triangles, the way through it is wrong in the middle of each triangle, and the planet wears a net. The way now ends at the ball itself, not at the triangle.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates.

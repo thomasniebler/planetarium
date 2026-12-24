@@ -21,12 +21,13 @@ function wrap(mat, name, u, change) {
   mat.customProgramCacheKey = () => `${name} ${key.call(mat)}`; return mat;
 }
 
-export const patchEarth = (mat, u) => wrap(mat, 'earth ground', u, (s) => {
+// bumpy: the ground keeps the slopes its own material has (an invented world, whose clouds are made up as well)
+export const patchEarth = (mat, u, bumpy = false) => wrap(mat, `earth ground ${bumpy}`, u, (s) => {
   s.fragmentShader = s.fragmentShader.replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
       varying vec3 vPlace; uniform mat3 normalMatrix; uniform sampler2D tSlope, tLights; uniform vec3 uSunL; uniform float uHasSlope, uHasLights, uTurn, uThin; ${GLOBE_GLSL} ${COVER}
       float over(vec3 p, float lod) { float c = cos(uTurn), s = sin(uTurn); return cover(vec3(c * p.x - s * p.z, p.y, s * p.x + c * p.z), lod) * uThin; }`)
     .replace('#include <map_fragment>', 'globePlace(vPlace);\n#include <map_fragment>')
-    .replace('#include <normal_fragment_maps>', `vec2 rise = vec2(0.0);
+    .replace(bumpy ? '#include <no slopes>' : '#include <normal_fragment_maps>', `vec2 rise = vec2(0.0);
       if (uHasSlope > 0.5) { vec2 v = textureGrad(tSlope, gUv, gDx, gDy).rg * 2.0 - 1.0; rise = 0.25 * 4.0 * sign(v) * v * v; }     // (four times as steep as measured)
       vec3 gE = normalize(vec3(gP.z, 0.0, -gP.x) + vec3(1e-6, 0.0, 0.0)); normal = normalize(normalMatrix * (gP - gE * rise.x - cross(gP, gE) * rise.y));`)
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>

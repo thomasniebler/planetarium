@@ -51,7 +51,10 @@ export function patchAir(mat, u, LOW) {
     before?.call(mat, s, r); Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VARY} uniform vec3 uSunDir;`).replace('#include <project_vertex>', `#include <project_vertex>\n${VERT}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAG(LOW ? 4 : 7)}`)
-      .replace('#include <opaque_fragment>', '{ vec3 way = vAirP - vAirC, left; float far = length(way); vec3 air = airLight(vAirC, way / far, far, normalize(vAirS), left); outgoingLight = outgoingLight * left + air; }\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', `{ vec3 way = vAirP - vAirC, left; float far = length(way); way /= far; float b = dot(vAirC, way), q = b * b - dot(vAirC, vAirC) + 1.0;
+        if (far > 0.05 && q > 0.0) far = max(-b - sqrt(q), 0.0);      // (to the ball itself: its triangles run a little below it, which thin air would show as a grid)
+        vec3 air = airLight(vAirC, way, far, normalize(vAirS), left); outgoingLight = outgoingLight * left + air; }
+#include <opaque_fragment>`);
   };
   mat.customProgramCacheKey = () => `air ${LOW} ${key.call(mat)}`;
   return mat;
