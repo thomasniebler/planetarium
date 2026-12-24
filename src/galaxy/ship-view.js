@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createShip } from '../surface/ship.js';
+import { HDR } from '../common/picture.js';
 
 // A chase view composited in its own metre-sized scene. A camera-space offset
 // avoids subtracting metre distances from kpc coordinates and preserves aiming.
@@ -24,7 +25,7 @@ export function createShipView() {
       model.visible = show && away < 1;
       model.position.set(0, -6.1 - 16 * away, -22 - Math.max(0, 1 - aspect) * 5);
       if (expedition) model.position.set(0, aspect < .75 ? -11 : -13, -48);
-      model.userData.flame.material.color.setHex(thrust ? 0xffd17a : 0xff8050);
+      model.userData.flame.material.color.setHex(thrust ? 0xffd17a : 0xff8050).multiplyScalar(HDR.used ? (thrust ? 9 : 1.8) : 1);
       pulse = Math.max(0, pulse - dt);
       beam.visible = pulse > 0;
       if (beam.visible) {

@@ -48,10 +48,15 @@ jobs:
       - name: Upload dist/ to planetarium.thomas-niebler.de
         run: |
           # Uberspace 7 serves a domain from a directory named after it, if present.
-          rsync -az --delete \
-            --rsync-path="mkdir -p $DEPLOY_PATH && rsync" \
-            -e "ssh -i ~/.ssh/id_deploy -o IdentitiesOnly=yes" \
-            dist/ "drthoni@thomas-niebler.de:$DEPLOY_PATH/"
+          upload() { rsync -az --rsync-path="mkdir -p $DEPLOY_PATH/assets && rsync" -e "ssh -i ~/.ssh/id_deploy -o IdentitiesOnly=yes" "$@"; }
+          remote() { ssh -i ~/.ssh/id_deploy -o IdentitiesOnly=yes drthoni@thomas-niebler.de "$@"; }
+          # Pages that are open keep asking for the parts of their own version (src/outdated.js): the new parts are added
+          # first, and those of earlier versions go three days after they were replaced. For that, the parts that were current
+          # until now (.current lists them) get a new time before each upload.
+          remote "mkdir -p '$DEPLOY_PATH/assets' && cd '$DEPLOY_PATH/assets' && if [ -f .current ]; then xargs -r touch -c < .current; fi"
+          upload dist/assets/ "drthoni@thomas-niebler.de:$DEPLOY_PATH/assets/"
+          upload --delete --exclude=/assets/ dist/ "drthoni@thomas-niebler.de:$DEPLOY_PATH/"
+          ls dist/assets | remote "cat > '$DEPLOY_PATH/assets/.current' && find '$DEPLOY_PATH/assets' -type f -mtime +2 -delete"
         env:
           DEPLOY_PATH: /var/www/virtual/drthoni/planetarium.thomas-niebler.de
 

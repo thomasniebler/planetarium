@@ -21,7 +21,7 @@ export function pedalsAt({ x, y }) {
 // How fast one walks: up to walking speed over most of the way, a run at the rim. In multiples of walking speed.
 export const paceAt = (m, run) => (m < 0.75 ? m / 0.75 : 1 + (Math.min(1, m) - 0.75) / 0.25 * (run - 1));
 
-// s: { mode: 'space' | 'earth' | 'ship' | 'walk' | 'drive', local, near, weapon, paused, use, takeoff, call, callship, carrying }
+// s: { mode: 'space' | 'earth' | 'ship' | 'lander' | 'walk' | 'drive', byhand, local, near, weapon, paused, use, takeoff, call, callship, carrying }
 // → [code, label, options]; hold: works as long as it is held; more: behind the "More" button; now: only offered here
 export function buttonsFor(s) {
   switch (s.mode) {
@@ -36,10 +36,11 @@ export function buttonsFor(s) {
       ['KeyC', 'View', { more: true }], ['KeyF', 'Laser', { more: true, look: true }], ['KeyL', 'Lights', { more: true }],
       s.callship && ['KeyB', 'Call ship', { more: true }],
       ['KeyR', 'Upright', { more: true }], ['KeyM', 'Sound', { more: true }]].filter(Boolean);
+    case 'lander': return [['Space', 'Thrust', { hold: true }], ['KeyG', 'Autopilot'], ['KeyM', 'Sound', { more: true }]];
     case 'ship': return [
       ['KeyW', 'Faster', { hold: true, left: true }], ['KeyS', 'Slower', { hold: true, left: true }],
       ['Space', s.weapon ?? 'Fire', { look: true }], ['KeyJ', 'Fly there'], ['KeyX', 'Stop'],
-      s.local && s.near && ['KeyL', 'Land', { now: true }],
+      s.byhand ? ['KeyG', 'Land by hand', { now: true }] : s.local && s.near && ['KeyL', 'Land', { now: true }],
       ['ShiftLeft', 'Boost', { hold: true, more: true }], ['KeyV', 'Ship view', { more: true }], ['KeyY', 'Weapon', { more: true }],
       ['KeyU', s.beacon ? 'Clear beacon' : 'Beacon', { more: true }],
       ['KeyP', 'Pizza', { more: true }],
@@ -119,7 +120,7 @@ export function createTouch({ canvas, state, move, look, forced = null }) {
   }
   function update() {
     if (!on) return;
-    const s = state(), g = s.mode === 'walk' || s.mode === 'drive';
+    const s = state(), g = s.mode === 'walk' || s.mode === 'drive' || s.mode === 'lander';
     if (document.body.dataset.touch !== s.mode) {
       document.body.dataset.touch = s.mode; more = false; release();
       shut();

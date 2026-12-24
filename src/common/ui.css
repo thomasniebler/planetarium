@@ -321,14 +321,14 @@ body.touch nav.scenes button { padding: 7px 11px; border-radius: 16px; }
 #touch-menu { display: none; position: fixed; z-index: 7; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));
   font: 600 13px system-ui, -apple-system, sans-serif; color: #fff; background: rgba(8,12,20,.66); border: 1px solid rgba(255,255,255,.4); border-radius: 18px; padding: 9px 16px; }
 /* the page's panel would lie over the buttons: it waits behind "Menu" (in space, on a big screen, there is room for it) */
-body.touch:is([data-touch=walk], [data-touch=drive], [data-touch=ship]) #touch-menu { display: block; }
-body.touch:is([data-touch=walk], [data-touch=drive], [data-touch=ship]):not(.menu) .lil-gui.root { display: none; }
+body.touch:is([data-touch=walk], [data-touch=drive], [data-touch=ship], [data-touch=lander]) #touch-menu { display: block; }
+body.touch:is([data-touch=walk], [data-touch=drive], [data-touch=ship], [data-touch=lander]):not(.menu) .lil-gui.root { display: none; }
 body.touch.menu .lil-gui.root { top: auto; bottom: 0; right: 0; left: auto; max-height: 55vh; z-index: 6; }
 body.touch.menu :is(#touch, #car-gauge) { visibility: hidden; }
 body.touch.menu nav.scenes button:not([aria-pressed=true]) { background: rgba(8,12,20,.66); color: #fff; }
 /* the speedometer makes room for the thumb */
 body.touch #car-gauge { right: max(8px, env(safe-area-inset-right)) !important; bottom: auto !important; top: 44px; transform: scale(.66); transform-origin: top right; }
-body.touch:is([data-touch=walk], [data-touch=drive], [data-touch=ship]) #dock { bottom: 200px; max-height: calc(100vh - 350px); overflow: hidden; }
+body.touch:is([data-touch=walk], [data-touch=drive], [data-touch=ship], [data-touch=lander]) #dock { bottom: 200px; max-height: calc(100vh - 350px); overflow: hidden; }
 @media (max-width: 700px), (max-height: 500px) {
   body.touch #top { top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); right: 96px; max-width: none; }
   body.touch #top h1 { display: none; }
@@ -584,3 +584,20 @@ body:not(.touch) #ideas { left: calc((100vw - 262px) / 2); width: min(960px, 100
 @media (max-width: 700px), (max-height: 500px) { body.touch:is([data-touch=space], [data-touch=earth]):not(.menu) #ideas-pill { display: block; }
   body.touch:is([data-touch=space], [data-touch=earth]) #top :is(.date, #speed) { margin-right: 74px; } }   /* beside the button; the messages below keep their width */
 body.encounter #ideas-pill, body.startup-failed :is(#ideas, #ideas-pill) { display: none !important; }
+
+/* landing by hand (src/game) */
+#lander { position: fixed; z-index: 5; left: 50%; bottom: 24px; transform: translateX(-50%); width: 340px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 10px 14px 8px; border-radius: 12px;
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 10px; background: rgba(8,12,20,.6); border: 1px solid rgba(140,205,255,.28); color: var(--ink); pointer-events: none; font-variant-numeric: tabular-nums; }
+#lander[hidden] { display: none; }
+#lander span { display: block; font-size: 11px; color: #b7c4d6; }
+#lander b { font-size: 19px; font-weight: 600; white-space: nowrap; }
+#lander .ld-fuel { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+#lander u { flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,.16); overflow: hidden; }
+#lander s { display: block; height: 100%; border-radius: 3px; background: #63e6a0; }
+#lander [data-is=good] { color: #7df0b0; } #lander [data-is=mind] { color: #ffd166; } #lander [data-is=bad] { color: #ff8674; }
+#lander s[data-is=mind] { background: #ffd166; } #lander s[data-is=bad] { background: #ff6a55; }
+#lander p { grid-column: 1 / -1; margin: 4px 0 0; font-size: 12px; color: #d3deec; text-align: center; }
+body.landing :is(#flight-controls, #gravity, #facts, #help, #terraform, #speed, #crosshair, #labels) { display: none; }
+body.touch #lander { bottom: auto; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); transform: none; width: min(300px, calc(100vw - 110px)); padding: 7px 11px 6px; }
+body.touch #lander b { font-size: 16px; }
+body.touch.landing #top { top: calc(max(10px, env(safe-area-inset-top)) + 122px); } body.touch.landing #top :is(.date, h1, nav) { display: none; }
