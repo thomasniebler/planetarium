@@ -366,3 +366,14 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: a new body in the catalogue changes every saved file.** Checkpoints list the bodies by name. The extra seat made older ones unreadable, and after a visit to an asteroid the parallel universes no longer started. A checkpoint now leaves the seat out.
 - **Trap: a cost without a ceiling.** Expedition fuel grew with the square root of the distance round one star. A comet at 36,000 AU cost more than the largest tank holds, and more than another galaxy.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates.
+
+## 2026-12-24 · LL-52: What only breaks between two features (Claude)
+
+- **What:** pull requests #153 to #166 were tried together: 206 ordered pairs of features started one after the other in a headless browser, each time comparing what the page says about itself, plus whole flights with a landing by hand. Every feature worked alone. Nine faults lay between them.
+- **Faults of one kind: something still waiting.** A flight to a survey galaxy waits for the catalogue; whoever chose something else meanwhile was carried off all the same. The card of a clicked dot stayed open over the next idea. **Rule:** whatever can wait needs one owner, and every way of going elsewhere clears it.
+- **Trap: "today" came a moment too late.** After the galaxy collision the clock went back to zero only after a short wait. Until then the page took the planets away again, and the chosen idea with them. State that others read must be right before the first `await`.
+- **Trap: a pause without a name.** The page paused by setting the flag instead of using `cameraPause`, so it counted as held by hand and the planets stood still after coming home from the collision.
+- **Trap: the empty seat again (LL-51).** The sleeping body for asteroids counted as destroyed, so every system of another star looked tampered with and visitors there could not see each other. Found by reading; the rule is now `untouched()` in `src/bodies.js`, with a test.
+- **Measurement: graphics memory at the start, Standard:** about 440 MB of textures, now about 305 MB. The measured maps of the Earth and Mars stayed on the card after the globes had been painted from them. three uploads a disposed texture again by itself, so letting go is safe.
+- **Trap: a preview server that is older than the build.** `vite preview` kept serving the page of an earlier build into the same folder, and a finished fix looked broken. Restart it after each build.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates; three features in a row.

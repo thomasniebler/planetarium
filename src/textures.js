@@ -860,8 +860,13 @@ export function createBaker(renderer) {
   });
   const finish = (rt) => { rt.texture.anisotropy = aniso; return rt.texture; };
 
+  // The measured maps are only needed while something is painted from them. A few seconds later they leave the graphics card
+  // (100 MB and more, a lot for a telephone); three brings them back by itself when they are asked for again.
+  let resting = 0;
+  const rest = () => { for (const k of ['tEarth', 'tRelief', 'tClouds', 'tMars']) uniforms[k].value?.dispose(); };
   function use(def, size = 0) {
     const u = uniforms;
+    if (def.tex === 'earth' || def.tex === 'mars') { clearTimeout(resting); resting = setTimeout(rest, 4000); }
     if (globe && def.tex === 'earth') uniforms.uLod.value = size ? Math.max(0, Math.log2(globe.colour.width / size)) : 0;
     if (mars && def.tex === 'mars') {
       const t = def.terra; u.uMarsLod.value = size ? Math.max(0, Math.log2(mars.colour.width / size)) : 0;

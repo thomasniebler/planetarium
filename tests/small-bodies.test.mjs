@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BODIES, G0 } from '../src/bodies.js';
+import { BODIES, G0, untouched } from '../src/bodies.js';
 import { Sim, elementsToState } from '../src/physics.js';
 import { SWARMS, ringRows, rockAt, rockIndex, rockRound, rocksOf, rowPlace, solarRows, starRock } from '../src/solar/belts.js';
 import { beltsOf } from '../src/galaxy/debris.js';
@@ -44,4 +44,10 @@ test('round other stars, too: "AU Mic rock 7000"', () => {
 test('an expedition can pay for a comet, and it is dearer than Mars', () => {
   const at = (body, x) => ({ star: 'Sun', body, au: [x, 0, 0], ly: [0, 0, 0] }), E = at('Earth', 1);
   assert.ok(legCost(E, at('Comet 12', 36000)) * 2 < 100); assert.ok(legCost(E, at('Comet 12', 36000)) > legCost(E, at('Mars', 1.5)));
+});
+test('an empty seat for a small body does not make a system look tampered with', () => {
+  const sim = { defs: [{ name: 'Star' }, { name: 'Planet b' }, { name: 'Guest', guest: true }, { name: 'Rock', rock: true }], alive: [1, 1, 0, 0], massMult: [1, 1, 1, 1] };
+  assert.equal(untouched(sim), true); assert.equal(untouched({ ...sim, massMult: undefined }), true);
+  assert.equal(untouched({ ...sim, alive: [1, 0, 0, 0] }), false);
+  assert.equal(untouched({ ...sim, massMult: [1, 2, 1, 1] }), false);
 });

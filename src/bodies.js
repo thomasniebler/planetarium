@@ -91,3 +91,7 @@ export const BODIES = [
   // one each time. It weighs nothing for the others (mass 0), so that they go where they would without it.
   { name: 'Small body', tex: 'grayrock', mass: 0, massKg: 1e15, radiusKm: 10, rotH: 9, tilt: 0, color: '#9c948a', guest: true, rock: true },
 ];
+
+// Whether nobody has blown up or reweighed anything in a system (sim: physics.js, or the planets of another star). Guests come and
+// go, and the seat for a small body is empty most of the time: neither is a change.
+export const untouched = (sim) => sim.defs.every((d, i) => d.guest || d.rock || (!!sim.alive[i] && (sim.massMult?.[i] ?? 1) === 1));
