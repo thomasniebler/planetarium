@@ -17,6 +17,7 @@ const contact = (who) => who ? `<address>${who.address.map(esc).join('<br>')}<br
 export const STORED = [
   ['planetarium.minds', 'Woran sich die Bewohner der Stadtwelten bei dir erinnern', 'what the peoples of the city worlds remember about you', 'bis 90 Tage nach dem letzten Besuch', 'until 90 days after your last visit'],
   ['planetarium.pets', 'Jungtiere, die du mitgenommen hast', 'the baby animals you took along', 'bis du sie löschst', 'until you delete it'],
+  ['planetarium.game', 'dein Spielstand, zum Beispiel Bestwerte beim Landen', 'your progress in the game, for example your best landings', 'bis du ihn löschst', 'until you delete it'],
   ['planetarium-ideas-seen', 'dass du die Übersicht „What can I do here?“ schon gesehen hast, damit sie nicht jedes Mal aufgeht', 'that you have seen “What can I do here?”, so that it does not open every time', 'bis du es löschst', 'until you delete it'],
   ['planetarium.live.key', 'Zugang aus einem privaten Einladungslink', 'the access from a private invitation link', 'bis du ihn löschst', 'until you delete it'],
   ['planetarium.live.everywhere', 'dass du „Andere Besucher“ eingeschaltet hast', 'that you switched on “Other visitors”', 'bis du es ausschaltest', 'until you switch it off'],
