@@ -1560,7 +1560,7 @@ function planetFor(layer, i) {
       const { lat, lon } = siteLatLon(u), goal = placeInReach(lat, lon - 180), here = placeNear(lat, lon - 180); if (!goal || measured?.dir !== goal.dir) return goal && measuring ? undefined : null;
       if (goal.open && here) return { u };             // (in the mountains there is room everywhere)
       const s = placeStart(measured, lat, lon - 180); return { u: onMap(s.lat, s.lon) };
-    } : !exo && i === solar.MARS ? () => (solar.marsReady ? null : undefined) : null,      // (nobody lands on Mars before its map is there)
+    } : !exo && i === solar.MARS ? () => (solar.marsReady ? null : undefined) : !exo ? () => (solar.waiting(i) ? undefined : null) : null,      // (nobody lands on a mapped world before its map is there)
     spec(frame, landing, map) {
       const up = unit(frame.O), more = { tally, map, frame, ...(exo && { host: exoHost.name, sunName: exoHost.name, sunColor: exoLayer.starColor() }) };
       if (earth && measured && !landing) {        // seen from the air: the measured ground in its true colours
@@ -1626,7 +1626,7 @@ function endDescent() {
 async function landOn(i, u, layer = craft.local === 'exo' ? 'exo' : 'sun', { token = {}, top = null, view = null } = {}) {
   landing = token; solar.stopAging();
   const { lat, lon } = siteLatLon(u), near = layer === 'sun' && i === solar.EARTH ? placeNear(lat, lon - 180) : null;
-  const [place] = await Promise.all([near && measure(near.dir).then(async (p) => { if (p) { const o = offsetFrom(p, lat, lon - 180); await loadHouses(p, o.x, o.z, 1500); } return p; }), layer === 'sun' && (i === solar.EARTH ? solar.earthMaps : i === solar.MARS && solar.marsMaps), readySurface()]);
+  const [place] = await Promise.all([near && measure(near.dir).then(async (p) => { if (p) { const o = offsetFrom(p, lat, lon - 180); await loadHouses(p, o.x, o.z, 1500); } return p; }), layer === 'sun' && (i === solar.EARTH ? solar.earthMaps : i === solar.MARS ? solar.marsMaps : solar.mapsOf(i)), readySurface()]);
   if (token !== landing || onSurface) return;
   const L = layer === 'exo' ? exoLayer : solar;
   endDescent(); L.settle(); L.hold = true; heldAt = L.sim.t + (L.t ?? 0);

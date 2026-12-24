@@ -25,6 +25,7 @@ import { facing, towards, turnAt } from './spin.js';
 import { planetOf } from './globemap.js';
 import { loadGlobe, loadMars } from '../earth/data.js';
 import { marsIn } from './terraform.js';
+import { createWorlds, hasMap, patchWorld, WORLDS, worldUniforms } from './worlds.js';
 import { ODDITIES, oddityIndex, placeOddities } from './oddities.js';
 import { createRevenge } from './revenge.js';
 import { earthAxes, shadowOf, skyOf } from './eclipse.js';
@@ -213,6 +214,10 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   // or at once when somebody turns to Mars. Until then it is a plain ball, never made-up ground.
   let marsReady = false, marsLoad = null;
   const getMars = () => (marsLoad ??= loadMars().then((g) => bake.setMars(g)).catch((e) => console.warn('Measured Mars not available, it is made up:', e)).finally(() => { marsReady = true; }));
+  const rich = !LOW && !matchMedia('(pointer: coarse)').matches;     // the upper of the two levels of detail
+  // the other worlds somebody has mapped: a small picture each at first, the large maps when one comes near (see nearWorlds)
+  const worlds = createWorlds({ renderer, LOW, rich, ...(query.has('maps') && { size: Number(query.get('maps')) }) }); let smallReady = false;
+  worlds.preview.catch((e) => console.warn('Maps of the moons not available, they are made up:', e)).finally(() => { smallReady = true; });
   const toPaint = () => bakeQueue.length - (!marsReady && bakeQueue.some((b) => b.i === MARS));      // what is only waiting for them does not count
   const ORBIT_SEG = 256, MARS = sim.index.get('Mars');
   const tmpSpin = new THREE.Vector3(), qSpin = new THREE.Quaternion();
@@ -314,10 +319,11 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   // Paint one body's textures per frame so the page never freezes (matters a lot on CPU rendering).
   const bakeTotal = bakeQueue.length;
   function paintNext() {
-    const next = bakeQueue.findIndex((b) => (earthReady || b.i !== EARTH) && (marsReady || b.i !== MARS));
+    const next = bakeQueue.findIndex((b) => (earthReady || b.i !== EARTH) && (marsReady || b.i !== MARS) && (smallReady || !hasMap(b.def)));
     if (next < 0) return;
     const [b] = bakeQueue.splice(next, 1), def = b.def;
-    const tex = bake(def.tex in TEX ? def : { ...def, tex: 'grayrock' }, (sim.isMoon[b.i] || def.dwarf ? 1024 : b.i === EARTH ? 4096 : 2048) * TEX_SCALE);
+    if (hasMap(def) && worlds.small(def.name)) { mapWorld(b); return; }
+    const tex = bake(def.tex in TEX ? def : { ...def, tex: 'grayrock' }, (sim.isMoon[b.i] || def.dwarf ? 1024 : b.i === EARTH || b.i === MARS ? 4096 : 2048) * TEX_SCALE);
     const mat = new THREE.MeshStandardMaterial({ map: tex.map, metalness: 0, roughness: 1 });
     if (tex.normalMap) mat.normalMap = tex.normalMap;
     // roughness lives in the albedo texture's alpha channel (shiny oceans, matte land)
@@ -328,6 +334,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     };
     if (b.i === EARTH) mat.customProgramCacheKey = () => 'earth'; // or three.js would take the shader of the planet painted before it
     if (b.i === EARTH) shade.patch(mat);
+    if (b.i === MARS && !LOW && bake.hasMars()) mapMars(b, mat, tex);
     b.mesh.material.dispose();
     b.mesh.material = mat; b.rt = tex.rt; b.nrt = tex.nrt;
     if (tex.clouds) {
@@ -336,6 +343,45 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       b.clouds.scale.setScalar(1.012); b.clouds.renderOrder = 1;
       b.tilt.add(b.clouds);
     }
+  }
+
+  // --- worlds as they were mapped (worlds.js) --------------------------------------------------------------
+  const fineGeo = LOW ? sphereGeo : new THREE.SphereGeometry(1, 384, 192);        // so that the edge of a globe that fills the picture stays round
+  function mapWorld(b) {
+    const w = WORLDS[b.def.name], u = worldUniforms(), mat = patchWorld(new THREE.MeshStandardMaterial({ map: worlds.small(b.def.name), metalness: 0, roughness: 1 }), u, LOW);
+    u.uRough.value = w.rough ?? 0; u.uTexel.value = 2 * Math.PI / 512; u.uSteps.value = rich ? 18 : 10; u.uMoonlike.value = w.dusty ?? 1; u.uPits.value = w.pits ?? 0.5;
+    b.mesh.material.dispose(); b.mesh.material = mat; b.world = { u, mat, full: null, version: 0 };
+  }
+  // Mars keeps the picture the baker paints for it (it may turn green); its slopes and shadows are the measured ones
+  function mapMars(b, mat, tex) {
+    const u = worldUniforms(); mat.normalMap = null; mat.onBeforeCompile = () => {}; patchWorld(mat, u, false);
+    u.uPits.value = WORLDS.Mars.pits; u.uGain.value = WORLDS.Mars.gain; u.uMoonlike.value = 0.6; u.uSteps.value = rich ? 18 : 10; u.uTexel.value = 2 * Math.PI / tex.map.image.width; u.tKm.value = bake.marsKm(); u.uHasKm.value = 1; u.uKmIs.value = 1 / b.def.radiusKm;
+    b.world = { u, mat, full: null, version: 0, own: true };
+  }
+  function dress(b, e) {
+    if (b.world.own) { b.world.u.tSlope.value = e?.slope ?? null; b.world.u.uHasSlope.value = e?.slope ? 1 : 0; b.world.full = e; b.world.version = e?.version ?? 0; worlds.settled(e); return; }
+    const { u, mat } = b.world, map = e?.map ?? worlds.small(b.def.name);
+    mat.map = map; u.uTexel.value = 2 * Math.PI / map.image.width; u.tSlope.value = e?.slope ?? null; u.uHasSlope.value = e?.slope ? 1 : 0; u.tKm.value = e?.km ?? null; u.uHasKm.value = e?.km ? 1 : 0;
+    b.world.full = e; b.world.version = e?.version ?? 0; bake.setWorld(b.def.name, e && { map: e.map, km: e.km }); worlds.settled(e);
+  }
+  const mapsOf = (i) => { const def = BODIES[i]; if (!def || !(def.name in WORLDS)) return null; return worlds.near(def.name, def.radiusKm * 1000); };
+  const waiting = (i) => { const e = hasMap(BODIES[i]) ? worlds.peek(BODIES[i].name) : null; return !!e && !e.failed && (!e.ready || bodies[i].world?.full !== e); };
+  const invTurn = new THREE.Quaternion();
+  function nearWorlds() {
+    const pxPerRad = innerHeight / 2 / Math.tan((camera.fov * Math.PI) / 360), on = pilot.state.on;
+    for (const b of bodies) {
+      if (b.i && !b.sun) {
+        const px = b.group.visible ? radiusOf(b.i) / Math.max(camera.position.distanceTo(b.group.position), 1e-9) * pxPerRad : 0; b.px = px;
+        const geo = px > 200 ? fineGeo : sphereGeo; if (b.mesh.geometry !== geo) { b.mesh.geometry = geo; if (b.clouds) b.clouds.geometry = geo; if (b.atmo) b.atmo.geometry = geo; }
+      }
+      if (!b.world) continue;
+      const close = b.px > 70 || (on && (pilot.state.nearest === b.i && pilot.state.alt < 40 * b.radiusAU || pilot.state.aim === b.i)), e = close ? mapsOf(b.i) : worlds.peek(b.def.name);
+      if (e?.ready && (b.world.full !== e || b.world.version !== (e.version ?? 0))) dress(b, e);
+      if (e?.ready && b.px > 260) worlds.sharpen(e);
+      if (b.world.own) b.world.u.uWet.value = b.def.terra?.wet ? 1 : 0;
+      b.world.u.uSunL.value.copy(sunPos).sub(b.group.position).normalize().applyQuaternion(b.mesh.getWorldQuaternion(invTurn).invert());
+    }
+    worlds.tidy((name) => { const b = bodies[sim.index.get(name)]; return b.px > 40 || (on && pilot.state.nearest === b.i) || hold; }, (e) => dress(bodies[sim.index.get(e.name)], null));
   }
 
   // --- Mars, made habitable (terraform.js, invented) ---------------------------------------------------
@@ -1003,10 +1049,10 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       if (Math.abs(turn) <= spinCap) b.spin = towards(b.spin, spinNow(b), 1.5 * dtReal);
     }
     for (const o of odds) o.spin += Math.max(-0.5 * spinCap, Math.min(0.5 * spinCap, (2 * Math.PI * advanced * 86400) / o.def.spinS));
-    if (grudge.on) { // the heart (at +x of the globe) looks at the Earth all the way
+    if (grudge.on) { // the heart (at +x of the made-up globe; on the real one opposite Charon, at -x) looks at the Earth all the way
       const p = sim.pos, a = 3 * EARTH, c = 3 * PLUTO;
       tmp.set(p[a] - p[c], p[a + 2] - p[c + 2], p[c + 1] - p[a + 1]).applyQuaternion(tmpQ.copy(bodies[PLUTO].tilt.quaternion).invert());
-      bodies[PLUTO].spin = Math.atan2(-tmp.z, tmp.x);
+      bodies[PLUTO].spin = Math.atan2(-tmp.z, tmp.x) + (bodies[PLUTO].world ? Math.PI : 0);
     }
     computeDisplay(); goAlong();
     if (pilot.state.on) {
@@ -1216,7 +1262,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   if (query.has('terraform')) getMars().then(() => terraform(query.get('terraform') || 1000, 0));
   if (params.swarm) toggleSwarm();
 
-  const planetKey = (i) => `sun/${i}${i === MARS ? `@${bake.hasMars() ? terra.version : 'made up'}` : ''}`;       // (another ground after every change)
+  const planetKey = (i) => `sun/${i}${i === MARS ? `@${bake.hasMars() ? terra.version : 'made up'}` : hasMap(BODIES[i]) && bodies[i].world?.full ? '@mapped' : ''}`;       // (another ground after every change)
   const api = {
     scene, camera, controls, sim, params, bodies, U, EARTH,
     onPick: null,          // set by the page: a body was chosen in the menu (the page brings the camera here first)
@@ -1296,6 +1342,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     eclipseSky, shadowNow, markEclipse, chaseShadow(on = true) { chase = on ? { up: null } : null; }, get chasing() { return !!chase; },
     // the clock alone goes on by so many seconds while someone stands on the ground (the globe is turned again on leaving)
     pass(seconds) { sim.advance(seconds / 86400); handleCollisions(); },
+    mapsOf: (i) => mapsOf(i)?.done.then((e) => { if (e.ready && bodies[i].world) dress(bodies[i], e); }) ?? null, waiting,      // the large maps of a world: a promise; are they on their way?
     settle,                // every globe turned to where it is at the current date, at once
     earthMaps,             // settled when the Earth's maps are there, or are known not to come
     // a laser shot from the ship: returns the body hit (or -1); the beam is drawn for a moment
@@ -1333,6 +1380,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     paint() {
       if (!marsLoad && pilot.state.on && (pilot.state.nearest === MARS || pilot.state.aim === MARS)) getMars();
       if (bakeQueue.length) paintNext();
+      nearWorlds();
     },
     hudTick() { if (infoTick-- <= 0) { updateHud(); infoTick = 8; } },
     key(e) {
