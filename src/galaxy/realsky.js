@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { EQ2SCENE, eqDir, temperatureFromBV, apparentMag, aberrateView, PC_LY, RAD } from './skymath.js';
 import { REL_GLSL, relUniforms } from './relativity.js';
+import { HDR } from '../common/picture.js';
 
 const PC = 1e-3; // one parsec in scene units (kpc)
 const ASSETS = `${import.meta.env?.BASE_URL ?? '/'}sky/`;
@@ -13,14 +14,18 @@ const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a
 const additive = { transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
   blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 
+// The map of the Milky Way has a grey floor (0.12) where the sky between the stars should be black: taken off, and the
+// rest gets more contrast. The black hole bends the same picture, so both use this.
+export const MILKYWAY_GLSL = /* glsl */`vec3 milkyWay(vec3 c) { return pow(max(c - 0.121, 0.0) * 1.2, vec3(1.3)) * 1.65; }`;
+
 // Stars: a point whose size and brightness follow the apparent magnitude at the camera's own position.
 export function starMaterial(rel) {
   return new THREE.ShaderMaterial({
-    uniforms: { uLimit: { value: 6.5 }, uPx: { value: 1 }, uFade: { value: 1 }, ...rel },
+    uniforms: { uLimit: { value: 6.5 }, uPx: { value: 1 }, uFade: { value: 1 }, uHdr: HDR, ...rel },
     vertexShader: /* glsl */ `
       attribute float aMag; attribute float aTemp;
-      uniform float uLimit; uniform float uPx; uniform float uFade;
-      varying vec3 vCol; varying float vA; varying float vCore;
+      uniform float uLimit; uniform float uPx; uniform float uFade; uniform float uHdr;
+      varying vec3 vCol; varying float vA; varying float vCore; varying float vHot;
       ${REL_GLSL}
       void main(){
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
@@ -33,20 +38,22 @@ export function starMaterial(rel) {
         float dm = uLimit - m;
         vA = clamp(0.2 + 0.8 * dm, 0.0, 1.0) * uFade;
         vCore = clamp(dm * 0.22, 0.0, 1.0);
-        vCol = mix(vec3(1.0), bbColor(aTemp * doppler), uBeta > 0.0 ? 0.8 : 0.55); // eyes see star colours as pale tints
-        gl_PointSize = clamp(1.7 + 0.95 * dm, 1.7, 26.0) * uPx;
+        vCol = mix(vec3(1.0), bbColor(aTemp * doppler), uBeta > 0.0 ? 0.8 : mix(0.55, 0.85, uHdr)); // eyes see star colours as pale tints; on a photograph they are in the glow
+        // where light above white is kept a star stays a point, and the glow round it says how bright it is
+        gl_PointSize = (uHdr > 0.5 ? clamp(1.9 + 0.42 * dm, 1.9, 9.0) : clamp(1.7 + 0.95 * dm, 1.7, 26.0)) * uPx;
+        vHot = uHdr * (0.5 * clamp(dm * 0.5, 0.0, 1.0) + 1.0 * clamp(dm - 1.5, 0.0, 10.0));
         // a star the camera sits on: 32-bit positions cannot place it better than a millionth of its distance from the Sun
         if (vA < 0.004 || d < 1e-6 * length(position) + 1e-10 || mv.z > 0.0) { gl_PointSize = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }
       }`,
     fragmentShader: /* glsl */ `
-      varying vec3 vCol; varying float vA; varying float vCore;
+      varying vec3 vCol; varying float vA; varying float vCore; varying float vHot;
       void main(){
         vec2 c = gl_PointCoord - 0.5;
         float d2 = dot(c, c) * 4.0;
         if (d2 > 1.0) discard;
         float g = exp(-d2 * 5.0) * (1.0 - d2);
-        vec3 col = mix(vCol, vec3(1.0), vCore * exp(-d2 * 14.0));  // bright stars burn out to white in the middle
-        gl_FragColor = vec4(col * (vA * g * (1.0 + 1.5 * vCore)), 1.0);
+        vec3 col = mix(vCol, vec3(1.0), vCore * exp(-d2 * 14.0) * (vHot > 0.0 ? 0.35 : 1.0));  // bright stars burn out to white in the middle
+        gl_FragColor = vec4(col * (vA * g * (1.0 + 1.5 * vCore + vHot)), 1.0);
       }`,
     ...additive,
   });
@@ -271,12 +278,12 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
     uniforms: { map: { value: null }, uOpacity: { value: 0 }, ...rel },
     vertexShader: `varying vec3 vD; varying vec3 vTint; ${REL_GLSL}
       void main(){ vD = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); float D; mv.xyz = aberrate(mv.xyz, D); vTint = dopplerTint(D, 1.0); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: /* glsl */ `uniform sampler2D map; uniform float uOpacity; varying vec3 vD; varying vec3 vTint;
+    fragmentShader: /* glsl */ `uniform sampler2D map; uniform float uOpacity; varying vec3 vD; varying vec3 vTint; ${MILKYWAY_GLSL}
       void main(){
         vec3 d = normalize(vD);
         float u = 0.5 - atan(d.y, d.x) / 6.28318530718, v = 0.5 + asin(clamp(d.z, -1.0, 1.0)) / 3.14159265359;
         vec3 c = texture2D(map, vec2(u, v)).rgb;
-        gl_FragColor = vec4(pow(c, vec3(1.3)) * 1.2 * uOpacity * vTint, 1.0);
+        gl_FragColor = vec4(milkyWay(c) * uOpacity * vTint, 1.0);
       }`,
     side: THREE.BackSide, depthWrite: false, depthTest: false,
   }));

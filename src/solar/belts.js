@@ -99,6 +99,8 @@ void main(){
   // From deep inside a belt is all around, and only a faint background.
   float wide=a/uDist;
   vCol=aCol.rgb*uFade*smoothstep(0.02,0.15,wide)*(1.0-0.8*smoothstep(10.0,60.0,wide));
+  // a few large ones and very many small ones, like the real belts, instead of equal dots
+  float big=fract(sin(aAng.x*91.7+aAng.z*47.3)*4375.85); vCol*=0.22+1.5*pow(big,7.0);
 }`;
 const FRAG = /* glsl */ `
 #include <logdepthbuf_pars_fragment>
