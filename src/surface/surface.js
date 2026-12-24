@@ -34,7 +34,9 @@ import { createCar } from './car.js';
 import { createSpeedTrap } from './speedtrap.js';
 import { createDescent } from './descent.js';
 import { createHand } from '../game/hand.js';
+import { buzz } from '../game/feel.js';
 import { createSfx } from '../game/sfx.js';
+import { createOuting } from '../game/outing.js';
 import { NO_ROOM } from '../game/words.js';
 import { airDensity } from './car-physics.js';
 import { createOthers, HULL } from './others.js';
@@ -83,7 +85,7 @@ function rayAABB(o, d, minX, minY, minZ, maxX, maxY, maxZ) {
   return t0;
 }
 
-export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, minds = createMinds(), voice = null, visitors = null } = {}) {
+export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, minds = createMinds(), voice = null, visitors = null, expedition = null } = {}) {
   const LOW = low ?? detectLow(renderer);
   let sayEnd = 0;           // S.t when the last message has been read; key hints wait for it
   const say = (text, s = 4) => { sayEnd = S.t + s; hud?.say?.(text, s); };
@@ -138,7 +140,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   overlay.add(fader);
   const car = createCar({ scene, low: LOW, camera, hooks: {
     say, sayOnce: (...a) => sayOnce(...a), puff: (...a) => puff(...a), soundOn: () => !!hud?.soundOn?.(), event: (e) => S.events.push(e), pushed: (c) => pushed(c),
-    fell(t) { t.alive = false; S.world.trees.kill(t); }, crush: (r) => crush(r), houses: (x, z, r, y) => [...town.solids(x, z, r), ...(S.world.life?.solids(x, z, r, y) ?? [])], trap: () => trap.at, ranOver() { trap.destroy(); say(TRAP_DOWN, 6); },
+    fell(t) { t.alive = false; S.world.trees.kill(t); }, crush: (r) => crush(r), houses: (x, z, r, y) => [...town.solids(x, z, r), ...(S.world.life?.solids(x, z, r, y) ?? []), ...(outing?.solids(x, z, r) ?? [])], trap: () => trap.at, ranOver() { trap.destroy(); say(TRAP_DOWN, 6); },
     deck: (x, z, y) => (S.back ? null : S.world.life?.deck(x, z, y) ?? null),
   } });
   const trap = createSpeedTrap({ scene, low: LOW, hooks: { say, puff: (...a) => puff(...a), H: (x, z) => S.world.terrain.meshAt(x, z), photo, event: (e) => S.events.push(e) } });
@@ -353,7 +355,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     for (const b of w.boulders) b.carry(m);
     w.creatures.carry(m, turned); w.life?.carry(m, turned); particles.carry(go); scorches.carry(M); beam.hide(); car.carry(m, Q); trap.carry(M, Q);
     for (const k of w.skins) { const u = k.ground.userData.u; if (u.uPhoto) { const q = atHome(S.pos.x, S.pos.z); u.uPhoto.value.x = w.place.ox + q[0] - S.pos.x; u.uPhoto.value.y = w.place.oz + q[1] - S.pos.z; } }
-    hand.clear(); descent.reframe(to);
+    outing?.carry(M, Q); hand.clear(); descent.reframe(to);
     S.sunTurned += 2 * Math.acos(Math.min(1, Math.abs(Q.w)));
   }
 
@@ -391,7 +393,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   let marked = [], markT = 0;
   function mapMarks(dt) {
     if ((markT -= dt) <= 0) {
-      markT = 0.25; const kind = { ship: 'ship', rover: 'rover', item: 'item', visitor: 'visitor', sage: 'folk', alien: 'animal', animal: 'animal' };
+      markT = 0.25; const kind = { ship: 'ship', rover: 'rover', item: 'item', find: 'find', ruin: 'ruin', visitor: 'visitor', sage: 'folk', alien: 'animal', animal: 'animal' };
       marked = things().filter((t) => kind[t.what] && !t.dangerous && t.what !== 'ship').map((t) => ({ what: kind[t.what], name: t.what === 'visitor' ? t.name : null, p: t.p }));
       if (S.spec.kind !== 'gas') marked.unshift(...tops.list.map((t) => ({ what: 'summit', name: t.name, p: t.cross?.position ?? t })));
       marked.unshift(...(S.world.towers?.marks.list ?? []).map((m) => ({ what: 'sight', name: m.name, p: m })));
@@ -471,6 +473,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     const d = shipWay().m; if (d < 40) { sayOnce('shiphere', 'The ship is right here. It is the tall one.', 2.5, 3); return false; }
     const to = parking();
     if (!to) { sayOnce('shipno', 'The ship finds nowhere level and dry to land here. Try a little further on.', 4, 4); return false; }
+    outing?.on && expedition.called();
     say(`You press the remote. ${farAs(d)} away, two lights blink, and the ship is on its way.`, 5);
     S.incoming = { t: 0, T: 7, to, high: Math.min(600, 0.05 * S.hf.R) }; ship.position.copy(S.incoming.to); ship.position.y += S.incoming.high; ship.quaternion.setFromEuler(new THREE.Euler(0, S.yaw + 0.6, 0)); ship.visible = true; car.again();
     return { distM: Math.round(d), seconds: S.incoming.T };
@@ -626,7 +629,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
     });
     if (car.here) car.leave();
-    clearTops(); others?.clear(); trap.stop(); ship.visible = false; S.items = [];
+    clearTops(); outing?.leave(); others?.clear(); trap.stop(); ship.visible = false; S.items = [];
     w.terrain?.dispose(); w.water?.dispose(); w.creatures?.dispose(); w.trees?.dispose(); w.near?.dispose(); w.town?.dispose(); w.life?.dispose(); w.towers?.dispose(); w.air?.dispose(); w.signs?.dispose(); w.planting?.dispose(); S.ride = null;
     S.world = S.mind = S.folk = null;
   }
@@ -805,6 +808,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     sky.group.scale.setScalar(1);
     if (post) { post.uniforms.uFade.value = 1; post.uniforms.uReach.value = 2e5; post.uniforms.uMist.value.w = 0; if (post.volume) post.volume.on = 0; }
     resize();
+    outing?.enter(ship.position, { seed: S.spec.seed, kind: S.spec.kind, R: S.hf.R, deck: S.spec.kind === 'gas' ? PLATFORM_R : null });
     S.panel = '';
     updatePanel(true);
     S.later = verdict ? TX.welcome(S.spec) : null; say(verdict ?? TX.welcome(S.spec), 7);
@@ -833,15 +837,21 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     S.woken = { t: 0, text: pick(kind === 'wise' ? people().caught : CAUGHT[kind] ?? CAUGHT.stalker), by: c }; S.keys.clear(); S.goal = S.ctrl = null; S.vel.set(0, 0, 0);
     S.events.push({ type: 'caught', by: c.name ?? c.sp.name });
   }
+  // out of air on an expedition: the same way back, from wherever one is
+  function faint() {
+    if (S.woken) return; if (car.driving) { car.getOut(); }
+    if (S.spec.kind !== 'gas' && !S.incoming && shipWay().m >= 1500) { const to = parking(); if (to) { ship.position.copy(to); ship.visible = true; car.again(); } }
+    S.woken = { t: 0.65, text: S.gasped ?? '', by: null, faint: true }; S.keys.clear(); S.goal = S.ctrl = null; S.vel.set(0, 0, 0);
+  }
   function wake(dt) {
     const w = S.woken; if (!w) return; const was = w.t; w.t += dt; S.keys.clear(); S.vel.x = S.vel.z = 0;
     const u = fader.material.uniforms; u.uCol.value.setRGB(0.05 * Math.max(0, 1 - 2 * w.t), 0, 0); u.uA.value = w.t < 1.6 ? THREE.MathUtils.clamp((w.t - 0.35) / 0.3, 0, 1) : Math.max(0, 1 - (w.t - 1.6) / 1.4);
-    if (w.t < 0.65) { const b = w.by.body, p = b.toWorld(b.P[w.by.sp.rig.head], new THREE.Vector3()), dx = S.pos.x - p.x, dz = S.pos.z - p.z, a = Math.atan2(dx, dz) - S.yaw, k = Math.min(1, dt * 12); S.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * k; S.pitch += (THREE.MathUtils.clamp(Math.atan2(p.y - S.pos.y - EYE, Math.max(0.5, Math.hypot(dx, dz))), -1, 0.8) - S.pitch) * k; }      // one looks it in the eye
+    if (w.t < 0.65 && w.by) { const b = w.by.body, p = b.toWorld(b.P[w.by.sp.rig.head], new THREE.Vector3()), dx = S.pos.x - p.x, dz = S.pos.z - p.z, a = Math.atan2(dx, dz) - S.yaw, k = Math.min(1, dt * 12); S.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * k; S.pitch += (THREE.MathUtils.clamp(Math.atan2(p.y - S.pos.y - EYE, Math.max(0.5, Math.hypot(dx, dz))), -1, 0.8) - S.pitch) * k; }      // one looks it in the eye
     if (was < 0.9 && w.t >= 0.9) {
       // to the ship, if that is within walking distance; otherwise whoever it was has simply gone
       const d = shipWay().m; if (S.spec.kind === 'gas') S.pos.copy(S.spawn);
       else if (d > 7 && d < 1500) { const a = Math.atan2(S.pos.x - ship.position.x, S.pos.z - ship.position.z); for (let k = 0; k < 16; k++) { const b = a + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.4, x = ship.position.x + Math.sin(b) * 5.2, z = ship.position.z + Math.cos(b) * 5.2; if (S.hf.H(x, z) > waterAt(x, z) + 0.2) { S.pos.set(x, floorAt(x, z), z); break; } } S.yaw = Math.atan2(S.pos.x - ship.position.x, S.pos.z - ship.position.z) + 2.4; }
-      S.grounded = true; S.pitch = 0.5; S.peace = 15; S.world.creatures.scatter(S.pos); say(w.text, 9);
+      S.grounded = true; S.pitch = 0.5; S.peace = 15; S.world.creatures.scatter(S.pos); say(w.text + (outing?.on && !w.faint && expedition.dropAll() ? ' Your bag is still out there. It had finds in it.' : ''), 9);
     }
     if (w.t > 0.9) S.pitch += (0 - S.pitch) * Math.min(1, dt * 1.2);
     if (w.t > 3) { S.woken = null; u.uA.value = 0; updatePanel(true); }
@@ -1081,6 +1091,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (e.code === 'KeyO' && trap.object()) return;
     if (e.code === 'KeyM') { hud?.toggleSound?.(); return; }
     if (e.code === 'KeyK' && !e.ctrlKey && !e.metaKey) { zoomMap(); return; }
+    if (e.code === 'KeyX' && outing?.on) { outing.scan(); return; }
     if (e.code === 'KeyN') { S.events.push({ type: 'mountains' }); return; }
     if (visitors?.key(e.code)) return;
     if (car.driving) {
@@ -1159,7 +1170,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (!S.active) return false;
     if (now && !S.lift && S.spec.kind !== 'gas' && (S.incoming || shipWay().m > 60)) {
       const to = parking() ?? S.incoming?.to ?? new THREE.Vector3(S.pos.x, Math.max(S.hf.H(S.pos.x, S.pos.z), waterAt(S.pos.x, S.pos.z)), S.pos.z);
-      S.incoming = null; ship.position.copy(to); ship.quaternion.setFromEuler(new THREE.Euler(0, S.yaw + 0.6, 0)); ship.visible = true;
+      outing?.on && expedition.called(); S.incoming = null; ship.position.copy(to); ship.quaternion.setFromEuler(new THREE.Euler(0, S.yaw + 0.6, 0)); ship.visible = true;
     }
     if (!now && !nearShip()) { sayOnce('far', 'Walk back to your ship (within 6 m) to take off.', 3, 3); return false; }
     if (!now && car.driving && S.vel.length() > 2) { sayOnce('far', 'Stop first, then take off.', 3, 3); return false; }
@@ -1211,6 +1222,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       updatePanel(true);
       return true;
     }
+    if (outing?.use()) { updatePanel(true); return true; }
     if (board()) return true;
     if (pets.use()) return true;
     const cl = S.world.creatures.list, folk = people();
@@ -1224,11 +1236,11 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       S.talkN++; w.speak = 4;
       // (tea and lessons stay what they are)
       if (own || k === 0 || !talks()) plain(); else { say(`${w.name} lifts the lantern and considers you.`, 3.5); aloud(w, 'talk', plain); }
-      deed('greeted', w.name, true); if (!own && k === 0) deed('tea', w.name, true);
+      outing?.note(folk.name, true); deed('greeted', w.name, true); if (!own && k === 0) deed('tea', w.name, true);
       return true;
     }
     const a = nearestAnimal();
-    if (a) { say(`${fieldNote(a, S.spec.g)} ${greeting(a, pick)}`, 11); return true; }
+    if (a) { outing?.note(a.sp.name); say(`${fieldNote(a, S.spec.g)} ${greeting(a, pick)}`, 11); return true; }
     const local = S.world.life?.near(S.pos); if (local) { S.met = (S.met ?? 0) + 1; say(`${S.world.life.talk(local)}${S.met === 1 && local.kind === 'person' ? ' (The streets, rails, benches and bridges here are real. The people and what they say are made up.)' : ''}`, local.kind === 'animal' ? 11 : 8); return true; }
     if (takeLift()) return true;
     if (quiet) return false;
@@ -1660,7 +1672,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (nearShip()) hint = 'T: take off';
     if (car.driving) hint = 'E: get out'; else if (car.dist(S.pos) < 3.4) hint = 'E: drive the rover';
     const it = car.driving ? null : nearest(S.items, 2.6, (i) => i.resting);
-    if (it) hint = `E: pick up the ${it.id}`;
+    const found = outing?.hint(car.driving); if (it) hint = `E: pick up the ${it.id}`; else if (found) hint = found;
     else if (!car.driving && car.dist(S.pos) >= 3.4) {
       if (pets.hint()) hint = pets.hint();
       else if (wd.creatures.wild && nearest(wd.creatures.list, 20, (c) => c.kind === 'wise')) hint = 'E: say hello, politely';
@@ -1679,12 +1691,22 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
         sayOnce('wisehello', `${c.name} (${people().name}): “${remark(c, known ?? pick(people().hello).replace('{n}', String(2 + Math.floor(Math.random() * 6))), known ? 'memory' : 'hello')}”`, 7, 20);
       }
     }
+    if (outing) goOut(dt);
     drawMap(dt);
     S.panelT -= dt;
     if (S.panelT <= 0) { S.panelT = 0.5; passing(); judge(); townSign(); if (S.t >= sayEnd) speakUp(); updatePanel(); }
     return S.events.shift() || null;
   }
 
+  // an expedition (src/game): air, finds, and what there is to say about them
+  function goOut(dt) {
+    const still = expedition.hold || S.glide || S.lift || S.woken || S.incoming || S.fall > 0, v = Math.hypot(S.vel.x, S.vel.z), end = outing.update(dt, { free: !!still, ship: nearShip(), ride: car.driving, run: v > 2.2 * walkSpeed() / (S.keys.has('ShiftLeft') || S.keys.has('ShiftRight') ? RUN : 1) });
+    for (let e; (e = expedition.next());) {
+      const text = outing.words(e); if (e.what === 'faint') S.gasped = text; else if (text) say(text, e.what === 'air' ? 4 : 5);
+      if (e.what === 'air') { sfx.gasp(); buzz(e.left < 60 ? [60, 60, 60] : 40); } S.events.push({ type: 'expedition', ...e });
+    }
+    if (end === 'faint') faint();
+  }
   // Everything that moves by itself. alt: how far below it all is (from the ship)
   function liveWorld(dt, alt = 0) {
     const wd = S.world, spec = S.spec;
@@ -1758,7 +1780,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     car.block(p);
     const w = S.world;
     if (w.town) town.collide(p);
-    w.life?.push(p);
+    w.life?.push(p); for (const o of outing?.solids(p.x, p.z, 3) ?? []) { const rx = p.x - o.x, rz = p.z - o.z, dd = Math.hypot(rx, rz), rr = o.r + 0.3; if (dd < rr && p.y < o.top) { p.x = o.x + rx / (dd || 1) * rr; p.z = o.z + rz / (dd || 1) * rr; } }
     w.creatures?.collide(p);
     {
       for (const r of rocksOf(w)) {
@@ -1796,7 +1818,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (!S.active) return;
     const s = S.spec, T = S.tally;
     const keys = car.driving ? ['WASD drive', 'Shift booster', 'Space brake', 'C view', 'L lights', 'R upright', 'M sound', 'F/click zap'] : S.swimming && POST ? ['WASD swim', 'C dive', 'Space up', 'F/click zap'] : ['WASD walk', 'Shift run', 'Space jump', 'F/click zap'];
-    if (S.hint) keys.unshift(`<b>${S.hint}</b>`);
+    if (outing?.on) keys.unshift('X scan'); if (S.hint) keys.unshift(`<b>${S.hint}</b>`);
     if (!car.driving) {
       if (S.inventory.length) keys.push('G drop');
       keys.push('P dump', 'H drink');
@@ -1909,6 +1931,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     const out = [{ what: 'ship', id: 'ship', p: ship.position }];
     if (car.here && !car.driving) out.push({ what: 'rover', id: 'rover', p: car.position(new THREE.Vector3()) });
     for (const it of S.items) if (it.alive && it.resting) out.push({ what: 'item', id: it.id, p: it.mesh.position });
+    if (outing?.on) out.push(...outing.marks());
     if (trap.at) out.push({ what: 'speed camera', id: 'speedcamera', p: trap.at });
     out.push(...S.world.life?.around() ?? []);
     S.world.creatures.list.forEach((c, k) => { if (c.alive) out.push({ what: c.kind === 'wise' ? 'sage' : 'alien', id: `${c.kind}-${k}`, name: c.name ?? c.sp.name, ...(c.young && { young: true }), ...(c.pet && { yours: true }), ...((c.hunter || c.sp.genome?.defends || c.kind === 'wise' && S.world.creatures.wild) && { dangerous: true }), p: c.obj ? c.obj.position : c.mesh.position }); });
@@ -1957,6 +1980,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       case 'upright': return car.driving && car.reset();
       case 'object': return trap.object();
       case 'lift': return takeLift();
+      case 'scan': return !!outing?.scan();
       case 'jump': return jump();
       case 'drop': return dropItem();
       case 'kidnap': return pets.use();
@@ -1982,7 +2006,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   }
 
   // landing by hand (src/game): what it has to know about the ground here
-  const hand = createHand({ scene, ship, low: LOW, sfx: createSfx({ on: () => !!hud?.soundOn?.() }), calm: () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+  const sfx = createSfx({ on: () => !!hud?.soundOn?.() });
+  const hand = createHand({ scene, ship, low: LOW, sfx, calm: () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
     ground: () => ({ g: S.spec.g, air: airDensity(S.spec), colour: S.spec.kind === 'gas' || S.spec.kind === 'city' ? null : [...S.spec.colors.ground] }), day: () => S.day ?? 1, pixels: () => renderer.domElement.height,
     floor: (x, z) => (S.spec.kind === 'gas' ? (Math.hypot(x, z) < PLATFORM_R ? 0 : -14) : Math.max(S.hf.H(x, z), waterAt(x, z)) - 0.05),
     clear(x, z) {
@@ -1995,6 +2020,13 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       const p = at.clone(); p.y += 2; ship.userData.hull.color.set(0x55504a);
       particles.burst(p, LOW ? 160 : 420, 17, [0xfff2c0, 0xffb347, 0xff6a1f, 0x8a3a1a], at.y, 3.2, 0.9); particles.burst(p, LOW ? 40 : 90, 9, [0xff4fa3, 0x45c8ff, 0xffe14d, 0x57e06c], at.y, 5, 1.4);
     } });
+  const outing = expedition && createOuting({ exp: expedition, host: { scene, low: LOW, sfx, say, pos: S.pos, keys: () => !document.body.classList.contains('touch'), changed: () => updatePanel(true),
+    H: (x, z) => (S.spec.kind === 'gas' ? 0 : Math.max(S.hf.H(x, z), waterAt(x, z))), burst: (x, z, colour) => puff(tmpV.set(x, S.pos.y + 0.6, z), [colour, 0xffffff], LOW ? 20 : 50, 1.8, 1.6, 0.6),
+    spot(x, z, room) {
+      if (Math.hypot(x - S.spawn.x, z - S.spawn.z) < room + 2 || Math.hypot(x - ship.position.x, z - ship.position.z) < room + 3 || car.dist({ x, z }) < room + 3) return false; if (S.spec.kind === 'gas') return true;
+      const h = S.hf.H(x, z); if (h < waterAt(x, z) + 0.4 || S.world.town && town.solids(x, z, room + 3).length || S.world.towers && !(S.world.towers.free(x, z, room + 2) && S.world.towers.edge(x, z) > 24)) return false;
+      const e = Math.max(1.5, 0.7 * room); return [[e, 0], [-e, 0], [0, e], [0, -e]].every(([p, q]) => Math.abs(S.hf.H(x + p, z + q) - h) < (room > 4 ? 0.22 : 0.5) * e) && rocksOf(S.world).every((r) => !r.alive || r.s < 0.4 || Math.hypot(r.x - x, r.z - z) > r.s + Math.min(room, 4));
+    } } });
   const descent = createDescent({ hand, SUN_I, renderer, scene, camera, low: LOW, atmoU, cloudU, clouds, sky, env, S, ship, setAir, buildSite, disposeWorld, liveWorld, show, bodyLight,
     getPost: () => (POST ? (post ??= createPost(renderer, atmoU, cloudU, clouds?.field)) : null), cabin, arrive, render: () => render(true) });
 
@@ -2011,8 +2043,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     descent, breathe, sprout, update, render, resize, takeoff, camera, skyBodyGone, control, act, nearby, walkTo, drive, stick, look,
     // what can be done right here: use = what E would do, in a word or two (null: nothing)
     get can() {
-      const h = S.hint ?? '', use = car.driving ? 'Get out' : /drive/.test(h) ? 'Drive' : /pick up/.test(h) ? 'Pick up' : /talk/.test(h) ? 'Talk' : /notes/.test(h) ? 'Look' : /lift/.test(h) ? 'Lift' : /rescue/.test(h) ? 'Rescue' : null;
-      return { use, takeoff: nearShip(), callrover: !!car.here && !car.driving && car.dist(S.pos) > 7, callship: S.active && S.spec.kind !== 'gas' && !S.incoming && shipWay().m > 60, drop: !car.driving && S.inventory.length > 0 };
+      const h = S.hint ?? '', use = car.driving ? 'Get out' : /drive/.test(h) ? 'Drive' : /pick up/.test(h) ? 'Pick up' : /talk/.test(h) ? 'Talk' : /notes/.test(h) ? 'Look' : /lift/.test(h) ? 'Lift' : /rescue/.test(h) ? 'Rescue' : /read the/.test(h) ? 'Read' : /bag is full/.test(h) ? 'Bag full' : null;
+      return { use, scan: !!outing?.on, takeoff: nearShip(), callrover: !!car.here && !car.driving && car.dist(S.pos) > 7, callship: S.active && S.spec.kind !== 'gas' && !S.incoming && shipWay().m > 60, drop: !car.driving && S.inventory.length > 0 };
     },
     get rover() { const i = car.info(), f = trap.record; return i && f.count ? { ...i, fines: f } : i; },
     // where one is on the planet (degrees), and the ship from here: metres over the ground, degrees to the right
@@ -2029,7 +2061,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     // dev/test hooks
     _debug: {
       state: S, fire, jump, interact, dropItem, dump, drink,
-      setDetail, car, trap, deed, minimap,
+      setDetail, car, trap, deed, minimap, outing,
       setView(yaw, pitch) { S.yaw = yaw; S.pitch = pitch; },
       info: () => ({ pos: S.pos.toArray(), vel: S.vel.toArray(), grounded: S.grounded, enterMs: S.enterMs, day: S.day,
         alive: S.world?.creatures.list.filter((c) => c.alive).length, tally: { ...S.tally }, inventory: [...S.inventory] }),

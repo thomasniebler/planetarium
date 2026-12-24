@@ -591,3 +591,32 @@ body.landing :is(#flight-controls, #gravity, #facts, #help, #terraform, #speed, 
 body.touch #lander { bottom: auto; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); transform: none; width: min(300px, calc(100vw - 110px)); padding: 7px 11px 6px; }
 body.touch #lander b { font-size: 16px; }
 body.touch.landing #top { top: calc(max(10px, env(safe-area-inset-top)) + 122px); } body.touch.landing #top :is(.date, h1, nav) { display: none; }
+
+/* expedition into the unknown (src/game): the gauge while one is out, the office, and the dark when the air runs out */
+#trip-gauge { position: fixed; z-index: 5; top: 72px; right: 278px; width: 300px; box-sizing: border-box; padding: 8px 14px; border-radius: 12px; border: 1px solid rgba(140,190,230,.35); background: rgba(8,14,24,.78); color: #eef4fb; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
+#trip-gauge[hidden], #trip-gauge [hidden], body.landing #trip-gauge, body.office #trip-gauge, body.touch.menu #trip-gauge, body.encounter #trip-gauge { display: none; }
+#trip-gauge div { display: grid; grid-template-columns: 34px 1fr 40px; align-items: center; gap: 8px; height: 20px; }
+#trip-gauge span { font-size: 12px; color: #b7c4d6; } #trip-gauge b { font-size: 15px; text-align: right; font-variant-numeric: tabular-nums; }
+#trip-gauge u { position: relative; height: 8px; border-radius: 4px; background: rgba(255,255,255,.16); text-decoration: none; }
+#trip-gauge s { display: block; height: 100%; border-radius: 4px; background: #45c8ff; } #trip-gauge .xp-fuel s { background: #63e6a0; }
+#trip-gauge s[data-is=mind] { background: #ffd166; } #trip-gauge s[data-is=bad] { background: #ff6a55; }
+#trip-gauge i { position: absolute; top: -3px; width: 2px; height: 14px; margin-left: -1px; background: #fff; }
+#trip-gauge p { margin: 3px 0 0; font-size: 12px; line-height: 1.3; color: #d3deec; } #trip-gauge p[data-is=bad] { color: #ff8674; }
+#xp-dark { position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 18%, rgba(2,4,10,.96) 82%); transition: opacity .3s; }
+body.expedition :is(#terraform, #oops, #table-buttons) { display: none !important; }
+#expedition { position: fixed; z-index: 31; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(620px, calc(100vw - 24px)); max-height: min(88vh, 760px); max-height: min(88dvh, 760px); overflow-y: auto; overscroll-behavior: contain; background: #0d1422; border: 1px solid #3b5a7c; border-radius: 14px; color: var(--ink); }
+#expedition[hidden] { display: none; }
+#expedition header { position: sticky; top: 0; display: flex; justify-content: space-between; gap: 8px; padding: 14px 8px 8px 18px; background: #0d1422; }
+#expedition h2 { margin: 0; font-size: 19px; color: var(--ink-strong); } #expedition h3 { margin: 16px 0 6px; font-size: 14px; color: var(--ink-strong); } #expedition p { margin: 4px 0; } #expedition header p { color: var(--ink-2); }
+#expedition .xp-body { padding: 0 18px 16px; }
+#expedition button { font: inherit; min-height: 44px; padding: 0 18px; color: var(--ink); background: #1a2a42; border: 1px solid #4a6d96; border-radius: 8px; cursor: pointer; touch-action: manipulation; }
+#expedition button:disabled { opacity: .45; cursor: default; }
+#expedition .xp-close { flex: none; width: 44px; padding: 0; font-size: 26px; line-height: 1; background: none; border: 0; }
+#expedition .xp-go { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; } #expedition .xp-go button:first-child { min-width: 150px; font-weight: 600; color: #1b1204; background: #ffd46a; border-color: #ffe9b0; } #expedition .xp-go .quiet { background: none; }
+#expedition ul { list-style: none; margin: 0; padding: 0; } #expedition li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #22304a; } #expedition li b { color: #ffd46a; }
+#expedition .xp-gear { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; } #expedition .xp-gear > div { display: flex; flex-direction: column; gap: 2px; padding: 10px; background: #131d30; border-radius: 10px; } #expedition .xp-gear button { margin-top: 8px; padding: 0 6px; } #expedition .xp-gear small, #expedition .xp-foot { font-size: 12px; color: var(--ink-2); } #expedition .xp-foot { margin-top: 14px; }
+#expedition .xp-result { margin-bottom: 12px; padding: 12px 14px; background: #14283a; border-radius: 10px; } #expedition .xp-result > b:first-child { font-size: 20px; color: #ffd46a; }
+body:not(.touch) #expedition { left: calc((100vw - 262px) / 2); width: min(620px, 100vw - 286px); }   /* beside the control panel */
+#ideas .idea.wide { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(130px, 32%) 1fr; grid-template-rows: auto auto 1fr; padding: 0; border-color: #ffd46a; } #ideas .idea.wide img { grid-row: 1 / -1; height: 100%; max-height: 130px; margin: 0; } #ideas .idea.wide b { padding-top: 12px; font-size: 17px; } #ideas .idea.wide small { margin: 0; padding-bottom: 10px; }
+body.touch #trip-gauge { left: max(10px, env(safe-area-inset-left)); right: auto; top: calc(max(10px, env(safe-area-inset-top)) + 96px); width: min(250px, calc(100vw - 156px)); padding: 6px 10px; }
+@media (max-height: 500px) { body.touch #trip-gauge { top: max(8px, env(safe-area-inset-top)); left: 34vw; width: 240px; } }

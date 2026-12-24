@@ -2,7 +2,7 @@
 // Plain HTML in one place, so it is easy to keep in step with the page (keys are listed as the page handles them).
 const SECTIONS = [
   ['start', 'Getting started', `
-    <p><b>What can I do here?</b> (top left; on a phone <b>Ideas</b> at the top right, or behind Menu) shows twelve things to try, each one tap away. It opens by itself on your first visit. Whatever was going on ends, and the Solar system is put back as it stands today.</p>
+    <p><b>What can I do here?</b> (top left; on a phone <b>Ideas</b> at the top right, or behind Menu) shows thirteen things to try, each one tap away. It opens by itself on your first visit. Whatever was going on ends, and the Solar system is put back as it stands today.</p>
     <p>Use <b>Search</b> (Ctrl or Cmd + K) to find a destination, view or experiment. Try Saturn, Proxima Centauri b, Kepler-22b or #12345 (internal star index). Distances are from your camera when you search. Exoplanets follow modelled orbits. If the orbit is unknown you will visit the host star. Tap a result or use ↑ and ↓ then Enter. Escape returns to the previous control. Choosing a destination leaves the current flight.</p>
     <p>Open <b>Worlds</b> to browse Earth-like candidates, planets in the habitable zone, or fictional inhabited and city worlds. Results are ordered by distance to their host, with pages and a name filter. Switch scope to include generated nearby planets or all HYG stars. Earth is the only confirmed inhabited world in the list.</p>
     <p>In the ship, <b>V</b> toggles the external ship view, <b>Y</b> switches between the laser and Galaxy pulse, and <b>Space</b> fires. You can also use the controls at the bottom of the view. Aim at a galaxy from outside it: it disperses and gradually reappears over 12 seconds. This is a fictional visual effect; the gravity model continues unchanged. Use <b>Beacon</b> (U, or More → Beacon on touch devices) while flying or search for Launch Earth light beacon. The cyan sphere expands at light speed in a local inertial model. With the relativistic drives the beacon uses coordinate time; cruise, warp and free camera use the separate playback speed. Clear the beacon with the same button.</p>
@@ -28,6 +28,17 @@ const SECTIONS = [
       <tr><td>Laser</td><td>hold the button and drag to aim (on foot); it fires where the middle of the picture points</td></tr>
       <tr><td>View from Earth</td><td>drag to look around, two fingers to zoom</td></tr>
     </table>`],
+  ['expedition', 'Expedition into the unknown (a game)', `
+    <p>Everything on this page can be explored freely, for as long as you like. If you want goals and some risk, open <b>What can I do here? → Expedition into the unknown</b> and press <b>Set out</b>. Then fly and land as always. What is different:</p>
+    <table>
+      <tr><td>Air</td><td>about five minutes on foot. Heat, cold, pressure and weight use it up faster, running too, the rover saves some. Next to the ship it is refilled. If it runs out, you wake up at the ship, and your bag stays out there</td></tr>
+      <tr><td>X, or Scan</td><td>sends a pulse over the ground. What it finds gets a shaft of light and a mark on the map</td></tr>
+      <tr><td>E</td><td>picks up samples, reads ruins (stay close for eight seconds) and takes notes on animals and city people</td></tr>
+      <tr><td>Fuel</td><td>every lift-off and every way costs some; the white line in the gauge is what the way home takes. Calling the ship to you costs a little. If you run dry, you are towed, and the towing service keeps your finds</td></tr>
+      <tr><td>Home</td><td>only what you bring to the Earth counts. Land by hand (<b>G</b>): like a feather it is worth ten per cent more, after a crash half of it is broken</td></tr>
+    </table>
+    <p>Points buy a bigger tank, bag and scanner in the expedition office (tap the gauge). Three assignments are always open, and finds are worth more on hard and distant worlds, less on worlds you have been to.
+    Temperature, pressure, gravity and distances are those of the page's worlds. The finds, the ruins and all the numbers of the game are invented. Your progress is kept in this browser only. Starting something else puts a trip aside, and you can go on with it later.</p>`],
   ['space', 'Flying through space', `
     <table>
       <tr><td>drag</td><td>turn around the thing in focus</td></tr>

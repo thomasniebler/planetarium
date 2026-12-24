@@ -41,6 +41,8 @@ import { createBlackHole, SGR_A, hoverDilation, shadowAngle } from './blackhole.
 import { lookback, brightnessWords } from './timetravel.js';
 import { createSound, PULSARS } from './sound.js';
 import { createProgress } from '../game/progress.js';
+import { createExpedition, legCost, liftCost } from '../game/expedition.js';
+import { createExpeditionPanel } from '../game/expedition-panel.js';
 import { createLanderPanel } from '../game/lander-panel.js';
 import { verdict } from '../game/words.js';
 import { createVR } from './vr.js';
@@ -1190,6 +1192,7 @@ const TOWNS = ['Lohr am Main', 'Marktheidenfeld', 'Wertheim'];      // one can s
 const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => b.name), ...GOTO.slice(1), ...FOCI.slice(1)], {
   extra: [
     { label: 'Beyond the Frontier · lost ring (fiction)', aliases: ['Frontier', 'Cosmic archaeology', 'Ruins', 'Archäologie'], run: startFrontier },
+    { label: 'Expedition into the unknown · a game (invented finds)', aliases: ['Expedition', 'Game', 'Spiel', 'Equipment', 'Ausrüstung'], run: () => office.show() },
     { label: 'High mountains · here, or the Grossglockner on Earth', aliases: ['Mountains', 'Grossglockner', 'Großglockner', 'Alps', 'Alpen', 'Berge'], run: () => toMountains() },
     ...TOWNS.map((name) => ({ label: `${name} · on foot, by the road to Würzburg`, aliases: [name], run: () => toTown(name) })),
     ...ECLIPSES.map((e) => ({ label: `Solar eclipse · ${e.name}`, aliases: ['Solar eclipse', 'Eclipse', 'Moon shadow', 'Sonnenfinsternis', 'Mondschatten', e.name], run: () => moonChase.start(e.name) })),
@@ -1554,6 +1557,42 @@ function blowUpBody(i) {
 // The last metres by hand (src/game): offered as soon as the place to land is known, for whoever asks. Without that the ship lands itself, as ever
 const progress = createProgress({ storage: () => window.localStorage }), landerPanel = createLanderPanel(document.getElementById('lander'));
 const byHand = { get hand() { return craft.local && !onSurface ? surface?.descent.hand : null; }, get flying() { return !!this.hand?.flying; }, get armed() { return !!this.hand?.armed; }, get offered() { return !!this.hand && surface.descent.canLandByHand; } };
+// Expedition into the unknown (src/game/expedition.js): the same flying, landing and walking as ever, with a price and a purpose
+const expedition = createExpedition({ kept: progress.expedition, save: progress.save });
+const office = createExpeditionPanel({ gauge: document.getElementById('trip-gauge'), sheet: document.getElementById('expedition'), exp: expedition, host: { launch: () => setOut(), giveUp: () => expedition.giveUp(), changed: () => {} } });
+Object.defineProperty(expedition, 'hold', { get: () => office.on || ideas.on });       // (nobody loses air while reading)
+const inLy = (it) => (it?.isSun || !it?.local ? [0, 0, 0] : Array.from(it.local, (v) => v * 3.26156));
+function placeOf(layer, i) {
+  const L = layer === 'exo' ? exoLayer : solar, o = L.bodyAU(0, new THREE.Vector3()), b = L.bodyAU(i, new THREE.Vector3()).sub(o); return { star: layer === 'exo' ? exoHost.name : 'Sun', body: layer === 'exo' ? exoLayer.name(i) : BODIES[i].name, au: b.toArray(), ly: layer === 'exo' ? inLy(exoHost) : [0, 0, 0] };
+}
+const escapeKmS = (g, layer, i) => Math.sqrt(2 * g * (layer === 'exo' ? exoLayer : solar).radiusAU(i) * AU_M) / 1000;
+// from the edge of the page into the first orbit, or on with the trip that waits
+function setOut() {
+  if (expedition.on) return true; if (vr.state.presenting || frontier) return false; afresh(); setShip(true); if (!craft.on) return false; besideBody(solar.EARTH, 1.45, 0.4);
+  if (!expedition.resume()) expedition.start(placeOf('sun', solar.EARTH)); refreshGui(); return true;
+}
+function touchedDown(layer, i, spec, grade = null) {
+  if (!expedition.on || lateral.away || histories.away) return; expedition.land(placeOf(layer, i), { name: spec.name ?? bodyName(i), tempK: spec.tempK, pressureBar: spec.pressureBar || 0, g: spec.g, esc: escapeKmS(spec.g, layer, i) }, grade);
+}
+const NEWS = {
+  start: () => (touch?.on ? 'Off you go. Tap a world and fly there; the gauge says what it costs.' : 'Off you go. Click a world and press J to fly there; the gauge says what it costs.'), resume: () => 'Back on duty. The ship flew home in the meantime, and the fuel for that is gone.',
+  tow: (e) => `Out of fuel. The towing service came${e.lost ? `, and took your ${e.lost} ${e.lost === 1 ? 'find' : 'finds'} as payment` : ''}. They left you 40 units and a leaflet.`, leak: (e) => `The landing cost you ${Math.round(e.leak)} units of fuel. They are now part of the landscape.`,
+  over: () => 'Expedition called off. Officially, it never happened.',
+};
+function questFrame(dt) {
+  if (!(onSurface && surface?.active)) for (let e; (e = expedition.next());) { const { what, ...more } = e; tripNews(what, more); }
+  const st = craft.local && !onSurface ? LL().pilot.state : null; let to = null;
+  if (expedition.on && craft.on && !onSurface) {
+    const layer = craft.local === 'exo' ? 'exo' : 'sun';
+    if (st?.aim > 0 && st.aim < LL().sim.n) { const p = placeOf(layer, st.aim), L = LL(), g = layer === 'exo' ? exoLayer.world(st.aim)?.g : null, home = p.star === 'Sun' && p.body === 'Earth', esc = g ? escapeKmS(g, layer, st.aim) : Math.sqrt(2 * L.sim.mass[st.aim] * gravity.GM_SUN / (L.radiusAU(st.aim) * AU_M)) / 1000; to = { name: p.body, there: legCost(expedition.from, p), back: home ? 0 : liftCost(esc) + legCost(p, expedition.home) }; }
+    else if (course?.it?.local && !course.it.isSun) { const p = { star: course.it.name, body: '', au: [0, 0, 0], ly: inLy(course.it) }; if (p.star !== expedition.from.star) to = { name: p.star, there: legCost(expedition.from, p), back: legCost(p, expedition.home) }; }
+  }
+  office.update(dt, onSurface && surface?.active ? 'foot' : craft.on && !onSurface ? 'ship' : null, to);
+}
+function tripNews(what, more) {
+  if (what === 'home') setTimeout(() => { if (!expedition.open && onSurface) office.show(more); }, 3200); else if (NEWS[what]) toast(NEWS[what](more), 7);
+  emitApi('expedition', { what, ...more });
+}
 let offered = false;
 function landByHand(on) {
   const h = byHand.hand; if (!h) return false; const pl = LL().pilot;
@@ -1578,6 +1617,7 @@ function handlePilot(ev) {
     if (marks) { const kept = progress.landed(`${layer === 'exo' ? exoHost.name : 'Sun'}/${body}`, marks); text = verdict(marks, kept, body, progress.summary.worlds); game = { grade: marks.grade, points: marks.points, sinkMs: +marks.sink.toFixed(2), driftMs: +marks.drift.toFixed(2), offM: +marks.off.toFixed(1), fuel: +marks.fuel.toFixed(2), bumps: marks.bumps, record: kept.record, first: kept.first }; }
     emitApi('land', { body, system: exoHost?.name ?? 'Sun', ...(game && { byHand: game }) });
     onSurface = { layer, body: ev.body, up: ev.up, u: d.spec.ground.frame.u0, spec: null };
+    touchedDown(layer, ev.body, d.spec, marks?.grade ?? null);
     pack(); onSurface.spec = d.touchdown(text); onFoot();
   }
 }
@@ -1669,7 +1709,7 @@ async function landOn(i, u, layer = craft.local === 'exo' ? 'exo' : 'sun', { tok
   if (top) { const f = spec.ground.frame, [x, , z] = f.at(top.u), d = Math.hypot(x - f.x0, z - f.z0); spec.view = { yaw: Math.atan2(f.x0 - x, f.z0 - z), pitch: 0.5 * Math.atan((top.m - spec.ground.field.height(u)) / d) }; }
   if (view) spec.view = view;
   onSurface = { layer, body: i, up: unit(spec.ground.frame.O), u: spec.ground.frame.u0, spec };   // (a city's ground begins at the nearest plaza)
-  pack(); surface.enter(spec); onFoot();
+  touchedDown(layer, i, spec); pack(); surface.enter(spec); onFoot();
 }
 // On foot above one of the towns in the measured country west of Würzburg, by day
 async function toTown(name) {
@@ -2013,7 +2053,7 @@ function forgetMe() {
   toast(gone ? 'Forgotten. The peoples of the cities look at you with friendly, empty curiosity. Nothing about you is left in this browser\'s memory of them.' : 'They have forgotten you for now, but this browser did not let the stored memory be deleted.', 7);
   return gone;
 }
-const readySurface = () => (surfaceLoading ??= import('../surface/surface.js').then((m) => (surface = m.createSurface({ renderer, hud: surfaceHud, low: LOW, minds, voice, visitors, ...(PHONE && { texSize: 512, cloudSize: { width: 1920, height: 576 } }) }))));   // a small screen, and less memory
+const readySurface = () => (surfaceLoading ??= import('../surface/surface.js').then((m) => (surface = m.createSurface({ renderer, hud: surfaceHud, low: LOW, minds, voice, visitors, expedition, ...(PHONE && { texSize: 512, cloudSize: { width: 1920, height: 576 } }) }))));   // a small screen, and less memory
 function pack() {
   surface.inventory.length = 0; surface.inventory.push(...carrying);
   if (surface.tally) Object.assign(surface.tally, tally);
@@ -2026,7 +2066,7 @@ function onFoot() {
 function leaveSurface() {
   if (!onSurface) return null;
   const where = onSurface;
-  unpack(); surface.leave();
+  expedition.lift(); unpack(); surface.leave();
   onSurface = null; endDescent();
   labelRoot.style.display = params.labels ? '' : 'none';
   document.body.classList.remove('surface');
@@ -2037,7 +2077,7 @@ function unpack() { carrying = [...surface.inventory]; if (surface.tally) Object
 function liftOff() {
   const { layer, body: i } = onSurface, d = surface.descent, at = d.liftoff(), L = layer === 'exo' ? exoLayer : solar;
   if (document.pointerLockElement) document.exitPointerLock();      // the pilot steers with the free mouse
-  unpack(); surface.alone(); surface.inventory.length = 0; onSurface = null;
+  expedition.lift(); unpack(); surface.alone(); surface.inventory.length = 0; onSurface = null;
   labelRoot.style.display = params.labels ? '' : 'none'; document.body.classList.remove('surface');
   if (sight.on) setEarth(false);
   if (layer === 'sun' && !solar.owns) solar.take(new THREE.Vector3(1, 1, 1));
@@ -2051,6 +2091,7 @@ function liftOff() {
 function handleSurface(ev) {
   if (!ev) return;
   if (ev.type === 'takeoff' && ev.soft) liftOff();
+  else if (ev.type === 'expedition') { const { type, what, ...more } = ev; tripNews(what, more); }
   else if (ev.type === 'mountains') toMountains();
   else if (ev.type === 'summit') { const { type, ...top } = ev; emitApi('summit', { body: bodyName(onSurface.body), ...top }); }
   else if (ev.type === 'takeoff') { const w = leaveSurface(); resumeShipAt(w); emitApi('takeoff', { body: bodyName(w.body) }); }
@@ -2114,7 +2155,7 @@ const moonChase = createChase({
 });
 solar.eclipseFolder.add({ go: () => moonChase.start() }, 'go').name('Chase the Moon’s shadow');
 function surfaceFrame(dt) {
-  landerPanel.update(null);
+  landerPanel.update(null); questFrame(dt);
   showOops(); showBilliards(); marsTime(dt); marsPanel.update(); if (!onSurface || !surface.active) return;
   if (onEarth()) moonChase.ground(dt); else { surface.setEclipse(null); moonChase.space(); }
   const ev = surface.update(dt);
@@ -2371,7 +2412,7 @@ function frame(now, xrFrame) {
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   }
 
-  descend(dtReal); handFrame();
+  descend(dtReal); handFrame(); questFrame(dtReal);
   chase(); tripFrame();
   lateral.update(); minding(dtReal);
   lateral.update();
@@ -2599,7 +2640,7 @@ const { api, emit: emitApi } = createApi({
       missions: MISSIONS.map((m) => ({ id: m.id, text: m.text, done: !!m.done })),
       gravity: api.gravity(), course: trip ? trip.name : course?.name ?? null,
       nearby: onSurface && surface ? surface.nearby(60).slice(0, 12) : null,
-      lander: byHand.hand?.state ?? null, landings: progress.summary,
+      lander: byHand.hand?.state ?? null, landings: progress.summary, expedition: expedition.open ? expedition.state : null,
       pets: (onSurface && surface?.pets) || null,
       rover: (onSurface && surface?.rover) || null,
       at: (onSurface && surface?.active && surface.at) || null,
@@ -2627,6 +2668,7 @@ const { api, emit: emitApi } = createApi({
     if (typeof how === 'boolean') { params.map = how; mapCtl.updateDisplay(); return true; }
     return !!(onSurface && surface?.zoomMap(how));
   },
+  expedition: (what) => (what === undefined ? expedition.state : what === true ? setOut() : what === false ? expedition.giveUp() : expedition.buy(what)),
   byHand: (on) => landByHand(on),
   steer: (how) => byHand.hand?.control(how) ?? false,
   oops: (on) => oops(on),
@@ -2660,6 +2702,7 @@ window.planetarium = api;
 // "What can I do here?" (src/ideas.js). Whoever picks something there gets it, whatever they are in the middle of: all of
 // it ends first, and the Solar system is as it stands today
 function afresh() {
+  expedition.pause(); office.hide();
   encounter.close(); greening++; growing = null; wantFrontier = false;      // also what is still loading
   pizza.cancel(); lateral.close(); histories.close();
   leaveSurface(); endDescent(); landing = null; prank = null;
@@ -2673,6 +2716,7 @@ function afresh() {
   ensureToday(); solar.resetParams();       // the date, and gravity and masses as they are
 }
 const IDEA = {
+  expedition: () => { ideas.hide(); office.show(); },
   wuerzburg: () => startOnEarth(null, { day: true }),
   billiards: () => billiards(true),
   pizza: () => pizza.start(),
@@ -2697,7 +2741,8 @@ function sunnyMars() {
 }
 function startIdea(id) {
   if (!Object.hasOwn(IDEA, id) || frontier || vr.state.presenting) return false;
-  afresh(); IDEA[id](); refreshGui();
+  if (id !== 'expedition') afresh();        // (that one only opens its office: whoever is out stays out)
+  IDEA[id](); refreshGui();
   return true;
 }
 const ideas = createIdeas({ root: document.getElementById('ideas'), buttons: [...document.querySelectorAll('.ideas-button')], storage: () => window.localStorage, start: startIdea, fingers: () => !!touch?.on });
@@ -2705,7 +2750,7 @@ touch = createTouch({
   canvas: renderer.domElement, forced: query.has('touch') ? query.get('touch') !== '0' : null,
   move: (x, y) => { if (onSurface) surface?.stick(x, y); else byHand.hand?.stick(x, y); }, look: (dx, dy) => { if (onSurface) surface?.look(dx, dy); else byHand.hand?.turn(-0.006 * dx); },
   state() {
-    if (onSurface) { const c = surface?.active ? surface.can : {}; return { mode: surface?.rover?.driving ? 'drive' : 'walk', use: c.use, takeoff: c.takeoff, call: c.callrover, callship: c.callship, carrying: c.drop }; }
+    if (onSurface) { const c = surface?.active ? surface.can : {}; return { mode: surface?.rover?.driving ? 'drive' : 'walk', use: c.use, scan: c.scan, takeoff: c.takeoff, call: c.callrover, callship: c.callship, carrying: c.drop }; }
     if (byHand.flying) return { mode: 'lander' };
     if (craft.on) return { mode: 'ship', byhand: byHand.offered && !byHand.armed, local: !!craft.local, near: !!craft.local && LL().pilot.state.nearest > 0, weapon: galaxyWeapon ? 'Pulse' : 'Laser', beacon: beacon.active, sideways: craft.local === 'sun' && !lateral.on && !lateral.away && !histories.on };
     return { mode: sight.on ? 'earth' : 'space', paused: params.paused };

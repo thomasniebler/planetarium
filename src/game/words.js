@@ -14,3 +14,10 @@ export function verdict(r, { record, first, best }, body, worlds) {
   const tail = r.grade === 'crash' ? '' : first ? ` World number ${worlds} landed on by hand.` : record ? ` Your best on ${body} so far!` : best > r.points ? ` Your best on ${body} is ${best}.` : '';
   return `${head} ${pick(SAID[r.grade])}${tail}`;
 }
+// ---- expeditions
+export const RUIN_LINES = ['Here stood the longest queue of the northern hemisphere.', 'Please return this stone ring by Tuesday. (No year given.)', 'We came in peace. We left because of the parking fees.', 'If you can read this, you are standing on the flower bed.', 'Mind the step. Mind the other step. We said mind it.',
+  'To whom it may concern: it did not concern anybody.', 'The great machine will be switched on as soon as somebody finds the plug.', 'Closed for lunch. Back in 40,000 years.', 'This monument celebrates the inventor of the monument.', 'Terms and conditions apply. They are on the back. The back is missing.'];
+export const FULL = ['The bag is full. Bring it to the ship, it does not get lighter by staring.', 'No room left. You could swallow one, but the suit has a visor.', 'Bag full. The rocks are willing to wait, they have practice.'];
+export const AIR = { 60: 'One minute of air left. The ship is that way.', 30: 'Thirty seconds of air. Now would be a good time to run.', 10: 'Ten seconds. Think small breaths.' };
+export const FAINT = ['You ran out of air and woke up at the ship. The suit has filed a complaint.', 'Everything went dark. The rescue drone says you talked about cheese all the way back.', 'Out of air. The ship reeled you in like a fish, and has photos.'];
+export const STOWED = ['The hold smells of adventure.', 'The ship pretends to be impressed.', 'Label them later. You will not.'];

@@ -257,3 +257,13 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap in our own check:** to step quickly through a flight the script switched off `renderer.render`. The height maps are drawn on the graphics card as well, so Mars lay 39 km too deep and was black. Only what goes to the screen may be skipped.
 - **Trap: a thing that is there before it has a place.** The rover's model stood at the origin until its first picture on foot, just where one lands. Ask the physics (`car.dist`), not the mesh.
 - *Not covered:* a real graphics card, a real phone, sound (it runs without errors, nobody has listened to it yet).
+
+## 2026-12-24 · LL-40: An expedition, and what it does to everything else (Claude)
+
+- **Decision:** the game is a layer of prices and purposes over what was there, not a second way to fly or walk. The rules (`src/game/expedition.js`) know nothing about drawing and are asked at four places only: touching down, lifting off, every moment on foot, and coming home. Whoever has not set out never meets them.
+- **The worlds set the difficulty.** Temperature, pressure and gravity decide how long the air lasts, escape speed and distance decide what a trip costs. Those are the page's own numbers. The rates, points, finds and ruins are invented, and the page says so.
+- **Nobody gets stuck.** Running out of fuel costs all finds and leaves enough for the shortest ways, instead of ending the trip. Paying by the place where one lands, not by how one got there, also covers every shortcut the page has (on foot, mountains, search).
+- **Putting a trip aside had a hole in the plan:** the ship is back at the Earth afterwards, so pausing would have been a free way home. Going on now charges that way.
+- **Trap: two readers of one queue.** Both the page and the ground took news from the same list, so a find was sometimes picked up without a word. Only one of them reads it at a time now.
+- **Checked** in a browser without a graphics card: a whole trip to Mars and to the Moon and back, Jupiter's platform, an ocean world at Toliman, running out of air on foot and in the rover, and each of the twelve other ideas during a trip (it is put aside each time).
+- *Not covered:* a real phone, a real graphics card, the sounds by ear, city worlds, and whether the prices are any fun. That takes people playing it.

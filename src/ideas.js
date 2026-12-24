@@ -3,6 +3,7 @@
 
 // kind: what one can expect of it, for the page says what is invented. The pictures: public/ideas/<id>.webp
 export const IDEAS = [
+  { id: 'expedition', title: 'Expedition into the unknown', text: 'Five minutes of air, one tank of fuel, and ruins nobody has read. Only what you bring home counts.', kind: 'a game: real worlds, invented finds', wide: true },
   { id: 'wuerzburg', title: 'Stroll through Würzburg', text: 'Vineyards, river, old town. Nobody checks tickets on the tram.', kind: 'real map, invented people' },
   { id: 'billiards', title: 'Play planet billiards', text: 'Fling Venus at the Earth. For science.', kind: 'invented rules' },
   { id: 'pizza', title: 'Pizza to the black hole', text: '30 minutes or it is free. By whose clock?', kind: 'invented, real relativity' },
@@ -38,8 +39,8 @@ export function createIdeas({ root, buttons, storage, start, fingers }) {
     const head = document.createElement('header'), grid = document.createElement('div'), foot = document.createElement('p');
     head.innerHTML = '<div><h2 id="ideas-title">What can I do here?</h2><p></p></div>'; head.append(close);
     grid.className = 'ideas-grid'; foot.className = 'ideas-foot';
-    for (const { id, title, text, kind } of IDEAS) {
-      const b = button('idea', `<img src="/ideas/${id}.webp" alt="" width="320" height="200" decoding="async"><b>${title}</b><span>${text}</span><small>${kind}</small>`);
+    for (const { id, title, text, kind, wide } of IDEAS) {
+      const b = button(wide ? 'idea wide' : 'idea', `<img src="/ideas/${id}.webp" alt="" width="320" height="200" decoding="async"><b>${title}</b><span>${text}</span><small>${kind}</small>`);
       b.dataset.idea = id;
       b.onclick = () => { hide(); start(id); };
       grid.append(b);
@@ -51,7 +52,7 @@ export function createIdeas({ root, buttons, storage, start, fingers }) {
     if (!made) make();
     const touch = fingers();
     root.querySelector('header p').textContent = touch ? 'Pick one. Or drag to look around, pinch to zoom, tap a name to fly there.' : 'Pick one. Or drag to look around, scroll to zoom, click a name to fly there.';
-    root.querySelector('.ideas-foot').textContent = `Every one of these starts from a fresh universe, so nothing you break stays broken. ${touch ? 'You find them again under “Ideas”; on foot and on board, behind “Menu”.' : 'The rest is under “Search”.'}`;
+    root.querySelector('.ideas-foot').textContent = `The expedition is a game with goals. Every other one starts from a fresh universe, so nothing you break stays broken. ${touch ? 'You find them again under “Ideas”; on foot and on board, behind “Menu”.' : 'The rest is under “Search”.'}`;
     opener = by; root.hidden = false; root.querySelector('.ideas-body').scrollTop = 0;
     for (const b of buttons) b.setAttribute('aria-expanded', 'true');
     if (by) root.querySelector('.idea').focus({ preventScroll: true });   // (by itself it takes nobody's keys away)
