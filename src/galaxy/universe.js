@@ -811,7 +811,6 @@ function focusPoint(v) {
 function setFocus(name, destination = null) {
   trackedPlanet = null;
   if (name === '–') return;
-  if (collision.on && gal.some((b) => b.i > iM31 && b.name === name)) endCollision();      // (the small galaxies are not part of it)
   if (!craft.on && !sight.on && SOLAR_NAMES.has(name) && name !== 'Sun') { goPlanet(name); return; }
   if (craft.local) { // among the planets: turn the nose, towards something here or far away
     const i = craft.local === 'exo' && exoHost.name === name ? 0 : localIndex(name);

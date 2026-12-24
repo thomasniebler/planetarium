@@ -41,7 +41,7 @@ export function createIdeas({ root, buttons, storage, start, fingers }) {
     head.innerHTML = '<div><h2 id="ideas-title">What can I do here?</h2><p></p></div>'; head.append(close);
     grid.className = 'ideas-grid'; foot.className = 'ideas-foot';
     for (const { id, title, text, kind, big } of IDEAS) {
-      const b = button('idea', `<img src="/ideas/${id}.webp" alt="" width="320" height="200" decoding="async"><b>${title}</b><span>${text}</span><small>${kind}</small>`);
+      const b = button('idea', `<img src="/ideas/${id}.webp" alt="" width="${big ? 640 : 320}" height="${big ? 400 : 200}" decoding="async"><b>${title}</b><span>${text}</span><small>${kind}</small>`);
       b.dataset.idea = id; b.classList.toggle('big', !!big);
       b.onclick = () => { hide(); start(id); };
       grid.append(b);
