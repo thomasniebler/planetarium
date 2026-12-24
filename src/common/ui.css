@@ -52,6 +52,7 @@ nav.scenes a[aria-current] { color: #000; background: var(--ink); border-color: 
   padding: 2px 6px 2px 0; color: #cfd8e6; font-size: 12px; white-space: nowrap; cursor: pointer;
   pointer-events: auto; user-select: none; text-shadow: 0 1px 3px #000; will-change: transform; }
 .label i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid rgba(255,255,255,.55); box-sizing: border-box; flex: none; }
+.label[hidden] { display: none; }
 .label.moon { font-size: 11px; color: var(--ink-2); }
 .label.focus { color: var(--ink-strong); font-weight: 600; }
 .label:hover { color: var(--ink-strong); }
@@ -560,6 +561,8 @@ nav.scenes button.ideas-button:hover { color: #000; background: #ffe39a; }
 #ideas .ideas-body { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 2px max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
 #ideas .ideas-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(140px, 23%), 1fr)); gap: 10px; }
 #ideas .idea { display: flex; flex-direction: column; gap: 2px; padding: 0 0 8px; overflow: hidden; text-align: left; font: inherit; color: var(--ink); background: #151b2b; border: 1px solid #33405a; border-radius: 10px; cursor: pointer; touch-action: manipulation; }
+#ideas .idea.big { grid-column: 1 / -1; }
+@media (min-width: 701px) { #ideas .idea.big { grid-column: span 2; grid-row: span 2; } #ideas .idea.big img { flex: 1; min-height: 0; } #ideas .idea.big b { font-size: 18px; } }
 #ideas .idea:is(:hover, :focus-visible) { border-color: #ffd46a; }
 #ideas .idea:active { background: #26304a; }
 #ideas .idea img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; margin-bottom: 4px; background: #0a0e18; }
@@ -579,6 +582,31 @@ body.encounter #ideas-pill, body.startup-failed :is(#ideas, #ideas-pill) { displ
 #performance canvas { width: 240px; height: 60px; display: block; }
 #performance pre { margin: 6px 0; font: inherit; white-space: pre-wrap; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
 #performance button { font: inherit; color: var(--ink); background: none; border: 1px solid rgba(255,255,255,.25); border-radius: 4px; padding: 5px 9px; margin-right: 6px; cursor: pointer; }
+
+/* Milky Way × Andromeda (src/nbody/collision.js) */
+#collision { width: min(340px, 100%); max-height: calc(100dvh - 190px); overflow: auto; font-variant-numeric: tabular-nums; }
+#collision header { display: flex; justify-content: space-between; align-items: center; }
+#collision button { font: inherit; font-size: 12px; color: var(--ink); background: #101725; border: 1px solid #354153; border-radius: 6px; padding: 5px 8px; min-height: 30px; cursor: pointer; touch-action: manipulation; }
+#collision button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); background: #19344a; }
+#collision .nb-x { font-size: 18px; line-height: 1; min-width: 34px; }
+#collision .nb-when b { color: var(--ink-strong); font-size: 17px; font-weight: 600; }
+#collision .nb-when span { display: block; color: var(--ink-2); min-height: 1.4em; }
+#collision .nb-row { display: flex; flex-wrap: wrap; gap: 5px; margin: 7px 0; }
+#collision dl { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; margin: 6px 0; }
+#collision details dl { display: none; }
+#collision dt { color: var(--ink-2); font-size: 11px; }
+#collision dd { margin: 0; color: var(--ink); }
+#collision summary { color: var(--accent); cursor: pointer; padding: 5px 0; }
+body.collision #help { display: none; }
+body.collision #dock :is(#gravity, .facts, #credits, #curve, #oops, #table-buttons) { display: none; }
+@media (max-width: 700px) {
+  #collision { width: auto; max-height: 46dvh; }
+  #collision header { float: right; }
+  #collision :is(h3, .nb-when + dl) { display: none; }
+  #collision details dl { display: grid; }
+}
+body.touch.collision[data-touch=space] #touch { display: none; }     /* the panel has what is needed */
+body.touch #collision button { min-height: 40px; padding: 6px 10px; }
 
 /* landing by hand (src/game) */
 #lander { position: fixed; z-index: 5; left: 50%; bottom: 24px; transform: translateX(-50%); width: 340px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 10px 14px 8px; border-radius: 12px;

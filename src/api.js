@@ -63,6 +63,10 @@ import { research } from './solar/research-client.js';
 //   await planetarium.encounter('evidence') → two families of probes meet at Ross 248 and compare their memories (invented; or 'newest': the other rule for making one
 //                                    memory of two); resolves to where().encounter: { year, step, seconds, rule, ancestor, policy, memories, fromOutside }.
 //                                    encounter('newest', { seconds: 41 }) starts at that second of 53; encounter(false) closes it
+//   await planetarium.collision('measured') → the Milky Way and Andromeda collide, and every particle pulls on every other one; true once both stand there (false: not on this
+//                                    graphics card). 'headon': straight at us, 'fast': at 500 km/s (both invented). collision() tells { way, myr, apartLy, kmS, passes, mergedMyr, darkMatter, particles, stars,
+//                                    energyError } (also in where().collision), collision('origin' | 'show', true or false) paints the stars by where they come from, shows the
+//                                    dark matter; collision('dark', true) deletes it, false brings it back; collision(false) ends it, back to today
 //   planetarium.billiards(true)    → planet billiards: the camera goes above the inner planets, and they can be dragged; billiards(false) ends it (what was thrown stays thrown)
 //   planetarium.fling('Mars', { at: 'Earth', speed: 60 }) → while the Solar system is in view: throws a planet (with its moons) at another one, km/s, at most 250. null if it is too far for that speed (300 days).
 //                                    Or { velocity: [x, y, z] }: km/s relative to the Sun, ecliptic axes. → { body, kmS, hits, inDays } (hits: what it will meet, or null), or null.
@@ -79,7 +83,7 @@ import { research } from './solar/research-client.js';
 //   planetarium.say('hello')       → a line on the screen
 //   planetarium.ideas()            → what the sheet "What can I do here?" offers: [{ id, title, text, kind }]
 //   planetarium.ideas('pizza')     → starts one of them; whatever was going on ends, and the Solar system is as it stands today. false if there is no such idea
-//   planetarium.on('land', cb)     → events: land (body, system; by hand also byHand: { grade: feather, good, rough or crash, points, sinkMs, driftMs, offM, fuel, bumps, record, first }), takeoff, jump, arrive, destroyed, supernova, mission, system, say, encounter (step, rule; step null: closed), oops, revenge, fling (as above), impact (body, into, kmS, left: share of the mass in the largest piece, pieces), pizza (what: 'pickup' or 'delivered'; then customer, free, thrown, kilotons, pizzaC, minutes, complaint), universe (w, name; w 0: home), history (id, name, myr; id home: back), sunlife (age, or on: false), engulfed (body: a planet ends in the old Sun), fine, objection, summit (name, heightM, invented), lift (to: platform, plaza or rim), caught (by), kidnap (name, species), remark (a Lanterner said something: name, text, about, stance, ai: true if a language model wrote it),
+//   planetarium.on('land', cb)     → events: collision (what: start, pass, merged, dark-matter-deleted, dark-matter-back, end), land (body, system; by hand also byHand: { grade: feather, good, rough or crash, points, sinkMs, driftMs, offM, fuel, bumps, record, first }), takeoff, jump, arrive, destroyed, supernova, mission, system, say, encounter (step, rule; step null: closed), oops, revenge, fling (as above), impact (body, into, kmS, left: share of the mass in the largest piece, pieces), pizza (what: 'pickup' or 'delivered'; then customer, free, thrown, kilotons, pizzaC, minutes, complaint), universe (w, name; w 0: home), history (id, name, myr; id home: back), sunlife (age, or on: false), engulfed (body: a planet ends in the old Sun), fine, objection, summit (name, heightM, invented), lift (to: platform, plaza or rim), caught (by), kidnap (name, species), remark (a Lanterner said something: name, text, about, stance, ai: true if a language model wrote it),
 //                                    visitors (online, name), room, came, left, emote (name, what)
 export function createApi(adapter) {
   const listeners = new Map();
@@ -138,6 +142,7 @@ export function createApi(adapter) {
     terraform: (year = 1000, how = {}) => adapter.terraform(Number(year), { seconds: how?.seconds >= 0 ? Number(how.seconds) : null }),
     pizza: (on = true) => adapter.pizza(!!on),
     sunLife: (age) => adapter.sunLife(age),
+    collision: (way, on) => adapter.collision(way === undefined || way === false ? way : String(way), on === undefined ? undefined : !!on),
     billiards: (on) => adapter.billiards(on === undefined ? undefined : !!on),
     fling: (name, how) => adapter.fling(String(name), { ...(how?.at !== undefined && { at: String(how.at) }), ...(how?.speed !== undefined && { speed: Number(how.speed) }), ...(how?.velocity && { velocity: Array.from(how.velocity, Number) }) }),
     parallel: (w, how = {}) => adapter.parallel(Number(w), { elsewhere: !!how?.elsewhere }),
