@@ -654,3 +654,22 @@ body:not(.touch) #expedition { left: calc((100vw - 262px) / 2); width: min(620px
 #ideas .idea.wide { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(130px, 32%) 1fr; grid-template-rows: auto auto 1fr; padding: 0; border-color: #ffd46a; } #ideas .idea.wide img { grid-row: 1 / -1; height: 100%; max-height: 130px; margin: 0; } #ideas .idea.wide b { padding-top: 12px; font-size: 17px; } #ideas .idea.wide small { margin: 0; padding-bottom: 10px; }
 body.touch #trip-gauge { left: max(10px, env(safe-area-inset-left)); right: auto; top: calc(max(10px, env(safe-area-inset-top)) + 96px); width: min(250px, calc(100vw - 156px)); padding: 6px 10px; }
 @media (max-height: 500px) { body.touch #trip-gauge { top: max(8px, env(safe-area-inset-top)); left: 34vw; width: 240px; } }
+
+/* A dot that was pointed at (src/galaxy/pick-card.js) */
+#pick-ring { position: fixed; z-index: 3; left: 0; top: 0; pointer-events: none; }
+#pick-ring[hidden], #pick[hidden], #pick [hidden], body.touch.menu :is(#pick, #pick-ring), body.surface :is(#pick, #pick-ring) { display: none; }
+#pick-ring::before { content: ''; position: absolute; width: 26px; height: 26px; margin: -14px 0 0 -14px; border: 1.5px solid #8fd8ff; border-radius: 50%; box-shadow: 0 0 10px #4fb4ff88; }
+#pick { position: fixed; z-index: 20; bottom: 92px; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: min(340px, calc(100vw - 24px)); padding: 10px 14px 12px; color: var(--ink);
+  background: linear-gradient(160deg, rgba(20,34,66,.94), rgba(34,18,58,.94)); border: 1px solid #5b7fc0; border-radius: 12px; }
+#pick header { display: flex; align-items: center; gap: 8px; }
+#pick strong { font-size: 16px; overflow-wrap: anywhere; }
+#pick p { margin: 3px 0; color: var(--ink-2); font-size: 13px; }
+#pick .pick-tag::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: #8fe0a8; }
+#pick .pick-tag[data-kind=mixed]::before { background: #ffd27a; }
+#pick .pick-tag[data-kind=invented]::before { background: #ff8fc7; }
+#pick div { display: flex; gap: 8px; margin-top: 8px; }
+#pick button { flex: 1; min-height: 40px; font: inherit; color: var(--ink); background: #1d3a66; border: 1px solid #5b8fd6; border-radius: 9px; cursor: pointer; touch-action: manipulation; }
+#pick header button { flex: none; margin-left: auto; min-width: 40px; padding: 0; font-size: 20px; background: none; border: 0; }
+#pick [data-act=land] { background: linear-gradient(90deg, #6a3fd0, #c04a9a); border-color: #d08cf0; }
+@media (max-width: 700px) { body.touch #pick { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 168px); } }
+@media (max-height: 500px) { #pick { bottom: 12px; width: 300px; padding: 6px 12px 8px; } }

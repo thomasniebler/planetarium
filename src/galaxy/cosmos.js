@@ -21,7 +21,7 @@ export const LANDMARKS = [
   ['Perseus Cluster', 49.95, 41.51, 73, 'Galaxy cluster', 'One of the most massive objects nearby, full of gas at tens of millions of degrees.'],
   ['Coma Cluster', 194.95, 27.98, 99, 'Galaxy cluster', 'More than a thousand galaxies. Fritz Zwicky found the first signs of dark matter here in 1933.'],
   ['Hercules Cluster', 241.3, 17.75, 155, 'Galaxy cluster', ''],
-  ['Shapley Supercluster', 202.0, -31.0, 200, 'Supercluster', 'The largest concentration of galaxies nearby. It lies outside the surveyed area, so no galaxies are drawn here.'],
+  ['Shapley Supercluster', 202.0, -31.0, 200, 'Supercluster', 'The largest concentration of galaxies nearby. It lies outside the surveyed area, so the galaxies drawn here are invented.'],
   ['Boötes Void', 218.5, 46.0, 215, 'Void', 'A nearly empty bubble 330 million light-years across.'],
   ['Sloan Great Wall', 195.0, 2.0, 310, 'Wall of galaxies', 'A chain of galaxy clusters 1.4 billion light-years long, found in this survey in 2003.'],
 ];
@@ -88,8 +88,33 @@ export function createCosmos({ scene, sky, rel, low = false }) {
     prio: 40 + k, type, note, col: [0.75, 0.82, 1.0], flightPc: mpc * 1e6 * 0.55 })), ' (cluster)');
 
   const state = { loaded: false, counts: null, wallKpc: 1.39e7 };
+  // the single galaxies (G) and quasars (Q), for picking one and flying to it: places in parsecs from the Sun
+  const set = (kind) => (kind === 'G' ? gal : kind === 'Q' ? qso : null);
+  const sweepNow = { i: 0, best: null, d: Infinity };
   return {
     state,
+    place(kind, i) { const p = set(kind), a = p?.geometry.attributes.position; if (!a || !(i >= 0 && i < a.count)) return null; if (p.away?.i === i) return p.away.at.map((x) => x * p.unit * 1000); return [0, 1, 2].map((k) => a.array[3 * i + k] * p.unit * 1000); },
+    // everything that is drawn now, for picking.js
+    sources: () => (group.visible ? [['G', gal, 1.5], ['Q', qso, 3]].map(([kind, p, more]) => { const a = p.geometry.attributes.position.array, u = p.unit * 1000;
+      return { n: p.geometry.drawRange.count, at: (i, q) => { q[0] = a[3 * i] * u; q[1] = a[3 * i + 1] * u; q[2] = a[3 * i + 2] * u; }, cost: (i, d) => more + 1.5 * Math.log10(1 + d / 1e7), key: (i) => `SDSS ${kind}${i}` }; }) : []),
+    // the galaxy of the survey nearest to a place, no further off than `most`: at once, or a slice of the list per picture (scan)
+    nearest(at, most = 15e6) { let best = null, bd = (most / (gal?.unit * 1000)) ** 2; if (!gal) return null; const a = gal.geometry.attributes.position.array, u = gal.unit * 1000, q = at.map((x) => x / u);
+      for (let i = 0, n = a.length / 3; i < n; i++) { const d = (a[3 * i] - q[0]) ** 2 + (a[3 * i + 1] - q[1]) ** 2 + (a[3 * i + 2] - q[2]) ** 2; if (d < bd) { bd = d; best = i; } }
+      return best === null ? null : { key: `SDSS G${best}`, d: Math.sqrt(bd) * u }; },
+    scan(at) {
+      if (!gal || !group.visible) return null; const a = gal.geometry.attributes.position.array, n = gal.geometry.drawRange.count, u = gal.unit * 1000, x = at[0] / u, y = at[1] / u, z = at[2] / u, s = sweepNow, end = Math.min(n, s.i + 40000);
+      for (; s.i < end; s.i++) { const i = 3 * s.i, d = (a[i] - x) ** 2 + (a[i + 1] - y) ** 2 + (a[i + 2] - z) ** 2; if (d < s.d) { s.d = d; s.best = s.i; } }
+      if (s.i < n) return null; const out = s.best === null ? null : { key: `SDSS G${s.best}`, d: Math.sqrt(s.d) * u }; s.i = 0; s.best = null; s.d = Infinity;
+      if (gal.away) { const h = Math.hypot(gal.away.at[0] - x, gal.away.at[1] - y, gal.away.at[2] - z) * u; if (!out || h < out.d) return { key: `SDSS G${gal.away.i}`, d: h }; }
+      return out;
+    },
+    // a dot steps aside while its galaxy is drawn close up (it takes the place of its neighbour in the list); returns the way back
+    hide(kind, i) {
+      const p = set(kind), a = p?.geometry.attributes.position; if (!a || p.away) return () => {};
+      const put = (v) => { a.array.set(v, 3 * i); a.clearUpdateRanges(); a.addUpdateRange(3 * i, 3); a.needsUpdate = true; }, j = i ? i - 1 : 1;
+      p.away = { i, at: [...a.array.subarray(3 * i, 3 * i + 3)] }; put(a.array.slice(3 * j, 3 * j + 3));
+      return () => { put(p.away.at); p.away = null; };
+    },
     ensure() { loading ??= load().then(() => { state.loaded = true; }).catch((e) => { console.error('galaxy survey failed to load', e); }); return loading; },
     // z: how far the clock has been turned back (redshift); fade: 0 hides everything
     update({ sunWorld, camera, fade, show, pxScale, pixelRatio, brightness, z }) {
