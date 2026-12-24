@@ -110,6 +110,7 @@ export function createBilliards({ scene, camera, dom, labelRoot, sim, bodies, U,
       for (let k = 0; k < sim.n; k++) grown[k] = reach(k); sim.grown = grown;
     },
     molten: (i) => i > 0 && i < sim.n && sim.radius[i] !== own[i],     // not the world it was: nothing to land on
+    resized: (i) => { own[i] = sim.radius[i]; },                       // another body has taken this place (seatRock in system.js)
     // a collision has happened (with breakup). Returns what to say about it: '' for nothing, null for the usual words
     hit({ dead, into, kmS, left, pieces }) {
       if (kmS === undefined) return null;

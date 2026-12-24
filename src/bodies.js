@@ -87,4 +87,7 @@ export const BODIES = [
 
   // Not part of the real Solar system: a passing star that sleeps until it is called (see Sim.summon).
   { name: 'Second Sun', tex: 'sun', mass: 1, radiusKm: 695700, rotH: 609.1, tilt: 0, color: '#ffb36b', guest: true },
+  // Any one of the dots of the belts (solar/belts.js), once somebody wants to go there: it sleeps until then, and is a different
+  // one each time. It weighs nothing for the others (mass 0), so that they go where they would without it.
+  { name: 'Small body', tex: 'grayrock', mass: 0, massKg: 1e15, radiusKm: 10, rotH: 9, tilt: 0, color: '#9c948a', guest: true, rock: true },
 ];

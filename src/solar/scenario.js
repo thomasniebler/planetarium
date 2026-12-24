@@ -14,14 +14,17 @@ function fields(value, keys) {
 const within = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
 const integer = (value, min, max) => Number.isInteger(value) && within(value, min, max);
 const vector = (items, size, valid) => Array.isArray(items) && items.length === size && [...items].every(valid);
-const names = BODIES.map(body => body.name);
+// The place kept for one of the belts' small bodies (the last one) is not part of it: it weighs nothing and is another one each time.
+const CATALOGUE = BODIES.filter(body => !body.rock);
+const names = CATALOGUE.map(body => body.name);
 const arrays = ['pos', 'vel', 'baseMass', 'massMult', 'parent', 'isMoon', 'alive', 'mergedInto', 'period0', 'radius'];
 
 // Checkpoints capture a completed integration step. Recompute the derived mass and acceleration.
 export function snapshot(sim) {
-  check(sim.n === names.length && names.every((name, i) => sim.defs[i].name === name), 'Unknown catalogue');
-  const data = { version: 1, bodies: names.slice(), t: sim.t, gMult: sim.gMult, events: structuredClone(sim.events) };
-  for (const key of arrays) data[key] = Array.from(sim[key]);
+  const n = names.length;
+  check((sim.n === n || (sim.n === n + 1 && sim.defs[n].rock)) && names.every((name, i) => sim.defs[i].name === name), 'Unknown catalogue');
+  const data = { version: 1, bodies: names.slice(), t: sim.t, gMult: sim.gMult, events: structuredClone(sim.events.filter(e => e.dead < n && e.into < n)) };
+  for (const key of arrays) data[key] = Array.from(sim[key].subarray(0, n * (key === 'pos' || key === 'vel' ? 3 : 1)));
   restoreSnapshot(data); // Never export a checkpoint we cannot read back.
   return data;
 }
@@ -31,7 +34,7 @@ export function restoreSnapshot(data) {
   const n = names.length;
   check(data.version === 1 && vector(data.bodies, n, (name, i) => name === names[i]), 'Incompatible checkpoint');
   check(within(data.t, -1e9, 1e9) && within(data.gMult, 0, 1e6), 'Bad epoch or gravity');
-  const sim = new Sim(BODIES);
+  const sim = new Sim(CATALOGUE);
   const flag = x => x === 0 || x === 1;
   const index = x => integer(x, -1, n - 1);
   const signed = x => within(x, -1e15, 1e15);
@@ -78,7 +81,7 @@ export function validateScenario(input) {
     fields(cmd, ['day', 'body', 'op', mass ? 'factor' : 'deltaKmS']);
     check(integer(cmd.day, previous, input.days), 'Commands require ordered, in-range whole days');
     previous = cmd.day;
-    check(BODIES.some(b => b.name === cmd.body && !b.guest), 'Unknown or inactive body');
+    check(BODIES.some(b => b.name === cmd.body && !b.guest && !b.rock), 'Unknown or inactive body');
     if (mass) check(within(cmd.factor, 0, 100), 'Mass factor must be 0–100');
     else check(cmd.op === 'kick' && vector(cmd.deltaKmS, 3, x => within(x, -100, 100)), 'Expected kick in km/s (±100 per axis)');
   }
@@ -90,7 +93,7 @@ export function replayScenario(input, untilDay = input.days, { refine = false, s
   const steps = refine ? 512 : 256;
   validateScenario(input);
   check(integer(untilDay, 0, input.days), 'Invalid replay day');
-  const sim = new Sim(BODIES);
+  const sim = new Sim(CATALOGUE);
   sim.reset(input.epochDays);
   let next = 0;
   for (let day = 0; day <= untilDay; day++) {

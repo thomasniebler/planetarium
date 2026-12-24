@@ -26,6 +26,9 @@ export function createPickCard({ root, ring, fly, land, stand, closed }) {
 }
 // what is measured about a place and what is not, in one line
 export function originOf(it) {
+  if (it.kind === 'rock' && it.host) return { kind: 'invented', text: 'Invented, like everything small round other stars' };
+  if (it.kind === 'rock') return { kind: 'invented', text: 'The belt is real, this one in it is invented' };
+  if (it.kind === 'sat') return { kind: 'mixed', text: 'Computed orbit. Nothing to land on, but the ship keeps it company' };
   if (it.kind === 'star' && it.island) return { kind: 'invented', text: it.island.dot ? 'Invented star in a galaxy whose place is measured' : 'Invented star: no telescope tells single ones apart here' };
   if (it.island) return it.invented ? { kind: 'invented', text: 'Invented galaxy in a real cluster' } : { kind: 'mixed', text: 'Place measured (Sloan survey). Stars and planets invented' };
   if (it.assumed) return { kind: 'mixed', text: 'Direction and brightness measured. Distance assumed, planets invented' };

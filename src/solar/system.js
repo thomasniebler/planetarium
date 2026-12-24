@@ -12,11 +12,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { BODIES, AU_KM, G0 } from '../bodies.js';
 import { Diagnostics } from './diagnostics.js';
-import { orbitOf, Sim } from '../physics.js';
+import { elementsToState, orbitOf, Sim } from '../physics.js';
 import { createBaker, NOISE_GLSL, TEX } from '../textures.js';
 import { createEffects } from './effects.js';
 import { createMeteorLayer } from './meteors.js';
-import { createBelts } from './belts.js';
+import { createBelts, rockAt, rockIndex, rowPlace, solarRows } from './belts.js';
 import { createPilot } from './pilot.js';
 import { createDots } from './dots.js';
 import { trueDistance } from '../galaxy/gravity.js';
@@ -148,7 +148,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     } else {
       // flat-coloured placeholder; the real texture is painted a few frames later (see paintNext)
       b.mesh = new THREE.Mesh(sphereGeo, new THREE.MeshStandardMaterial({ color: b.color, roughness: 1 }));
-      bakeQueue.push(b);
+      if (!def.rock) bakeQueue.push(b);
       if (def.shape) b.mesh.scale.set(...def.shape);
       if (def.oblate) tilt.scale.set(1, def.oblate, 1);
       if (def.atmo) {
@@ -261,6 +261,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     if (b.i === MARS && !LOW && bake.hasMars()) mapMars(b, mat, tex);
     if (b.air) patchAir(mat, b.air, LOW);
     b.mesh.material.dispose();
+    if (def.rock) { b.rt?.dispose(); b.nrt?.dispose(); mat.color.setRGB(...def.tint).multiplyScalar(1.5); }
     b.mesh.material = mat; b.rt = tex.rt; b.nrt = tex.nrt;
     if (tex.clouds) {
       const cm = new THREE.MeshStandardMaterial({ map: tex.clouds, transparent: true, depthWrite: false, roughness: 1 });
@@ -458,6 +459,39 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   // A star like the Sun passes through: it comes in from 40 AU at 30 km/s (a typical speed between neighbouring
   // stars), aimed to miss the Sun by a few AU. Real stars come this close perhaps once in the Sun's lifetime.
   const GUEST = sim.index.get('Second Sun');
+  // --- one of the many small ones ----------------------------------------------------------------------
+  // The dots of the belts are not in the physics. The one somebody wants to go to takes the place of the body kept for that, at
+  // the spot where its dot is, and is a body like all others from then on: it falls, has ground, can be landed on or shot.
+  const ROCK = sim.index.get('Small body');
+  function seatRock(name) {
+    const id = rockIndex(name), def = BODIES[ROCK], b = bodies[ROCK]; if (id < 0) return null;
+    if (def.id === id && sim.alive[ROCK]) return def.name;
+    const st = pilot.state, near = st.on && (st.ref === ROCK || st.nearest === ROCK) ? pilot.position([0, 0, 0]) : null, how = near && { throttle: st.throttle, speed: st.speed };
+    if (focus === ROCK && !st.on) setFocus(0, true);
+    const old = def.name, x = rockAt(id); sim.index.delete(old); Object.assign(def, x, { guest: false }); sim.index.set(def.name, ROCK);
+    sim.radius[ROCK] = b.radiusAU = def.radiusKm / AU_KM; billiards.resized(ROCK); sim.massMult[ROCK] = 1; sim.parent[ROCK] = sim.parent0[ROCK] = 0; sim.isMoon[ROCK] = 0;
+    const eps = def.tilt * Math.PI / 180, lon = def.poleLon * Math.PI / 180; sim.pole[ROCK] = [Math.sin(eps) * Math.cos(lon), Math.sin(eps) * Math.sin(lon), Math.cos(eps)];
+    b.tilt.quaternion.setFromUnitVectors(Y, toThree(sim.pole[ROCK]).normalize()); b.mesh.scale.set(...def.shape); b.color.set(def.color); b.mesh.material.color.copy(b.color).multiplyScalar(1);
+    b.mesh.material.map = null; b.mesh.material.normalMap = null; b.mesh.material.needsUpdate = true; b.trail.count = 0;
+    b.label.innerHTML = `<i style="background:${def.color}"></i>${def.name} <span class="kind">invented</span>`;
+    const { r, v } = elementsToState(def.el, G0, sim.t); sim.summon(ROCK, r, v); sim.period0[ROCK] = 2 * Math.PI * Math.sqrt(def.el[0] ** 3 / G0);
+    if (!bakeQueue.includes(b)) bakeQueue.unshift(b);
+    computeDisplay(); if (near) { const q = pilot.quat.clone(), keys = [...pilot.keys]; pilot.enter(near, q, how); for (const k of keys) pilot.keys.add(k); }
+    return def.name;
+  }
+  // far outside, the layer keeps the ship (and the camera) as long as it is with that body: comets are 100,000 AU away
+  const withRock = () => !!sim.alive[ROCK] && (pilot.state.on ? pilot.state.aim === ROCK || pilot.state.nearest === ROCK : focus === ROCK && odd < 0);
+  // one of the satellites of the swarm: the place in ODDITIES kept for it follows it
+  const SAT = ODDITIES.findIndex((o) => o.sat), satRel = new THREE.Vector3(); let satK = -1;
+  function seatSat(k) {
+    if (!(k >= 0) || k >= (swarm?.count ?? 0)) return null; const def = ODDITIES[SAT], o = odds[SAT];
+    satK = k; def.since = -Infinity; def.title = swarm.nameOf(k); oddOn[SAT] = true; o.label.innerHTML = `<i style="background:${def.color}"></i>${def.title}`; followSat(); computeDisplay(); return def.name;
+  }
+  function followSat() {
+    if (satK < 0) return; if (satK >= (swarm?.count ?? 0)) { satK = -1; ODDITIES[SAT].since = Infinity; if (odd === SAT) setFocus(EARTH); return; }
+    const T = sim.tracers, e = 3 * EARTH, j = 3 * SAT, R = bodies[EARTH].radiusAU; swarm.satAt(satK, satRel).multiplyScalar(R);
+    const p = [satRel.x, -satRel.z, satRel.y]; for (let k = 0; k < 3; k++) { T.pos[j + k] = sim.pos[e + k] + p[k]; T.vel[j + k] = sim.vel[e + k]; }
+  }
   const guestLight = new THREE.PointLight(0xffd9b0, 3.3, 0, 0); guestLight.visible = false; scene.add(guestLight);
   function secondSun() {
     stopAging();
@@ -653,6 +687,8 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       disp[3 * i + 1] = disp[3 * j + 1] + (p[3 * i + 2] - p[3 * j + 2]) * s;
       disp[3 * i + 2] = disp[3 * j + 2] - (p[3 * i + 1] - p[3 * j + 1]) * s;
     }
+    // the satellite is as high above the drawn globe as its dot is, however large that is drawn (its place in the physics is the true one)
+    if (satK >= 0) { const g = radiusOf(EARTH); for (let k = 0; k < 3; k++) oddDisp[3 * SAT + k] = disp[3 * EARTH + k] + satRel.getComponent(k) / bodies[EARTH].radiusAU * g; }
   }
 
   let infoTick = 0;
@@ -662,7 +698,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     if (i === undefined) return;
     if (i === MARS) getMars();
     if (i >= N && !alive(i)) {
-      say(oddOn[i - N] ? 'Not launched yet: on this date the Roadster is still a car.' : 'It is gone. You shot it. Press R to put everything back.');
+      say(ODDITIES[i - N].sat ? 'Switch on the satellite swarm first, then click one of its dots.' : oddOn[i - N] ? 'Not launched yet: on this date the Roadster is still a car.' : 'It is gone. You shot it. Press R to put everything back.');
       return;
     }
     if (pilot.state.on) { if (alive(i)) { pilot.aimAt(i, i >= N ? 5 * ODDITIES[i - N].radiusKm / AU_KM : 0); if (i < N) params.focus = BODIES[i].name; refreshGui(); } return; }
@@ -674,7 +710,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     }
     (odd >= 0 ? odds[odd] : bodies[i]).label.classList.add('focus');
     flyDist = i === 0 ? Math.max(aging ? 4 * U : 6 * U, 3.5 * radiusOf(0)) : radiusOf(i) * 5;
-    flyDir = odd >= 0 || (i === PLUTO && grudge.on) ? sunnySide(i) : null;
+    flyDir = odd >= 0 || i === ROCK || (i === PLUTO && grudge.on) ? sunnySide(i) : null;
     if (odd >= 0) odds[odd].spin = Math.atan2(-flyDir.z, flyDir.x) - 0.75; // nose (or spout) towards the camera, a little aside
     flying = recentering = true;
     if (instant) { pan.fill(0); if (flyDir) camera.position.copy(flyDir); camera.position.setLength(flyDist); flying = recentering = false; }
@@ -910,7 +946,8 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     const d = BODIES[focus], rows = [];
     const mult = sim.massMult[focus];
     rows.push(['Radius', `${Math.round(bodies[focus].radiusAU * AU_KM).toLocaleString('en')} km`]);
-    rows.push(['Mass', `${(sim.mass[focus] * 1.98847e30).toExponential(2)} kg${mult !== 1 ? ` (×${fmt(mult, 2)})` : ''}`]);
+    if (d.rock) rows.push(['What', `${d.type}, invented`]);
+    rows.push(['Mass', `${(d.rock ? d.massKg : sim.mass[focus] * 1.98847e30).toExponential(2)} kg${mult !== 1 ? ` (×${fmt(mult, 2)})` : ''}`]);
     const el = sim.osculating(focus);
     if (el) {
       const ref = BODIES[sim.parent[focus]].name;
@@ -937,7 +974,8 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     if (el.a !== undefined) rows.push(['Eccentricity', fmt(el.e)]);
     rows.push(['Orbital period', el.bound ? fmtDays(el.period) : 'unbound – escaping']);
     if (odd === 0) rows.push(['Mileage', `${((sim.t - d.since) * 86400 * 25.4 / 1e9).toFixed(1)} billion km (the warranty covered 58,000)`], ['Orbit', 'real: JPL Horizons']);
-    else rows.push(['Tea', 'cold'], ['Orbit', 'invented']);
+    else if (odd === 1) rows.push(['Tea', 'cold'], ['Orbit', 'invented']);
+    else rows.push(['Orbit', 'as in the satellite swarm']);
     hud.infoEl.innerHTML = `<h2>${d.title}</h2><table>${rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`;
   }
   function oddOrbit(o) {
@@ -1037,6 +1075,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     handleCollisions();
     if (advanced) diagnostics?.observe(sim);
     const swarmReady = swarm ? swarm.step() : false; // may jump the date, so it runs before the layout
+    followSat();
     if (dtReal > 0 && run) {
       lagging = !angry && Math.abs(advanced) < 0.9 * dtReal * Math.pow(10, params.speedExp);
       effSpeed += (advanced / dtReal - effSpeed) * 0.1;
@@ -1271,7 +1310,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   if (query.has('terraform')) getMars().then(() => terraform(query.get('terraform') || 1000, 0));
   if (params.swarm) toggleSwarm();
 
-  const planetKey = (i) => `sun/${i}${i === MARS ? `@${bake.hasMars() ? terra.version : 'made up'}` : (hasMap(BODIES[i]) && bodies[i].world?.full) || bodies[i].giant?.full ? '@mapped' : ''}`;       // (another ground after every change)
+  const planetKey = (i) => `sun/${i}${i === ROCK ? `/${BODIES[ROCK].name}` : i === MARS ? `@${bake.hasMars() ? terra.version : 'made up'}` : (hasMap(BODIES[i]) && bodies[i].world?.full) || bodies[i].giant?.full ? '@mapped' : ''}`;       // (another ground after every change)
   const api = {
     scene, camera, controls, sim, params, bodies, U, EARTH,
     onPick: null,          // set by the page: a body was chosen in the menu (the page brings the camera here first)
@@ -1293,6 +1332,13 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     onYoung: null,         // set by the page: the Sun is as today again
     billiards, table, onThrow: null, onImpact: null, // the last two set by the page: a planet has been thrown, has hit something
     indexOf: (name) => sim.index.get(name) ?? (oddityIndex(name) >= 0 ? N + oddityIndex(name) : undefined),
+    // the small ones: seatRock(name), seatSat(k) → the name to fly to; withRock: the layer goes along, however far out
+    seatRock, seatSat, get withRock() { return withRock(); },
+    // for picking.js: AU from the Sun, in the layer's axes; the camera's distance: AU
+    rocks(dist) { const s = belts.source(), v = [0, 0, 0]; return { n: s.n, id: s.id, light: (k) => s.light(k, dist), at(k, out) { s.at(k, v); out[0] = v[0]; out[1] = v[2]; out[2] = -v[1]; } }; },
+    rockPlace(id, out) { const v = rowPlace(solarRows()[id], sim.t); out[0] = v[0]; out[1] = v[2]; out[2] = -v[1]; return out; },
+    // (as drawn: the Earth is drawn larger from afar)
+    satellites() { const d = 3 * EARTH, R = radiusOf(EARTH), v = new THREE.Vector3(); return { n: swarm?.count ?? 0, nameOf: (k) => swarm.nameOf(k), at(k, out) { swarm.satAt(k, v).multiplyScalar(R); for (let c = 0; c < 3; c++) out[c] = (disp[d + c] - disp[c] + v.getComponent(c)) / U; return out; } }; },
     // the car or the teapot, shot
     shootOdd(o) { oddOn[o] = false; },
     get swarmActive() { return !!swarm?.active; },

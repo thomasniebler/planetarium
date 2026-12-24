@@ -11,7 +11,7 @@ const recipe = { version: 1, epochDays: 0, days: 3, commands: [mass, kick] };
 const base = 'https://example.org/app/?focus=Saturn';
 
 test('checkpoint survives JSON, guest activation, collision and independent continuation', () => {
-  const sim = new Sim(BODIES);
+  const sim = new Sim(BODIES.filter((b) => !b.rock));      // (the place kept for a small body is not part of a checkpoint)
   sim.reset(9300.5);
   sim.gMult = 1.2;
   sim.summon(sim.index.get('Second Sun'), [30, 0, 0], [0, 1, 0]);

@@ -356,3 +356,13 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Gas planets looked like wood.** One noise bent the bands and a steep ramp coloured them, which draws growth rings. Now the place is carried along by the wind in six steps, each smaller, before the bands are read, and brightness and colour go their own ways.
 - **Trap: thin air shows the triangles.** Where the air is thinner than the gap between a ball and its triangles, the way through it is wrong in the middle of each triangle, and the planet wears a net. The way now ends at the ball itself, not at the triangle.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates.
+
+## 2026-12-24 · LL-51: The small dots are places, too (Claude)
+
+- **What:** all 48,000 dots of the Solar system's belts and comet cloud, and those round other stars, can be clicked, flown to and landed on; satellites can be visited.
+- **Decision: one place kept, not 48,000 bodies.** The dots stay a drawing on the graphics card. The one somebody goes to takes the seat of a sleeping body, exactly where its dot is, and the ship, the ground and the laser know it as a body like any other.
+- **Trap: a flag that means something else.** Planet billiards calls a body molten when its radius is not the one it had when the page was opened. A body that changes its seat has another radius, so nobody could land, and nothing said why. The cause was three files away from the change.
+- **Trap: a test that tests itself.** To save time the browser check skipped all drawing while it wound time forward, and with it the painting of the planets' maps. Every ground was black, even the Moon's, and it looked like a fault of the page. Comparing with an untouched body on `main` told the two apart.
+- **Trap: a new body in the catalogue changes every saved file.** Checkpoints list the bodies by name. The extra seat made older ones unreadable, and after a visit to an asteroid the parallel universes no longer started. A checkpoint now leaves the seat out.
+- **Trap: a cost without a ceiling.** Expedition fuel grew with the square root of the distance round one star. A comet at 36,000 AU cost more than the largest tank holds, and more than another galaxy.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates.

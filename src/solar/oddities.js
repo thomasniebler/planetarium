@@ -20,6 +20,10 @@ export const ODDITIES = [
   { name: 'Russell’s teapot', title: 'Russell’s teapot (invented)', aliases: ['Teapot', 'Teekanne', 'Russell', 'Russells Teekanne', 'Russell\'s teapot'], color: '#dfe8ff',
     epoch: day(2026, 11, 22), a: 1.2614, e: 0.0752, I: 4.18, node: 52, peri: 18, M: 72,
     since: -Infinity, radiusKm: 0.00014, spinS: 42, dot: false, listed: false },
+  // One of the satellites of the swarm (swarm.js), whichever somebody has picked: system.js moves it along with the swarm, and it
+  // is there only as long as the swarm is.
+  { name: 'Satellite', title: 'Satellite', aliases: [], color: '#ffd27a', epoch: day(2026, 11, 22), a: 1, e: 0, I: 0, node: 0, peri: 0, M: 200,
+    since: Infinity, radiusKm: 0.0004, spinS: 90, dot: true, listed: false, sat: true },
 ];
 
 const plain = (s) => String(s).toLowerCase().replace(/[\s'’‐‑–-]/g, '');
