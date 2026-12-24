@@ -36,6 +36,10 @@ export function createSfx({ on = () => false } = {}) {
     },
     quiet() { if (ctx) for (const j of [n.low, n.roar, n.hiss]) j.g.gain.setTargetAtTime(0, ctx.currentTime, 0.12); },
     warn(now) { if (now - warned < 0.45 || !ready()) return; warned = now; note(880, 0, 0.09, 0.1, 'square'); note(660, 0.11, 0.09, 0.1, 'square'); },
+    // expeditions: the scanner, something found, the last air
+    scan() { if (!ready()) return; note(1400, 0, 0.7, 0.16, 'sine', 320); note(2100, 0.08, 0.9, 0.05, 'sine', 500); },
+    found(rare) { if (!ready()) return; (rare ? [587, 740, 880, 1175, 1480] : [660, 990]).forEach((f, i) => note(f, 0.08 * i, 0.45, 0.14)); },
+    gasp() { if (!ready()) return; burst('bandpass', 700, 1500, 0.35, 0.9); note(440, 0, 0.12, 0.08, 'square'); },
     bump() { if (!ready()) return; burst('lowpass', 500, 60, 1.1, 0.5); note(90, 0, 0.35, 0.5, 'sine', 40); },
     // how: feather, good, rough, crash
     landed(how) {

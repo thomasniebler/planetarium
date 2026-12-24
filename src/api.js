@@ -15,6 +15,10 @@ import { research } from './solar/research-client.js';
 //   planetarium.byHand(true)       → land the ship yourself: possible once the ship heads for a landing site (some kilometres up); from about 130 m on it is yours. false: back to the autopilot
 //   planetarium.steer({ x, y, thrust, turn, seconds }) → then: lean right / forwards (-1..1), engine (0..1); { auto: true, seconds: 60 } lets a few lines of code do it.
 //                                    where().lander has { heightM, sinkMs, driftMs, fuel (0..1), offM, thrust, bumps } meanwhile, where().landings the best so far on every world
+//   planetarium.expedition(true)   → sets out into the unknown from an orbit round the Earth (or goes on with a trip that was put aside); then fly and land as always,
+//                                    act('scan') looks for finds, which are in where().nearby from then on ('find', 'ruin'): walkTo('find'), act('use'). Near the ship they are
+//                                    stowed and the air is refilled; land on the Earth to cash in. expedition(false) gives up, expedition('tank' | 'fuel' | 'bag' | 'scanner') buys equipment at home
+//   planetarium.expedition()       → { on, paused, points, total, rank, trips, tasks, gear }, on a trip also { fuel, fuelMax, homeCost, aboard, worlds }, on foot { oxygenS, bag, world }
 //   planetarium.gravity()          → { ms2, g, sources: [{ name, ms2, share }], tidalMs2 }: the gravity acting here
 //   planetarium.stop()             → engines off
 //   planetarium.fire()             → the laser, straight ahead
@@ -83,7 +87,7 @@ import { research } from './solar/research-client.js';
 //   planetarium.say('hello')       → a line on the screen
 //   planetarium.ideas()            → what the sheet "What can I do here?" offers: [{ id, title, text, kind }]
 //   planetarium.ideas('pizza')     → starts one of them; whatever was going on ends, and the Solar system is as it stands today. false if there is no such idea
-//   planetarium.on('land', cb)     → events: collision (what: start, pass, merged, dark-matter-deleted, dark-matter-back, end), land (body, system; by hand also byHand: { grade: feather, good, rough or crash, points, sinkMs, driftMs, offM, fuel, bumps, record, first }), takeoff, jump, arrive, destroyed, supernova, mission, system, say, encounter (step, rule; step null: closed), oops, revenge, fling (as above), impact (body, into, kmS, left: share of the mass in the largest piece, pieces), pizza (what: 'pickup' or 'delivered'; then customer, free, thrown, kilotons, pizzaC, minutes, complaint), universe (w, name; w 0: home), history (id, name, myr; id home: back), sunlife (age, or on: false), engulfed (body: a planet ends in the old Sun), fine, objection, summit (name, heightM, invented), lift (to: platform, plaza or rim), caught (by), kidnap (name, species), remark (a Lanterner said something: name, text, about, stance, ai: true if a language model wrote it),
+//   planetarium.on('land', cb)     → events: collision (what: start, pass, merged, dark-matter-deleted, dark-matter-back, end), land (body, system; by hand also byHand: { grade: feather, good, rough or crash, points, sinkMs, driftMs, offM, fuel, bumps, record, first }), takeoff, jump, arrive, destroyed, supernova, mission, system, say, encounter (step, rule; step null: closed), oops, revenge, fling (as above), impact (body, into, kmS, left: share of the mass in the largest piece, pieces), pizza (what: 'pickup' or 'delivered'; then customer, free, thrown, kilotons, pizzaC, minutes, complaint), universe (w, name; w 0: home), history (id, name, myr; id home: back), sunlife (age, or on: false), engulfed (body: a planet ends in the old Sun), fine, objection, summit (name, heightM, invented), lift (to: platform, plaza or rim), caught (by), expedition (what: start, site, find, stowed, air, faint, leak, tow, home, over; home has points, pay, finds, tasks, rank), kidnap (name, species), remark (a Lanterner said something: name, text, about, stance, ai: true if a language model wrote it),
 //                                    visitors (online, name), room, came, left, emote (name, what)
 export function createApi(adapter) {
   const listeners = new Map();
@@ -123,6 +127,7 @@ export function createApi(adapter) {
     },
     byHand: (on = true) => adapter.byHand(!!on),
     steer: (how = {}) => adapter.steer({ ...(how?.auto && { auto: true }), ...Object.fromEntries(['x', 'y', 'thrust', 'turn', 'seconds'].filter((k) => Number.isFinite(how?.[k])).map((k) => [k, how[k]])) }),
+    expedition: (what) => adapter.expedition(typeof what === 'boolean' ? what : what === undefined ? undefined : String(what)),
     gravity: () => adapter.gravity(),
     throttle: (v) => adapter.throttle(Number(v)),
     stop: () => adapter.throttle(0),

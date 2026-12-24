@@ -46,3 +46,7 @@ test('beacon toggle is available in the ship More controls', () => {
   assert.deepEqual(buttonsFor({ mode: 'ship' }).find(b => b[0] === 'KeyU'), ['KeyU', 'Beacon', { more: true }]);
   assert.deepEqual(buttonsFor({ mode: 'ship', beacon: true }).find(b => b[0] === 'KeyU'), ['KeyU', 'Clear beacon', { more: true }]);
 });
+
+test('scanning is offered on an expedition only, on foot and in the rover', () => {
+  for (const mode of ['walk', 'drive']) { assert.ok(buttonsFor({ mode, scan: true }).some((b) => b[0] === 'KeyX')); assert.ok(!buttonsFor({ mode }).some((b) => b[0] === 'KeyX')); }
+});
