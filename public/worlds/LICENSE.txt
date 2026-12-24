@@ -13,6 +13,9 @@ enceladus, rhea     Cassini ISS, for Rhea also Voyager (NASA, JPL, Space Science
 triton     Voyager 2 (NASA, JPL, USGS)
 pluto, charon     colour and heights: New Horizons, LORRI and MVIC (NASA, JHU APL, SwRI, LPI, USGS)
 
+jupiter, saturn, uranus, neptune, giants.webp, saturn-rings.png     made by tools/worlds/build-giants.py from exposures of the Hubble Space
+           Telescope (NASA, ESA, STScI; OPAL programme, principal investigator A. Simon), public domain, S3 bucket stpubdata
+
 What is not measured:
 - Most of these mosaics are grey. The colours of Mercury, Ganymede, Io and Triton follow colour images; those of the Moon follow the ratio of two of
   Clementine's filters; those of Europa, Callisto, Ceres, Enceladus, Rhea, Pluto, Charon and Phobos were put on by hand after
@@ -20,3 +23,5 @@ What is not measured:
 - No probe has seen all of Pluto, Charon and Triton (their far south, and most of Triton's north and far side), nor all of Ceres's or
   Mercury's heights. Those parts are filled with a pattern made up from the parts that were seen.
 - Brightness and contrast were set by eye.
+- The giants: contrast and colour are raised; Uranus' south, Neptune's north and Saturn south of its rings could not be seen in those
+  years and are filled from the other hemisphere; one spot of Jupiter was hidden by a moon and its shadow.

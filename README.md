@@ -549,6 +549,10 @@ Moon, Mercury, Phobos, Ceres, the large moons, Pluto and Charon: mosaics and hei
 (NASA, published by USGS Astrogeology, public domain), made by `tools/worlds/build.py`. `public/worlds/LICENSE.txt` names the
 missions and says what is made up: the colours of grey mosaics, the parts nobody has seen, everything below a few kilometres.
 
+Jupiter, Saturn, Uranus, Neptune and Saturn's rings: exposures of the Hubble Space Telescope (NASA, ESA, STScI, OPAL programme,
+A. Simon, public domain), turned into maps by `tools/worlds/build-giants.py`. How clouds and rings throw light and shadows:
+`src/solar/giants.js` and `src/solar/rings.js`.
+
 The assets in `public/sky/` are built by `node tools/sky/build.mjs` (needs curl, ImageMagick and ffmpeg),
 `node tools/sky/build-exo.mjs` (planets), `python3 tools/sky/build-gaia.py` (Gaia stars; needs numpy) and
 `python3 tools/sky/build-cosmos.py` (galaxy survey and microwave background; needs numpy, Pillow, healpy).

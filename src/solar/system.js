@@ -28,6 +28,8 @@ import { marsIn } from './terraform.js';
 import { HIGH } from '../common/gfx.js';
 import { airFrom, airShell, airUniforms, patchAir } from './air.js';
 import { CLOUD_SCALE, cloudUniforms, earthUniforms, patchClouds, patchEarth } from './earthlook.js';
+import { createGiants, GIANTS, giantUniforms, isGiant, MOONS, patchGiant } from './giants.js';
+import { ringMesh, saturnTable, uranusTable } from './rings.js';
 import { createWorlds, hasMap, patchWorld, WORLDS, worldUniforms } from './worlds.js';
 import { ODDITIES, oddityIndex, placeOddities } from './oddities.js';
 import { createRevenge } from './revenge.js';
@@ -102,49 +104,6 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   const Y = new THREE.Vector3(0, 1, 0);
   const timeUniform = { value: 0 };
 
-  function ringMesh(r) {
-    const geo = new THREE.RingGeometry(r.inner, r.outer, 256, 1);
-    geo.rotateX(-Math.PI / 2);
-    const mat = new THREE.ShaderMaterial({
-      uniforms: { uInner: { value: r.inner }, uOuter: { value: r.outer }, uStyle: { value: r.style },
-        uCenter: { value: new THREE.Vector3() }, uSunPos: { value: new THREE.Vector3() }, uPlanetR: { value: 1 }, uLight: { value: 1 } },
-      vertexShader: `${LOG_V} varying float vR; varying vec3 vW;
-        void main(){ vR=length(position.xz); vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz;
-          gl_Position=projectionMatrix*viewMatrix*w;
-          #include <logdepthbuf_vertex>
-        }`,
-      fragmentShader: `${LOG_F} uniform float uInner; uniform float uOuter; uniform int uStyle; uniform vec3 uCenter; uniform vec3 uSunPos; uniform float uPlanetR; uniform float uLight;
-        varying float vR; varying vec3 vW;
-        ${NOISE_GLSL}
-        void main(){
-          #include <logdepthbuf_fragment>
-          float t=(vR-uInner)/(uOuter-uInner);
-          vec3 col; float alpha;
-          if(uStyle==0){
-            float n=0.5+0.5*snoise(vec3(t*45.0,0.5,3.0)), n2=0.5+0.5*snoise(vec3(t*150.0,1.5,7.0));
-            float fine=0.58+0.27*n+0.15*n2;
-            float c=smoothstep(0.0,0.04,t)*(1.0-smoothstep(0.265,0.285,t))*0.22;
-            float b=smoothstep(0.27,0.30,t)*(1.0-smoothstep(0.682,0.692,t));
-            float cas=smoothstep(0.69,0.70,t)*(1.0-smoothstep(0.755,0.765,t))*0.07;
-            float a=smoothstep(0.76,0.772,t)*(1.0-smoothstep(0.985,1.0,t))*0.72*smoothstep(0.0,0.005,abs(t-0.949));
-            alpha=clamp(c*fine+b*(0.5+0.6*fine)+cas+a*(0.6+0.5*fine),0.0,0.97);
-            col=mix(vec3(0.50,0.43,0.36),vec3(0.93,0.87,0.74),clamp(b*fine*1.2+a*0.5,0.0,1.0));
-          } else {
-            float l=exp(-pow((t-0.85)/0.08,2.0))+0.5*exp(-pow((t-0.35)/0.05,2.0))+0.4*exp(-pow((t-0.1)/0.04,2.0));
-            alpha=clamp(l,0.0,1.0)*0.5; col=vec3(0.55,0.62,0.66);
-          }
-          vec3 L=normalize(uSunPos-vW), rel=vW-uCenter;
-          float tc=-dot(rel,L), lit=1.0;
-          if(tc>0.0){ float d=sqrt(max(dot(rel,rel)-tc*tc,0.0)); lit=smoothstep(uPlanetR*0.96,uPlanetR*1.03,d); }
-          gl_FragColor=vec4(col*(0.05+0.95*lit*uLight),alpha);
-        }`,
-      transparent: true, side: THREE.DoubleSide, depthWrite: false,
-    });
-    const m = new THREE.Mesh(geo, mat);
-    m.renderOrder = 2;
-    return m;
-  }
-
   function glowTexture() {
     const c = document.createElement('canvas'); c.width = c.height = 256;
     const ctx = c.getContext('2d'), g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
@@ -168,6 +127,9 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   // the other worlds somebody has mapped: a small picture each at first, the large maps when one comes near (see nearWorlds)
   const worlds = createWorlds({ renderer, LOW, rich, ...(query.has('maps') && { size: Number(query.get('maps')) }) }); let smallReady = false;
   worlds.preview.catch((e) => console.warn('Maps of the moons not available, they are made up:', e)).finally(() => { smallReady = true; });
+  // the giants as Hubble saw them: the same, a small picture first (giants.js)
+  const giants = createGiants({ renderer, LOW }); let giantsReady = false;
+  giants.preview.catch((e) => console.warn('Maps of the giants not available, they are made up:', e)).finally(() => { giantsReady = true; });
   const toPaint = () => bakeQueue.length - (!marsReady && bakeQueue.some((b) => b.i === MARS));      // what is only waiting for them does not count
   const ORBIT_SEG = 256, MARS = sim.index.get('Mars');
   const tmpSpin = new THREE.Vector3(), qSpin = new THREE.Quaternion();
@@ -192,7 +154,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       if (def.atmo) {
         b.air = airUniforms(def.atmo); b.atmo = airShell(sphereGeo, b.air, { LOW, LOG_V, LOG_F }); tilt.add(b.atmo);
       }
-      if (def.ring) { b.ring = ringMesh(def.ring); tilt.add(b.ring); }
+      if (def.ring) { b.ring = ringMesh(def.ring.style === 0 ? saturnTable(def.radiusKm) : uranusTable(def.ring), { LOG_V, LOG_F }); tilt.add(b.ring); }
     }
     tilt.add(b.mesh);
 
@@ -280,10 +242,11 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   // Paint one body's textures per frame so the page never freezes (matters a lot on CPU rendering).
   const bakeTotal = bakeQueue.length;
   function paintNext() {
-    const next = bakeQueue.findIndex((b) => (earthReady || b.i !== EARTH) && (marsReady || b.i !== MARS) && (smallReady || !hasMap(b.def)));
+    const next = bakeQueue.findIndex((b) => (earthReady || b.i !== EARTH) && (marsReady || b.i !== MARS) && (smallReady || !hasMap(b.def)) && (giantsReady || !isGiant(b.def)));
     if (next < 0) return;
     const [b] = bakeQueue.splice(next, 1), def = b.def;
     if (hasMap(def) && worlds.small(def.name)) { mapWorld(b); return; }
+    if (isGiant(def) && giants.small(def.name)) { mapGiant(b); return; }
     const tex = bake(def.tex in TEX ? def : { ...def, tex: 'grayrock' }, (sim.isMoon[b.i] || def.dwarf ? 1024 : b.i === EARTH ? (HIGH ? 8192 : 4096) : b.i === MARS ? 4096 : 2048) * TEX_SCALE, b.i === EARTH ? { flat: true, clouds: 4096 * TEX_SCALE } : {});
     const mat = new THREE.MeshStandardMaterial({ map: tex.map, metalness: 0, roughness: 1 });
     if (tex.normalMap) mat.normalMap = tex.normalMap;
@@ -316,6 +279,19 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     u.uRough.value = w.rough ?? 0; u.uTexel.value = 2 * Math.PI / 512; u.uSteps.value = rich ? 18 : 10; u.uMoonlike.value = w.dusty ?? 1; u.uPits.value = w.pits ?? 0.5;
     b.mesh.material.dispose(); b.mesh.material = mat; b.world = { u, mat, full: null, version: 0 };
   }
+  function mapGiant(b) {
+    const u = giantUniforms(GIANTS[b.def.name], b.def.oblate), mat = airy(b, patchGiant(new THREE.MeshStandardMaterial({ map: giants.small(b.def.name), color: new THREE.Color().setScalar(GIANTS[b.def.name].dim ?? 1), metalness: 0, roughness: 1 }), u, LOW));
+    if (b.def.ring?.style === 0) { u.tRing = b.ring.material.uniforms.tRing; u.uRing.value = b.ring.material.uniforms.uRing.value; }        // (Uranus' rings are too narrow for a shadow one could see)
+    b.mesh.material.dispose(); b.mesh.material = mat; b.giant = { u, mat, full: null, moons: BODIES.map((d, i) => i).filter((i) => BODIES[i].parent === b.def.name).slice(0, MOONS) };
+  }
+  const moonAt = new THREE.Vector3();
+  // the large map when somebody comes near; where the Sun stands, and the moons that may stand before it
+  function nearGiant(b, close) {
+    const g = b.giant, e = close ? giants.near(b.def.name) : giants.peek(b.def.name), R = radiusOf(b.i);
+    if (e?.map && g.full !== e) { g.full = e; g.mat.map = e.map; g.u.uTexel.value = 2 * Math.PI / e.map.image.width; bake.setWorld(b.def.name, { map: e.map }); }
+    b.mesh.getWorldQuaternion(invTurn).invert(); moonAt.copy(sunPos).sub(b.group.position); g.u.uSunWide.value = radiusOf(0) / moonAt.length(); g.u.uSunL.value.copy(moonAt).normalize().applyQuaternion(invTurn);
+    g.moons.forEach((i, k) => { const m = bodies[i]; moonAt.copy(m.group.position).sub(b.group.position).divideScalar(R).applyQuaternion(invTurn); g.u.uMoons.value[k].set(moonAt.x, moonAt.y, moonAt.z, sim.alive[i] ? radiusOf(i) / R : 0); });
+  }
   // Mars keeps the picture the baker paints for it (it may turn green); its slopes and shadows are the measured ones
   function mapMars(b, mat, tex) {
     const u = worldUniforms(); mat.normalMap = null; mat.onBeforeCompile = () => {}; patchWorld(mat, u, false);
@@ -329,7 +305,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     b.world.full = e; b.world.version = e?.version ?? 0; bake.setWorld(b.def.name, e && { map: e.map, km: e.km }); worlds.settled(e);
   }
   const mapsOf = (i) => { const def = BODIES[i]; if (!def || !(def.name in WORLDS)) return null; return worlds.near(def.name, def.radiusKm * 1000); };
-  const waiting = (i) => { const e = hasMap(BODIES[i]) ? worlds.peek(BODIES[i].name) : null; return !!e && !e.failed && (!e.ready || bodies[i].world?.full !== e); };
+  const waiting = (i) => { const g = bodies[i]?.giant; if (g) return !!giants.peek(BODIES[i].name) && !g.full; const e = hasMap(BODIES[i]) ? worlds.peek(BODIES[i].name) : null; return !!e && !e.failed && (!e.ready || bodies[i].world?.full !== e); };
   // resolves once the large maps of a body are there and the ground can be made of them
   async function mapped(i) {
     const e = mapsOf(i), b = bodies[i]; if (!e) return; await e.done; if (!e.ready || e.gone) return;
@@ -343,8 +319,10 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
         const px = b.group.visible ? radiusOf(b.i) / Math.max(camera.position.distanceTo(b.group.position), 1e-9) * pxPerRad : 0; b.px = px;
         const geo = px > 200 ? fineGeo : sphereGeo; if (b.mesh.geometry !== geo) { b.mesh.geometry = geo; if (b.clouds) b.clouds.geometry = geo; if (b.atmo) b.atmo.geometry = geo; }
       }
+      const close = b.px > 70 || (on && (pilot.state.nearest === b.i && pilot.state.alt < 40 * b.radiusAU || pilot.state.aim === b.i));
+      if (b.giant) nearGiant(b, close);
       if (!b.world) continue;
-      const close = b.px > 70 || (on && (pilot.state.nearest === b.i && pilot.state.alt < 40 * b.radiusAU || pilot.state.aim === b.i)), e = close ? mapsOf(b.i) : worlds.peek(b.def.name);
+      const e = close ? mapsOf(b.i) : worlds.peek(b.def.name);
       if (e?.ready && (b.world.full !== e || b.world.version !== (e.version ?? 0))) dress(b, e);
       if (e?.ready && b.px > 260) worlds.sharpen(e);
       if (b.world.own) b.world.u.uWet.value = b.def.terra?.wet ? 1 : 0;
@@ -1151,7 +1129,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       if (b.air) b.air.uSunDir.value.copy(sunPos).sub(b.group.position).normalize();
       if (b.ring) {
         const u = b.ring.material.uniforms;
-        u.uCenter.value.copy(b.group.position); u.uSunPos.value.copy(sunPos); u.uPlanetR.value = R; u.uLight.value = sunShown;
+        u.uSunPos.value.copy(sunPos); u.uLight.value = sunShown;
       }
       if (b.glow) {
         const fg = i === 0 ? glowFade : 1;
@@ -1293,7 +1271,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   if (query.has('terraform')) getMars().then(() => terraform(query.get('terraform') || 1000, 0));
   if (params.swarm) toggleSwarm();
 
-  const planetKey = (i) => `sun/${i}${i === MARS ? `@${bake.hasMars() ? terra.version : 'made up'}` : hasMap(BODIES[i]) && bodies[i].world?.full ? '@mapped' : ''}`;       // (another ground after every change)
+  const planetKey = (i) => `sun/${i}${i === MARS ? `@${bake.hasMars() ? terra.version : 'made up'}` : (hasMap(BODIES[i]) && bodies[i].world?.full) || bodies[i].giant?.full ? '@mapped' : ''}`;       // (another ground after every change)
   const api = {
     scene, camera, controls, sim, params, bodies, U, EARTH,
     onPick: null,          // set by the page: a body was chosen in the menu (the page brings the camera here first)
