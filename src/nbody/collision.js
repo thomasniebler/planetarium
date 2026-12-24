@@ -129,7 +129,7 @@ export function createCollision({ renderer, scene, rel, low, high, panel, label,
     transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }));
   sheet.frustumCulled = false; sheet.visible = false; scene.add(sheet);
   const pixels = new THREE.Vector2(), black = new THREE.Color(0), wasColor = new THREE.Color();
-  let workers = [], tracers = null, points = [], uniforms = null, half = null, cloud = null, queue = [], cur = null, generation = 0, pacer = createPacer(1), asked = 0, owed = 0, ahead = 0, pace = 0.05, lastStep = 0, rateFrom = null, near = null;
+  let workers = [], tracers = null, points = [], uniforms = null, half = null, cloud = null, queue = [], cur = null, generation = 0, pacer = createPacer(1), asked = 0, owed = 0, ahead = 0, pace = 0.05, lastStep = 0, rateFrom = null, near = null, settle = null;      // settle: answers whoever still waits for the galaxies
 
   function build(stars, count, cap) {
     tracers = createTracers(renderer, stars, cap); pacer = createPacer(tracers.rows);
@@ -164,6 +164,7 @@ export function createCollision({ renderer, scene, rel, low, high, panel, label,
     const ports = workers.slice(1).map((w) => { const c = new MessageChannel(); w.postMessage({ cmd: 'help', port: c.port2, max: amount.n + 8 }, [c.port2]); return c.port1; });
     show();
     return new Promise((resolve) => {
+      settle = resolve;
       const fail = (message) => { if (gen !== generation) return; say(message, 9); stop(); onEnd?.(); resolve(false); };
       workers[0].onerror = (e) => fail(`The collision could not be calculated here (${e.message || 'the worker did not start'}).`);
       workers[0].onmessage = ({ data }) => {
@@ -180,7 +181,7 @@ export function createCollision({ renderer, scene, rel, low, high, panel, label,
       workers[0].postMessage({ cmd: 'init', ports, way, n: amount.n, stars: amount.stars, m31Tangential }, ports);
     });
   }
-  function stop() { if (!S.on) return; generation++; S.on = S.ready = false; clear(); show(); }
+  function stop() { if (!S.on) return; generation++; S.on = S.ready = false; clear(); show(); settle?.(false); settle = null; }
 
   // the stars have reached the moment of these nodes
   function take(d) {

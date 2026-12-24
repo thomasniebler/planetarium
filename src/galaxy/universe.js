@@ -337,6 +337,7 @@ function ensureToday() {
   if (!solar.owns) params.paused = true;
   params.rewind = 0; rewinding = 0;
   if (halo && halo.t > 0.02 && ready) start();
+  collision.stop();      // (one that is still being put together has not moved the time yet)
 }
 const lookFov = (it) => (it.photo ? Math.max(0.1, (it.photo.fov[1] / 60) * 1.6) : it.kind === 'con' ? 55 : it.kind === 'dso' ? Math.max(1, (it.angular / 60) * 3)
   : it.kind === 'glob' ? 2 : it.kind === 'gal' ? 6 : Math.min(earth.view.fov, 40));
@@ -903,6 +904,7 @@ let solarWasShown = false, pendingPlanet = null, sunHidden = false, fadeNow = 1;
 // a planet picked while far away: fly to the Sun first, the Solar system takes it from there
 solar.onPick = (name) => { pendingPlanet = name; setFocus('Sun'); };
 function goPlanet(name) {
+  if (!collision.ready) collision.stop();      // (a running one ends on arrival)
   if (solar.owns) { solar.setFocus(name); params.goto = '–'; refreshGui(); return; }
   solar.onPick(name);
 }
@@ -1033,7 +1035,9 @@ async function collide(way = 'measured') {
   if (!collision.on) afresh();
   const same = collision.on, begun = collision.start(way, { m31Tangential: way === 'measured' ? params.m31Tangential : null });
   if (!same) { releaseSolar(); toast('Two galaxies are being put together, particle by particle.', 6); }
+  const doing = () => [solar.focusName, craft.on, sight.on, !!onSurface].join(), was = doing();
   if (!await begun) return false;
+  if (!same && doing() !== was) { collision.stop(); return false; }      // somebody has gone elsewhere meanwhile
   gal.forEach((b) => { b.count = 0; b.head = 0; b.lastT = -1e9; });
   if (!same) { releaseSolar(); realFocus = null; params.focus = 'Local Group'; params.goto = '–'; params.constellation = '–'; focusPoint(lastFocus); controls.target.copy(lastFocus); flyTo = null; flyDir = null;
     // from the side, so that the way they come lies across the picture
