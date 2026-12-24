@@ -4,6 +4,7 @@
 // small height map that travels with the walker. So walking costs next to nothing.
 import * as THREE from 'three';
 import { rng, GLSL_NOISE, patchMaterial } from './noise.js';
+import { nearOnly } from './sun-shadow.js';
 import { GRASS_GLSL, ALBEDO } from './terrain.js';
 import { CLOUD_GLSL } from './clouds.js';
 import { boulderGeometry, ROCK_FRAG } from './props.js';
@@ -175,6 +176,7 @@ export function createStones({ spec, near, rockU, cloudU, count = 9000, dens = 1
     vec3 gP = turn * (position * form) * size + vec3(gxz.x - uFoot.x, gnd.x + size * 0.18, gxz.y - uFoot.y);`;
   const PARS = `${GLSL_NOISE.replace(/\/\/ Bump the[\s\S]*$/, '')}${NEAR_GLSL} attribute vec2 spot; attribute vec4 dice;`;
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
+  mat.shadowSide = THREE.DoubleSide;
   patchMaterial(mat, 'stones' + (sharp ? '-sharp' : '') + dens + (second ? '-2' : ''), {
     uniforms: u,
     vertexPars: `${PARS} varying vec3 vWP; varying vec3 vWN; varying vec4 vRk;`,
@@ -186,7 +188,7 @@ export function createStones({ spec, near, rockU, cloudU, count = 9000, dens = 1
   });
   const base = boulderGeometry(spec.seed + 5, sharp, 2);
   const mesh = new THREE.Mesh(scatter(base, count, side, spec.seed * 5 + 11), mat);
-  mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
+  mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true; nearOnly(mesh);
   const dm = new THREE.MeshDepthMaterial();
   dm.customProgramCacheKey = () => 'stones-depth' + dens + (second ? '-2' : '');
   dm.onBeforeCompile = (sh) => {

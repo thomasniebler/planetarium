@@ -264,3 +264,14 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **How it is guessed:** from the name the browser gives for the card. Safari hides it ("Apple GPU"), so a strong Mac starts with Standard there. Names of chips inside a processor also contain "Radeon", "Vega" and "Arc"; the list in `tests/picture.test.mjs` is the place to add one that was guessed wrong.
 - **Measuring:** `?fps` or the search entry "Frame rate" shows the times between pictures and copies them as text, with place, pixels, level and card. Typical and 95 % times are given, for an average hides stutter. If a machine stays below about 26 pictures a second for six seconds, the resolution goes down in steps to 55 % at the lowest. A phone that is held to 30 by its saving mode does not count as slow.
 - *Not covered:* the guess and the steps have been tried with invented names and software rendering only, not on real devices.
+
+## 2026-12-24 · LL-41: Why the ground looked flat: the sky was counted twice, with the Sun in it (Claude)
+
+- **Observation:** on the ground hardly a shadow could be seen, although the shadow map was fine. Drawing each light alone showed it: the picture made from the sky's light alone was as bright as the whole.
+- **Three reasons on top of each other:** (1) three r187 lights Lambert and Phong materials with `scene.environment` too, not only the shiny ones, so the ground got the sky's light from there and from the hemisphere light. (2) That picture of the sky contained the Sun's disc and its glare: sunlight without any shadow. (3) The sky's radiance belongs to a Sun about six times as strong as our lamp.
+- **Change:** the hemisphere light only fills in at night. The sky is painted without the Sun when it serves as light (`uAsLight` in `sky.js`). The sky gives no more than about half of what the air took from the Sun. The lamp is 3.4 times as strong, and the exposure makes up for all that, so level ground is as bright as before (`applyLight` in `surface.js`).
+- **Shadows:** three's `SunLight` has two steps in one texture. Ours (`sun-shadow.js`) are 28 and 260 m (Standard) or 42 and 700 m (High), placed by whole texels; the old single map ended at 65 m and began 0.4 m away from the thing that cast it. Grass and people go into the near one only.
+- **Also:** bloom by the same chain as in space (`common/glow.js`), and on High beams of light in the haze, asked of the shadow maps.
+- **Habit:** when a picture looks wrong, draw every light alone before tuning any of them.
+- **Trap:** the preparing scenes for new ground clone every light, and three then builds the shadow with no arguments. The unit tests did not see it, the landing check did.
+- *Not covered:* a real graphics card, a real phone, a headset. In software a picture takes as long as before (1.9 s against 2.0 s at 960 × 540, one run). `?beams` shows the beams on Standard.
