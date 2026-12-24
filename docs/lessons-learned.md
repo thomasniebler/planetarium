@@ -349,4 +349,10 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: a name taken twice.** `find('Andromeda')` is the constellation, so "land in Andromeda" said there was nothing to land on. Ask for the kind of thing that is wanted, not for the first thing of that name.
 - **Trap: checking every kind, not a few examples.** Going through all 5,782 named things showed seven stars with planets but without a single measured orbit, so with nothing to land on. No sample had one.
 - **Surprise: right and hardly visible.** The first survey galaxies had correct arms and were almost black: 9,000 points do not make a surface. One point in ten is now a wide, faint haze that stands for all stars too faint to tell apart.
+
+## 2026-12-24 · LL-50: Invented worlds get computed air (Claude)
+
+- **Decision:** the planets of other stars use the same air, clouds, rings and giants' clouds as the Solar system. How deep and how high their air is follows from the pressure, temperature and gravity the page already gave them (`src/solar/exoair.js`), so a new kind of world needs no look of its own. Everything that comes out of `worldOf()` gets it.
+- **Gas planets looked like wood.** One noise bent the bands and a steep ramp coloured them, which draws growth rings. Now the place is carried along by the wind in six steps, each smaller, before the bands are read, and brightness and colour go their own ways.
+- **Trap: thin air shows the triangles.** Where the air is thinner than the gap between a ball and its triangles, the way through it is wrong in the middle of each triangle, and the planet wears a net. The way now ends at the ball itself, not at the triangle.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates.

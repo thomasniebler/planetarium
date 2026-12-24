@@ -23,6 +23,11 @@ import { ellipsePoint } from '../galaxy/planetmath.js';
 import { systemLayout } from '../galaxy/exoplanets.js';
 import { worldOf, starColour } from '../galaxy/exoworlds.js';
 import { planetOf } from './globemap.js';
+import { airShell, airUniforms, patchAir } from './air.js';
+import { airOf } from './exoair.js';
+import { CLOUD_SCALE, cloudUniforms, earthUniforms, patchClouds, patchEarth } from './earthlook.js';
+import { giantUniforms, patchGiant } from './giants.js';
+import { madeTable, ringMesh } from './rings.js';
 
 export const U = 1e5;
 const LOG_V = '#include <common>\n#include <logdepthbuf_pars_vertex>\n';
@@ -56,6 +61,7 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
       scene.remove(b.group); if (b.orbit) { scene.remove(b.orbit); b.orbit.geometry.dispose(); }
       b.mesh.material.map?.dispose(); b.mesh.material.normalMap?.dispose(); b.mesh.material.emissiveMap?.dispose(); b.mesh.material.dispose();
       if (b.clouds) { b.clouds.material.map?.dispose(); b.clouds.material.dispose(); }
+      b.atmo?.material.dispose(); if (b.ring) { b.ring.geometry.dispose(); b.ring.material.dispose(); b.ring.userData.table.map.dispose(); }
       if (b.glow) { scene.remove(b.glow); b.glow.material.dispose(); }
       if (b.corona) { scene.remove(b.corona); b.corona.geometry.dispose(); b.corona.material.dispose(); }
       b.label.remove();
@@ -117,15 +123,13 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3));
         b.orbit = new THREE.Line(g, new THREE.LineBasicMaterial({ color: new THREE.Color(...def.tint).lerp(new THREE.Color(0xffffff), 0.4), transparent: true, opacity: 0.4, depthWrite: false }));
         b.orbit.frustumCulled = false; scene.add(b.orbit);
-        if (def.ring) {
-          const rg = new THREE.RingGeometry(def.ring.inner, def.ring.outer, 128, 1); rg.rotateX(-Math.PI / 2);
-          b.ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: new THREE.Color(...def.tint).lerp(new THREE.Color(0xffffff), 0.5), transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
-          b.ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...nn)); group.add(b.ring);
-        }
       }
       // the axis every globe turns on: across the plane of the orbits, as sim.pole says
       b.tilt = new THREE.Group(); b.tilt.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...nn));
       b.tilt.add(b.mesh); group.add(b.tilt); scene.add(group);
+      const air = def.world && airOf(def.world, sc);
+      if (air) { b.air = airUniforms(air); b.atmo = airShell(sphere, b.air, { LOW, LOG_V, LOG_F }); b.tilt.add(b.atmo); }
+      if (def.ring) { b.ring = ringMesh(madeTable(def.ring, def.seed, def.tint), { LOG_V, LOG_F }); b.tilt.add(b.ring); }
       const el = document.createElement('div');
       el.className = def.moon ? 'label moon' : 'label'; el.style.display = 'none';
       el.innerHTML = `<i style="background:${def.color}"></i>${def.name}${def.world ? ` <span class="kind">${[def.world.kind === 'city' ? 'city world' : '', def.moon ? 'invented moon' : sys.invented ? 'invented' : ''].filter(Boolean).join(', ')}</span>` : ''}`;
@@ -165,22 +169,29 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
 
   function paintNext() {
     const b = bakeQueue.shift(), def = b.def;
-    const tex = bake(def.tex in TEX ? def : { ...def, tex: 'grayrock' }, LOW ? 512 : def.tex === 'exo_city' ? 2048 : 1024);
+    const tex = bake(def.tex in TEX ? def : { ...def, tex: 'grayrock' }, LOW ? 512 : def.moon ? 1024 : 2048), gas = def.world.kind === 'gas';
     const mat = new THREE.MeshStandardMaterial({ map: tex.map, roughness: 1 });
-    if (tex.normalMap) mat.normalMap = tex.normalMap;
+    if (tex.normalMap && !gas) mat.normalMap = tex.normalMap;
     if (def.tex === 'exo_lava') { mat.emissiveMap = tex.map; mat.emissive = new THREE.Color(1, 0.55, 0.3); }
     if (tex.lights) { mat.emissiveMap = tex.lights; mat.emissive = new THREE.Color(1, 0.9, 0.7); }
     const nightOnly = !!tex.lights; // city lights: only on the night side (lava glows everywhere)
-    mat.onBeforeCompile = (s) => {
+    if (gas) {
+      b.look = giantUniforms({ wild: def.tex === 'exo_icegiant' ? 0.3 : 0.9, relief: def.tex === 'exo_icegiant' ? 0.1 : 0.4 }); b.look.uTexel.value = 2 * Math.PI / tex.map.image.width; patchGiant(mat, b.look, LOW);
+      if (b.ring) { b.look.tRing = b.ring.material.uniforms.tRing; b.look.uRing = b.ring.material.uniforms.uRing; }
+      const hot = smooth(900, 2300, def.world.tempK); if (hot > 0) { mat.emissiveMap = tex.map; mat.emissive = new THREE.Color(1, 0.3, 0.09).multiplyScalar(1.6 * hot); }      // (clouds so hot that they glow at night)
+    } else mat.onBeforeCompile = (s) => {
       s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * texture2D( map, vMapUv ).a;');
       if (nightOnly) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance *= smoothstep(0.08, -0.12, dot(nonPerturbedNormal, normalize(pointLights[0].position + vViewPosition)));`);
     };
-    mat.customProgramCacheKey = () => (nightOnly ? 'exo-night' : 'exo');
+    if (!gas) mat.customProgramCacheKey = () => (nightOnly ? 'exo-night' : 'exo');
+    if (tex.clouds) { b.look = earthUniforms(); b.look.tCloud.value = tex.clouds; patchEarth(mat, b.look, true); }
+    if (b.air) patchAir(mat, b.air, LOW);
     b.mesh.material.dispose(); b.mesh.material = mat;
     if (tex.clouds) {
-      b.clouds = new THREE.Mesh(sphere, new THREE.MeshStandardMaterial({ map: tex.clouds, transparent: true, depthWrite: false, roughness: 1 }));
-      b.clouds.scale.setScalar(1.012); b.tilt.add(b.clouds);
+      const cm = new THREE.MeshStandardMaterial({ map: tex.clouds, transparent: true, depthWrite: false, roughness: 1 });
+      b.cloudLook = cloudUniforms(b.look); patchClouds(cm, b.cloudLook, LOW); if (b.air) patchAir(cm, b.air, LOW);
+      b.clouds = new THREE.Mesh(sphere, cm); b.clouds.scale.setScalar(CLOUD_SCALE); b.clouds.renderOrder = 1; b.clouds.rotation.y = b.mesh.rotation.y; b.tilt.add(b.clouds);
     }
   }
 
@@ -275,6 +286,13 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
         if (!api.hold) {
           b.show = pilot.state.on ? towards(b.show ?? 0, 0, 0.6 * dt) : (b.show ?? 0) + 0.02 * dt;
           b.mesh.rotation.y = spinNow(b) + b.show;
+          if (b.clouds) b.clouds.rotation.y = b.mesh.rotation.y;
+        }
+        if (b.i && b.group.visible) {      // where the star stands, for the air, the clouds and the rings
+          tmp2.copy(light.position).sub(b.group.position).normalize(); if (b.air) b.air.uSunDir.value.copy(tmp2);
+          if (b.ring) b.ring.material.uniforms.uSunPos.value.copy(light.position);
+          for (const u of [b.look, b.cloudLook]) if (u) u.uSunL.value.copy(tmp2).applyQuaternion(b.mesh.getWorldQuaternion(untilt).invert());
+          const lit = starGone ? 0 : 1; if (b.air) b.air.uStrength.value = lit; if (b.ring) b.ring.material.uniforms.uLight.value = lit;
         }
         if (b.orbit) {
           const f = plain && !b.def.moon ? 0 : fade * smooth(0.01, 0.06, b.size / away);
