@@ -315,3 +315,12 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap:** two parts of a shader that both bring the noise functions along do not compile, and three.js draws everything else without a word on the page. The checking script has to read the console.
 - **Drawn larger than life, and said so on the page:** mountains, thickness of the air, height of the clouds.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates.
+
+## 2026-12-24 · LL-46: The giants from raw Hubble exposures, and a hole in Jupiter (Claude)
+
+- **Surprise:** finished maps of the outer planets lie on servers that are closed to us, but the telescope's raw exposures are in an open bucket. A dozen of them cover one turn of the planet. Edge of the disc, the IAU's rotation and Minnaert's law are enough to turn them into a map: `tools/worlds/build-giants.py`, two minutes a planet. The Great Red Spot, the storm of August 2020 and Neptune's dark spot are the real ones.
+- **Trap: a fit without a range.** How much the edge darkens cannot be measured where every pixel is near the edge. Fitted there all the same, it gave Jupiter turquoise poles. Latitudes now count by how much of the range they cover.
+- **Trap: exposures of nothing.** Two of Saturn's 44 exposures had lost the planet. They made orange clouds in the map. A table with the brightness in the middle of each one found them at once.
+- **Decision:** rings are a table of depth and brightness by radius, asked by the rings themselves, by their unlit side and by the globe for the shadow on it. Saturn's comes from the same exposures. In 2026 the Sun stands low over the rings, so the shadow is a narrow dark band, as it really is.
+- **An old hole, found while looking at the approach:** from 900 km down to the clouds there was only black sky below Jupiter and Saturn. The deck of clouds was drawn with the mean radius, almost a thousand kilometres above the eye, because both planets are flattened. Lengths near a flattened globe must come from the place itself.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates. The clouds do not drift with the winds.

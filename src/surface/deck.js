@@ -18,12 +18,12 @@ export function createDeck({ atmoU, low }) {
     vertexShader: /* glsl */`
       #include <common>
       #include <logdepthbuf_pars_vertex>
-      uniform vec4 uAt; uniform float uReach, uRp; uniform vec3 uMid; varying vec3 vWP;   // uAt: the point under the eye on the sheet, its height above the globe
+      uniform vec4 uAt; uniform float uReach; uniform vec3 uMid; varying vec3 vWP;   // uAt: the point under the eye on the sheet, its height above the globe
       void main() {
-        float a = log(uReach / 300.0 + 1.0), r = 300.0 * (exp(a * position.y) - 1.0), R = uRp + uAt.w;
+        float a = log(uReach / 300.0 + 1.0), r = 300.0 * (exp(a * position.y) - 1.0), R = length(uAt.xyz - uMid);      // (not the mean radius: Jupiter is flattened by thousands of kilometres)
         vec3 up = normalize(uAt.xyz - uMid), e = normalize(cross(vec3(0.0, 0.0, 1.0), up)), s = cross(e, up);
         float t = r / R;
-        vWP = uMid + R * (up * cos(t) + (e * position.x + s * position.z) * sin(t));
+        vWP = uAt.xyz + R * (up * (-2.0 * sin(0.5 * t) * sin(0.5 * t)) + (e * position.x + s * position.z) * sin(t));
         gl_Position = projectionMatrix * viewMatrix * vec4(vWP, 1.0);
         #include <logdepthbuf_vertex>
       }`,

@@ -34,7 +34,7 @@ export const BODIES = [
 
   { name: 'Jupiter', tex: 'jupiter', seed: 11.5, mass: 9.5458e-4, radiusKm: 69911, rotH: 9.925, tilt: 3.13, poleLon: 200,
     el: [5.202887, 0.04838624, 1.30439695, 34.39644051, 14.72847983, 100.47390909],
-    color: '#e0b98a', oblate: 0.935 },
+    color: '#e0b98a', oblate: 0.935, atmo: { color: [0.55, 0.75, 1.0], dense: 0.03, height: 0.0012, haze: [1, 0.9, 0.75, 0.02], forward: 0.6 } },
   { name: 'Io', parent: 'Jupiter', tex: 'io', seed: 12.2, massKg: 8.93e22, radiusKm: 1821.6, aKm: 421700,
     phase: 0.3, color: '#e8d560', bump: 0.012 },
   { name: 'Europa', parent: 'Jupiter', tex: 'europa', seed: 13.8, massKg: 4.8e22, radiusKm: 1560.8, aKm: 671100,
@@ -46,7 +46,7 @@ export const BODIES = [
 
   { name: 'Saturn', tex: 'saturn', seed: 17.9, mass: 2.8581e-4, radiusKm: 58232, rotH: 10.656, tilt: 26.73, poleLon: 80,
     el: [9.53667594, 0.05386179, 2.48599187, 49.95424423, 92.59887831, 113.66242448],
-    color: '#e6cf9c', oblate: 0.9, ring: { inner: 1.28, outer: 2.35, style: 0 } },
+    color: '#e6cf9c', oblate: 0.9, ring: { inner: 1.28, outer: 2.35, style: 0 }, atmo: { color: [0.7, 0.8, 1.0], dense: 0.03, height: 0.0022, haze: [1, 0.88, 0.6, 0.05], forward: 0.6 } },
   { name: 'Enceladus', parent: 'Saturn', tex: 'icy', seed: 18.5, massKg: 1.08e20, radiusKm: 252.1, aKm: 238040,
     phase: 1.7, color: '#eef4fa', bump: 0.012 },
   { name: 'Rhea', parent: 'Saturn', tex: 'grayrock', tint: [0.72, 0.71, 0.69], seed: 19.3, massKg: 2.307e21,
@@ -57,7 +57,7 @@ export const BODIES = [
   { name: 'Uranus', tex: 'uranus', seed: 22.1, mass: 4.3662e-5, radiusKm: 25362, rotH: 17.24, tilt: 97.77, poleLon: 260,
     el: [19.18916464, 0.04725744, 0.77263783, 313.23810451, 170.9542763, 74.01692503],
     color: '#9fe3e6', oblate: 0.977, ring: { inner: 1.95, outer: 2.03, style: 1 },
-    atmo: { color: [0.6, 0.95, 1.0], strength: 0.45, dense: 0.35, height: 0.004, haze: [0.8, 0.97, 1, 0.1] } },
+    atmo: { color: [0.6, 0.95, 1.0], strength: 0.45, dense: 0.1, height: 0.003, haze: [0.8, 0.97, 1, 0.05] } },
   { name: 'Titania', parent: 'Uranus', tex: 'grayrock', tint: [0.6, 0.57, 0.54], seed: 23.7, massKg: 3.4e21,
     radiusKm: 788.9, aKm: 435910, phase: 2.6, color: '#b3aaa0', bump: 0.03 },
   { name: 'Oberon', parent: 'Uranus', tex: 'grayrock', tint: [0.52, 0.47, 0.45], seed: 24.9, massKg: 3.08e21,
@@ -65,7 +65,7 @@ export const BODIES = [
 
   { name: 'Neptune', tex: 'neptune', seed: 26.3, mass: 5.1514e-5, radiusKm: 24622, rotH: 16.11, tilt: 28.32, poleLon: 320,
     el: [30.06992276, 0.00859048, 1.77004347, -55.12002969, 44.96476227, 131.78422574],
-    color: '#5b82f0', oblate: 0.983, atmo: { color: [0.35, 0.5, 1.0], strength: 0.6, dense: 0.4, height: 0.004, haze: [0.8, 0.9, 1, 0.08] } },
+    color: '#5b82f0', oblate: 0.983, atmo: { color: [0.35, 0.5, 1.0], strength: 0.6, dense: 0.12, height: 0.003, haze: [0.8, 0.9, 1, 0.04] } },
   { name: 'Triton', parent: 'Neptune', tex: 'triton', seed: 27.5, massKg: 2.14e22, radiusKm: 1353.4, aKm: 354760,
     retrograde: true, phase: 3.3, color: '#d6c4bd', bump: 0.012 },
 
