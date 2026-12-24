@@ -129,6 +129,8 @@ export function createPicture(renderer, { samples = 4 } = {}) {
     get on() { return HDR.value === 1; },
     // from here on every layer goes into the HDR target, until end()
     begin() { fit(); renderer.setRenderTarget(rt); HDR.value = 1; },
+    // again, after something in between has drawn elsewhere (textures being made)
+    bind() { if (HDR.value) renderer.setRenderTarget(rt); },
     // k: share of this pass (0: the picture as it was drawn); glow: how much light is spread; most: what counts at most
     // (thousands of points on top of each other, a galaxy's core, would outshine everything); sun: { x, y, r, front }, see uSun
     end({ k = 1, glow = 0.55, most = 40, sun = null, time = 0 } = {}) {

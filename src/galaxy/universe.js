@@ -2490,6 +2490,7 @@ function frame(now, xrFrame) {
   if (craft.local === 'exo' || exoAt) {
     const dStar = tmpA.subVectors(camera.position, exoWorld).length() / AU_KPC, plain = !craft.on;
     exoLayer.layout(dtReal, { labels: params.labels && !nearHole && ground.fade < 0.5, plain, showBelts: solar.params.belts, fade: 1 - smooth(Math.log(PREVIEW / 6), Math.log(PREVIEW), Math.log(dStar)) });
+    picture?.bind();      // (it may just have painted a planet's texture)
     if (craft.on) sky.setStarMag(exoLayer.it, exoLayer.glow > 0.5 || boom?.nova.item === exoLayer.it ? 99 : null);
     if (!covered) {
       renderer.autoClear = false; renderer.clearDepth();
