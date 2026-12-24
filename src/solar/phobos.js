@@ -140,8 +140,10 @@ export function createPhobosShow({ parent, amount, LOG_V, LOG_F, onEvent }) {
     const goal = sun - NOON * Math.sqrt(MARS.gm / FROM ** 3), whole = turnFrom(0); S.haste = (goal + 2 * Math.PI * Math.max(1, Math.round((whole - goal) / 2 / Math.PI))) / whole; S.gate = (whole - turnFrom(GATE)) * S.haste; clock = shown = 0;
     for (const k of ['uLoose', 'uSpin', 'uAge', 'uWide', 'uSmooth', 'uMix']) u[k].value = 0; u.uFlat.value = 1;
     worker = new Worker(new URL('../nbody/rubble.worker.js', import.meta.url), { type: 'module' });
-    worker.onerror = (e) => { stop(); onEvent({ what: 'failed', message: e.message || 'the worker did not start' }); };
+    const mine = worker;                                  // (what an earlier run still had on its way does not count)
+    worker.onerror = (e) => { if (mine !== worker) return; stop(); onEvent({ what: 'failed', message: e.message || 'the worker did not start' }); };
     worker.onmessage = ({ data }) => {
+      if (mine !== worker) return;
       if (data.cmd === 'failed') { stop(); onEvent({ what: 'failed', message: data.message }); } else if (data.cmd === 'ready') { buildHeap(data.size); S.ready = true; rocks.visible = dust.visible = false; } else if (data.cmd === 'frame') frames.push(data); else if (data.cmd === 'orbits') { buildRing(data.orbits); pieces.visible = sheet.visible = false; }
     };
     worker.postMessage({ cmd: 'init', n: amount.n, from: FROM, shrink: SHRINK });

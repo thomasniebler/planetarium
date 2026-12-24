@@ -602,14 +602,15 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   }
   // the camera flies to body i, `km` away, on the side given by shares of: away from Mars, towards the Sun, up from the orbit
   function look(i, km, [out, sunny, up]) {
-    if (!owning) return;
+    if (!owning || pilot.state.on) return;
     setFocus(i); flyDist = km * kmU() * Math.max(1, 1.1 / camera.aspect);
     const p = sim.pos, s = new THREE.Vector3(-p[3 * MARS], -p[3 * MARS + 2], p[3 * MARS + 1]).normalize(); s.addScaledVector(axes[2], -s.dot(axes[2]));
     tear.at(tearAt); flyDir = axes[0].clone().multiplyScalar(tearAt[0]).addScaledVector(axes[1], tearAt[1]).normalize().multiplyScalar(out).addScaledVector(s, sunny).addScaledVector(axes[2], up).normalize();
   }
   function tearEvent(e) {
-    if (e.what === 'heap') { look(PHOBOS, 52, [0.75, 0.5, 0.42]); tearAngle = Math.atan2(tear.at(tearAt)[1], tearAt[0]); }
-    if (e.what === 'ring') { const held = focus === PHOBOS; sim.destroy(PHOBOS); bodies[PHOBOS].label.style.display = 'none'; if (held) look(MARS, 17000, [0.15, 0.75, 0.5]); diagnostics?.reset(sim); }
+    // (whoever has gone to look at something else meanwhile, or flies a ship, is left alone)
+    if (e.what === 'heap') { if (focus === MARS || focus === PHOBOS) look(PHOBOS, 52, [0.75, 0.5, 0.42]); tearAngle = Math.atan2(tear.at(tearAt)[1], tearAt[0]); }
+    if (e.what === 'ring') { const held = focus === PHOBOS; sim.destroy(PHOBOS); bodies[PHOBOS].label.style.display = 'none'; if (held) { setFocus(MARS); look(MARS, 17000, [0.15, 0.75, 0.5]); } diagnostics?.reset(sim); }
     if (e.what === 'failed') resetSim();
     api.onPhobos?.(e);
   }

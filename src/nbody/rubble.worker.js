@@ -24,7 +24,7 @@ onmessage = async ({ data }) => {
   try {
     if (data.cmd === 'init') {
       heap = new Rubble({ n: data.n }); await heap.begin(); heap.launch(data.from); heap.shrink = data.shrink;
-      postMessage({ cmd: 'ready', size: heap.size, dt: EVERY * DT }); run();
-    } else if (data.cmd === 'more') { credit++; if (data.back) spare.push(data.back); run(); }
+      postMessage({ cmd: 'ready', size: heap.size, dt: EVERY * DT }); await run();
+    } else if (data.cmd === 'more') { credit++; if (data.back) spare.push(data.back); await run(); }
   } catch (e) { postMessage({ cmd: 'failed', message: String(e?.message ?? e) }); }
 };
