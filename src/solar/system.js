@@ -23,9 +23,11 @@ import { trueDistance } from '../galaxy/gravity.js';
 import { kindOf, siteOnEarth } from './landing.js';
 import { facing, towards, turnAt } from './spin.js';
 import { planetOf } from './globemap.js';
-import { loadGlobe, loadMars } from '../earth/data.js';
+import { loadGlobe, loadMars, spaceImage } from '../earth/data.js';
 import { marsIn } from './terraform.js';
 import { HIGH } from '../common/gfx.js';
+import { airFrom, airShell, airUniforms, patchAir } from './air.js';
+import { CLOUD_SCALE, cloudUniforms, earthUniforms, patchClouds, patchEarth } from './earthlook.js';
 import { createWorlds, hasMap, patchWorld, WORLDS, worldUniforms } from './worlds.js';
 import { ODDITIES, oddityIndex, placeOddities } from './oddities.js';
 import { createRevenge } from './revenge.js';
@@ -98,28 +100,6 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   const Y = new THREE.Vector3(0, 1, 0);
   const timeUniform = { value: 0 };
 
-  function atmosphereMaterial(a) {
-    return new THREE.ShaderMaterial({
-      uniforms: { uColor: { value: new THREE.Vector3(...a.color) }, uStrength: { value: a.strength }, uPower: { value: a.power }, uSunDir: { value: new THREE.Vector3(1, 0, 0) } },
-      vertexShader: `${LOG_V} varying vec3 vN; varying vec3 vW;
-        void main(){ vN=normalize(mat3(modelMatrix)*normal); vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz;
-          gl_Position=projectionMatrix*viewMatrix*w;
-          #include <logdepthbuf_vertex>
-        }`,
-      fragmentShader: `${LOG_F} uniform vec3 uColor; uniform float uStrength; uniform float uPower; uniform vec3 uSunDir; varying vec3 vN; varying vec3 vW;
-        void main(){
-          #include <logdepthbuf_fragment>
-          vec3 n=normalize(vN);
-          float x=max(dot(n,normalize(cameraPosition-vW)),0.0);
-          const float xl=0.305; // where the line of sight grazes the planet's limb (shell radius 1.05)
-          float rim=x<xl?pow(x/xl,2.5):pow(1.0-(x-xl)/(1.0-xl),uPower);
-          float day=smoothstep(-0.3,0.45,dot(n,uSunDir));
-          gl_FragColor=vec4(uColor*rim*day*uStrength,1.0);
-        }`,
-      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
-    });
-  }
-
   function ringMesh(r) {
     const geo = new THREE.RingGeometry(r.inner, r.outer, 256, 1);
     geo.rotateX(-Math.PI / 2);
@@ -177,7 +157,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   const bake = createBaker(renderer), shade = createShade(), cloudTurn = { value: 0 };
   // the Earth is painted from real maps; without them (offline, an old browser) with made-up continents
   let earthReady = false;
-  const earthMaps = loadGlobe().then((g) => bake.setGlobe(g)).catch((e) => console.warn('Real Earth not available, continents are made up:', e)).finally(() => { earthReady = true; });
+  const earthMaps = loadGlobe({ sharp: HIGH }).then((g) => bake.setGlobe(g)).catch((e) => console.warn('Real Earth not available, continents are made up:', e)).finally(() => { earthReady = true; });
   // Mars' maps are 3 MB, a third of the first visit, for a dot in the distance: they come after the start (universe.js),
   // or at once when somebody turns to Mars. Until then it is a plain ball, never made-up ground.
   let marsReady = false, marsLoad = null;
@@ -208,9 +188,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       if (def.shape) b.mesh.scale.set(...def.shape);
       if (def.oblate) tilt.scale.set(1, def.oblate, 1);
       if (def.atmo) {
-        b.atmo = new THREE.Mesh(sphereGeo, atmosphereMaterial(def.atmo));
-        b.atmo.scale.setScalar(1.05); b.atmo.renderOrder = 3;
-        tilt.add(b.atmo);
+        b.air = airUniforms(def.atmo); b.atmo = airShell(sphereGeo, b.air, { LOW, LOG_V, LOG_F }); tilt.add(b.atmo);
       }
       if (def.ring) { b.ring = ringMesh(def.ring); tilt.add(b.ring); }
     }
@@ -287,6 +265,16 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
         }`);
   }
 
+  // the slopes and the lights of the Earth come when they come: it is there without them
+  function spaceMaps(u) {
+    const take = (t, on) => (map) => { u[t].value = map; u[on].value = 1; };
+    spacePicture(HIGH ? 'slopes-8k.avif' : 'slopes.avif', LOW ? 2048 : 0).then(take('tSlope', 'uHasSlope')).catch((e) => console.warn('No slopes for the Earth:', e));
+    spacePicture('lights.avif', LOW ? 2048 : 0).then(take('tLights', 'uHasLights')).catch((e) => console.warn('No lights for the Earth:', e));
+  }
+  const spacePicture = async (file, fit) => {
+    const t = new THREE.Texture(await spaceImage(file, fit)); return Object.assign(t, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, flipY: false, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()), needsUpdate: true });
+  };
+
   // Paint one body's textures per frame so the page never freezes (matters a lot on CPU rendering).
   const bakeTotal = bakeQueue.length;
   function paintNext() {
@@ -294,7 +282,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     if (next < 0) return;
     const [b] = bakeQueue.splice(next, 1), def = b.def;
     if (hasMap(def) && worlds.small(def.name)) { mapWorld(b); return; }
-    const tex = bake(def.tex in TEX ? def : { ...def, tex: 'grayrock' }, (sim.isMoon[b.i] || def.dwarf ? 1024 : b.i === EARTH || b.i === MARS ? 4096 : 2048) * TEX_SCALE);
+    const tex = bake(def.tex in TEX ? def : { ...def, tex: 'grayrock' }, (sim.isMoon[b.i] || def.dwarf ? 1024 : b.i === EARTH ? (HIGH ? 8192 : 4096) : b.i === MARS ? 4096 : 2048) * TEX_SCALE, b.i === EARTH ? { flat: true, clouds: 4096 * TEX_SCALE } : {});
     const mat = new THREE.MeshStandardMaterial({ map: tex.map, metalness: 0, roughness: 1 });
     if (tex.normalMap) mat.normalMap = tex.normalMap;
     // roughness lives in the albedo texture's alpha channel (shiny oceans, matte land)
@@ -304,22 +292,25 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       if (b.i === EARTH) agedGround(s);
     };
     if (b.i === EARTH) mat.customProgramCacheKey = () => 'earth'; // or three.js would take the shader of the planet painted before it
-    if (b.i === EARTH) shade.patch(mat);
+    if (b.i === EARTH) { b.look = earthUniforms(); mat.normalMap = null; patchEarth(mat, b.look); shade.patch(mat); spaceMaps(b.look); }
     if (b.i === MARS && !LOW && bake.hasMars()) mapMars(b, mat, tex);
+    if (b.air) patchAir(mat, b.air, LOW);
     b.mesh.material.dispose();
     b.mesh.material = mat; b.rt = tex.rt; b.nrt = tex.nrt;
     if (tex.clouds) {
-      b.clouds = new THREE.Mesh(sphereGeo, new THREE.MeshStandardMaterial({ map: tex.clouds, transparent: true, depthWrite: false, roughness: 1 }));
-      if (b.i === EARTH) shade.patch(b.clouds.material, cloudTurn);
-      b.clouds.scale.setScalar(1.012); b.clouds.renderOrder = 1;
+      const cm = new THREE.MeshStandardMaterial({ map: tex.clouds, transparent: true, depthWrite: false, roughness: 1 });
+      b.clouds = new THREE.Mesh(sphereGeo, cm); b.look.tCloud.value = tex.clouds; b.cloudLook = cloudUniforms(b.look); patchClouds(cm, b.cloudLook, LOW);
+      shade.patch(cm, cloudTurn); patchAir(cm, b.air, LOW);
+      b.clouds.scale.setScalar(CLOUD_SCALE); b.clouds.renderOrder = 1;
       b.tilt.add(b.clouds);
     }
   }
 
   // --- worlds as they were mapped (worlds.js) --------------------------------------------------------------
   const fineGeo = LOW ? sphereGeo : new THREE.SphereGeometry(1, 384, 192);        // so that the edge of a globe that fills the picture stays round
+  const airy = (b, mat) => (b.air ? patchAir(mat, b.air, LOW) : mat);
   function mapWorld(b) {
-    const w = WORLDS[b.def.name], u = worldUniforms(), mat = patchWorld(new THREE.MeshStandardMaterial({ map: worlds.small(b.def.name), metalness: 0, roughness: 1 }), u, LOW);
+    const w = WORLDS[b.def.name], u = worldUniforms(), mat = airy(b, patchWorld(new THREE.MeshStandardMaterial({ map: worlds.small(b.def.name), metalness: 0, roughness: 1 }), u, LOW));
     u.uRough.value = w.rough ?? 0; u.uTexel.value = 2 * Math.PI / 512; u.uSteps.value = rich ? 18 : 10; u.uMoonlike.value = w.dusty ?? 1; u.uPits.value = w.pits ?? 0.5;
     b.mesh.material.dispose(); b.mesh.material = mat; b.world = { u, mat, full: null, version: 0 };
   }
@@ -366,12 +357,13 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   let marsClouds = null;
   delete mars.def.terra;
   function setMars(year) {
-    terra.year = year; const t = marsIn(year), u = mars.atmo.material.uniforms;
+    terra.year = year; const t = marsIn(year);
     if (t) mars.def.terra = t; else delete mars.def.terra;
-    mars.def.atmo = t ? { ...AIR_NOW, ...t.glow } : AIR_NOW; u.uColor.value.set(...mars.def.atmo.color);
+    mars.def.atmo = t ? { ...AIR_NOW, ...t.glow } : AIR_NOW; airFrom(mars.def.atmo, mars.air);
     if (t?.clouds > 0 && !marsClouds) {
       marsClouds = new THREE.Mesh(sphereGeo, new THREE.MeshStandardMaterial({ map: bake.clouds(mars.def, 2048 * TEX_SCALE), transparent: true, depthWrite: false, roughness: 1 }));
-      marsClouds.scale.setScalar(1.012); marsClouds.renderOrder = 1; mars.tilt.add(marsClouds);
+      mars.cloudLook = cloudUniforms({ tCloud: { value: marsClouds.material.map } }); patchAir(patchClouds(marsClouds.material, mars.cloudLook, LOW), mars.air, LOW);
+      marsClouds.scale.setScalar(CLOUD_SCALE); marsClouds.renderOrder = 1; mars.tilt.add(marsClouds);
     }
     if (marsClouds) { marsClouds.visible = !!t; marsClouds.material.opacity = t?.clouds ?? 0; }
     mars.clouds = t?.clouds > 0 ? marsClouds : null; terra.stale = true;
@@ -1075,6 +1067,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   }
 
   // place everything relative to the origin. fade: how much of the layer is shown (orbits, streams, names)
+  const turnBack = new THREE.Quaternion();
   function layout(dtReal, { fade, beltFade = fade, labels, swarmReady, paused }) {
     fadeNow = fade;
     sunPos.set(disp[0] - origin[0], disp[1] - origin[1], disp[2] - origin[2]);
@@ -1096,8 +1089,10 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       b.group.scale.setScalar(R);
       b.mesh.rotation.y = b.spin;
       if (b.clouds) { b.clouds.rotation.y = b.spin + cloudTime * 0.004; if (i === EARTH) { cloudTurn.value = cloudTime * 0.004; b.clouds.material.opacity = 1 - earthAge.uDry.value; b.clouds.visible &&= earthAge.uDry.value < 1; } }
-      if (b.atmo) b.atmo.material.uniforms.uStrength.value = b.def.atmo.strength * sunShown * (i === EARTH ? 1 - 0.75 * earthAge.uDry.value : 1);
-      if (b.atmo) b.atmo.material.uniforms.uSunDir.value.copy(sunPos).sub(b.group.position).normalize();
+      if (b.air) b.air.uStrength.value = sunShown * (i === EARTH ? 1 - 0.75 * earthAge.uDry.value : 1);
+      if (b.look) { b.look.uTurn.value = cloudTurn.value; b.look.uThin.value = b.clouds.visible ? 1 - earthAge.uDry.value : 0; b.look.uHasLights.value = b.look.tLights.value && !aging && !earthAge.uDry.value ? 1 : 0; }
+      for (const [m, w] of [[b.mesh, b.look], [b.clouds, b.cloudLook]]) if (m && w) w.uSunL.value.copy(sunPos).sub(b.group.position).normalize().applyQuaternion(m.getWorldQuaternion(turnBack).invert());
+      if (b.air) b.air.uSunDir.value.copy(sunPos).sub(b.group.position).normalize();
       if (b.ring) {
         const u = b.ring.material.uniforms;
         u.uCenter.value.copy(b.group.position); u.uSunPos.value.copy(sunPos); u.uPlanetR.value = R; u.uLight.value = sunShown;

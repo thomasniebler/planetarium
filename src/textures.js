@@ -722,7 +722,13 @@ void surface(vec3 p,out vec3 col,out float h,out float rough){
     h=0.5+0.35*cr+0.15*n;
   }
 }
+#ifdef REAL_CLOUDS
+uniform sampler2D tClouds;
+#endif
 float cloudCover(vec3 p){
+#ifdef REAL_CLOUDS
+  if(uType==2){ float c=textureLod(tClouds,vec2(texU(p),0.5+asin(clamp(p.y,-1.0,1.0))/3.14159265359),0.0).r; return c*c; }     // as weather satellites saw them
+#endif
   vec3 q=p+0.18*vec3(fbm(p*2.5+11.0,4),fbm(p*2.5+23.0,4),fbm(p*2.5+37.0,4));
   float c=fbm(q*vec3(2.6,4.2,2.6)+uSeed,7);
   float fine=fbm(q*18.0+uSeed,4);
@@ -806,7 +812,7 @@ export function createBaker(renderer) {
   };
   const uniforms = { uMode: { value: 0 }, uSeed: { value: 0 }, uTint: { value: new THREE.Vector3(0.6, 0.6, 0.6) }, uIce: { value: -1 },
     tMars: { value: null }, tMarsKm: { value: null }, uMarsLod: { value: 0 }, uTerra: { value: new THREE.Vector4(0, 0, 0, 0.9) }, uTerra2: { value: new THREE.Vector2(0, 12) },
-    tEarth: { value: null }, tRelief: { value: null }, uLod: { value: 0 },
+    tEarth: { value: null }, tRelief: { value: null }, tClouds: { value: null }, uLod: { value: 0 },
     tWorld: { value: null }, tWorldKm: { value: null }, uWorld: { value: new THREE.Vector3() },
     uPatch: { value: 0 }, uC: { value: new THREE.Vector3() }, uE: { value: new THREE.Vector3() }, uN: { value: new THREE.Vector3() } };
   let mars = null;        // Mars as measured, likewise (setMars)
@@ -815,7 +821,7 @@ export function createBaker(renderer) {
   const worlds = new Map(); // worlds as they were mapped, by name (setWorld)
   const matFor = (type, mapped = false) => {
     const key = mapped ? `${type} mapped` : type;
-    if (!mats.has(key)) mats.set(key, new THREE.ShaderMaterial({ ...common, fragmentShader: BAKE_FRAG, defines: { uType: type, ...(type === TEX.earth && globe && { REAL_EARTH: '' }), ...(type === TEX.mars && mars && { REAL_MARS: '' }), ...(mapped && { REAL_WORLD: '' }) }, uniforms }));
+    if (!mats.has(key)) mats.set(key, new THREE.ShaderMaterial({ ...common, fragmentShader: BAKE_FRAG, defines: { uType: type, ...(type === TEX.earth && globe && { REAL_EARTH: '', ...(globe.clouds && { REAL_CLOUDS: '' }) }), ...(type === TEX.mars && mars && { REAL_MARS: '' }), ...(mapped && { REAL_WORLD: '' }) }, uniforms }));
     return mats.get(key);
   };
   const nmat = new THREE.ShaderMaterial({
@@ -861,17 +867,18 @@ export function createBaker(renderer) {
   function slopes(def, hrt, size) { const u = nmat.uniforms; u.tH.value = hrt.texture; u.uPx.value.set(1 / size, 2 / size); u.uBump.value = def.bump || 0.03; }
 
   // Returns { map (rgb = albedo, a = roughness), normalMap?, clouds?, lights? (sRGB night-side emissive) }
-  function bake(def, size) {
+  // flat: no picture of the slopes; clouds: how wide theirs is
+  function bake(def, size, { flat = false, clouds = size } = {}) {
     const u = uniforms, mat = use(def, size);
     u.uMode.value = 0;
     const rt = render(mat, size, final(true)), out = { map: finish(rt), rt };
-    if (!GAS.has(def.tex)) {
+    if (!flat && !GAS.has(def.tex)) {
       u.uMode.value = 1;
       const hrt = render(mat, size, HEIGHTS); slopes(def, hrt, size);
       out.nrt = render(nmat, size, final(false)); out.normalMap = finish(out.nrt);
       hrt.dispose();
     }
-    if (def.clouds) { u.uMode.value = 2; out.clouds = finish(render(mat, size, final(false))); }
+    if (def.clouds) { u.uMode.value = 2; out.clouds = finish(render(mat, clouds, final(false))); }
     if (def.tex === 'exo_city' || (def.tex === 'exo_terran' && def.lights)) {
       u.uMode.value = 3; out.lights = finish(render(mat, size, final(true)));
     }
@@ -934,6 +941,10 @@ export function createBaker(renderer) {
     }
     const relief = new THREE.DataTexture(px, g.width, g.height, THREE.RGFormat, THREE.HalfFloatType);
     Object.assign(relief, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, needsUpdate: true });
+    if (g.clouds) {
+      const c = uniforms.tClouds.value = new THREE.Texture(g.clouds);
+      Object.assign(c, { minFilter: THREE.LinearFilter, generateMipmaps: false, wrapS: THREE.RepeatWrapping, colorSpace: THREE.NoColorSpace, flipY: false, needsUpdate: true });
+    }
     uniforms.tEarth.value = colour; uniforms.tRelief.value = relief;
     mats.get(TEX.earth)?.dispose(); mats.delete(TEX.earth);
   };

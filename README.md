@@ -532,6 +532,10 @@ models, shown with their photographs while the simulation is at today. Near the 
 Mars: heights from MOLA (NASA/GSFC), colours from the Viking orbiters (NASA/JPL/USGS), both public domain, made by
 `tools/mars/build-globe.py`; see `public/mars/LICENSE.txt`.
 
+The Earth from space (`public/earth/`, made by `tools/earth/build-space.py`): land from ESA WorldCover's Sentinel-2 composite 2021
+(CC BY 4.0) on NASA's Blue Marble, the clouds of 20 March 2026 from NOAA's GMGSI (public domain), lights at night from
+VIIRS, Light Every Night (CC BY 4.0). The air is computed, scattering step by step (`src/solar/air.js`), and drawn twice as thick as it is.
+
 Moon, Mercury, Phobos, Ceres, the large moons, Pluto and Charon: mosaics and heights of the space probes that went there
 (NASA, published by USGS Astrogeology, public domain), made by `tools/worlds/build.py`. `public/worlds/LICENSE.txt` names the
 missions and says what is made up: the colours of grey mosaics, the parts nobody has seen, everything below a few kilometres.
