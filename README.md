@@ -248,9 +248,13 @@ or dwarf planet – and on to other stars and land on their planets too.
   its size, its height and how densely the ground around is built on, and so does what lies between the houses (`src/earth/yards.js`): paving in the old centres, asphalt round halls, gardens elsewhere. The page draws water at one level, so the landscape is shifted smoothly, by up to 44 m
   far away and 2 m near the town, to make up for the fall of the river. More places: `tools/earth/build-place.py` and `PLACES` in `src/earth/data.js`.
   From there the real roads lead to **Karlstadt, Lohr, Marktheidenfeld and Wertheim** (25, 43, 30 and 42 km), through 31 × 34 km of country with heights every 25 m, 87,000 more pieces of buildings, streets, railways,
-  river and bridges; the buildings load on the way. The ground under the 187 km of road between the towns is levelled, which the map does not say. Tunnels are missing (the road goes over the top), and heights of
-  bridges are estimated. The corner of the screen says which town you are in and which way the others lie. A ship coming down near one of them lands there; or search for the town, or `planetarium.standAt('Lohr')`.
-  Built by `tools/earth/build-place.py`, `build-west.py`, `build-ways.py`, in this order.
+  river and bridges; the buildings load on the way. The corner of the screen says which town you are in and which way the others lie. A ship coming down near one of them lands there; or search for the town, or
+  `planetarium.standAt('Lohr')`.
+  **Streets look like what they are on the map** (`src/earth/roadpaint.js`, `roadside.js`): motorways with lanes, hard shoulder, steel barriers and blue signs, federal roads with their yellow number, country roads with
+  edge lines and white posts, town streets with kerb and pavement, cobbles, field tracks, paths and railway tracks. Course, kind, number, surface and which way passes above which come from the map. **Estimated or invented:**
+  how many lanes there are, where a line, a post or a sign stands, how a bridge is built, and every height of a road: the map has none. Bridges, ramps, embankments and cuttings are worked out so that everything below has
+  headroom and everything above can be reached (`tools/earth/build-grades.mjs`). Short underpasses lie in open cuttings; longer tunnels are missing (the road goes over the top).
+  Built by `tools/earth/build-place.py`, `build-west.py`, `build-ways.py`, `build-grades.mjs`, in this order.
   The second measured place is the **Grossglockner** (3,798 m; `?alps`, N on foot, or fly there: one lands where one likes): heights every 12.5 m in a square of 16 km and every 131 m to 42 km,
   the Pasterze glacier and the snow of 10 September 2023 from a satellite's picture, and the course of the Grossglockner High Alpine Road and its neighbours. How the asphalt looks, crags smaller than the
   measured grid and single trees are invented; tunnels are missing (the road goes over the top), and so are the houses. One starts on the Kaiser-Franz-Josefs-Höhe. `tools/earth/build-mountains.py`, `src/earth/road.js`.
@@ -259,11 +263,11 @@ or dwarf planet – and on to other stars and land on their planets too.
   They are invented; on the Earth they only stand where the real map is rugged, and on the real airless worlds they are worn round. The highest point of each range square has a name (invented, and not
   serious), an iron cross and a summit book (`src/surface/summits.js`). The line on the screen shows your height and the way to the next summit. N, or *Real sky → To the high mountains*, takes you to the foot of the highest one near by.
 - **Life on Earth** (`src/earth/life.js` and its neighbours): in Würzburg cars, trams, trains, ships, walkers and cyclists move on the real network of
-  39,000 pieces of street, path, track and river from the map; street lamps, benches and bridges stand where they really stand (heights of bridges are
+  39,000 pieces of street, path, track and river from the map; street lamps, benches and bridges stand where they really stand (heights and looks of bridges are
   estimated). Who drives or walks where, parked cars, timetables and everything anyone says are invented. Elsewhere there are herds of animals that live in
   the region (17 species with real sizes and facts, rough ranges, invented individuals). They graze, walk, and run when you come too close. E talks to people
   and reads field notes. The laser hurts nobody here. You can walk and drive over the bridges. The people
-  are twelve dressed bodies from young to old, each with its own mix of skin, hair and dyed clothes (`src/earth/people.js`); nobody is a picture of a real person. Map data: `tools/earth/fetch-ways.py`, `build-ways.py`.
+  are twelve dressed bodies from young to old, each with its own mix of skin, hair and dyed clothes (`src/earth/people.js`); nobody is a picture of a real person. Map data: `tools/earth/fetch-ways.py`, `build-ways.py`, `build-grades.mjs`.
 - **Map on the ground** (`src/surface/minimap.js`): a round one on every world, turned the way you look; K or a tap changes the scale (200 m to 10 km). It samples the ground's own height function and the measured
   streets, railways and houses round Würzburg, so it is as real or invented as the ground itself. Beings that might attack and the speed camera on Mars are not marked. Gas giants have only the platform on it.
 - **Cars around Würzburg**: a few on the streets, and they can be rammed with the rover or shoved by running into them (`src/earth/wrecks.js`): a rigid body with real
@@ -595,7 +599,7 @@ Data and image credits:
   SRTM: NASA; EU-DEM: produced using Copernicus data and information funded by the European Union); coastlines: Natural Earth (`world-atlas`).
   Würzburg: contains modified Copernicus Sentinel data 2025 (Sentinel-2, 12 June 2025); land cover © ESA WorldCover project 2021 / contains modified Copernicus Sentinel
   data (2021) processed by ESA WorldCover consortium, CC BY 4.0; buildings © OpenStreetMap contributors, [Overture Maps Foundation](https://overturemaps.org), ODbL
-  (`buildings.bin`, `ways.bin` and most of `wide/` in `public/earth/wuerzburg/` are derived databases under the ODbL).
+  (`buildings.bin`, `ways.bin`, `grades.bin` and most of `wide/` in `public/earth/wuerzburg/` are derived databases under the ODbL).
   Grossglockner: heights from the Terrain Tiles on AWS (Austria: © offene Daten Österreichs, Digitales Geländemodell, CC BY 3.0 AT; around it EU-DEM); contains modified Copernicus Sentinel data 2023
   (Sentinel-2, 10 September 2023); land cover as above; roads © OpenStreetMap contributors, Overture Maps Foundation, ODbL (`public/earth/glockner/roads.bin` is a derived database under the ODbL). Made by `tools/earth/`; licences: `public/earth/LICENSE.txt`.
 - Ground and rock of the surface worlds: scans of real ground from [Poly Haven](https://polyhaven.com) (CC0), at 1K first and then at 2K:

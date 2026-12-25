@@ -406,3 +406,16 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: whole numbers through a varying.** An eye colour of 2.0 arrives as 1.9999998 and flickers between two pictures. Round before `floor` and `mod`.
 - **Trap: what is told by height must be told on the average body.** Trousers were found by "ends below the waist"; on a taller body jeans became part of the jacket.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates.
+
+## 2026-12-25 · LL-56: Bridges nobody could reach (Claude)
+
+- **What:** The bridges near Würzburg looked absurd, nobody could get onto them, and all streets looked the same. The map was not to blame.
+- **Cause 1: a flag read at the wrong place.** Overture says from where to where along a street a bridge goes. The build asked only at the middle between two junctions, so bridges were missing or ended in the wrong place: 406 before, 1076 now.
+- **Cause 2: heights every 25 m know no embankment.** Road and bridge lay at the same height there, and 307 of 406 bridges lay flat on the ground. `build-grades.mjs` now gives every crossing its headroom, raises the upper way, sinks the lower one and lets both run out along the network; the ground follows the streets.
+- **Trap: two rules that feed each other.** "Raise what is above" and "sink what is below" chased each other up to absurd heights where ramps are close together. Who has to rise is now decided once, in the first round, and the build stops if anything moves by more than 10 m.
+- **Trap: a hole in the index.** A bridge was found by the 50 m cells its points lie in. Where it cut the corner of a cell there was no deck for a metre or two, and whoever walked there fell into the river. No picture showed it.
+- **Lesson: walk over all of them.** Pictures of ten bridges looked fine while hundreds had a step at the end. A test (`tests/roads.test.mjs`, about 5 s) now crosses all 810 bridges for feet and cars both ways, on the page's own heights. It found the hole above, decks that went on past their end, and parapets across slip roads.
+- **Trap: the driver is not where the car is.** At the wheel the visitor's height was that of the bare ground, so getting out on a bridge put them in the river below it. Only driving there with the keys in the real page and pressing E showed it.
+- **Trap: faces lit from behind.** With `DoubleSide` a face wound the wrong way is lit as if it looked down: kerbs on one side glowed as green as the meadow below.
+- **Left over:** in the interchange near the Berliner Ring two slip roads lie so close that one comes up through the edge of the next (steps of 0.8 to 2.4 m); seven more bridges have a kerb of about 0.5 m.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates.
