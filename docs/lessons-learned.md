@@ -387,3 +387,12 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: added later, turned twice.** Chimneys come after their house; hung into its group they took part in a turn of the ground (`carry`) that their numbers already contained, and floated beside the roofs.
 - **No new texture unit:** the yards travel in the alpha of the satellite's picture, since the ground's shader is near the limit of 16. All ground materials now share one copy of that picture.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates. In software rendering two pictures of the old town took as long as before (2.4 and 2.1 s).
+
+## 2026-12-25 · LL-54: Few cars, and ones that give way (Claude)
+
+- **What:** the streets of Würzburg were full of cars. Counted in the code: 130 driving, and a parked one in 42 % of all gaps along both kerbs, which makes hundreds within 260 m in the old town. Now 14 drive (5 on Low) and at most 10 are parked. They can be rammed, shoved on foot, and push each other.
+- **Decision: a car is a body only after the first knock.** Until then it is a point on a route, as before; the first impulse turns it into a rigid body (`src/earth/wrecks.js`) and takes it off the street. That keeps the cost where something happens and the traffic model untouched. The rover meets it through one new contract, `yields` on a solid (`car-physics.js`): speed there, how easily it gives, and an impulse.
+- **Realistic momentum was no fun:** the rover weighs less than a hatchback and nearly stopped. In a crash it now counts four times its weight (`RAM`), which is written on the page as invented. A bus still stops it.
+- **Draw the details, do not model them.** Windows, lamps, gaps, handles and wheels are one drawing per kind, laid over a lofted body from four sides. That looks far better than more corners did, and the same drawing serves the coarse far model.
+- **Traps:** a canvas scaled to 0..1 draws no text, for its font would be smaller than a pixel. A list that is rebuilt every 60 m (parked cars) brings back what was knocked away, unless it remembers. A floating car is nearly still and must not fall asleep, or it never sinks.
+- *Not covered:* a real graphics card, a real phone, sound by ear. Other visitors see their own cars, not ours: the wrecks are not shared. Buses and lorries have their old, plain shape and show no dents.
