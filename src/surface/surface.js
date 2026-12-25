@@ -1542,7 +1542,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     // look with arrow keys (no pointer lock needed)
     const look = 1.6 * dt, riding = car.driving;
     if (riding) {
-      car.position(S.pos); car.velocity(S.vel); S.pos.y = groundAt(S.pos.x, S.pos.z); S.yaw = car.yaw(); S.grounded = true; S.swimming = false;
+      car.position(S.pos); car.velocity(S.vel); S.pos.y = Math.max(groundAt(S.pos.x, S.pos.z), (S.back ? null : S.world?.life?.deck(S.pos.x, S.pos.z, S.pos.y)) ?? -1e9) /* on a bridge */; S.yaw = car.yaw(); S.grounded = true; S.swimming = false;
     } else {
     if (K.has('ArrowLeft')) S.yaw += look;
     if (K.has('ArrowRight')) S.yaw -= look;

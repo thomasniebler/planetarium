@@ -169,9 +169,10 @@ export function createCar({ scene, low, camera, hooks }) {
   // getting out waits until the car stands; then: where the driver puts their feet, else null
   function getOut() { if (!S.driving) return false; S.out = true; stopScripts(); return true; }
   function feet() {
-    const s = W.phys.state, a = W.phys.axes();
+    const s = W.phys.state, a = W.phys.axes(), deck = (x, z) => (W.world.life ? hooks.deck(x, z, s.p[1]) : null), up = deck(s.p[0], s.p[2]) !== null;
     for (const [r, f] of [[-2, 0], [2, 0], [0, 2.9], [0, -2.9]]) {
       const x = s.p[0] + a.right[0] * r + a.fwd[0] * f, z = s.p[2] + a.right[2] * r + a.fwd[2] * f;
+      if (up && deck(x, z) === null && W.hf.H(x, z) < s.p[1] - 1.5) continue;      // (not over the railing of a bridge)
       if (!W.near.some((o) => (o.hx ? Math.abs(x - o.x) < o.hx + 0.4 && Math.abs(z - o.z) < o.hz + 0.4 : Math.hypot(x - o.x, z - o.z) < o.r + 0.4))) return { x, z };
     }
     return { x: s.p[0] - a.right[0] * 2, z: s.p[2] - a.right[2] * 2 };
