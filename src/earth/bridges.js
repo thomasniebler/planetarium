@@ -7,22 +7,24 @@ import { CLOUD_GLSL } from '../surface/clouds.js';
 import { along, heights, nearest, BRIDGE, TUNNEL } from './ways.js';
 import { STREET_GLSL, strip, stripGeometry } from './roadpaint.js';
 
-const CONCRETE = [0.36, 0.35, 0.33], PALE = [0.42, 0.41, 0.385], STONE = [0.34, 0.25, 0.18], STEEL = [0.2, 0.215, 0.22], PAINTED = [0.055, 0.11, 0.09], KERB = [0.27, 0.265, 0.255], STEP = 6;
+const CONCRETE = [0.36, 0.35, 0.33], PALE = [0.42, 0.41, 0.385], STONE = [0.34, 0.25, 0.18], STEEL = [0.2, 0.215, 0.22], PAINTED = [0.055, 0.11, 0.09], KERB = [0.27, 0.265, 0.255], ASPHALT = [0.085, 0.083, 0.079], STEP = 6;
 export const isOld = (e) => !!(e.flags & BRIDGE) && e.cls === 9 && e.len > 150 && Math.hypot(e.p[0], e.p[1]) < 2000;
 const deckHalf = (e) => (e.cls >= 15 ? 2.6 : e.cls < 8 ? e.width / 2 + (e.cls < 2 ? 0.5 : 0.7) : Math.max(0.9, e.width / 2 + 0.25)), thick = (e) => (e.cls < 9 || e.cls > 14 ? 1.05 : 0.6);
 
 // Where a deck is open at its side: rows of { x, y, z, dx, dz, s, side: [left, right] }, side: how far the deck goes beyond its
 // own edge to meet the one beside it, or -1 where a parapet stands
-export function rowsOf(ways, e) {
+export function rowsOf(ways, e, H = null) {
   if (e.rows) return e.rows; const N = Math.max(1, Math.ceil(e.len / STEP)), w = deckHalf(e), rows = [], hit = {}, others = new Set();
   for (let s = 0; s <= e.len + 25; s += 25) { const o = along(e, Math.min(s, e.len)); for (const f of ways.near(o.x, o.z, w + 14, (f) => f !== e && f.flags & BRIDGE && f.y)) others.add(f); }
   const fork = [e.a, e.b].map((n) => ways.nodes[n].out.filter((f) => f !== e && !(f.flags & TUNNEL)));
   for (let i = 0; i <= N; i++) {
     const o = along(e, e.len * i / N, { s: e.len * i / N }); o.side = [-1, 1].map((k) => {
       const X = o.x - o.dz * k * (w + 0.35), Z = o.z + o.dx * k * (w + 0.35);
-      for (const f of others) { const q = nearest(f, X, Z), r = q.d - deckHalf(f); if (r < 1.7 && Math.abs(along(f, q.s, hit).y - o.y) < 0.7 && (q.s > 0.3 && q.s < f.len - 0.3 || q.d < deckHalf(f) + 0.3)) return Math.max(0, r) + 0.4; }
+      for (const f of others) { const q = nearest(f, X, Z), r = q.d - deckHalf(f); if (r < 1.7 && Math.abs(along(f, q.s, hit).y - o.y) < (r < 0.1 ? 1.2 : 0.25) && (q.s > 0.3 && q.s < f.len - 0.3 || q.d < deckHalf(f) + 0.3)) return Math.max(0, r) + 0.4; }
       // where a street leaves the bridge at its end the parapet makes room for it
       for (const end of [0, 1]) if ((end ? e.len - o.s : o.s) < 9 && fork[end].length > 1) for (const f of fork[end]) if (nearest(f, X, Z).d < f.width / 2 + 0.4) return 0;
+      // ... and where one runs beside it at the same height
+      if (H && H(X, Z) > o.y - 0.8 && ways.at(X, Z, 0.2, (f) => f.cls < 9)) return 0;
       return -1;
     }); rows.push(o);
   }
@@ -37,15 +39,21 @@ function blocked(ways, e, x, z, dx, dz, w) {
 // x, z: the middle of the region whose bridges are built
 export function createBridges({ ways, H, water, low, cloudU = {}, shadows, x: x0 = 0, z: z0 = 0 }) {
   const p = [], n = [], c = [], index = [], statues = [], v = (x, y, z, N, col) => { p.push(x, y, z); n.push(...N); c.push(...col); return p.length / 3 - 1; };
-  const quad = (a, b, d, e, N, col) => { const i = [a, b, d, e].map((q) => v(...q, N, col)); index.push(i[0], i[1], i[2], i[0], i[2], i[3]); };
+  // (its front is where its normal points: the back of a face is lit as if it looked the other way)
+  const quad = (a, b, d, e, N, col) => {
+    const u = [0, 1, 2].map((k) => d[k] - a[k]), w = [0, 1, 2].map((k) => e[k] - b[k]), front = (u[1] * w[2] - u[2] * w[1]) * N[0] + (u[2] * w[0] - u[0] * w[2]) * N[1] + (u[0] * w[1] - u[1] * w[0]) * N[2] >= 0;
+    const i = (front ? [a, b, d, e] : [a, e, d, b]).map((q) => v(...q, N, col)); index.push(i[0], i[1], i[2], i[0], i[2], i[3]); };
   // l, w: half its length and width; top and bottom may differ in size (flare: the top is so many times wider)
   const box = (x, z, dx, dz, l, w, y0, y1, col, flare = 1) => { const q = (a, b, y) => { const k = y === y1 ? flare : 1; return [x + dx * a * k - dz * b * k, y, z + dz * a * k + dx * b * k]; }; for (const [a, b, A, B, N] of [[l, -w, l, w, [dx, 0, dz]], [-l, w, -l, -w, [-dx, 0, -dz]], [l, w, -l, w, [-dz, 0, dx]], [-l, -w, l, -w, [dz, 0, -dx]]]) quad(q(a, b, y0), q(a, b, y1), q(A, B, y1), q(A, B, y0), N, col); quad(q(-l, -w, y1), q(-l, w, y1), q(l, w, y1), q(l, -w, y1), [0, 1, 0], col); };
   const own = ways.edges.filter((e) => e.flags & BRIDGE && Math.hypot(e.p[0] - x0, e.p[1] - z0) < (low ? 2500 : 5500)), street = { v: [], index: [] }, lit = (r) => { r.y += 0.03; return r; };
-  const firm = (k) => ways.nodes[k].out.some((f) => !(f.flags & BRIDGE));
-  for (const e of own) heights(ways, e, H, water);
+  const firm = (k) => ways.nodes[k].out.some((f) => !(f.flags & BRIDGE));      // does a bridge end there on the ground
+  for (const e of own) { heights(ways, e, H, water); rowsOf(ways, e, H); }
   for (const e of own) if (isOld(e)) old(e); else modern(e);
 
+  // tracks in the middle of a street's bridge have no deck of their own
+  function laid(e) { return e.cls === 16 && [0.2, 0.5, 0.8].every((k) => { const o = along(e, e.len * k); return ways.near(o.x, o.z, 8, (f) => f.flags & BRIDGE && f.cls < 9 && f.y).some((f) => { const q = nearest(f, o.x, o.z); return q.d < f.width / 2 && Math.abs(along(f, q.s).y - o.y) < 0.6; }); }); }
   function modern(e) {
+    if (laid(e)) { strip(ways, e, { ...street, y: Float32Array.from(e.y, (y, i) => { const x = e.p[2 * i], z = e.p[2 * i + 1]; let h = y; for (const f of ways.near(x, z, 8, (f) => f.flags & BRIDGE && f.cls < 9 && f.y)) { const q = nearest(f, x, z); if (q.d < f.width / 2) h = along(f, q.s).y; } return h + 0.05; }), caps: false }); return; }
     const rail = e.cls >= 15, main = e.cls < 8, w = deckHalf(e), rows = rowsOf(ways, e).map((r) => lit({ ...r })), N = rows.length - 1, near = Math.hypot(e.p[0] - x0, e.p[1] - z0) < (low ? 700 : 3200), at = (r, a, h) => [r.x - r.dz * a, r.y + h, r.z + r.dx * a];
     let clear = 0; for (const r of rows) clear = Math.max(clear, r.y - Math.max(H(r.x, r.z), water)); const span = clear > 25 ? 58 : clear > 11 ? 40 : 27, T = thick(e), col = rail && e.len < 80 ? CONCRETE : PALE;
     // high above a valley the girder is deeper; over a street it must not take away headroom
@@ -54,13 +62,14 @@ export function createBridges({ ways, H, water, low, cloudU = {}, shadows, x: x0
       const a = rows[i], b = rows[i + 1], R = [-a.dz, a.dx];
       for (const k of [0, 1]) {
         const s = k ? 1 : -1, open = a.side[k] >= 0 || b.side[k] >= 0, more = [Math.max(0, a.side[k]), Math.max(0, b.side[k])], out = [R[0] * s, 0, R[1] * s], in_ = main ? e.width / 2 : w - 0.02;
-        if (open) { quad(at(a, s * in_, 0), at(a, s * (w + more[0]), 0), at(b, s * (w + more[1]), 0), at(b, s * in_, 0), [0, 1, 0], KERB); quad(at(a, s * (w + more[0]), 0), at(a, s * (w + more[0]), -0.35), at(b, s * (w + more[1]), -0.35), at(b, s * (w + more[1]), 0), out, col); }
+        if (open) { quad(at(a, s * in_, 0), at(a, s * (w + more[0]), 0), at(b, s * (w + more[1]), 0), at(b, s * in_, 0), [0, 1, 0], main ? ASPHALT : KERB); quad(at(a, s * (w + more[0]), 0), at(a, s * (w + more[0]), -0.35), at(b, s * (w + more[1]), -0.35), at(b, s * (w + more[1]), 0), out, col); }
         else { if (kerb) { quad(at(a, s * in_, -0.05), at(a, s * in_, kerb), at(b, s * in_, kerb), at(b, s * in_, -0.05), [-out[0], 0, -out[2]], KERB); quad(at(a, s * in_, kerb), at(a, s * w, kerb), at(b, s * w, kerb), at(b, s * in_, kerb), [0, 1, 0], KERB); } quad(at(a, s * w, kerb), at(a, s * w, -0.35), at(b, s * w, -0.35), at(b, s * w, kerb), out, col); }
         // the underside comes in towards the girder
         const g = w * (T > 1 ? 0.62 : 0.8); quad(at(a, s * w, -0.35), at(a, s * g, -0.5), at(b, s * g, -0.5), at(b, s * w, -0.35), [0, -1, 0], CONCRETE); quad(at(a, s * g, -0.5), at(a, s * g * 0.9, -deep[i]), at(b, s * g * 0.9, -deep[i + 1]), at(b, s * g, -0.5), out, col);
         if (k) quad(at(a, -g * 0.9, -deep[i]), at(a, g * 0.9, -deep[i]), at(b, g * 0.9, -deep[i + 1]), at(b, -g * 0.9, -deep[i + 1]), [0, -1, 0], CONCRETE);
         if (!open) parapet(e, a, b, s * (w - 0.09), near);
       }
+      if (e.cls === 16) quad(at(a, -2.2, 0.0), at(a, 2.2, 0.0), at(b, 2.2, 0.0), at(b, -2.2, 0.0), [0, 1, 0], CONCRETE);
       if (rail) for (const k of [-1, 1]) quad(at(a, k * 2.2, 0.0), at(a, k * w, 0.0), at(b, k * w, 0.0), at(b, k * 2.2, 0.0), [0, 1, 0], CONCRETE);
     }
     strip(ways, e, { ...street, y: Float32Array.from(e.y, (y) => y + 0.035), caps: ways.nodes[e.a].out.length > 2 || ways.nodes[e.b].out.length > 2 });
@@ -98,7 +107,7 @@ export function createBridges({ ways, H, water, low, cloudU = {}, shadows, x: x0
   // the street on top, in the same paint as the streets on the ground
   patchMaterial(top, `bridge-street${plain ? '-low' : ''}`, { ...more, vertexPars: 'attribute vec2 aUS; attribute vec4 aSpec, aLane; attribute vec3 aCut; varying vec2 vUS; flat varying vec4 vSpec, vLane; flat varying vec3 vCut; varying vec3 vWP;', vertexNormal: 'objectNormal = vec3(0.0, 1.0, 0.0);', vertexMain: 'vWP = sWorld.xyz; vUS = aUS; vSpec = aSpec; vLane = aLane; vCut = aCut;',
     fragPars: `${NOISE}${plain ? '' : CLOUD_GLSL} varying vec2 vUS; flat varying vec4 vSpec, vLane; flat varying vec3 vCut; varying vec3 vWP; ${STREET_GLSL}`,
-    fragColor: 'float px = max(length(vec2(dFdx(vUS.x), dFdy(vUS.x))), 0.5 * length(vec2(dFdx(vUS.y), dFdy(vUS.y)))); vec4 st = street(vUS, vSpec, vLane, vCut, px); vec3 bed = vec3(0.25, 0.245, 0.235); if (vSpec.y > 11.5 || st.a < 0.5 && abs(vUS.x) > vSpec.x) discard; diffuseColor.rgb = mix(bed, st.rgb, st.a) * (0.84 + 0.32 * svn(vWP.xz * 0.9)) * (0.9 + 0.2 * svn(vWP.xz * 14.0));' });
+    fragColor: 'float px = max(length(vec2(dFdx(vUS.x), dFdy(vUS.x))), 0.5 * length(vec2(dFdx(vUS.y), dFdy(vUS.y)))); vec4 st = street(vUS, vSpec, vLane, vCut, px); vec3 bed = vec3(0.25, 0.245, 0.235); if (st.a < 0.5 && (abs(vUS.x) > vSpec.x || abs(vSpec.y - 7.0) < 0.5)) discard; diffuseColor.rgb = mix(bed, st.rgb, st.a) * (0.84 + 0.32 * svn(vWP.xz * 0.9)) * (0.9 + 0.2 * svn(vWP.xz * 14.0));' });
   const mesh = new THREE.Group(), body = new THREE.Mesh(geo, mat), deckMesh = new THREE.Mesh(stripGeometry(street.v, street.index), top);
   for (const m of [body, deckMesh]) { m.castShadow = shadows && m === body; m.receiveShadow = shadows; m.frustumCulled = false; mesh.add(m); }
   // is there a parapet s metres along e on this side (0: left, 1: right)
@@ -107,20 +116,25 @@ export function createBridges({ ways, H, water, low, cloudU = {}, shadows, x: x0
     mesh, statues, old: own.find(isOld) ?? null,
     // the deck under someone at height y, or null
     deck(x, z, y) {
-      let best = null; const o = {};
+      let best = null, past = null; const o = {};
       for (const e of ways.cellAt(x, z)) {
-        if (!(e.flags & BRIDGE) || !e.y) continue; const q = nearest(e, x, z), w = deckHalf(e); if (q.d > w + 2.2) continue; const h = along(e, q.s, o).y; if (h >= y + 1.1 || (best !== null && h <= best)) continue;
+        if (!(e.flags & BRIDGE) || !e.y) continue; const q = nearest(e, x, z), w = deckHalf(e); if (q.d > w + 2.2) continue; const h = along(e, q.s, o).y; if (h >= y + 1.1) continue;
         if (q.d > w) { if (isOld(e)) continue; const r = rowsOf(ways, e), k = (x - o.x) * -o.dz + (z - o.z) * o.dx > 0 ? 1 : 0, i = Math.min(r.length - 2, Math.floor(q.s / e.len * (r.length - 1))); if (q.d > w + Math.max(r[i].side[k], r[i + 1].side[k])) continue; }
-        best = h;
+        // beyond its end the ground goes on, or the next bridge; it only fills the corner between two of them
+        const f = (x - o.x) * o.dx + (z - o.z) * o.dz, end = q.s < 0.01 && f < -0.3 ? e.a : q.s > e.len - 0.01 && f > 0.3 ? e.b : -1;
+        if (end < 0) best = Math.max(best ?? h, h); else if (ways.nodes[end].out.filter((g) => g.flags & BRIDGE).length > 1) past = Math.max(past ?? h, h);
       }
-      return best;
+      return best ?? past;
     },
     // the parapets round (x, z) as a row of posts, for whoever drives on a bridge at height y
     rails(x, z, reach, y) {
       const out = [], o = {}, list = ways.near(x, z, reach, (e) => e.flags & BRIDGE && e.y); if (!list.some((e) => { const q = nearest(e, x, z); return q.d < deckHalf(e) + 2 && Math.abs(along(e, q.s, o).y - y) < 1.8; })) return out;
       for (const e of list) for (let mid = nearest(e, x, z).s, i = Math.max(0, Math.floor((mid - reach) / 0.8)), s; (s = (i + 0.5) * 0.8) < Math.min(e.len, mid + reach); i++) {
         along(e, s, o); if (Math.abs(o.y - y) > 3) continue; const w = deckHalf(e) + 0.2;
-        for (const k of [0, 1]) if (fenced(e, s, k)) out.push({ x: o.x - o.dz * w * (k ? 1 : -1), z: o.z + o.dx * w * (k ? 1 : -1), r: 0.3, top: o.y + 1, what: 'rail', alive: () => true });
+        for (const k of [0, 1]) {
+          if (!fenced(e, s, k)) continue; const X = o.x - o.dz * w * (k ? 1 : -1), Z = o.z + o.dx * w * (k ? 1 : -1); if (list.some((f) => { if (f === e) return false; const q = nearest(f, X, Z); return q.d < deckHalf(f) - 0.2 && Math.abs(along(f, q.s).y - o.y) < 1.2; })) continue;
+          out.push({ x: X, z: Z, r: 0.3, top: o.y + 1, what: 'rail', alive: () => true });
+        }
       }
       return out;
     },

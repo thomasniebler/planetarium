@@ -110,6 +110,22 @@ for (let round = 0; round < 14; round++) {
   for (const c of wants) c.have = base[c.p] + move[c.p] - (c.q < 0 ? 0 : base[c.q] + move[c.q]); }
 if (move.some((v) => Math.abs(v) > 10)) throw new Error('ways that chase each other up or down');
 const Y = new Float64Array(N); for (let p = 0; p < N; p++) Y[p] = base[p] + move[p];
+const atBridge = (n) => nodes[n].out.some((f) => f.flags & BRIDGE && f.len >= 1.6);        // (there the ground must meet the deck)
+// no street steeper than the steepest ones there are
+{ const steep = edges.filter((e) => !(e.flags & TUNNEL) && (e.cls < 9 || e.cls > 14)), most_ = (e) => (e.cls === 15 ? 0.06 : e.cls < 2 ? 0.1 : 0.2), hot = new Set(); let busy = steep;
+  for (let k = 0; k < 3000 && busy.length; k++) { const on = new Set(); for (const e of busy) for (let i = 1; i < e.at.length; i++) { const p = id(e, i), q = id(e, i - 1), D = Y[p] - Y[q], lim = most_(e) * (e.at[i] - e.at[i - 1]); if (Math.abs(D) > lim + 0.01) { const m = (D - Math.sign(D) * lim) / 2; Y[p] -= m; Y[q] += m; on.add(e); hot.add(e); } } const next = new Set(on); for (const e of on) for (const n of [e.a, e.b]) for (const f of nodes[n].out) if (steep.length && !(f.flags & TUNNEL) && (f.cls < 9 || f.cls > 14)) next.add(f); busy = [...next]; }
+  console.log(hot.size, 'streets made less steep,', busy.length, 'left'); }
+// decks that run into each other, where a slip road leaves or joins, share one height there; what that changes is spread along the ways
+{ const joins = [], touched = new Set();
+  for (const e of edges) if (e.flags & BRIDGE) for (let i = 0; i < e.at.length; i++) { const x = e.p[2 * i], z = e.p[2 * i + 1], seen = new Set();
+    for (const [f] of around(x, z, e.width / 2 + 14)) { if (f === e || seen.has(f) || f.flags & TUNNEL || !(f.flags & BRIDGE || atBridge(f.a) || atBridge(f.b))) continue; seen.add(f);
+      let d = 1e9, k = 0, t = 0; for (let j = 0; j + 1 < f.at.length; j++) { const ax = f.p[2 * j], az = f.p[2 * j + 1], ux = f.p[2 * j + 2] - ax, uz = f.p[2 * j + 3] - az, q = Math.min(1, Math.max(0, ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz || 1))), D = Math.hypot(ax + ux * q - x, az + uz * q - z); if (D < d) { d = D; k = j; t = q; } }
+      const p = id(e, i), a = id(f, k), b = id(f, k + 1); if (d > (e.width + f.width) / 2 + 1.5 || p === a || p === b || (t === 0 && k === 0 || t === 1 && k + 2 === f.at.length) && d > 1) continue; if (!(f.flags & BRIDGE && f.level === e.level) && Math.abs(Y[p] - Y[a] * (1 - t) - Y[b] * t) > 1.5) continue; joins.push([p, a, b, t]); touched.add(e).add(f); } }
+  const all = new Set(touched); for (let k = 0; k < 3; k++) for (const e of [...all]) for (const n of [e.a, e.b]) for (const f of nodes[n].out) if (!(f.flags & TUNNEL)) all.add(f);
+  const natural = new Map(); for (const e of all) natural.set(e, e.at.map((_, i) => (i ? Math.max(Math.abs(Y[id(e, i)] - Y[id(e, i - 1)]), GRADE[e.cls] * 1.3 * (e.at[i] - e.at[i - 1])) : 0)));
+  let most = 0; for (let k = 0; k < 1500; k++) { most = 0; for (const [p, a, b, t] of joins) { const D = Y[p] - (Y[a] * (1 - t) + Y[b] * t), g = Math.abs(D); if (g < 0.05) continue; most = Math.max(most, g); const w = 1 + (1 - t) ** 2 + t * t, v = 0.8 * D / w; Y[p] -= v; Y[a] += v * (1 - t); Y[b] += v * t; }
+    for (const [e, lim] of natural) for (let i = 1; i < e.at.length; i++) { const p = id(e, i), q = id(e, i - 1), D = Y[p] - Y[q]; if (Math.abs(D) > lim[i] + 0.005) { const m = (D - Math.sign(D) * lim[i]) / 2; Y[p] -= m; Y[q] += m; } } if (most < 0.08) break; }
+  console.log(joins.length, 'places where decks meet, still', most.toFixed(2), 'm apart'); }
 
 const short = wants.filter((c) => c.have < c.room - 0.25).map((c, i) => `${(c.room - c.have).toFixed(1)} m at ${Math.round(X[c.p])},${Math.round(Z[c.p])} cls ${edges[own[c.p]].cls} over ${c.q < 0 ? 'water' : edges[own[c.q]].cls}`); console.log('still too low:', short.length, short.slice(0, 60).join('\n'));
 if (process.argv[3]) globalThis.dbg = { wants, X, Z, base, move, own, links, edges, up, down };
@@ -122,11 +138,13 @@ const town = edges.map((e) => { if (e.cls === 0 || e.speed > 17) return 0; const
 // ---- out: the lines the ground follows (kind 0), and what stays free below bridges (CAP); 2, 4: begins, ends where bridge and ground meet ----
 const lines = [], thin = (pts) => { const keep = [0], go = (a, b) => { let far = 0, m = -1; const [p, q] = [pts[a], pts[b]], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1e-6; for (let i = a + 1; i < b; i++) { const s = pts[i], t = Math.min(1, Math.max(0, ((s[0] - p[0]) * (q[0] - p[0]) + (s[1] - p[1]) * (q[1] - p[1])) / L / L)), d = Math.max(Math.hypot(p[0] + (q[0] - p[0]) * t - s[0], p[1] + (q[1] - p[1]) * t - s[1]) / 0.25, Math.abs(p[2] + (q[2] - p[2]) * t - s[2]) / 0.12); if (d > far) { far = d; m = i; } } if (far > 1) { go(a, m); keep.push(m); go(m, b); } }; go(0, pts.length - 1); keep.push(pts.length - 1); return keep.sort((a, b) => a - b).map((i) => pts[i]); };
 const shore = (n) => 2 * nodes[n].out.some((f) => !(f.flags & BRIDGE));
+// who gets a level bed: the main streets, whatever was moved or leads onto a bridge, and the streets that meet one of these
+const level = new Set(edges.filter((e) => !(e.flags & (TUNNEL | BRIDGE)) && (e.cls <= 3 || e.cls === 15 || atBridge(e.a) || atBridge(e.b) || e.at.some((_, i) => Math.abs(Y[id(e, i)] - base[id(e, i)]) > 0.12)))); for (const e of [...level]) if (e.cls !== 15) for (const n of [e.a, e.b]) for (const f of nodes[n].out) if (f.cls < 9 && !(f.flags & (TUNNEL | BRIDGE))) level.add(f);
 for (const e of edges) {
   if (e.flags & TUNNEL) continue; const pts = Array.from(e.at, (_, i) => [e.p[2 * i], e.p[2 * i + 1], Y[id(e, i)]]), half = Math.max(1, e.cls === 15 ? 2.2 : e.width / 2);
   if (e.flags & BRIDGE) { if (e.len < 1.6) continue; const low = pts.map((p) => [p[0], p[1], p[2] - deckOf(e) - 0.35]); if (low.some((p) => p[2] < at.height(p[0], p[1]) + 1.2)) lines.push([thin(low), half + 0.4, CAP + shore(e.a) + 2 * shore(e.b)]); continue; }
   const open = (n) => 2 * (nodes[n].out.length > 1 && nodes[n].out.every((f) => f === e || f.flags & BRIDGE)); // (ends at a bridge: cut off straight there)
-  const moved = Array.from(e.at, (_, i) => Math.abs(move[id(e, i)])); if (e.cls <= 3 || e.cls === 15 || Math.max(...moved) > 0.12) lines.push([thin(pts), half, open(e.a) + 2 * open(e.b)]);
+  if (level.has(e)) lines.push([thin(pts), half, open(e.a) + 2 * open(e.b)]);
 }
 const spans = edges.filter((e) => e.flags & BRIDGE), cm = (v) => Math.round(v * 100), total = lines.reduce((a, l) => a + l[0].length, 0), parts = [];
 const u32 = (a) => parts.push(Buffer.from(Uint32Array.from(a).buffer)), i32 = (a) => parts.push(Buffer.from(Int32Array.from(a).buffer)), i16 = (a) => { const m = a.reduce((x, v) => Math.max(x, Math.abs(v)), 0); if (m > 32767) throw new Error('too far apart: ' + m); parts.push(Buffer.from(Int16Array.from(a).buffer)); }, steps = (v) => v.map((x, i) => (i ? x - v[i - 1] : 0));

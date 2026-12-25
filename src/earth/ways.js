@@ -54,10 +54,10 @@ export function makeWays({ nodes, edges, river = [], lamps = [], benches = [] })
   for (const e of edges) {
     const seen = new Set();
     for (let i = 0; i + 1 < e.at.length; i++) {
-      const L = e.at[i + 1] - e.at[i], n = Math.max(1, Math.ceil(L / 20));
-      for (let k = 0; k <= n; k++) {
-        const x = e.p[2 * i] + (e.p[2 * i + 2] - e.p[2 * i]) * k / n, z = e.p[2 * i + 1] + (e.p[2 * i + 3] - e.p[2 * i + 1]) * k / n, r = e.width / 2 + 3;
-        for (let a = Math.floor((x - r) / CELL); a <= Math.floor((x + r) / CELL); a++) for (let b = Math.floor((z - r) / CELL); b <= Math.floor((z + r) / CELL); b++) { const c = key(a, b); if (!seen.has(c)) { seen.add(c); (grid.get(c) ?? grid.set(c, []).get(c)).push(e); } }
+      const L = e.at[i + 1] - e.at[i], n = Math.max(1, Math.ceil(L / 20)), r = e.width / 2 + 3, X = (t) => e.p[2 * i] + (e.p[2 * i + 2] - e.p[2 * i]) * t, Z = (t) => e.p[2 * i + 1] + (e.p[2 * i + 3] - e.p[2 * i + 1]) * t;
+      for (let k = 0; k < n; k++) {      // (the box round each piece: round its ends alone, a corner of a cell can stay out in between)
+        const x0 = X(k / n), x1 = X((k + 1) / n), z0 = Z(k / n), z1 = Z((k + 1) / n);
+        for (let a = Math.floor((Math.min(x0, x1) - r) / CELL); a <= Math.floor((Math.max(x0, x1) + r) / CELL); a++) for (let b = Math.floor((Math.min(z0, z1) - r) / CELL); b <= Math.floor((Math.max(z0, z1) + r) / CELL); b++) { const c = key(a, b); if (!seen.has(c)) { seen.add(c); (grid.get(c) ?? grid.set(c, []).get(c)).push(e); } }
       }
     }
   }
@@ -73,6 +73,8 @@ export function makeWays({ nodes, edges, river = [], lamps = [], benches = [] })
     for (const e of cellAt(x, z)) if (!(e.flags & (TUNNEL | BRIDGE)) && (!ok || ok(e)) && nearest(e, x, z).d < e.width / 2 + more) return e;
     return null;
   }
+  // lamps that hang over the middle of a street have a mast here, so they stand at its edge
+  for (const l of lamps) { const e = at(l.x, l.z, 0.4, forCars); if (!e) continue; const o = along(e, nearest(e, l.x, l.z).s), k = (l.x - o.x) * -o.dz + (l.z - o.z) * o.dx < 0 ? -1 : 1, w = k * (e.width / 2 + 0.7); l.x = o.x - o.dz * w; l.z = o.z + o.dx * w; }
   return { nodes, edges, river, lamps, benches, near, at, cellAt, sag: null };
 }
 

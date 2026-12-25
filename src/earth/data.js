@@ -212,7 +212,7 @@ export function readGrades(b) {
 }
 // The ground with streets in it: (x, z, y: how high it would be) → how high it is. Level on the street itself; beside it an
 // embankment or a cutting runs out at 1 : 1.6 until it meets the ground. Where several streets are near, the nearer counts more.
-const MARGIN = 16, SLOPE = 1 / 1.6;
+const MARGIN = 16, SLOPE = 1 / 1.6, SEAT = 1.5;
 export function leveller(level) {
   const { n, half, kind, from, p } = level, C = 32, grid = new Map(), key = (i, j) => i * 8192 + j;
   for (let l = 0; l < n; l++) for (let i = from[l]; i + 1 < from[l + 1]; i++) {
@@ -223,18 +223,26 @@ export function leveller(level) {
     }
   }
   return (x, z, y) => {
-    const g = grid.get(key(Math.floor(x / C), Math.floor(z / C))); if (!g) return y; let sum = 0, all = 0, close = MARGIN, line = -1, best = MARGIN, to = 0;
-    const put = () => { if (best < MARGIN) { const w = 1 / (best + 0.06) ** 2; sum += w * to; all += w; if (best < close) close = best; } };
+    const g = grid.get(key(Math.floor(x / C), Math.floor(z / C))); if (!g) return y; let sum = 0, all = 0, close = MARGIN, line = -1, best = MARGIN, to = 0, lid = Infinity, side = Infinity, on = 0;
+    const put = () => { if (best < MARGIN) { const w = (1 / (best + 0.06) - 1 / (MARGIN + 0.06)) ** 2 + 1e-9; sum += w * to; all += w; if (best < close) { close = best; on = to; } } };
+    // first what must stay free below the bridges: the hill is cut away there (but not where the bridge lies on its bank) ...
     for (let k = 0; k < g.length; k += 2) {
-      const l = g[k], i = g[k + 1], o = 3 * i, ax = p[o], az = p[o + 1], ux = p[o + 3] - ax, uz = p[o + 4] - az, L = ux * ux + uz * uz || 1e-6, t = ((x - ax) * ux + (z - az) * uz) / L, s = t < 0 ? 0 : t > 1 ? 1 : t, m = kind[l], h = p[o + 2] + (p[o + 5] - p[o + 2]) * s, wide = half[l] + 0.5; let d, mid = 1;
-      if (l !== line) { put(); line = l; best = MARGIN; }                 // (of one street only its nearest piece counts)
-      if (m & CAP && (t < 0 || t > 1 || (m & 2 && i === from[l] && t * Math.sqrt(L) < 1.5) || (m & 4 && i + 2 === from[l + 1] && (1 - t) * Math.sqrt(L) < 1.5))) continue;        // (an abutment's length from the bank)
-      const past = t < 0 ? i === from[l] && m & 2 : t > 1 && i + 2 === from[l + 1] && m & 4;
-      if (past) { const q = Math.sqrt(L); d = Math.hypot((t < 0 ? -t : t - 1) * q, Math.max(0, Math.abs((x - ax) * uz - (z - az) * ux) / q - wide)); }
-      else { const q = Math.hypot(x - ax - s * ux, z - az - s * uz); d = Math.max(0, q - wide); mid = Math.min(1, q / wide); }      // (mid: two that overlap: the one in whose middle one is)
-      if (d + 0.35 * mid < best) { best = d + 0.35 * mid; to = m & CAP ? Math.min(y, h + d * SLOPE) : Math.min(h + d * SLOPE, Math.max(h - d * SLOPE, y)); }
+      const l = g[k], m = kind[l]; if (!(m & CAP)) continue; const i = g[k + 1], o = 3 * i, ax = p[o], az = p[o + 1], ux = p[o + 3] - ax, uz = p[o + 4] - az, L = ux * ux + uz * uz || 1e-6, t = ((x - ax) * ux + (z - az) * uz) / L, q = Math.sqrt(L), a = i === from[l], b = i + 2 === from[l + 1], bank = a && b ? Math.min(SEAT, q / 4) : SEAT, lo = m & 2 && a ? bank / q : 0, hi = m & 4 && b ? 1 - bank / q : 1;
+      if (lo > hi) continue; const s = t < lo ? lo : t > hi ? hi : t, wide = half[l] + 0.5, end = t < lo ? a : t > hi && b; let d = end ? Math.hypot(Math.abs(t - s) * q, Math.max(0, Math.abs((x - ax) * uz - (z - az) * ux) / q - wide)) : Math.max(0, Math.hypot(x - ax - s * ux, z - az - s * uz) - wide); const h = p[o + 2] + (p[o + 5] - p[o + 2]) * s;
+      // (nor may the round corner of a wide deck's next piece reach back over the bank)
+      if (d < 3) for (const [f, u, v] of [[m & 2, from[l], from[l] + 1], [m & 4, from[l + 1] - 1, from[l + 1] - 2]]) { if (!f) continue; const X = x - p[3 * u], Z = z - p[3 * u + 1], dx = p[3 * v] - p[3 * u], dz = p[3 * v + 1] - p[3 * u + 1]; if (Math.hypot(X, Z) < wide * 1.5) d = Math.max(d, bank - (X * dx + Z * dz) / (Math.hypot(dx, dz) || 1)); }
+      const cut = y - h - d; if (cut > 0 && d < MARGIN) { const f = Math.max(0, d / 8 - 1); y -= cut * (1 - f * f * (3 - 2 * f)); } if (d > 0) side = Math.min(side, h + 4 * d); else lid = Math.min(lid, h);
     }
-    put(); if (!all) return y; const e = Math.min(1, (MARGIN - close) / 5); return y + (sum / all - y) * e * e * (3 - 2 * e);
+    // ... then the streets, which lie in it
+    for (let k = 0; k < g.length; k += 2) {
+      const l = g[k], m = kind[l]; if (m & CAP) continue; const i = g[k + 1], o = 3 * i, ax = p[o], az = p[o + 1], ux = p[o + 3] - ax, uz = p[o + 4] - az, L = ux * ux + uz * uz || 1e-6, t = ((x - ax) * ux + (z - az) * uz) / L, s = t < 0 ? 0 : t > 1 ? 1 : t, h = p[o + 2] + (p[o + 5] - p[o + 2]) * s, wide = half[l] + 0.5; let d, mid = 1;
+      if (l !== line) { put(); line = l; best = MARGIN; }                 // (of one street only its nearest piece counts)
+      const past = t < 0 ? i === from[l] && m & 2 : t > 1 && i + 2 === from[l + 1] && m & 4;
+      if (past) { const q = Math.sqrt(L), a = Math.abs((x - ax) * uz - (z - az) * ux) / q; d = Math.hypot((t < 0 ? -t : t - 1) * q, Math.max(0, a - wide)); mid = Math.min(1, a / wide); }
+      else { const q = Math.hypot(x - ax - s * ux, z - az - s * uz); d = Math.max(0, q - wide); mid = Math.min(1, q / wide); }      // (mid: two that overlap: the one in whose middle one is)
+      if (d + 0.35 * mid < best) { best = d + 0.35 * mid; to = Math.min(h + d * SLOPE, Math.max(h - d * SLOPE, y)); }
+    }
+    put(); if (!all) return y; const e = Math.min(1, (MARGIN - close) / 5); return Math.min(close > 0.36 ? Math.min(lid, side) : on > lid + 0.6 ? Infinity : lid, y + (sum / all - y) * e * e * (3 - 2 * e));
   };
 }
 

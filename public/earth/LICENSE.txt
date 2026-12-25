@@ -28,8 +28,9 @@ wuerzburg/cover.bin
 wuerzburg/buildings.bin
              (c) OpenStreetMap contributors, Overture Maps Foundation; parts: Microsoft ML Buildings. A derived database
              under the Open Database License (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/
-wuerzburg/ways.bin
-             (c) OpenStreetMap contributors, Overture Maps Foundation. Streets, paths, tracks, river, lamps and benches. A derived
+wuerzburg/ways.bin, grades.bin
+             (c) OpenStreetMap contributors, Overture Maps Foundation. Streets, paths, tracks, river, lamps and benches; grades.bin:
+             estimated heights of bridges and streets, worked out from these and the heights above. A derived
              database under the Open Database License (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/
 wuerzburg/wide/height.bin
              As height-near.bin.

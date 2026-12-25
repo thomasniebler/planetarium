@@ -111,6 +111,29 @@ def underpasses(lists):
         l[:] = out
     print(opened, 'underpasses opened')
 underpasses([edges, wide])
+# Some bridges of the map end above the very track they cross. They go on until what is below has room beside the abutment.
+def abutments(lists):
+    all_ = [e for l in lists for e in l]; shape = [shapely.LineString(e[6]) for e in all_]; tree = shapely.STRtree(shape); at, longer = collections.defaultdict(list), 0
+    for i, e in enumerate(all_): at[e[4]].append(i); at[e[5]].append(i)
+    for i, e in enumerate(all_):
+        if not e[1] & BRIDGE: continue
+        for end in (0, 1):
+            other = [j for j in at[e[4 + end]] if j != i]
+            if len(other) != 1 or all_[other[0]][1] & (BRIDGE | TUNNEL) or all_[other[0]][0] != e[0]: continue
+            j = other[0]; f = all_[j]; g = shape[j] if f[4] == e[4 + end] else shape[j].reverse(); x = shapely.Point(g.coords[0])
+            low = [k for k in tree.query(x, predicate='dwithin', distance=12) if k not in (i, j) and not all_[k][1] & (BRIDGE | TUNNEL) and all_[k][8] < e[8] and not {all_[k][4], all_[k][5]} & {e[4], e[5], f[4], f[5]} and (all_[k][0] < 9 or all_[k][0] == 15)]
+            free = lambda d: all(shape[k].distance(g.interpolate(d)) >= all_[k][2] / 20 + 2.2 for k in low)
+            if free(0): continue
+            d = next((d for d in np.arange(1, 21, 0.5) if free(d)), None)
+            if d is None or g.length < d + 3: continue
+            a, b = np.array(shapely.ops.substring(g, 0, d).coords), np.array(shapely.ops.substring(g, d, g.length).coords); key = f'{e[4 + end]}+{i}'; longer += 1
+            e[6] = np.concatenate([a[::-1][:-1], e[6]]) if end == 0 else np.concatenate([e[6], a[1:]]); f[6] = b if f[4] == e[4 + end] else b[::-1]
+            at[key] = [i, j]
+            if f[4] == e[4 + end]: f[4] = key
+            else: f[5] = key
+            e[4 + end] = key; shape[i], shape[j] = shapely.LineString(e[6]), shapely.LineString(f[6])
+    print(longer, 'bridges made longer')
+abutments([edges, wide])
 for e in edges: e[4], e[5] = node(e[4], e[6][0]), node(e[5], e[6][-1])
 inner_nodes = len(xz)
 for e in wide: e[4], e[5] = node(e[4], e[6][0]), node(e[5], e[6][-1])
