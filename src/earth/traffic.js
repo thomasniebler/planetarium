@@ -38,7 +38,7 @@ export class Route {
 const A = {}, B = {}, C = {}, D = {}, F = {}, G = {};
 
 export const PAINTS = [[0.5, 0.5, 0.49], [0.5, 0.5, 0.49], [0.012, 0.012, 0.014], [0.012, 0.012, 0.014], [0.09, 0.095, 0.1], [0.09, 0.095, 0.1], [0.24, 0.25, 0.26], [0.24, 0.25, 0.26], [0.02, 0.04, 0.12], [0.03, 0.08, 0.2], [0.3, 0.015, 0.012], [0.16, 0.01, 0.01], [0.02, 0.07, 0.04], [0.42, 0.33, 0.06], [0.2, 0.16, 0.11]];
-const SIZE = { hatch: [4.25, 2.62], estate: [4.75, 2.86], suv: [4.5, 2.72], van: [5.4, 3.38], bus: [12, 6.4], truck: [11.8, 8.4] };      // length, wheelbase
+const SIZE = { hatch: [4.25, 2.62], estate: [4.75, 2.86], suv: [4.5, 2.72], van: [5.4, 3.38] };      // length, wheelbase
 const FLOW = [3, 3, 3, 2.6, 1.6, 0.9, 0.4, 0.15];                                                                // how busy a class of street is
 const PIECE = { ice: 24.8, iceHead: 24.8, regional: 24.6, regionalHead: 24.6, tram: 9.2, tramHead: 9.2, wagon: 19.6, engine: 18 };
 
@@ -61,10 +61,10 @@ export function createTraffic({ ways, H, water, cars = 100, reach = 1100, seed =
     return { e, dir, s };
   }
   function spawn(eye, first) {
-    const c = choose(eye, first); if (!c) return; const r = rnd(), kind = r < 0.36 ? 'hatch' : r < 0.62 ? 'estate' : r < 0.84 ? 'suv' : r < 0.93 || c.e.cls > 5 ? 'van' : r < 0.965 ? 'bus' : 'truck', L = SIZE[kind][0];
+    const c = choose(eye, first); if (!c) return; const r = rnd(), kind = r < 0.38 ? 'hatch' : r < 0.66 ? 'estate' : r < 0.89 ? 'suv' : 'van', L = SIZE[kind][0];
     for (const o of list) if (o.leg?.e === c.e && o.leg.dir === c.dir && Math.abs(o.s - o.leg.from - c.s) < (o.L + L) / 2 + 6) return;
     const route = new Route(ways, { ok: drivable, lane, high, rnd }).add(c.e, c.dir);
-    list.push({ kind, L, base: SIZE[kind][1], route, s: c.s, v: Math.max(2, c.e.speed * 0.6), eager: 0.85 + 0.25 * rnd(), paint: kind === 'bus' ? [0.45, 0.05, 0.04] : kind === 'van' && rnd() < 0.6 ? PAINTS[0] : pick(PAINTS), second: pick([[0.5, 0.5, 0.48], [0.1, 0.2, 0.35], [0.4, 0.08, 0.05], [0.12, 0.25, 0.14]]), waits: 0, leg: route.legs[0], x: 0, y: 0, z: 0, yaw: 0, pitch: 0, rolled: 0, id: ++count });
+    list.push({ kind, L, base: SIZE[kind][1], route, s: c.s, v: Math.max(2, c.e.speed * 0.6), eager: 0.85 + 0.25 * rnd(), paint: kind === 'van' && rnd() < 0.6 ? PAINTS[0] : pick(PAINTS), second: pick([[0.5, 0.5, 0.48], [0.1, 0.2, 0.35], [0.4, 0.08, 0.05], [0.12, 0.25, 0.14]]), waits: 0, leg: route.legs[0], x: 0, y: 0, z: 0, yaw: 0, pitch: 0, rolled: 0, id: ++count });
   }
   let count = 0;
   const LOOK = 70, lanes = new Map();
