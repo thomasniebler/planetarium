@@ -37,7 +37,7 @@ class Body {
 // for what does not give way L, W, vx, vz, firm; freed(o): this one is no longer driving or parked
 export function createWrecks({ ground, water = -1e9, walls = () => {}, posts = () => [], others = () => [], freed = () => {}, event = () => {}, most = 12 }) {
   const list = [], still = new WeakMap(); let left = 0;
-  const bodyOf = (o) => { if (o.body) return o.body; let b = still.get(o); if (!b || b.x !== o.x || b.z !== o.z) { b = new Body(o, o.v || 0); b.x = o.x; b.z = o.z; still.set(o, b); } return b; };
+  const bodyOf = (o) => { if (o.body) return o.body; let b = still.get(o); if (!b || b.x !== o.x || b.y !== o.y || b.z !== o.z) { b = new Body(o, o.v || 0); b.x = o.x; b.y = o.y; b.z = o.z; still.set(o, b); } return b; };
   function free(o, by) { if (o.body) return o.body; const b = bodyOf(o); o.body = b; o.wreck = true; o.roll ??= 0; o.by = by; list.push(o); still.delete(o); freed(o); return b; }
 
   // where a point is inside the ground: up it goes; tyres slip lengthways more easily than sideways
