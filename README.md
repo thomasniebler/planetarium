@@ -244,7 +244,8 @@ or dwarf planet – and on to other stars and land on their planets too.
   Wherever you land, continents, coasts and the height of the land are true down to about 20 km; everything smaller is invented, as on the other planets.
   A ship that comes down within 60 km of Würzburg steers to the vineyards above the town. There you land on measured ground: heights every 25 m (150 m further out, to 42 km), the Main, woods, fields and
   75,000 pieces of buildings with their true footprint. Heights of buildings are measured or tagged for a third of them and estimated for the rest; walls,
-  windows, roof shapes and single trees are invented. The page draws water at one level, so the landscape is shifted smoothly, by up to 44 m
+  windows, roof shapes and single trees are invented. What sort of house stands there (`src/earth/facade.js`) follows from
+  its size, its height and how densely the ground around is built on, and so does what lies between the houses (`src/earth/yards.js`): paving in the old centres, asphalt round halls, gardens elsewhere. The page draws water at one level, so the landscape is shifted smoothly, by up to 44 m
   far away and 2 m near the town, to make up for the fall of the river. More places: `tools/earth/build-place.py` and `PLACES` in `src/earth/data.js`.
   From there the real roads lead to **Karlstadt, Lohr, Marktheidenfeld and Wertheim** (25, 43, 30 and 42 km), through 31 × 34 km of country with heights every 25 m, 87,000 more pieces of buildings, streets, railways,
   river and bridges; the buildings load on the way. The ground under the 187 km of road between the towns is levelled, which the map does not say. Tunnels are missing (the road goes over the top), and heights of

@@ -377,3 +377,13 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Measurement: graphics memory at the start, Standard:** about 440 MB of textures, now about 305 MB. The measured maps of the Earth and Mars stayed on the card after the globes had been painted from them. three uploads a disposed texture again by itself, so letting go is safe.
 - **Trap: a preview server that is older than the build.** `vite preview` kept serving the page of an earlier build into the same folder, and a finished fix looked broken. Restart it after each build.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates; three features in a row.
+
+## 2026-12-25 · LL-53: Why Würzburg looked like a toy (Claude)
+
+- **What:** Thomas called landscape, houses and people on the Earth "totally unrealistic". Eight fixed places were looked at before anything was changed. Two things did most of the damage: every house wore the same grid of windows with bright shutters, garages and churches too, and the ground between the houses was bare earth, even on the market square.
+- **Cause of the bare earth:** a satellite pixel of 10 m in a town mixes roofs, streets and gardens into brown, and the ground took that for soil. More texture detail (#93) had only made the wrong thing sharper. Now the houses say what lies between them.
+- **Decision: the old centres are found, not listed.** Pitched roofs over a third of the ground, 140 m around: that rule alone finds Würzburg, Lohr, Marktheidenfeld and Wertheim within about 300 m of where they are, and village centres, too. A first try with circles typed in by hand paved half of Lohr's outskirts.
+- **Trap: windows must fit their wall.** A grid in metres cuts windows off at corners and under roofs. The wall is divided evenly by whole storeys and axes instead.
+- **Trap: added later, turned twice.** Chimneys come after their house; hung into its group they took part in a turn of the ground (`carry`) that their numbers already contained, and floated beside the roofs.
+- **No new texture unit:** the yards travel in the alpha of the satellite's picture, since the ground's shader is near the limit of 16. All ground materials now share one copy of that picture.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates. In software rendering two pictures of the old town took as long as before (2.4 and 2.1 s).

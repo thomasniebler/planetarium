@@ -52,6 +52,7 @@ import { summitIn, squaresNear, summitText, createCross } from './summits.js';
 import { createLife, waysFor } from '../earth/life.js';
 import { COVER, loadHouses } from '../earth/data.js';
 import { signpost, townAt } from '../earth/towns.js';
+import { yardAt, moreYards } from '../earth/yards.js';
 import { createMinimap, scalesFor, nextScale, COVERS } from './minimap.js';
 
 const EYE = 1.7;            // m
@@ -526,6 +527,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
 
   // the measured ground round a real place knows what grows where (createTown, placeAt: metres from where one started)
   const coverAt = (x, z) => { const p = S.world?.place; if (!p) return null; const q = atHome(x, z); return p.mapped(q[0], q[1]) ? p.cover(q[0], q[1]) : null; };
+  const yard = (x, z) => { const p = S.world?.place; if (!p?.place.houses.length) return null; const q = atHome(x, z); return yardAt(p.place, q[0] + p.ox, q[1] + p.oz); };
   const builtAt = (x, z) => { const q = atHome(x, z); return S.world.place.built(q[0], q[1]); };
   function buildTrees(world, spec) {
     const isOcean = spec.kind === 'ocean', count = isOcean ? (LOW ? 200 : 2600) : Math.round(LOW ? 330 : 420 * 22);
@@ -533,7 +535,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       spec, hf: S.hf, low: LOW, count, windK: windStrength(spec), at: [S.pos.x, S.pos.z],
       ...(!LOW && { ground: world.terrain.mesh.material.userData.u, cloudU, shade: world.terrain.shadeAt }),
       // where the land-cover map has woods; elsewhere a tree here and there, more of them in gardens
-      woods: (x, z, name) => { const c = coverAt(x, z); return c === null ? null : { [COVER.trees]: 1, [COVER.town]: 0.09, [COVER.shrubs]: name === 'bush' ? 0.5 : 0.03, [COVER.meadow]: 0.03 }[c] ?? (world.place.place.houses.length ? 0.004 : 0); },
+      woods: (x, z, name) => { const c = coverAt(x, z), y = yard(x, z); return y === 'paved' ? (name === 'bush' ? 0 : 0.035) : y === 'garden' ? (name === 'bush' ? 0.5 : name === 'conifer' ? 0.09 : 0.2) : c === null ? null : { [COVER.trees]: 1, [COVER.town]: 0.09, [COVER.shrubs]: name === 'bush' ? 0.5 : 0.03, [COVER.meadow]: 0.03 }[c] ?? (world.place.place.houses.length ? 0.004 : 0); },
       placeOk(x, z) {
         if (Math.hypot(x - ship.position.x, z - ship.position.z) < 12) return null;
         const y = fertile(x, z, isOcean ? 2.2 : 0.6); return y !== null && dice(x, z) < greenAt(x, z, y) ? y : null;
@@ -551,7 +553,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   function buildNear(world) {
     if (LOW) return;
     const one = (n) => (x, z) => {
-      const k = world.skins.find((s) => s.slot === n), spec = k?.spec; if (!k || coverAt(x, z) === COVER.town || Math.hypot(x - ship.position.x, z - ship.position.z) < 2.6) return null;
+      const k = world.skins.find((s) => s.slot === n), spec = k?.spec; if (!k || (coverAt(x, z) === COVER.town ? yard(x, z) !== 'garden' : yard(x, z) === 'paved') || Math.hypot(x - ship.position.x, z - ship.position.z) < 2.6) return null;
       const share = shareOf(k, x, z); if (share < 1 && share < 0.15 + 0.7 * (0.5 + 0.5 * noise(x / 9, z / 9, 5))) return null;
       return LIVING.includes(k.id) ? fertile(x, z, spec.kind === 'ocean' ? 2.8 : 0.9) : S.hf.H(x, z) < waterAt(x, z) - 0.5 ? null : S.hf.H(x, z);
     };
@@ -1715,7 +1717,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       for (const b of wd.boulders) b.update(S.pos.x, S.pos.z);
       wd.towers?.update(S.pos.x, S.pos.z);
       wd.trees?.update(S.t, S.pos.x, S.pos.z);
-      if (wd.town && !S.back) { const p = wd.place, x = S.pos.x, z = S.pos.z; if (p.place.wide && !(Math.hypot(x - S.asked?.x, z - S.asked?.z) < 300)) { S.asked = { x, z }; loadHouses(p.place, x + p.ox, z + p.oz, LOW ? 3500 : 7000); } wd.town.update(x, z); }
+      if (wd.town && !S.back) { const p = wd.place, x = S.pos.x, z = S.pos.z; if (p.place.wide && !(Math.hypot(x - S.asked?.x, z - S.asked?.z) < 300)) { S.asked = { x, z }; loadHouses(p.place, x + p.ox, z + p.oz, LOW ? 3500 : 7000); } wd.town.update(x, z); if (p.place.wide) moreYards(p.place); }
       wd.creatures.update(dt, S.t, S.pos, spec.g, S.day); if (wd.life) liven(dt, alt);
       updateItems(dt);
       updateTowers(dt);
