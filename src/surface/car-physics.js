@@ -15,6 +15,7 @@ export const REACH = 0.55, SAG = 0.18;    // m: spring length when hanging free,
 export const PRESS = 7.5;                 // m/s²: the thrusters make up what gravity lacks to this
 export const LIGHT_G = 1.0;               // m/s²: below this the thrusters also help one come down
 const POWER = 420e3, V_MAX = 95, BOOST = 11, CDA = 0.95, HUG = 6, DIVE = 9;
+export const RAM = 4;                      // invented: against a car that can be pushed away the rover counts as so many times its weight
 const BUMP = 0.38, REBOUND = 1.0;           // dampers, as a share of the critical value: soft going in, firm coming out, so that a landing does not throw it up again
 const HOLD_H = 0.6, HOLD_T = 0.45;          // m, s: so far off the ground, and so long, the thrusters still pull it back down
 const SETTLE = 0.6;                        // s after a landing in which the thrusters stop it from bouncing off
@@ -48,7 +49,7 @@ export function gapTo(o, x, z) {
 
 // ground(x, z): height; water: null, a level (falling away as the world curves, planetR in m), or a function of the place
 // solids(x, z, r): the things near by that one can hit: { x, z, r } posts and rocks, { x, z, hx, hz } boxes (c, s: the direction of their x, if they are turned); top: their height,
-// low: what is below that passes under them
+// low: what is below that passes under them; yields: it is free to move, and is pushed away (wrecks.js)
 export function createCarPhysics({ g, rho = 0, kind = 'rock', ground, water = null, planetR = 1e9, solids = () => [], onHit = () => {} }) {
   const press = Math.max(0, PRESS - g), load = Math.max(g, PRESS), K = MASS * load / (4 * SAG), C = 2 * Math.sqrt(K * MASS / 4), Cin = BUMP * C, Cout = REBOUND * C;
   let mu0 = GRIP[kind] ?? 0.9, crr = ROLLING[kind] ?? 0.03; const fallG = Math.max(g, LIGHT_G);
@@ -299,6 +300,11 @@ export function createCarPhysics({ g, rho = 0, kind = 'rock', ground, water = nu
           nx = dx / d; nz = dz / d; deep = R + o.r - d;
         }
         const n = [nx, 0, nz], at = [r[0] - nx * R, r[1], r[2] - nz * R], vn = dot(velAt(at), n);
+        if (o.yields) {                                          // a car: both get their share of the push
+          const Y = o.yields, p = [s.p[0] + at[0], s.p[1] + at[1] - 0.1, s.p[2] + at[2]], close = Y.speed(n, p) - vn, back = [-nx, 0, -nz];
+          if (close > 0) { const j = 1.25 * close / (give(n, at) / RAM + Y.give(back, p)); knock(n, at, j / RAM); Y.knock(back, p, j, close); if (close > 1.5) onHit({ what: 'rammed', speed: close, solid: o, at: p }); }
+          s.p[0] += nx * deep * 0.25; s.p[2] += nz * deep * 0.25; Y.move(back, deep * 0.75); continue;
+        }
         if (vn < -1 && o.breaks && -vn > o.breaks) {             // it gives way, and takes some speed with it
           const k = o.cost ?? 0.12; for (let i = 0; i < 3; i++) s.v[i] *= 1 - k;
           onHit({ what: 'broke', speed: -vn, solid: o }); break;

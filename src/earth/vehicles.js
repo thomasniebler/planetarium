@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { GLSL_NOISE, patchMaterial } from '../surface/noise.js';
 import { CLOUD_GLSL } from '../surface/clouds.js';
+import { SHAPES } from './shapes.js';
+import { carShape, carMaterial } from './cars.js';
 
 // aLook.x: 0 paint, 1 glass, 2 rubber and black parts, 3 lamps in front, 4 tail lamps, 5 metal, 6 windows in a band (drawn), 7 white, 8 wood, 9 second colour;
 // aLook.yz: where along the side a window band lies (metres); aLook.w: the radius of the wheel a vertex belongs to, 0: none; aHub: its axle (y, z)
@@ -44,31 +46,10 @@ class Mould {
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('aLook', new THREE.Float32BufferAttribute(this.l, 4)); g.setAttribute('aHub', new THREE.Float32BufferAttribute(this.h, 2)); g.setIndex(I); return g;
   }
 }
-const lerp = (a, b, t) => a + (b - a) * t, at = (k, z) => { let i = 0; while (i < k.length - 2 && z > k[i + 1][0]) i++; const [a, u] = k[i], [b, v] = k[i + 1], t = Math.min(1, Math.max(0, (z - a) / (b - a))), s = t * t * (3 - 2 * t); return lerp(u, v, s); };
+const lerp = (a, b, t) => a + (b - a) * t;
 
-// a car: outlines from the side (z from the tail to the nose, height) for bonnet and roof, and from above (half width)
-function car({ L, W, belt, roof, wide, wheelR = 0.32, axles, glass, pillars, low = 0.2 }, far = false) {
-  const m = new Mould(), rings = [], n = far ? 14 : 34;
-  for (let i = 0; i <= n; i++) {
-    const z = -L / 2 + L * i / n, b = at(belt, z), r = Math.max(b + 0.004, at(roof, z)), w = at(wide, z) * W / 2, cab = r > b + 0.12, tw = w * (cab ? 0.76 : 0.88), y0 = low + 0.12 * Math.max(0, Math.abs(z) / (L / 2) - 0.86) / 0.14;
-    const arch = Math.max(0, ...axles.map((a) => { const d = Math.abs(z - a); return d < wheelR * 1.17 ? Math.sqrt((wheelR * 1.17) ** 2 - d * d) + wheelR - y0 : 0; })), y1 = y0 + arch;
-    const inGlass = cab && z > glass[0] && z < glass[1] && !pillars.some((p) => Math.abs(z - p) < 0.05), steep = Math.abs(at(roof, z + 0.05) - at(roof, z - 0.05)) > 0.028, front = z >= glass[1] - 0.02 && cab && steep, back = z <= Math.min(glass[0], -L / 2 + 0.9) + 0.02 && z > -L / 2 + 0.06 && cab && steep;
-    rings.push({ z, pts: [[0, y0], [w * 0.82, y0], [w * 0.97, Math.max(y1, y0 + 0.02)], [w, Math.max(y1 + 0.02, lerp(y0, b, 0.55))], [w * 0.985, b - 0.05], [w * 0.95, b], [lerp(w * 0.95, tw, 0.88), lerp(b, r, 0.84)], [tw * 0.86, lerp(b, r, 0.965)], [tw * 0.45, r], [0, r + (cab ? 0.012 : 0.02)]],
-      look: [2, 2, 0, 0, 0, inGlass ? 1 : 0, 0, front || back ? 1 : 0, front || back ? 1 : 0] });
-  }
-  m.loft(rings); const zf = L / 2, wf = at(wide, zf - 0.1) * W / 2, hf = at(belt, zf - 0.12);
-  for (const s of [1, -1]) {
-    m.box([s * wf * 0.62 - 0.17, hf - 0.2, zf - 0.16], [s * wf * 0.62 + 0.17, hf - 0.06, zf + 0.012], 3, [0.1, 0.1]); const wb = at(wide, -zf + 0.1) * W / 2, hb = at(belt, -zf + 0.1); m.box([s * wb * 0.78 - 0.11, hb - 0.3, -zf - 0.012], [s * wb * 0.78 + 0.11, hb - 0.12, -zf + 0.1], 4);
-    const zm = glass[1] + 0.12, wm = at(wide, zm) * W / 2, hm = at(belt, zm); m.box([s * (wm + 0.09) - 0.09, hm + 0.02, zm - 0.06], [s * (wm + 0.09) + 0.09, hm + 0.14, zm + 0.04], 0);
-    for (const a of axles) m.wheel(s * (W / 2 - 0.13), a, wheelR, 0.2, far ? 7 : 16);
-  }
-  m.box([-wf * 0.5, low + 0.12, zf - 0.02], [wf * 0.5, hf - 0.24, zf + 0.006], 2); m.box([-0.26, low + 0.2, zf], [0.26, low + 0.31, zf + 0.014], 7); m.box([-0.26, low + 0.32, -zf - 0.012], [0.26, low + 0.43, -zf], 7);
-  return m.done();
-}
 export const MODELS = {
-  hatch: (far) => car({ L: 4.1, W: 1.78, belt: [[-2.05, 0.86], [-1.7, 0.98], [0.8, 0.94], [1.6, 0.88], [1.95, 0.76], [2.05, 0.62]], roof: [[-2.05, 0.9], [-1.95, 1.1], [-1.35, 1.44], [-0.2, 1.48], [0.35, 1.42], [1.15, 0.95], [1.6, 0.88], [1.95, 0.76], [2.05, 0.62]], wide: [[-2.05, 0.86], [-1.6, 0.99], [1.3, 1], [2.05, 0.8]], axles: [-1.28, 1.3], glass: [-1.45, 0.42], pillars: [-0.42] }, far),
-  estate: (far) => car({ L: 4.75, W: 1.84, belt: [[-2.38, 0.88], [-2.1, 0.98], [0.8, 0.94], [1.8, 0.88], [2.26, 0.74], [2.38, 0.6]], roof: [[-2.38, 0.92], [-2.28, 1.1], [-1.85, 1.42], [-0.5, 1.47], [0.3, 1.42], [1.2, 0.95], [1.8, 0.88], [2.26, 0.74], [2.38, 0.6]], wide: [[-2.38, 0.88], [-1.8, 0.99], [1.5, 1], [2.38, 0.78]], axles: [-1.42, 1.44], glass: [-1.9, 0.4], pillars: [-1.05, -0.32] }, far),
-  van: (far) => car({ L: 5.5, W: 2.0, belt: [[-2.75, 1.0], [-2.5, 1.12], [1.6, 1.12], [2.2, 1.02], [2.75, 0.75]], roof: [[-2.75, 2.3], [-2.6, 2.42], [1.0, 2.44], [1.5, 2.25], [2.35, 1.12], [2.75, 0.75]], wide: [[-2.75, 0.96], [-2.3, 1], [2.0, 1], [2.75, 0.84]], axles: [-1.6, 1.75], glass: [0.75, 1.55], pillars: [], wheelR: 0.35 }, far),
+  ...Object.fromEntries(Object.keys(SHAPES).map((k) => [k, (far) => carShape(k, far)])),
   bus() {
     const m = new Mould(), L = 12, rings = []; for (const [z, w, top] of [[-6, 1.16, 2.9], [-5.85, 1.26, 3.02], [5.7, 1.26, 3.02], [5.95, 1.2, 2.95], [6, 1.1, 2.8]]) rings.push({ z, pts: [[0, 0.32], [w * 0.96, 0.32], [w, 0.5], [w, 1.05], [w * 0.99, 2.45], [w * 0.95, top - 0.14], [w * 0.8, top], [0, top + 0.02]], look: [2, 0, 0, 6, 0, 0, 0], cap: 0 }); m.loft(rings);
     m.box([-1.08, 0.95, 5.99], [1.08, 2.55, 6.03], 1); m.box([-0.95, 1.4, -6.03], [0.95, 2.4, -5.99], 1); m.box([-0.7, 2.6, 6.0], [0.7, 2.8, 6.035], 3); for (const s of [1, -1]) { m.box([s * 0.95 - 0.18, 0.55, 5.98], [s * 0.95 + 0.18, 0.72, 6.03], 3); m.box([s * 1.0 - 0.12, 0.9, -6.03], [s * 1.0 + 0.12, 1.25, -5.98], 4); for (const z of [-3.1, 3.3]) m.wheel(s * 1.12, z, 0.48, 0.3); } return m.done();
@@ -143,19 +124,20 @@ function lightShape(beam) {
 const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e4 = new THREE.Euler(0, 0, 0, 'YXZ'), p4 = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), GREY = [0.4, 0.4, 0.4];
 // All vehicles of a scene: begin(), then put() for each of them, then end()
 export function createFleet({ low, cloudU = {}, shadows }) {
-  const group = new THREE.Group(), mat = material(low, cloudU), glow = lightMaterial(mat.userData.u.uDay), kinds = new Map();
+  const group = new THREE.Group(), mat = material(low, cloudU), glow = lightMaterial(mat.userData.u.uDay), kinds = new Map(), coats = new Map(), NONE = [0, 0, 0, 0], uDay = mat.userData.u.uDay;
+  const coat = (name) => { if (!(name in SHAPES)) return mat; if (!coats.has(name)) coats.set(name, carMaterial(name, low, cloudU, uDay)); return coats.get(name); };
   const make = (kind, max) => {
-    const [name, far] = kind.split(':'), light = name === 'pool' || name === 'beam', geo = light ? lightShape(name === 'beam') : MODELS[name](!!far), mesh = new THREE.InstancedMesh(geo, light ? glow : mat, max), I = {}; for (const [k, n] of [['iPaint', 3], ['iSecond', 3], ['iRoll', 1]]) { I[k] = new THREE.InstancedBufferAttribute(new Float32Array(max * n), n); I[k].setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k, I[k]); }
+    const [name, far] = kind.split(':'), light = name === 'pool' || name === 'beam', geo = light ? lightShape(name === 'beam') : MODELS[name](!!far), mesh = new THREE.InstancedMesh(geo, light ? glow : coat(name), max), I = {}; for (const [k, n] of [['iPaint', 3], ['iSecond', 3], ['iRoll', 1], ...(name in SHAPES ? [['iDent', 4]] : [])]) { I[k] = new THREE.InstancedBufferAttribute(new Float32Array(max * n), n); I[k].setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k, I[k]); }
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.castShadow = mesh.receiveShadow = shadows && !light; mesh.frustumCulled = false; group.add(mesh); const old = kinds.get(kind), K = { mesh, I, max, n: 0 }; if (old) { K.n = old.n; mesh.instanceMatrix.array.set(old.mesh.instanceMatrix.array); for (const k in I) I[k].array.set(old.I[k].array); group.remove(old.mesh); old.mesh.geometry.dispose(); old.mesh.dispose(); } kinds.set(kind, K); return K;
   };
   return {
     group,
     begin() { for (const K of kinds.values()) K.n = 0; },
-    put(kind, x, y, z, yaw, pitch = 0, roll = 0, paint = GREY, second = GREY, rolled = 0) {
-      let K = kinds.get(kind); if (!K || K.n >= K.max) K = make(kind, K ? K.max * 2 : 16); const i = K.n++; K.mesh.setMatrixAt(i, m4.compose(p4.set(x, y, z), q4.setFromEuler(e4.set(pitch, yaw, roll)), one)); K.I.iPaint.array.set(paint, 3 * i); K.I.iSecond.array.set(second, 3 * i); K.I.iRoll.array[i] = rolled % 1000;
+    put(kind, x, y, z, yaw, pitch = 0, roll = 0, paint = GREY, second = GREY, rolled = 0, dent = NONE) {
+      let K = kinds.get(kind); if (!K || K.n >= K.max) K = make(kind, K ? K.max * 2 : 16); const i = K.n++; K.mesh.setMatrixAt(i, m4.compose(p4.set(x, y, z), q4.setFromEuler(e4.set(pitch, yaw, roll)), one)); K.I.iPaint.array.set(paint, 3 * i); K.I.iSecond.array.set(second, 3 * i); K.I.iRoll.array[i] = rolled % 1000; K.I.iDent?.array.set(dent, 4 * i);
     },
     end() { for (const K of kinds.values()) { K.mesh.count = K.n; K.mesh.visible = K.n > 0; if (!K.n) continue; K.mesh.instanceMatrix.needsUpdate = true; for (const a of Object.values(K.I)) a.needsUpdate = true; } },
     setDay(d) { mat.userData.u.uDay.value = d; },
-    dispose() { for (const K of kinds.values()) { K.mesh.geometry.dispose(); K.mesh.dispose(); } mat.dispose(); glow.dispose(); },
+    dispose() { for (const K of kinds.values()) { K.mesh.geometry.dispose(); K.mesh.dispose(); } mat.dispose(); for (const m of coats.values()) m.userData.dispose(); glow.dispose(); },
   };
 }
