@@ -1,71 +1,129 @@
-// Bridges of a real place: course, length and width from the map, height from the banks. How they look is made up, but
-// for the old bridge on foot, which gets its arches and its twelve statues; and the streets, painted onto the ground.
+// Bridges of a real place: course, length and which way passes over which come from the map, the heights are worked out from
+// that (tools/earth/build-grades.mjs). How they are built is made up, after their size and what they carry, but for the old
+// bridge on foot, which gets its arches and its twelve statues.
 import * as THREE from 'three';
 import { GLSL_NOISE, patchMaterial } from '../surface/noise.js';
 import { CLOUD_GLSL } from '../surface/clouds.js';
-import { along, heights, nearest, BRIDGE, TUNNEL, ONE_WAY, STONES, LOOSE } from './ways.js';
+import { along, heights, nearest, BRIDGE, TUNNEL } from './ways.js';
+import { STREET_GLSL, strip, stripGeometry } from './roadpaint.js';
 
-const CONCRETE = [0.36, 0.35, 0.33], STONE = [0.34, 0.25, 0.18], ROAD = [0.085, 0.081, 0.075], SETTS = [0.2, 0.175, 0.15], BALLAST = [0.17, 0.155, 0.14];
+const CONCRETE = [0.36, 0.35, 0.33], PALE = [0.42, 0.41, 0.385], STONE = [0.34, 0.25, 0.18], STEEL = [0.2, 0.215, 0.22], PAINTED = [0.055, 0.11, 0.09], KERB = [0.27, 0.265, 0.255], STEP = 6;
 export const isOld = (e) => !!(e.flags & BRIDGE) && e.cls === 9 && e.len > 150 && Math.hypot(e.p[0], e.p[1]) < 2000;
+const deckHalf = (e) => (e.cls >= 15 ? 2.6 : e.cls < 8 ? e.width / 2 + (e.cls < 2 ? 0.5 : 0.7) : Math.max(0.9, e.width / 2 + 0.25)), thick = (e) => (e.cls < 9 || e.cls > 14 ? 1.05 : 0.6);
+
+// Where a deck is open at its side: rows of { x, y, z, dx, dz, s, side: [left, right] }, side: how far the deck goes beyond its
+// own edge to meet the one beside it, or -1 where a parapet stands
+export function rowsOf(ways, e) {
+  if (e.rows) return e.rows; const N = Math.max(1, Math.ceil(e.len / STEP)), w = deckHalf(e), rows = [], hit = {}, others = new Set();
+  for (let s = 0; s <= e.len + 25; s += 25) { const o = along(e, Math.min(s, e.len)); for (const f of ways.near(o.x, o.z, w + 14, (f) => f !== e && f.flags & BRIDGE && f.y)) others.add(f); }
+  const fork = [e.a, e.b].map((n) => ways.nodes[n].out.filter((f) => f !== e && !(f.flags & TUNNEL)));
+  for (let i = 0; i <= N; i++) {
+    const o = along(e, e.len * i / N, { s: e.len * i / N }); o.side = [-1, 1].map((k) => {
+      const X = o.x - o.dz * k * (w + 0.35), Z = o.z + o.dx * k * (w + 0.35);
+      for (const f of others) { const q = nearest(f, X, Z), r = q.d - deckHalf(f); if (r < 1.7 && Math.abs(along(f, q.s, hit).y - o.y) < 0.7 && (q.s > 0.3 && q.s < f.len - 0.3 || q.d < deckHalf(f) + 0.3)) return Math.max(0, r) + 0.4; }
+      // where a street leaves the bridge at its end the parapet makes room for it
+      for (const end of [0, 1]) if ((end ? e.len - o.s : o.s) < 9 && fork[end].length > 1) for (const f of fork[end]) if (nearest(f, X, Z).d < f.width / 2 + 0.4) return 0;
+      return -1;
+    }); rows.push(o);
+  }
+  return (e.rows = rows);
+}
+// what a pillar must not stand in: streets, tracks and paths below, and the ships' way
+function blocked(ways, e, x, z, dx, dz, w) {
+  for (const f of ways.near(x, z, w + 8, (f) => f !== e && !(f.flags & TUNNEL))) { const q = nearest(f, x, z); if (q.d > w + f.width / 2 + 1.5) continue; const o = along(f, q.s, {}), a = Math.abs((o.x - x) * dx + (o.z - z) * dz), b = Math.abs((o.x - x) * -dz + (o.z - z) * dx); if (a < f.width / 2 + 1.4 + 0.8 * Math.abs(o.dx * dx + o.dz * dz) && b < w + f.width / 2 + 0.6 && (!f.y || Math.abs(f.y[0] - (e.y?.[0] ?? 0)) > 1.5 || !(f.flags & BRIDGE))) return true; }
+  for (const r of ways.river) if (r.room > 16 && Math.hypot(r.x - x, r.z - z) < 24) return true; return false;
+}
 
 // x, z: the middle of the region whose bridges are built
 export function createBridges({ ways, H, water, low, cloudU = {}, shadows, x: x0 = 0, z: z0 = 0 }) {
   const p = [], n = [], c = [], index = [], statues = [], v = (x, y, z, N, col) => { p.push(x, y, z); n.push(...N); c.push(...col); return p.length / 3 - 1; };
   const quad = (a, b, d, e, N, col) => { const i = [a, b, d, e].map((q) => v(...q, N, col)); index.push(i[0], i[1], i[2], i[0], i[2], i[3]); };
-  const box = (x, z, dx, dz, l, w, y0, y1, col) => { const q = (a, b, y) => [x + dx * a - dz * b, y, z + dz * a + dx * b]; for (const [a, b, A, B, N] of [[l, -w, l, w, [dx, 0, dz]], [-l, w, -l, -w, [-dx, 0, -dz]], [l, w, -l, w, [-dz, 0, dx]], [-l, -w, l, -w, [dz, 0, -dx]]]) quad(q(a, b, y0), q(a, b, y1), q(A, B, y1), q(A, B, y0), N, col); quad(q(-l, -w, y1), q(-l, w, y1), q(l, w, y1), q(l, -w, y1), [0, 1, 0], col); };
-  const own = ways.edges.filter((e) => e.flags & BRIDGE && Math.hypot(e.p[0] - x0, e.p[1] - z0) < (low ? 3500 : 6500));
-  for (const e of own) {
-    heights(ways, e, H, water); const old = isOld(e), rail = e.cls >= 15, w = (rail ? 4.4 : e.cls < 8 ? e.width + 1.8 : e.width + 0.7) / 2, P = old ? 1.0 : rail ? 0.25 : 1.0, t = old ? 0.4 : 0.16, col = old ? STONE : CONCRETE, spans = 8, S = e.len / spans;
-    const step = old ? 1.5 : 6, N = Math.max(1, Math.ceil(e.len / step)), o = {}, rows = [];
-    for (let i = 0; i <= N; i++) { const s = e.len * i / N; along(e, s, o); let deep = 1.0; if (old) { const u = Math.abs((s % S) / S - 0.5) * 2, foot = o.y - 1.1 - (water + 0.4); deep = u > 0.86 ? o.y - water + 1.5 : 1.1 + foot * (1 - Math.sqrt(Math.max(0, 1 - (u / 0.86) ** 2))); } rows.push({ ...o, deep }); }
-    const ring = (r) => [[-w, P], [-w + t, P], [-w + t, 0], [w - t, 0], [w - t, P], [w, P], [w, -r.deep], [-w, -r.deep], [-w, P]].map(([a, h]) => [r.x - r.dz * a, r.y + h, r.z + r.dx * a]);
-    const cols = [col, col, rail ? BALLAST : old || e.flags & STONES ? SETTS : e.cls > 7 ? CONCRETE.map((q) => q * 0.8) : ROAD, col, col, col, col.map((q) => q * 0.8), col], side = [[0, 1], [1, 0], [0, 1], [-1, 0], [0, 1], [1, 0], [0, -1], [-1, 0]];
-    for (let i = 0; i < N; i++) { const a = ring(rows[i]), b = ring(rows[i + 1]), r = rows[i]; for (let k = 0; k < 8; k++) quad(a[k], a[k + 1], b[k + 1], b[k], [-r.dz * side[k][0], side[k][1], r.dx * side[k][0]], cols[k]); }
-    if (old) for (let k = 1; k < spans; k++) { along(e, k * S, o); box(o.x, o.z, o.dx, o.dz, S * 0.07, w + 1.6, H(o.x, o.z) - 2, o.y + 0.02, STONE); if (k < spans - 0) for (const q of [-1, 1]) { if (statues.length < 12) statues.push({ x: o.x - o.dz * q * (w + 0.9), z: o.z + o.dx * q * (w + 0.9), y: o.y, yaw: Math.atan2(o.dz * q, -o.dx * q) }); } }
-    else for (let s = e.len < 45 ? e.len / 2 : 22; s < e.len - 8; s += 34) { along(e, s, o); const g = H(o.x, o.z); if (o.y - g > 3.5) box(o.x, o.z, o.dx, o.dz, 0.7, Math.min(w * 0.75, 3), g - 2, o.y - 0.95, CONCRETE); }
+  // l, w: half its length and width; top and bottom may differ in size (flare: the top is so many times wider)
+  const box = (x, z, dx, dz, l, w, y0, y1, col, flare = 1) => { const q = (a, b, y) => { const k = y === y1 ? flare : 1; return [x + dx * a * k - dz * b * k, y, z + dz * a * k + dx * b * k]; }; for (const [a, b, A, B, N] of [[l, -w, l, w, [dx, 0, dz]], [-l, w, -l, -w, [-dx, 0, -dz]], [l, w, -l, w, [-dz, 0, dx]], [-l, -w, l, -w, [dz, 0, -dx]]]) quad(q(a, b, y0), q(a, b, y1), q(A, B, y1), q(A, B, y0), N, col); quad(q(-l, -w, y1), q(-l, w, y1), q(l, w, y1), q(l, -w, y1), [0, 1, 0], col); };
+  const own = ways.edges.filter((e) => e.flags & BRIDGE && Math.hypot(e.p[0] - x0, e.p[1] - z0) < (low ? 2500 : 5500)), street = { v: [], index: [] }, lit = (r) => { r.y += 0.03; return r; };
+  const firm = (k) => ways.nodes[k].out.some((f) => !(f.flags & BRIDGE));
+  for (const e of own) heights(ways, e, H, water);
+  for (const e of own) if (isOld(e)) old(e); else modern(e);
+
+  function modern(e) {
+    const rail = e.cls >= 15, main = e.cls < 8, w = deckHalf(e), rows = rowsOf(ways, e).map((r) => lit({ ...r })), N = rows.length - 1, near = Math.hypot(e.p[0] - x0, e.p[1] - z0) < (low ? 700 : 3200), at = (r, a, h) => [r.x - r.dz * a, r.y + h, r.z + r.dx * a];
+    let clear = 0; for (const r of rows) clear = Math.max(clear, r.y - Math.max(H(r.x, r.z), water)); const span = clear > 25 ? 58 : clear > 11 ? 40 : 27, T = thick(e), col = rail && e.len < 80 ? CONCRETE : PALE;
+    // high above a valley the girder is deeper; over a street it must not take away headroom
+    const deep = rows.map((r) => T + Math.min(clear > 25 ? 3 : 1.2, Math.max(0, (r.y - Math.max(H(r.x, r.z), water) - 10) * 0.12))), kerb = main ? 0.13 : 0;
+    for (let i = 0; i < N; i++) {
+      const a = rows[i], b = rows[i + 1], R = [-a.dz, a.dx];
+      for (const k of [0, 1]) {
+        const s = k ? 1 : -1, open = a.side[k] >= 0 || b.side[k] >= 0, more = [Math.max(0, a.side[k]), Math.max(0, b.side[k])], out = [R[0] * s, 0, R[1] * s], in_ = main ? e.width / 2 : w - 0.02;
+        if (open) { quad(at(a, s * in_, 0), at(a, s * (w + more[0]), 0), at(b, s * (w + more[1]), 0), at(b, s * in_, 0), [0, 1, 0], KERB); quad(at(a, s * (w + more[0]), 0), at(a, s * (w + more[0]), -0.35), at(b, s * (w + more[1]), -0.35), at(b, s * (w + more[1]), 0), out, col); }
+        else { if (kerb) { quad(at(a, s * in_, -0.05), at(a, s * in_, kerb), at(b, s * in_, kerb), at(b, s * in_, -0.05), [-out[0], 0, -out[2]], KERB); quad(at(a, s * in_, kerb), at(a, s * w, kerb), at(b, s * w, kerb), at(b, s * in_, kerb), [0, 1, 0], KERB); } quad(at(a, s * w, kerb), at(a, s * w, -0.35), at(b, s * w, -0.35), at(b, s * w, kerb), out, col); }
+        // the underside comes in towards the girder
+        const g = w * (T > 1 ? 0.62 : 0.8); quad(at(a, s * w, -0.35), at(a, s * g, -0.5), at(b, s * g, -0.5), at(b, s * w, -0.35), [0, -1, 0], CONCRETE); quad(at(a, s * g, -0.5), at(a, s * g * 0.9, -deep[i]), at(b, s * g * 0.9, -deep[i + 1]), at(b, s * g, -0.5), out, col);
+        if (k) quad(at(a, -g * 0.9, -deep[i]), at(a, g * 0.9, -deep[i]), at(b, g * 0.9, -deep[i + 1]), at(b, -g * 0.9, -deep[i + 1]), [0, -1, 0], CONCRETE);
+        if (!open) parapet(e, a, b, s * (w - 0.09), near);
+      }
+      if (rail) for (const k of [-1, 1]) quad(at(a, k * 2.2, 0.0), at(a, k * w, 0.0), at(b, k * w, 0.0), at(b, k * 2.2, 0.0), [0, 1, 0], CONCRETE);
+    }
+    strip(ways, e, { ...street, y: Float32Array.from(e.y, (y) => y + 0.035), caps: ways.nodes[e.a].out.length > 2 || ways.nodes[e.b].out.length > 2 });
+    // pillars at even distances, a little to one side where something passes below
+    const o = {}, m = Math.round(e.len / span); for (let k = 1; k < m; k++) for (let j = 0; j < 9; j++) {
+      const s = e.len * k / m + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * span * 0.09; along(e, s, o); const g = H(o.x, o.z), ww = Math.max(0.4, w * 0.5), y1 = o.y - thick(e) - 0.05; if (y1 - g < 1.2) break; if (blocked(ways, e, o.x, o.z, o.dx, o.dz, ww)) continue;
+      const tall = y1 - g, i = Math.min(N, Math.round(s / e.len * N)), top = o.y - deep[i] + 0.1; if (tall > 14 || w < 2.6) box(o.x, o.z, o.dx, o.dz, tall > 14 ? 1.1 : 0.35, ww, g - 2, top, PALE); else { for (const q of [-1, 1]) box(o.x - o.dz * q * ww * 0.8, o.z + o.dx * q * ww * 0.8, o.dx, o.dz, 0.45, 0.45, g - 2, top - 0.4, PALE); box(o.x, o.z, o.dx, o.dz, 0.55, w * 0.62, top - 0.6, top, PALE); } break;
+    }
+    // where it meets the ground a wall holds the bank back
+    for (const [k, r, s] of [[e.a, rows[0], 1], [e.b, rows[N], -1]]) if (firm(k)) { const g = Math.min(...[-1, 0, 1].map((q) => H(r.x + r.dx * s * 2.2 - r.dz * q * w, r.z + r.dz * s * 2.2 + r.dx * q * w))); if (r.y - g > 0.5) { box(r.x + r.dx * s * 0.55, r.z + r.dz * s * 0.55, r.dx, r.dz, 0.55, w - 0.03, g - 1.5, r.y - 0.08, CONCRETE); for (const q of [-1, 1]) box(r.x - r.dx * s * 1.2 - r.dz * q * (w - 0.15), r.z - r.dz * s * 1.2 + r.dx * q * (w - 0.15), r.dx, r.dz, 1.8, 0.14, g - 1, r.y + (main ? 0.12 : 0.02), CONCRETE); } }
+  }
+  // handrail, bars and posts; on motorways and trunk roads a steel barrier in front of them
+  function parapet(e, a, b, off, near) {
+    const fast = e.cls < 2, H1 = e.cls >= 15 ? 1.0 : 1.08, tint = e.cls > 8 && e.cls < 15 ? PAINTED : STEEL, base = e.cls < 8 ? 0.13 : 0, L = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), dx = (b.x - a.x) / L, dz = (b.z - a.z) / L, S = Math.sign(off);
+    const beam = (h, r, o, col) => { const q = (R, k, y) => [R.x - R.dz * (o + k), R.y + y, R.z + R.dx * (o + k)]; quad(q(a, -r, h), q(a, r, h), q(b, r, h), q(b, -r, h), [0, 1, 0], col); for (const k of [-r, r]) quad(q(a, k, h - 2 * r), q(a, k, h), q(b, k, h), q(b, k, h - 2 * r), [-a.dz * Math.sign(k), 0, a.dx * Math.sign(k)], col); };
+    beam(H1, 0.035, off, tint); if (fast) { beam(0.78, 0.06, off - S * 0.32, [0.34, 0.35, 0.35]); beam(0.66, 0.06, off - S * 0.32, [0.3, 0.31, 0.31]); } if (!near) { beam(0.55, 0.03, off, tint); return; }
+    for (const h of [0.28, 0.48, 0.68, 0.88]) beam(h + base * 0.5, 0.012, off, tint); const m = Math.max(1, Math.round(L / (low ? 3 : 2)));
+    for (let i = 0; i < m; i++) { const t = (i + 0.5) / m, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, y = a.y + (b.y - a.y) * t; box(x - dz * off, z + dx * off, dx, dz, 0.03, 0.03, y - 0.05, y + H1 - 0.03, tint); if (fast && !(i & 1)) box(x - dz * (off - S * 0.32), z + dx * (off - S * 0.32), dx, dz, 0.05, 0.04, y, y + 0.72, STEEL); }
+  }
+  function old(e) {
+    const w = (e.width + 0.7) / 2, P = 1.0, t = 0.4, spans = 8, S = e.len / spans, N = Math.max(1, Math.ceil(e.len / 1.5)), o = {}, rows = [];
+    for (let i = 0; i <= N; i++) { const s = e.len * i / N; along(e, s, o); const u = Math.abs((s % S) / S - 0.5) * 2, foot = o.y - 1.1 - (water + 0.4), deep = u > 0.86 ? o.y - water + 1.5 : 1.1 + foot * (1 - Math.sqrt(Math.max(0, 1 - (u / 0.86) ** 2))); rows.push(lit({ ...o, deep })); }
+    const ring = (r) => [[-w, P], [-w + t, P], [-w + t, 0], [w - t, 0], [w - t, P], [w, P], [w, -r.deep], [-w, -r.deep], [-w, P]].map(([a, h]) => [r.x - r.dz * a, r.y + h, r.z + r.dx * a]), side = [[0, 1], [1, 0], null, [-1, 0], [0, 1], [1, 0], [0, -1], [-1, 0]];
+    for (let i = 0; i < N; i++) { const a = ring(rows[i]), b = ring(rows[i + 1]), r = rows[i]; for (let k = 0; k < 8; k++) if (side[k]) quad(a[k], a[k + 1], b[k + 1], b[k], [-r.dz * side[k][0], side[k][1], r.dx * side[k][0]], k === 6 ? STONE.map((q) => q * 0.8) : STONE); }
+    strip(ways, e, { ...street, y: Float32Array.from(e.y, (y) => y + 0.03), caps: false });
+    for (let k = 1; k < spans; k++) { along(e, k * S, o); box(o.x, o.z, o.dx, o.dz, S * 0.07, w + 1.6, H(o.x, o.z) - 2, o.y + 0.02, STONE); for (const q of [-1, 1]) if (statues.length < 12) statues.push({ x: o.x - o.dz * q * (w + 0.9), z: o.z + o.dx * q * (w + 0.9), y: o.y, yaw: Math.atan2(o.dz * q, -o.dx * q) }); }
   }
   for (const s of statues) box(s.x, s.z, 1, 0, 0.55, 0.55, s.y, s.y + 1.5, STONE);
+
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); geo.setIndex(index);
-  const plain = low || !Object.keys(cloudU).length, mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  patchMaterial(mat, `bridge${plain ? '-low' : ''}`, { uniforms: plain ? {} : { ...cloudU }, vertexPars: 'varying vec3 vWP;', vertexMain: 'vWP = sWorld.xyz;', fragPars: `${GLSL_NOISE.replace(/vec3 sbump[\s\S]*$/, '')}${plain ? '' : CLOUD_GLSL} varying vec3 vWP;`,
-    fragColor: 'diffuseColor.rgb *= 0.72 + 0.34 * svn(vec2(vWP.x + vWP.z, vWP.y * 2.0) * 0.6) + 0.22 * svn(vWP.xz * 3.0 + vWP.y * 5.0);', ...(!plain && { sunVis: 'cloudSun(vWP)' }) });
-  const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = mesh.receiveShadow = shadows; mesh.frustumCulled = false;
+  const plain = low || !Object.keys(cloudU).length, NOISE = GLSL_NOISE.replace(/vec3 sbump[\s\S]*$/, ''), more = { uniforms: plain ? {} : { ...cloudU }, ...(!plain && { sunVis: 'cloudSun(vWP)' }) };
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), top = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+  patchMaterial(mat, `bridge${plain ? '-low' : ''}`, { ...more, vertexPars: 'varying vec3 vWP;', vertexMain: 'vWP = sWorld.xyz;', fragPars: `${NOISE}${plain ? '' : CLOUD_GLSL} varying vec3 vWP;`,
+    fragColor: 'diffuseColor.rgb *= 0.72 + 0.34 * svn(vec2(vWP.x + vWP.z, vWP.y * 2.0) * 0.6) + 0.22 * svn(vWP.xz * 3.0 + vWP.y * 5.0);' });
+  // the street on top, in the same paint as the streets on the ground
+  patchMaterial(top, `bridge-street${plain ? '-low' : ''}`, { ...more, vertexPars: 'attribute vec2 aUS; attribute vec4 aSpec, aLane; attribute vec3 aCut; varying vec2 vUS; flat varying vec4 vSpec, vLane; flat varying vec3 vCut; varying vec3 vWP;', vertexNormal: 'objectNormal = vec3(0.0, 1.0, 0.0);', vertexMain: 'vWP = sWorld.xyz; vUS = aUS; vSpec = aSpec; vLane = aLane; vCut = aCut;',
+    fragPars: `${NOISE}${plain ? '' : CLOUD_GLSL} varying vec2 vUS; flat varying vec4 vSpec, vLane; flat varying vec3 vCut; varying vec3 vWP; ${STREET_GLSL}`,
+    fragColor: 'float px = max(length(vec2(dFdx(vUS.x), dFdy(vUS.x))), 0.5 * length(vec2(dFdx(vUS.y), dFdy(vUS.y)))); vec4 st = street(vUS, vSpec, vLane, vCut, px); vec3 bed = vec3(0.25, 0.245, 0.235); if (vSpec.y > 11.5 || st.a < 0.5 && abs(vUS.x) > vSpec.x) discard; diffuseColor.rgb = mix(bed, st.rgb, st.a) * (0.84 + 0.32 * svn(vWP.xz * 0.9)) * (0.9 + 0.2 * svn(vWP.xz * 14.0));' });
+  const mesh = new THREE.Group(), body = new THREE.Mesh(geo, mat), deckMesh = new THREE.Mesh(stripGeometry(street.v, street.index), top);
+  for (const m of [body, deckMesh]) { m.castShadow = shadows && m === body; m.receiveShadow = shadows; m.frustumCulled = false; mesh.add(m); }
+  // is there a parapet s metres along e on this side (0: left, 1: right)
+  const fenced = (e, s, k) => { if (isOld(e)) return true; const r = rowsOf(ways, e), i = Math.min(r.length - 2, Math.floor(s / e.len * (r.length - 1))); return r[i].side[k] < 0 && r[i + 1].side[k] < 0; };
   return {
     mesh, statues, old: own.find(isOld) ?? null,
     // the deck under someone at height y, or null
-    deck(x, z, y) { let best = null; for (const e of ways.cellAt(x, z)) { if (!(e.flags & BRIDGE) || !e.y) continue; const q = nearest(e, x, z); if (q.d > e.width / 2 + (e.cls < 8 ? 0.8 : 0.3)) continue; const h = along(e, q.s, {}).y; if (h < y + 1.1 && (best === null || h > best)) best = h; } return best; },
+    deck(x, z, y) {
+      let best = null; const o = {};
+      for (const e of ways.cellAt(x, z)) {
+        if (!(e.flags & BRIDGE) || !e.y) continue; const q = nearest(e, x, z), w = deckHalf(e); if (q.d > w + 2.2) continue; const h = along(e, q.s, o).y; if (h >= y + 1.1 || (best !== null && h <= best)) continue;
+        if (q.d > w) { if (isOld(e)) continue; const r = rowsOf(ways, e), k = (x - o.x) * -o.dz + (z - o.z) * o.dx > 0 ? 1 : 0, i = Math.min(r.length - 2, Math.floor(q.s / e.len * (r.length - 1))); if (q.d > w + Math.max(r[i].side[k], r[i + 1].side[k])) continue; }
+        best = h;
+      }
+      return best;
+    },
     // the parapets round (x, z) as a row of posts, for whoever drives on a bridge at height y
     rails(x, z, reach, y) {
-      const out = [], o = {}, list = ways.near(x, z, reach, (e) => e.flags & BRIDGE && e.y); if (!list.some((e) => { const q = nearest(e, x, z); return q.d < e.width / 2 + 1 && Math.abs(along(e, q.s, o).y - y) < 1.8; })) return out;
+      const out = [], o = {}, list = ways.near(x, z, reach, (e) => e.flags & BRIDGE && e.y); if (!list.some((e) => { const q = nearest(e, x, z); return q.d < deckHalf(e) + 2 && Math.abs(along(e, q.s, o).y - y) < 1.8; })) return out;
       for (const e of list) for (let mid = nearest(e, x, z).s, i = Math.max(0, Math.floor((mid - reach) / 0.8)), s; (s = (i + 0.5) * 0.8) < Math.min(e.len, mid + reach); i++) {
-        along(e, s, o); if (Math.abs(o.y - y) > 3) continue;
-        for (const k of [-1, 1]) { const w = k * (e.width / 2 + 1.05), X = o.x - o.dz * w, Z = o.z + o.dx * w; if (!list.some((f) => f !== e && nearest(f, X, Z).d < f.width / 2 + 0.9) && !ways.at(X, Z, 0.5)) out.push({ x: X, z: Z, r: 0.3, top: o.y + 1, what: 'rail', alive: () => true }); }
+        along(e, s, o); if (Math.abs(o.y - y) > 3) continue; const w = deckHalf(e) + 0.2;
+        for (const k of [0, 1]) if (fenced(e, s, k)) out.push({ x: o.x - o.dz * w * (k ? 1 : -1), z: o.z + o.dx * w * (k ? 1 : -1), r: 0.3, top: o.y + 1, what: 'rail', alive: () => true });
       }
       return out;
     },
-    dispose() { geo.dispose(); mat.dispose(); },
+    dispose() { geo.dispose(); mat.dispose(); deckMesh.geometry.dispose(); top.dispose(); },
   };
-}
-
-// The streets as a picture that the ground's shader lays over the hills: on the left half the surroundings in detail, on the
-// right half the wide view. red: how much street, green: white lines and rails, blue: what of (0 asphalt, 0.5 gravel, 1 setts; where there is
-// green: 0 a line, more a rail)
-export const PAVE = [150, 1500];
-export function createPaving(ways, size = 1024) {
-  const cv = document.createElement('canvas'); cv.width = 2 * size; cv.height = size; const g = cv.getContext('2d', { alpha: false }), tex = new THREE.CanvasTexture(cv);
-  Object.assign(tex, { flipY: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, colorSpace: THREE.NoColorSpace }); const at = new THREE.Vector4(1e9, 1e9, 1e9, 1e9);
-  function draw(k, x, z) {
-    const half = PAVE[k], q = size / 2 / half, wide = k === 1; g.save(); g.beginPath(); g.rect(k * size, 0, size, size); g.clip(); g.fillStyle = '#000'; g.fillRect(k * size, 0, size, size); g.lineCap = 'round'; g.lineJoin = 'round';
-    const list = ways.near(x, z, half * 1.02, (e) => !(e.flags & (BRIDGE | TUNNEL)) && (!wide || e.cls < 9 || e.cls === 14 || e.cls === 15)).sort((a, b) => rank(a) - rank(b));
-    const line = (e, color, w, dash = null, side = 0) => { g.strokeStyle = color; g.lineWidth = w * q; g.setLineDash(dash ? dash.map((d) => d * q) : []); g.beginPath(); const m = e.at.length; for (let i = 0; i < m; i++) { let X = e.p[2 * i], Z = e.p[2 * i + 1]; if (side) { const a = Math.max(0, i - 1), b = Math.min(m - 1, i + 1), dx = e.p[2 * b] - e.p[2 * a], dz = e.p[2 * b + 1] - e.p[2 * a + 1], l = Math.hypot(dx, dz) || 1; X -= dz / l * side; Z += dx / l * side; } const u = (X - x + half) * q + k * size, v = (Z - z + half) * q; if (i) g.lineTo(u, v); else g.moveTo(u, v); } g.stroke(); };
-    for (const e of list) {
-      const rail = e.cls >= 15, loose = e.flags & LOOSE || e.cls === 14 || e.cls === 12, kind = e.flags & STONES || e.cls === 9 ? 255 : loose || e.cls === 15 ? 128 : e.cls === 10 ? 70 : 0, much = e.cls === 12 ? 130 : e.cls === 14 ? 190 : 255;
-      if (e.cls === 16) continue; if (e.cls === 14 && !wide) { for (const s of [-0.75, 0.75]) line(e, `rgb(${much},0,${kind})`, 0.75, null, s); continue; }
-      line(e, `rgb(${much},0,${kind})`, rail ? 3.4 : e.width + (e.cls < 7 && !wide ? 0.4 : 0));
-    }
-    if (!wide) for (const e of list) { if (e.cls >= 15) for (const s of [-0.7175, 0.7175]) line(e, 'rgb(255,120,200)', 0.3, null, s); else if (e.cls < 5 && e.width >= 5.4 && !(e.flags & STONES)) { if (e.flags & ONE_WAY) { for (const s of [-1, 1]) line(e, 'rgb(255,255,0)', 0.3, null, s * (e.width / 2 - 0.2)); } else line(e, 'rgb(255,255,0)', 0.26, [3, 6]); } }
-    g.restore(); tex.needsUpdate = true;
-  }
-  const rank = (e) => (e.cls >= 15 ? 50 : 20 - e.cls);
-  return { tex, at, follow(x, z) { if (Math.hypot(x - at.x, z - at.y) > 45) { at.x = Math.round(x); at.y = Math.round(z); draw(0, at.x, at.y); return true; } if (Math.hypot(x - at.z, z - at.w) > 500) { at.z = Math.round(x); at.w = Math.round(z); draw(1, at.z, at.w); return true; } return false; }, dispose() { tex.dispose(); } };
 }

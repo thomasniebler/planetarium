@@ -1734,8 +1734,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   function liven(dt, alt) {
     const w = S.world, L = w.life, v = car.driving ? car.motion() : null, note = L.update(dt, { x: S.pos.x, y: S.pos.y, z: S.pos.z, yaw: S.yaw, driving: car.driving }, { H: S.hf.H, waterAt, eye: camera.position, gaze: camera.getWorldDirection(tmpV2), home: !S.back, ship: alt < 5 && !S.incoming && !S.lift && ship.visible ? ship.position : null, speed: v ? Math.hypot(...v.v) : 0, day: S.day });
     if (note && S.active && S.t >= sayEnd) say(note, 6);
-    if (L.pave()) {
-      const first = !L.painted; L.painted = true; for (const k of w.skins) { const u = k.ground.userData.u; if (!u.tPave) continue; u.tPave.value = L.paving.tex; u.uPave.value.copy(L.paving.at); u.uPaveK.value.set(...L.span); }
+    if (L.pave(renderer)) {
+      const first = !L.painted; L.painted = true; for (const k of w.skins) { const u = k.ground.userData.u; if (!u.tPave) continue; u.tPave.value = L.paving.tex; u.uPave.value = L.paving.at; }
       if (first) w.near?.refresh();
       for (const tr of w.trees?.list ?? []) if (tr.alive && Math.hypot(tr.x - S.pos.x, tr.z - S.pos.z) < 420 && L.paved(tr.x, tr.z, 0.8)) { tr.alive = false; w.trees.kill(tr); }
     }

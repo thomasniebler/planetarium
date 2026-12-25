@@ -5,7 +5,9 @@ import * as THREE from 'three';
 import { loadWays, along, nearest, heights, lift, forFeet, BRIDGE, TUNNEL } from './ways.js';
 import { createTraffic, Route, dice, PAINTS } from './traffic.js';
 import { createFleet } from './vehicles.js';
-import { createBridges, createPaving, PAVE } from './bridges.js';
+import { createBridges } from './bridges.js';
+import { createPaving } from './roadpaint.js';
+import { createRoadside } from './roadside.js';
 import { createCrowd } from './crowd.js';
 import { createBirds } from './birds.js';
 import { ANIMALS, faunaAt } from './species.js';
@@ -20,7 +22,7 @@ const SHY = { cow: 5, sheep: 6, elephant: 7, indian: 7, lion: 9, bison: 9, pengu
 
 export function createLife({ spec, low = false, cloudU = {}, shadows = false, site = () => null, collide = null, seed = 11 }) {
   const rnd = dice(seed), pick = (a) => a[Math.floor(rnd() * a.length)], group = new THREE.Group(), town = new THREE.Group(), at = spec.place, ox = at?.ox ?? 0, oz = at?.oz ?? 0, water = at?.water ?? null;
-  const crowds = new Map(); let gone = false, W = null, traffic = null, fleet = null, bridges = null, paving = null, birds = null, t = 0, day = 1, H = null, wet = () => -1e9, busy = 0, density = 1;
+  const crowds = new Map(); let gone = false, W = null, traffic = null, fleet = null, bridges = null, paving = null, roadside = null, birds = null, t = 0, day = 1, H = null, wet = () => -1e9, busy = 0, density = 1;
   town.position.set(-ox, 0, -oz); group.add(town);
   const crowd = (name, max, parent) => { if (!crowds.has(name)) { const c = createCrowd({ name, max, low, cloudU, shadows, nearM: 17 }); c.home = parent === town; crowds.set(name, c); parent.add(c.group); } return crowds.get(name); };
   const said = {}, line = (kind) => { const l = SAYS[kind], k = said[kind] ??= Math.floor(rnd() * l.length); said[kind] = k + 1; return l[k % l.length]; };
@@ -142,18 +144,18 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
   const drop = (h) => { for (const o of h.list) h.crowd.list.splice(h.crowd.list.indexOf(o), 1); herds.splice(herds.indexOf(h), 1); };
   const paved = (x, z, more = 0.4) => !!W && !!W.at(x, z, more, (e) => e.cls !== 16);
 
-  const ready = waysFor(spec)?.then((w) => { if (gone || !w) return; lift(w); W = w; }) ?? null;
+  const ready = waysFor(spec)?.then((w) => { if (gone || !w) return; lift(w); W = w; W.sag = (x, z) => wet(x - ox, z - oz) - water; }) ?? null;
   let props = [], propsAt = null, parked = [], q = null, homeNow = true, first = true, herdless = true;
   const site3 = (p) => ({ x: p.x - ox, y: p.y, z: p.z - oz });
   const live3 = () => (homeNow ? people.filter((p) => !p.stone) : []);
   function build() {
-    fleet = createFleet({ low, cloudU, shadows }); bridge(); if (typeof document !== 'undefined') paving = createPaving(W, low ? 512 : 1024);
+    fleet = createFleet({ low, cloudU, shadows }); bridge(); if (typeof document !== 'undefined') { paving = createPaving(W, low ? 1024 : 2048); roadside = createRoadside({ ways: W, H: HW, place: at.place, low, cloudU, shadows }); town.add(roadside.group); }
     traffic = createTraffic({ ways: W, H: HW, water, cars: low ? 16 : 130, reach: low ? 700 : 1100, seed, sag: (x, z) => wet(x - ox, z - oz) - water }); town.add(fleet.group);
   }
   function bridge() { bridges?.mesh.removeFromParent(); bridges?.dispose(); bridges = createBridges({ ways: W, H: HW, water, low, cloudU, shadows, x: q.x, z: q.z }); bridgesAt = { x: q.x, z: q.z }; town.add(bridges.mesh); }
   let bridgesAt = null, settled = false;
   return {
-    group, town, ready, get paving() { return paving; }, get traffic() { return traffic; }, people, herds, get bridges() { return bridges; }, get ways() { return W; }, span: PAVE,
+    group, town, ready, get paving() { return paving; }, get traffic() { return traffic; }, people, herds, get bridges() { return bridges; }, get ways() { return W; },
     // me: { x, y, z, yaw } in the site's metres; ship: where it stands or null; speed: of the rover, m/s; home: is the mapped
     // place around. Returns a message or null
     update(dt, me, { H: ground, waterAt, eye, gaze = null, ship = null, speed = 0, home: isHome = true, day: d = 1 }) {
@@ -163,7 +165,7 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
         if (!traffic) build(); if (Math.hypot(q.x - bridgesAt.x, q.z - bridgesAt.z) > 2500) bridge(); if (!settled && Math.hypot(q.x - at.place.start.x, q.z + at.place.start.y) < 4000) { settled = true; settle(); }
         const look = { x: eye.x + ox, y: eye.y, z: eye.z + oz, dx: gaze?.x ?? fx, dz: gaze?.z ?? fz };
         const blocks = [{ x: q.x, z: q.z, y: q.y, r: me.driving ? 1.6 : 0.5, me: true }]; if (ship) blocks.push({ x: ship.x + ox, z: ship.z + oz, y: ship.y, r: 3 });
-        traffic.update(dt, q, blocks); for (const o of traffic.cars) if (o.held?.me && o.waits > 1.5 && !(o.honked > t)) { o.honked = t + 14; notes.push(line('car')); }
+        roadside?.update(q.x, q.z); traffic.update(dt, q, blocks); for (const o of traffic.cars) if (o.held?.me && o.waits > 1.5 && !(o.honked > t)) { o.honked = t + 14; notes.push(line('car')); }
         const want = Math.round((low ? 8 : 80) * density); for (let i = first ? 200 : 2, n; i-- > 0 && (n = people.reduce((a, p) => a + (p.mode === 'walk'), 0)) < want;) stroller(q, first);
         gather(dt, ship && { x: ship.x + ox, z: ship.z + oz }); if (q.fast > 5) for (const p of people) if (Math.hypot(p.x - q.x, p.z - q.z) < 7) flee(p, q.x, q.z);
         for (const p of [...people]) { live(p, dt, q); if (p.over) dismiss(p); }
@@ -181,7 +183,7 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
       if (homeNow) first = false; return notes.shift() ?? null;
     },
     // the ground's picture of the streets, centred on where one is. → has it changed?
-    pave() { return !!paving && homeNow && paving.follow(q.x, q.z); },
+    pave(renderer) { return !!paving && homeNow && paving.follow(renderer, q.x, q.z); },
     paved: (x, z, more) => paved(x + ox, z + oz, more),
     deck: (x, z, y) => (homeNow && bridges ? bridges.deck(x + ox, z + oz, y) : null),
     setDay(d) { day = d; fleet?.setDay(d); for (const c of crowds.values()) if (c.home) c.setDay(d); },
@@ -207,7 +209,7 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
     scare(p, r) { for (const o of live3()) if (Math.hypot(o.x - ox - p.x, o.z - oz - p.z) < r) flee(o, p.x + ox, p.z + oz); for (const h of herds) if (Math.hypot(h.x - p.x, h.z - p.z) < r + h.R + 25) { h.alarm = 7; h.from = { x: p.x, z: p.z }; } },
     // vehicles as posts that the rover runs into (they move on by themselves)
     // y: how high the rover is; on a bridge its parapets count, too
-    solids(x, z, reach, y = -1e9) { if (!homeNow || !traffic) return []; const out = []; for (const o of [...traffic.cars, ...parked]) if (Math.hypot(o.x - ox - x, o.z - oz - z) < reach + 8) for (const s of [-0.28, 0.28]) out.push({ get x() { return o.x - ox + Math.sin(o.yaw) * o.L * s; }, get z() { return o.z - oz + Math.cos(o.yaw) * o.L * s; }, r: 1.0, get top() { return o.y + 1.5; }, what: 'car', alive: () => !o.gone }); if (bridges) out.push(...bridges.rails(x + ox, z + oz, reach, y).map((r) => ({ ...r, x: r.x - ox, z: r.z - oz }))); return out; },
+    solids(x, z, reach, y = -1e9) { if (!homeNow || !traffic) return []; const out = []; for (const o of [...traffic.cars, ...parked]) if (Math.hypot(o.x - ox - x, o.z - oz - z) < reach + 8) for (const s of [-0.28, 0.28]) out.push({ get x() { return o.x - ox + Math.sin(o.yaw) * o.L * s; }, get z() { return o.z - oz + Math.cos(o.yaw) * o.L * s; }, r: 1.0, get top() { return o.y + 1.5; }, what: 'car', alive: () => !o.gone }); out.push(...[...(bridges?.rails(x + ox, z + oz, reach, y) ?? []), ...(roadside?.rails(x + ox, z + oz, reach, y) ?? [])].map((r) => ({ ...r, x: r.x - ox, z: r.z - oz }))); return out; },
     // one cannot walk through a car, or through a cow
     push(p) {
       if (homeNow && traffic) for (const o of [...traffic.cars, ...parked]) { const dx = p.x - o.x + ox, dz = p.z - o.z + oz; if (Math.abs(dx) + Math.abs(dz) > 14 || p.y > o.y + 3) continue; const s = Math.sin(o.yaw), c = Math.cos(o.yaw), f = dx * s + dz * c, r = dx * c - dz * s, A = o.L / 2 + 0.3, B = 1.25; if (Math.abs(f) >= A || Math.abs(r) >= B) continue; if (B - Math.abs(r) < A - Math.abs(f)) { const m = (Math.sign(r || 1) * B) - r; p.x += c * m; p.z -= s * m; } else { const m = (Math.sign(f || 1) * A) - f; p.x += s * m; p.z += c * m; } }
@@ -217,13 +219,13 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
     // the ground's frame has been hung up anew in this place: x and z stay what they are, heights change by d(x, z)
     level(d) {
       town.position.set(-ox, 0, -oz); town.quaternion.identity(); town.updateMatrixWorld(true); if (!traffic) return; const D = (x, z) => d(x - ox, z - oz);
-      lift(W, D); bridge(); propsAt = null; for (const s of things) if (s[2] !== null) s[2] += D(s[1], s[3]); for (const p of people) { const e = D(p.x, p.z); if (p.y !== null) p.y += e; if (p.deck !== undefined) p.deck += e; }
+      lift(W, D); roadside?.renew(); bridge(); propsAt = null; for (const s of things) if (s[2] !== null) s[2] += D(s[1], s[3]); for (const p of people) { const e = D(p.x, p.z); if (p.y !== null) p.y += e; if (p.deck !== undefined) p.deck += e; }
       for (const o of [...traffic.cars, ...traffic.trains.flatMap((T) => T.cars)]) o.y += D(o.x, o.z);
     },
     // other ground coordinates (surface.js, reframe): m: rows of the matrix, turned: by how much
     carry(m, turned) { for (const h of herds) { const go = (o) => { const x = o.x, y = o.y ?? 0, z = o.z; o.x = m[0][0] * x + m[0][1] * y + m[0][2] * z + m[0][3]; o.z = m[2][0] * x + m[2][1] * y + m[2][2] * z + m[2][3]; }; go(h); if (h.from) go(h.from); h.aim += turned; for (const o of h.list) { go(o); o.yaw += turned; if (o.to) go(o.to); if (o.aim !== undefined) o.aim += turned; } } birds?.carry(m); },
     around() { const out = live3().map((o, i) => ({ what: 'person', id: `person-${i}`, p: site3(o) })); for (const h of herds) h.list.forEach((o, i) => out.push({ what: 'animal', id: `${h.kind}-${i}`, name: h.A.label, p: o })); return out; },
-    dispose() { gone = true; for (const c of crowds.values()) c.dispose(); fleet?.dispose(); bridges?.dispose(); paving?.dispose(); birds?.dispose(); },
+    dispose() { gone = true; for (const c of crowds.values()) c.dispose(); fleet?.dispose(); bridges?.dispose(); paving?.dispose(); roadside?.dispose(); birds?.dispose(); },
   };
 
   // lamps and benches of the map, close by

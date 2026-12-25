@@ -91,22 +91,23 @@ export function loadPlace(dir = PLACES[0].dir) {
 }
 async function readPlace(dir) {
   const info = await (await get(`${dir}/place.json`)).json(), f = `${dir}/`, w = info.wide;
-  const [[near], [far], [cover], photoNear, photoFar, buildings, roads, wide] = await Promise.all([
+  const [[near], [far], [cover], photoNear, photoFar, buildings, roads, wide, level] = await Promise.all([
     numbers(f + 'height-near.bin', info.near.n), numbers(f + 'height-far.bin', info.far.n), numbers(f + 'cover.bin', info.coverN),
     picture(f + 'photo-near.jpg'), picture(f + 'photo-far.jpg'), info.houses === false ? null : get(f + 'buildings.bin').then((r) => r.arrayBuffer()).then(inflate), info.roads ? numbers(f + 'roads.bin', info.roads.n, 2) : null,
-    w ? Promise.all([numbers(f + 'wide/height.bin', w.nx), numbers(f + 'wide/cover.bin', w.nx * w.cellM / w.coverM), numbers(f + 'wide/routes.bin', w.routes.n, 2)]) : null]);
-  const place = makePlace({ ...info, dir }, { near, far, cover, photoNear, photoFar, buildings, roads, wide: wide && { height: wide[0][0], cover: wide[1][0], routes: wide[2] } });
+    w ? Promise.all([numbers(f + 'wide/height.bin', w.nx), numbers(f + 'wide/cover.bin', w.nx * w.cellM / w.coverM), numbers(f + 'wide/routes.bin', w.routes.n, 2)]) : null,
+    w ? loadGrades(dir).then((g) => g.level).catch((e) => { console.warn('Heights of the streets not available:', e); return null; }) : null]);
+  const place = makePlace({ ...info, dir }, { near, far, cover, photoNear, photoFar, buildings, roads, level, wide: wide && { height: wide[0][0], cover: wide[1][0], routes: wide[2] } });
   // (nobody waits for the wide picture: until it is there the coarse one shows)
   if (w) place.wide.photo = picture(f + 'wide/photo.jpg').catch((e) => { console.warn('Satellite picture not available:', e); return null; });
   return place;
 }
 
 export const COVER = { other: 0, trees: 1, meadow: 2, field: 3, town: 4, water: 5, shrubs: 6, ice: 7 };
-export function makePlace(info, { near, far, cover, buildings = null, roads = null, wide = null, photoNear = null, photoFar = null }) {
+export function makePlace(info, { near, far, cover, buildings = null, roads = null, level = null, wide = null, photoNear = null, photoFar = null }) {
   const grid = (g, a) => ({ half: g.halfM, x0: -g.halfM, z0: -g.halfM, cell: 2 * g.halfM / g.n, nx: g.n, nz: g.n, k: g.stepM, a: Uint16Array.from(a) });
   const place = { ...info, water: info.waterM, near: grid(info.near, near), far: grid(info.far, far), cover, photoNear, photoFar, houses: buildings ? readHouses(buildings) : [] };
   place.roads = roads ? readRoads(info.roads, roads, place) : null;
-  const N = info.coverN; place.wide = null; place.tiles = new Map();
+  place.level = level; const N = info.coverN; place.wide = null; place.tiles = new Map();
   // which squares of the cover map have a building on them
   place.built = { x0: -info.near.halfM, z0: -info.near.halfM, cell: 2 * info.near.halfM / N, nx: N, a: new Uint8Array(N * N) };
   mark(place.built, place.houses);
@@ -189,6 +190,51 @@ export function roadFinder(roads) {
       if (d < best) { best = d; hit.h = a.h + t * (b.h - a.h); hit.half = half; }
     }
     hit.d = best + hit.half; return best < BANK ? hit : null;
+  };
+}
+
+// ---- streets, bridges and the ground (tools/earth/build-grades.mjs) ----
+export const CAP = 1;
+const grades = new Map();
+export function loadGrades(dir) {
+  if (!grades.has(dir)) grades.set(dir, get(`${dir}/grades.bin`).then((r) => r.arrayBuffer()).then(inflate).then(readGrades).catch((e) => { grades.delete(dir); throw e; }));
+  return grades.get(dir);
+}
+// → { edges: of how many streets, first, steps: heights of the bridges in cm (ways.js, raise), town: is a street in one,
+//     level: { n, half, kind, from, p: x, z, height, one after the other }: the lines the ground follows }
+export function readGrades(b) {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength), [edges, nL, nP, nS] = [0, 4, 8, 12].map((o) => v.getUint32(o, true)); let o = 16;
+  const i32 = (n) => Int32Array.from({ length: n }, () => { o += 4; return v.getInt32(o - 4, true); }), i16 = (n) => Int16Array.from({ length: n }, () => { o += 2; return v.getInt16(o - 2, true); }), u8 = (n) => b.slice(o, (o += n));
+  const start = i32(3 * nL), first = i32(nS), count = i16(nL), [dx, dz, dh] = [i16(nP), i16(nP), i16(nP)], steps = i16((b.byteLength - o - 2 * nL - edges) / 2), half = Float32Array.from(u8(nL), (q) => q / 10), kind = u8(nL), town = u8(edges);
+  const p = new Float32Array(3 * nP), from = new Uint32Array(nL + 1); let k = 0;
+  for (let l = 0; l < nL; l++) { let [x, z, h] = start.subarray(3 * l, 3 * l + 3); from[l] = k; for (let i = 0; i < count[l]; i++, k++) { p[3 * k] = (x += dx[k]) / 4; p[3 * k + 1] = (z += dz[k]) / 4; p[3 * k + 2] = (h += dh[k]) / 100; } }
+  from[nL] = k; return { edges, first, steps, town, level: { n: nL, half, kind, from, p } };
+}
+// The ground with streets in it: (x, z, y: how high it would be) → how high it is. Level on the street itself; beside it an
+// embankment or a cutting runs out at 1 : 1.6 until it meets the ground. Where several streets are near, the nearer counts more.
+const MARGIN = 16, SLOPE = 1 / 1.6;
+export function leveller(level) {
+  const { n, half, kind, from, p } = level, C = 32, grid = new Map(), key = (i, j) => i * 8192 + j;
+  for (let l = 0; l < n; l++) for (let i = from[l]; i + 1 < from[l + 1]; i++) {
+    const r = half[l] + MARGIN, [ax, az, , bx, bz] = p.subarray(3 * i, 3 * i + 5), L = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.ceil(L / C)); let last = null;
+    for (let s = 0; s < m; s++) {      // (piece by piece, or a long slanting street would fill a whole square of cells)
+      const x0 = ax + (bx - ax) * s / m, x1 = ax + (bx - ax) * (s + 1) / m, z0 = az + (bz - az) * s / m, z1 = az + (bz - az) * (s + 1) / m;
+      for (let a = Math.floor((Math.min(x0, x1) - r) / C); a <= (Math.max(x0, x1) + r) / C; a++) for (let b = Math.floor((Math.min(z0, z1) - r) / C); b <= (Math.max(z0, z1) + r) / C; b++) { const k = key(a, b); let g = grid.get(k); if (!g) grid.set(k, g = []); if (g.at(-2) !== l || g.at(-1) !== i) g.push(l, i); }
+    }
+  }
+  return (x, z, y) => {
+    const g = grid.get(key(Math.floor(x / C), Math.floor(z / C))); if (!g) return y; let sum = 0, all = 0, close = MARGIN, line = -1, best = MARGIN, to = 0;
+    const put = () => { if (best < MARGIN) { const w = 1 / (best + 0.06) ** 2; sum += w * to; all += w; if (best < close) close = best; } };
+    for (let k = 0; k < g.length; k += 2) {
+      const l = g[k], i = g[k + 1], o = 3 * i, ax = p[o], az = p[o + 1], ux = p[o + 3] - ax, uz = p[o + 4] - az, L = ux * ux + uz * uz || 1e-6, t = ((x - ax) * ux + (z - az) * uz) / L, s = t < 0 ? 0 : t > 1 ? 1 : t, m = kind[l], h = p[o + 2] + (p[o + 5] - p[o + 2]) * s, wide = half[l] + 0.5; let d, mid = 1;
+      if (l !== line) { put(); line = l; best = MARGIN; }                 // (of one street only its nearest piece counts)
+      if (m & CAP && (t < 0 || t > 1 || (m & 2 && i === from[l] && t * Math.sqrt(L) < 1.5) || (m & 4 && i + 2 === from[l + 1] && (1 - t) * Math.sqrt(L) < 1.5))) continue;        // (an abutment's length from the bank)
+      const past = t < 0 ? i === from[l] && m & 2 : t > 1 && i + 2 === from[l + 1] && m & 4;
+      if (past) { const q = Math.sqrt(L); d = Math.hypot((t < 0 ? -t : t - 1) * q, Math.max(0, Math.abs((x - ax) * uz - (z - az) * ux) / q - wide)); }
+      else { const q = Math.hypot(x - ax - s * ux, z - az - s * uz); d = Math.max(0, q - wide); mid = Math.min(1, q / wide); }      // (mid: two that overlap: the one in whose middle one is)
+      if (d + 0.35 * mid < best) { best = d + 0.35 * mid; to = m & CAP ? Math.min(y, h + d * SLOPE) : Math.min(h + d * SLOPE, Math.max(h - d * SLOPE, y)); }
+    }
+    put(); if (!all) return y; const e = Math.min(1, (MARGIN - close) / 5); return y + (sum / all - y) * e * e * (3 - 2 * e);
   };
 }
 

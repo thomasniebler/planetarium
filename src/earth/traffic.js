@@ -1,6 +1,6 @@
 // What drives, rolls and floats through a real place: cars, trams and trains on the mapped streets and tracks, ships on
 // the mapped river. The network is real; which car is where, and when, is made up (no timetable is asked). No three.js.
-import { along, heights, nearest, BRIDGE, TUNNEL, ONE_WAY, forCars, forTrains, forTrams } from './ways.js';
+import { along, heights, laneOf, nearest, BRIDGE, TUNNEL, ONE_WAY, forCars, forTrains, forTrams } from './ways.js';
 
 export const dice = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -45,7 +45,7 @@ const PIECE = { ice: 24.8, iceHead: 24.8, regional: 24.6, regionalHead: 24.6, tr
 // sag(x, z): how much lower than here open water lies there, as the globe curves
 export function createTraffic({ ways, H, water, cars = 100, reach = 1100, seed = 5, sag = () => 0 }) {
   const rnd = dice(seed), high = (e) => heights(ways, e, H, water), pick = (a) => a[Math.floor(rnd() * a.length)], list = [], trains = [], ships = [], holds = new Map(), owner = new Map();
-  const lane = (e) => (e.flags & ONE_WAY || e.width < 3.6 ? 0 : e.width / 4), drivable = (e) => forCars(e) && !(e.flags & TUNNEL && e.len > 400);
+  const lane = laneOf, drivable = (e) => forCars(e) && !(e.flags & TUNNEL && e.len > 400);
   let pool = null, at = null, t = 0, room = Infinity;      // room: how many cars the streets around can take
 
   // ---- cars ----
