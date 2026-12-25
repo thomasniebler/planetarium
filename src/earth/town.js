@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GLSL_NOISE, patchMaterial, hash } from '../surface/noise.js';
 import { CLOUD_GLSL } from '../surface/clouds.js';
-import { wallGlsl } from '../surface/walltex.js';
+import { fineMaterial, findCores, sortOf, hipped, OLD, HOME, FLATS, DORMER, STACK } from './facade.js';
 
 const CHUNK = 1000, CELL = 40;
 const key = (i, j) => i * 73856093 ^ j * 19349663;
@@ -48,53 +48,6 @@ function material(kind, low, sunU, cloudU) {
   return mat;
 }
 
-// The same near by and in full quality: scans for plaster, stone, brick, tiles and slate (walltex.js), windows that lie back
-// in the wall, with frames, shutters and sills
-function fineMaterial(kind, cloudU, walls) {
-  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff }), roof = kind === 'roof', u = { uDay: { value: 1 }, ...cloudU, ...walls };
-  mat.userData.u = u;
-  return patchMaterial(mat, `town-${kind}-fine`, {
-    uniforms: u,
-    vertexPars: 'varying vec3 vP, vN, vWP, vT, vNw; varying float vUp; flat varying float vSeed;',
-    vertexMain: `vWP = sWorld.xyz; vN = objectNormal; vec3 sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vP = position * sc;
-      vSeed = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233)) * 0.01) * 43758.5);
-      vNw = mat3(instanceMatrix) * (objectNormal / (sc * sc)); vUp = position.y * length(vec2(sc.y, sc.z * 0.5)); vT = instanceMatrix[${roof ? '0' : 'abs(objectNormal.x) > 0.5 ? 2 : 0'}].xyz;`,
-    fragPars: `${GLSL_NOISE}${CLOUD_GLSL}${wallGlsl('town')} uniform float uDay; varying vec3 vP, vN, vWP, vT, vNw; varying float vUp; flat varying float vSeed;
-      vec3 glowT, faceN, faceT, faceB; vec2 slopeT;`,
-    fragColor: `glowT = vec3(0.0); faceN = normalize(vNw); if (dot(faceN, cameraPosition - vWP) < 0.0) faceN = -faceN;
-      faceT = normalize(vT); faceB = cross(faceN, faceT); if (faceB.y < 0.0) faceB = -faceB;
-      ${roof ? `
-      float k = fract(vSeed * 7.31), flatR = step(0.999, abs(vN.y)), mk = flatR > 0.5 ? 5.0 : k < 0.8 ? 3.0 : 4.0;
-      vec2 at = flatR > 0.5 ? vP.xz : vec2(vP.x, vUp) + floor(vSeed * 97.0) * vec2(0.37, 0.71);
-      // clay from fresh to weathered; slate; flat roofs of gravel and felt
-      vec3 scan = wallAt(at, mk); scan = mix(vec3(dot(scan, vec3(0.3, 0.59, 0.11))), scan, mk < 3.5 ? mix(0.72, 0.42, fract(vSeed * 3.7)) : 0.8);
-      vec3 shade = mk < 3.5 ? mix(vec3(0.42, 0.38, 0.36), vec3(0.22, 0.21, 0.2), fract(vSeed * 5.3)) : mk < 4.5 ? vec3(0.24, 0.25, 0.28) : vec3(mix(0.36, 0.66, fract(vSeed * 5.1)));
-      diffuseColor.rgb = scan * shade * (0.8 + 0.4 * svn(vWP.xz * 0.7)); slopeT = wallSlope(at, mk) * (1.0 - 0.6 * flatR);` : `
-      vec3 wall = mix(vec3(0.5, 0.4, 0.27), vec3(0.54, 0.48, 0.4), fract(vSeed * 3.3)) * (0.72 + 0.4 * fract(vSeed * 11.9));
-      float k = fract(vSeed * 7.7), old = fract(vSeed * 17.3), across = abs(vN.x) > 0.5 ? vP.z : vP.x;
-      wall = k < 0.12 ? vec3(0.38, 0.25, 0.12) : k < 0.2 ? vec3(0.33, 0.22, 0.17) : wall;
-      float mk = old < 0.78 ? 0.0 : old < 0.92 ? 1.0 : 2.0; vec2 at = vec2(across, vP.y) + floor(vSeed * 97.0) * vec2(0.37, 0.71);
-      vec3 frame = wallAt(at, mk) * (mk < 0.5 ? wall / 0.36 : vec3(mk < 1.5 ? 1.0 : 0.6)), stone = wallAt(at, 1.0);
-      frame *= (0.9 + 0.14 * svn(vP.xy * 0.8 + vP.z)) * (0.72 + 0.28 * smoothstep(0.3, 1.6, vP.y));      // (damp at the foot)
-      vec2 dim = vec2(2.6, 2.9), c = vec2(across, vP.y) / dim, f = fract(c), id = floor(c), lo = vec2(0.3, 0.32), hi = vec2(0.72, 0.8), fw = max(fwidth(c), vec2(1e-4));
-      float a2 = 1.0 - clamp(max(fw.x, fw.y) * 1.6 - 0.3, 0.0, 1.0), win = wallBox(f, lo, hi, fw);
-      vec3 V = normalize(cameraPosition - vWP); vec2 q = f + vec2(dot(-V, faceT), -V.y) / max(dot(V, faceN), 0.08) * 0.18 / dim;
-      float open = win * wallBox(q, lo, hi, fw), lit = mix(0.25, step(0.72, sh21(id + vSeed * 91.0)), a2);
-      vec2 rim = min(q - lo, hi - q) * dim, px = fw * dim; float edge = min(rim.x, rim.y), bar = max(1.0 - smoothstep(0.06, 0.06 + max(px.x, px.y), edge), 1.0 - smoothstep(0.025, 0.025 + px.x, abs(q.x - 0.51) * dim.x)) * min(1.0, 0.12 / max(px.x, px.y));
-      // a surround of stone, a sill, and with some houses shutters
-      float round_ = (wallBox(f, lo - 0.045, hi + 0.045, fw) - win) * a2, shut = step(0.55, fract(vSeed * 29.0)) * (wallBox(f, vec2(lo.x - 0.23, lo.y), vec2(lo.x - 0.02, hi.y), fw) + wallBox(f, vec2(hi.x + 0.02, lo.y), vec2(hi.x + 0.23, hi.y), fw)) * a2;
-      vec3 leaf = mix(vec3(0.07, 0.13, 0.08), vec3(0.2, 0.1, 0.06), step(0.5, fract(vSeed * 37.0))) * (0.7 + 0.5 * smoothstep(0.15, 0.35, fract(f.y * 34.0)));
-      frame = mix(mix(frame, stone * 1.1, round_), leaf, shut); frame = mix(frame, frame * 0.6, win * (1.0 - open) * a2);
-      float up = 0.5 + 0.5 * reflect(-V, faceN).y; vec3 glass = mix(vec3(0.03, 0.035, 0.04), vec3(0.17, 0.2, 0.24), pow(1.0 - max(dot(V, faceN), 0.0), 3.0) + 0.25 * up);
-      glass = mix(glass, vec3(0.42, 0.41, 0.38), step(0.62, sh21(id * 1.7 + vSeed * 13.0)) * step(0.12, abs(q.x - 0.51)) * a2 * 0.7);      // curtains
-      glass = mix(glass, vec3(0.6, 0.59, 0.56), bar * a2); float w = mix(0.2, open, a2); slopeT = wallSlope(at, mk) * (1.0 - win) * (1.0 - shut);
-      diffuseColor.rgb = mix(frame, glass, w);
-      glowT = vec3(1.0, 0.62, 0.28) * w * lit * (1.0 - bar * a2) * 0.55 * (1.0 - uDay);`}`,
-    fragNormal: 'normal = normalize((viewMatrix * vec4(normalize(faceN - faceT * slopeT.x - faceB * slopeT.y), 0.0)).xyz);',
-    fragEmissive: 'totalEmissiveRadiance += glowT;', sunVis: 'cloudSun(vWP)',
-  });
-}
-
 // unit shapes standing on y = 0: walls without a floor, a gable roof with the ridge along x, a flat lid
 function shapes() {
   const make = (tris) => {
@@ -105,20 +58,22 @@ function shapes() {
   const gable = make(q([n, 0, p], [p, 0, p], [p, 1, 0], [n, 1, 0]).concat(q([p, 0, n], [n, 0, n], [n, 1, 0], [p, 1, 0])));
   const ends = make([[p, 0, p], [p, 0, n], [p, 1, 0], [n, 0, n], [n, 0, p], [n, 1, 0]]);
   const lid = make(q([n, 0, p], [p, 0, p], [p, 0, n], [n, 0, n]));
-  return { walls, gable, ends, lid };
+  // half a pyramid, for roofs that slope at the ends, too: from its edge at x = 1 up to the end of the ridge at x = 0
+  const hip = make([[1, 0, p], [1, 0, n], [0, 1, 0], [0, 0, p], [1, 0, p], [0, 1, 0], [1, 0, n], [0, 0, n], [0, 1, 0]]);
+  return { walls, gable, ends, lid, hip };
 }
 
 // at: from placeAt; H: height of the ground. Returns what surface.js and car.js need. The houses are put up in squares of
 // CHUNK metres: those within reach of (x, z), nearest first, and those far behind are taken down again (update).
 export function createTown({ at, H, low, cloudU = {}, seed = 1, walls = null, x = 0, z = 0 }) {
   const group = new THREE.Group(), geo = shapes(), [wallM, roofM] = ['wall', 'roof'].map((k) => (walls ? fineMaterial(k, cloudU, walls) : material(k, low, null, cloudU)));
-  const reach = low ? 3500 : 9000, fine = low ? 1200 : 4500, chunks = new Map(), grid = new Map(), taken = new Set(); let list = [], job = null, look = 0;
+  const reach = low ? 3500 : 9000, fine = low ? 1200 : 4500, trims = walls ? 700 : 0, chunks = new Map(), grid = new Map(), taken = new Set(); let list = [], job = null, look = 0;
   // the houses that are known by now, dealt out to the squares they stand in
   function take(id, houses) {
-    if (taken.has(id)) return; taken.add(id);
+    if (taken.has(id)) return; taken.add(id); findCores(houses);
     for (const b of houses) {
       const X = b.x - at.ox, Z = b.z - at.oz, i = Math.floor(X / CHUNK), j = Math.floor(Z / CHUNK), k = `${i},${j}`; if (Math.hypot(X, Z) < 30) continue;
-      if (!chunks.has(k)) chunks.set(k, { x: (i + 0.5) * CHUNK, z: (j + 0.5) * CHUNK, all: [], up: null, level: 0 });
+      if (!chunks.has(k)) chunks.set(k, { x: (i + 0.5) * CHUNK, z: (j + 0.5) * CHUNK, all: [], up: null, level: 0, extra: null });
       const c = chunks.get(k); c.all.push(b); if (c.up) c.level = 0;      // (more of them have arrived: once again)
     }
   }
@@ -134,32 +89,68 @@ export function createTown({ at, H, low, cloudU = {}, seed = 1, walls = null, x 
       for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const h = Math.max(at.water ?? -1e9, H(x + (u * b.l * c - v * b.w * s) / 2, z + (u * b.l * s + v * b.w * c) / 2)); lo = Math.min(lo, h); hi = Math.max(hi, h); }
       const rise = b.kind === 1 ? 0 : Math.min(b.h * 0.55, b.w / 2 * (b.kind === 2 ? 1.5 : 0.85 + 0.25 * hash(Math.round(b.x), Math.round(b.z), seed)));
       const o = { x, z, l: b.l, w: b.w, c, s, y: lo - 0.5, eaves: (lo + hi) / 2 + b.h - rise, rise, kind: b.kind };
-      o.top = o.eaves + rise; own.push(o);
+      o.top = o.eaves + rise; if (walls) { o.id = hash(Math.round(b.x), Math.round(b.z), seed + 1); o.sort = sortOf(b); o.foot = (hi - lo) / 2 + 0.5; o.hip = rise > 0 && hipped(b, o.sort, seed); } own.push(o);
     }
-    yield; const holder = new THREE.Group();
-    const add = (g, mat, own, set) => {
-      if (!own.length) return;
-      const m = new THREE.InstancedMesh(g, mat, own.length);
-      own.forEach((o, i) => { set(o); q.setFromAxisAngle(up, -Math.atan2(o.s, o.c)); m.setMatrixAt(i, m4.compose(p, q, sc)); });
-      m.computeBoundingSphere(); m.castShadow = m.receiveShadow = !low; holder.add(m);
-    };
+    yield; const holder = new THREE.Group(), add = adder(holder);
     add(geo.walls, wallM, own, (o) => { p.set(o.x, o.y, o.z); sc.set(o.l, o.eaves - o.y, o.w); });
-    const pitched = own.filter((o) => o.rise > 0), over = low ? 0 : 0.7;            // eaves stick out a little
+    const all = own.filter((o) => o.rise > 0), pitched = all.filter((o) => !o.hip), hips = all.filter((o) => o.hip), over = low ? 0 : 0.7;            // eaves stick out a little
     add(geo.gable, roofM, pitched, (o) => { p.set(o.x, o.eaves - over * o.rise / o.w, o.z); sc.set(o.l + over, o.rise * (1 + over / o.w), o.w + over); });
-    add(geo.ends, wallM, pitched, (o) => { p.set(o.x, o.eaves, o.z); sc.set(o.l, o.rise, o.w); });
+    add(geo.ends, wallM, pitched, (o) => { p.set(o.x, o.eaves, o.z); sc.set(o.l, o.rise, o.w); }, 10);
+    if (hips.length) {
+      const y = (o) => o.eaves - over * o.rise / o.w, h = (o) => o.rise * (1 + over / o.w), W = (o) => o.w + over, L = (o) => o.l - o.w;      // (L: of the ridge)
+      add(geo.gable, roofM, hips, (o) => { p.set(o.x, y(o), o.z); sc.set(L(o), h(o), W(o)); });
+      for (const k of [1, -1]) add(geo.hip, roofM, hips, (o) => { p.set(o.x + k * o.c * L(o) / 2, y(o), o.z + k * o.s * L(o) / 2); sc.set(W(o) / 2, h(o), W(o)); }, 0, k < 0 ? Math.PI : 0);
+    }
     add(geo.lid, roofM, own.filter((o) => o.rise <= 0), (o) => { p.set(o.x, o.eaves, o.z); sc.set(o.l, 1, o.w); });
     fell(c); c.up = holder; c.own = own; c.level = level; group.add(holder); list = null;
     for (const o of own) eachCell(o, (g) => { if (!grid.has(g)) grid.set(g, []); grid.get(g).push(o); });
   }
+  // adds instances of a shape to `holder`; set(o) puts p and sc, sort is added to the sort of house, turned: about the vertical
+  function adder(holder) {
+    return (g, mat, own, set, sort = 0, turned = 0) => {
+      if (!own.length) return;
+      let of = g; const a = walls && new Float32Array(4 * own.length);
+      if (walls) { of = new THREE.BufferGeometry(); of.setAttribute('position', g.attributes.position); of.setAttribute('normal', g.attributes.normal); of.setAttribute('iHouse', new THREE.InstancedBufferAttribute(a, 4)); own.forEach((o, i) => a.set([o.id, o.foot, o.eaves - o.y, o.sort + sort], 4 * i)); }
+      const m = new THREE.InstancedMesh(of, mat, own.length);
+      own.forEach((o, i) => { set(o); q.setFromAxisAngle(up, turned - Math.atan2(o.s, o.c)); m.setMatrixAt(i, m4.compose(p, q, sc)); });
+      m.computeBoundingSphere(); m.castShadow = m.receiveShadow = !low; holder.add(m);
+    };
+  }
+  // chimneys and dormer windows, only for the squares close by
+  function* furnish(c) {
+    const holder = new THREE.Group(), add = adder(holder), stacks = [], dormers = [];
+    for (const o of c.own) {
+      if (o.rise < 1.6 || (o.sort !== OLD && o.sort !== HOME && o.sort !== FLATS)) continue; const r = (k) => hash(k, Math.round(o.id * 1e6), seed + 9), ridge = (o.hip ? o.l - o.w : o.l) - 1.6, steep = o.rise / (o.w / 2);
+      if (r(1) < 0.8) for (let k = 0; k < (o.l > 16 ? 2 : 1); k++) stacks.push({ ...o, sort: STACK, u: (r(2 + k) - 0.5) * Math.max(0, ridge), v: (r(4 + k) < 0.5 ? -1 : 1) * Math.min(0.8, o.w * 0.1), a: 0.45 + 0.25 * r(6) });
+      const front = 0.9, high = 1.35, room = o.rise - front - high - 0.9; if (room < 0 || ridge < 2 || steep < 0.65 || r(7) > (o.sort === OLD ? 0.6 : 0.3)) continue;
+      const n = Math.max(1, Math.min(6, Math.floor(ridge / (o.sort === OLD ? 3.4 : 4.6)))), both = r(8) < 0.6;
+      for (let k = 0; k < n; k++) for (const e of both ? [1, -1] : [r(9) < 0.5 ? 1 : -1]) dormers.push({ ...o, sort: DORMER, u: ((k + 0.5) / n - 0.5) * ridge, e, front, high, deep: (high + 0.5) / steep, out: o.w / 2 - front / steep, wide: 1.25 + 0.4 * r(10) });
+    }
+    yield; const at = (o, u, v, y) => p.set(o.x + u * o.c - v * o.s, y, o.z + u * o.s + v * o.c);
+    add(geo.walls, wallM, stacks, (o) => { const y = o.eaves + o.rise * 0.55; at(o, o.u, o.v, y); sc.set(o.a, o.top + 0.75 - y, o.a); });
+    add(geo.lid, roofM, stacks, (o) => { at(o, o.u, o.v, o.top + 0.75); sc.set(o.a + 0.1, 1, o.a + 0.1); });
+    // (turned by a right angle: their long side points out of the roof)
+    for (const e of [1, -1]) {
+      const own = dormers.filter((o) => o.e === e), turned = -e * Math.PI / 2, mid = (o, more, y) => at(o, o.u, e * (o.out - o.deep / 2 + more / 2), y);
+      add(geo.walls, wallM, own, (o) => { mid(o, 0, o.eaves + o.front); sc.set(o.deep, o.high, o.wide); }, 0, turned);
+      add(geo.ends, wallM, own, (o) => { mid(o, 0, o.eaves + o.front + o.high); sc.set(o.deep, o.wide * 0.4, o.wide); }, 1, turned);
+      add(geo.gable, roofM, own, (o) => { mid(o, 0.25, o.eaves + o.front + o.high - 0.1); sc.set(o.deep + 0.25, o.wide * 0.4 + 0.13, o.wide + 0.3); }, 0, turned);
+    }
+    if (c.up) { bare(c); c.extra = holder; group.add(holder);        // (not into c.up: that may have been turned with the ground since, and these numbers have been, too)
+    }
+  }
+  function bare(c) { if (!c.extra) return; c.extra.removeFromParent(); clear(c.extra); c.extra = null; }
+  const clear = (g) => g.traverse((m) => { if (m.isInstancedMesh) { m.dispose(); if (walls) m.geometry.dispose(); } });
   function eachCell(o, f) {
     const r = Math.hypot(o.l, o.w) / 2;
     for (let i = Math.floor((o.x - r) / CELL); i <= Math.floor((o.x + r) / CELL); i++) for (let j = Math.floor((o.z - r) / CELL); j <= Math.floor((o.z + r) / CELL); j++) f(key(i, j));
   }
   function fell(c) {
-    if (!c.up) return; c.up.removeFromParent(); for (const m of c.up.children) m.dispose();
+    if (!c.up) return; c.up.removeFromParent(); clear(c.up); bare(c);
     for (const o of c.own) eachCell(o, (g) => { const l = grid.get(g), i = l ? l.indexOf(o) : -1; if (i >= 0) { l[i] = l.at(-1); l.pop(); if (!l.length) grid.delete(g); } });
     c.up = c.own = null; c.level = 0; list = null;
   }
+  const work = (c, level) => (level === 3 ? furnish(c) : raise(c, level));
   // the square that is missing most, from (x, z): [square, level]
   function next(x, z) {
     let best = null, d = Infinity;
@@ -167,10 +158,11 @@ export function createTown({ at, H, low, cloudU = {}, seed = 1, walls = null, x 
       const e = Math.max(0, Math.hypot(c.x - x, c.z - z) - 0.7 * CHUNK), want = e < fine ? 2 : e < reach ? 1 : 0;
       if (c.up && e > reach + 1500) { fell(c); continue; }
       if (want > c.level && e < d) { d = e; best = [c, want]; }
+      if (e > 2 * trims) bare(c); else if (c.level === 2 && !c.extra && e < trims && e < d) { d = e; best = [c, 3]; }
     }
     return best;
   }
-  function* fill(x, z) { sync(); for (let n; (n = next(x, z));) { yield* raise(...n); yield; } }
+  function* fill(x, z) { sync(); for (let n; (n = next(x, z));) { yield* work(...n); yield; } }
   for (const _ of fill(x, z));
   roofM.side = THREE.DoubleSide;
   const around = (x, z) => grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? [];
@@ -178,13 +170,13 @@ export function createTown({ at, H, low, cloudU = {}, seed = 1, walls = null, x 
     group, get list() { return (list ??= [...chunks.values()].flatMap((c) => c.own ?? [])); }, sync,
     // where one is now; ms: for how long to go on building in this picture. H has to be that of the frame the houses are in
     update(x, z, ms = 2) {
-      if (!job) { if (look-- > 0) return; sync(); const n = next(x, z); if (!n) { look = 30; return; } job = raise(...n); }
+      if (!job) { if (look-- > 0) return; sync(); const n = next(x, z); if (!n) { look = 30; return; } job = work(...n); }
       const t = performance.now(); do if (job.next().done) { job = null; look = 0; return; } while (performance.now() - t < ms);
     },
     // over into another frame of the ground: what is to be seen (M, Q: the change as a matrix and as a turn), and, if it is
     // the one that the houses are counted in from now on (home: from the last such one, as rows), their numbers, too
     carry(M, Q, home = null) {
-      job = null; look = 0; for (const c of chunks.values()) if (c.up) { c.up.position.applyMatrix4(M); c.up.quaternion.premultiply(Q); c.up.updateMatrixWorld(true); }
+      job = null; look = 0; for (const c of chunks.values()) for (const g of [c.up, c.extra]) if (g) { g.position.applyMatrix4(M); g.quaternion.premultiply(Q); g.updateMatrixWorld(true); }
       if (home) for (const c of chunks.values()) for (const o of c.own ?? []) { const d = home[1][0] * o.x + home[1][1] * o.y + home[1][2] * o.z + home[1][3] - o.y; o.y += d; o.eaves += d; o.top += d; if (o.posts) o.posts = null; }
     },
     setDay(d) { wallM.userData.u.uDay.value = d; },
