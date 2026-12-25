@@ -93,6 +93,10 @@ export function createCar({ scene, low, camera, hooks }) {
   function onHit(e) {
     const p = W.phys.state.p;
     if (e.what === 'broke' && e.solid.what === 'trap') { hooks.ranOver(); cam.shake = Math.max(cam.shake, 0.4); sound.knock(0.7); return; }
+    if (e.what === 'rammed') {
+      const k = Math.min(1, e.speed / 18); cam.shake = Math.max(cam.shake, 0.25 + 0.6 * k); sound.knock(0.3 + 0.7 * k); if (e.speed > 4) hooks.puff(new THREE.Vector3(...e.at), [0xffcc66, 0xffffff, 0x9aa4ac], Math.round(15 + 50 * k), 3 + 5 * k, 1, 0.5);
+      if (S.goal?.ram) S.goal.t = Math.min(S.goal.t, 0.6); hooks.rammed?.(e); return;
+    }
     if (e.what === 'broke') {
       const o = e.solid, r = o.ref; r.alive = false;
       if (o.what === 'rock') {
@@ -183,7 +187,7 @@ export function createCar({ scene, low, camera, hooks }) {
     const idle = { throttle: 0, steer: 0, brake: 1, handbrake: false };
     if (S.goal) {
       const g = S.goal; if (g.follow) { g.x = player.x; g.z = player.z; }
-      g.t -= dt;
+      g.t -= dt; if (g.ram) { if (g.t < 0) { S.goal = null; return idle; } const e0 = W.phys.yaw() - Math.atan2(W.phys.state.p[0] - g.x, W.phys.state.p[2] - g.z), e = Math.atan2(Math.sin(e0), Math.cos(e0)); return { throttle: Math.abs(e) > 0.6 && W.phys.state.speed > 8 ? 0 : 1, steer: Math.max(-1, Math.min(1, e * 2.2)), brake: 0 }; }
       const c = steerTo(W.phys.state, W.phys.yaw(), g.x, g.z, g.stop, S.mem, dt);
       if (!c || g.t < 0) {                                                // there, or given up: come by the short way
         if (!c || !g.follow) { S.goal = null; return idle; }
@@ -284,7 +288,7 @@ export function createCar({ scene, low, camera, hooks }) {
       v3.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(D).add(v4);
       // never inside a hill, nor behind one or a wall
       for (let k = 1; k <= 3; k++) { const f = k / 3, h = H(v4.x + (v3.x - v4.x) * f, v4.z + (v3.z - v4.z) * f) + 0.55 * f + 0.15, y = v4.y + (v3.y - v4.y) * f; if (y < h) v3.y += (h - y) / f; }
-      for (const o of W.near) if (o.hx) { let f = 1; while (f > 0.25 && Math.abs(v4.x + (v3.x - v4.x) * f - o.x) < o.hx + 0.4 && Math.abs(v4.z + (v3.z - v4.z) * f - o.z) < o.hz + 0.4) f -= 0.08; if (f < 1) v3.lerpVectors(v4, v3.clone(), f); }
+      for (const o of W.near) if (o.hx && !o.yields) { let f = 1; while (f > 0.25 && Math.abs(v4.x + (v3.x - v4.x) * f - o.x) < o.hx + 0.4 && Math.abs(v4.z + (v3.z - v4.z) * f - o.z) < o.hz + 0.4) f -= 0.08; if (f < 1) v3.lerpVectors(v4, v3.clone(), f); }
       cam.blend = Math.min(1, cam.blend + dt / 0.9);
       const e = cam.blend * cam.blend * (3 - 2 * cam.blend);
       camera.position.lerpVectors(cam.pos, v3, e);
@@ -394,6 +398,8 @@ export function createCar({ scene, low, camera, hooks }) {
       S.script = null; S.mem = {}; S.goal = { x, z, stop, follow, t: follow ? Math.min(25, 8 + d / 12) : 20 + d / 6 };
       return { distM: Math.round(d), seconds: Math.round(d / 25 + 3) };
     },
+    // full throttle at something that moves: { x, z }, until it is hit or the time is up
+    ram(o) { if (!W || !S.driving) return false; S.script = null; S.goal = { get x() { return o.x; }, get z() { return o.z; }, ram: true, t: 14 }; return true; },
     stick(c) { if (c.throttle || c.steer) this.keyDown(); S.stick = c; },   // { throttle, steer } from a thumb
     keyDown() { if (S.goal && S.driving) S.goal = null; S.script = null; },
     // someone on foot walks round it

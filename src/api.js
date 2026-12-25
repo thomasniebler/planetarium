@@ -30,6 +30,8 @@ import { research } from './solar/research-client.js';
 //   planetarium.walkTo('ship')     → on a surface: walk to a thing from where().nearby (an id or a kind: ship, crate, sage, alien, person, animal)
 //   planetarium.act('shoot' | 'use' | 'takeoff') → on a surface: the same as the keys
 //   planetarium.act('board' | 'getout' | 'callrover' | 'view' | 'lights' | 'upright') → the rover: get in (stand next to it), get out, call it, …
+//   planetarium.act('ram')        → in the rover, in Würzburg and around: full throttle at the nearest car (where().nearby lists them as 'car'); it flies, nobody is hurt.
+//                                    Every hit comes as an event { type: 'rammed', car, speedKmh }
 //   planetarium.act('object')     → object to the last speeding fine from Mars while its letter is open; fines so far: where().rover.fines
 //   planetarium.act('callship')   → on the ground, far from the ship: it comes and lands close by; where().at has your place (lat, lon) and the way to the ship
 //   planetarium.act('lift')       → on a city world: the lift beside a landmark, up or down; down by a canal: the rescue that brings you up again
