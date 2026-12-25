@@ -62,6 +62,8 @@ export function createCells(hf, size) {
       const X = (c.i + a) * size, Y = (c.j + b) * size; if (Math.abs(X) > edge || Math.abs(Y) > edge) return null;
       const q = put(c.f, X, Y); return [q[0], q[2], X, -Y];
     },
+    // is (x, z) in this square
+    holds(c, x, z) { onFace(c.f, placeUnder(hf.frame, x, z), st); return Math.floor(Math.atan(st[0]) * R / size) === c.i && Math.floor(Math.atan(st[1]) * R / size) === c.j; },
     // the squares get smaller towards a face's corners: the share of size x size that one has
     share(c) { const a = Math.tan((c.i + 0.5) * size / R) ** 2, b = Math.tan((c.j + 0.5) * size / R) ** 2; return (1 + a) * (1 + b) / (1 + a + b) ** 1.5; },
     dice: (c, k) => hash(c.i, c.j, (hf.field.p.seed | 0) % 100000 + c.f * 1009 + k * 7),

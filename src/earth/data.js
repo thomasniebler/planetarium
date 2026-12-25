@@ -2,6 +2,7 @@
 // finely enough to stand in. The files in public/earth are made by tools/earth. Nothing here needs WebGL, so that a
 // seamless globe can use the same maps later.
 import { COVER_KINDS } from '../surface/zones.js';
+import { createLand, kindOf, LAND } from './land.js';
 const BASE = `${import.meta.env?.BASE_URL ?? '/'}earth/`;
 const get = async (file, base = BASE) => { const r = await fetch(base + file); if (!r.ok) throw new Error(`${file}: ${r.status}`); return r; };
 
@@ -91,21 +92,25 @@ export function loadPlace(dir = PLACES[0].dir) {
 }
 async function readPlace(dir) {
   const info = await (await get(`${dir}/place.json`)).json(), f = `${dir}/`, w = info.wide;
-  const [[near], [far], [cover], photoNear, photoFar, buildings, roads, wide, level] = await Promise.all([
+  const raw = (name) => get(f + name).then((r) => r.arrayBuffer()).then(inflate);
+  const [[near], [far], [cover], photoNear, photoFar, buildings, roads, wide, level, land] = await Promise.all([
     numbers(f + 'height-near.bin', info.near.n), numbers(f + 'height-far.bin', info.far.n), numbers(f + 'cover.bin', info.coverN),
     picture(f + 'photo-near.jpg'), picture(f + 'photo-far.jpg'), info.houses === false ? null : get(f + 'buildings.bin').then((r) => r.arrayBuffer()).then(inflate), info.roads ? numbers(f + 'roads.bin', info.roads.n, 2) : null,
     w ? Promise.all([numbers(f + 'wide/height.bin', w.nx), numbers(f + 'wide/cover.bin', w.nx * w.cellM / w.coverM), numbers(f + 'wide/routes.bin', w.routes.n, 2)]) : null,
-    w ? loadGrades(dir).then((g) => g.level).catch((e) => { console.warn('Heights of the streets not available:', e); return null; }) : null]);
-  const place = makePlace({ ...info, dir }, { near, far, cover, photoNear, photoFar, buildings, roads, level, wide: wide && { height: wide[0][0], cover: wide[1][0], routes: wide[2] } });
+    w ? loadGrades(dir).then((g) => g.level).catch((e) => { console.warn('Heights of the streets not available:', e); return null; }) : null,
+    info.land ? Promise.all([raw('land.bin'), raw('wide/land.bin'), raw('plants.bin').then((b) => unpack(b, info.land.plants, 3))]).catch((e) => { console.warn('Map of the land not available:', e); return null; }) : null]);
+  const place = makePlace({ ...info, dir }, { near, far, cover, photoNear, photoFar, buildings, roads, level, wide: wide && { height: wide[0][0], cover: wide[1][0], routes: wide[2] }, land: land && { near: land[0], wide: land[1], plants: land[2] } });
   // (nobody waits for the wide picture: until it is there the coarse one shows)
   if (w) place.wide.photo = picture(f + 'wide/photo.jpg').catch((e) => { console.warn('Satellite picture not available:', e); return null; });
   return place;
 }
 
-export const COVER = { other: 0, trees: 1, meadow: 2, field: 3, town: 4, water: 5, shrubs: 6, ice: 7 };
-export function makePlace(info, { near, far, cover, buildings = null, roads = null, level = null, wide = null, photoNear = null, photoFar = null }) {
+export const COVER = { other: 0, trees: 1, meadow: 2, field: 3, town: 4, water: 5, shrubs: 6, ice: 7, vines: 8, orchard: 9 };
+const COVERED = { [LAND.wood]: COVER.trees, [LAND.meadow]: COVER.meadow, [LAND.field]: COVER.field, [LAND.vines]: COVER.vines, [LAND.orchard]: COVER.orchard, [LAND.scrub]: COVER.shrubs, [LAND.lawn]: COVER.meadow, [LAND.plots]: COVER.shrubs, [LAND.bare]: COVER.other };
+export function makePlace(info, { near, far, cover, buildings = null, roads = null, level = null, wide = null, photoNear = null, photoFar = null, land = null }) {
   const grid = (g, a) => ({ half: g.halfM, x0: -g.halfM, z0: -g.halfM, cell: 2 * g.halfM / g.n, nx: g.n, nz: g.n, k: g.stepM, a: Uint16Array.from(a) });
   const place = { ...info, water: info.waterM, near: grid(info.near, near), far: grid(info.far, far), cover, photoNear, photoFar, houses: buildings ? readHouses(buildings) : [] };
+  place.land = land && info.land ? createLand(info, land) : null;
   place.roads = roads ? readRoads(info.roads, roads, place) : null;
   place.level = level; const N = info.coverN; place.wide = null; place.tiles = new Map();
   // which squares of the cover map have a building on them
@@ -280,7 +285,8 @@ export function placeAt(place, ox, oz) {
     },
     // is there a map of what grows and stands there; and what it says
     mapped(x, z) { return within(x + ox, z + oz) || inside(box, x + ox, z + oz) > 0; },
-    cover(x, z) { const X = x + ox, Z = z + oz; return (within(X, Z) ? look(fine, X, Z) : wide && look(wide.cover, X, Z)) ?? COVER.field; },
+    // (the satellite's map, and what people have mapped in more detail; the river comes from the first, as the heights fit that)
+    cover(x, z) { const X = x + ox, Z = z + oz, c = (within(X, Z) ? look(fine, X, Z) : wide && look(wide.cover, X, Z)) ?? COVER.field; return c === COVER.water || !place.land ? c : COVERED[kindOf(place.land.at(X, Z))] ?? c; },
     built(x, z) { const X = x + ox, Z = z + oz; return (within(X, Z) ? look(built, X, Z) : wide && look(wide.built, X, Z)) === 1; },
     // the frame of the ground may be hung up anew there (surface.js): well inside of what is measured, m from its edge
     holds(x, z, room = 1500) { return !!wide && (Math.max(Math.abs(x + ox), Math.abs(z + oz)) < half - room || inside(box, x + ox, z + oz) > room); },

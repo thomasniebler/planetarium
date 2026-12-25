@@ -419,3 +419,13 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: faces lit from behind.** With `DoubleSide` a face wound the wrong way is lit as if it looked down: kerbs on one side glowed as green as the meadow below.
 - **Left over:** in the interchange near the Berliner Ring two slip roads lie so close that one comes up through the edge of the next (steps of 0.8 to 2.4 m); seven more bridges have a kerb of about 0.5 m.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates.
+
+## 2026-12-25 · LL-57: The vineyard was a brown hill (Claude)
+
+- **What:** the ship lands "in the vineyards above the town", and there was not one vine. The satellite's land cover knows no vineyards: it calls the Stein partly wood, partly meadow, partly field. OpenStreetMap has every parcel, with the variety of grape, and 18,000 single trees, 143 km of tree rows and 87 km of hedges besides. All of that now goes into `land.bin` and `plants.bin` (about 1 MB together).
+- **Decision: people's map before the satellite's.** `cover()` asks the mapped land first and the satellite second. Only water stays the satellite's, because the heights along the river were fitted to that.
+- **Decision: runs, not cells.** 10 million cells of 5 m with a parcel number each are 300 kB as runs of equal cells, and are back in memory in a tenth of a second, both maps together.
+- **Rows without a list of rows.** A lattice turned by the parcel's angle goes on from one square to the next, so any square can be planted alone and the rows still meet. Three stages (every leaf to 26 m, cards to 84 m, plain walls of leaves beyond) plant half a kilometre in 0.2 s in all, spread over the pictures.
+- **Trap: a tint for the leaves paints the wood, too.** Colour per instance multiplies trunks and posts as well. The leaf's colour belongs into the vertices, only the variation into the instance.
+- **Look at the data before the shader.** Twice now the ground was brown because nobody knew what stood there (LL-53), not because its texture was poor.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates. One walks through the rows as through a bush, and the vines have summer leaves all year, as the trees do.
