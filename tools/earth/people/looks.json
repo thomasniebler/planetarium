@@ -1,0 +1,26 @@
+{
+  "about": "Who walks about in the towns of the Earth: body, face, clothes. Everybody is invented. Read by build-meshes.mjs and build-maps.py",
+  "size": 1024,
+  "skins": ["young_caucasian_male", "middleage_caucasian_male", "old_caucasian_male", "young_caucasian_female", "middleage_caucasian_female", "old_caucasian_female", "young_african_male", "young_asian_female"],
+  "outfits": ["male_casualsuit01", "male_casualsuit02", "male_casualsuit03", "male_casualsuit05", "toigo_male_double-breasted_suit", "female_casualsuit01", "female_casualsuit02", "female_elegantsuit01", "toigo_halter_dress_midi"],
+  "hair": ["short02", "short04", "short03", "culturalibre_hair_02", "ponytail01", "long01", "toigo_curled_under_bob", "bob02"],
+  "shoes": ["shoes01", "shoes02", "shoes04"],
+  "eyes": ["brown", "blue", "grey", "green"],
+  "head": { "from": [0.64, 0.18, 0.35, 0.67], "to": [0, 0, 0.52, 1] },
+  "hands": { "from": [0.36, 0.8, 0.4, 0.19], "to": [0.52, 0, 0.48, 0.228] },
+  "body": { "from": [0.01, 0.03, 0.74, 0.83], "to": [0.52, 0.228, 0.48, 0.772] },
+  "looks": [
+    { "id": "jumper", "male": 1, "age": 0.0, "weight": 0.5, "muscle": 0.65, "height": 1.8, "skin": 0, "skins": [0, 1, 6], "outfit": "male_casualsuit01", "hair": "short02", "shoes": "shoes02", "face": {"nose/nose-scale-horiz-incr": 0.3, "chin/chin-width-incr": 0.5, "chin/chin-prominent-incr": 0.4, "head/head-scale-horiz-incr": 0.2} },
+    { "id": "tee", "male": 1, "age": 0.0, "weight": 0.4, "muscle": 0.5, "height": 1.78, "skin": 0, "skins": [0, 6, 0], "outfit": "male_casualsuit02", "hair": "short04", "shoes": "shoes02", "face": {"head/head-oval": 0.5, "nose/nose-hump-incr": 0.4, "chin/chin-width-incr": 0.3, "chin/chin-height-incr": 0.4, "nose/nose-scale-vert-incr": 0.3} },
+    { "id": "shirt", "male": 1, "age": 0.35, "weight": 0.85, "muscle": 0.5, "height": 1.77, "skin": 1, "skins": [1, 1, 2], "outfit": "male_casualsuit03", "hair": "culturalibre_hair_02", "shoes": "shoes01", "face": {"head/head-round": 0.6, "nose/nose-volume-incr": 0.4, "chin/chin-width-incr": 0.6, "nose/nose-width2-incr": 0.4, "head/head-fat-incr": 0.4} },
+    { "id": "waistcoat", "male": 1, "age": 0.25, "weight": 0.6, "muscle": 0.7, "height": 1.83, "skin": 1, "skins": [1, 0, 6], "outfit": "male_casualsuit05", "hair": "short02", "shoes": "shoes01", "face": {"head/head-square": 0.5, "chin/chin-width-incr": 0.6, "chin/chin-prominent-incr": 0.5, "nose/nose-hump-incr": 0.4} },
+    { "id": "suit", "male": 1, "age": 0.3, "weight": 0.55, "muscle": 0.5, "height": 1.81, "skin": 1, "skins": [1, 0, 6], "outfit": "toigo_male_double-breasted_suit", "hair": "short04", "shoes": "shoes04", "face": {"head/head-rectangular": 0.5, "chin/chin-height-incr": 0.5, "chin/chin-width-incr": 0.4, "nose/nose-scale-depth-incr": 0.4} },
+    { "id": "granddad", "male": 1, "age": 0.9, "weight": 0.75, "muscle": 0.35, "height": 1.72, "skin": 2, "skins": [2, 2, 2], "outfit": "male_casualsuit03", "hair": "short02", "shoes": "shoes04", "grey": 1, "face": {"nose/nose-volume-incr": 0.6, "chin/chin-width-incr": 0.3, "nose/nose-scale-horiz-incr": 0.4} },
+    { "id": "ponytail", "male": 0, "age": 0.0, "weight": 0.45, "muscle": 0.5, "height": 1.68, "skin": 3, "skins": [3, 7, 4], "outfit": "female_casualsuit01", "hair": "ponytail01", "shoes": "shoes02", "face": {"head/head-oval": 0.4} },
+    { "id": "shorts", "male": 0, "age": 0.0, "weight": 0.5, "muscle": 0.55, "height": 1.7, "skin": 3, "skins": [3, 3, 7], "outfit": "female_casualsuit02", "hair": "long01", "shoes": "shoes02", "face": {"head/head-round": 0.4} },
+    { "id": "skirt", "male": 0, "age": 0.3, "weight": 0.6, "muscle": 0.45, "height": 1.67, "skin": 4, "skins": [4, 3, 7], "outfit": "female_elegantsuit01", "hair": "toigo_curled_under_bob", "shoes": "shoes04", "face": {"head/head-square": 0.3} },
+    { "id": "office", "male": 0, "age": 0.25, "weight": 0.55, "muscle": 0.5, "height": 1.7, "skin": 4, "skins": [4, 4, 3], "outfit": "toigo_female_double-breasted_suit", "hair": "bob02", "shoes": "shoes04", "face": {"nose/nose-hump-incr": 0.3} },
+    { "id": "grandma", "male": 0, "age": 0.9, "weight": 0.8, "muscle": 0.4, "height": 1.61, "skin": 5, "skins": [5, 5, 5], "outfit": "male_casualsuit01", "hair": "short03", "shoes": "shoes01", "grey": 1, "face": {"head/head-round": 0.5} },
+    { "id": "dress", "male": 0, "age": 0.1, "weight": 0.5, "muscle": 0.5, "height": 1.69, "skin": 3, "skins": [3, 7, 4], "outfit": "toigo_halter_dress_midi", "hair": "toigo_curled_under_bob", "shoes": "shoes04", "face": {"head/head-oval": 0.3} }
+  ]
+}

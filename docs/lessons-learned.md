@@ -396,3 +396,13 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Draw the details, do not model them.** Windows, lamps, gaps, handles and wheels are one drawing per kind, laid over a lofted body from four sides. That looks far better than more corners did, and the same drawing serves the coarse far model.
 - **Traps:** a canvas scaled to 0..1 draws no text, for its font would be smaller than a pixel. A list that is rebuilt every 60 m (parked cars) brings back what was knocked away, unless it remembers. A floating car is nearly still and must not fall asleep, or it never sinks.
 - *Not covered:* a real graphics card, a real phone, sound by ear. Other visitors see their own cars, not ours: the wrecks are not shared. Buses and lorries do not drive for now: their old, plain shapes looked wrong beside the new cars.
+
+## 2026-12-25 · LL-55: People who are not made of clay (Claude)
+
+- **What:** the people on the Earth were sculpted by formula out of simple muscles. That works for sheep, not for faces: one sees in a tenth of a second that a person is wrong. They are now twelve dressed bodies from MakeHuman (CC0), fitted, dyed and given an age by `tools/earth/people/`, on the same seventeen bones and the same computed movements as before.
+- **Decision: measured bodies, own movements.** `planFrom()` in `src/earth/bodies.js` needs only the joints of a body; walking, sitting and drinking then fit every height. The sculpted people stay as a stand-in where the files cannot be loaded, and in the simplest picture level.
+- **Decision: one stack of 20 pictures instead of a picture per person.** Cloth is stored as lightness and folds only, and is dyed per person, so nine outfits give hundreds of combinations. The price is about 110 MB on the graphics card (20 x 1024 x 1024, not compressed), only near mapped towns. If a phone runs out of memory, this is the first thing to compress (KTX2).
+- **Trap: a file format guessed from its names.** The lists of body shapes store each number as the step from the one before. Read as plain numbers they changed nothing but two corners by the eye, so every face was the same and had a spike in it. The spike was looked for in brows, lashes and weights first. If all variants look alike, check that the variation arrives at all.
+- **Trap: whole numbers through a varying.** An eye colour of 2.0 arrives as 1.9999998 and flickers between two pictures. Round before `floor` and `mod`.
+- **Trap: what is told by height must be told on the average body.** Trousers were found by "ends below the waist"; on a taller body jeans became part of the jacket.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates.
