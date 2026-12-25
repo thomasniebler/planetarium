@@ -2,6 +2,7 @@
 // placement), its material, and a polar-grid mesh centred on the player whose rings grow exponentially outwards (fine
 // underfoot, coarse at the horizon). The ground curves away with the globe, so Phobos has a horizon ~190 m away while on
 // Earth it is ~4.7 km away for a 1.7 m eye height.
+import { yardPicture } from '../earth/yards.js';
 import * as THREE from 'three';
 import { ZONES, HUES } from './zones.js';
 import { noise, hash, smooth, GLSL_NOISE, patchMaterial } from './noise.js';
@@ -98,6 +99,7 @@ export function natural(c) {
   const l = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2], m = [1.3, 0.95, 0.66];
   return c.map((v, i) => v + (0.62 * (l + (v - l) * 0.86) * m[i] - v) * green);
 }
+const FRESH = [new THREE.Color(1, 1, 1), new THREE.Color(0.6, 0.94, 0.55)];      // the meadows round Würzburg are greener than the globe's picture has them
 export const ALBEDO = { terran: 0.8, ocean: 0.62, desert: 0.44, rock: 0.8, ice: 0.85, lava: 1, city: 0.9 };
 
 const TERRAIN_GLSL = {
@@ -401,7 +403,7 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
     tint.minFilter = tint.magFilter = THREE.LinearFilter; tint.needsUpdate = true;
     mat.addEventListener('dispose', () => tint.dispose());
   }
-  const real = spec.place?.place ?? null, photo = (img) => {
+  const real = spec.place?.place ?? null, town = !low && !!real?.houses.length && !!real.photoNear, photo = (img) => {
     const t = new THREE.Texture(img);
     Object.assign(t, { flipY: false, colorSpace: THREE.NoColorSpace, anisotropy: 8, needsUpdate: true });
     mat.addEventListener('dispose', () => t.dispose());
@@ -409,8 +411,8 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
   };
   const u = {
     ...clip, ...far, ...(kind === 'city' && field && planOf(field).uniforms),
-    ...(real && { tPhotoN: { value: photo(real.photoNear) }, tPhotoF: { value: photo(real.photoFar) }, uPhoto: { value: new THREE.Vector4(spec.place.ox, spec.place.oz, real.near.half, real.far.half) }, ...(real.wide && { tPhotoW: { value: null }, uPhotoW: { value: new THREE.Vector4(real.wide.x0, real.wide.z0, real.wide.x1 - real.wide.x0, real.wide.z1 - real.wide.z0) }, uWideK: { value: 0 } }), tPave: { value: null }, uPave: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) } }),
-    uC1: { value: new THREE.Color().fromArray((low ? (v) => v : natural)(c.ground || [0.5, 0.5, 0.5])) },
+    ...(real && { tPhotoN: { value: town ? yardPicture(real, real.photoNear) : photo(real.photoNear) }, tPhotoF: { value: photo(real.photoFar) }, uPhoto: { value: new THREE.Vector4(spec.place.ox, spec.place.oz, real.near.half, real.far.half) }, ...(real.wide && { tPhotoW: { value: null }, uPhotoW: { value: new THREE.Vector4(real.wide.x0, real.wide.z0, real.wide.x1 - real.wide.x0, real.wide.z1 - real.wide.z0) }, uWideK: { value: 0 } }), tPave: { value: null }, uPave: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) } }),
+    uC1: { value: new THREE.Color().fromArray((low ? (v) => v : natural)(c.ground || [0.5, 0.5, 0.5])).multiply(FRESH[town ? 1 : 0]) },
     uC2: { value: new THREE.Color().fromArray((low || spec.kind !== 'ocean' ? (v) => v : natural)(c.ground2 || c.ground || [0.4, 0.4, 0.4])) },
     uTime: { value: 0 },
     uDay: { value: 1 }, 
@@ -426,9 +428,9 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
     ...share,
   };
   mat.userData.u = u; mat.userData.tint = tint; let gone = false; mat.addEventListener('dispose', () => { gone = true; });
-  if (real?.wide) real.wide.photo?.then((img) => { if (img && !gone) { u.tPhotoW.value = photo(img); u.uWideK.value = 1; } });
-  mat.defines = { ...mat.defines, ...(low && { TLOW: '' }), ...(map && { SITE_MAP: '' }), ...(real && { PLACE: '' }), ...(real?.wide && { WIDE: '' }), ...(clip ? { CLIP: '' } : { SKIN: '' }), ...(far && { FAR: '' }) };
-  patchMaterial(mat, 'terrain-' + kind + (hazy ? '-hazy' : '') + (low ? '-low' : '') + (map ? '-map' : '') + (real ? '-place' : '') + (real?.wide ? '-wide' : '') + (clip ? '-clip' : '-skin') + (far ? '-far' : ''), {
+  if (real?.wide) real.wide.photo?.then((img) => { if (img && !gone) { u.tPhotoW.value = town ? yardPicture(real, img, true) : photo(img); u.uWideK.value = 1; } });
+  mat.defines = { ...mat.defines, ...(low && { TLOW: '' }), ...(map && { SITE_MAP: '' }), ...(real && { PLACE: '' }), ...(town && { YARDS: '' }), ...(real?.wide && { WIDE: '' }), ...(clip ? { CLIP: '' } : { SKIN: '' }), ...(far && { FAR: '' }) };
+  patchMaterial(mat, 'terrain-' + kind + (hazy ? '-hazy' : '') + (low ? '-low' : '') + (map ? '-map' : '') + (real ? '-place' : '') + (town ? '-town' : '') + (real?.wide ? '-wide' : '') + (clip ? '-clip' : '-skin') + (far ? '-far' : ''), {
     uniforms: u,
     ...TERRAIN_GLSL,
     fragPars: `${GLSL_NOISE}${GRASS_GLSL}${kind === 'city' ? PLAN_GLSL : ''}
@@ -451,13 +453,17 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
         #endif
         // the streets (earth/roadpaint.js): their colour, and how much of one is here
         ${PAVE_GLSL}
+        float yardK = 0.5;      // what the ground between the houses is (earth/yards.js)
         vec3 photoAt(vec2 p) {
           p += uPhoto.xy; vec2 a = abs(p) / uPhoto.z; vec2 q = vec2(p.x, -p.y) * 0.5;
-          vec3 f = texture2D(tPhotoF, q / uPhoto.w + 0.5).rgb, n = texture2D(tPhotoN, q / uPhoto.z + 0.5).rgb;
+          vec3 f = texture2D(tPhotoF, q / uPhoto.w + 0.5).rgb; vec4 n = texture2D(tPhotoN, q / uPhoto.z + 0.5); float far = smoothstep(0.9, 0.99, max(a.x, a.y)), yF = 0.5;
           #ifdef WIDE     // the country around, sharper than the picture of everything
-            vec2 w = (p - uPhotoW.xy) / uPhotoW.zw, e = min(w, 1.0 - w); f = mix(f, texture2D(tPhotoW, vec2(w.x, 1.0 - w.y)).rgb, uWideK * smoothstep(0.0, 0.02, min(e.x, e.y)));
+            vec2 w = (p - uPhotoW.xy) / uPhotoW.zw, e = min(w, 1.0 - w); float in_ = uWideK * smoothstep(0.0, 0.02, min(e.x, e.y)); vec4 c = texture2D(tPhotoW, vec2(w.x, 1.0 - w.y)); f = mix(f, c.rgb, in_); yF = mix(yF, c.a, in_);
           #endif
-          return mix(n, f, smoothstep(0.9, 0.99, max(a.x, a.y))) * 0.356;
+          #ifdef YARDS
+            yardK = mix(n.a, yF, far);
+          #endif
+          return mix(n.rgb, f, far) * 0.356;
         }
       #endif
       uniform vec3 uSunCol; uniform vec3 uSunDirW; uniform float uSnow;
@@ -515,16 +521,28 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
         vec2 pe = abs(wp.xz + uPhoto.xy) / uPhoto.w; float inK = 1.0 - smoothstep(${real?.wide ? '0.84' : '0.62'}, 0.97, max(pe.x, pe.y) + 0.12 * (n1 - 0.5)); vec3 madeUp = col; float made = snowK;
         vec3 seen = (photoAt(wp.xz) * vec3(1.45, 1.32, 1.05) + vec3(0.004, 0.003, 0.0));
         float green = smoothstep(0.86, 1.06, seen.g / max(seen.r, 0.004));
+        #ifdef YARDS
+          float lawn = smoothstep(0.42, 0.2, yardK + 0.1 * (n2 - 0.5)) * inK, plaza = smoothstep(0.6, 0.72, yardK + 0.05 * (n2 - 0.5)) * inK, fine = smoothstep(0.84, 0.94, yardK);
+          green = max(green, lawn);
+        #endif
         // at one's feet grass and earth in the tone of the picture, further away the picture itself
         vec3 bare = seen * (0.75 + 0.5 * n2);
         vec3 feet = mix(bare, col * clamp(0.55 + 9.0 * seen.g, 0.6, 1.4), green);
+        #ifdef YARDS
+          feet = mix(feet, col * (0.75 + 0.5 * n1), lawn); seen = mix(seen, feet * ${low ? '1.0' : ALBEDO[kind].toFixed(2)}, 0.75 * lawn);
+        #endif
         col = mix(feet, seen * (0.85 + 0.3 * n1) / ${low ? '1.0' : ALBEDO[kind].toFixed(2)}, smoothstep(60.0, 500.0, dist));
         // what is white in the picture is snow and ice, and whiter than the picture can show; on a glacier it is cracked
         snowK = smoothstep(0.3, 0.46, min(seen.r, seen.g)) * smoothstep(0.86, 0.98, 1.38 * seen.b / max(seen.r, 0.01)) * smoothstep(0.62, 0.4, slope); col = mix(col, vec3(0.86, 0.9, 0.96) * (0.9 + 0.12 * n1), snowK);
         bareK = max(1.0 - green, snowK); col = mix(madeUp, col, inK);
       #endif
       #ifdef PLACE
-        vec4 pv = uPave[3].w > 0.0 ? paveAt(wp.xz + uPhoto.xy) : vec4(0.0); float paved = pv.a;
+        vec4 pv = uPave[3].w > 0.0 ? paveAt(wp.xz + uPhoto.xy) : vec4(0.0);
+        #ifdef YARDS     // squares and yards, where no street of the map is
+          vec2 sq = wp.xz * 7.0; sq.x += 0.5 * mod(floor(sq.y), 2.0); vec3 yard = mix(vec3(0.085, 0.081, 0.075), vec3(0.19, 0.17, 0.15) * (1.0 - 0.45 * clamp(1.0 - fw * 10.0, 0.0, 1.0) * smoothstep(0.36, 0.48, max(abs(fract(sq.x) - 0.5), abs(fract(sq.y) - 0.5)))), fine);
+          pv = vec4(mix(yard, pv.rgb, pv.a), max(pv.a, plaza));
+        #endif
+        float paved = pv.a;
         vec3 street = pv.rgb * (0.84 + 0.32 * svn(wp.xz * 0.9)) * (0.9 + 0.2 * mix(0.5, svn(wp.xz * 14.0), clamp(1.0 - fw * 9.0, 0.0, 1.0)));
         #ifdef TLOW
           col = mix(col, street, paved);
