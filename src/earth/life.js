@@ -9,6 +9,7 @@ import { SHAPES } from './shapes.js';
 import { createWrecks, BUILT } from './wrecks.js';
 import { createBridges, createPaving, PAVE } from './bridges.js';
 import { createCrowd } from './crowd.js';
+import { createPeople } from './people.js';
 import { createBirds } from './birds.js';
 import { ANIMALS, faunaAt } from './species.js';
 import { SAYS, ZAPPED, ZAPPED_CAR, ZAPPED_ANIMAL, TICKET, PASTIME } from './chatter.js';
@@ -25,7 +26,7 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
   const rnd = dice(seed), pick = (a) => a[Math.floor(rnd() * a.length)], group = new THREE.Group(), town = new THREE.Group(), at = spec.place, ox = at?.ox ?? 0, oz = at?.oz ?? 0, water = at?.water ?? null;
   const crowds = new Map(); let gone = false, W = null, traffic = null, fleet = null, bridges = null, paving = null, birds = null, t = 0, day = 1, H = null, wet = () => -1e9, busy = 0, density = 1, stride = { x: 0, z: 0 }, checked = 0;
   town.position.set(-ox, 0, -oz); group.add(town);
-  const crowd = (name, max, parent) => { if (!crowds.has(name)) { const c = createCrowd({ name, max, low, cloudU, shadows, nearM: 17 }); c.home = parent === town; crowds.set(name, c); parent.add(c.group); } return crowds.get(name); };
+  const crowd = (name, max, parent) => { if (!crowds.has(name)) { const c = (!low && (name === 'man' || name === 'woman') ? createPeople : createCrowd)({ name, max, low, cloudU, shadows, nearM: 17 }); c.home = parent === town; crowds.set(name, c); parent.add(c.group); } return crowds.get(name); };
   const said = {}, line = (kind) => { const l = SAYS[kind], k = said[kind] ??= Math.floor(rnd() * l.length); said[kind] = k + 1; return l[k % l.length]; };
 
   // ---- people ----
@@ -33,7 +34,7 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
   function person(o) {
     const c = rnd() < 0.5 ? crowd('man', low ? 40 : 110, town) : crowd('woman', low ? 40 : 110, town);
     const p = { crowd: c, clip: 'stand', u: rnd(), was: null, fade: 0, size: 0.94 + rnd() * 0.11, yaw: rnd() * 6.28, top: pick(TOPS), low: pick(LOWS), skin: pick(SKINS), hair: pick(HAIRS), x: 0, y: 0, z: 0, v: 0, wait: 0, says: 'walk', mode: 'stay', pace: 1.05 + rnd() * 0.5, ...o };
-    c.list.push(p); people.push(p); return p;
+    c.join?.(p); c.list.push(p); people.push(p); return p;
   }
   const dismiss = (p) => { people.splice(people.indexOf(p), 1); p.crowd.list.splice(p.crowd.list.indexOf(p), 1); };
   // someone who stands about and does one thing after the other
@@ -66,13 +67,13 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
         if (p.bike) p.pitch = -Math.atan2(HW(p.x + F.dx * 0.5, p.z + F.dz * 0.5) - HW(p.x - F.dx * 0.5, p.z - F.dz * 0.5), 1);
         if (far < 6 && !p.greeted && !p.bike && !q.driving) { p.greeted = true; if (rnd() < 0.5) { p.pause = 2.4; c.play(p, 'wave'); } }
       }
-      p.u += p.clip === 'walk' ? p.v * dt / (c.stride * p.size) : p.clip === 'pedal' ? p.v * dt / 4.6 : dt / c.seconds(p.clip); p.rolled = (p.rolled ?? 0) + p.v * dt; if (far > 330) p.over = true; return;
+      p.u += p.clip === 'walk' ? p.v * dt / ((p.stride ?? c.stride) * p.size) : p.clip === 'pedal' ? p.v * dt / 4.6 : dt / c.seconds(p.clip); p.rolled = (p.rolled ?? 0) + p.v * dt; if (far > 330) p.over = true; return;
     }
     if (p.mode === 'go' || p.mode === 'flee') {        // straight across, to p.to
       const dx = p.to.x - p.x, dz = p.to.z - p.z, d = Math.hypot(dx, dz), run = p.mode === 'flee'; p.wait -= dt;
       if (d < 0.35 || (run && p.wait < 0)) { p.v = 0; if (run) { p.mode = 'stay'; p.clips = ['stand', 'chat', 'photo']; p.face = Math.atan2(q.x - p.x, q.z - p.z); p.leaves = 14; p.wait = 0; } else p.then(p); return; }
       const v = run ? 4.4 : p.pace; p.v += (v - p.v) * Math.min(1, dt * 4); p.x += dx / d * p.v * dt; p.z += dz / d * p.v * dt; if (collide) { const w = { x: p.x - ox, y: p.y, z: p.z - oz }; collide(w); p.x = w.x + ox; p.z = w.z + oz; }
-      turnTo(p, Math.atan2(dx, dz), dt, 6); c.play(p, run ? 'run' : 'walk', p.u); p.u += p.v * dt / ((run ? c.runStride : c.stride) * p.size); if (p.deck === undefined) p.y = floor(p.x, p.z); else p.y = p.deck; return;
+      turnTo(p, Math.atan2(dx, dz), dt, 6); c.play(p, run ? 'run' : 'walk', p.u); p.u += p.v * dt / ((p.stride ?? c.stride) * (run ? c.runStride / c.stride : 1) * p.size); if (p.deck === undefined) p.y = floor(p.x, p.z); else p.y = p.deck; return;
     }
     // standing or sitting
     p.u += dt / c.seconds(p.clip); p.wait -= dt; if (p.wait < 0 && !p.stone) { p.wait = 4 + rnd() * 9; c.play(p, pick(p.clips), rnd()); }

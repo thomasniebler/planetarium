@@ -30,6 +30,8 @@ class Plan {
 // ---- people --------------------------------------------------------------------------------------------------------------
 // What a part of the surface is: the crowd's material colours each of these by the person (crowd.js)
 export const SKIN = 0, HAIR = 1, TOP = 2, LEGS = 3, SHOE = 4, GLASS = 5;
+const glass = (r, bone, [x, y, z]) => r.tube(bone, [-0.075, -0.073, -0.068, 0, 0.012, 0.035, 0.06, 0.088].map((d) => [x, y, z + d]), [0.0005, 0.03, 0.004, 0.0035, 0.018, 0.031, 0.034, 0.027], GLASS, { segs: 12 });
+export const glassAt = (bone, at) => { const r = new Plan(); glass(r, bone, at); return r.parts[0]; };
 function human({ female }) {
   const r = new Plan(), w = female ? 0.9 : 1, sh = female ? 0.165 : 0.187;
   const pelvis = r.bone(-1, [0, 0.96, 0]), belly = r.bone(pelvis, [0, 1.08, 0]), chest = r.bone(belly, [0, 1.22, -0.01]), neck = r.bone(chest, [0, 1.47, -0.02]), head = r.bone(neck, [0, 1.55, 0]);
@@ -78,8 +80,7 @@ function human({ female }) {
     r.legs.push({ hip: t, knee: l, foot: f, side: s, l1: Math.hypot(h[1] - kn[1], h[2] - kn[2]), l2: Math.hypot(kn[1] - an[1], kn[2] - an[2]) });
   }
   // a glass of Silvaner, for those who hold one: bowl, stem and foot (upright when the forearm is level)
-  const g = r.arms[1], c = r.bones[g.ha].p, G = (_, up2) => [c[0] - 0.02, c[1] - 0.085, c[2] + 0.045 + up2];
-  r.tube(g.ha, [G(0, -0.075), G(0, -0.073), G(0, -0.068), G(0, 0.0), G(0, 0.012), G(0, 0.035), G(0, 0.06), G(0, 0.088)], [0.0005, 0.03, 0.004, 0.0035, 0.018, 0.031, 0.034, 0.027], GLASS, { segs: 12 });
+  const g = r.arms[1], c = r.bones[g.ha].p; glass(r, g.ha, [c[0] - 0.02, c[1] - 0.085, c[2] + 0.045]);
   r.height = 1.76; r.cell = 0.021; r.box = { lo: [-0.13, 1.5, -0.17], hi: [0.13, 1.82, 0.14] }; r.fineCell = 0.0072; r.stride = 1.42; r.people = true;
   return r;
 }
@@ -197,7 +198,7 @@ class Pose {
   constructor(r) { this.r = r; this.rest = r.bones.map((b) => new THREE.Vector3(...b.p)); this.P = this.rest.map((p) => p.clone()); this.Q = r.bones.map(() => new THREE.Quaternion()); }
   root(b, dx, dy, dz, pitch = 0, yaw = 0, roll = 0) { this.P[b].copy(this.rest[b]).add(v1.set(dx, dy, dz)); this.Q[b].setFromEuler(e1.set(pitch, yaw, roll)); }
   // an arm: the body is sculpted with the arms held away, so that sleeves and trousers do not grow together
-  arm(b, pitch, yaw, roll, side) { this.turn(b, 0, 0, 0); this.Q[b].copy(this.Q[this.r.bones[b].parent]).multiply(q1.setFromEuler(e1.set(pitch, yaw, roll))).multiply(q1.setFromAxisAngle(v1.set(0, 0, 1), -side * 0.4)); }
+  arm(b, pitch, yaw, roll, side) { this.turn(b, 0, 0, 0); this.Q[b].copy(this.Q[this.r.bones[b].parent]).multiply(q1.setFromEuler(e1.set(pitch, yaw, roll))).multiply(q1.setFromAxisAngle(v1.set(0, 0, 1), -side * (this.r.roll ?? 0.4))); }
   turn(b, pitch = 0, yaw = 0, roll = 0) { const p = this.r.bones[b].parent; this.P[b].copy(this.rest[b]).sub(this.rest[p]).applyQuaternion(this.Q[p]).add(this.P[p]); this.Q[b].copy(this.Q[p]).multiply(q1.setFromEuler(e1.set(pitch, yaw, roll))); }
   // thigh and shin so that the ankle comes to (y, z); fwd: the knee bends forwards (1) or back (-1). All in the plane of the walk
   leg(l, y, z, fwd, end = l.foot, footTilt = 0) {
@@ -221,33 +222,41 @@ const PEOPLE_CLIPS = {
   walk: { n: 32, s: 1 }, stand: { n: 40, s: 7 }, chat: { n: 48, s: 6 }, drink: { n: 56, s: 9 }, photo: { n: 24, s: 5 }, sit: { n: 32, s: 8 }, wave: { n: 32, s: 1.6 }, run: { n: 28, s: 1 }, pedal: { n: 24, s: 1 },
 };
 const BEAST_CLIPS = { walk: { n: 32, s: 1 }, run: { n: 28, s: 1 }, graze: { n: 48, s: 7 }, stand: { n: 40, s: 8 } };
-export const clipsOf = (name) => { const t = name === 'man' || name === 'woman' ? PEOPLE_CLIPS : BEAST_CLIPS, out = {}; let row = 0; for (const [k, c] of Object.entries(t)) { out[k] = { row, n: c.n, seconds: c.s }; row += c.n + 1; } return { clips: out, rows: row }; };
+export const clipsOf = (name, people = name === 'man' || name === 'woman') => { const t = people ? PEOPLE_CLIPS : BEAST_CLIPS, out = {}; let row = 0; for (const [k, c] of Object.entries(t)) { out[k] = { row, n: c.n, seconds: c.s }; row += c.n + 1; } return { clips: out, rows: row }; };
 
-export function bake(name) {
-  const r = planOf(name), p = new Pose(r), { clips, rows } = clipsOf(name), W = r.bones.length * 3, data = new Float32Array(4 * W * rows);
+// The same movements for a body that was not sculpted here but measured out elsewhere (people.js): only its joints are known,
+// seventeen in the order of tools/earth/people/build-meshes.mjs
+export function planFrom(joints, height) {
+  const r = { bones: joints.map((p, i) => ({ parent: [-1, 0, 1, 2, 3, 2, 5, 6, 0, 8, 9, 2, 11, 12, 0, 14, 15][i], p })), pelvis: 0, belly: 1, chest: 2, neck: 3, head: 4, arms: [], legs: [], height, people: true, roll: 0.16 }, d = (a, b) => Math.hypot(joints[a][1] - joints[b][1], joints[a][2] - joints[b][2]);
+  for (const [k, side] of [[5, 1], [11, -1]]) { r.arms.push({ up: k, fo: k + 1, ha: k + 2, side }); r.legs.push({ hip: k + 3, knee: k + 4, foot: k + 5, side, l1: d(k + 3, k + 4), l2: d(k + 4, k + 5) }); }
+  r.stride = 1.42 * joints[8][1] / 0.93; return r;
+}
+
+export function bake(name, r = planOf(name)) {
+  const p = new Pose(r), { clips, rows } = clipsOf(name, r.people), W = r.bones.length * 3, data = new Float32Array(4 * W * rows);
   for (const [k, c] of Object.entries(clips)) for (let i = 0; i <= c.n; i++) { (r.people ? person : r.waddle ? waddle : animal)(p, r, k, (i % c.n) / c.n); p.write(data, 4 * W * (c.row + i)); }
   return { data, width: W, height: rows, clips, stride: r.stride, runStride: r.runStride ?? r.stride * 1.9, height_m: r.height };
 }
 
 function person(p, r, clip, u) {
-  const a = u * TAU, S = Math.sin, C = Math.cos, [R, L] = [r.arms[1], r.arms[0]], br = S(a), walk = clip === 'walk', run = clip === 'run';
+  const a = u * TAU, S = Math.sin, C = Math.cos, [R, L] = [r.arms[1], r.arms[0]], [, ay, az] = r.bones[r.legs[0].foot].p, hip = r.bones[r.legs[0].hip].p[1], br = S(a), walk = clip === 'walk', run = clip === 'run';
   if (walk || run) {
     const st = run ? r.stride * 1.75 : r.stride, duty = run ? 0.36 : 0.61, bob = run ? 0.045 * C(2 * a - 0.9) - 0.03 : 0.018 * C(2 * a + Math.PI) - 0.018, lean = run ? 0.13 : 0.03;
     p.root(r.pelvis, 0.018 * S(a), bob, 0, lean * 0.6, 0.09 * C(a), 0.035 * S(a)); p.turn(r.belly, 0.01, -0.05 * C(a), -0.025 * S(a)); p.turn(r.chest, lean, -0.14 * C(a), -0.015 * S(a)); p.turn(r.neck, -lean * 0.8, 0.05 * C(a)); p.turn(r.head, -0.02, 0.05 * C(a), 0.01 * S(a));
-    for (const l of r.legs) { const [z, y, t] = step(u + (l.side > 0 ? 0 : 0.5), duty, st, run ? 0.2 : 0.1), heel = Math.max(0, t) * 0.13; p.leg(l, 0.09 + y + heel * 0.8, z - 0.02 - heel * 0.2, 1, l.foot, t); }
+    for (const l of r.legs) { const [z, y, t] = step(u + (l.side > 0 ? 0 : 0.5), duty, st, run ? 0.2 : 0.1), heel = Math.max(0, t) * 0.13; p.leg(l, ay + y + heel * 0.8, z + az - heel * 0.2, 1, l.foot, t); }
     for (const m of r.arms) { const s = C(a) * (m.side > 0 ? -1 : 1) * (run ? 0.75 : 0.42); p.arm(m.up, -s + (run ? 0.1 : 0.03), 0, m.side * 0.05, m.side); p.turn(m.fo, run ? -1.5 : -0.22 + Math.min(0, -s * 0.5)); p.turn(m.ha, 0); }
     return;
   }
   if (clip === 'sit' || clip === 'pedal') {
-    const bike = clip === 'pedal'; p.root(r.pelvis, 0, bike ? 0.0 : -0.47, 0, bike ? 0.35 : -0.06); p.turn(r.belly, bike ? 0.12 : 0.06 + 0.008 * br); p.turn(r.chest, bike ? 0.1 : 0.06 + 0.01 * br); p.turn(r.neck, bike ? -0.25 : -0.02); p.turn(r.head, bike ? -0.2 : 0.02, bike ? 0 : 0.35 * S(a), 0);
-    for (const l of r.legs) { const b = a + (l.side > 0 ? 0 : Math.PI); if (bike) p.leg(l, 0.33 + 0.17 * C(b), 0.2 + 0.17 * S(b), 1, l.foot, 0.15 + 0.15 * S(b)); else p.leg(l, 0.09, 0.44 + l.side * 0.03, 1, l.foot, 0); }
+    const bike = clip === 'pedal'; p.root(r.pelvis, 0, (bike ? 0.93 : 0.46) - hip, 0, bike ? 0.35 : -0.06); p.turn(r.belly, bike ? 0.12 : 0.06 + 0.008 * br); p.turn(r.chest, bike ? 0.1 : 0.06 + 0.01 * br); p.turn(r.neck, bike ? -0.25 : -0.02); p.turn(r.head, bike ? -0.2 : 0.02, bike ? 0 : 0.35 * S(a), 0);
+    for (const l of r.legs) { const b = a + (l.side > 0 ? 0 : Math.PI); if (bike) p.leg(l, 0.33 + 0.17 * C(b), 0.2 + 0.17 * S(b), 1, l.foot, 0.15 + 0.15 * S(b)); else p.leg(l, ay, 0.44 + l.side * 0.03, 1, l.foot, 0); }
     for (const m of r.arms) { if (bike) { p.arm(m.up, -0.95, 0, m.side * 0.04, m.side); p.turn(m.fo, -0.35); } else { p.arm(m.up, -0.5, 0, m.side * 0.06, m.side); p.turn(m.fo, -0.75, -m.side * 0.35); } p.turn(m.ha, bike ? 0 : 0.35); }
     return;
   }
   // on their feet: the weight shifts slowly from one leg to the other
   const sh = 0.022 * S(a), look = clip === 'photo' ? -0.32 : 0; p.root(r.pelvis, sh, -0.006, 0, 0, 0.03 * S(a + 1), sh * 1.1); p.turn(r.belly, 0.005 * br, 0, -sh * 0.8); p.turn(r.chest, look * 0.2 + 0.012 * S(3 * a), 0.03 * S(a + 2), -sh * 0.8);
   const nod = clip === 'chat' ? 0.05 * S(4 * a) + 0.03 * S(7 * a) : 0; p.turn(r.neck, look * 0.5 + nod * 0.4); p.turn(r.head, look * 0.6 + nod, (clip === 'stand' ? 0.5 : 0.22) * S(a) * (clip === 'photo' ? 0.2 : 1), 0.03 * S(2 * a));
-  for (const l of r.legs) { p.leg(l, 0.09, -0.02 + l.side * 0.035, 1, l.foot, 0); }
+  for (const l of r.legs) { p.leg(l, ay, az + l.side * 0.035, 1, l.foot, 0); }
   for (const m of [R, L]) {
     const s = m.side; let up = 0.02, side = s * 0.06, fo = -0.18, tw = 0, ha = 0;
     if (clip === 'chat') { const g = Math.max(0, S(s > 0 ? 2 * a : 3 * a + 2)); up = -0.18 - 0.3 * g; fo = -0.7 - 0.75 * g + 0.12 * S(9 * a) * g; tw = -s * 0.3; }
