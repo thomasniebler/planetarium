@@ -53,3 +53,9 @@ glockner/cover.bin
 glockner/roads.bin
              (c) OpenStreetMap contributors, Overture Maps Foundation. A derived database under the Open Database License
              (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/
+people/people.bin, people/*.webp
+             Bodies, skins, clothes, hair and shoes: MakeHuman (http://www.makehumancommunity.org), released under CC0 1.0 (public
+             domain) by Data Collection AB, Joel Palmius and Jonas Hauquier; suits, a dress and some hairstyles from the MakeHuman
+             community packs (suits01, dress01, hair01) by Margaret Toigo, culturalibre and others, CC0 1.0. Taken from the npm
+             package ara3d-data 1.4.0 (its motion capture is not used). Changed: joined into dressed people with fewer triangles, emblems
+             painted over, colours of the cloth taken out so that the page can dye it.

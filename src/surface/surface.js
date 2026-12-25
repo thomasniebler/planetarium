@@ -139,7 +139,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   overlay.add(fader);
   const car = createCar({ scene, low: LOW, camera, hooks: {
     say, sayOnce: (...a) => sayOnce(...a), puff: (...a) => puff(...a), soundOn: () => !!hud?.soundOn?.(), event: (e) => S.events.push(e), pushed: (c) => pushed(c),
-    fell(t) { t.alive = false; S.world.trees.kill(t); }, crush: (r) => crush(r), houses: (x, z, r, y) => [...town.solids(x, z, r), ...(S.world.life?.solids(x, z, r, y) ?? []), ...(outing?.solids(x, z, r) ?? [])], trap: () => trap.at, ranOver() { trap.destroy(); say(TRAP_DOWN, 6); },
+    fell(t) { t.alive = false; S.world.trees.kill(t); }, crush: (r) => crush(r), houses: (x, z, r, y) => [...town.solids(x, z, r), ...(S.world.life?.solids(x, z, r, y) ?? []), ...(outing?.solids(x, z, r) ?? [])], rammed(e) { S.world.life?.rammed(e.solid.ref); S.events.push({ type: 'rammed', car: e.solid.ref.kind, speedKmh: Math.round(e.speed * 3.6) }); }, trap: () => trap.at, ranOver() { trap.destroy(); say(TRAP_DOWN, 6); },
     deck: (x, z, y) => (S.back ? null : S.world.life?.deck(x, z, y) ?? null),
   } });
   const trap = createSpeedTrap({ scene, low: LOW, hooks: { say, puff: (...a) => puff(...a), H: (x, z) => S.world.terrain.meshAt(x, z), photo, event: (e) => S.events.push(e) } });
@@ -753,7 +753,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       if (spec.kind === 'city') { yield* buildCity(world, spec, now); yield; }
       if (spec.place) { world.town = createTown({ at: spec.place, H: S.hf.H, low: LOW, cloudU, seed: 7, walls: LOW ? null : wallTextures(renderer, 'town') }); world.group.add(world.town.group); yield; }
       if (spec.place?.place.roads) { world.roads = createRoads({ at: spec.place, H: S.hf.H, low: LOW, cloudU }); world.group.add(world.roads); yield; }
-      if (spec.name === 'Earth') { world.life = createLife({ spec, low: LOW, cloudU, shadows: SHADOWS, site: whereOnEarth, collide: spec.place ? (p) => { if (!S.back) S.world.town.collide(p); } : null, seed: 11 + Math.floor(Math.random() * 1e6) }); world.group.add(world.life.group); }
+      if (spec.name === 'Earth') { world.life = createLife({ spec, low: LOW, cloudU, shadows: SHADOWS, site: whereOnEarth, collide: spec.place ? (p, r) => { if (!S.back) S.world.town.collide(p, r); } : null, seed: 11 + Math.floor(Math.random() * 1e6) }); world.group.add(world.life.group); }
       const wd = world.terrain.mesh.material.userData.u.uWind.value;
       wd.set(Math.cos(hash(1, 2, spec.seed % 100000) * 6.28), Math.sin(hash(1, 2, spec.seed % 100000) * 6.28));
     }
@@ -1979,6 +1979,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       case 'view': return car.driving && !!car.nextView();
       case 'lights': if (!car.driving) return false; car.toggleLights(S.day); return true;
       case 'upright': return car.driving && car.reset();
+      case 'ram': { const all = S.world.life?.cars ?? [], at = S.spec.place, [ox, oz] = [at?.ox ?? 0, at?.oz ?? 0], d = (o) => Math.hypot(o.x - ox - S.pos.x, o.z - oz - S.pos.z), o = all.filter((k) => !k.wreck).sort((a, b) => d(a) - d(b))[0]; return !!o && d(o) < 400 && car.ram({ get x() { return o.x - ox; }, get z() { return o.z - oz; } }); }
       case 'object': return trap.object();
       case 'lift': return takeLift();
       case 'scan': return !!outing?.scan();

@@ -388,7 +388,26 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **No new texture unit:** the yards travel in the alpha of the satellite's picture, since the ground's shader is near the limit of 16. All ground materials now share one copy of that picture.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates. In software rendering two pictures of the old town took as long as before (2.4 and 2.1 s).
 
-## 2026-12-25 · LL-54: Bridges nobody could reach (Claude)
+## 2026-12-25 · LL-54: Few cars, and ones that give way (Claude)
+
+- **What:** the streets of Würzburg were full of cars. Counted in the code: 130 driving, and a parked one in 42 % of all gaps along both kerbs, which makes hundreds within 260 m in the old town. Now 14 drive (5 on Low) and at most 10 are parked. They can be rammed, shoved on foot, and push each other.
+- **Decision: a car is a body only after the first knock.** Until then it is a point on a route, as before; the first impulse turns it into a rigid body (`src/earth/wrecks.js`) and takes it off the street. That keeps the cost where something happens and the traffic model untouched. The rover meets it through one new contract, `yields` on a solid (`car-physics.js`): speed there, how easily it gives, and an impulse.
+- **Realistic momentum was no fun:** the rover weighs less than a hatchback and nearly stopped. In a crash it now counts four times its weight (`RAM`), which is written on the page as invented. A bus still stops it.
+- **Draw the details, do not model them.** Windows, lamps, gaps, handles and wheels are one drawing per kind, laid over a lofted body from four sides. That looks far better than more corners did, and the same drawing serves the coarse far model.
+- **Traps:** a canvas scaled to 0..1 draws no text, for its font would be smaller than a pixel. A list that is rebuilt every 60 m (parked cars) brings back what was knocked away, unless it remembers. A floating car is nearly still and must not fall asleep, or it never sinks.
+- *Not covered:* a real graphics card, a real phone, sound by ear. Other visitors see their own cars, not ours: the wrecks are not shared. Buses and lorries do not drive for now: their old, plain shapes looked wrong beside the new cars.
+
+## 2026-12-25 · LL-55: People who are not made of clay (Claude)
+
+- **What:** the people on the Earth were sculpted by formula out of simple muscles. That works for sheep, not for faces: one sees in a tenth of a second that a person is wrong. They are now twelve dressed bodies from MakeHuman (CC0), fitted, dyed and given an age by `tools/earth/people/`, on the same seventeen bones and the same computed movements as before.
+- **Decision: measured bodies, own movements.** `planFrom()` in `src/earth/bodies.js` needs only the joints of a body; walking, sitting and drinking then fit every height. The sculpted people stay as a stand-in where the files cannot be loaded, and in the simplest picture level.
+- **Decision: one stack of 20 pictures instead of a picture per person.** Cloth is stored as lightness and folds only, and is dyed per person, so nine outfits give hundreds of combinations. The price is about 110 MB on the graphics card (20 x 1024 x 1024, not compressed), only near mapped towns. If a phone runs out of memory, this is the first thing to compress (KTX2).
+- **Trap: a file format guessed from its names.** The lists of body shapes store each number as the step from the one before. Read as plain numbers they changed nothing but two corners by the eye, so every face was the same and had a spike in it. The spike was looked for in brows, lashes and weights first. If all variants look alike, check that the variation arrives at all.
+- **Trap: whole numbers through a varying.** An eye colour of 2.0 arrives as 1.9999998 and flickers between two pictures. Round before `floor` and `mod`.
+- **Trap: what is told by height must be told on the average body.** Trousers were found by "ends below the waist"; on a taller body jeans became part of the jacket.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates.
+
+## 2026-12-25 · LL-56: Bridges nobody could reach (Claude)
 
 - **What:** Thomas found the bridges near Würzburg absurd and could not get onto them, and all streets looked the same. The map was not to blame.
 - **Cause 1: a flag read at the wrong place.** Overture says from where to where along a street a bridge goes. The build asked only at the middle between two junctions, so bridges were missing or ended in the wrong place: 406 before, 1076 now.

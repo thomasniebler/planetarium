@@ -266,9 +266,12 @@ or dwarf planet – and on to other stars and land on their planets too.
   39,000 pieces of street, path, track and river from the map; street lamps, benches and bridges stand where they really stand (heights and looks of bridges are
   estimated). Who drives or walks where, parked cars, timetables and everything anyone says are invented. Elsewhere there are herds of animals that live in
   the region (17 species with real sizes and facts, rough ranges, invented individuals). They graze, walk, and run when you come too close. E talks to people
-  and reads field notes. The laser hurts nobody here. You can walk and drive over the bridges. Map data: `tools/earth/fetch-ways.py`, `build-ways.py`, `build-grades.mjs`.
+  and reads field notes. The laser hurts nobody here. You can walk and drive over the bridges. The people
+  are twelve dressed bodies from young to old, each with its own mix of skin, hair and dyed clothes (`src/earth/people.js`); nobody is a picture of a real person. Map data: `tools/earth/fetch-ways.py`, `build-ways.py`, `build-grades.mjs`.
 - **Map on the ground** (`src/surface/minimap.js`): a round one on every world, turned the way you look; K or a tap changes the scale (200 m to 10 km). It samples the ground's own height function and the measured
   streets, railways and houses round Würzburg, so it is as real or invented as the ground itself. Beings that might attack and the speed camera on Mars are not marked. Gas giants have only the platform on it.
+- **Cars around Würzburg**: a few on the streets, and they can be rammed with the rover or shoved by running into them (`src/earth/wrecks.js`): a rigid body with real
+  gravity, momentum and friction, dents where it was hit, chain reactions, a short swim in the Main. Invented: nobody is hurt, and in a crash the rover counts four times its weight.
 - **Rover**: a buggy waits next to the ship wherever there is solid ground (not on gas giants). E gets in and out, WASD or the arrow keys drive,
   Shift fires the booster, Space brakes all four wheels (held in the air, with WASD: flips and rolls; S alone dives), C changes the view (behind, cockpit,
   wheel), L the lights, R puts it back on its wheels, V calls it to you. Speed is limited by the real air (about 60 km/h in the soup of
@@ -605,6 +608,8 @@ Data and image credits:
   as a whole and its landscape are not from them (`tools/surface/build-ground.py`)
 - Walls and roofs of the buildings: scans by Poly Haven, CC0, in `public/surface/walls/`. They are KTX2 (Basis) files, which stay compressed on the graphics card,
   so that phones get the full size too (`src/surface/walltex.js`, `ktx.js`); built by `python3 tools/surface/build-walls.py` (needs `ktx` from KTX-Software 4.3+)
+- People on the Earth: bodies, skins, clothes and hair from [MakeHuman](http://www.makehumancommunity.org) and its community packs, CC0, by way of the npm package
+  ara3d-data 1.4.0; put together by `tools/earth/people/build-maps.py` (needs numpy, Pillow) and `build-meshes.mjs`. Licence: `public/earth/LICENSE.txt`.
 - Sky survey used for checking positions: Digitized Sky Survey (STScI/NASA), served by CDS Strasbourg.
 
 ### Spaceship
