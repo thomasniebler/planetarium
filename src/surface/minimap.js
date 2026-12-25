@@ -31,7 +31,7 @@ export function bearings(frame, u, ahead) {
 
 // ---- colours -------------------------------------------------------------------------------------------------------------
 const GROUND = { terran: [0.16, 0.27, 0.1], desert: [0.5, 0.36, 0.2], ice: [0.72, 0.78, 0.84], ocean: [0.55, 0.5, 0.36], rock: [0.3, 0.3, 0.3], lava: [0.1, 0.08, 0.08], city: [0.2, 0.21, 0.24], place: [0.24, 0.3, 0.13] };
-export const COVERS = { [COVER.trees]: [0.07, 0.16, 0.06], [COVER.meadow]: [0.2, 0.32, 0.1], [COVER.field]: [0.36, 0.34, 0.17], [COVER.town]: [0.3, 0.28, 0.26], [COVER.shrubs]: [0.15, 0.22, 0.09], [COVER.ice]: [0.75, 0.8, 0.86], [COVER.other]: [0.32, 0.31, 0.29] };
+export const COVERS = { [COVER.trees]: [0.07, 0.16, 0.06], [COVER.meadow]: [0.2, 0.32, 0.1], [COVER.field]: [0.36, 0.34, 0.17], [COVER.town]: [0.3, 0.28, 0.26], [COVER.shrubs]: [0.15, 0.22, 0.09], [COVER.vines]: [0.24, 0.33, 0.1], [COVER.orchard]: [0.17, 0.28, 0.09], [COVER.ice]: [0.75, 0.8, 0.86], [COVER.other]: [0.32, 0.31, 0.29] };
 // the ground's own colour, but bright enough to see white marks and shadows on
 function legible(c) {
   const l = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2], k = clamp(l, 0.14, 0.5) / Math.max(1e-3, l); return c.map((v) => Math.min(0.85, v * k));

@@ -53,6 +53,8 @@ import { createLife, waysFor } from '../earth/life.js';
 import { COVER, loadHouses } from '../earth/data.js';
 import { signpost, townAt } from '../earth/towns.js';
 import { yardAt, moreYards } from '../earth/yards.js';
+import { LAND, PLANT } from '../earth/land.js';
+import { createVines } from '../earth/vines.js';
 import { createMinimap, scalesFor, nextScale, COVERS } from './minimap.js';
 
 const EYE = 1.7;            // m
@@ -346,7 +348,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     for (const v of [S.pos, S.spawn, camera.position]) v.applyMatrix4(M); S.vel.applyQuaternion(Q); S.yaw = yaw;
     S.lean = (S.lean ?? new THREE.Quaternion()).premultiply(Q.clone().multiply(seen).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(S.pitch, S.yaw, 0, 'YXZ')).invert()));
     for (const o of [ship, w.life?.town, w.roads, ...tops.list.map((t) => t.cross), ...S.items.map((i) => i.mesh)]) if (o) { o.position.applyMatrix4(M); o.quaternion.premultiply(Q); o.updateMatrixWorld(true); }
-    w.town?.carry(M, Q, was && carry(was, to)); if (was) { const b = carry(was, to); w.life?.level((x, z) => { const y = was.sag(x, z); return b[1][0] * x + b[1][1] * y + b[1][2] * z + b[1][3] - y; }); }
+    w.vines?.carry(M, Q, !!was); w.town?.carry(M, Q, was && carry(was, to)); if (was) { const b = carry(was, to); w.life?.level((x, z) => { const y = was.sag(x, z); return b[1][0] * x + b[1][1] * y + b[1][2] * z + b[1][3] - y; }); }
     if (S.incoming) S.incoming.to.applyMatrix4(M);
     sky.turn(Q); S.spec.sun = { ...S.spec.sun, dir: sky.sunDir.toArray() };
     w.terrain.carry(m); w.terrain.setSun(S.spec.sun.dir); w.water?.carry(m); w.trees?.carry(m); w.near?.carry(m, far); w.towers?.carry(S.pos.x, S.pos.z);
@@ -529,16 +531,38 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   const coverAt = (x, z) => { const p = S.world?.place; if (!p) return null; const q = atHome(x, z); return p.mapped(q[0], q[1]) ? p.cover(q[0], q[1]) : null; };
   const yard = (x, z) => { const p = S.world?.place; if (!p?.place.houses.length) return null; const q = atHome(x, z); return yardAt(p.place, q[0] + p.ox, q[1] + p.oz); };
   const builtAt = (x, z) => { const q = atHome(x, z); return S.world.place.built(q[0], q[1]); };
+  // the trees and hedges on the map round (x, z), and orchards, whose trees stand in rows
+  function planted(x, z, reach) {
+    const p = S.world.place, { land } = p.place, q = atHome(x, z), X = q[0] + p.ox, Z = q[1] + p.oz, out = [], box = [X - reach, Z - reach, X + reach, Z + reach];
+    const add = (tx, tz, name, high, scale) => {
+      let a = tx - p.ox, b = tz - p.oz; if (S.there) { const v = tmpH.set(a, S.home.sag(a, b), b).applyMatrix4(S.there); a = v.x; b = v.z; }
+      out.push({ x: a, z: b, name, high, scale, seed: Math.abs(Math.round(tx * 4) * 7919 + Math.round(tz * 4)) % 2147483647 });
+    };
+    for (const t of land.plants(...box)) { const d = dice(t.x, t.z); add(t.x, t.z, t.kind === PLANT.hedge ? 'bush' : t.kind === PLANT.needles ? 'conifer' : t.kind === PLANT.fruit ? 'oak' : d < 0.45 ? 'ash' : d < 0.86 ? 'oak' : 'birch', t.high, t.kind === PLANT.hedge ? 0.8 : t.kind === PLANT.fruit ? 0.42 : 0.72); }
+    land.rows(LAND.orchard, ...box, 8, 8, (tx, tz) => { if (dice(tx, tz) < 0.85) add(tx + dice(tz, tx) - 0.5, tz + dice(tx + 9, tz) - 0.5, 'oak', 0, 0.36); });
+    return out;
+  }
+  // rows of vines, but not on the ways through them, at the ship, or where the wine tasting is (life.js)
+  function plantVines(world, spec) {
+    const p = spec.place, s = p.place.start, tx = s.x - p.ox, tz = -s.y - p.oz;
+    world.vines = createVines({
+      at: p, H: S.hf.H, leaf: world.trees.leaf.clone().multiply(new THREE.Color(1.25, 1.2, 0.8)), windK: windStrength(spec), ground: world.terrain.mesh.material.userData.u, cloudU, reach: HIGH ? 520 : 330, shadows: SHADOWS,
+      free: (x, z) => !p.built(x, z) && Math.hypot(x - tx, z - tz) > 19 && Math.hypot(x - ship.position.x, z - ship.position.z) > 9 && !world.life?.paved(x, z, 1.1) && H0(x, z) > p.water + 1,
+    });
+    world.group.add(world.vines.group); world.vines.setDensity(DETAIL_STEPS[S.detail].cover);
+  }
+  const H0 = (x, z) => S.world.place.height(x, z);
   function buildTrees(world, spec) {
     const isOcean = spec.kind === 'ocean', count = isOcean ? (LOW ? 200 : 2600) : Math.round(LOW ? 330 : 420 * 22);
     const trees = createForest({
       spec, hf: S.hf, low: LOW, count, windK: windStrength(spec), at: [S.pos.x, S.pos.z],
       ...(!LOW && { ground: world.terrain.mesh.material.userData.u, cloudU, shade: world.terrain.shadeAt }),
       // where the land-cover map has woods; elsewhere a tree here and there, more of them in gardens
-      woods: (x, z, name) => { const c = coverAt(x, z), y = yard(x, z); return y === 'paved' ? (name === 'bush' ? 0 : 0.035) : y === 'garden' ? (name === 'bush' ? 0.5 : name === 'conifer' ? 0.09 : 0.2) : c === null ? null : { [COVER.trees]: 1, [COVER.town]: 0.09, [COVER.shrubs]: name === 'bush' ? 0.5 : 0.03, [COVER.meadow]: 0.03 }[c] ?? (world.place.place.houses.length ? 0.004 : 0); },
-      placeOk(x, z) {
+      woods: (x, z, name) => { const c = coverAt(x, z), y = yard(x, z); return y === 'paved' ? (name === 'bush' ? 0 : 0.035) : y === 'garden' ? (name === 'bush' ? 0.5 : name === 'conifer' ? 0.09 : 0.2) : c === null ? null : { [COVER.trees]: 1, [COVER.town]: 0.09, [COVER.shrubs]: name === 'bush' ? 0.5 : 0.03, [COVER.meadow]: 0.012, [COVER.vines]: 0, [COVER.orchard]: 0 }[c] ?? (world.place.place.houses.length ? 0.004 : 0); },
+      planted: world.place?.place.land ? planted : null,
+      placeOk(x, z, known = false) {
         if (Math.hypot(x - ship.position.x, z - ship.position.z) < 12) return null;
-        const y = fertile(x, z, isOcean ? 2.2 : 0.6); return y !== null && dice(x, z) < greenAt(x, z, y) ? y : null;
+        const y = fertile(x, z, isOcean ? 2.2 : 0.6); return y !== null && (known || dice(x, z) < greenAt(x, z, y)) ? y : null;
       },
     });
     for (const m of trees.meshes) world.group.add(m);
@@ -630,7 +654,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     });
     if (car.here) car.leave();
     clearTops(); outing?.leave(); others?.clear(); trap.stop(); ship.visible = false; S.items = [];
-    w.terrain?.dispose(); w.water?.dispose(); w.creatures?.dispose(); w.trees?.dispose(); w.near?.dispose(); w.town?.dispose(); w.life?.dispose(); w.towers?.dispose(); w.air?.dispose(); w.signs?.dispose(); w.planting?.dispose(); S.ride = null;
+    w.terrain?.dispose(); w.water?.dispose(); w.creatures?.dispose(); w.trees?.dispose(); w.vines?.dispose(); w.near?.dispose(); w.town?.dispose(); w.life?.dispose(); w.towers?.dispose(); w.air?.dispose(); w.signs?.dispose(); w.planting?.dispose(); S.ride = null;
     S.world = S.mind = S.folk = null;
   }
 
@@ -687,7 +711,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     g.t += dt; const k = smooth(0, 1, g.t / g.T), full = DETAIL_STEPS[S.detail].cover, late = smooth(0.35, 1, g.t / g.T);
     for (const [v, a, b] of g.tint) v.lerpColors(a, b, k);
     for (const s of g.w.skins) if (LIVING.includes(s.id)) s.cover?.setDensity(full * k);
-    for (const m of g.w.trees?.meshes ?? []) m.visible = late > 0.02; if (late >= 1 || Math.floor(g.t * 4) !== Math.floor((g.t - dt) * 4)) g.w.trees?.setDensity?.(full * late);
+    for (const m of g.w.trees?.meshes ?? []) m.visible = late > 0.02; if (g.w.vines) g.w.vines.group.visible = late > 0.02; if (late >= 1 || Math.floor(g.t * 4) !== Math.floor((g.t - dt) * 4)) g.w.trees?.setDensity?.(full * late);
     if (g.w.water) g.w.water.mesh.position.y = -g.water * (1 - k);
     if (g.t >= g.T) S.grow = null;
   }
@@ -754,6 +778,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       if (spec.place) { world.town = createTown({ at: spec.place, H: S.hf.H, low: LOW, cloudU, seed: 7, walls: LOW ? null : wallTextures(renderer, 'town') }); world.group.add(world.town.group); yield; }
       if (spec.place?.place.roads) { world.roads = createRoads({ at: spec.place, H: S.hf.H, low: LOW, cloudU }); world.group.add(world.roads); yield; }
       if (spec.name === 'Earth') { world.life = createLife({ spec, low: LOW, cloudU, shadows: SHADOWS, site: whereOnEarth, collide: spec.place ? (p, r) => { if (!S.back) S.world.town.collide(p, r); } : null, seed: 11 + Math.floor(Math.random() * 1e6) }); world.group.add(world.life.group); }
+      if (spec.place?.place.land && !LOW) { plantVines(world, spec); yield; }
       const wd = world.terrain.mesh.material.userData.u.uWind.value;
       wd.set(Math.cos(hash(1, 2, spec.seed % 100000) * 6.28), Math.sin(hash(1, 2, spec.seed % 100000) * 6.28));
     }
@@ -1528,7 +1553,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   }
   function setDetail(k) {
     S.detail = Math.max(0, Math.min(DETAIL_STEPS.length - 1, k)); if (env) env.relief.value = S.detail ? 0 : 1;
-    for (const k of S.world?.skins ?? []) k.cover?.setDensity(DETAIL_STEPS[S.detail].cover); S.world?.trees?.setDensity?.(DETAIL_STEPS[S.detail].cover); S.world?.life?.setDensity(DETAIL_STEPS[S.detail].cover);
+    for (const k of S.world?.skins ?? []) k.cover?.setDensity(DETAIL_STEPS[S.detail].cover); S.world?.trees?.setDensity?.(DETAIL_STEPS[S.detail].cover); S.world?.vines?.setDensity(DETAIL_STEPS[S.detail].cover); S.world?.life?.setDensity(DETAIL_STEPS[S.detail].cover);
   }
 
   function update(dt) {
@@ -1717,7 +1742,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       for (const b of wd.boulders) b.update(S.pos.x, S.pos.z);
       wd.towers?.update(S.pos.x, S.pos.z);
       wd.trees?.update(S.t, S.pos.x, S.pos.z);
-      if (wd.town && !S.back) { const p = wd.place, x = S.pos.x, z = S.pos.z; if (p.place.wide && !(Math.hypot(x - S.asked?.x, z - S.asked?.z) < 300)) { S.asked = { x, z }; loadHouses(p.place, x + p.ox, z + p.oz, LOW ? 3500 : 7000); } wd.town.update(x, z); if (p.place.wide) moreYards(p.place); }
+      if (wd.town && !S.back) { const p = wd.place, x = S.pos.x, z = S.pos.z; if (p.place.wide && !(Math.hypot(x - S.asked?.x, z - S.asked?.z) < 300)) { S.asked = { x, z }; loadHouses(p.place, x + p.ox, z + p.oz, LOW ? 3500 : 7000); } wd.town.update(x, z); wd.vines?.update(S.t, x, z); if (p.place.wide) moreYards(p.place); }
       wd.creatures.update(dt, S.t, S.pos, spec.g, S.day); if (wd.life) liven(dt, alt);
       updateItems(dt);
       updateTowers(dt);
@@ -1738,7 +1763,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (note && S.active && S.t >= sayEnd) say(note, 6);
     if (L.pave(renderer)) {
       const first = !L.painted; L.painted = true; for (const k of w.skins) { const u = k.ground.userData.u; if (!u.tPave) continue; u.tPave.value = L.paving.tex; u.uPave.value = L.paving.at; }
-      if (first) w.near?.refresh();
+      if (first) { w.near?.refresh(); w.vines?.again(); }
       for (const tr of w.trees?.list ?? []) if (tr.alive && Math.hypot(tr.x - S.pos.x, tr.z - S.pos.z) < 420 && L.paved(tr.x, tr.z, 0.8)) { tr.alive = false; w.trees.kill(tr); }
     }
   }
