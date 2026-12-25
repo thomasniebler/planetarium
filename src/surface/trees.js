@@ -219,11 +219,13 @@ export function createForest({ spec, hf, placeOk, count, windK, ground, cloudU, 
   const isOcean = spec.kind === 'ocean', k0 = ALBEDO.terran, REACH = low ? 620 : 1560, squares = createCells(hf, CELL), seed = (hf.field.p.seed | 0) % 100000, R = rng(seed + 41);
   const g = new THREE.Color().fromArray(natural(isOcean ? spec.colors.ground2 : spec.colors.ground)), hsl = g.getHSL({});
   const leaf = new THREE.Color().setHSL(hsl.h, Math.min(0.8, hsl.s), Math.max(0.06, hsl.l * 0.72) * k0 * 1.5);
+  if (spec.place?.place.houses.length && !low) leaf.multiply(new THREE.Color(0.72, 1, 0.72));
   const bark = new THREE.Color(0.2, 0.15, 0.11).lerp(new THREE.Color().fromArray(spec.colors.ground2), 0.15);
   let kinds; const zone = isOcean || low ? null : ZONES[spec.site?.zone]?.trees;
   if (isOcean) kinds = [['palm', 0.4], ['palm', 0.35], ['palm', 0.25], ['bush', 0.8]];
   else if (spec.real === false) kinds = [['lantern', 0.16], ...(R() < 0.5 ? [['oak', 0.35], ['ash', 0.3]] : [['conifer', 0.35], ['conifer', 0.3]]), ['bush', 0.4]];
   else if (zone) kinds = zone.kinds;
+  else if (spec.place?.place.houses.length) kinds = [['oak', 0.3], ['ash', 0.27], ['birch', 0.13], ['conifer', 0.2], ['bush', 0.55]];       // Franconia: mostly broad-leaved
   else kinds = [['oak', 0.2], ['ash', 0.17], ['birch', 0.13], ['conifer', 0.25], ['conifer', 0.25], ['bush', 0.45]];
   const simple = low ? lowTrees(spec, R, seed, windK) : null; if (low) kinds = simple.kinds;
   const mat = low ? simple.mat : forestMaterial(windK, ground, cloudU);
