@@ -89,7 +89,7 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
     drop(cur); leaveSite(); cur = w; next = null; steady = 0;
     setAir(w.spec, true);
     if (w.set) scene.add(w.set.group);
-    dress(w); tidy(); last[0] = NaN; vel.fill(0);
+    dress(w); tidy(); last[0] = NaN; vel.fill(0); getPost()?.forget();
   }
   // the clouds from above
   function dress(w) {

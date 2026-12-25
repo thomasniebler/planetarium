@@ -23,7 +23,7 @@ export function createCloudVolume({ atmoU, cloudU, field, post, VIEWW }) {
       float hg(float mu, float g) { return (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * mu, 1.5); }
       void main() {
         gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
-        vec4 v = uInvProj * vec4(vUv * 2.0 - 1.0, 1.0, 1.0); vec3 dV = normalize(v.xyz / v.w), d = uCamRot * dV;
+        vec4 v = uInvProj * vec4(vUv * 2.0 - 1.0, 1.0, 1.0); vec3 dV = normalize(v.xyz), d = uCamRot * dV;
         float dz = texture2D(tDepth, vUv).x, end = dz < 1.0 ? viewW(dz) / max(1e-4, -dV.z) : 1e7, h = uCamXZ.z, mu = dot(d, uEye.xyz);
         vec2 a = shell(mu, uLayer.y), b = shell(mu, uLayer.x); float t0, t1;
         if (h > uLayer.y) { if (a.x > a.y || a.x < 0.0) return; t0 = a.x; t1 = b.x < b.y ? b.x : a.y; }

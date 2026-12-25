@@ -429,3 +429,12 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: a tint for the leaves paints the wood, too.** Colour per instance multiplies trunks and posts as well. The leaf's colour belongs into the vertices, only the variation into the instance.
 - **Look at the data before the shader.** Twice now the ground was brown because nobody knew what stood there (LL-53), not because its texture was poor.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates. One walks through the rows as through a bush, and the vines have summer leaves all year, as the trees do.
+
+## 2026-12-25 · LL-58: Why the ground flickered on the way down (Claude)
+
+- **What:** on every landing the ground flickered. There were two causes, and only one of them was the obvious one.
+- **Cause 1: more detail than pixels.** Houses, trees and scanned ground are smaller than a pixel from the air. MSAA smooths the edges of triangles, not what a shader or a cut-out leaf does inside them. `src/surface/steady.js` now shifts the camera by a part of a pixel in each picture and mixes in the pictures before, moved to where the ground is now (temporal antialiasing). It runs in flight only, not on foot. `?steady=0` switches it off for comparing.
+- **Measurement: share of pixels that jump by more than 6 of 255 levels** while the camera glides, Würzburg, before and after: 33 % and 0.0 % from 1200 m, 5.8 % and 0.0 % from 200 m. The picture is a little softer for it, sharpened again at the end.
+- **Cause 2: never divide by `v.w` of a point on the far plane.** The near plane shrinks with the height (`alt * 0.05`) while the far one lies hundreds of kilometres away. In 32 bits `w` of the unprojected point then rounds to exactly 0 at some heights and not at others: 89 % of the heights between 1 and 12 m over the Earth, 18 % between 12 and 60 m over Mars. In those pictures haze and contact shadows dropped out, so they switched on and off all the way down. A direction needs no `w`: `v.xyz / -v.z`, or `normalize(v.xyz)`. Before the smoothing it looked like a flicker, with it like black dots that stayed.
+- **How to measure flicker:** single screenshots never show it. Stop the clock, move the camera by a known part of a pixel, move the pictures back onto each other and count what still differs.
+- *Not covered:* a real graphics card, a real phone, a headset, and what the extra pass and its targets cost in frame rate. The clouds from above were not measured by themselves.

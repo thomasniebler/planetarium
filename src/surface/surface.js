@@ -61,6 +61,7 @@ const EYE = 1.7;            // m
 const TRAP_DOWN = 'That was a speed camera. In Germany this is a criminal offence (§ 316b), and the next one is already being put up.';
 const JUMP_V = 2.5;         // m/s take-off speed, same legs on every world
 const MAX_APEX_T = 5;       // s: longer hops get the "courtesy thrusters" so Phobos/Ceres stay playable
+const STEADY = query.get('steady') !== '0';           // ?steady=0: every picture by itself, to compare (steady.js)
 // steps down on slow machines: share of the grass and stones, share of the resolution
 const DETAIL_STEPS = [{ cover: 1, scale: 1 }, { cover: 0.6, scale: 1 }, { cover: 0.4, scale: 0.8 }, { cover: 0.25, scale: 0.62 }];
 const THINK = { come: 'are glad to see you.', calm: 'have no fixed opinion of you.', away: 'turn their backs on you.', apart: 'keep their distance from you.' };
@@ -1901,7 +1902,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       post.water = wm ? wm.mesh : null; post.clear = S.detail < 2 || S.dive > 0;
       pu.uSub.value = over > 0 ? over : -1; pu.uSwim.value = S.t;
       if (over > 0) { pu.uSea.value.copy(wm.mesh.material.userData.u.uDeep.value).multiplyScalar(2); pu.uEyeXZ.value.set(e.x, e.z); }
-      post.render(scene, camera, alone ? S.base : S.spec.kind === 'gas' ? 0 : S.hf.h0, sky.sunDir, S.t);
+      post.render(scene, camera, alone ? S.base : S.spec.kind === 'gas' ? 0 : S.hf.h0, sky.sunDir, S.t, alone && STEADY);
     } else if (alone && descent.fade < 1) descent.blend(() => { renderer.clear(); renderer.render(scene, camera); });
     else {
       renderer.clear();
