@@ -1,0 +1,2 @@
+cat.bin and coat.webp are made by tools/cat/build.py, for this project.
+table.webp is the colour picture of wood_table_worn by Poly Haven (https://polyhaven.com/a/wood_table_worn), CC0, scaled to WebP.

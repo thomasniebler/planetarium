@@ -40,6 +40,11 @@ export const GUIDES = {
     { say: (t) => `${t ? 'Put a finger on' : 'Drag'} a planet${t ? ', pull and let go' : ' and let go'}. The longer the pull, the faster it flies.`, done: (s) => s.had('fling') },
     { say: () => 'Now hit something. Venus and the Earth are close neighbours. Were.', done: (s) => s.had('impact') || s.had('collision') }],
   end: 'Direct hit. “Put the planets back” does exactly that.' },
+  cat: { title: 'The cat', here: (s) => !!s.cat || s.t < 20, steps: [
+    { say: (t) => `She is thinking about it. ${t ? 'Tap' : 'Press'} No! and see how much that helps.`, done: (s) => s.cat?.no > 0 || s.cat?.fallen > 0 },
+    { say: () => 'Now watch it fall. In space, “down” is the Sun.', done: (s) => s.cat?.fallen > 0 },
+    { say: () => 'It is not her fault, says her face. Stroke her.', done: (s) => !!s.cat?.purring }],
+  end: 'She purrs. The planet is still gone. Choose her next one under “Next, please”, or shoo her.' },
   collision: { title: 'Two galaxies', here: (s) => !!s.collision || s.t < 20, steps: [
     { say: () => 'Watch them fall towards each other. The first pass comes by itself.', done: (s) => s.collision?.passes?.length > 0 },
     { say: () => 'Now press Delete dark matter, and see what held a galaxy together.', done: (s) => s.collision?.darkMatter === false }],
