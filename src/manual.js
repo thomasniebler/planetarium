@@ -2,7 +2,7 @@
 // Plain HTML in one place, so it is easy to keep in step with the page (keys are listed as the page handles them).
 const SECTIONS = [
   ['start', 'Getting started', `
-    <p><b>Ideas</b> (the yellow button at the top; on foot and on board, a phone has it behind Menu) shows fourteen things to try, each one tap away. It opens by itself on your first visit. Whatever was going on ends, and the Solar system is put back as it stands today.</p>
+    <p><b>Ideas</b> (the yellow button at the top; on foot and on board, a phone has it behind Menu) shows things to try, each one tap away. It opens by itself on your first visit. Whatever was going on ends, and the Solar system is put back as it stands today.</p>
     <p>Use <b>Search</b> (Ctrl or Cmd + K) to find a destination, view or experiment. Try Saturn, Proxima Centauri b, Kepler-22b or #12345 (internal star index). Distances are from your camera when you search. Exoplanets follow modelled orbits. If the orbit is unknown you will visit the host star. Tap a result or use ↑ and ↓ then Enter. Escape returns to the previous control. Choosing a destination leaves the current flight.</p>
     <p>Open <b>Worlds</b> to browse Earth-like candidates, planets in the habitable zone, or fictional inhabited and city worlds. Results are ordered by distance to their host, with pages and a name filter. Switch scope to include generated nearby planets or all HYG stars. Earth is the only confirmed inhabited world in the list.</p>
     <p>In the ship, <b>V</b> toggles the external ship view, <b>Y</b> switches between the laser and Galaxy pulse, and <b>Space</b> fires. You can also use the controls at the bottom of the view. Aim at a galaxy from outside it: it disperses and gradually reappears over 12 seconds. This is a fictional visual effect; the gravity model continues unchanged. Use <b>Beacon</b> (U, or More → Beacon on touch devices) while flying or search for Launch Earth light beacon. The cyan sphere expands at light speed in a local inertial model. With the relativistic drives the beacon uses coordinate time; cruise, warp and free camera use the separate playback speed. Clear the beacon with the same button.</p>
@@ -55,7 +55,7 @@ const SECTIONS = [
       <tr><td>B</td><td>blow up the selected star (supernova)</td></tr>
       <tr><td>F</td><td>take the spaceship</td></tr>
       <tr><td>J</td><td>take the spaceship and fly to the selected thing by itself</td></tr>
-      <tr><td>M</td><td>sound and music on / off (<i>Settings → View</i> has the music alone)</td></tr>
+      <tr><td>M</td><td>sound and music on / off (<i>View</i> has the music alone)</td></tr>
     </table>
     <p>Close to the Sun (within 2,000 AU) you are in the Solar system: real gravity between the Sun, the planets, their moons
     and the dwarf planets, with the asteroid and Kuiper belts. Further out the real sky takes over: 119,000 stars from the
@@ -158,6 +158,11 @@ const SECTIONS = [
     real streets, railways and houses, on city worlds the boulevards, parks and towers. Marked are the ship (orange, at the rim with its distance when it is further away), the rover (blue), summits, landmarks, towns, things to pick up,
     peaceful beings and other visitors (green). Not marked: whoever might want to eat you, and the speed camera on Mars, since devices that warn of those are not allowed at the wheel in Germany (§ 23 StVO).
     Over a gas giant there is only your platform. That is accurate. <i>View → Map</i> in the settings hides it.</p>
+    <h4>Light at 30 km/h</h4>
+    <p><i>Ideas → Slow light down</i> puts you in front of Würzburg's cathedral, where light now keeps to the limit of 30 km/h. Hold Shift and W: the houses bend, colours slide towards blue ahead and red behind,
+    and your watch falls behind the town hall clock. L sends out a flash and you watch it crawl over the walls. There is a speed camera too. It flashes behind you, and then its light has to catch you.</p>
+    <p>Real: the formulas of special relativity for the bent view, the colours, the clocks and the chase. Invented: the limit, your legs, the office. Guessed: how walls and leaves look in infrared and ultraviolet. The tint is stronger and the glare
+    weaker than computed, walls do not stop the flash, and people and cars are drawn where they are, not where their light set out.</p>
     <h4>The rover</h4>
     <p>It waits next to the ship on every world with solid ground. Walk up to it and press E. How fast it gets depends on the real air
     (about 60 km/h on Venus, over 300 on the Moon), how far it jumps on the real gravity. It also floats. Ground-only stability assistance holds the direction you steer; sharp turns reduce speed automatically.
@@ -169,6 +174,7 @@ const SECTIONS = [
       <tr><td>S in the air</td><td>dive back to the ground</td></tr>
       <tr><td>C</td><td>view: behind, cockpit, wheel</td></tr>
       <tr><td>L / R</td><td>lights / back on its wheels</td></tr>
+      <tr><td>Q</td><td>the radio's next station (with the sound on, M). Get out and it goes on playing, but not where there is no air</td></tr>
       <tr><td>E</td><td>get out</td></tr>
     </table>
     <h4>The bucket list</h4>
@@ -223,6 +229,11 @@ const SECTIONS = [
     <h4>Life of the Sun</h4>
     <p><i>Experiments → Life of the Sun</i> lets the Sun grow old, right here in the scene: drag the timeline, press ▶ or tap one of the stages. It gets brighter, the seas evaporate in about a billion years, in seven it is a red giant that swallows Mercury. The green ring is the habitable zone.
     The Sun follows a published stellar model (MIST). The orbits are an approximation without tides; “probably gone” marks planets for which those would decide. What the scorched Earth looks like is made up. × brings back today, and so do boarding the ship and landing.</p>
+    <h4>The bench at the end of time</h4>
+    <p>Search for <i>bench</i>, or pick it under <i>Ideas</i>. You sit down, and every nine seconds ten times as many years go by, until the last star goes out in a hundred trillion years. Drag to look round, slide through time, <b>Space</b> holds it, <b>V</b> stands up, <b>Esc</b> goes home, where everything has waited.
+    Beside you hangs a light switch (tap it, or press <b>L</b>). It works. It works best after the last star.</p>
+    <p>Real: the stars, from the catalogue, with their place, brightness and colour. Estimated from that: their mass, and how long they last. Their age today is drawn by lot, for hardly any is known. The Sun follows the model named above. Whether Andromeda really hits the Milky Way is open; here it does.
+    Invented: stars that are not born yet, the last one among them, the looks of the merged galaxy, the pavement, the bus stop and the switch. The stars stay where they are today; really all of them would wander off within a few million years.</p>
     <h4>Terraforming Mars (invented)</h4>
     <p>Fly to Mars, look at it or stand on it, and press <i>Terraform Mars</i>. Within a thousand invented years the air gets thicker, the sky blue, the sea fills the lowlands and something starts to grow. Slide through the years, or run them while you stand there.
     The heights are measured (MOLA), so the water collects where it really would. The rest is a story: all the ice we know of would only give a sea at −4.6 km, and the carbon dioxide within reach about 20 millibars.</p>
@@ -235,9 +246,12 @@ const SECTIONS = [
     merge, fast ones shatter, and moons come along with their planet. You are then in a universe of your own; <i>Put the planets back</i> or R ends it.
     Computed: how much is left after a hit (a scaling law for colliding planets by Leinhardt and Stewart, 2012, taking every hit as head-on), masses and momentum, and the way of the pieces under real gravity.
     Invented: the number of pieces and their directions, the look of the explosion, a little help with aiming, and that planets touch at the size they are drawn at. At true size you would never hit anything.</p>
+    <p><b>Let the cat in</b> (button below the facts, or <i>Ideas</i>): a cat as large as the planet needs her to be looks at you and pushes it off the table. <i>No!</i> makes her think about it. <i>Stroke her</i> gives the planets a break. <i>Shoo</i> sends her away, R puts everything back.
+    Computed: the fall. In space “down” is the Sun; the paw takes nine tenths of a planet's speed, and gravity does the rest. Invented: the cat, the table and the light on them.</p>
     <p><b>Pluto’s revenge</b> (<i>Solar system → Physics</i>): Pluto returns with the mass of Jupiter and flies at the Earth. Its flight is invented; what its mass does to everyone on the way is real gravity.</p>
     <p><b>Starman:</b> Elon Musk's Tesla Roadster is out there on its real orbit (JPL Horizons), launched on 6 February 2018. Pick <i>Starman</i> as the focus, or fly there with the ship.
     It is true to size, so it takes some getting close.</p>
+    <p><b>The universe in a glass</b> (<b>Ideas</b>, or search for <i>wine</i>): one zoom from the old bridge in Würzburg into a glass of Silvaner, past bubbles, yeast and molecules into an atom, out among the galaxies and back to the same glass. Wheel or pinch: faster, slower, backwards; drag: look around; space: hold; Esc: get out. Sizes are true, the glass and the shortcut from a quark to the cosmos are invented.</p>
     <p><b>Pizza express</b> (<b>P</b> on board, or search for <i>pizza</i>): take a Margherita to somebody hovering at the black hole, in 30 minutes or it is free. From anywhere the ship first
     flies to the pizzeria. Then W to go (Shift: hurry), and brake at the door. The pizza and the customers are invented; the three clocks are not. They follow from the way you fly and the Schwarzschild metric,
     and one second of watching is a minute at the pizzeria. The next customers live deeper and deeper.</p>
@@ -267,7 +281,7 @@ const SECTIONS = [
       <tr><td>Black hole</td><td>Sagittarius A* and its disc</td></tr>
       <tr><td>The universe</td><td>galaxy surveys, the cosmic web, all we can see, back to the Big Bang</td></tr>
       <tr><td>Physics, Starting conditions, Time</td><td>the galaxy simulation of the Local Group</td></tr>
-      <tr><td>View</td><td>brightness, labels, sound, VR</td></tr>
+      <tr><td>View</td><td>brightness, labels, music and its volume, VR</td></tr>
     </table>
     <p>The bottom-left shows facts about whatever is selected: distance, size, temperature, its planets, how old its light is.</p>`],
   ['real', 'What is real, what is made up', `
@@ -316,6 +330,7 @@ planetarium.standAt(28, 86.9)  // on foot anywhere on the Earth (degrees north, 
 planetarium.eclipse('Luxor')   // along with the Moon's shadow; then 'stand', 'glass', 'space', false; or a date
 planetarium.findLife()         // to the nearest star with life
 planetarium.mountains()        // on foot below the highest mountain near by
+planetarium.glass(true)        // into the glass of wine; then 'hold', 'go' or false
 planetarium.ideas()            // what one can do here; planetarium.ideas('pizza') starts one of them
 planetarium.on('land', e => console.log(e))</pre>`],
 ];

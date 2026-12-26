@@ -65,15 +65,24 @@ import { research } from './solar/research-client.js';
 //   planetarium.sunLife(7.5)       → the Sun 7.5 billion years old (4.57 is today), after a published table: { age, mass, radius, radiusAU, luminosity, tempK, hz, phase, earth };
 //                                    null outside the table. sunLife(true) opens the timeline, sunLife(false) goes back to today, sunLife() only tells
 //   planetarium.revenge()          → Pluto comes back with Jupiter's mass and flies at the Earth (invented)
+//   planetarium.glass(true)        → zoom into a glass of wine on the old bridge in Würzburg, through molecules and atoms, until the galaxies come out at the other end and lead back
+//                                    to the same glass (the sizes are true, the shortcut is invented). glass() tells { depth, of, round, held, stage, sight, scale }, null: not on; glass('hold'),
+//                                    glass('go'); glass(12): to that depth, within the part one is in; glass(false) gets out. Events: glass (on, sight)
 //   planetarium.pizza()            → take a pizza to somebody hovering at the black hole (invented; the three clocks are computed). From anywhere: the ship flies to the
 //                                    pizzeria first. Then throttle(1), and throttle(0) in time; where().pizza has { phase, customer, radii, distance (in Schwarzschild
 //                                    radii), speedC, minutes: { pizzeria, courier, customer }, bill }. pizza(false) cancels
 //   await planetarium.parallel(2)  → on board, among the planets: into a neighbouring Solar system where Jupiter has weighed something else for a year
 //                                    (invented; w = -1, 1, 2 or 3); resolves to where().universe: { w, name, massFactor, since, fell, left }. Rejects if the body the ship
 //                                    is at does not exist there, unless { elsewhere: true } is given
+//   await planetarium.slowLight(true) → light at 30 km/h in Würzburg, on foot (the limit is invented, aberration, Doppler colours and clocks are computed); false ends it.
+//                                    slowLight() tells { speedKmh, beta, gamma, ownS, townS, flashBehindM, caught } or null (also in where().slowLight). walk({ forward: 1, run: true,
+//                                    seconds: 12 }) gets close to the speed of light, act('flash') sends out a flash. Events: slowlight { on }, slowflash, slowlight-camera, slowlight-caught { ownS, townS, kmh }
 //   planetarium.terraform(1000)    → Mars, made habitable (invented, on the measured heights): on the way to that year (0: today, up to 1000) within
 //                                    { seconds } (0: at once). It shows from orbit and on foot; where().mars has { year, pressureBar, tempK, seaM, waterM, green, wet,
 //                                    invented } or null for Mars as it is. Only in this browser. false if the map of Mars has not loaded
+//   await planetarium.bench()      → what it is like on the bench at the end of time, or null if nobody sits there: { years, T (their logarithm), phase: run, over, dark or bang, lit, playing, seated, shining, stars, says }
+//                                    (also in where().bench). bench(true) goes there from anywhere, bench(4.3e12) to that many years from now, bench('switch') presses the light switch,
+//                                    'sit' / 'stand', 'hold' / 'go' (time), bench(false) goes home; where one was, everything has waited. Events: bench (what: sit, star with name, off, on, last, bang, again, leave)
 //   planetarium.performance()      → how smoothly it runs here: { fps, medianMs, p95Ms, worstMs, pixels, graphics, … }; performance(true) shows it, (false) hides it
 //   planetarium.goHome()           → back, ship and planets exactly as they were; where().universe is null at home
 //   planetarium.act('kidnap')      → next to a young animal: it is yours (where().pets), comes along to other worlds, and its herd is furious; 'putdown' sets it on its feet.
@@ -91,6 +100,9 @@ import { research } from './solar/research-client.js';
 //   planetarium.fling('Mars', { at: 'Earth', speed: 60 }) → while the Solar system is in view: throws a planet (with its moons) at another one, km/s, at most 250. null if it is too far for that speed (300 days).
 //                                    Or { velocity: [x, y, z] }: km/s relative to the Sun, ecliptic axes. → { body, kmS, hits, inDays } (hits: what it will meet, or null), or null.
 //                                    Bodies then touch at the size they are drawn at, and whoever throws is in a universe of their own until "Back to today"
+//   planetarium.cat(true)          → a cat the size of a few planets (invented) sits down beside one and pushes it off the table: it loses nine tenths of its speed, and the Sun is "down"
+//                                    (computed). cat('Saturn'): that one, or that one next; cat('no') forbids it, for what that is worth; cat('stroke'); cat(false) shoos her away.
+//                                    cat() tells { act, seconds, body, no, fallen, takenKmS, leftKmS, fallDays, purring } or null; events: cat { what, body }
 //   planetarium.minds()            → what the peoples of the city worlds (invented) remember of you, for every city world you have visited:
 //                                    [{ world, visits, first, last, deeds, trust, fear, curiosity, stance, beliefs }]; kept in this browser, fades in 90 days
 //   planetarium.forgetMe()         → they forget all of it
@@ -174,11 +186,15 @@ export function createApi(adapter) {
     radio: (id) => adapter.radio(id === undefined ? undefined : String(id)),
     oops: (on) => adapter.oops(on === undefined ? undefined : !!on),
     revenge: () => adapter.revenge(),
+    slowLight: (on) => adapter.slowLight(on === undefined ? undefined : !!on),
     terraform: (year = 1000, how = {}) => adapter.terraform(Number(year), { seconds: how?.seconds >= 0 ? Number(how.seconds) : null }),
+    bench: (what) => adapter.bench(what === undefined || typeof what === 'boolean' || typeof what === 'number' ? what : String(what)),
     pizza: (on = true) => adapter.pizza(!!on),
     sunLife: (age) => adapter.sunLife(age),
+    glass: (how) => adapter.glass(how),
     phobos: (on) => adapter.phobos(on === undefined ? undefined : !!on),
     collision: (way, on) => adapter.collision(way === undefined || way === false ? way : String(way), on === undefined ? undefined : !!on),
+    cat: (what) => adapter.cat(what === undefined || typeof what === 'boolean' ? what : String(what)),
     billiards: (on) => adapter.billiards(on === undefined ? undefined : !!on),
     fling: (name, how) => adapter.fling(String(name), { ...(how?.at !== undefined && { at: String(how.at) }), ...(how?.speed !== undefined && { speed: Number(how.speed) }), ...(how?.velocity && { velocity: Array.from(how.velocity, Number) }) }),
     parallel: (w, how = {}) => adapter.parallel(Number(w), { elsewhere: !!how?.elsewhere }),
