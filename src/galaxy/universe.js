@@ -60,7 +60,7 @@ import { daylightAt, solarSpec } from '../solar/landing.js';
 import { siteLatLon } from '../solar/site.js';
 import { from as readyFrom, waitAt } from '../surface/descent-limits.js';
 import { invertRows, heightAbove } from '../surface/frame.js';
-import { loadPlace, placeAt, placeNear, placeInReach, placeStart, offsetFrom, pointAt, loadHouses } from '../earth/data.js';
+import { loadPlace, placeAt, placeNear, placeInReach, placeStart, offsetFrom, pointAt, loadHouses, loadShapes } from '../earth/data.js';
 import { createExoLayer } from '../solar/exolayer.js';
 import { cityWorlds, worldOf } from './exoworlds.js';
 import { inventSystem } from './starsystems.js';
@@ -1534,7 +1534,7 @@ function fillCredits() {
     <p>Galaxies and quasars beyond the neighbourhood: <a href="https://www.sdss.org/" target="_blank" rel="noopener">Sloan Digital Sky Survey</a>, Data Release 17. Microwave background: NASA / WMAP Science Team (nine-year map).</p>
     <p>Milky Way band: NASA/Goddard Space Flight Center Scientific Visualization Studio, <a href="https://svs.gsfc.nasa.gov/4851" target="_blank" rel="noopener">Deep Star Maps 2020</a>.</p>
     <p>Photographs (CC BY 4.0): ${sky.photoCredits.map((p) => `<a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.name)}</a> – ${esc(p.credit)}`).join('; ')}.</p>
-    <p>The Earth: NASA <a href="https://visibleearth.nasa.gov/collection/1484/blue-marble" target="_blank" rel="noopener">Blue Marble</a>; heights from <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (NASA, NOAA, USGS; EU-DEM, produced using Copernicus data and information funded by the European Union); coastlines: Natural Earth. Würzburg: buildings © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, Overture Maps Foundation (ODbL); land cover © ESA WorldCover 2021 (CC BY 4.0); contains modified Copernicus Sentinel data 2025. Grossglockner: heights © offene Daten Österreichs, Digitales Geländemodell (CC BY 3.0 AT); roads and land cover as in Würzburg; contains modified Copernicus Sentinel data 2023.</p>
+    <p>The Earth: NASA <a href="https://visibleearth.nasa.gov/collection/1484/blue-marble" target="_blank" rel="noopener">Blue Marble</a>; heights from <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (NASA, NOAA, USGS; EU-DEM, produced using Copernicus data and information funded by the European Union); coastlines: Natural Earth. Würzburg: buildings © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, Overture Maps Foundation (ODbL), and their measured shapes: Bayerische Vermessungsverwaltung – <a href="https://www.geodaten.bayern.de" target="_blank" rel="noopener">www.geodaten.bayern.de</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, changed); land cover © ESA WorldCover 2021 (CC BY 4.0); contains modified Copernicus Sentinel data 2025. Grossglockner: heights © offene Daten Österreichs, Digitales Geländemodell (CC BY 3.0 AT); roads and land cover as in Würzburg; contains modified Copernicus Sentinel data 2023.</p>
     <p>Mars: heights from the laser altimeter MOLA on Mars Global Surveyor (NASA/GSFC), colours from the Viking orbiters (NASA/JPL), both as published by <a href="https://astrogeology.usgs.gov/" target="_blank" rel="noopener">USGS Astrogeology</a>.</p>
     <p>Earth from space: land © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, changed), over NASA's Blue Marble; clouds of 20 March 2026 from NOAA's weather satellite mosaic GMGSI; lights at night: VIIRS, Light Every Night, World Bank and NOAA (CC BY 4.0, changed). Invented: the clouds near the poles, the finest detail of all clouds. Drawn larger than life: mountains (4 times as steep), the air (twice as thick), the height of the clouds.</p>
     <p>Moons, dwarf planets and Mercury, from the same place: Moon (Clementine, Lunar Reconnaissance Orbiter), Mercury (MESSENGER), Phobos (Viking), Ceres (Dawn), Io, Europa, Ganymede and Callisto (Galileo, Voyager), Enceladus and Rhea (Cassini), Triton (Voyager 2), Pluto and Charon (New Horizons). Shapes are measured on the Moon, Mercury, Ceres, Pluto and Charon. Invented: the colours of the grey pictures (after published ones), what no probe has seen of Pluto, Charon and Triton, relief on the other moons, and everything smaller than a few kilometres. The relief of Mars is drawn 1.8 times too steep from space.</p>
@@ -1975,7 +1975,7 @@ function descend(dt) {
 // the measured ground that is nearest to the ship, once it comes near enough for it to be seen
 function measureBelow(p, rel, back) {
   const d = surface.descent, u = unit(back.map((r) => r[0] * rel[0] + r[1] * rel[1] + r[2] * rel[2])), { lat, lon } = siteLatLon(u), goal = placeInReach(lat, lon - 180, 170000);
-  if (!goal || measuring || d.landing) return; if (measured?.dir === goal.dir) { d.setPlace(measured); const s = placeStart(measured, lat, lon - 180), o = offsetFrom(measured, s.lat, s.lon); loadHouses(measured, o.x, o.z, 1500); return; }
+  if (!goal || measuring || d.landing) return; if (measured?.dir === goal.dir) { d.setPlace(measured); const s = placeStart(measured, lat, lon - 180), o = offsetFrom(measured, s.lat, s.lon); loadHouses(measured, o.x, o.z, 1500); if (!LOW) loadShapes(measured, o.x, o.z, 1500); return; }
   measure(goal.dir).then((q) => { if (q && surface.descent.planet === p && !d.landing) d.setPlace(q); });
 }
 let heldAt = null, warned = false;
@@ -1988,7 +1988,7 @@ function endDescent() {
 async function landOn(i, u, layer = craft.local === 'exo' ? 'exo' : 'sun', { token = {}, top = null, view = null } = {}) {
   landing = token; visiting = null; solar.stopAging();
   const { lat, lon } = siteLatLon(u), near = layer === 'sun' && i === solar.EARTH ? placeNear(lat, lon - 180) : null;
-  const [place] = await Promise.all([near && measure(near.dir).then(async (p) => { if (p) { const o = offsetFrom(p, lat, lon - 180); await loadHouses(p, o.x, o.z, 1500); } return p; }), layer === 'sun' && (i === solar.EARTH ? solar.earthMaps : i === solar.MARS ? solar.marsMaps : solar.mapped(i)), readySurface()]);
+  const [place] = await Promise.all([near && measure(near.dir).then(async (p) => { if (p) { const o = offsetFrom(p, lat, lon - 180); await Promise.all([loadHouses(p, o.x, o.z, 1500), LOW ? null : loadShapes(p, o.x, o.z, 1200)]); } return p; }), layer === 'sun' && (i === solar.EARTH ? solar.earthMaps : i === solar.MARS ? solar.marsMaps : solar.mapped(i)), readySurface()]);
   if (token !== landing || onSurface) return;
   const L = layer === 'exo' ? exoLayer : solar;
   endDescent(); L.settle(); L.hold = true; heldAt = L.sim.t + (L.t ?? 0);

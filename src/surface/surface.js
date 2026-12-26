@@ -50,7 +50,7 @@ import { createTown } from '../earth/town.js';
 import { createRoads } from '../earth/road.js';
 import { summitIn, squaresNear, summitText, createCross } from './summits.js';
 import { createLife, waysFor } from '../earth/life.js';
-import { COVER, loadHouses } from '../earth/data.js';
+import { COVER, loadHouses, loadShapes } from '../earth/data.js';
 import { signpost, townAt } from '../earth/towns.js';
 import { yardAt, moreYards, pictureAt } from '../earth/yards.js';
 import { LAND, PLANT } from '../earth/land.js';
@@ -780,7 +780,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       if (spec.kind === 'terran' || spec.kind === 'ocean') buildTrees(world, spec);
       yield;
       if (spec.kind === 'city') { yield* buildCity(world, spec, now); yield; }
-      if (spec.place) { world.town = createTown({ at: spec.place, H: S.hf.H, low: LOW, cloudU, seed: 7, walls: LOW ? null : wallTextures(renderer, 'town') }); world.group.add(world.town.group); yield; }
+      if (spec.place) { world.town = createTown({ at: spec.place, H: S.hf.H, low: LOW, cloudU, seed: 7, walls: LOW ? null : wallTextures(renderer, 'town'), near: HIGH ? 1400 : 900 }); world.group.add(world.town.group); yield; }
       if (spec.place?.place.roads) { world.roads = createRoads({ at: spec.place, H: S.hf.H, low: LOW, cloudU }); world.group.add(world.roads); yield; }
       if (spec.name === 'Earth') { world.life = createLife({ spec, low: LOW, cloudU, shadows: SHADOWS, site: whereOnEarth, collide: spec.place ? (p, r) => { if (!S.back) S.world.town.collide(p, r); } : null, seed: 11 + Math.floor(Math.random() * 1e6) }); world.group.add(world.life.group); }
       if (spec.place?.place.land && !LOW) { plantRows(world, spec); yield; }
@@ -1747,7 +1747,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       for (const b of wd.boulders) b.update(S.pos.x, S.pos.z);
       wd.towers?.update(S.pos.x, S.pos.z);
       wd.trees?.update(S.t, S.pos.x, S.pos.z);
-      if (wd.town && !S.back) { const p = wd.place, x = S.pos.x, z = S.pos.z; if (p.place.wide && !(Math.hypot(x - S.asked?.x, z - S.asked?.z) < 300)) { S.asked = { x, z }; loadHouses(p.place, x + p.ox, z + p.oz, LOW ? 3500 : 7000); } wd.town.update(x, z); wd.planted?.forEach((r) => r.update(S.t, x, z)); if (p.place.wide) moreYards(p.place); }
+      if (wd.town && !S.back) { const p = wd.place, x = S.pos.x, z = S.pos.z; if (p.place.wide && !(Math.hypot(x - S.asked?.x, z - S.asked?.z) < 300)) { S.asked = { x, z }; loadHouses(p.place, x + p.ox, z + p.oz, LOW ? 3500 : 7000); if (!LOW) loadShapes(p.place, x + p.ox, z + p.oz, 2200); } wd.town.update(x, z); wd.planted?.forEach((r) => r.update(S.t, x, z)); if (p.place.wide) moreYards(p.place); }
       wd.creatures.update(dt, S.t, S.pos, spec.g, S.day); if (wd.life) liven(dt, alt);
       updateItems(dt);
       updateTowers(dt);

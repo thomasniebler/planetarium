@@ -1,9 +1,11 @@
-// The buildings of a real place, as boxes with roofs: footprint, direction and height come from the map (Overture Maps /
-// OpenStreetMap; heights missing there are estimated from the size), colours, windows and roof pitch are made up.
+// The buildings of a real place. Far away they are boxes with roofs, near by the walls and roofs that were surveyed (survey.js):
+// footprint, height, eaves and roof come from Bavaria's official 3D buildings; elsewhere from Overture Maps / OpenStreetMap, with
+// heights estimated from the size where they are missing and a roof pitch made up. Colours and windows are always made up.
 import * as THREE from 'three';
 import { GLSL_NOISE, patchMaterial, hash } from '../surface/noise.js';
 import { CLOUD_GLSL } from '../surface/clouds.js';
-import { fineMaterial, findCores, sortOf, hipped, OLD, HOME, FLATS, DORMER, STACK } from './facade.js';
+import { fineMaterial, findCores, sortOf, hipped, OLD, HOME, FLATS, DORMER, STACK, PALACE } from './facade.js';
+import { USE, houseOf, outline, furniture, Shell } from './survey.js';
 
 const CHUNK = 1000, CELL = 40;
 const key = (i, j) => i * 73856093 ^ j * 19349663;
@@ -65,35 +67,63 @@ function shapes() {
 
 // at: from placeAt; H: height of the ground. Returns what surface.js and car.js need. The houses are put up in squares of
 // CHUNK metres: those within reach of (x, z), nearest first, and those far behind are taken down again (update).
-export function createTown({ at, H, low, cloudU = {}, seed = 1, walls = null, x = 0, z = 0 }) {
+// near: up to which distance the surveyed shapes are drawn, m
+export function createTown({ at, H, low, cloudU = {}, seed = 1, walls = null, x = 0, z = 0, near = 1000 }) {
   const group = new THREE.Group(), geo = shapes(), [wallM, roofM] = ['wall', 'roof'].map((k) => (walls ? fineMaterial(k, cloudU, walls) : material(k, low, null, cloudU)));
-  const reach = low ? 3500 : 9000, fine = low ? 1200 : 4500, trims = walls ? 700 : 0, chunks = new Map(), grid = new Map(), taken = new Set(); let list = [], job = null, look = 0;
+  const reach = low ? 3500 : 9000, fine = low ? 1200 : 4500, trims = walls ? 700 : 0, true_ = walls ? near : 0, chunks = new Map(), grid = new Map(), taken = new Set(); let list = [], job = null, look = 0;
+  const [realWall, realRoof] = walls ? ['wall', 'roof'].map((k) => fineMaterial(k, cloudU, walls, true)) : [], cores = [], solid = new Map();
   // the houses that are known by now, dealt out to the squares they stand in
   function take(id, houses) {
-    if (taken.has(id)) return; taken.add(id); findCores(houses);
+    if (taken.has(id)) return; taken.add(id); const core = findCores(houses); if (core) cores.push(core);
     for (const b of houses) {
       const X = b.x - at.ox, Z = b.z - at.oz, i = Math.floor(X / CHUNK), j = Math.floor(Z / CHUNK), k = `${i},${j}`; if (Math.hypot(X, Z) < 30) continue;
-      if (!chunks.has(k)) chunks.set(k, { x: (i + 0.5) * CHUNK, z: (j + 0.5) * CHUNK, all: [], up: null, level: 0, extra: null });
-      const c = chunks.get(k); c.all.push(b); if (c.up) c.level = 0;      // (more of them have arrived: once again)
+      const c = chunkAt(k, i, j); c.all.push(b); if (c.up) c.level = 0;      // (more of them have arrived: once again)
     }
   }
-  const sync = () => { take('', at.place.houses); for (const [k, l] of at.place.tiles) take(k, l); };
+  function chunkAt(k, i, j) { if (!chunks.has(k)) chunks.set(k, { x: (i + 0.5) * CHUNK, z: (j + 0.5) * CHUNK, all: [], up: null, level: 0, extra: null, shapes: [], real: null }); return chunks.get(k); }
+  // surveyed houses, the same way
+  function takeShapes(id, s) {
+    if (taken.has(id)) return; taken.add(id);
+    for (let n = 0; n < s.n; n++) { const X = s.x[n] - at.ox, Z = s.z[n] - at.oz, i = Math.floor(X / CHUNK), j = Math.floor(Z / CHUNK); if (Math.hypot(X, Z) >= 30) chunkAt(`${i},${j}`, i, j).shapes.push([s, n]); }
+  }
+  const sync = () => { take('', at.place.houses); for (const [k, l] of at.place.tiles) take(k, l); if (walls && at.place.shapes) for (const [k, s] of at.place.shapes) takeShapes('s' + k, s); };
+  // have all the surveyed squares arrived that this one touches?
+  function known(c) {
+    const m = at.place.surveyed?.tiles, T = at.place.surveyed?.tileM; if (!m || !walls || !c.shapes.length) return false; const h = CHUNK / 2 - 1;
+    for (const u of [-h, h]) for (const v of [-h, h]) { const k = `${Math.floor((c.x + at.ox + u) / T)},${Math.floor((c.z + at.oz + v) / T)}`; if (m[k] && !taken.has('s' + k)) return false; }
+    return true;
+  }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), sc = new THREE.Vector3();
-  // one square; level 1: without sheds and garages, which are not worth their triangles far away, 2: with them
-  function* raise(c, level) {
-    const own = []; let n = 0;
-    for (const b of c.all) {
+  // one square; level 1: without sheds and garages, which are not worth their triangles far away, 2: with them, 3: as surveyed
+  function* raise(c0, level) {
+    const own = [], real = level === 3 ? [] : null, shells = new Map(); let n = 0;
+    for (const b of c0.all) {
       if (level < 2 && b.l * b.w < (low ? 90 : 50)) continue; if (++n % 60 === 0) yield;
       const x = b.x - at.ox, z = b.z - at.oz, c = Math.cos(b.a), s = Math.sin(b.a);
       let lo = Infinity, hi = -Infinity;
       for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const h = Math.max(at.water ?? -1e9, H(x + (u * b.l * c - v * b.w * s) / 2, z + (u * b.l * s + v * b.w * c) / 2)); lo = Math.min(lo, h); hi = Math.max(hi, h); }
-      const rise = b.kind === 1 ? 0 : Math.min(b.h * 0.55, b.w / 2 * (b.kind === 2 ? 1.5 : 0.85 + 0.25 * hash(Math.round(b.x), Math.round(b.z), seed)));
-      const o = { x, z, l: b.l, w: b.w, c, s, y: lo - 0.5, eaves: (lo + hi) / 2 + b.h - rise, rise, kind: b.kind };
+      const rise = b.kind === 1 ? 0 : b.eaves !== undefined ? b.h - b.eaves : Math.min(b.h * 0.55, b.w / 2 * (b.kind === 2 ? 1.5 : 0.85 + 0.25 * hash(Math.round(b.x), Math.round(b.z), seed)));
+      if (b.eaves !== undefined) hi = lo + 0.4 * (hi - lo);      // (measured from the lowest corner)
+      const o = { of: c0, real: !b.alone, x, z, l: b.l, w: b.w, c, s, y: lo - 0.5, eaves: (lo + hi) / 2 + b.h - rise, rise, kind: b.kind };
       o.top = o.eaves + rise; if (walls) { o.id = hash(Math.round(b.x), Math.round(b.z), seed + 1); o.sort = sortOf(b); o.foot = (hi - lo) / 2 + 0.5; o.hip = rise > 0 && hipped(b, o.sort, seed); } own.push(o);
     }
-    yield; const holder = new THREE.Group(), add = adder(holder);
-    add(geo.walls, wallM, own, (o) => { p.set(o.x, o.y, o.z); sc.set(o.l, o.eaves - o.y, o.w); });
-    const all = own.filter((o) => o.rise > 0), pitched = all.filter((o) => !o.hip), hips = all.filter((o) => o.hip), over = low ? 0 : 0.7;            // eaves stick out a little
+    const holder = new THREE.Group(), add = adder(holder), boxes = real ? own.filter((o) => !o.real) : own;
+    if (real) {
+      for (const [s, i] of c0.shapes) {
+        const h = houseOf(s, i), x = s.x[i] - at.ox, z = s.z[i] - at.oz, foot = outline(h), use = s.use[i]; if (++n % 12 === 0) yield; if (foot.length < 12) continue;
+        let lo = Infinity, hi = -Infinity, r = 0, area = 0, tall = Infinity, top = 0;
+        for (let k = 0; k < foot.length; k += 4) { const y = Math.max(at.water ?? -1e9, H(x + foot[k], z + foot[k + 1])); lo = Math.min(lo, y); hi = Math.max(hi, y); r = Math.max(r, Math.hypot(foot[k], foot[k + 1])); area += (foot[k] * foot[k + 3] - foot[k + 2] * foot[k + 1]) / 2; }
+        for (const g of h.rings) if (g.what === 0) for (const k of g.at) { tall = Math.min(tall, h.p[k][1]); top = Math.max(top, h.p[k][1]); }
+        const b = { use, area: Math.abs(area), h: top, eaves: tall, kind: top - tall < 0.9 ? 1 : 0, core: cores.some((f) => f(s.x[i], s.z[i])) }, y = lo + 0.2 * (hi - lo);
+        const o = { of: c0, x, z, y, r, foot, use, low: lo - 0.6, eaves: y + tall, top: y + top, id: hash(Math.round(s.x[i]), Math.round(s.z[i]), seed + 1), sort: sortOf(b), s, i };
+        while (o.sort === PALACE && (o.id * 97.31 + 0.618034) % 1 < 0.84) o.id = (o.id + 0.0137) % 1;      // (slate roofs: pickT(1.0) in facade.js)
+        const k = `${x < c0.x},${z < c0.z}`; if (!shells.has(k)) shells.set(k, new Shell()); shells.get(k).add(o, h, H, use === USE.canopy); real.push(o);
+      }
+      for (const shell of shells.values()) { yield; shell.build().forEach((g, k) => { if (!g) return; const m = new THREE.Mesh(g, k ? realRoof : realWall); m.castShadow = m.receiveShadow = true; m.userData.own = true; holder.add(m); }); }
+    }
+    yield;
+    add(geo.walls, wallM, boxes, (o) => { p.set(o.x, o.y, o.z); sc.set(o.l, o.eaves - o.y, o.w); });
+    const all = boxes.filter((o) => o.rise > 0), pitched = all.filter((o) => !o.hip), hips = all.filter((o) => o.hip), over = low ? 0 : 0.7;            // eaves stick out a little
     add(geo.gable, roofM, pitched, (o) => { p.set(o.x, o.eaves - over * o.rise / o.w, o.z); sc.set(o.l + over, o.rise * (1 + over / o.w), o.w + over); });
     add(geo.ends, wallM, pitched, (o) => { p.set(o.x, o.eaves, o.z); sc.set(o.l, o.rise, o.w); }, 10);
     if (hips.length) {
@@ -101,9 +131,9 @@ export function createTown({ at, H, low, cloudU = {}, seed = 1, walls = null, x 
       add(geo.gable, roofM, hips, (o) => { p.set(o.x, y(o), o.z); sc.set(L(o), h(o), W(o)); });
       for (const k of [1, -1]) add(geo.hip, roofM, hips, (o) => { p.set(o.x + k * o.c * L(o) / 2, y(o), o.z + k * o.s * L(o) / 2); sc.set(W(o) / 2, h(o), W(o)); }, 0, k < 0 ? Math.PI : 0);
     }
-    add(geo.lid, roofM, own.filter((o) => o.rise <= 0), (o) => { p.set(o.x, o.eaves, o.z); sc.set(o.l, 1, o.w); });
-    fell(c); c.up = holder; c.own = own; c.level = level; group.add(holder); list = null;
-    for (const o of own) eachCell(o, (g) => { if (!grid.has(g)) grid.set(g, []); grid.get(g).push(o); });
+    add(geo.lid, roofM, boxes.filter((o) => o.rise <= 0), (o) => { p.set(o.x, o.eaves, o.z); sc.set(o.l, 1, o.w); });
+    fell(c0); c0.up = holder; c0.own = own; c0.real = real; c0.level = level; group.add(holder); list = null;
+    enter(grid, own); if (real) enter(solid, real);
   }
   // adds instances of a shape to `holder`; set(o) puts p and sc, sort is added to the sort of house, turned: about the vertical
   function adder(holder) {
@@ -118,17 +148,22 @@ export function createTown({ at, H, low, cloudU = {}, seed = 1, walls = null, x 
   }
   // chimneys and dormer windows, only for the squares close by
   function* furnish(c) {
-    const holder = new THREE.Group(), add = adder(holder), stacks = [], dormers = [];
+    const holder = new THREE.Group(), add = adder(holder), stacks = [], dormers = []; let n = 0;
+    for (const o of c.real ?? []) {
+      if (o.use === USE.canopy) { const t = o.foot; for (let k = 0; k < t.length; k += 4) if (Math.hypot(t[k + 2] - t[k], t[k + 3] - t[k + 1]) > 1.5) stacks.push({ ...o, c: 1, s: 0, u: t[k] * 0.96, v: t[k + 1] * 0.96, a: 0.14, from: o.low, to: o.eaves, sort: STACK, eaves: o.eaves, foot: 0.5 }); continue; }
+      if (o.sort !== OLD && o.sort !== HOME && o.sort !== FLATS) continue; if (++n % 40 === 0) yield; furniture({ ...o, foot: 0.5 }, houseOf(o.s, o.i), (k) => hash(k, Math.round(o.id * 1e6), seed + 9), { stacks, dormers });
+    }
+    for (const o of stacks) o.sort = STACK; for (const o of dormers) o.sort = DORMER;
     for (const o of c.own) {
-      if (o.rise < 1.6 || (o.sort !== OLD && o.sort !== HOME && o.sort !== FLATS)) continue; const r = (k) => hash(k, Math.round(o.id * 1e6), seed + 9), ridge = (o.hip ? o.l - o.w : o.l) - 1.6, steep = o.rise / (o.w / 2);
+      if ((c.real && o.real) || o.rise < 1.6 || (o.sort !== OLD && o.sort !== HOME && o.sort !== FLATS)) continue; const r = (k) => hash(k, Math.round(o.id * 1e6), seed + 9), ridge = (o.hip ? o.l - o.w : o.l) - 1.6, steep = o.rise / (o.w / 2);
       if (r(1) < 0.8) for (let k = 0; k < (o.l > 16 ? 2 : 1); k++) stacks.push({ ...o, sort: STACK, u: (r(2 + k) - 0.5) * Math.max(0, ridge), v: (r(4 + k) < 0.5 ? -1 : 1) * Math.min(0.8, o.w * 0.1), a: 0.45 + 0.25 * r(6) });
       const front = 0.9, high = 1.35, room = o.rise - front - high - 0.9; if (room < 0 || ridge < 2 || steep < 0.65 || r(7) > (o.sort === OLD ? 0.6 : 0.3)) continue;
       const n = Math.max(1, Math.min(6, Math.floor(ridge / (o.sort === OLD ? 3.4 : 4.6)))), both = r(8) < 0.6;
       for (let k = 0; k < n; k++) for (const e of both ? [1, -1] : [r(9) < 0.5 ? 1 : -1]) dormers.push({ ...o, sort: DORMER, u: ((k + 0.5) / n - 0.5) * ridge, e, front, high, deep: (high + 0.5) / steep, out: o.w / 2 - front / steep, wide: 1.25 + 0.4 * r(10) });
     }
     yield; const at = (o, u, v, y) => p.set(o.x + u * o.c - v * o.s, y, o.z + u * o.s + v * o.c);
-    add(geo.walls, wallM, stacks, (o) => { const y = o.eaves + o.rise * 0.55; at(o, o.u, o.v, y); sc.set(o.a, o.top + 0.75 - y, o.a); });
-    add(geo.lid, roofM, stacks, (o) => { at(o, o.u, o.v, o.top + 0.75); sc.set(o.a + 0.1, 1, o.a + 0.1); });
+    add(geo.walls, wallM, stacks, (o) => { const y = o.from ?? o.eaves + o.rise * 0.55; at(o, o.u, o.v, y); sc.set(o.a, (o.to ?? o.top + 0.75) - y, o.a); });
+    add(geo.lid, roofM, stacks, (o) => { at(o, o.u, o.v, o.to ?? o.top + 0.75); sc.set(o.a + 0.1, 1, o.a + 0.1); });
     // (turned by a right angle: their long side points out of the roof)
     for (const e of [1, -1]) {
       const own = dormers.filter((o) => o.e === e), turned = -e * Math.PI / 2, mid = (o, more, y) => at(o, o.u, e * (o.out - o.deep / 2 + more / 2), y);
@@ -140,31 +175,33 @@ export function createTown({ at, H, low, cloudU = {}, seed = 1, walls = null, x 
     }
   }
   function bare(c) { if (!c.extra) return; c.extra.removeFromParent(); clear(c.extra); c.extra = null; }
-  const clear = (g) => g.traverse((m) => { if (m.isInstancedMesh) { m.dispose(); if (walls) m.geometry.dispose(); } });
+  const clear = (g) => g.traverse((m) => { if (m.userData.own) m.geometry.dispose(); if (m.isInstancedMesh) { m.dispose(); if (walls) m.geometry.dispose(); } });
   function eachCell(o, f) {
-    const r = Math.hypot(o.l, o.w) / 2;
+    const r = o.r ?? Math.hypot(o.l, o.w) / 2;
     for (let i = Math.floor((o.x - r) / CELL); i <= Math.floor((o.x + r) / CELL); i++) for (let j = Math.floor((o.z - r) / CELL); j <= Math.floor((o.z + r) / CELL); j++) f(key(i, j));
   }
+  const enter = (map, own) => { for (const o of own) eachCell(o, (g) => { if (!map.has(g)) map.set(g, []); map.get(g).push(o); }); };
   function fell(c) {
     if (!c.up) return; c.up.removeFromParent(); clear(c.up); bare(c);
-    for (const o of c.own) eachCell(o, (g) => { const l = grid.get(g), i = l ? l.indexOf(o) : -1; if (i >= 0) { l[i] = l.at(-1); l.pop(); if (!l.length) grid.delete(g); } });
-    c.up = c.own = null; c.level = 0; list = null;
+    for (const [map, own] of [[grid, c.own], [solid, c.real ?? []]]) for (const o of own) eachCell(o, (g) => { const l = map.get(g), i = l ? l.indexOf(o) : -1; if (i >= 0) { l[i] = l.at(-1); l.pop(); if (!l.length) map.delete(g); } });
+    c.up = c.own = c.real = null; c.level = 0; list = null;
   }
-  const work = (c, level) => (level === 3 ? furnish(c) : raise(c, level));
+  const work = (c, level) => (level === 4 ? furnish(c) : raise(c, level));
   // the square that is missing most, from (x, z): [square, level]
   function next(x, z) {
     let best = null, d = Infinity;
     for (const c of chunks.values()) {
-      const e = Math.max(0, Math.hypot(c.x - x, c.z - z) - 0.7 * CHUNK), want = e < fine ? 2 : e < reach ? 1 : 0;
+      const e = Math.max(0, Math.hypot(c.x - x, c.z - z) - 0.7 * CHUNK), want = e < true_ && known(c) ? 3 : e < fine ? 2 : e < reach ? 1 : 0;
       if (c.up && e > reach + 1500) { fell(c); continue; }
+      if (c.level === 3 && e > true_ + 400) c.level = 0;      // (far behind: boxes will do again)
       if (want > c.level && e < d) { d = e; best = [c, want]; }
-      if (e > 2 * trims) bare(c); else if (c.level === 2 && !c.extra && e < trims && e < d) { d = e; best = [c, 3]; }
+      if (e > 2 * trims) bare(c); else if (c.level >= want && c.level >= 2 && !c.extra && e < trims && e < d) { d = e; best = [c, 4]; }
     }
     return best;
   }
   function* fill(x, z) { sync(); for (let n; (n = next(x, z));) { yield* work(...n); yield; } }
   for (const _ of fill(x, z));
-  roofM.side = THREE.DoubleSide;
+  for (const m of [roofM, realRoof]) if (m) m.side = THREE.DoubleSide;
   const around = (x, z) => grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? [];
   return {
     group, get list() { return (list ??= [...chunks.values()].flatMap((c) => c.own ?? [])); }, sync,
@@ -177,13 +214,14 @@ export function createTown({ at, H, low, cloudU = {}, seed = 1, walls = null, x 
     // the one that the houses are counted in from now on (home: from the last such one, as rows), their numbers, too
     carry(M, Q, home = null) {
       job = null; look = 0; for (const c of chunks.values()) for (const g of [c.up, c.extra]) if (g) { g.position.applyMatrix4(M); g.quaternion.premultiply(Q); g.updateMatrixWorld(true); }
-      if (home) for (const c of chunks.values()) for (const o of c.own ?? []) { const d = home[1][0] * o.x + home[1][1] * o.y + home[1][2] * o.z + home[1][3] - o.y; o.y += d; o.eaves += d; o.top += d; if (o.posts) o.posts = null; }
+      if (home) for (const c of chunks.values()) for (const o of [...(c.own ?? []), ...(c.real ?? [])]) { const d = home[1][0] * o.x + home[1][1] * o.y + home[1][2] * o.z + home[1][3] - o.y; o.y += d; o.eaves += d; o.top += d; if (o.low) o.low += d; if (o.posts) o.posts = null; }
     },
-    setDay(d) { wallM.userData.u.uDay.value = d; },
+    setDay(d) { for (const m of [wallM, realWall]) if (m) m.userData.u.uDay.value = d; },
     // push a walker (radius r) out of the walls
     collide(v, r = 0.35) {
+      for (const o of solid.get(key(Math.floor(v.x / CELL), Math.floor(v.z / CELL))) ?? []) if (v.y <= o.top && o.use !== USE.canopy) keepOut(v, o, r);
       for (const o of around(v.x, v.z)) {
-        if (v.y > o.top) continue;
+        if (v.y > o.top || (o.real && o.of.real)) continue;
         const dx = v.x - o.x, dz = v.z - o.z, a = dx * o.c + dz * o.s, b = -dx * o.s + dz * o.c, A = o.l / 2 + r, B = o.w / 2 + r;
         if (Math.abs(a) >= A || Math.abs(b) >= B) continue;
         const ea = A - Math.abs(a), eb = B - Math.abs(b), na = ea < eb ? Math.sign(a || 1) * A : a, nb = ea < eb ? b : Math.sign(b || 1) * B;
@@ -196,7 +234,7 @@ export function createTown({ at, H, low, cloudU = {}, seed = 1, walls = null, x 
       const steps = Math.min(400, Math.ceil(max / 15)), seen = new Set();
       for (let n = 0; n <= steps && (best === null || n * 15 < best + 30); n++) {
         for (const o of around(from.x + dir.x * n * 15, from.z + dir.z * n * 15)) {
-          if (seen.has(o)) continue; seen.add(o);
+          if (seen.has(o) || (o.real && o.of.real)) continue; seen.add(o);
           const dx = from.x - o.x, dz = from.z - o.z, P = [dx * o.c + dz * o.s, from.y, -dx * o.s + dz * o.c], D = [dir.x * o.c + dir.z * o.s, dir.y, -dir.x * o.s + dir.z * o.c];
           const lo = [-o.l / 2, o.y, -o.w / 2], hi = [o.l / 2, o.eaves + o.rise / 2, o.w / 2];
           let t0 = 0, t1 = best ?? max;
@@ -206,6 +244,13 @@ export function createTown({ at, H, low, cloudU = {}, seed = 1, walls = null, x 
             t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b));
           }
           if (t0 <= t1 && t0 > 0 && t0 < max) best = t0;
+        }
+        for (const o of solid.get(key(Math.floor((from.x + dir.x * n * 15) / CELL), Math.floor((from.z + dir.z * n * 15) / CELL))) ?? []) {
+          if (seen.has(o) || o.use === USE.canopy) continue; seen.add(o); const t = o.foot, X = from.x - o.x, Z = from.z - o.z;
+          for (let k = 0; k < t.length; k += 4) {
+            const ex = t[k + 2] - t[k], ez = t[k + 3] - t[k + 1], det = dir.x * ez - dir.z * ex; if (Math.abs(det) < 1e-9) continue; const px = t[k] - X, pz = t[k + 1] - Z, d = (px * ez - pz * ex) / det, f = (px * dir.z - pz * dir.x) / det, y = from.y + d * dir.y;
+            if (f >= 0 && f <= 1 && d > 0 && d < (best ?? max) && y > o.low && y < (o.eaves + o.top) / 2) best = d;
+          }
         }
       }
       return best;
@@ -222,8 +267,20 @@ export function createTown({ at, H, low, cloudU = {}, seed = 1, walls = null, x 
       }
       return out;
     },
-    dispose() { for (const g of Object.values(geo)) g.dispose(); wallM.dispose(); roofM.dispose(); },
+    dispose() { for (const c of chunks.values()) if (c.up) clear(c.up); for (const g of Object.values(geo)) g.dispose(); for (const m of [wallM, roofM, realWall, realRoof]) m?.dispose(); },
   };
+}
+// v out of the outline of a surveyed house, and r away from its walls
+export function keepOut(v, o, r) {
+  const X = v.x - o.x, Z = v.z - o.z, t = o.foot; if (Math.hypot(X, Z) > o.r + r) return; let on = false, d = Infinity, px = 0, pz = 0, nx = 0, nz = 0;
+  for (let k = 0; k < t.length; k += 4) {
+    const ax = t[k], az = t[k + 1], ex = t[k + 2] - ax, ez = t[k + 3] - az; if (az > Z !== az + ez > Z && X < ex * (Z - az) / ez + ax) on = !on;
+    const f = Math.max(0, Math.min(1, ((X - ax) * ex + (Z - az) * ez) / (ex * ex + ez * ez || 1))), qx = ax + f * ex, qz = az + f * ez, e = Math.hypot(X - qx, Z - qz); if (e < d) { d = e; px = qx; pz = qz; nx = -ez; nz = ex; }
+  }
+  if (!on && d >= r) return;
+  // (exactly on the wall: outwards, which is to the right of its way round)
+  if (d < 1e-6) { const l = Math.hypot(nx, nz) || 1; v.x = o.x + px + nx * r / l; v.z = o.z + pz + nz * r / l; return; }
+  const l = d || 1, k = (on ? -1 : 1) * r / l; v.x = o.x + px + (X - px) * k; v.z = o.z + pz + (Z - pz) * k;
 }
 function posts(o) {
   const r = o.w / 2, n = Math.max(1, Math.ceil((o.l - o.w) / r) + 1), out = [];

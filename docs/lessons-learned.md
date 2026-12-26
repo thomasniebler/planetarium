@@ -448,3 +448,14 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: dark lines between tiles** were the side faces of neighbours a few centimetres higher. Their normals now point up, like those of the top.
 - **Left over:** borders between two crops run in steps of 2 x 4 m, which one sees from above.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates. It is June all year.
+
+## 2026-12-26 · LL-60: The town had its real streets and somebody else's houses (Claude)
+
+- **What:** the houses round Würzburg were boxes: true footprints, but two thirds of the heights guessed and every roof made up. The cathedral was a barn. Bavaria gives away its official 3D buildings (LoD2, CC BY 4.0), with every wall and roof as surveyed. 162,500 of them now stand there, and one recognises the cathedral, the Residence and the fortress.
+- **Decision: polygons in the file, triangles in the browser.** Gigabytes of CityGML become 15 MB in squares of 2 km when a house is a list of corners (2 cm steps) and rings that point at them. Shared corners also tell which edge of a roof is an eave, a gable or a joint, so the overhang and the gutters are worked out while drawing.
+- **Decision: boxes stay for what is far away, for the car and for low quality,** but cut from the same outlines, with measured eaves and ridges, so that the change at 0.9 to 1.4 km is hard to see.
+- **The register also knows the use.** Garage, church, canopy, city wall: less guessing from the size what a building is.
+- **Windows only where there is a wall to see.** For each wall the build looks 30 cm outside it whether the house next door stands there, and up to what height.
+- **Trap: a new file with the name of an old one.** `src/earth/shapes.js` already held the outlines of the cars; writing the new module over it broke the page. `git status` showed it as changed instead of new. Look before choosing a name.
+- **Cost:** 1.1 million triangles in and round the town became 1.8 million. After a jump of 2 km all the squares that are missing take up to 0.8 s of computing, spread over the pictures (in this container, without a graphics card).
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates. The ground still has heights every 25 m, so a house on a slope can stand somewhat too high or too low.
