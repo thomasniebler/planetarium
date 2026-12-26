@@ -67,7 +67,7 @@ const SECTIONS = [
       <tr><td>B</td><td>blow up the selected star (supernova)</td></tr>
       <tr><td>F</td><td>take the spaceship</td></tr>
       <tr><td>J</td><td>take the spaceship and fly to the selected thing by itself</td></tr>
-      <tr><td>M</td><td>sound on / off</td></tr>
+      <tr><td>M</td><td>sound and music on / off (<i>View</i> has the music alone)</td></tr>
     </table>
     <p>Close to the Sun (within 2,000 AU) you are in the Solar system: real gravity between the Sun, the planets, their moons
     and the dwarf planets, with the asteroid and Kuiper belts. Further out the real sky takes over: 119,000 stars from the
@@ -189,6 +189,7 @@ const SECTIONS = [
       <tr><td>S in the air</td><td>dive back to the ground</td></tr>
       <tr><td>C</td><td>view: behind, cockpit, wheel</td></tr>
       <tr><td>L / R</td><td>lights / back on its wheels</td></tr>
+      <tr><td>Q</td><td>the radio's next station (with the sound on, M). Get out and it goes on playing, but not where there is no air</td></tr>
       <tr><td>E</td><td>get out</td></tr>
     </table>
     <h4>The bucket list</h4>
@@ -300,7 +301,7 @@ const SECTIONS = [
       <tr><td>Black hole</td><td>Sagittarius A* and its disc</td></tr>
       <tr><td>The universe</td><td>galaxy surveys, the cosmic web, all we can see, back to the Big Bang</td></tr>
       <tr><td>Physics, Starting conditions, Time</td><td>the galaxy simulation of the Local Group</td></tr>
-      <tr><td>View</td><td>brightness, labels, sound, VR</td></tr>
+      <tr><td>View</td><td>brightness, labels, music and its volume, VR</td></tr>
     </table>
     <p>The bottom-left shows facts about whatever is selected: distance, size, temperature, its planets, how old its light is.</p>`],
   ['real', 'What is real, what is made up', `

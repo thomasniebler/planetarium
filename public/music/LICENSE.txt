@@ -1,0 +1,89 @@
+Recordings in this folder, who made them, and under which licence. All of them may be used commercially if the performers are named; the files
+under CC BY-SA stay under that licence, also in the form they have here. The compositions are in the public domain, except METVSE Project's own.
+
+Changed for this page: silence at the ends cut, loudness evened out, peaks limited, encoded again as MP3 (ffmpeg).
+
+vivaldi-larghetto.mp3
+    Vivaldi: Motet for soprano, larghetto
+    Cristina Piccardi (soprano), Advent Chamber Orchestra
+    CC BY-SA 3.0 US  https://creativecommons.org/licenses/by-sa/3.0/us/
+    https://archive.org/details/Selections_from_the_December_2006_Concert-12520
+
+spohr-wiegenlied.mp3
+    Spohr: Wiegenlied
+    Montserrat Alavedra (soprano), William McColl, Joseph Levine
+    CC BY-SA 2.0  https://creativecommons.org/licenses/by-sa/2.0/
+    https://commons.wikimedia.org/wiki/File:Louis_Spohr_-_Wiegenlied.ogg
+
+mozart-laudate-dominum.mp3
+    Mozart: Laudate Dominum
+    Cristina Piccardi (soprano), Advent Chamber Orchestra and Choir
+    CC BY-SA 3.0 US  https://creativecommons.org/licenses/by-sa/3.0/us/
+    https://archive.org/details/Selections_from_the_December_2006_Concert-12520
+
+spohr-sei-still.mp3
+    Spohr: Sei still, mein Herz
+    Montserrat Alavedra (soprano), William McColl, Joseph Levine
+    CC BY-SA 2.0  https://creativecommons.org/licenses/by-sa/2.0/
+    https://commons.wikimedia.org/wiki/File:Louis_Spohr_-_Sei_Still_Mein_Herz.ogg
+
+handel-how-beautiful.mp3
+    Handel: How beautiful are the feet
+    Cristina Piccardi (soprano), Advent Chamber Orchestra
+    CC BY-SA 3.0 US  https://creativecommons.org/licenses/by-sa/3.0/us/
+    https://archive.org/details/Selections_from_the_December_2006_Concert-12520
+
+metvse-evil.mp3
+    Evil Inside
+    METVSE Project
+    CC BY 3.0  https://creativecommons.org/licenses/by/3.0/
+    https://archive.org/details/metvse2
+
+metvse-apokalupsis.mp3
+    Apokalupsis
+    METVSE Project
+    CC BY 3.0  https://creativecommons.org/licenses/by/3.0/
+    https://archive.org/details/metvseproject
+
+metvse-euphobia.mp3
+    Crushing the Euphobia
+    METVSE Project
+    CC BY 3.0  https://creativecommons.org/licenses/by/3.0/
+    https://archive.org/details/metvse2
+
+metvse-doomsday.mp3
+    Doomsday 666
+    METVSE Project
+    CC BY 3.0  https://creativecommons.org/licenses/by/3.0/
+    https://archive.org/details/metvseproject
+
+metvse-soldier.mp3
+    Haunted Soldier
+    METVSE Project
+    CC BY 3.0  https://creativecommons.org/licenses/by/3.0/
+    https://archive.org/details/metvse2
+
+metvse-nightmare.mp3
+    Chased by Nightmare
+    METVSE Project
+    CC BY 3.0  https://creativecommons.org/licenses/by/3.0/
+    https://archive.org/details/metvseproject
+
+handel-queen-of-sheba.mp3
+    Handel: Arrival of the Queen of Sheba
+    Advent Chamber Orchestra
+    CC BY-SA 3.0 US  https://creativecommons.org/licenses/by-sa/3.0/us/
+    https://archive.org/details/Selections_from_the_November_2006_Concert-12521
+
+bach-brandenburg-3.mp3
+    Bach: Brandenburg Concerto No. 3, allegro
+    Advent Chamber Orchestra
+    CC BY-SA 3.0 US  https://creativecommons.org/licenses/by-sa/3.0/us/
+    https://archive.org/details/Selections_from_the_December_2006_Concert-12520
+
+Notes
+- Advent Chamber Orchestra: Selections from the November and December 2006 concerts, published under the EFF Open Audio License, which its
+  publisher states is interchangeable with CC BY-SA. Musical director Roxanna Pavel Goldstein, choir director Gabriel Pavel.
+- Spohr, from the Sechs deutsche Lieder: soprano, clarinet (William McColl) and fortepiano (Joseph Levine). The Al Goldstein collection
+  in the Pandora Music repository at ibiblio.org; the copies used here come from https://archive.org/details/vaibhav-archive-music-alavedra-mccoll-levine
+- METVSE Project (Masa Eto): "Thrashmental" 1 and 2, with sound samples from the Freesound Project.
