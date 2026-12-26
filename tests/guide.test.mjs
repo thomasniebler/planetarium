@@ -4,7 +4,7 @@ import { GUIDES, arrowAt, createSteps, farText } from '../src/guide.js';
 import { IDEAS } from '../src/ideas.js';
 
 test('every idea leads on: first hint, small goal, last words', () => {
-  for (const { id } of IDEAS) if (id !== 'frontier') assert.ok(GUIDES[id], `${id} has no guide`);      // (the frontier counts its own three goals)
+  for (const { id } of IDEAS) if (!['frontier', 'bench'].includes(id)) assert.ok(GUIDES[id], `${id} needs its first steps in src/guide.js`);      // (these two are views of their own and say themselves what to do)
   for (const [id, g] of Object.entries(GUIDES)) {
     assert.ok(g.steps.length >= 2, id); if (id !== 'expedition') assert.ok(g.end, id);
     for (const s of g.steps) for (const touch of [true, false]) {
