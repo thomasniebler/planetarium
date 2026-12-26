@@ -24,13 +24,14 @@ const renderer = () => ({
 });
 
 // t: the test, after which the page is gone again. Returns the surface and what its panel has shown.
-export async function surfaceForTest(t) {
+export async function surfaceForTest(t, more = {}) {      // more: further options of createSurface
   const put = { document: { createElement: element, createElementNS: element, body: element(), querySelector: () => null, addEventListener: nop, removeEventListener: nop, pointerLockElement: null },
     addEventListener: nop, removeEventListener: nop, innerWidth: 800, innerHeight: 600, devicePixelRatio: 1 }, before = {};
   for (const k in put) { before[k] = Object.getOwnPropertyDescriptor(globalThis, k); Object.defineProperty(globalThis, k, { value: put[k], configurable: true, writable: true }); }
   let seed = 7; const dice = Math.random; Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;      // the same every time
   if (!globalThis.window) { put.window = 1; globalThis.window = globalThis; }
   t.after(() => { Math.random = dice; for (const k in put) { delete globalThis[k]; if (before[k]) Object.defineProperty(globalThis, k, before[k]); } });
+  const { chooseShip } = await import('../../src/surface/gliders.js'); chooseShip('rocket');      // (it is built on the spot; the gliders would have to fetch their files)
   const { createSurface } = await import('../../src/surface/surface.js'), panels = [];
-  return { surface: createSurface({ renderer: renderer(), hud: { say: nop, setPanel: (html) => panels.push(html) }, low: true }), panels };
+  return { surface: createSurface({ renderer: renderer(), hud: { say: nop, setPanel: (html) => panels.push(html) }, low: true, ...more }), panels };
 }

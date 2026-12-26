@@ -245,7 +245,7 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
     const flat = (o, z = 'z') => { if (!o) return; v.set(o.x, 0, o[z]); v.y = gas ? 0 : hf.frame.sag(v.x, v.z); const x = m[0][0] * v.x + m[0][2] * v.z + m[0][3]; o[z] = m[2][0] * v.x + m[2][2] * v.z + m[2][3]; o.x = x; };
     for (const h of new Set(list.map((c) => c.herd))) if (h) { flat(h); flat(h.home, 'y'); }
     for (const c of list) {
-      const p = c.obj.position, y = p.y; move(p); if (c.floater) { move(c.home); continue; } flat(c.home, 'y'); flat(c.goal); flat(c.circle); if (c.from) move(c.from); if (c.y !== undefined) c.y += p.y - y;
+      const p = c.obj.position, y = p.y; move(p); if (c.floater) { move(c.home); continue; } flat(c.home, 'y'); flat(c.goal); flat(c.cause); flat(c.circle); if (c.from) move(c.from); if (c.y !== undefined) c.y += p.y - y;
       const b = c.body; b.x = p.x; b.y = p.y; b.z = p.z; b.yaw += turn; if (b.trail) for (const q of b.trail) { v.set(q[0], hf ? hf.frame.sag(q[0], q[1]) : 0, q[1]); q[0] = m[0][0] * v.x + m[0][1] * v.y + m[0][2] * v.z + m[0][3]; q[1] = m[2][0] * v.x + m[2][1] * v.y + m[2][2] * v.z + m[2][3]; } for (const l of b.legs) { move(l.foot); move(l.from); move(l.to); } c.obj.rotation.y = b.yaw;
     }
     const l = { x: last.x, y: 0, z: last.z }; move(l); last.x = l.x; last.z = l.z;
@@ -386,9 +386,15 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
   function sage(c, dt, player) {
     const p = c.obj.position, b = c.body, dx = player.x - p.x, dz = player.z - p.z, dp = Math.hypot(dx, dz); c.speak = Math.max(0, (c.speak ?? 0) - dt);
     Object.assign(want, { speed: 0, yaw: b.yaw, head: 'level', look: null, chew: false, hurry: false, greet: 0, speak: false, low: 0, strike: 0, gape: 0 }); look.set(player.x, player.y + 1.6, player.z);
-    const m = mind(), stance = m?.stance ?? 'calm', slow = last.v < 1.7; c.tired = Math.max(0, (c.tired ?? 0) - dt);
+    const m = c.post ? null : mind(), stance = m?.stance ?? 'calm', slow = last.v < 1.7; c.tired = Math.max(0, (c.tired ?? 0) - dt);
     // the rover, or a visitor they are afraid of: off, looking back. Whoever keeps still or comes slowly may come closer after a while
     c.calm = Math.max(0, Math.min(1, c.calm + (dp < 16 && slow ? 0.08 : last.v > 3.2 ? -0.3 : 0) * dt));
+    // somebody has planted a flag: over there, to have a word about it (src/game/reign.js)
+    if (c.cause) {
+      const cx = c.cause.x - p.x, cz = c.cause.z - p.z, d = Math.hypot(cx, cz), s = d > (c.stood ? 1.4 : 0.6) ? steer(c, Math.atan2(cx, cz), Math.min(d, 1.4)) : null; want.look = look; c.goal = null; c.stood = s === null;
+      if (s !== null) { const [y, k] = crowd(c, s); want.yaw = y; want.speed = walkSpeed(g, b.L) * k * (d > 8 ? 1.9 : 1.1) * (Math.abs(wrap(y - b.yaw)) > 0.8 ? 0.3 : 1); }
+      else { if (Math.abs(wrap(Math.atan2(dx, dz) - b.yaw)) > 0.35) want.yaw = Math.atan2(dx, dz); want.speak = !c.won; want.greet = c.won || b.t % 7 < 3 ? 1 : 0; } return;
+    }
     const keep = c.speak > 0 ? 0 : m?.rover && last.v > 4 ? 24 : stance === 'apart' ? 12 - 9.5 * c.calm : 0;
     if (dp < keep) {
       const a = steer(c, Math.atan2(-dx, -dz), 2.5); want.look = look; c.goal = null;
@@ -439,7 +445,7 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
       const b = c.body; b.x = p.x; b.z = p.z;                       // whoever pushed it (a vehicle, say) has moved it
       if (!c.alive) b.dead = true;
       else if (c.bit > 0) { c.bit -= step; b.speed *= 0.5; Object.assign(want, { speed: 0, yaw: b.yaw, strike: 1, gape: 1, head: 'run', look: look.set(player.x, player.y + 1.5, player.z) }); }
-      else if (c.kind === 'wise') { if (!folk.hostile || !warrior(c, step, player)) sage(c, step, player); } else if (c.pet) pet(c, step, player); else if (c.hunter) hunter(c, step, player); else if (c.circle) flyer(c, step, player); else animal(c, step, player);
+      else if (c.kind === 'wise') { if (!folk.hostile || !warrior(c, step, player)) sage(c, step, player); } else if (c.post) sage(c, step, player); else if (c.pet) pet(c, step, player); else if (c.hunter) hunter(c, step, player); else if (c.circle) flyer(c, step, player); else animal(c, step, player);
       b.update(step, want); if (c.circle) { if (!c.alive) { c.vy = (c.vy ?? 0) - g * step * 0.5; c.y += c.vy * step; b.fallT = Math.min(1, b.fallT + step * 0.5); if (!gas && c.y < b.y + 0.3) { c.y = b.y + 0.3; b.settled = true; } if (c.y < -90) c.obj.visible = false, b.settled = true; } p.set(b.x, c.y, b.z); } else p.set(b.x, b.y, b.z);
       if (!c.alive && !c.circle && b.fallT >= 1) { if ((c.still = (c.still ?? 0) + step) > 2.5) b.settled = true; }
       c.obj.rotation.y = b.yaw; c.pose.fresh = true;
@@ -496,7 +502,10 @@ export function createCreatures({ spec, H, low, platformR, greet, ok = () => tru
     warned = -1; for (const c of list) { if (c.floater || c.circle || c.pet || !c.alive) continue; if (c.rage > 0 || c.hunter) calmDown(c, 12); const q = c.obj.position; if (!c.hunter && !c.mother || Math.hypot(q.x - p.x, q.z - p.z) > r) continue; c.mother = false; if (!c.hunter) continue; for (let k = 0; k < 20; k++) { const a = Math.random() * 6.28, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (free(x, z, 1.5)) { settle(c, x, z); calmDown(c, 12); break; } } }
   }
 
-  return { folk: nWise ? folk : null, kidnap, adopt, hold, scatter, parley, get wild() { return Boolean(nWise && wild()); }, group, list, update, carry, setObstacles, raycast, collide, startle, kill, get ready() { return species.every((s) => s.ready); }, dispose() { gone = true; own.forEach((x) => x.dispose()); } };
+  // whoever is after the visitor thinks better of it, for so many seconds, and runs
+  function soothe(c, seconds) { calmDown(c, seconds); if (c.kind === 'alien') { c.flee = 5; c.from = { x: last.x, y: 0, z: last.z }; } }
+
+  return { folk: nWise ? folk : null, soothe, kidnap, adopt, hold, scatter, parley, get wild() { return Boolean(nWise && wild()); }, group, list, update, carry, setObstacles, raycast, collide, startle, kill, get ready() { return species.every((s) => s.ready); }, dispose() { gone = true; own.forEach((x) => x.dispose()); } };
 }
 
 // a young one of the kind g: a large head with large eyes on a small body

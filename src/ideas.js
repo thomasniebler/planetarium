@@ -2,13 +2,20 @@
 // after that from its button (and planetarium.ideas()). How each thing is started: universe.js.
 
 // kind: what one can expect of it, for the page says what is invented. wide: comes first, as a row of its own or two side
-// by side. The two of them and twelve small ones fill two, three and four columns, so phone and computer show the same. The pictures: public/ideas/<id>.webp
+// by side. The small ones fill two, three or four columns; where they do not come out even, the last row stays short. The pictures: public/ideas/<id>.webp
 export const IDEAS = [
   { id: 'expedition', title: 'Expedition into the unknown', text: 'Five minutes of air, one tank of fuel, and ruins nobody has read. Only what you bring home counts.', kind: 'a game: real worlds, invented finds', wide: true },
   { id: 'collision', title: 'Crash two galaxies', text: 'The Milky Way meets Andromeda. Do not panic, you have about four billion years to pack.', kind: 'measured start, computed star by star', wide: true },
+  { id: 'glass', title: 'The universe in a glass', text: 'Zoom into a glass of Silvaner until the galaxies come out at the bottom. Then keep going.', kind: 'true sizes, one invented shortcut' },
+  { id: 'empire', title: 'Conquer a planet', text: 'Bring a flag. Win over the locals, or marry in: Zeus did it as a swan.', kind: 'a game: real worlds, invented peoples' },
+  { id: 'backstage', title: 'Look behind the sky', text: 'The edge of the universe is painted on linen. It has a tear. Do not touch the lever.', kind: 'invented, real planets on the table' },
   { id: 'wuerzburg', title: 'Stroll through Würzburg', text: 'Vineyards, river, old town. Nobody checks tickets on the tram.', kind: 'real map, invented people' },
+  { id: 'tube', title: 'Roll up Würzburg', text: 'The town becomes a tube with you inside. Mind the fortress, it hangs overhead.', kind: 'real map, invented geometry' },
+  { id: 'slowlight', title: 'Slow light down', text: 'In Würzburg it now does 30 km/h. Run, and the houses bend. Even the speed camera has to chase you.', kind: 'invented limit, real relativity' },
   { id: 'billiards', title: 'Play planet billiards', text: 'Fling Venus at the Earth. For science.', kind: 'invented rules' },
+  { id: 'cat', title: 'Let the cat in', text: 'She will look you in the eye and push Mars off the table.', kind: 'invented cat, real gravity' },
   { id: 'pizza', title: 'Pizza to the black hole', text: '30 minutes or it is free. By whose clock?', kind: 'invented, real relativity' },
+  { id: 'photon', title: 'Be a particle of light', text: '170,000 years to get out of the Sun, eight minutes to Würzburg. Try to be on time.', kind: 'computed way, invented view' },
   { id: 'mars', title: 'Drive on Mars', text: 'Where a real probe landed. No traffic, but mind the speed camera.', kind: 'measured ground' },
   { id: 'eclipse', title: 'Chase a solar eclipse', text: 'Luxor, 2 August 2027. You are early, so you get a good seat.', kind: 'real date and path' },
   { id: 'aliens', title: 'Visit the neighbours', text: 'The ship flies to the nearest aliens. They have not been told.', kind: 'real star, invented life' },
@@ -17,6 +24,7 @@ export const IDEAS = [
   { id: 'oops', title: 'Delete the Sun', text: 'There is a button. Of course there is a button.', kind: 'invented, real gravity' },
   { id: 'histories', title: 'Try another Earth', text: 'Purple seas, endless winter, or the asteroid that missed.', kind: 'invented' },
   { id: 'sun', title: 'Watch the Sun grow old', text: 'Seven billion years in one slider. Bring sunscreen.', kind: 'computed, not measured' },
+  { id: 'bench', title: 'See the last star go out', text: 'There is a bench at the end of time. And a light switch.', kind: 'real stars, invented bench' },
   { id: 'frontier', title: 'Explore a lost ring', text: 'Three wrecks to scan. The warranty has expired.', kind: 'invented' },
 ];
 
@@ -54,7 +62,7 @@ export function createIdeas({ root, buttons, storage, start, fingers }) {
     if (!made) make();
     const touch = fingers();
     root.querySelector('header p').textContent = touch ? 'Pick one. Or drag to look around, pinch to zoom, tap a name to fly there.' : 'Pick one. Or drag to look around, scroll to zoom, click a name to fly there.';
-    root.querySelector('.ideas-foot').textContent = `The expedition is a game with goals. Every other one starts from a fresh universe, so nothing you break stays broken. You find all of them again under “Ideas”${touch ? '; on foot and on board, that is behind “Menu”' : ''}.`;
+    root.querySelector('.ideas-foot').textContent = `The expedition and the empire are games and go on where you left them. Every other one starts from a fresh universe, so nothing you break stays broken. You find all of them again under “Ideas”${touch ? '; on foot and on board, that is behind “Menu”' : ''}.`;
     opener = by; root.hidden = false; root.querySelector('.ideas-body').scrollTop = 0;
     for (const b of buttons) b.setAttribute('aria-expanded', 'true');
     if (by) root.querySelector('.idea').focus({ preventScroll: true });   // (by itself it takes nobody's keys away)

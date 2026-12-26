@@ -50,7 +50,7 @@ export function createCar({ scene, low, camera, hooks }) {
       for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; R({ x: hx + Math.cos(a) * 38, z: hz + Math.sin(a) * 38, r: 0.1, what: 'lamp', alive: () => true }); }
       for (let i = 0; i < 10; i++) for (const [a, d, r] of [[(i + 0.5) / 10, 26, 1.6], [(i + 1) / 10, 27, 0.6]]) { const t = a * Math.PI * 2, x = hx + Math.cos(t) * d, z = hz + Math.sin(t) * d; R({ x, z, r, top: W.hf.H(x, z) + 1, what: 'bench', alive: () => true }); }
     }
-    R({ x: W.ship.position.x, z: W.ship.position.z, r: 2.6, top: W.ship.position.y + 11, what: 'ship', alive: () => true });
+    { const sh = W.ship, u = sh.userData.spec, s = Math.sin(sh.rotation.y), c = Math.cos(sh.rotation.y); for (const [x, z, r] of u.solid) R({ x: sh.position.x + x * c + z * s, z: sh.position.z - x * s + z * c, r: r + (u.turn ? 0.7 : 0.1), top: sh.position.y + u.top, what: 'ship', alive: () => true }); }
     W.grid = g; W.city = w.towers?.version;
   }
 

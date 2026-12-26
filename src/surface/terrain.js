@@ -326,7 +326,7 @@ const KIND_FRAG = {
       glow = mix(glow, lampC * mix(win * lit, 0.13, far) * (0.05 + 0.8 * (1.0 - uDay)), wall);
     }
     float quay = smoothstep(1.0, -1.0, edge) * lie.w; col = mix(col, vec3(0.36, 0.35, 0.33) * (0.9 + 0.2 * n2) * (1.0 - 0.25 * grout), quay); col = mix(col, vec3(0.05, 0.06, 0.05), smoothstep(0.8, -0.6, alt));
-    glow = mix(glow, vec3(1.0, 0.75, 0.45) * (1.0 - uDay) * 0.35 * exp(-pow(fract((pz.x + pz.y) / 30.0) - 0.5, 2.0) * 60.0) * step(-22.0, edge), quay);
+    glow = mix(glow, vec3(1.0, 0.75, 0.45) * (1.0 - uDay) * 0.35 * exp(-pow(abs(fract((pz.x + pz.y) / 30.0) - 0.5), 2.0) * 60.0) * step(-22.0, edge), quay);
     // warm pools of light under the plaza lamps at night (14 lamps on a 38 m circle)
     #ifdef TLOW
       glow += vec3(1.0, 0.75, 0.45) * col * exp(-(r - 37.5) * (r - 37.5) / 20.0) * 0.8 * (1.0 - uDay);
@@ -746,6 +746,8 @@ export function createTerrain(spec, hf, low, env = null, now = true) {
       const t = performance.now();
       while (performance.now() - t < ms) if (job.it.next().done) { swap(job.c); job = null; return; }
     },
+    // draw it only as far as `m` metres round its middle (tube.js draws the rest)
+    only(m) { let n = N - 1; while (n > 1 && radii[n] > m) n--; geo.setDrawRange(0, n === N - 1 ? Infinity : 6 * M * (n + 1)); },
     dispose() { geo.dispose(); for (const m of self.meshes) m.material.dispose(); },
   });
 }
@@ -943,7 +945,7 @@ export function createWater(spec, hf, Rmax, low, colors, atmoU, cloudU = {}, now
   mesh.renderOrder = 2; mesh.layers.set(AFTER);
   const centre = new THREE.Vector2(1e9, 1e9);
   // worked out into spare arrays, ring by ring, and swapped in when complete
-  const PW = new Float32Array(N * M * 3), DW = new Float32Array(N * M);
+  const PW = new Float32Array(N * M * 3), DW = new Float32Array(N * M), ends = new Uint32Array(N);      // ends: where in the index a ring begins
   function* build(c) {
     const p = PW;
     for (let i = 0; i < N; i++) {
@@ -964,6 +966,7 @@ export function createWater(spec, hf, Rmax, low, colors, atmoU, cloudU = {}, now
     // logarithmic depth buffer (no early depth test) every hidden water pixel would still cost a full shader run
     const idx = [];
     for (let i = 0; i < N - 1; i++) {
+      ends[i] = idx.length;
       for (let j = 0; j < M; j++) {
         const a = i * M + j, b = i * M + ((j + 1) % M), c = a + M, d = b + M;
         if (Math.max(depthA[a], depthA[b], depthA[c], depthA[d]) > -0.5) idx.push(a, b, c, b, d, c);
@@ -999,6 +1002,8 @@ export function createWater(spec, hf, Rmax, low, colors, atmoU, cloudU = {}, now
       const t = performance.now();
       while (job && performance.now() - t < ms) if (job.it.next().done) job = null;
     },
+    // as in createTerrain
+    only(m) { let n = N - 1; while (n > 1 && radii[n] > m) n--; geo.setDrawRange(0, n === N - 1 ? Infinity : ends[n + 1] ?? Infinity); },
     dispose() { geo.dispose(); mat.dispose(); },
   };
 }

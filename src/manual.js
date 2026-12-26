@@ -2,7 +2,7 @@
 // Plain HTML in one place, so it is easy to keep in step with the page (keys are listed as the page handles them).
 const SECTIONS = [
   ['start', 'Getting started', `
-    <p><b>Ideas</b> (the yellow button at the top; on foot and on board, a phone has it behind Menu) shows fourteen things to try, each one tap away. It opens by itself on your first visit. Whatever was going on ends, and the Solar system is put back as it stands today.</p>
+    <p><b>Ideas</b> (the yellow button at the top; on foot and on board, a phone has it behind Menu) shows things to try, each one tap away. It opens by itself on your first visit. Whatever was going on ends, and the Solar system is put back as it stands today.</p>
     <p>Use <b>Search</b> (Ctrl or Cmd + K) to find a destination, view or experiment. Try Saturn, Proxima Centauri b, Kepler-22b or #12345 (internal star index). Distances are from your camera when you search. Exoplanets follow modelled orbits. If the orbit is unknown you will visit the host star. Tap a result or use ↑ and ↓ then Enter. Escape returns to the previous control. Choosing a destination leaves the current flight.</p>
     <p>Open <b>Worlds</b> to browse Earth-like candidates, planets in the habitable zone, or fictional inhabited and city worlds. Results are ordered by distance to their host, with pages and a name filter. Switch scope to include generated nearby planets or all HYG stars. Earth is the only confirmed inhabited world in the list.</p>
     <p>In the ship, <b>V</b> toggles the external ship view, <b>Y</b> switches between the laser and Galaxy pulse, and <b>Space</b> fires. You can also use the controls at the bottom of the view. Aim at a galaxy from outside it: it disperses and gradually reappears over 12 seconds. This is a fictional visual effect; the gravity model continues unchanged. Use <b>Beacon</b> (U, or More → Beacon on touch devices) while flying or search for Launch Earth light beacon. The cyan sphere expands at light speed in a local inertial model. With the relativistic drives the beacon uses coordinate time; cruise, warp and free camera use the separate playback speed. Clear the beacon with the same button.</p>
@@ -18,7 +18,7 @@ const SECTIONS = [
     <p>Three quick things to try: press <b>On foot</b> and walk to the crate; open <i>Real sky → Fly to the nearest life</i>;
     or select a star and press <b>B</b>.</p>
     <p>Does it stutter? Search for <b>Frame rate</b>: it shows how smoothly the page runs on your device, and <b>Copy</b> makes a text of it to send. <b>Graphics</b>, in the panel or by search, has two levels: High for a graphics card of its own, Standard for phones and laptops. The page picks one by itself; changing it loads the page anew.</p>
-    <p>The panel on the right has every setting. The line at the bottom always shows the keys for what you are doing.</p>`],
+    <p><b>Settings</b> at the top right has every setting. The line at the bottom, or on the ground the panel at the bottom left, has the most useful keys; this manual has them all. After a picture under <b>Ideas</b>, and on your first expedition, a small card says what to do next. Its × closes it.</p>`],
   ['touch', 'On a phone or tablet', `
     <p>Buttons appear as soon as you touch the screen, and only those that do something where you are. <b>More</b> has the rest. On a small screen, <b>Menu</b> has the viewpoints, search, this manual and the settings. Tap the round map for another scale.</p>
     <table>
@@ -38,8 +38,20 @@ const SECTIONS = [
       <tr><td>Fuel</td><td>every lift-off and every way costs some; the white line in the gauge is what the way home takes. Calling the ship to you costs a little. If you run dry, you are towed, and the towing service keeps your finds</td></tr>
       <tr><td>Home</td><td>only what you bring to the Earth counts. Land by hand (<b>G</b>): like a feather it is worth ten per cent more, after a crash half of it is broken</td></tr>
     </table>
+    <p>On the way home the autopilot makes for the vineyards above <b>Würzburg</b>, by day. There your finds are on show next to the landing spot, the twelve best of them, each with a plate (E). Steer, and you land wherever you like. The finds count there too.</p>
     <p>Points buy a bigger tank, bag and scanner in the expedition office (tap the gauge). Three assignments are always open, and finds are worth more on hard and distant worlds, less on worlds you have been to.
     Temperature, pressure, gravity and distances are those of the page's worlds. The finds, the ruins and all the numbers of the game are invented. Your progress is kept in this browser only. Starting something else puts a trip aside, and you can go on with it later.</p>`],
+  ['empire', 'Conquering planets (a game)', `
+    <p>Every world but the Earth can be yours. Nobody gets hurt, unless you insist. <b>Ideas → Conquer a planet</b> shows what you own and takes you to the Moon to practise.</p>
+    <table>
+      <tr><td>U, or Conquer</td><td>plants your flag. Stay inside the ring until it has turned gold; ten seconds outside and it was a hike</td></tr>
+      <tr><td>E</td><td>where somebody lives, up to five of them come to object, and the ring stops filling. Talk to each of them twice. Shooting one makes a martyr and sets you back</td></tr>
+      <tr><td>U on your own world</td><td>a decree. The first one is always the statue</td></tr>
+      <tr><td>L, or Flirt</td><td>next to somebody of a city world to whom you have said hello (<b>E</b>): you try it the way Zeus did, in disguise. <b>L</b> again asks. A no is a no</td></tr>
+      <tr><td>Demigods</td><td>step out of a flash of lightning, grown up, like Athena. Each has a gift: thunder against whatever hunts you, charm for objectors, winged boots, or the golden touch. Up to three travel with you; <b>E</b> on a world of your own lets one of them rule it, and takes them back</td></tr>
+    </table>
+    <p>Your worlds wear a crown, seen from space. They pay tribute every hour. If you shoot your subjects they leave the empire at the third, unless a demigod rules there. On worlds that hunt you, being caught ends the conquest.
+    All of this is invented, and kept in this browser only. In truth nobody can own a world: the Outer Space Treaty of 1967 says so.</p>`],
   ['space', 'Flying through space', `
     <table>
       <tr><td>drag</td><td>turn around the thing in focus</td></tr>
@@ -98,6 +110,7 @@ const SECTIONS = [
       <tr><td>drag, arrows</td><td>steer; Q / E roll</td></tr>
       <tr><td>click a name</td><td>turn towards that planet or moon</td></tr>
       <tr><td>L</td><td>land on the nearest body</td></tr>
+      <tr><td>close to the ground</td><td>see <a href="#m-low">Low flight</a></td></tr>
       <tr><td>Space</td><td>fire the laser at whatever is ahead</td></tr>
       <tr><td>X</td><td>stop</td></tr>
       <tr><td>R</td><td>everything back to today (Solar system only)</td></tr>
@@ -108,6 +121,20 @@ const SECTIONS = [
     wholes. The white mark is Earth's surface; the scale runs in powers of ten, from the calm between the galaxies to the edge of a black hole. The arrow
     points where it pulls. In orbit or falling you would not feel it; standing or hovering you do. Near Sagittarius A* it follows
     general relativity: what an engine must push to hover, without limit towards the horizon. Its two metres from head to feet hardly matter there – the hole is so large that its tides are gentle.</p>`],
+  ['low', 'Low flight', `
+    <p>Steer the ship close above a planet or moon (below about 1,400 m) and it flies like an aeroplane: it leans into curves, rights itself, and is as fast at 20 metres as at 2,000. It looks ahead and pulls up before hills, roofs and woods by itself. Climb above 4,000 m and you are on your way into space again.</p>
+    <table>
+      <tr><td>arrows, A / D, drag</td><td>steer: up is up</td></tr>
+      <tr><td>W / S, wheel</td><td>throttle (Shift: twice as fast). Without speed it hovers and turns on the spot</td></tr>
+      <tr><td>G</td><td>hold the height above the ground, over hill and dale; up and down then change that height</td></tr>
+      <tr><td>Q / E</td><td>a roll to the left or right</td></tr>
+      <tr><td>L</td><td>land</td></tr>
+      <tr><td>N</td><td>a race: nine gates down the Main through Würzburg, or fourteen through a canyon on Mars. Five seconds for every gate you miss. One of the two has a speed camera</td></tr>
+      <tr><td>O</td><td>change the ship, in flight or beside it: Kestrel (has seen things), Halcyon (has seen them politely) or the old rocket</td></tr>
+    </table>
+    <p>Dust, spray and wind come with the height: below about 40 metres you leave a trail. On worlds without air there is no wind to hear, only the ship.</p>
+    <p>On a phone the left thumb has the stick, and the right one looks around.</p>
+    <p>Real: the ground of every world as far as it is measured, and that a curve gets wider with speed. Invented: the drive, all three ships, the gates, and pilots who take nine g without spilling their tea.</p>`],
   ['lander', 'Landing by hand', `
     <p>The ship lands by itself. If you would rather do it yourself, press <b>G</b> (<b>Land by hand</b>) on the way down, as soon as the landing site is announced. From about 130 metres on you have the ship, seen from outside.</p>
     <table>
@@ -136,13 +163,21 @@ const SECTIONS = [
       <tr><td>V</td><td>call the rover to you</td></tr>
       <tr><td>B</td><td>call the ship to you, from anywhere on the planet (you can walk or drive all the way round)</td></tr>
       <tr><td>N</td><td>to the foot of the highest mountain near by (on Earth: the measured Grossglockner; elsewhere mountains and their names are invented). There is a book on every summit</td></tr>
+      <tr><td>U</td><td>in Würzburg: roll the town up into a tube round you, and lay it flat again. See below</td></tr>
       <tr><td>K</td><td>the map in the corner: another scale (or tap the map). See below</td></tr>
     </table>
+    <h4>Würzburg in a tube</h4>
+    <p>U rolls up 4.6 by 6 km of the town while you stand in it. The fortress ends up overhead, about 1.4 km away, and the Main flows once round. The map is the measured one; that it rolls up is invented. You can walk or drive all the way round. Where edge A meets edge B, the hills do not quite fit, and there is a cliff with a glue strip in front of it. The laser goes straight, so it hits the roofs on the other side. When you take off, the town snaps flat.</p>
     <h4>The map</h4>
     <p>Every world has one, in the corner. The way you look is up, N is north. It is read off the same ground you walk on, so hills, craters, lakes, lava and canals are where it says; round Würzburg it has the
     real streets, railways and houses, on city worlds the boulevards, parks and towers. Marked are the ship (orange, at the rim with its distance when it is further away), the rover (blue), summits, landmarks, towns, things to pick up,
     peaceful beings and other visitors (green). Not marked: whoever might want to eat you, and the speed camera on Mars, since devices that warn of those are not allowed at the wheel in Germany (§ 23 StVO).
     Over a gas giant there is only your platform. That is accurate. <i>View → Map</i> in the settings hides it.</p>
+    <h4>Light at 30 km/h</h4>
+    <p><i>Ideas → Slow light down</i> puts you in front of Würzburg's cathedral, where light now keeps to the limit of 30 km/h. Hold Shift and W: the houses bend, colours slide towards blue ahead and red behind,
+    and your watch falls behind the town hall clock. L sends out a flash and you watch it crawl over the walls. There is a speed camera too. It flashes behind you, and then its light has to catch you.</p>
+    <p>Real: the formulas of special relativity for the bent view, the colours, the clocks and the chase. Invented: the limit, your legs, the office. Guessed: how walls and leaves look in infrared and ultraviolet. The tint is stronger and the glare
+    weaker than computed, walls do not stop the flash, and people and cars are drawn where they are, not where their light set out.</p>
     <h4>The rover</h4>
     <p>It waits next to the ship on every world with solid ground. Walk up to it and press E. How fast it gets depends on the real air
     (about 60 km/h on Venus, over 300 on the Moon), how far it jumps on the real gravity. It also floats. Ground-only stability assistance holds the direction you steer; sharp turns reduce speed automatically.
@@ -208,6 +243,16 @@ const SECTIONS = [
     <h4>Life of the Sun</h4>
     <p><i>Experiments → Life of the Sun</i> lets the Sun grow old, right here in the scene: drag the timeline, press ▶ or tap one of the stages. It gets brighter, the seas evaporate in about a billion years, in seven it is a red giant that swallows Mercury. The green ring is the habitable zone.
     The Sun follows a published stellar model (MIST). The orbits are an approximation without tides; “probably gone” marks planets for which those would decide. What the scorched Earth looks like is made up. × brings back today, and so do boarding the ship and landing.</p>
+    <h4>The bench at the end of time</h4>
+    <p>Search for <i>bench</i>, or pick it under <i>Ideas</i>. You sit down, and every nine seconds ten times as many years go by, until the last star goes out in a hundred trillion years. Drag to look round, slide through time, <b>Space</b> holds it, <b>V</b> stands up, <b>Esc</b> goes home, where everything has waited.
+    Beside you hangs a light switch (tap it, or press <b>L</b>). It works. It works best after the last star.</p>
+    <p>Real: the stars, from the catalogue, with their place, brightness and colour. Estimated from that: their mass, and how long they last. Their age today is drawn by lot, for hardly any is known. The Sun follows the model named above. Whether Andromeda really hits the Milky Way is open; here it does.
+    Invented: stars that are not born yet, the last one among them, the looks of the merged galaxy, the pavement, the bus stop and the switch. The stars stay where they are today; really all of them would wander off within a few million years.</p>
+    <h4>Behind the scenery (invented)</h4>
+    <p>Search for <i>tear</i>, or pick <i>Look behind the sky</i> under <i>Ideas</i>. At the edge of what can be seen the sky turns out to be a painted canvas with a tear in it. Hold <b>W</b> and fly through: behind it is the workshop where the planets are made, and the crew is on its coffee break.
+    <b>W A S D</b> walk, the mouse looks round, <b>Space</b> jumps, <b>E</b> talks, pulls and pokes. <b>1</b> to <b>5</b> set the gravity lever, from “up is down” to Jupiter. Walk out through the tear, or press <b>Esc</b>.</p>
+    <p>The lever works on everything, also on the real planets: the table behind it shows the Solar system as it is computed right now, and when you leave, the lever stays where you put it. The slider <i>Gravity</i> on the right puts it back, and so does any of the <i>Ideas</i>.
+    Nothing else in there is real, apart from the maps on the half-finished planets and the colour of the coffee, which is the measured average colour of the galaxies.</p>
     <h4>Terraforming Mars (invented)</h4>
     <p>Fly to Mars, look at it or stand on it, and press <i>Terraform Mars</i>. Within a thousand invented years the air gets thicker, the sky blue, the sea fills the lowlands and something starts to grow. Slide through the years, or run them while you stand there.
     The heights are measured (MOLA), so the water collects where it really would. The rest is a story: all the ice we know of would only give a sea at −4.6 km, and the carbon dioxide within reach about 20 millibars.</p>
@@ -220,9 +265,12 @@ const SECTIONS = [
     merge, fast ones shatter, and moons come along with their planet. You are then in a universe of your own; <i>Put the planets back</i> or R ends it.
     Computed: how much is left after a hit (a scaling law for colliding planets by Leinhardt and Stewart, 2012, taking every hit as head-on), masses and momentum, and the way of the pieces under real gravity.
     Invented: the number of pieces and their directions, the look of the explosion, a little help with aiming, and that planets touch at the size they are drawn at. At true size you would never hit anything.</p>
+    <p><b>Let the cat in</b> (button below the facts, or <i>Ideas</i>): a cat as large as the planet needs her to be looks at you and pushes it off the table. <i>No!</i> makes her think about it. <i>Stroke her</i> gives the planets a break. <i>Shoo</i> sends her away, R puts everything back.
+    Computed: the fall. In space “down” is the Sun; the paw takes nine tenths of a planet's speed, and gravity does the rest. Invented: the cat, the table and the light on them.</p>
     <p><b>Pluto’s revenge</b> (<i>Solar system → Physics</i>): Pluto returns with the mass of Jupiter and flies at the Earth. Its flight is invented; what its mass does to everyone on the way is real gravity.</p>
     <p><b>Starman:</b> Elon Musk's Tesla Roadster is out there on its real orbit (JPL Horizons), launched on 6 February 2018. Pick <i>Starman</i> as the focus, or fly there with the ship.
     It is true to size, so it takes some getting close.</p>
+    <p><b>The universe in a glass</b> (<b>Ideas</b>, or search for <i>wine</i>): one zoom from the old bridge in Würzburg into a glass of Silvaner, past bubbles, yeast and molecules into an atom, out among the galaxies and back to the same glass. Wheel or pinch: faster, slower, backwards; drag: look around; space: hold; Esc: get out. Sizes are true, the glass and the shortcut from a quark to the cosmos are invented.</p>
     <p><b>Pizza express</b> (<b>P</b> on board, or search for <i>pizza</i>): take a Margherita to somebody hovering at the black hole, in 30 minutes or it is free. From anywhere the ship first
     flies to the pizzeria. Then W to go (Shift: hurry), and brake at the door. The pizza and the customers are invented; the three clocks are not. They follow from the way you fly and the Schwarzschild metric,
     and one second of watching is a minute at the pizzeria. The next customers live deeper and deeper.</p>
@@ -267,6 +315,7 @@ const SECTIONS = [
   ['links', 'Links that start somewhere', `
     <table>
       <tr><td><code>?walk</code></td><td>start on foot in Würzburg; <code>?walk=28,86.9</code> anywhere else on the Earth (degrees north, east)</td></tr>
+      <tr><td><code>?tube</code></td><td>Würzburg, rolled up into a tube round you</td></tr>
       <tr><td><code>?alps</code></td><td>start below the Grossglockner</td></tr>
       <tr><td><code>?eclipse=Spain</code></td><td>along with the Moon's shadow; also <code>Luxor</code>, or a date like <code>2045-08-12</code></td></tr>
       <tr><td><code>?focus=Saturn</code></td><td>start looking at something (any name in the Go to list)</td></tr>
@@ -296,12 +345,14 @@ planetarium.ship(true)         // board the ship
 await planetarium.land('Mars') // aim, fly, land
 planetarium.walkTo('ship')     // on foot: walk to something nearby
 planetarium.act('ram')         // in the rover, around Würzburg: full throttle at the nearest car
+await planetarium.rollUp(true) // Würzburg becomes a tube round you; false: flat again
 planetarium.act('use')         // or 'shoot', 'takeoff', 'board', 'getout', 'callrover', 'callship', 'lift'
 planetarium.drive({ throttle: 1, steer: 0.3, seconds: 3 }) // in the rover; or { x, z }: it drives there
 planetarium.standAt(28, 86.9)  // on foot anywhere on the Earth (degrees north, east); or 'Lohr', 'Marktheidenfeld', 'Wertheim'
 planetarium.eclipse('Luxor')   // along with the Moon's shadow; then 'stand', 'glass', 'space', false; or a date
 planetarium.findLife()         // to the nearest star with life
 planetarium.mountains()        // on foot below the highest mountain near by
+planetarium.glass(true)        // into the glass of wine; then 'hold', 'go' or false
 planetarium.ideas()            // what one can do here; planetarium.ideas('pizza') starts one of them
 planetarium.on('land', e => console.log(e))</pre>`],
 ];

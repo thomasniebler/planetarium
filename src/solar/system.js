@@ -41,6 +41,7 @@ import { capture, put } from './parallel.js';
 import { createGhost } from './ghost.js';
 import { createHistoryView } from './history-view.js';
 import { createBilliards } from './billiards.js';
+import { createCatShow } from './cat-show.js';
 import { createCorona, lightSun, sunMaterial } from './sun-look.js';
 import { createPhobosShow, sizeFor as phobosSize } from './phobos.js';
 
@@ -649,6 +650,17 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     params, shared, refresh: () => refreshGui(), magOf: (i) => magOf(i), radiusOf: (i) => radiusOf(i), playing: () => owning && !aging && !pilot.state.on && !swarm?.active,
     focusOn(i, dist) { setFocus(i); if (dist) flyDist = dist; }, flung(i) { if (i === PLUTO) grudge.stop(); diagnostics?.reset(sim); clearTrails(); }, threw: (shot) => api.onThrow?.(shot),
   } });
+  // --- the cat (cat.js) ----------------------------------------------------------------------------------------------
+  const cat = createCatShow({ scene, camera, renderer, sim, bodies, U, LOG_V, LOG_F, LOW, HIGH, host: {
+    params, shared, refresh: () => refreshGui(), radiusOf: (i) => radiusOf(i), pxPerRad: () => innerHeight / 2 / Math.tan((camera.fov * Math.PI) / 360),
+    playing: () => owning && !aging && !pilot.state.on && !swarm?.active && !tearing(),
+    focusOn(i, dist, dir) { setFocus(i); flyDist = dist; flyDir = dir; flying = recentering = true; },
+    shove: (i, v) => billiards.shove(i, v), tell: (what, more) => api?.onCat?.({ what, ...more }),
+    prepare() {
+      getMars();      // she begins with it, and it should have its face by then
+      billiards.turn(false); if (sunGone || effects.exploded || sim.gMult !== 1 || sim.massMult[0] !== 1) resetParams();
+      if (params.magnification < 50 || params.magnification > 150) params.magnification = 100; shared.paused = false; params.speedExp = Math.min(params.speedExp, 0.7); params.reverse = false; refreshGui();
+    } } });
   // the inner planets from above, filling the picture
   function table() {
     stopAging(); endTear();
@@ -808,7 +820,8 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   fPhys.add(params, 'oops').name('Oops (delete the Sun, or put it back)');
   fPhys.add(params, 'revenge').name('Pluto’s revenge');
   fPhys.add(params, 'phobos').name('Tear Phobos into a ring');
-  fPhys.add(params, 'G', 0, 5, 0.01).name('Gravitational constant ×').onChange((v) => { sim.gMult = v; sim.computeAcc(); diagnostics?.reset(sim); });
+  const setG = (v) => { params.G = sim.gMult = v; sim.computeAcc(); diagnostics?.reset(sim); };
+  fPhys.add(params, 'G', -1, 5, 0.01).name('Gravitational constant ×').onChange(setG);
   fPhys.add(params, 'focusMassExp', -2, 4, 0.01).name('Focused body mass × 10^').onChange((v) => {
     if (odd >= 0) { params.focusMassExp = 0; refreshGui(); say(`${odds[odd].def.name} weighs nothing in this simulation, and ten times nothing is nothing.`); return; }
     sim.massMult[focus] = Math.pow(10, v);
@@ -838,7 +851,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     if (sunGone) { sunGone = false; sim.radius[0] = bodies[0].radiusAU; sim.massMult[0] = 1; params.sunGravity = 1; if (focus === 0) params.focusMassExp = 0; refreshGui(); }
     // after an explosion the Sun comes back with normal gravity, or the Earth would fall straight back in
     if (sunMultBeforeBoom !== null) { sim.massMult[0] = 1; sunMultBeforeBoom = null; params.sunGravity = 1; if (focus === 0) params.focusMassExp = 0; refreshGui(); }
-    effects.reset(); billiards.reset(); tear?.stop(); bodies[PHOBOS].mesh.visible = true;
+    cat.stop('reset'); effects.reset(); billiards.reset(); tear?.stop(); bodies[PHOBOS].mesh.visible = true;
   }
   function readMasses() {
     params.G = sim.gMult; params.sunGravity = Math.min(10, sim.massMult[0]); params.focusMassExp = odd >= 0 ? 0 : Math.log10(Math.max(sim.massMult[focus], 0.01));
@@ -850,7 +863,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   const ghost = createGhost({ scene, labelRoot, U });
   let past = null;          // the Earth of another history (history-view.js), made when it is first looked at
   // nothing has been blown up, swallowed, called in or made heavier: the system can be followed back in time
-  const pristine = () => !branch && !tearing() && !billiards.thrown && !aging && !sunGone && !grudge.on && !effects.exploded && sim.gMult === 1
+  const pristine = () => !branch && !tearing() && !billiards.thrown && !cat.on && !aging && !sunGone && !grudge.on && !effects.exploded && sim.gMult === 1
     && BODIES.every((d, i) => (d.guest ? !sim.alive[i] : sim.alive[i] && sim.massMult[i] === 1));
   const checkpoint = () => ({ state: capture(sim), odd: [...oddOn], t: sim.t });
   // home: the checkpoint this is to come back to, or null: this is home
@@ -985,7 +998,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
 
   // --- each frame ------------------------------------------------------------------------------
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), sunPos = new THREE.Vector3();
-  let lookOffset = null, pilotEvent = null, hold = false, cloudTime = 0;
+  let catOffset = null, lookOffset = null, pilotEvent = null, hold = false, cloudTime = 0;
 
   // physics, and the camera if this layer owns it. run: whether the clock is running here
   // fov: the page's field of view (it widens on board)
@@ -1058,6 +1071,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     billiards.before(pilot.state.on);
     if (hold || billiards.aiming) run = false;   // while aiming, too; close over a planet: everything stands still, or the ground would slide away below
     if (tearStep(run ? dtReal : 0)) run = false;
+    if (cat.step(run ? dtReal : 0, target())) run = false;
     const days = pilot.state.on ? dtReal / 86400 : dtReal * Math.pow(10, params.speedExp) * (params.reverse ? -1 : 1);
     const angry = run && grudge.on && days > 0 && !!sim.alive[PLUTO] && !!sim.alive[EARTH];
     if (grudge.on && !(sim.alive[PLUTO] && sim.alive[EARTH])) grudge.stop();
@@ -1105,8 +1119,10 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       camera.updateProjectionMatrix();
     } else if (owning) {
       // camera: fold any panning into the double-precision origin, keep OrbitControls' target at 0
-      lookOffset = focus === EARTH && swarm ? swarm.followOffset(radiusOf(EARTH), tmp2) : null;
-      controls.minDistance = radiusOf(target()) * (lookOffset ? 0.02 : 1.15);
+      const wasOffset = catOffset; catOffset = cat.offset(disp, tmp2);
+      if (catOffset && !wasOffset) for (let k = 0; k < 3; k++) pan[k] -= tmp2.getComponent(k);     // (the camera glides there: see recentering)
+      lookOffset = catOffset ?? (focus === EARTH && swarm ? swarm.followOffset(radiusOf(EARTH), tmp2) : null);
+      controls.minDistance = radiusOf(target()) * (catOffset ? 8 : lookOffset ? 0.02 : 1.15);      // (not into her fur)
       controls.update();
       const tg = controls.target;
       if (tg.lengthSq() > 0) {
@@ -1212,6 +1228,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     ghost.update(sunPos, camera, (i) => bodies[i].group.position);
     dots.commit(renderer.getPixelRatio());
     if (swarm) swarm.place(bodies[EARTH].group.position, radiusOf(EARTH), camera, labels, swarmReady);
+    cat.draw(origin, dtReal);
     effects.update(paused ? 0 : dtReal, (i) => bodies[i].group.position, radiusOf(0));
     billiards.update(paused ? 0 : dtReal, { sim, camera, origin, mag: params.magnification, posOf: (i) => bodies[i].group.position, sunPos, pixelRatio: renderer.getPixelRatio(), height: innerHeight, live: fade > 0.05 });
     return dAU;
@@ -1330,6 +1347,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     oops, revenge, alive, setAge, stopAging, whenText,
     get aging() { return aging; },
     onYoung: null,         // set by the page: the Sun is as today again
+    cat, onCat: null,      // the second set by the page: the cat has done something
     billiards, table, onThrow: null, onImpact: null, // the last two set by the page: a planet has been thrown, has hit something
     indexOf: (name) => sim.index.get(name) ?? (oddityIndex(name) >= 0 ? N + oddityIndex(name) : undefined),
     // the small ones: seatRock(name), seatSat(k) → the name to fly to; withRock: the layer goes along, however far out
@@ -1344,7 +1362,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     get swarmActive() { return !!swarm?.active; },
     noSwarm() { if (!params.swarm) return; params.swarm = false; toggleSwarm(); refreshGui(); },   // (also one that is still loading)
     get painting() { return toPaint(); },
-    dateMs, setDate, setFocus, resetSim, resetParams, updateHud,
+    setG, dateMs, setDate, setFocus, resetSim, resetParams, updateHud,
     get histories() { return (past ??= createHistoryView({ earth: bodies[EARTH], camera, LOW })); },
     pristine, checkpoint, install, ghost, onDate: null,   // onDate: set by the page: another date has been set, which also ends a parallel universe
     // Take the camera, standing `rel` (layer units, from the Sun) away from the Sun, looking at the Sun

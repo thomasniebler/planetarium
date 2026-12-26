@@ -476,3 +476,125 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: numpy integers wrap round.** `at += m` with an int16 from a file ran over silently and gave wrong streets. Turn what is read into Python's int first.
 - **Cost:** on Standard at most 0.1 million triangles more in a suburb (of about 1.5 million), nothing in the old town. Small trees are left out beyond 130 to 1000 m there.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates. Gates, flower beds, terraces and play equipment are missing.
+
+## 2026-12-26 · LL-62: Flying low (Claude)
+
+- **What:** near the ground the ship was a cursor: as fast as it was high (72 km/h at 20 m), out of the picture below 120 m, and any nose pointing down began a landing. Now it flies there like an aeroplane, banks, holds its height over hills, and lands only when asked.
+- **Decision: the flying is a model of its own** (`src/game/skim.js`), without drawing and without the ground's frame: a place in doubles round the planet's centre, a direction carried along over the globe. So it is tested in node on hills, cliffs and a lap round a small moon, and the frame below may change in the middle of a curve.
+- **Never hitting the ground is a slope, not a push.** It looks 0.1 to 5.5 s ahead and takes the steepest slope that anything there needs. The same line with another height above the ground is terrain following. Roofs, towers and woods count as ground as soon as they are built.
+- **The landing site was already the scenery.** Trees, houses and animals are built round `S.pos`, which follows the ship. A site without a pad, kept for up to 1.2 % of the radius, is a whole landscape to fly over.
+- **Trap: keys that were held before.** A listener that only counts keys while low flight is on misses the arrow key that started it.
+- *Not covered:* a real graphics card, a real phone, a headset, and whether houses and trees arrive quickly enough at 1,150 km/h.
+
+## 2026-12-26 · LL-63: Two gliders, painted by a program (Claude)
+
+- **What:** two ships of our own design, Kestrel and Halcyon, next to the old rocket, with fire, dust, spray, wind, the glow of entering the air, and two courses with gates. The shapes and the paint come from scripts (`tools/ships`, Blender as a Python module), so a ship can be changed and baked again without anyone's hand-made file.
+- **Decision: the detail is in the picture, not in the mesh.** Panels, rivets, wear and soot are painted in the script, baked once with their shadows in the gaps, and shipped as KTX2. The page only loads half a hull and mirrors it.
+- **Trap: shape and pictures belong together.** The unwrapping is made anew at every bake. A new `.bin` with old pictures shows a ship in random colours, and nothing reports an error. Always replace all files of one ship at once.
+- **Decision: the way of a race finds itself.** `src/game/course.js` feels its way along the lowest ground or along the water and sets the next gate, so the course needs only a start and a heading. It works as well as its start: with a start beside the river the first gates stood over allotments. A search through the measured heights found a real canyon; the first guess from memory was a plain.
+- **Trap: dust behind the ship is behind the camera too.** At 600 km/h everything stirred up under the ship is out of the picture within one frame. It is now stirred up ahead and towed along for a moment.
+- *Not covered:* a real graphics card, a real phone, a headset, the sounds by ear, and other visitors, who are still seen in the old rocket.
+
+## 2026-12-26 · LL-64: The bench at the end of time (Claude)
+
+- **What:** a bench, a lamp and a light switch under the catalogue's own sky, while a hundred trillion years go by in under two minutes. Every star goes out at its own time.
+- **Decision: nothing is simulated, everything hangs on one number.** The logarithm of the years from today decides about each star in the vertex shader (magnitude, end, kind of end as attributes). So the slider runs both ways and 176,000 stars cost no work per picture on the processor.
+- **Decision: the eyes adapt.** At a fixed limit of sixth magnitude the sky is black after some ten billion years, although most stars, the red dwarfs, still shine. The limit now rises to magnitude 12.8 on the way.
+- **Trap: a star without a measured distance is not a supergiant.** The catalogue puts such stars at a stand-in distance; taken seriously that made ten thousand of them explode within the first second. Their kind is now guessed from the colour alone.
+- **Trap: "the end" needs a tolerance.** The switch only started the next universe once the clock had run out completely, seconds after the last star. Whoever pressed at once got the old sky back. A test script pressing real buttons found it, the pictures had not.
+- **Reuse:** `drawnStars()` in `realsky.js` hands out all drawn stars as arrays. `snapshot()` in `startBench` lets a scene of its own begin out of the page's last picture instead of with a cut.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates, the click by ear.
+
+## 2026-12-26 · LL-65: A planet-sized cat (Claude)
+
+- **What:** a cat sits down beside a planet, looks at the visitor and pushes it off a table. The model, the coat and the acts are our own; the fall is the page's ordinary gravity.
+- **Decision: "down" is the Sun.** A floor to fall to would have been a fake. A planet stays up because it is fast, so the paw takes nine tenths of its speed, and the fall takes about 0.18 of its year. The joke then needs no special case in the physics, and a test can compare the fall with the time the page states.
+- **Decision: an animal from distance fields.** No free cat was good enough, and hands on a sculpting tool are not available here. `tools/cat/shape.py` describes her as smoothly joined shapes, colour and length of hair are functions of the same space, and a script makes the mesh. A correction ("the thigh further back") is one number and a minute of building.
+- **Decision: hair in a tiling 3D texture,** read at the place on the resting body. No unwrapping of the coat is needed for it, so no seams and no hair that changes its size at them. Short hair needs a second, finer reading, or it looks like popcorn.
+- **Trap: smooth joining webs what comes close.** Chest and forearm, thigh and elbow grew together with a skin that tore when the paw moved. Keep parts apart that move apart, and join with a small radius there.
+- **Trap: checked only from where the page's camera stands.** The first version looked right there and was wrong from behind, from the side and with her eyes shut: skin torn at the elbow, a coat of bars instead of stripes, lids like wood. Turn a model all the way round in plain light, near by and in every pose, before it goes live.
+- **Trap: a test that skips drawing skips the painters.** Replacing `renderer.render` by nothing while running time forward also stops the pictures of planets that are painted on the graphics card. Mars was a dark ball, in this test only. Draw the first seconds for real.
+- **Checked against the neighbours:** the cat after and before 18 other things (galaxies, landing, ship, billiards, oops, Phobos, the frontier, R), in both screen sizes.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates. She has no sound.
+
+## 2026-12-26 · LL-66: The universe in a glass (Claude)
+
+- **What:** one zoom over 46 powers of ten, from the bridge in Würzburg into a glass of wine, out among the galaxies and back (`src/glass`). It uses the page's own bridge and the page's own universe; only what lies between them is new.
+- **Decision: no scene in metres.** 32-bit numbers cannot hold a bridge and a quark. Every kind of thing has its own unit, and the camera is always one unit away from the middle: the things are scaled, not the camera. Balls are drawn as flat squares with a computed surface, so they stay round at any size.
+- **Trap: the ship levels the ground it stands on.** Landed on the coordinates of the bridge, it raised a green island in the Main with the bridge buried in it. The ship now waits on a meadow 360 m away, and only the visitor is moved.
+- **Trap: one frame of running clock is enough.** Taking over the Solar system resumes the planets' clock. At 5 days per second one frame is hours, and the zoom came down on America instead of Franconia. Whoever needs a certain time of day has to hold the clock through every handover.
+- **Trap: a test that skips drawing skips the baking too.** To save time the test replaced `renderer.render` for the frames nobody looks at. The Earth's map is baked with the same function, so the Earth stayed plain blue. It looked like a bug of the page and was one of the test.
+- **Rule: walk round every model in daylight, at arm's length.** The first pictures only showed the way of the camera. From the side the bottle had corners, nothing had a shadow under it, and the parapet was a blur. Nine pictures from all sides showed it at once.
+- *Not covered:* a real phone, a real graphics card, frame rates, a headset (it refuses there).
+
+## 2026-12-26 · LL-67: Light at 30 km/h (Claude)
+
+- **What:** on foot in Würzburg light can now keep to 30 km/h. Houses bend, colours shift, one's watch falls behind, a flash crawls over the walls, and a speed camera's light has to catch the runner.
+- **Decision: bend the picture, not the town.** For things at rest, what a runner sees is exactly what somebody standing at the same place sees, with the directions shifted (aberration) and the colours changed (Doppler). So the town is drawn as always and one more pass moves the pixels. No vertex of 162,500 houses is touched, and shadows, water and fog need nothing new.
+- **Price: the runner sees further round than one camera can.** At 0.87 of the speed of light a screen shows more than half the globe. The picture is therefore put together from one to six, and `views()` in `slowlight.js` chooses them; a test checks that no pixel is left without a picture.
+- **Decision: walking speed is counted by one's own watch** (metres of town per own second). That number has no upper limit, so walking and collisions stay as they were, and the town still never measures 30 km/h.
+- **Colours need what a photograph does not have.** Running moves infrared into sight. Sunlight there is known (a 5800 K spectrum), the walls are guessed, leaves are bright beyond 700 nm as real ones are. A rule for leaves that was too generous painted green plaster pink.
+- **The computed glare is unusable:** ahead it is 43 times as bright at 0.9. It is damped to its 0.14th power, and the tint is raised to its 1.5th. Both are said in the manual.
+- **Trap: a clock put forward too early.** The visit begins by day, but the sky's time runs while houses load, days in a second, and some visits began at night. The clock is now set last, just before it is held.
+- **Trap: a photo taken from inside the camera's box is black.** Fast-forwarding tests without drawing hid it, because then every photo is empty.
+- *Not covered:* a real graphics card, a real phone, frame rates (up to six pictures of the town for one), a headset (it stays off there). People and cars are drawn where they are, not where their light set out, and walls do not stop the flash.
+
+## 2026-12-26 · LL-68: Playing it like a visitor, then leading one (Claude)
+
+- **What:** first steps for every idea (`src/guide.js`), a tidier display, and a way home from an expedition that ends by day above Würzburg, where the finds are on show (`src/solar/approach.js`, `src/game/trophies.js`).
+- **Why:** every feature had been checked on its own and worked. Played from the front door, the gaps were between them: an idea started something and nobody said what to do with it, and a trip to Mars ended at night on an island in the Pacific.
+- **Decision: the hints watch, they do not drive.** Each step is a sentence and a test on `planetarium.where()` or an event. So a step counts however somebody got it done, and whoever goes elsewhere loses the card after four seconds. A test asks for steps for every new entry in `src/ideas.js`.
+- **Decision: bend the aim, not the flight.** The pilot flies straight at a body's centre and lands where it arrives. Now it is given another point to steer at while it is between 30 and 1.2 radii away. That needs no new flight mode, and any touch on the stick ends it as before.
+- **Trap: a state that can vanish between two steps.** Giving up an expedition makes `where().expedition` null; a hint that read the bag then threw in every frame, ahead of the ground's own update. Codex found it, the play-through had not. A step's test must survive every state, not only the one it is meant for.
+- *Not covered:* a real graphics card, a real phone, and whether new visitors read the card at all.
+
+## 2026-12-26 · LL-69: The journey of a particle of light (Claude)
+
+- **What:** a random walk out of the Sun, eight minutes to the Earth, over the old bridge in Würzburg into the eye of a tourist, who blinks. One card leads through it.
+- **Decision: the true page wherever it can be.** Only the Sun's inside and the eye are pictures of their own. In between, the ship's pilot (LL-12) is the camera: it is placed on the straight line from the Sun to the bridge, in true scale, and the landing builds the town behind a white veil. So the planets, the Sun's height over the town and the 8:08 minutes of today are right without anybody setting them.
+- **Decision: time is stretched at both ends.** At a steady pace the Earth is a dot until the last twentieth of a second. The clock on the card always shows light's real time and how much faster or slower the picture runs.
+- **Trap: the way to an eye has things on it.** First a saint's statue stood between the Sun and the tourist, then a lamp post. The tourist's place is now searched along the bridge for a free line towards the Sun, and that depends on the hour.
+- **Trap: nobody stands still.** The place of the eye taken from the resting body was a hand's breadth off, because standing people sway. The eye is now carried by the head bone of the movement just drawn, and its skin matches the tourist's.
+- **Trap: on a tall screen the card covers what the camera aims at.** The aim is raised by a third of half the height, in space, on the ground and in the eye alike.
+- *Not covered:* a real graphics card, a real phone, a headset, the full eight minutes in real time. The 170,000 years (Mitalas & Sills 1992) are quoted from memory; only the reference could be found, not the text.
+
+## 2026-12-26 · LL-70: Würzburg rolled up into a tube (Claude)
+
+- **What:** 4.6 by 6 km of the town roll up round the visitor, until the fortress hangs overhead and the Main flows in a circle.
+- **Decision: bend the picture, not the world.** Everything on the ground (terrain, water, houses, trees, people, cars) is drawn by some thirty different shaders. Each gets the same few lines at the end of its vertex shader: from `gl_Position` back to the view, bend, project again. Walking, houses, light and shadows know nothing of it and stay flat. The camera is always at the bottom of the tube, so what is near by is unchanged.
+- **Decision: search the seam.** A program tried pieces of the map until the river left at one edge where it came in at the other, with the same direction of flow. The hills are off by 25 m on average; that is a cliff, and a joke, not something to smooth over.
+- **Trap: what is far away is now in full view.** The ground is coarse in the distance, because one used to look along it. Overhead one looks straight at it, so beyond 600 m there is an even grid of 20 m.
+- **Trap: three.js leaves out what is behind you.** Its test knows only the flat place. The tube brings its own for each object, except for the pictures of the shadows, which are taken of the flat town.
+- **Trap: water counts on being flat.** Mirror image, waves and foam all used "up". Overhead the river was black with stripes until each point got its own "up".
+- **Trap of the test:** pictures looked wrong (black sky) only because the test left out some of the render passes to save time.
+- *Not covered:* a real graphics card, a real phone, frame rates. Not available in a headset.
+
+## 2026-12-26 · LL-71: Conquering planets, with a family (Claude)
+
+- **What:** a flag can be planted on every world but the Earth, the people there object and are talked round, and somebody of a city world may be courted in the manner of Zeus; the children are demigods. All invented. Rules and words: `src/game/empire.js`; the ground: `reign.js`; the look: `reign-view.js`; the crowns seen from space: `src/solar/crown.js`.
+- **Decision: a siege is an argument.** One wins by persuading, and shooting sets one back. What happens behind the clouds stays there, a no is final, and nobody is asked who has not been greeted before.
+- **Decision: sculpt with the tool that is already there.** The first statue was put together from capsules and boxes and looked like a shop dummy whose feet hung in the air. The mesher of the creatures (`creature-mesh.js`) melts the same capsules into one skin; 60 of them make an astronaut cast in one piece, in about 0.4 s without a graphics card, once.
+- **Trap: fitting a wreath by measuring the mesh.** "The highest part of the head" was an ear, a frill or a horn for four of six peoples. The thickest muscle on the head bone is the skull for all of them.
+- **Trap: E means the nearest thing.** Next to the ship the rover came before the objector, and a demigod who always walks beside one came before everybody else. Whoever adds something to E has to ask what else stands within reach, all the time.
+- **Checking:** pictures from the front, the back, the side and up close, in daylight, found what five rounds of tests had not: floating feet, beads beside the points of the crown, a wreath over the head.
+- *Not covered:* a real graphics card, a real phone, a headset, the sounds, and a flight all the way to a city world (its ground was entered directly).
+
+## 2026-12-26 · LL-72: The bench was in pieces, and a square that is not a number (Claude)
+
+- **What:** Thomas called the bench of LL-64 broken. It was: put together from a kit by reading its coordinates, with arm rests and a bar floating in the air. The new one is our own design, cast iron and weathered slats, from a script (`tools/bench/bench.py`, Blender as a Python module).
+- **Trap: a model checked only where it stands was not checked.** All our pictures showed it small, dark and from behind, and nobody looked twice. Every new model now gets four views in plain daylight, near and from all sides, before it goes into a scene.
+- **Trap: `pow(x, 2.0)` is undefined for a negative x.** The software renderer gives the square, other chips may give "not a number", which spreads through reflections and glow until whole objects are black. With a strict `pow` put in its place, the bench, the switch and the nebula went black here too. Whether a real iPhone does it is not known. Five places squared that way, two of them in the city. `tests/shader-powers.test.mjs` finds new ones.
+- **Reuse:** the strict test needs no phone: wrap `WebGL2RenderingContext.prototype.shaderSource`, replace `pow(` by a function that returns `uintBitsToFloat(0x7fc00000u)` for a negative base, and look.
+- **Trap: baking hidden corners with the full material** took eleven minutes, with plain grey a tenth of it.
+- *Not covered:* a real graphics card, a real phone, frame rates.
+
+## 2026-12-26 · LL-73: A workshop behind the sky (Claude)
+
+- **What:** at the edge of the universe the sky is a painted canvas with a tear, and behind it lies the workshop of the planets, with a crew on its coffee break and a gravity lever that sets the real `gMult`.
+- **Decision: the room is drawn into the tear,** with the camera turned into the room's own metres (a metre in there is 200,000 kpc out here), only in the rectangle of the screen the tear covers. So one looks in before one flies in, and there is no cut. From inside, the universe is one still picture looked up by direction: drawing it live would cost a second scene per frame for something that does not visibly move.
+- **Gravity below zero was never tried before:** `Math.sqrt(g)` and `g ** 0.5` in displays and in the pull of the galaxies gave NaN. Whoever opens a slider to negative numbers has to look for roots first.
+- **Trap: compressed pictures come in blocks of 4 x 4.** KTX2 with other sizes fails only on some machines, with a GL error and a black surface.
+- **Trap: one box round two tables.** A rubber duck sat in the air between them. Take the obstacle from the model's own bounds, and look at every object from close by and from all sides: from the door the room looked finished, close up the tear was paper triangles.
+- **Trap: two rooms, two floors.** The canvas outside hung 1.65 m higher than the room drawn behind it, because one was placed at eye height and the other on the floor. It passed for a view until a second look: the picture in a window has to be checked against the window's own edge.
+- **Tear in cloth:** one ribbon that starts on the ragged edge and curls outwards by its arc length looks like cloth; a triangle per tooth looks like a Christmas tree. The way out has to be smoothed over the teeth, or the ribbon crosses itself.
+- *Not covered:* a real graphics card, a real phone, frame rates. In a headset one cannot go in.

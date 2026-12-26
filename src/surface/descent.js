@@ -11,6 +11,7 @@
 // and, every picture, where the ship is (fly). In return it gets the share of the picture that is ours and the height
 // above the real ground. For the last leg, and for lifting off, guide() moves the ship.
 import * as THREE from 'three';
+import { airDensity } from './car-physics.js';
 import { createField } from './field.js';
 import { createFrame, invertRows, heightAbove } from './frame.js';
 import { createGround, createClipmap, clipUniforms } from './clipmap.js';
@@ -23,6 +24,7 @@ import { sunAtGroundJS } from './atmosphere.js';
 
 const BLEND = [0.03, 0.06];                           // in radii: all ours .. only the globe
 const WHITE = [1, 1, 1];
+const SCENERY = 900;                                  // m: below that there are trees and houses to see from low flight
 const CLEAR = 12;                                     // m: no lower than this over ground that is not made for landing
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -30,9 +32,9 @@ const unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l
 const mul = (m, v) => m.map((r) => dot(r, v));
 const turnY = (v, a) => [v[0] * Math.cos(a) - v[2] * Math.sin(a), v[1], v[0] * Math.sin(a) + v[2] * Math.cos(a)];
 
-export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, cloudU, clouds, sky, env, S, ship, setAir, buildSite, disposeWorld, liveWorld, show, bodyLight, getPost, cabin, arrive, render, hand }) {
+export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, cloudU, clouds, sky, env, S, ship, setAir, buildSite, disposeWorld, liveWorld, show, bodyLight, getPost, cabin, arrive, render, hand, lowFlight: lf, tall }) {
   let planet = null, field = null, ground = null, back = null, queue = [], cur = null, next = null, site = null, deck = null;
-  let fade = 0, grown = 0, sheet = 0, flying = false, alt = Infinity, high = Infinity, steady = 0, rise = null, blendRT = null, blendQuad = null;
+  let fade = 0, grown = 0, sheet = 0, flying = false, alt = Infinity, high = Infinity, steady = 0, air = 0, rise = null, blendRT = null, blendQuad = null;
   const pos = [0, 0, 0], last = [NaN, 0, 0], vel = [0, 0, 0], up = [0, 1, 0];
   const q = new THREE.Quaternion(), qf = new THREE.Quaternion(), qi = new THREE.Quaternion(), M = new THREE.Matrix4(), v3 = new THREE.Vector3(), lvl = new THREE.Quaternion(), e = new THREE.Euler();
 
@@ -141,7 +143,11 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
     // which frame next: the landing site's on the way down, else one below the ship once it has gone far from this one's middle
     if (!next && !rise && !queue.length) {
       const near = Math.min(7000, 0.05 * R), level = Math.hypot(pos[0] - cur.frame.x0, pos[2] - cur.frame.z0), down = -dot(v3.toArray(), up);
-      if (cur.landing) { if (level > Math.max(4 * alt, 900, cur.far0 ?? 0) || alt > 1.7 * near) leaveSite(); if (cur) cur.far0 = cur.far0 && Math.min(cur.far0, 1.2 * level + 900); }
+      if (lf.on) {     // whatever stands on the ground is built round the ship, and stays as long as it is not too far from there
+        const measured = field.local?.weight(u) > 0, stale = level > (cur.landing ? (cur.local ? 60000 : Math.max(900, 0.012 * R)) : Math.max(0.02 * R, 5 * alt)) || (measured && cur.local !== field.local);
+        if (alt < SCENERY && (stale || !cur.landing)) next = scenery(u, measured); else if (stale) next = settle(u);
+      }
+      else if (cur.landing && !cur.scenery) { if (level > Math.max(4 * alt, 900, cur.far0 ?? 0) || alt > 1.7 * near) leaveSite(); if (cur) cur.far0 = cur.far0 && Math.min(cur.far0, 1.2 * level + 900); }
       else if (alt < near && p.throttle > 0.02 && down > 0.12) next = land(down);
       else if (level > Math.max(0.02 * R, 5 * alt) + Math.min(3000, 0.003 * R) || (field.local && cur.local !== field.local && field.local.weight(u) > 0)) next = settle(u);
     }
@@ -150,6 +156,10 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
     grown = Math.min(1, grown + dt / 0.8); fade = grown * (1 - smooth(BLEND[0], BLEND[1], high / R));   // (never all at once, however late it is)
     look(p, dt);
     return { fade, alt, high };
+  }
+  // what stands and grows where the ship flies low, with nothing made level
+  function scenery(u, here) {
+    want(u, 20000); loadAll(); const w = settle(u, { landing: true, east: here && field.local ? mul(planet.globe, field.local.axes.e) : null }); w.scenery = true; return w;
   }
   // the place to come down, where the nose meets the ground: at a measured place's own spot, or on ground made level
   function land(down) {
@@ -173,22 +183,22 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
       site.at.copy(S.pos); S.pos.copy(here);
       if (site.done) {
         const s = site; if (!renderer.compileAsync) s.warm = true;
-        else { show(true); renderer.compileAsync(scene, camera).catch(() => {}).then(() => { s.warm = true; }); show(false); }
+        else { show(true, !cur.scenery); renderer.compileAsync(scene, camera).catch(() => {}).then(() => { s.warm = true; }); show(false); }
       }
       return;
     }
     if (!site.warm) return;
-    if (!site.shown) { site.shown = true; show(true); ship.visible = hand.flying; }      // (one is on board of it)
-    const wd = S.world, near = alt < 40;                                      // the ground for walking on, once one cannot tell
+    if (!site.shown) { site.shown = true; show(true, !cur.scenery); ship.visible = hand.flying || lf.on; }      // (one is on board of it)
+    const wd = S.world, near = alt < 40 && !cur.scenery;                                      // the ground for walking on, once one cannot tell
     if (wd.terrain) { wd.terrain.mesh.visible = near; cur.set.group.visible = !near; }
-    if (wd.water) { sheet = Math.min(1, Math.max(0, sheet + (alt < 2500 ? dt : -dt) / 0.8)); wd.water.mesh.visible = near || sheet > 0.5; cur.set.uniforms.uSink.value = sheet; }
+    if (wd.water) { sheet = Math.min(1, Math.max(0, sheet + (alt < 2500 && !cur.scenery ? dt : -dt) / 0.8)); wd.water.mesh.visible = near || sheet > 0.5; cur.set.uniforms.uSink.value = sheet; }
     S.t += dt;
   }
   function look(p, dt) {
     // (on foot, the air counts from the ground one stands on: over into that on the last kilometres)
     const g0 = planet.gas ? 0 : S.hf.h0 * (1 - smooth(600, 4000, alt)), h = Math.max(high - g0, 0), R = planet.R; S.base = g0; const post = getPost(), thin = Math.exp(-h / atmoU.uHs.value), H = cur.height; S.air = planet.cover ? 1 - smooth(0.6 * planet.cover, planet.cover, h) : thin;
     camera.position.fromArray(pos); camera.quaternion.copy(q); camera.fov = p.fov;
-    camera.near = Math.max(0.05, Math.min(alt * 0.05, 500)); camera.far = Math.max(4e5, 12 * R); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); hand.view(camera, dt); hand.after(dt);
+    camera.near = Math.max(0.05, Math.min(alt * 0.05, 500)); camera.far = Math.max(4e5, 12 * R); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); hand.view(camera, dt); hand.after(dt); lf.view(camera, qf, pos, dt, floorAt); lf.course?.draw(cur.frame, qf, S.t, dt);
     atmoU.uEye.value.set(up[0], up[1], up[2], h); atmoU.uRp.value = R;
     sky.group.scale.setScalar(Math.max(1, camera.far / 4e5));
     S.pos.set(pos[0], pos[1] - Math.min(alt, 400), pos[2]);
@@ -216,8 +226,23 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
       const tint = planet.cover && S.spec.colors.haze || WHITE, most = Math.max(...tint, 0.01);
       m.uMist.value.set(0.9 * (g.r * day + a.r) * tint[0] / most, 0.9 * (g.g * day + a.g) * tint[1] / most, 0.9 * (g.b * day + a.b) * tint[2] / most, mist > 0.01 ? mist * 0.02 : 0);
     } else if (scene.fog) scene.fog.density = S.fogDensity * thin / (1 + h / 2500);
-    S.starVis = Math.max(S.starVis, 1 - smooth(0.02, 0.4, thin));
+    air = airDensity(S.spec) * thin; S.starVis = Math.max(S.starVis, 1 - smooth(0.02, 0.4, thin));
     sky.update(dt, camera, S.starVis, (d) => { const [L, T] = bodyLight(d); return [L.map((v) => v * thin), T.map((v) => v ** thin)]; }, S.t);
+  }
+
+  // ---- flying low ----------------------------------------------------------------------------------------------------------
+  const floorAt = (x, z) => { const w = S.hf.water === null || planet.gas ? null : S.hf.waterAt?.(x, z) ?? null, g = S.hf.H(x, z); return w === null ? g : Math.max(g, w); };
+  // height of what is below a place: the ground or the water, and what stands on it there as far as it is known (roofs, woods)
+  const under = (v) => { const u = unit(mul(back, v)), g = field.height(u), w = field.water(u), h = w === null ? g : Math.max(g, w); if (!site?.done || !cur?.scenery) return h; const p = cur.frame.at(u); return h + tall(p[0], p[2]); };
+  // p: as in fly(); from the picture's camera to the ship in front of it, and back
+  const canSkim = () => !!cur && !!planet && !planet.gas && !rise && !hand.flying && !hand.armed && alt < lf.doorOf(planet.R);
+  function skim(p, speed) { if (lf.on || !canSkim()) return false; lf.begin({ pos: p.pos, quat: p.quat, speed, R: planet.R, ground: under, high: (v) => heightAbove(back, v) }); last[0] = NaN; if (cur.landing) cur.scenery = true; return true; }
+
+  // gates along the valley or the river ahead (src/game/course.js), from where the ship is now
+  function race(course) {
+    if (!lf.on || !lf.course) return false; const s = lf.model.state;
+    const probe = (U) => { const u = unit(mul(back, U)), g = field.height(u), w = field.water(u), wet = w !== null && w > g; return { h: wet ? w : g, wet }; }, base = (U, h) => { const r = h + 1 / Math.hypot(...mul(back, U)); return U.map((v) => v * r); };
+    lf.course.begin(course, { from: { U: s.U, F: s.F }, R: planet.R, probe, base }); return true;
   }
 
   // ---- the last leg ------------------------------------------------------------------------------------------------------
@@ -246,7 +271,7 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
       const h = heightOver(p.pos), lack = (planet.gas ? 60 : CLEAR) - h; if (lack <= 0) return null;
       for (let k = 0; k < 3; k++) pos[k] += up[k] * lack; return out(speed);
     };
-    if (!cur.landing || next) return free();
+    if (!cur.landing || cur.scenery || next) return free();
     if (hand.flying) {      // whoever wants to does it themselves (src/game)
       const down = hand.fly(dt); pos[0] = ship.position.x; pos[1] = ship.position.y + cabin.high; pos[2] = ship.position.z; if (!down) cur.yaw = hand.yaw;
       q.setFromEuler(e.set(-0.06, cur.yaw ?? 0, 0, 'YXZ')); return out(down ? 0 : hand.speed, { steers: true, landed: down });
@@ -277,7 +302,7 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
   }
 
   function close() {
-    hand.clear();
+    hand.clear(); lf.end();
     drop(cur); drop(next); cur = next = null; tidy(); planOf(field)?.dispose(); if (S.world && !S.active) disposeWorld(); ground?.dispose(); blendRT?.dispose(); blendRT = null;
     if (deck) deck.mesh.visible = false;
     site = planet = field = ground = null; queue = []; fade = grown = 0; flying = false; alt = high = Infinity; rise = null; steady = 0; sheet = 0;
@@ -286,11 +311,13 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
   return {
     open, close, fly, guide, setPlace, heightOver,
     get planet() { return planet; }, get fade() { return flying ? fade : 1; }, get flying() { return flying; }, get alt() { return alt; },
-    get landing() { return !!cur?.landing; }, hand, get canLandByHand() { return !!cur?.landing && !rise && flying && !hand.flying; }, get rising() { return !!rise; }, get canFly() { return !!cur; }, get ready() { return !cur?.set || cur.set.ready; }, get there() { return !!cur; },
+    get air() { return flying && planet ? air : 0; },          // kg/m³ round the ship
+    get landing() { return !!cur?.landing && !cur.scenery; }, hand, lowFlight: lf, get canLandByHand() { return !!cur?.landing && !cur.scenery && !lf.on && !rise && flying && !hand.flying; }, get rising() { return !!rise; }, get canFly() { return !!cur; }, get ready() { return !cur?.set || cur.set.ready; }, get there() { return !!cur; },
     get spec() { return cur?.spec; },
     get debug() { return { cur, next, site, field, queue, ground, steady, pos, deck, vel, cloudU }; },
     materials: () => [cur?.set?.material.userData.u, next?.set?.material.userData.u],
-    draw() { render(); },
+    draw() { render(); }, skim, canSkim, race, lower(m) { alt -= m; high -= m; last[0] = NaN; },
+    get tooHigh() { return !!planet && alt > lf.ceilingOf(planet.R); },
     // the high mountains nearest to u: { summit, u: a place at its foot } or null (summits.js)
     mountain(p, u) { close(); open(p); loadAll(); const m = findMountain(field, u, (v) => { want(v, 20000); loadAll(); }); close(); return m; },
     // straight to the ground at u, without a flight: everything at once. Returns what enter() wants

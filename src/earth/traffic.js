@@ -46,6 +46,7 @@ const PIECE = { ice: 24.8, iceHead: 24.8, regional: 24.6, regionalHead: 24.6, tr
 export function createTraffic({ ways, H, water, cars = 100, reach = 1100, seed = 5, sag = () => 0 }) {
   const rnd = dice(seed), high = (e) => heights(ways, e, H, water), pick = (a) => a[Math.floor(rnd() * a.length)], list = [], trains = [], ships = [], holds = new Map(), owner = new Map();
   const lane = laneOf, drivable = (e) => forCars(e) && !(e.flags & TUNNEL && e.len > 400);
+  let limit = Infinity;               // m/s, for all but the ships
   let pool = null, at = null, t = 0, room = Infinity;      // room: how many cars the streets around can take
 
   // ---- cars ----
@@ -70,7 +71,7 @@ export function createTraffic({ ways, H, water, cars = 100, reach = 1100, seed =
   const LOOK = 70, lanes = new Map();
   function drive(o, dt, blocks) {
     const R = o.route; while (R.end < o.s + LOOK) if (!R.grow()) { o.over = true; break; }
-    let i = R.index(o.s), gap = 1e9, ahead = 0, v0 = 1e9, who = null; o.leg = R.legs[i]; const here = o.s;
+    let i = R.index(o.s), gap = 1e9, ahead = 0, v0 = limit < 1e9 ? limit : 1e9, who = null; o.v = Math.min(o.v, limit); o.leg = R.legs[i]; const here = o.s;
     // whoever is in front, on this street or the next ones; and how fast one may go there
     for (let k = i; k < R.legs.length && R.legs[k].from < here + LOOK; k++) {
       const l = R.legs[k], to = Math.max(0, l.from - here), top = Math.max(2.5, l.e.speed * o.eager); v0 = Math.min(v0, Math.sqrt(top * top + 2 * 1.8 * to));
@@ -118,12 +119,12 @@ export function createTraffic({ ways, H, water, cars = 100, reach = 1100, seed =
     }
   }
   function roll(o, dt, eye) {
-    const R = o.route, brake = o.v * o.v / 1.6 + 45; let limit = o.top, room = 1e9;
+    const R = o.route, brake = o.v * o.v / 1.6 + 45; let most = Math.min(o.top, limit), room = 1e9; o.v = Math.min(o.v, limit);
     while (!o.over && R.end < o.s + brake + 60) if (!R.grow()) o.over = true;
-    for (let k = R.index(o.s); k < R.legs.length; k++) { const l = R.legs[k], to = l.from - o.s; if (to > brake) break; const w = owner.get(l.e.id); if (w && w !== o) { room = Math.max(0, to - 12); break; } owner.set(l.e.id, o); limit = Math.min(limit, Math.sqrt(Math.max(4, l.e.speed) ** 2 + 1.6 * Math.max(0, to))); }
+    for (let k = R.index(o.s); k < R.legs.length; k++) { const l = R.legs[k], to = l.from - o.s; if (to > brake) break; const w = owner.get(l.e.id); if (w && w !== o) { room = Math.max(0, to - 12); break; } owner.set(l.e.id, o); most = Math.min(most, Math.sqrt(Math.max(4, l.e.speed) ** 2 + 1.6 * Math.max(0, to))); }
     if (o.over) room = Math.min(room, R.end - o.s - 1);
     if (o.rail && (o.next -= o.v * dt) < 0 && o.stop <= 0) { o.stop = 12 + rnd() * 6; o.next = 380 + rnd() * 250; } if (o.stop > 0) { if (o.v < 0.05) o.stop -= dt; room = Math.min(room, o.v * o.v / 2); }
-    const vm = Math.min(limit, Math.sqrt(1.6 * Math.max(0, room - 0.3))); o.v = Math.max(0, o.v < vm ? Math.min(vm, o.v + 0.7 * dt) : Math.max(vm, o.v - 1.6 * dt)); o.s += o.v * dt; o.waits = o.v < 0.05 && o.stop <= 0 ? o.waits + dt : 0;
+    const vm = Math.min(most, Math.sqrt(1.6 * Math.max(0, room - 0.3))); o.v = Math.max(0, o.v < vm ? Math.min(vm, o.v + 0.7 * dt) : Math.max(vm, o.v - 1.6 * dt)); o.s += o.v * dt; o.waits = o.v < 0.05 && o.stop <= 0 ? o.waits + dt : 0;
     while (R.legs.length > 1 && R.legs[1].from < o.s - o.L - 6) { const l = R.legs.shift(); if (!R.legs.some((m) => m.e === l.e)) owner.delete(l.e.id); }
     for (const c of o.cars) { const f = o.s - c.off - c.l * 0.15, b = o.s - c.off - c.l * 0.85; pose(c, R, f, b); settle(c, eye, c.l * 0.7); c.rolled += (c.flip ? -1 : 1) * o.v * dt; if (c.flip) { c.yaw += Math.PI; c.pitch *= -1; } }
     const m = o.cars[0], d = Math.hypot(m.x - eye.x, m.z - eye.z); if ((o.waits > (o.over ? 8 : 40) && d > 450) || o.waits > 240 || d > 4500) o.gone = true;
@@ -152,7 +153,7 @@ export function createTraffic({ ways, H, water, cars = 100, reach = 1100, seed =
     cars: list, trains, ships, reaches,
     // this one drives no longer (wrecks.js)
     drop(o) { const i = list.indexOf(o); if (i >= 0) list.splice(i, 1); },
-    get size() { return cars; }, set size(n) { cars = n; },
+    get size() { return cars; }, set size(n) { cars = n; }, set limit(v) { limit = v; },
     // eye: { x, z, dx, dz } where one stands and looks; blocks: [{ x, z, y, r }] what stands in the way
     update(dt, eye, blocks = []) {
       dt = Math.min(dt, 0.1); t += dt; lanes.clear(); for (const o of list) { const k = o.leg.e.id * 2 + (o.leg.dir > 0 ? 1 : 0); if (!lanes.has(k)) lanes.set(k, []); lanes.get(k).push(o); }

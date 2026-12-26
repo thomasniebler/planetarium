@@ -13,7 +13,7 @@ const len = (v) => Math.hypot(v[0], v[1], v[2]);
 // sources: { name, mass (Suns), to: [x, y, z] metres from here to it, radius (m) } – inside a body only the mass below pulls
 export function pull({ name, mass, to, radius = 0 }) {
   const r = Math.max(len(to), 1), inside = radius > r ? (r / radius) ** 3 : 1, a = (GM_SUN * mass * inside) / (r * r);
-  return { name, g: a, a: to.map((x) => (x / r) * a) };
+  return { name, g: Math.abs(a), a: to.map((x) => (x / r) * a) };      // (negative while gravity is reversed: it pushes)
 }
 // hovering at distance r (metres) from a black hole of `mass` Suns; g is Infinity at and below the horizon
 export function hoverPull({ name, mass, to }) {
@@ -36,7 +36,7 @@ export function milkyWayPull(at, mult = 1) {
 export function galaxyPull(name, comps, at, mult = 1) {
   const r = Math.max(len(at), 1e-6);
   const g = comps.reduce((s, [m, a]) => s + (G_KPC * m) / (r + a) ** 2, 0) * KPC_MYR2 * mult;
-  return { name, g, a: at.map((x) => (-x / r) * g) };
+  return { name, g: Math.abs(g), a: at.map((x) => (-x / r) * g) };
 }
 
 // Everything together: { g, a, sources: [{ name, g, share }] strongest first, hole }

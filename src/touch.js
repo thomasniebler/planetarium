@@ -21,29 +21,36 @@ export function pedalsAt({ x, y }) {
 // How fast one walks: up to walking speed over most of the way, a run at the rim. In multiples of walking speed.
 export const paceAt = (m, run) => (m < 0.75 ? m / 0.75 : 1 + (Math.min(1, m) - 0.75) / 0.25 * (run - 1));
 
-// s: { mode: 'space' | 'earth' | 'ship' | 'lander' | 'walk' | 'drive', byhand, local, near, weapon, paused, use, scan, takeoff, call, callship, carrying }
+// s: { mode: 'space' | 'earth' | 'ship' | 'low' | 'lander' | 'walk' | 'drive' | 'indoors', byhand, local, near, weapon, paused, use, scan, takeoff, call, callship, roll, carrying, floating }
 // → [code, label, options]; hold: works as long as it is held; more: behind the "More" button; now: only offered here
 export function buttonsFor(s) {
   switch (s.mode) {
     case 'walk': return [
       ['Space', 'Jump'], ['KeyF', 'Laser', { look: true }], s.scan && ['KeyX', 'Scan'],
-      s.use && ['KeyE', s.use, { now: true }], s.takeoff && ['KeyT', 'Take off', { now: true }],
-      s.call && ['KeyV', 'Call rover', { more: true }], s.callship && ['KeyB', 'Call ship', { more: true }], s.carrying && ['KeyG', 'Drop', { more: true }],
+      s.use && ['KeyE', s.use, { now: true }], s.flash && ['KeyL', 'Flash', { now: true }], s.court && ['KeyL', s.court], s.takeoff && ['KeyT', 'Take off', { now: true }], s.conquer && ['KeyU', s.conquer, { more: !s.eager }],
+      s.call && ['KeyV', 'Call rover', { more: true }], s.callship && ['KeyB', 'Call ship', { more: true }], s.roll && ['KeyU', s.roll, { more: true }], s.carrying && ['KeyG', 'Drop', { more: true }],
       ['KeyN', 'Mountains', { more: true }], ['KeyH', 'Drink', { more: true }], ['KeyP', 'You know', { more: true }], ['KeyM', 'Sound', { more: true }]].filter(Boolean);
     case 'drive': return [
       ['ShiftLeft', 'Boost', { hold: true }], ['Space', 'Brake', { hold: true }], ['KeyE', 'Get out'], s.scan && ['KeyX', 'Scan'],
       s.takeoff && ['KeyT', 'Take off', { now: true }],
       ['KeyC', 'View', { more: true }], ['KeyF', 'Laser', { more: true, look: true }], ['KeyL', 'Lights', { more: true }],
-      s.callship && ['KeyB', 'Call ship', { more: true }],
+      s.callship && ['KeyB', 'Call ship', { more: true }], s.roll && ['KeyU', s.roll, { more: true }],
       ['KeyR', 'Upright', { more: true }], ['KeyM', 'Sound', { more: true }]].filter(Boolean);
+    case 'indoors': return [['Space', s.floating ? 'Up' : 'Jump', { hold: s.floating }], s.floating && ['KeyC', 'Down', { hold: true }], s.use && ['KeyE', s.use, { now: true }], ['Escape', 'Leave']].filter(Boolean);
     case 'lander': return [['Space', 'Thrust', { hold: true }], ['KeyG', 'Autopilot'], ['KeyM', 'Sound', { more: true }]];
+    case 'low': return [
+      ['KeyW', 'Faster', { hold: true }], ['KeyS', 'Slower', { hold: true }], ['ShiftLeft', 'Boost', { hold: true }],
+      ['KeyG', s.holding ? 'Free height' : 'Hold height'], ['KeyL', 'Land', { now: true }],
+      ['KeyO', 'Next ship', { more: true }], ['KeyN', 'Race', { more: true }], ['KeyQ', 'Roll left', { more: true }], ['KeyE', 'Roll right', { more: true }], ['Space', s.weapon ?? 'Fire', { more: true, look: true }],
+      ['KeyX', 'Stop', { more: true }], ['KeyM', 'Sound', { more: true }], ['Escape', 'Leave ship', { more: true }]];
     case 'ship': return [
       ['KeyW', 'Faster', { hold: true, left: true }], ['KeyS', 'Slower', { hold: true, left: true }],
       ['Space', s.weapon ?? 'Fire', { look: true }], ['KeyJ', 'Fly there'], ['KeyX', 'Stop'],
       s.byhand ? ['KeyG', 'Land by hand', { now: true }] : s.local && s.near && ['KeyL', 'Land', { now: true }],
-      ['ShiftLeft', 'Boost', { hold: true, more: true }], ['KeyV', 'Ship view', { more: true }], ['KeyY', 'Weapon', { more: true }],
+      ['ShiftLeft', 'Boost', { hold: true, more: true }], ['KeyV', 'Ship view', { more: true }], ['KeyO', 'Next ship', { more: true }], ['KeyY', 'Weapon', { more: true }],
       ['KeyU', s.beacon ? 'Clear beacon' : 'Beacon', { more: true }],
       ['KeyP', 'Pizza', { more: true }],
+      s.sideways && ['KeyN', 'Race', { more: true }],
       s.sideways && ['KeyK', 'Other universes', { more: true }],
       ['KeyQ', 'Roll left', { hold: true, more: true }], ['KeyE', 'Roll right', { hold: true, more: true }],
       ...(s.local ? [] : [['KeyG', 'Next drive', { more: true }], ['Comma', 'Time −', { more: true }], ['Period', 'Time +', { more: true }]]),
@@ -61,7 +68,7 @@ const WORDS = [
   [/Press R to put everything back\./, 'Solar system → Reset puts everything back.'], [/ R brings everything back\./, ''],
   [/press F to take the ship/, 'take the Spaceship'], [/Steer or press X to take over/, 'Steer or tap Stop to take over'], [/, or press L\./, ', or tap Land.'],
   [/W or the wheel: throttle up; click a name/, 'Hold Faster; tap a name'], [/Click a name to turn towards it, then W or the wheel – or J to fly there by itself\./, 'Tap a name to turn towards it, then hold Faster, or tap Fly there.'],
-  [/click its name/, 'tap its name'], [/Then J flies there/, 'Then Fly there takes you'],
+  [/hold W and fly through/, 'hold Faster and fly through'], [/click its name/, 'tap its name'], [/Then J flies there/, 'Then Fly there takes you'],
 ];
 export const forFingers = (text) => WORDS.reduce((t, [a, b]) => t.replace(a, b), text);
 
@@ -120,7 +127,7 @@ export function createTouch({ canvas, state, move, look, forced = null }) {
   }
   function update() {
     if (!on) return;
-    const s = state(), g = s.mode === 'walk' || s.mode === 'drive' || s.mode === 'lander';
+    const s = state(), g = s.mode === 'walk' || s.mode === 'drive' || s.mode === 'lander' || s.mode === 'low' || s.mode === 'indoors';
     if (document.body.dataset.touch !== s.mode) {
       document.body.dataset.touch = s.mode; more = false; release();
       shut();
