@@ -169,7 +169,7 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal, extras
       if (!alive(st.ref)) { abs(P); st.ref = -1; rebase(P); } // the body we moved with is gone (-1: rebase must not return early)
       abs(P);
       if (st.far || (st.aim >= 0 && alive(st.aim))) { // swing the nose round to the target
-        if (st.far) st.far(B); else bodyPos(st.aim, B);
+        if (st.far) st.far(B); else { bodyPos(st.aim, B); api.bend?.(st.aim, P, B); }      // (bend: round to another side of it, approach.js)
         tmp.set(B[0] - P[0], B[1] - P[1], B[2] - P[2]);
         // the body we are close to is in the way (the target is below its horizon): climb at 45° towards the target first
         const nb = st.nearest;
