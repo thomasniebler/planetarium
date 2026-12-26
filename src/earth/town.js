@@ -271,13 +271,16 @@ export function createTown({ at, H, low, cloudU = {}, seed = 1, walls = null, x 
   };
 }
 // v out of the outline of a surveyed house, and r away from its walls
-function keepOut(v, o, r) {
-  const X = v.x - o.x, Z = v.z - o.z, t = o.foot; if (Math.hypot(X, Z) > o.r + r) return; let on = false, d = Infinity, px = 0, pz = 0;
+export function keepOut(v, o, r) {
+  const X = v.x - o.x, Z = v.z - o.z, t = o.foot; if (Math.hypot(X, Z) > o.r + r) return; let on = false, d = Infinity, px = 0, pz = 0, nx = 0, nz = 0;
   for (let k = 0; k < t.length; k += 4) {
     const ax = t[k], az = t[k + 1], ex = t[k + 2] - ax, ez = t[k + 3] - az; if (az > Z !== az + ez > Z && X < ex * (Z - az) / ez + ax) on = !on;
-    const f = Math.max(0, Math.min(1, ((X - ax) * ex + (Z - az) * ez) / (ex * ex + ez * ez || 1))), qx = ax + f * ex, qz = az + f * ez, e = Math.hypot(X - qx, Z - qz); if (e < d) { d = e; px = qx; pz = qz; }
+    const f = Math.max(0, Math.min(1, ((X - ax) * ex + (Z - az) * ez) / (ex * ex + ez * ez || 1))), qx = ax + f * ex, qz = az + f * ez, e = Math.hypot(X - qx, Z - qz); if (e < d) { d = e; px = qx; pz = qz; nx = -ez; nz = ex; }
   }
-  if (!on && d >= r) return; const l = d || 1, k = (on ? -1 : 1) * r / l; v.x = o.x + px + (X - px) * k; v.z = o.z + pz + (Z - pz) * k;
+  if (!on && d >= r) return;
+  // (exactly on the wall: outwards, which is to the right of its way round)
+  if (d < 1e-6) { const l = Math.hypot(nx, nz) || 1; v.x = o.x + px + nx * r / l; v.z = o.z + pz + nz * r / l; return; }
+  const l = d || 1, k = (on ? -1 : 1) * r / l; v.x = o.x + px + (X - px) * k; v.z = o.z + pz + (Z - pz) * k;
 }
 function posts(o) {
   const r = o.w / 2, n = Math.max(1, Math.ceil((o.l - o.w) / r) + 1), out = [];

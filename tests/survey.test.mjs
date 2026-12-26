@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { inflate } from '../src/earth/data.js';
 import { USE, readShapes, houseOf, outline, facing, unroll, widen, Shell } from '../src/earth/survey.js';
-import { createTown } from '../src/earth/town.js';
+import { createTown, keepOut } from '../src/earth/town.js';
 import { wallTextures } from '../src/surface/walltex.js';
 
 const dir = new URL('../public/earth/wuerzburg/', import.meta.url), info = JSON.parse(await readFile(new URL('place.json', dir), 'utf8'));
@@ -53,4 +53,13 @@ test('one runs into the walls as they are, from outside, and the laser stops the
     const from = { x: x + (f[0] + f[2]) / 2 - 40, y: 181.5, z: z + (f[1] + f[3]) / 2 }, d = town.raycast(from, { x: 1, y: 0, z: 0 }, 60); if (d !== null && d <= 40.1) met++;
   }
   assert.ok(tried > 10); assert.ok(blocked >= tried * 0.9, `${blocked} of ${tried}`); assert.ok(met >= tried * 0.9, `${met} of ${tried}`); town.dispose();
+});
+
+test('nobody stays inside a wall, on it or too close to it', () => {
+  const p = [[0, 0, 0], [8, 0, 0], [8, 5, 0], [0, 5, 0], [8, 0, -6], [8, 5, -6], [0, 0, -6], [0, 5, -6]], wall = (...at) => ({ what: 2, at });
+  const o = { x: 0, z: 0, r: 10, foot: outline({ p, rings: [wall(0, 1, 2, 3), wall(1, 4, 5, 2), wall(4, 6, 7, 5), wall(6, 0, 3, 7)] }) };
+  for (const [x, z, X, Z] of [[4, 0, 4, 0.35], [8, -3, 8.35, -3], [4, -6, 4, -6.35], [0, -3, -0.35, -3], [4, -0.1, 4, 0.35], [4, 0.1, 4, 0.35], [4, 2, 4, 2]]) { const v = { x, z }; keepOut(v, o, 0.35); assert.ok(Math.hypot(v.x - X, v.z - Z) < 1e-9, `${x}, ${z} → ${v.x}, ${v.z}`); }
+  // the same with a real house: the middle of each of its walls
+  const i = at(middle, 631, -274, USE.palace), foot = outline(houseOf(middle, i)), O = { x: 0, z: 0, r: 200, foot };
+  for (let k = 0; k < foot.length; k += 4) { const x = (foot[k] + foot[k + 2]) / 2, z = (foot[k + 1] + foot[k + 3]) / 2, v = { x, z }; keepOut(v, O, 0.35); assert.ok(Math.hypot(v.x - x, v.z - z) > 0.2, `wall ${k / 4}`); }
 });
