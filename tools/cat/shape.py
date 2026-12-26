@@ -55,7 +55,7 @@ def head(p):
     d = join(d, ball(p, (0, 0.656, 0.236), (0.030, 0.020, 0.032)), 0.026)                   # chin
     # mouth: a line under the nose, then to both sides
     d = cut(d, cone(p, (0, 0.700, 0.298), (0, 0.676, 0.292), 0.0022, 0.0022), 0.006)
-    d = cut(d, chain(q, [(0, 0.677, 0.292), (0.018, 0.663, 0.283), (0.036, 0.662, 0.262), (0.050, 0.669, 0.236)], [0.0028, 0.003, 0.003, 0.002], 0.004), 0.007)
+    d = cut(d, chain(q, [(0, 0.677, 0.292), (0.018, 0.663, 0.283), (0.034, 0.663, 0.268), (0.043, 0.668, 0.250)], [0.0026, 0.0024, 0.0018, 0.0008], 0.004), 0.007)
     # nose: a small triangle, broad above
     n = np.maximum(ball(p, (0, 0.7095, 0.2830), (0.0190, 0.0125, 0.0165)), (np.abs(p[..., 0]) * 0.75 - (p[..., 1] - 0.6945)) * 0.8)
     d = join(d, n, 0.006); d = cut(d, ball(q, (0.0088, 0.7065, 0.2985), (0.0042, 0.0030, 0.0065)), 0.003); d = cut(d, cone(q, (0.0105, 0.7050, 0.297), (0.0165, 0.7075, 0.287), 0.0016, 0.0012), 0.003)
@@ -66,17 +66,24 @@ def head(p):
     d = cut(d, np.maximum(almond, -(w - 0.004)), 0.004); d = np.where(w > -0.02, np.maximum(d, -(np.linalg.norm(e, axis=-1) - (EYE_R + 0.0008))), d)
     return join(d, ear(q), 0.022) * BIG
 
-def sdf(p):
+def curve(pts, n):                                    # the same line without corners
+    P = np.array([pts[0], *pts, pts[-1]], np.float32); out = []
+    for t in np.linspace(0, len(pts) - 1, n):
+        i = min(int(t), len(pts) - 2); u = t - i; a, b, c, d = P[i:i + 4]; out.append(0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u ** 3))
+    return np.array(out)
+BACK = curve([(0, 0.62, 0.045, 0.088), (0, 0.50, 0.010, 0.118), (0, 0.33, -0.085, 0.146), (0, 0.175, -0.165, 0.156)], 13)
+def trunk(p):                                         # everything but the front legs
     q = mirror(p)
-    d = cone(p, (0, 0.44, 0.03), (0, 0.19, -0.125), 0.132, 0.174)                           # trunk
+    d = chain(p, BACK[:, :3], BACK[:, 3], 0.03)
     d = join(d, ball(p, (0, 0.40, 0.095), (0.118, 0.155, 0.094)), 0.08)                     # chest
-    d = join(d, ball(p, (0, 0.155, -0.155), (0.182, 0.152, 0.165)), 0.08)
+    d = join(d, ball(p, (0, 0.150, -0.180), (0.172, 0.148, 0.150)), 0.06)
     d = join(d, cone(p, (0, 0.65, 0.085), (0, 0.48, 0.045), 0.096, 0.124), 0.07)            # neck
-    d = join(d, ball(q, (0.138, 0.146, -0.090), (0.074, 0.134, 0.130)), 0.035)              # thighs
-    d = join(d, leg(q, False), 0.03); d = join(d, leg(q, True), 0.004 + 0.032 * step(0.17, 0.30, p[..., 1]))
+    d = join(d, ball(q, (0.138, 0.146, -0.090), (0.076, 0.138, 0.128)), 0.016)              # thighs
+    d = join(d, leg(q, False), 0.03)
     d = join(d, chain(p, TAIL, TAIL_R, 0.02), 0.025)
-    d = join(d, head(p), 0.045)
-    return np.maximum(d, -p[..., 1])
+    d = join(d, head(p), 0.045); return np.where(p[..., 1] < 0.29, np.maximum(d, step(0.29, 0.25, p[..., 1]) * 0.009 - leg(q, True)), d)
+# (a front leg only grows together with the body above the elbow: lower down it has to come away from it)
+def sdf(p): return np.maximum(join(trunk(p), leg(mirror(p), True), 0.002 + 0.036 * step(0.27, 0.38, p[..., 1])), -p[..., 1])
 
 def grad(f, p, e=0.0015):
     g = np.stack([f(p + V(*(e * (k == j) for k in range(3)))) - f(p - V(*(e * (k == j) for k in range(3)))) for j in range(3)], -1); return g / (np.linalg.norm(g, axis=-1, keepdims=True) + 1e-9)
@@ -100,12 +107,13 @@ def coat(p, n):
     ginger, dark, cream, white = V(0.72, 0.345, 0.115), V(0.43, 0.150, 0.040), V(0.90, 0.66, 0.42), V(0.93, 0.90, 0.85)
     mix = lambda a, b, t: a + (b - a) * np.clip(t, 0, 1)[..., None]
     # stripes run round the trunk, from the back down
-    s = (0.75 * z - 0.42 * y) * 44 + 2.6 * w + 9 * x * np.where(z < 0, 1, 0.4); body = step(0.25, 0.80, np.sin(s) + 0.5 * fine) * step(-0.35, 0.25, n[..., 1] * 0.4 - n[..., 2] + 0.55)
+    s = -(0.80 * y + 0.60 * z) * 104 + 5.0 * (noise(p, 5, 4) - 0.5) + 5.0 * noise(whole, 7, 8) + 26 * x * x / 0.04; broken = step(0.18, 0.42, noise(p, 11, 5)); body = step(0.20, 0.85, np.sin(s) + 0.4 * fine) * broken * step(-0.25, 0.35, 0.4 * n[..., 1] - n[..., 2] + 0.45) * step(0.62, 0.54, y)
+    body = np.maximum(body, 0.75 * step(0.034, 0.004, np.abs(p[..., 0] + 0.030 * w) + 0.020 * noise(p, 26, 6)) * step(0.1, 0.5, -n[..., 2]) * step(0.66, 0.50, y))                                     # and a line along the spine
     legs = step(0.30, 0.85, np.sin(y * 92 + 3 * w)) * step(0.06, 0.12, y) * step(0.40, 0.30, y) * step(0.05, 0.075, x) * 0.85
     rings = step(0.1, 0.7, np.sin(tail_s * 52)) + step(0.90, 0.97, tail_s)
     # on the head: lines from the brows over the skull (the M), two lines across the cheek, one from the corner of the eye
     top = step(0.755, 0.80, y) * step(0.05, 0.40, n[..., 1] + 0.35 * n[..., 2]); crown = step(0.35, 0.85, np.cos((x - 0.10 * (y - 0.80)) * 172)) * top * step(0.105, 0.085, x)
-    line = lambda pts, r: step(r, r * 0.35, near_line(q, pts)[0] + 0.006 * w)
+    line = lambda pts, r: step(r, r * 0.35, near_line(q * V(0, 1, 1), np.array(pts) * V(0, 1, 1))[0] + 0.006 * w) * step(0.05, 0.075, x)      # (seen from the side)
     cheek = line([(0.090, 0.735, 0.205), (0.112, 0.722, 0.165), (0.128, 0.715, 0.110), (0.12, 0.70, 0.04)], 0.0115) + line([(0.082, 0.700, 0.215), (0.108, 0.688, 0.175), (0.122, 0.675, 0.120)], 0.010)
     dk = np.where(on_tail, rings, np.where(hd, np.clip(crown + cheek, 0, 1), np.clip(np.maximum(body, legs), 0, 1)))
     c = mix(np.broadcast_to(ginger, p.shape), dark, 0.80 * dk); c = c * (1 + 0.35 * w + 0.16 * fine)[..., None]
@@ -113,7 +121,7 @@ def coat(p, n):
     # white: round the mouth and up the nose in a wedge, chin, throat, chest, socks
     blaze = step(0.006, -0.006, x - (0.052 - 0.42 * np.maximum(0, y - 0.690)) + 0.012 * w) * step(0.815, 0.77, y) * step(0.20, 0.235, z); muzzle = step(0.012, -0.010, np.linalg.norm((q - V(0.022, 0.675, 0.255)) / V(1.15, 1, 1.4), axis=-1) - 0.040 + 0.010 * w)
     bib = step(0.02, -0.03, x - 0.075 + 0.10 * np.maximum(0, 0.42 - y) + 0.05 * w) * step(0.35, 0.65, n[..., 2]) * step(0.67, 0.63, y) * step(0.12, 0.2, y) * step(0.0, 0.06, z) + step(0.69, 0.66, y) * step(0.53, 0.58, y) * step(0.0, 0.5, n[..., 2]) * step(0.10, 0.07, x)
-    front = q[..., 2] > 0.02; sock = step(0.125, 0.095, y + 0.05 * w) * (np.linalg.norm((q - V(0.074, 0.03, 0.16))[..., [0, 2]], axis=-1) < 0.10) * (x < 0.122) + step(0.075, 0.055, y + 0.04 * w) * (np.linalg.norm((q - V(0.170, 0.03, 0.13))[..., [0, 2]], axis=-1) < 0.10)
+    front = q[..., 2] > 0.02; sock = step(0.125, 0.095, y + 0.05 * w) * (np.linalg.norm((q - V(0.074, 0.03, 0.16))[..., [0, 2]], axis=-1) < 0.10) * (x < 0.122) + step(0.110, 0.088, y + 0.04 * w) * (np.linalg.norm((q - V(0.170, 0.03, 0.13))[..., [0, 2]], axis=-1) < 0.10)
     wh = np.clip(np.maximum.reduce([blaze, muzzle, bib, sock * front]), 0, 1) * (~on_tail); c = mix(c, white * (1 + 0.10 * fine)[..., None], wh)
     # bare skin: nose, rims of the eyes, inside of the ears
     nose = step(0.0215, 0.0175, np.linalg.norm((p - V(0, 0.7085, 0.287)) / V(1, 0.72, 0.95), axis=-1)) * step(-0.0015, 0.0015, (y - 0.6930) - 0.72 * x)
@@ -141,7 +149,7 @@ def weights(p):
     td, ts = near_line(p, TAIL); on = step(0.072, 0.045, td) * step(0.10, 0.2, ts) * (y < 0.12)
     chest = step(0.16, 0.42, y - 0.35 * np.minimum(0, z + 0.05)); hd = step(0.52, 0.625, y + 0.42 * (z - 0.06))
     M = V(-1, 1, 1); S, E, H = SHOULDER * M, ELBOW * M, WRIST * M; d, s = near_line(p, [S, E, H, V(-0.074, 0.02, 0.18)])
-    arm = step(0.105, 0.052, d) * step(-0.022, -0.052, x) * step(0.47, 0.34, y) * step(-0.045, 0.02, z + 0.10 * (y - 0.2)); arm = np.where(y < 0.17, step(-0.028, -0.034, x) * step(-0.120, -0.114, x) * step(0.045, 0.06, z + 0.25 * (0.17 - y)) * (d < 0.075), arm)
+    own = trunk(p) - leg(mirror(p), True); soft = 0.007 + 0.025 * step(0.24, 0.36, y); arm = (x < 0) * step(0.48, 0.33, y) * step(-soft, soft, own)       # what is skin of the leg and not of the body
     le = np.array([np.linalg.norm(E - S), np.linalg.norm(H - E)]); a = s * (le.sum() + np.linalg.norm(V(-0.074, 0.02, 0.18) - H))
     lo = step(le[0] - 0.035, le[0] + 0.035, a); pa = step(le.sum() - 0.02, le.sum() + 0.022, a)
     W[..., I['upper']] = arm * (1 - lo); W[..., I['lower']] = arm * lo * (1 - pa); W[..., I['paw']] = arm * lo * pa; r = 1 - arm

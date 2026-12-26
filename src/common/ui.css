@@ -709,6 +709,22 @@ body.touch #siege { bottom: calc(max(20px, env(safe-area-inset-bottom)) + 160px)
 #pick [data-act=land] { background: linear-gradient(90deg, #6a3fd0, #c04a9a); border-color: #d08cf0; }
 @media (max-width: 700px) { body.touch #pick { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 168px); } }
 @media (max-height: 500px) { #pick { bottom: 12px; width: 300px; padding: 6px 12px 8px; } }
+/* the journey of a particle of light (src/galaxy/photon-view.js) */
+#photon-veil { position: fixed; inset: 0; z-index: 4; pointer-events: none; background: radial-gradient(#fff, var(--c, #fff3d6)); opacity: 0; transition: opacity .7s; }
+#photon-veil.on { opacity: 1; }
+#photon { position: fixed; z-index: 21; left: 16px; bottom: 16px; width: min(400px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; box-sizing: border-box; padding: 10px 14px 12px; color: var(--ink);
+  background: linear-gradient(150deg, rgba(38,14,52,.92), rgba(10,12,30,.92)); border: 1px solid rgba(255,190,110,.5); border-radius: 10px; }
+#photon[hidden] { display: none; }
+#photon header { display: flex; align-items: center; gap: 10px; } #photon header b { color: #ffd98a; font-size: 15px; } #photon header span { color: var(--ink-2); font-size: 12px; } #photon header button { margin-left: auto; min-width: 40px; padding: 0; font-size: 20px; background: none; border: 0; }
+#photon .ph-now { display: flex; align-items: center; gap: 12px; min-height: 60px; } #photon canvas { width: 92px; height: 92px; flex: none; } #photon:not([data-act=sun]) canvas { display: none; }
+#photon .ph-big { display: block; font-size: 25px; line-height: 1.2; color: #fff; font-variant-numeric: tabular-nums; } #photon small { display: block; color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+#photon p { margin: 6px 0; } #photon p[role=status] { min-height: 2.9em; font-size: 14px; color: #fff; } #photon .ph-note { color: var(--ink-2); font-size: 11px; line-height: 1.35; margin-bottom: 0; } #photon .ph-note:empty { display: none; }
+#photon .ph-do { display: flex; flex-wrap: wrap; gap: 8px; } #photon button { min-height: 40px; padding: 0 14px; font: inherit; color: #fff; background: rgba(255,255,255,.08); border: 1px solid rgba(255,190,110,.55); border-radius: 8px; cursor: pointer; touch-action: manipulation; }
+#photon .ph-do button:first-child { background: #ffb547; border-color: #ffdfae; color: #241203; font-weight: 600; }
+body.photon :is(#touch, #flight-controls, #top, #dock, #help, #gravity, #event, .lil-gui.root, #ideas-pill, #crosshair, #sky-card, #lander, #trip-gauge, #pick, #pick-ring, #minimap) { display: none !important; }
+@media (max-width: 700px) { #photon { left: 10px; bottom: max(10px, env(safe-area-inset-bottom)); width: calc(100vw - 20px); padding: 6px 12px 10px; } #photon canvas { width: 76px; height: 76px; } }
+@media (max-height: 500px) { #photon { width: min(330px, 46vw); bottom: 8px; left: max(8px, env(safe-area-inset-left)); max-height: calc(100vh - 16px); } #photon:not([data-act=end]) .ph-note { display: none; } #photon canvas { width: 60px; height: 60px; } }
+body[data-photon=sun] #labels, body[data-photon=air] #labels { visibility: hidden; }
 
 /* the settings: a button until they are opened */
 body:not(.touch) .lil-gui.root.closed { width: auto; top: 14px; border-radius: 16px; overflow: hidden; }

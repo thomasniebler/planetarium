@@ -1,5 +1,6 @@
 // What people on the Earth say to a visitor from space, and what one thinks about its animals. All of it invented.
 export const SAYS = {
+  sun: ['“Did you see that? No? Me neither. I blinked.”', '“Lovely light today. Fresh, isn’t it?”', '“I am looking at the Sun with my eyes shut. One is supposed to.”'],
   walk: ['“Grüß Gott.” In Franconia that already counts as a long conversation.', '“Is that your rocket? You can\'t leave that there. The street sweeper comes on Thursday.”', '“From space, you say. And where do you live *properly*?”',
     '“I\'m only out for the dog.” There is no dog. Neither of you mentions it.', '“Straight on, then left at the church.” You had not asked. There are many churches.', '“You need a hat for up there. You\'ll catch your death.”',
     '“Bassd scho.” (Franconian, roughly: this is the greatest thing I have ever seen.)', '“My brother-in-law went to space once. Well, Nuremberg.”', '“Ah, an alien. We had one in 1987, he runs the ice cream parlour now.”'],
