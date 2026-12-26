@@ -1461,6 +1461,7 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
     { label: 'Milky Way × Andromeda · the collision, particle by particle', aliases: ['Galaxy collision', 'Collision', 'Andromeda collision', 'Milkomeda', 'N-body', 'Galaxienkollision', 'Kollision'], run: () => collide() },
     { label: 'Phobos · torn into a ring around Mars', aliases: ['Rings of Mars', 'Roche limit', 'Marsring', 'Phobos ring'], run: () => phobos() },
     { label: 'Oops · delete the Sun (or put it back)', aliases: ['Ups', 'Oops'], run: () => oops() },
+    { label: 'Light at 30 km/h in Würzburg (invented limit, real relativity)', aliases: ['Tempo 30', 'slow light', 'Relativity', 'Lichtgeschwindigkeit', 'speed of light'], run: () => slowLight() },
     { label: 'Terraform Mars (invented)', aliases: ['Mars bewohnbar machen', 'Terraforming', 'Green Mars'], run: () => toMars() },
     { label: 'Deliver a pizza to the black hole (invented, with real clocks)', aliases: ['Pizza', 'Pizza delivery', 'Pizza liefern', 'Schwarzes Loch'], run: () => pizza.start() },
     { label: 'Life of the Sun · until it is a red giant', aliases: ['Life of the Sun', 'Red giant', 'Roter Riese', 'Sonne altern', 'Stellar evolution'], run: () => sunLife(true) },
@@ -2064,13 +2065,13 @@ function endDescent() {
   for (const L of [solar, exoLayer]) if (L) { if (L.hold) L.hold = false; if (L.pilot?.surf) L.pilot.surf = null; }
 }
 // On foot at once, without a flight. u: the place on the body's map; token: whoever goes elsewhere in the meantime wins
-async function landOn(i, u, layer = craft.local === 'exo' ? 'exo' : 'sun', { token = {}, top = null, view = null } = {}) {
+async function landOn(i, u, layer = craft.local === 'exo' ? 'exo' : 'sun', { token = {}, top = null, view = null, clock = null } = {}) {
   landing = token; visiting = null; solar.stopAging();
   const { lat, lon } = siteLatLon(u), near = layer === 'sun' && i === solar.EARTH ? placeNear(lat, lon - 180) : null;
   const [place] = await Promise.all([near && measure(near.dir).then(async (p) => { if (p) { const o = offsetFrom(p, lat, lon - 180); await Promise.all([loadHouses(p, o.x, o.z, 1500), LOW ? null : loadShapes(p, o.x, o.z, 1200), LOW ? null : loadGardens(p, o.x, o.z, 1700)]); } return p; }), layer === 'sun' && (i === solar.EARTH ? solar.earthMaps : i === solar.MARS ? solar.marsMaps : solar.mapped(i)), readySurface()]);
   if (token !== landing || onSurface) return;
   const L = layer === 'exo' ? exoLayer : solar;
-  endDescent(); L.settle(); L.hold = true; heldAt = L.sim.t + (L.t ?? 0);
+  endDescent(); L.settle(); clock?.(); L.hold = true; heldAt = L.sim.t + (L.t ?? 0);
   const spec = surface.descent.direct(planetFor(layer, i), u, { place, east: !!place });
   if (top) { const f = spec.ground.frame, [x, , z] = f.at(top.u), d = Math.hypot(x - f.x0, z - f.z0); spec.view = { yaw: Math.atan2(f.x0 - x, f.z0 - z), pitch: 0.5 * Math.atan((top.m - spec.ground.field.height(u)) / d) }; }
   if (view) spec.view = view;
@@ -2469,6 +2470,7 @@ function handleSurface(ev) {
   else if (ev.type === 'remark') { const { type, ...said } = ev; emitApi('remark', { body: bodyName(onSurface.body), ...said }); }
   else if (ev.type === 'caught' || ev.type === 'kidnap') { const { type, ...what } = ev; emitApi(type, { body: bodyName(onSurface.body), ...what }); }
   else if (ev.type === 'lift') emitApi('lift', { body: bodyName(onSurface.body), to: ev.to });
+  else if (ev.type.startsWith('slow')) { const { type, ...what } = ev; emitApi(type, { body: bodyName(onSurface.body), ...what }); }
   else if (ev.type === 'fine' || ev.type === 'objection') { const { type, ...fine } = ev; emitApi(type, { body: bodyName(onSurface.body), ...fine }); }
   else if (ev.type === 'shootSky') {
     const sim = onSurface.layer === 'exo' ? exoLayer.sim : solar.sim;
@@ -2496,7 +2498,7 @@ function resumeShipAt({ layer, body: i, up }) {
 }
 // the astronaut's day starts in Würzburg, next to the ship, with a crate for Mars
 // to: another place on the Earth, { lat, lon } in degrees
-async function startOnEarth(to = null, { day = false } = {}) {   // day: not at night, the clock is put forward for that
+async function startOnEarth(to = null, { day = false, view = null } = {}) {   // day: not at night, the clock is put forward for that
   visiting = null; solar.stopAging();
   if (craft.on) setShip(false);
   if (sight.on) setEarth(false);
@@ -2507,8 +2509,16 @@ async function startOnEarth(to = null, { day = false } = {}) {   // day: not at 
   if (token !== landing) return;
   solar.settle();         // (time went on while the maps were loading)
   const at = p ? placeStart(p) : to ?? { lat: 49.79, lon: 9.93 };
-  if (day) { const e = 3 * solar.EARTH, q = solar.sim.pos, now = solar.dateMs(), t = daylightAt(now, at.lat, at.lon, [q[0] - q[e], q[2] - q[e + 2], q[e + 1] - q[1]]); if (t !== now) solar.setDate(t); }
-  landOn(solar.EARTH, onMap(at.lat, at.lon), 'sun', { token });
+  // (as late as possible: the time goes on while houses are loading, days in a second)
+  const clock = !day ? null : () => { const e = 3 * solar.EARTH, q = solar.sim.pos, now = solar.dateMs(), t = daylightAt(now, at.lat, at.lon, [q[0] - q[e], q[2] - q[e + 2], q[e + 1] - q[1]]); if (t !== now) solar.setDate(t); };
+  await landOn(solar.EARTH, onMap(at.lat, at.lon), 'sun', { token, view, clock }); return token === landing;
+}
+// Light at 30 km/h (surface/slowtown.js, the limit is invented): in Würzburg on foot, else by the town hall, looking down the street to the cathedral
+const AT_TOWN_HALL = { lat: 49.79310, lon: 9.92990 };
+async function slowLight(on = true) {
+  if (!on) return !!surface?.slowLight(false);
+  if (vr.state.presenting) return false; if (onEarth() && surface.slowLight(true)) return true;
+  leaveSurface(); return !!(await startOnEarth(AT_TOWN_HALL, { day: true, view: { yaw: -1.5, pitch: 0.02 } })) && onEarth() && surface.slowLight(true);
 }
 // The Moon's shadow (eclipse-chase.js)
 const onEarth = () => !!onSurface && !!surface?.active && onSurface.layer === 'sun' && onSurface.body === solar.EARTH;
@@ -3038,6 +3048,7 @@ const { api, emit: emitApi } = createApi({
       at: (onSurface && surface?.active && surface.at) || null,
       can: (onSurface && surface?.active && surface.can) || null,
       map: (onSurface && surface?.map) || null,
+      slowLight: (onSurface && surface?.slow) || null,
     };
   },
   goTo(name) { if (onSurface) return false; landing = null; if (craft.on) setShip(false); setFocus(name); return true; },
@@ -3078,6 +3089,7 @@ const { api, emit: emitApi } = createApi({
   oops: (on) => oops(on),
   revenge: () => plutosRevenge(),
   terraform: (year, { seconds = null } = {}) => terraform(year, seconds),
+  slowLight: (on) => (on === undefined ? surface?.slow ?? null : slowLight(on)),
   pizza: (on) => (on ? pizza.start() : pizza.cancel()),
   sunLife: (age) => sunLife(age),
   billiards: (on) => billiards(on),
@@ -3131,6 +3143,7 @@ const IDEA = {
   expedition: () => { ideas.hide(); office.show(); },
   collision: () => collide(),
   wuerzburg: () => startOnEarth(null, { day: true }),
+  slowlight: () => slowLight(),
   billiards: () => billiards(true),
   pizza: () => pizza.start(),
   mars: () => marsOnFoot(sunnyMars),
@@ -3163,7 +3176,7 @@ touch = createTouch({
   canvas: renderer.domElement, forced: query.has('touch') ? query.get('touch') !== '0' : null,
   move: (x, y) => { if (onSurface) surface?.stick(x, y); else if (lowNow()) lowNow().stick(x, y); else byHand.hand?.stick(x, y); }, look: (dx, dy) => { if (onSurface) surface?.look(dx, dy); else if (lowNow()) lowNow().look(dx, dy); else byHand.hand?.turn(-0.006 * dx); },
   state() {
-    if (onSurface) { const c = surface?.active ? surface.can : {}; return { mode: surface?.rover?.driving ? 'drive' : 'walk', use: c.use, scan: c.scan, takeoff: c.takeoff, call: c.callrover, callship: c.callship, carrying: c.drop }; }
+    if (onSurface) { const c = surface?.active ? surface.can : {}; return { mode: surface?.rover?.driving ? 'drive' : 'walk', use: c.use, flash: c.flash, scan: c.scan, takeoff: c.takeoff, call: c.callrover, callship: c.callship, carrying: c.drop }; }
     if (byHand.flying) return { mode: 'lander' };
     if (lowNow()) return { mode: 'low', holding: lowNow().state.followM !== null, weapon: galaxyWeapon ? 'Pulse' : 'Laser' };
     if (craft.on) return { mode: 'ship', byhand: byHand.offered && !byHand.armed, local: !!craft.local, near: !!craft.local && LL().pilot.state.nearest > 0, weapon: galaxyWeapon ? 'Pulse' : 'Laser', beacon: beacon.active, sideways: craft.local === 'sun' && !lateral.on && !lateral.away && !histories.on };

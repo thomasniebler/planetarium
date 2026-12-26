@@ -286,6 +286,10 @@ or dwarf planet – and on to other stars and land on their planets too.
   On Mars there is a speed camera (`src/surface/speedtrap.js`, invented): faster than 100 km/h it flashes, takes a real picture of the
   scene from where it stands and sends a fine by the rates of the German catalogue for cars outside towns (as of 2026). O objects;
   the answer needs the light's real time to Earth and back.
+- **Light at 30 km/h** (`src/surface/slowlight.js` the formulas, `slowview.js` the picture, `slowtown.js` the rest; *Ideas → Slow light down*,
+  `planetarium.slowLight()`): in Würzburg on foot. The town is drawn as it is, in one to six pictures, and each pixel is then bent (aberration) and
+  recoloured (Doppler). Clocks, the flash and the speed camera's chase are computed. The limit is invented; colours outside the visible are a guess,
+  the tint is 1.5 times as strong as computed, and the glare ahead is damped. People and cars are drawn where they are, not where their light set out.
 - **Water** (`src/surface/waves.js`, `dive.js`, `post.js`): in normal quality the water mirrors the shore and the ship, as far as they are in
   the picture, and shows the bottom through as much water as there is. In water C dives and Space comes up. Light loses red first, and
   total reflection leaves a round window to the sky (the real 48.6°). The net of light on the bottom is a drawn pattern, not computed from the waves.
