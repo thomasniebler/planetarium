@@ -2,12 +2,13 @@
 // after that from its button (and planetarium.ideas()). How each thing is started: universe.js.
 
 // kind: what one can expect of it, for the page says what is invented. wide: comes first, as a row of its own or two side
-// by side. The two of them and twelve small ones fill two, three and four columns, so phone and computer show the same. The pictures: public/ideas/<id>.webp
+// by side. The two of them and the small ones fill two, three or four columns, so phone and computer show the same. The pictures: public/ideas/<id>.webp
 export const IDEAS = [
   { id: 'expedition', title: 'Expedition into the unknown', text: 'Five minutes of air, one tank of fuel, and ruins nobody has read. Only what you bring home counts.', kind: 'a game: real worlds, invented finds', wide: true },
   { id: 'collision', title: 'Crash two galaxies', text: 'The Milky Way meets Andromeda. Do not panic, you have about four billion years to pack.', kind: 'measured start, computed star by star', wide: true },
   { id: 'wuerzburg', title: 'Stroll through Würzburg', text: 'Vineyards, river, old town. Nobody checks tickets on the tram.', kind: 'real map, invented people' },
   { id: 'billiards', title: 'Play planet billiards', text: 'Fling Venus at the Earth. For science.', kind: 'invented rules' },
+  { id: 'cat', title: 'Let the cat in', text: 'She will look you in the eye and push Mars off the table.', kind: 'invented cat, real gravity' },
   { id: 'pizza', title: 'Pizza to the black hole', text: '30 minutes or it is free. By whose clock?', kind: 'invented, real relativity' },
   { id: 'mars', title: 'Drive on Mars', text: 'Where a real probe landed. No traffic, but mind the speed camera.', kind: 'measured ground' },
   { id: 'eclipse', title: 'Chase a solar eclipse', text: 'Luxor, 2 August 2027. You are early, so you get a good seat.', kind: 'real date and path' },
@@ -17,6 +18,7 @@ export const IDEAS = [
   { id: 'oops', title: 'Delete the Sun', text: 'There is a button. Of course there is a button.', kind: 'invented, real gravity' },
   { id: 'histories', title: 'Try another Earth', text: 'Purple seas, endless winter, or the asteroid that missed.', kind: 'invented' },
   { id: 'sun', title: 'Watch the Sun grow old', text: 'Seven billion years in one slider. Bring sunscreen.', kind: 'computed, not measured' },
+  { id: 'bench', title: 'See the last star go out', text: 'There is a bench at the end of time. And a light switch.', kind: 'real stars, invented bench' },
   { id: 'frontier', title: 'Explore a lost ring', text: 'Three wrecks to scan. The warranty has expired.', kind: 'invented' },
 ];
 

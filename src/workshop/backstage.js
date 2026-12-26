@@ -150,7 +150,7 @@ export function createBackstage({ renderer, scene, camera, level, picture, HDR, 
     if (!inside) return false; const s = inside; inside = null; armed = false;
     document.body.classList.remove('backstage'); root.hidden = true; document.exitPointerLock?.(); renderer.domElement.style.cursor = ''; keys.clear();
     if (by !== null) { at.copy(s.p); if (s.out) at.z = Math.max(at.z, 0.35); else at.set(0, EYE, by || 9); q.setFromEuler(new THREE.Euler(s.out ? s.pitch : 0, s.out ? s.yaw : 0, 0, 'YXZ')); host.place(toSky(at, c), q.premultiply(QB), s.aboard); }
-    was.set(1e9, 0, 1e9); still?.dispose(); still = null; made.hole.visible = true;
+    was.set(1e9, 0, 1e9); still?.dispose(); still = null; made.P.uReady.value = 1;
     const g = host.gravity(); host.tell(g !== 1 ? `You left the gravity lever at ${g < 0 ? '−' : ''}${Math.abs(g)}. The planets have noticed. (Solar system → Reset everything puts it back.)` : 'Back in front of the scenery. From here it looks quite convincing.', 9);
     host.emit('backstage', { what: 'leave' }); host.changed(); if (s.prev?.isConnected) s.prev.focus?.({ preventScroll: true }); return true;
   }
