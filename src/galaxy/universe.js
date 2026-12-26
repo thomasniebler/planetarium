@@ -60,7 +60,7 @@ import { daylightAt, solarSpec } from '../solar/landing.js';
 import { siteLatLon } from '../solar/site.js';
 import { from as readyFrom, waitAt } from '../surface/descent-limits.js';
 import { invertRows, heightAbove } from '../surface/frame.js';
-import { loadPlace, placeAt, placeNear, placeInReach, placeStart, offsetFrom, pointAt, loadHouses, loadShapes } from '../earth/data.js';
+import { loadPlace, placeAt, placeNear, placeInReach, placeStart, offsetFrom, pointAt, loadHouses, loadShapes, loadGardens } from '../earth/data.js';
 import { createExoLayer } from '../solar/exolayer.js';
 import { cityWorlds, worldOf } from './exoworlds.js';
 import { inventSystem } from './starsystems.js';
@@ -1975,7 +1975,7 @@ function descend(dt) {
 // the measured ground that is nearest to the ship, once it comes near enough for it to be seen
 function measureBelow(p, rel, back) {
   const d = surface.descent, u = unit(back.map((r) => r[0] * rel[0] + r[1] * rel[1] + r[2] * rel[2])), { lat, lon } = siteLatLon(u), goal = placeInReach(lat, lon - 180, 170000);
-  if (!goal || measuring || d.landing) return; if (measured?.dir === goal.dir) { d.setPlace(measured); const s = placeStart(measured, lat, lon - 180), o = offsetFrom(measured, s.lat, s.lon); loadHouses(measured, o.x, o.z, 1500); if (!LOW) loadShapes(measured, o.x, o.z, 1500); return; }
+  if (!goal || measuring || d.landing) return; if (measured?.dir === goal.dir) { d.setPlace(measured); const s = placeStart(measured, lat, lon - 180), o = offsetFrom(measured, s.lat, s.lon); loadHouses(measured, o.x, o.z, 1500); if (!LOW) { loadShapes(measured, o.x, o.z, 1500); loadGardens(measured, o.x, o.z, 1500); } return; }
   measure(goal.dir).then((q) => { if (q && surface.descent.planet === p && !d.landing) d.setPlace(q); });
 }
 let heldAt = null, warned = false;
@@ -1988,7 +1988,7 @@ function endDescent() {
 async function landOn(i, u, layer = craft.local === 'exo' ? 'exo' : 'sun', { token = {}, top = null, view = null } = {}) {
   landing = token; visiting = null; solar.stopAging();
   const { lat, lon } = siteLatLon(u), near = layer === 'sun' && i === solar.EARTH ? placeNear(lat, lon - 180) : null;
-  const [place] = await Promise.all([near && measure(near.dir).then(async (p) => { if (p) { const o = offsetFrom(p, lat, lon - 180); await Promise.all([loadHouses(p, o.x, o.z, 1500), LOW ? null : loadShapes(p, o.x, o.z, 1200)]); } return p; }), layer === 'sun' && (i === solar.EARTH ? solar.earthMaps : i === solar.MARS ? solar.marsMaps : solar.mapped(i)), readySurface()]);
+  const [place] = await Promise.all([near && measure(near.dir).then(async (p) => { if (p) { const o = offsetFrom(p, lat, lon - 180); await Promise.all([loadHouses(p, o.x, o.z, 1500), LOW ? null : loadShapes(p, o.x, o.z, 1200), LOW ? null : loadGardens(p, o.x, o.z, 1700)]); } return p; }), layer === 'sun' && (i === solar.EARTH ? solar.earthMaps : i === solar.MARS ? solar.marsMaps : solar.mapped(i)), readySurface()]);
   if (token !== landing || onSurface) return;
   const L = layer === 'exo' ? exoLayer : solar;
   endDescent(); L.settle(); L.hold = true; heldAt = L.sim.t + (L.t ?? 0);

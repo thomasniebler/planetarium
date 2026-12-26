@@ -9,8 +9,9 @@ export const LEAF = [0.632, 0.61];                 // a spot in the middle of a 
 // at: the place seen from the site (data.js placeAt); H: ground height there; free(x, z): may something stand there; kind: of the
 // land; gap, step: metres between rows and along them; full, leafy, reach: how far the stages go; sorts: three shapes each, step,
 // step and 3 * step long (x), rows are gap apart (z); sort(X, Z, row, number, dice): { sort, high, tint } or null for a hole;
-// area: the pieces cover the ground, and lean both ways with it
-export function createRows({ at, H, free, windK, ground, cloudU, reach = 520, shadows = true, kind, gap, step, full, leafy, sorts, sort: choose, area = false }) {
+// area: the pieces cover the ground, and lean both ways with it. Or, instead of kind and sort: pieces(x0, z0, x1, z1, put) calls
+// put({ x, z, c, s, n, len: m }, { sort, high, tint }, key) for each piece in a rectangle; three neighbours with one key are one far away
+export function createRows({ at, H, free, windK, ground, cloudU, reach = 520, shadows = true, kind, gap, step, full, leafy, sorts, sort: choose, area = false, pieces = null }) {
   const { place: { land }, ox, oz } = at, group = new THREE.Group(), mat = forestMaterial(windK, ground, cloudU), cells = new Map(), per = (r, a) => Math.ceil(Math.PI * r * r / a * 1.1);
   const caps = [per(full + 6, gap * step), per(leafy + CELL, gap * step), per(reach, gap * step * 3)], levels = sorts.map((l) => l.map((g, k) => {
     const m = new THREE.InstancedMesh(g, mat, caps[k]); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(C * caps[k]), C); m.count = 0; m.frustumCulled = false; m.castShadow = shadows && k < 2 && !area; m.receiveShadow = shadows; group.add(m); return m;
@@ -23,13 +24,16 @@ export function createRows({ at, H, free, windK, ground, cloudU, reach = 520, sh
   const none = () => ({ m: [], c: [], at: [] }), pack = (o) => ({ n: o.at.length / 2, m: new Float32Array(o.m), c: new Float32Array(o.c), at: o.at });
   function fill(i, j) {
     const x0 = i * CELL + ox, z0 = j * CELL + oz, near = sorts.map(none), far = sorts.map(none), g = new Map(), h = step / 2, e = area ? h : h + 0.6, w = area ? gap / 2 : 0;
-    land.rows(kind, x0, z0, x0 + CELL, z0 + CELL, gap, step, (X, Z, c, s, row, n, d, v) => {
+    if (pieces) pieces(x0, z0, x0 + CELL, z0 + CELL, (at, q, key) => {
+      const x = at.x - ox, z = at.z - oz; if (!free(x, z)) return; const p = { ...at, x, z, q, k: at.len / step }; put(near[q.sort], p, at.len / 2, p.k); if (!g.has(key)) g.set(key, []); g.get(key).push(p);
+    });
+    else land.rows(kind, x0, z0, x0 + CELL, z0 + CELL, gap, step, (X, Z, c, s, row, n, d, v) => {
       const x = X - ox, z = Z - oz; if (land.at(X + c * e, Z + s * e) !== v || land.at(X - c * e, Z - s * e) !== v || (w && (land.at(X - s * w, Z + c * w) !== v || land.at(X + s * w, Z - c * w) !== v))) return;
       if (!free(x, z) || !free(x + c * h, z + s * h) || !free(x - c * h, z - s * h)) return; const q = choose(X, Z, row, n, d, v); if (!q) return;
-      const p = { x, z, c, s, n, q }, k = `${v},${row},${Math.floor(n / 3)},${q.sort}`; put(near[q.sort], p, h); if (!g.has(k)) g.set(k, []); g.get(k).push(p);
+      const p = { x, z, c, s, n, q, k: 1 }, k = `${v},${row},${Math.floor(n / 3)},${q.sort}`; put(near[q.sort], p, h); if (!g.has(k)) g.set(k, []); g.get(k).push(p);
     });
     // three in a row as one, the rest one by one
-    for (const l of g.values()) if (l.length === 3) put(far[l[0].q.sort], l.sort((a, b) => a.n - b.n)[1], 1.5 * step); else for (const p of l) put(far[p.q.sort], p, h, 1 / 3);
+    for (const l of g.values()) if (l.length === 3) { const p = l.sort((a, b) => a.n - b.n)[1]; put(far[p.q.sort], p, 1.5 * step * p.k, p.k); } else for (const p of l) put(far[p.q.sort], p, h * p.k, p.k / 3);
     cells.set(`${i},${j}`, { x: (i + 0.5) * CELL, z: (j + 0.5) * CELL, any: g.size > 0, near: near.map(pack), far: far.map(pack) });
   }
   // squares that are still missing round (x, z), nearest first
@@ -61,6 +65,8 @@ export function createRows({ at, H, free, windK, ground, cloudU, reach = 520, sh
     },
     // the streets have arrived: plant again, and leave them out
     again() { cells.clear(); bx = NaN; },
+    // something has changed at (x, z)
+    mend(x, z) { cells.delete(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`); bx = NaN; },
     setDensity(k) { share = k; bx = NaN; },
     // over into another frame of the ground (as in town.js); home: the houses count in that one from now on
     carry(M, Q, home) { group.position.applyMatrix4(M); group.quaternion.premultiply(Q); group.updateMatrixWorld(true); if (home) { group.position.set(0, 0, 0); group.quaternion.identity(); cells.clear(); bx = NaN; } },

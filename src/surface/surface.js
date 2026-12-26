@@ -50,7 +50,8 @@ import { createTown } from '../earth/town.js';
 import { createRoads } from '../earth/road.js';
 import { summitIn, squaresNear, summitText, createCross } from './summits.js';
 import { createLife, waysFor } from '../earth/life.js';
-import { COVER, loadHouses, loadShapes } from '../earth/data.js';
+import { COVER, loadHouses, loadShapes, loadGardens } from '../earth/data.js';
+import { createGardens, plantsIn, treeOf, gardened, fenceSolids, keepOff } from '../earth/gardens.js';
 import { signpost, townAt } from '../earth/towns.js';
 import { yardAt, moreYards, pictureAt } from '../earth/yards.js';
 import { LAND, PLANT } from '../earth/land.js';
@@ -143,7 +144,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   overlay.add(fader);
   const car = createCar({ scene, low: LOW, camera, hooks: {
     say, sayOnce: (...a) => sayOnce(...a), puff: (...a) => puff(...a), soundOn: () => !!hud?.soundOn?.(), event: (e) => S.events.push(e), pushed: (c) => pushed(c),
-    fell(t) { t.alive = false; S.world.trees.kill(t); }, crush: (r) => crush(r), houses: (x, z, r, y) => [...town.solids(x, z, r), ...(S.world.life?.solids(x, z, r, y) ?? []), ...(outing?.solids(x, z, r) ?? [])], rammed(e) { S.world.life?.rammed(e.solid.ref); S.events.push({ type: 'rammed', car: e.solid.ref.kind, speedKmh: Math.round(e.speed * 3.6) }); }, trap: () => trap.at, ranOver() { trap.destroy(); say(TRAP_DOWN, 6); },
+    fell(t) { t.alive = false; S.world.trees.kill(t); }, crush: (r) => crush(r), houses: (x, z, r, y) => [...town.solids(x, z, r), ...fences(x, z, r), ...(S.world.life?.solids(x, z, r, y) ?? []), ...(outing?.solids(x, z, r) ?? [])], flat: (o) => flatten(o), rammed(e) { S.world.life?.rammed(e.solid.ref); S.events.push({ type: 'rammed', car: e.solid.ref.kind, speedKmh: Math.round(e.speed * 3.6) }); }, trap: () => trap.at, ranOver() { trap.destroy(); say(TRAP_DOWN, 6); },
     deck: (x, z, y) => (S.back ? null : S.world.life?.deck(x, z, y) ?? null),
   } });
   const trap = createSpeedTrap({ scene, low: LOW, hooks: { say, puff: (...a) => puff(...a), H: (x, z) => S.world.terrain.meshAt(x, z), photo, event: (e) => S.events.push(e) } });
@@ -536,12 +537,13 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   // the trees and hedges on the map round (x, z), and orchards, whose trees stand in rows
   function planted(x, z, reach) {
     const p = S.world.place, { land } = p.place, q = atHome(x, z), X = q[0] + p.ox, Z = q[1] + p.oz, out = [], box = [X - reach, Z - reach, X + reach, Z + reach];
-    const add = (tx, tz, name, high, scale) => {
+    const add = (tx, tz, name, high, scale, far) => {
       let a = tx - p.ox, b = tz - p.oz; if (S.there) { const v = tmpH.set(a, S.home.sag(a, b), b).applyMatrix4(S.there); a = v.x; b = v.z; }
-      out.push({ x: a, z: b, name, high, scale, seed: Math.abs(Math.round(tx * 4) * 7919 + Math.round(tz * 4)) % 2147483647 });
+      out.push({ x: a, z: b, name, high, scale, far, seed: Math.abs(Math.round(tx * 4) * 7919 + Math.round(tz * 4)) % 2147483647 });
     };
     for (const t of land.plants(...box)) { const d = dice(t.x, t.z); add(t.x, t.z, t.kind === PLANT.hedge ? 'bush' : t.kind === PLANT.needles ? 'conifer' : t.kind === PLANT.fruit ? 'oak' : d < 0.45 ? 'ash' : d < 0.86 ? 'oak' : 'birch', t.high, t.kind === PLANT.hedge ? 0.8 : t.kind === PLANT.fruit ? 0.42 : 0.72); }
     land.rows(LAND.orchard, ...box, 8, 8, (tx, tz) => { if (dice(tx, tz) < 0.85) add(tx + dice(tz, tx) - 0.5, tz + dice(tx + 9, tz) - 0.5, 'oak', 0, 0.36); });
+    if (!LOW) plantsIn(p.place, ...box, (t) => { const q = treeOf(t, dice(t.x, t.z), HIGH); add(t.x, t.z, q.name, q.high, q.scale, q.far); });
     return out;
   }
   // rows of vines and fields, but not on the ways through them, at the ship, or where the wine tasting is (life.js)
@@ -552,7 +554,15 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       free: (x, z) => !p.built(x, z) && Math.hypot(x - tx, z - tz) > 19 && Math.hypot(x - ship.position.x, z - ship.position.z) > 9 && !world.life?.paved(x, z, 1.1) && H0(x, z) > p.water + 1,
     };
     world.planted = [createVines({ ...o, leaf: world.trees.leaf.clone().multiply(new THREE.Color(1.25, 1.2, 0.8)) }), createCrops({ ...o, colour: (X, Z) => pictureAt(p.place, X, Z) })];
+    if (p.place.plots) world.planted.push(world.fences = createGardens({ ...o, high: HIGH, leaf: world.trees.leaf, free: (x, z) => Math.hypot(x - tx, z - tz) > 19 && Math.hypot(x - ship.position.x, z - ship.position.z) > 9 && !world.life?.paved(x, z, 0.1, false) && H0(x, z) > p.water + 0.5 }));
     for (const r of world.planted) { world.group.add(r.group); r.setDensity(DETAIL_STEPS[S.detail].cover); }
+  }
+  const gardenMapped = (x, z) => { if (LOW) return false; const p = S.world.place, q = atHome(x, z); return gardened(p.place, q[0] + p.ox, q[1] + p.oz); };
+  // more of the gardens have arrived: their trees, drives and fences
+  function moreGardens(w) {
+    const { place, ox, oz } = w.place, had = w.plots; if (LOW || place.gardens.size === had.size) return; w.plots = new Set(place.gardens.keys()); const T = place.plots.tileM, key = (x, z) => `${Math.floor(x / T)},${Math.floor(z / T)}`;
+    w.trees?.again((x, z) => [-180, 180].some((a) => [-180, 180].some((b) => { const k = key(x + ox + a, z + oz + b); return w.plots.has(k) && !had.has(k); })));
+    w.fences?.again(); w.life?.paving?.again(); w.near?.refresh();
   }
   const H0 = (x, z) => S.world.place.height(x, z);
   const cropAt = (x, z) => { const p = S.world.place, q = atHome(x, z), c = pictureAt(p.place, q[0] + p.ox, q[1] + p.oz); return c && cropOf(...c); };
@@ -562,7 +572,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       spec, hf: S.hf, low: LOW, count, windK: windStrength(spec), at: [S.pos.x, S.pos.z],
       ...(!LOW && { ground: world.terrain.mesh.material.userData.u, cloudU, shade: world.terrain.shadeAt }),
       // where the land-cover map has woods; elsewhere a tree here and there, more of them in gardens
-      woods: (x, z, name) => { const c = coverAt(x, z), y = yard(x, z); return y === 'paved' ? (name === 'bush' ? 0 : 0.035) : y === 'garden' ? (name === 'bush' ? 0.5 : name === 'conifer' ? 0.09 : 0.2) : c === null ? null : { [COVER.trees]: 1, [COVER.town]: 0.09, [COVER.shrubs]: name === 'bush' ? 0.5 : 0.03, [COVER.meadow]: 0.012, [COVER.vines]: 0, [COVER.orchard]: 0 }[c] ?? (world.place.place.houses.length ? 0.004 : 0); },
+      woods: (x, z, name) => { const c = coverAt(x, z), y = yard(x, z); return y === 'garden' && gardenMapped(x, z) ? 0 : y === 'paved' ? (name === 'bush' ? 0 : 0.035) : y === 'garden' ? (name === 'bush' ? 0.5 : name === 'conifer' ? 0.09 : 0.2) : c === null ? null : { [COVER.trees]: 1, [COVER.town]: 0.09, [COVER.shrubs]: name === 'bush' ? 0.5 : 0.03, [COVER.meadow]: 0.012, [COVER.vines]: 0, [COVER.orchard]: 0 }[c] ?? (world.place.place.houses.length ? 0.004 : 0); },
       planted: world.place?.place.land ? planted : null,
       placeOk(x, z, known = false) {
         if (Math.hypot(x - ship.position.x, z - ship.position.z) < 12) return null;
@@ -570,7 +580,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       },
     });
     for (const m of trees.meshes) world.group.add(m);
-    world.trees = trees; trees.setDensity?.(DETAIL_STEPS[S.detail].cover);
+    world.trees = trees; if (world.place) world.plots = new Set(world.place.place.gardens.keys()); trees.setDensity?.(DETAIL_STEPS[S.detail].cover);
   }
 
   // Wind sway scales with air density (none in vacuum, a gentle breeze on Earth, more on thick worlds).
@@ -582,6 +592,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (LOW) return;
     const one = (n) => (x, z) => {
       const k = world.skins.find((s) => s.slot === n), spec = k?.spec; if (!k || (coverAt(x, z) === COVER.town ? yard(x, z) !== 'garden' : yard(x, z) === 'paved') || Math.hypot(x - ship.position.x, z - ship.position.z) < 2.6) return null;
+      if (yard(x, z) === 'garden' && gardenMapped(x, z) && noise(x / 11, z / 11, 23) < 0.72) return null;      // (most lawns are mown)
       if (world.planted && coverAt(x, z) === COVER.field && cropAt(x, z) !== null) return null;            // (no grass in the corn)
       const share = shareOf(k, x, z); if (share < 1 && share < 0.15 + 0.7 * (0.5 + 0.5 * noise(x / 9, z / 9, 5))) return null;
       return LIVING.includes(k.id) ? fertile(x, z, spec.kind === 'ocean' ? 2.8 : 0.9) : S.hf.H(x, z) < waterAt(x, z) - 0.5 ? null : S.hf.H(x, z);
@@ -1747,7 +1758,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       for (const b of wd.boulders) b.update(S.pos.x, S.pos.z);
       wd.towers?.update(S.pos.x, S.pos.z);
       wd.trees?.update(S.t, S.pos.x, S.pos.z);
-      if (wd.town && !S.back) { const p = wd.place, x = S.pos.x, z = S.pos.z; if (p.place.wide && !(Math.hypot(x - S.asked?.x, z - S.asked?.z) < 300)) { S.asked = { x, z }; loadHouses(p.place, x + p.ox, z + p.oz, LOW ? 3500 : 7000); if (!LOW) loadShapes(p.place, x + p.ox, z + p.oz, 2200); } wd.town.update(x, z); wd.planted?.forEach((r) => r.update(S.t, x, z)); if (p.place.wide) moreYards(p.place); }
+      if (wd.town && !S.back) { const p = wd.place, x = S.pos.x, z = S.pos.z; if (p.place.wide && !(Math.hypot(x - S.asked?.x, z - S.asked?.z) < 300)) { S.asked = { x, z }; loadHouses(p.place, x + p.ox, z + p.oz, LOW ? 3500 : 7000); if (!LOW) { loadShapes(p.place, x + p.ox, z + p.oz, 2200); loadGardens(p.place, x + p.ox, z + p.oz, 2400); } } moreGardens(wd); wd.town.update(x, z); wd.planted?.forEach((r) => r.update(S.t, x, z)); if (p.place.wide) moreYards(p.place); }
       wd.creatures.update(dt, S.t, S.pos, spec.g, S.day); if (wd.life) liven(dt, alt);
       updateItems(dt);
       updateTowers(dt);
@@ -1803,6 +1814,13 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     S.glide = null;
   }
 
+  // fences and hedges in the rover's way (earth/gardens.js), and what is left of them
+  const fences = (x, z, r) => { const w = S.world, p = w.place; return w.fences && !S.back ? fenceSolids(p.place, x + p.ox, z + p.oz, r, (X, Z) => S.hf.H(X - p.ox, Z - p.oz)).map((o) => Object.assign(o, { x: o.x - p.ox, z: o.z - p.oz })) : []; };
+  function flatten(o) {
+    S.world.fences.mend(o.x, o.z); S.flattened = (S.flattened ?? 0) + 1; S.events.push({ type: 'flattened', what: o.what });
+    puff(new THREE.Vector3(o.x, o.top - 0.4, o.z), o.what === 'hedge' ? [0x3f5a2a, 0x2c421d, 0x6b4a2a] : [0x8a7a64, 0x55504a, 0xb0a48e], 30, 3, 3, 0.4);
+    sayOnce('flattened', S.flattened > 12 ? `${S.flattened} pieces of garden. The allotment association has formed a committee.` : pick(o.what === 'hedge' ? ['That hedge took eleven years to grow. It has now stopped.', 'A drive-through hedge. Franconia is modernising.'] : ['The fence has changed sides.', '“Privat” was written on it. In both halves.', 'A new way through the garden. The neighbours have been asking for one.']), 4, 14);
+  }
   function collide(ox, oz) {
     const p = S.pos;
     // ship
@@ -1810,6 +1828,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (d < SHIP_R && p.y < ship.position.y + 11) { p.x = ship.position.x + dx / (d || 1) * SHIP_R; p.z = ship.position.z + dz / (d || 1) * SHIP_R; }
     car.block(p);
     const w = S.world;
+    if (w.fences && !S.back && S.grounded) { const q = { x: p.x + w.place.ox, z: p.z + w.place.oz }, hit = keepOff(w.place.place, q); if (hit) { p.x = q.x - w.place.ox; p.z = q.z - w.place.oz; sayOnce('fence', `Somebody’s ${hit}. Jump to climb over. The gnomes are watching.`, 4, 90); } }
     if (w.town) town.collide(p);
     w.life?.push(p); for (const o of outing?.solids(p.x, p.z, 3) ?? []) { const rx = p.x - o.x, rz = p.z - o.z, dd = Math.hypot(rx, rz), rr = o.r + 0.3; if (dd < rr && p.y < o.top) { p.x = o.x + rx / (dd || 1) * rr; p.z = o.z + rz / (dd || 1) * rr; } }
     w.creatures?.collide(p);

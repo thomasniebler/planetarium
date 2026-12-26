@@ -584,6 +584,9 @@ export function terrainMaterial(spec, low, env, { clip = null, far = spec.ground
       }` : ''}
       col *= mix(vec3(1.0), clamp(hue.rgb, 0.5, 1.6), hueK) * gd.z * mix(0.45, 1.0, gd.w);
       #ifdef PLACE
+        #ifdef YARDS     // lawns are watered and mown: greener than the meadows, and not two alike
+          float turf = 0.75 * lawn * (0.55 + 0.45 * smoothstep(0.3, 0.6, svn(wp.xz * 0.045 + 7.0))); col = mix(col, vec3(0.74, 1.15, 0.48) * dot(col, vec3(0.3, 0.59, 0.11)), turf);
+        #endif
         col = mix(col, street * mix(0.8, 1.0, gd.w), paved); gN *= 1.0 - 0.75 * paved; hd *= 1.0 - paved;
       #endif
       hd *= ${kind === 'rock' ? '0.8' : kind === 'desert' ? '0.6' : '0.5'} * (1.0 - smoothstep(150.0, 900.0, dist));   // far away it would only sparkle

@@ -8,6 +8,7 @@ export const ASPHALT = 0, FAST = 1, SETTS = 2, GRAVEL = 3, SLABS = 4, RUTS = 5, 
 export const PLAIN = 0, TOWN_LINE = 1, COUNTRY_LINES = 2, EDGE_LINES = 3, LANES = 4;
 // { half: m, surface, marks, walk: width of the pavement on either side, lane: [left edge line, width of a lane, number of lanes, right edge line] }
 export function paintOf(e) {
+  if (e.ground) return { half: e.width / 2, surface: { gravel: GRAVEL, slabs: SLABS, setts: SETTS }[e.ground], marks: PLAIN, walk: 0, lane: [0, 0, 0, 0] };      // (a drive)
   const c = e.cls, half = c === 15 ? 2.2 : e.width / 2, setts = e.flags & STONES || c === 9, loose = e.flags & LOOSE, out = { half, surface: ASPHALT, marks: PLAIN, walk: 0, lane: [0, 0, 0, 0] };
   if (c === 15) return { ...out, surface: TRACK }; if (c === 16) return { ...out, surface: TRAM }; if (c === 14) return { ...out, half: Math.max(1.3, half), surface: RUTS };
   if (c === 13) return { ...out, surface: STEPS }; if (c === 12) return { ...out, half: Math.max(0.7, half), surface: TROD }; if (c === 11) return { ...out, surface: loose ? GRAVEL : CYCLE }; if (c === 10) return { ...out, surface: loose ? GRAVEL : setts ? SETTS : SLABS };
@@ -96,7 +97,8 @@ export function stripGeometry(v, index) {
 // ---- the picture on the ground: four squares round the visitor in one texture, each coarser and larger than the one before ----
 export const SPAN = [30, 130, 500, 1700];     // m: half a square
 const rank = (e) => (e.cls >= 15 ? 50 : e.cls >= 8 ? 20 - e.cls : 40 - e.cls);
-export function createPaving(ways, size = 2048) {
+// drives(x, z, r): what else is paved there, below the streets (gardens.js)
+export function createPaving(ways, size = 2048, drives = null) {
   const target = new THREE.WebGLRenderTarget(size, size, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 8, colorSpace: THREE.NoColorSpace });
   const at = SPAN.map((s) => new THREE.Vector4(1e9, 1e9, s, 0)), scene = new THREE.Scene(), camera = new THREE.Camera();
   const mat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, side: THREE.DoubleSide, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uAt: { value: new THREE.Vector4() }, uPx: { value: 1 } },
@@ -105,6 +107,7 @@ export function createPaving(ways, size = 2048) {
   const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat), clear = new THREE.Color(); mesh.frustumCulled = false; scene.add(mesh);
   function draw(renderer, k, x, z) {
     const half = SPAN[k], px = 4 * half / size, v = [], index = [], list = ways.near(x, z, half * 1.05, (e) => !(e.flags & (BRIDGE | TUNNEL)) && (k < 2 || (k < 3 ? e.cls !== 13 && e.cls !== 16 : e.cls < 8 || e.cls === 15))).sort((a, b) => rank(a) - rank(b));
+    if (drives && k < 3) for (const e of drives(x, z, half * 1.05)) strip(ways, e, { v, index, caps: false });
     if (px < 0.7) for (const e of list) if (paintOf(e).walk) strip(ways, e, { v, index, pave: true }); for (const e of list) strip(ways, e, { v, index });
     at[k].set(x, z, half, 1); mesh.geometry.dispose(); if (index.length) mesh.geometry = stripGeometry(v, index); mesh.visible = index.length > 0; mat.uniforms.uAt.value.copy(at[k]); mat.uniforms.uPx.value = px;
     const was = renderer.getRenderTarget(), auto = renderer.autoClear, alpha = renderer.getClearAlpha(), xr = renderer.xr?.enabled, q = size / 2; renderer.getClearColor(clear); if (renderer.xr) renderer.xr.enabled = false;
@@ -115,6 +118,8 @@ export function createPaving(ways, size = 2048) {
     tex: target.texture, at,
     // one square at most for each picture. → has something changed?
     follow(renderer, x, z) { for (let k = 0; k < 4; k++) if (Math.max(Math.abs(x - at[k].x), Math.abs(z - at[k].y)) > SPAN[k] * 0.25) { draw(renderer, k, Math.round(x), Math.round(z)); return true; } return false; },
+    // there are more drives now
+    again() { for (let k = 0; k < 3; k++) at[k].x = 1e9; },
     dispose() { target.dispose(); mat.dispose(); mesh.geometry.dispose(); },
   };
 }

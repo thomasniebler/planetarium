@@ -28,6 +28,10 @@ wuerzburg/cover.bin
 wuerzburg/shapes/*.bin
              3D-Gebaeudemodell LoD2: Bayerische Vermessungsverwaltung - www.geodaten.bayern.de. CC BY 4.0,
              https://creativecommons.org/licenses/by/4.0/. Changed: other coordinates, rounded, uses merged into a few, corners on straight lines left out.
+wuerzburg/gardens/*.bin
+             Fences, hedges, walls, drives and plants round the houses, made up from the outlines of the houses
+             (Bayerische Vermessungsverwaltung - www.geodaten.bayern.de, LoD2, CC BY 4.0, changed) and from streets, land use, walls and fences:
+             (c) OpenStreetMap contributors, Overture Maps Foundation. A derived database under the Open Database License (ODbL) 1.0.
 wuerzburg/buildings.bin
              Bayerische Vermessungsverwaltung - www.geodaten.bayern.de (LoD2, CC BY 4.0, changed: turned into boxes). Buildings missing there:
              (c) OpenStreetMap contributors, Overture Maps Foundation; parts: Microsoft ML Buildings. A derived database

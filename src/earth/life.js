@@ -9,6 +9,7 @@ import { SHAPES } from './shapes.js';
 import { createWrecks, BUILT } from './wrecks.js';
 import { createBridges } from './bridges.js';
 import { createPaving } from './roadpaint.js';
+import { driveAt, drivesIn } from './gardens.js';
 import { createRoadside } from './roadside.js';
 import { createCrowd } from './crowd.js';
 import { createPeople } from './people.js';
@@ -153,7 +154,7 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
   const site3 = (p) => ({ x: p.x - ox, y: p.y, z: p.z - oz });
   const live3 = () => (homeNow ? people.filter((p) => !p.stone) : []);
   function build() {
-    fleet = createFleet({ low, cloudU, shadows }); bridge(); if (typeof document !== 'undefined') { paving = createPaving(W, low ? 1024 : 2048); roadside = createRoadside({ ways: W, H: HW, place: at.place, low, cloudU, shadows }); town.add(roadside.group); }
+    fleet = createFleet({ low, cloudU, shadows }); bridge(); if (typeof document !== 'undefined') { paving = createPaving(W, low ? 1024 : 2048, low ? null : (x, z, r) => drivesIn(at.place, x, z, r)); roadside = createRoadside({ ways: W, H: HW, place: at.place, low, cloudU, shadows }); town.add(roadside.group); }
     traffic = createTraffic({ ways: W, H: HW, water, cars: FEW[low ? 0 : 1], reach: 600, seed, sag: (x, z) => wet(x - ox, z - oz) - water }); town.add(fleet.group);
     wrecks = createWrecks({ ground: (x, z, y) => { const d = bridges.deck(x, z, y); return typeof d === 'number' ? Math.max(d, HW(x, z)) : HW(x, z); }, water, walls: collide ? (p, r) => { const w = { x: p.x - ox, y: p.y, z: p.z - oz }; collide(w, r); p.x = w.x + ox; p.z = w.z + oz; } : () => {},
       posts: (x, z, y) => [...(bridges.deck(x, z, y) === null ? [] : bridges.rails(x, z, 5, y)), ...(roadside?.rails(x, z, 5, y) ?? [])], others: () => [...traffic.cars, ...parked, ...traffic.trains.flatMap((T) => T.cars.map((c) => ({ x: c.x, y: c.y, z: c.z, yaw: c.yaw, L: c.l, W: 2.6, firm: true, vx: Math.sin(c.yaw) * T.v * (c.flip ? -1 : 1), vz: Math.cos(c.yaw) * T.v * (c.flip ? -1 : 1) })))],
@@ -199,7 +200,8 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
     },
     // the ground's picture of the streets, centred on where one is. → has it changed?
     pave(renderer) { return !!paving && homeNow && paving.follow(renderer, q.x, q.z); },
-    paved: (x, z, more) => paved(x + ox, z + oz, more),
+    // drives: do those of the gardens count, too?
+    paved: (x, z, more, drives = true) => paved(x + ox, z + oz, more) || (drives && !low && !!at && driveAt(at.place, x + ox, z + oz, more)),
     deck: (x, z, y) => (homeNow && bridges ? bridges.deck(x + ox, z + oz, y) : null),
     setDay(d) { day = d; fleet?.setDay(d); for (const c of crowds.values()) if (c.home) c.setDay(d); },
     setDensity(k) { density = k; if (traffic) traffic.size = Math.round(FEW[low ? 0 : 1] * k); },

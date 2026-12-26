@@ -20,7 +20,7 @@ function foliage() {
   atlas = new THREE.Texture(c);
   Object.assign(atlas, { colorSpace: THREE.SRGBColorSpace, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 4 });
   atlas.needsUpdate = true;
-  new THREE.ImageLoader().load(`${import.meta.env.BASE_URL}surface/foliage.webp`, (img) => { atlas.dispose(); atlas.image = img; atlas.needsUpdate = true; });
+  new THREE.ImageLoader().load(`${import.meta.env?.BASE_URL ?? '/'}surface/foliage.webp`, (img) => { atlas.dispose(); atlas.image = img; atlas.needsUpdate = true; });
   return atlas;
 }
 const FIELD = { oak: [0, 0.5], ash: [0.25, 0.5], aspen: [0.5, 0.5], needle: [0.75, 0.5], barkOak: [0, 0], barkPine: [0.25, 0], barkBirch: [0.5, 0], frond: [0.75, 0] };
@@ -213,7 +213,7 @@ export function forestMaterial(windK, ground, cloudU) {
 
 // Same interface as createTrees in vegetation.js. ground: the terrain's uniforms (sun); shade(x, z): sun not blocked
 // The woods go on for ever: they are dealt out in squares all over the planet (createCells in travel.js) and worked out
-// around the walker, always the same ones. planted(x, z, reach): trees that a map knows, [{ x, z, name, high: m or 0, scale, seed }]. low: the simple trees of vegetation.js, fewer and not so far.
+// around the walker, always the same ones. planted(x, z, reach): trees that a map knows, [{ x, z, name, high: m or 0, scale, seed, far: m up to which it is drawn }]. low: the simple trees of vegetation.js, fewer and not so far.
 const CELL = 240;
 export function createForest({ spec, hf, placeOk, count, windK, ground, cloudU, shade = () => 1, woods = null, planted = null, low = false, at = [0, 0] }) {
   const isOcean = spec.kind === 'ocean', k0 = ALBEDO.terran, REACH = low ? 620 : 1560, squares = createCells(hf, CELL), seed = (hf.field.p.seed | 0) % 100000, R = rng(seed + 41);
@@ -245,7 +245,7 @@ export function createForest({ spec, hf, placeOk, count, windK, ground, cloudU, 
   function known(t, r) {
     const b = built.find((k) => k.name === t.name) ?? built[0], y = placeOk(t.x, t.z, true); if (y === null) return null; const sc = t.high ? Math.min(1.6, t.high / tall(b)) : t.scale * (0.85 + 0.3 * r()), c = (0.8 + 0.3 * r()) * (0.4 + 0.6 * shade(t.x, t.z)), warm = r();
     q.setFromAxisAngle(up, r() * Math.PI * 2); m4.compose(V(t.x, y - 0.1 * sc, t.z), q, V(sc, sc * (0.92 + r() * 0.16), sc));
-    return { x: t.x, z: t.z, y, b, h: b.s.height * sc, cy: y + b.s.crownY * sc, cs: b.s.crownR * sc * 0.6, alive: true, d: r(), m: m4.toArray(), c: [c * (0.9 + 0.22 * warm), c, c * (1.02 - 0.12 * warm)] };
+    return { x: t.x, z: t.z, y, b, h: b.s.height * sc, cy: y + b.s.crownY * sc, cs: b.s.crownR * sc * 0.6, alive: true, far: t.far ?? Infinity, d: r(), m: m4.toArray(), c: [c * (0.9 + 0.22 * warm), c, c * (1.02 - 0.12 * warm)] };
   }
   const tall = (b) => { b.s.near.boundingBox ?? b.s.near.computeBoundingBox(); return b.s.near.boundingBox.max.y; };
   // one tree of kind b, or null where it does not grow; r: its own dice; X, Z, f: where it is on the planet (its cube face)
@@ -291,7 +291,7 @@ export function createForest({ spec, hf, placeOk, count, windK, ground, cloudU, 
       if (!t.alive) continue;
       list.push(t);
       const r = Math.hypot(t.x - x, t.z - z), m = t.b.pair[r < NEAR ? 0 : 1];
-      if (m.count >= t.b.cap || (r >= NEAR && t.d > share)) continue;
+      if (m.count >= t.b.cap || (r >= NEAR && (t.d > share || r > t.far))) continue;
       const i = m.count++;
       m.instanceMatrix.array.set(t.m, 16 * i); m.instanceColor.array.set(t.c, 3 * i);
     }
@@ -307,6 +307,8 @@ export function createForest({ spec, hf, placeOk, count, windK, ground, cloudU, 
       }
       const p = { x: bx, z: bz }; move(p, m); sort(p.x, p.z); todo = missing(p.x, p.z);
     },
+    // the map knows more now: plant the squares anew for which f(x, z) of their middle is true (until then the old trees stay in the picture)
+    again(f) { for (const [k, c] of cells) if (f(c.x, c.z)) cells.delete(k); todo = missing(bx, bz); },
     kill(t) { t.alive = false; gone.add(t.id); sort(bx, bz); },
     setDensity(k) { share = 0.35 + 0.65 * k; sort(bx, bz); },
     update(time, x, z) {
