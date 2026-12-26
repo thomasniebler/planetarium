@@ -32,7 +32,7 @@ function canvasTexture(w, h, paint) {
 function at(g, x, y, z) { return g.toNonIndexed().translate(x, y, z); }
 
 // the grey box on its post that every German driver knows; it looks to +z
-function createBox(low) {
+export function createBox(low, office = 'Außenstelle Mars', colour = [1.6, 0.4, 0.25]) {
   const g = new THREE.Group(), Mat = low ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial, pbr = (o) => (low ? {} : o);
   const add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = !low; g.add(m); return m; };
   const grey = new Mat({ color: 0x7d8580, ...pbr({ roughness: 0.6, metalness: 0.35 }) }), dark = new Mat({ color: 0x0b0d10, ...pbr({ roughness: 0.12, metalness: 0.2 }) });
@@ -40,22 +40,35 @@ function createBox(low) {
   add(mergeGeometries([at(new C(0.075, 0.075, 2.3, 16), 0, 0.75, 0), at(new C(0.2, 0.2, 0.05, 16), 0, 0.02, 0), at(new B(0.56, 0.86, 0.46), 0, 2.3, 0), at(new B(0.66, 0.05, 0.6), 0, 2.76, 0.03), at(new B(0.6, 0.03, 0.06), 0, 2.31, 0.24)]), grey);
   add(mergeGeometries([at(new B(0.42, 0.26, 0.03), 0, 2.52, 0.232), at(new C(0.1, 0.1, 0.05, 24).rotateX(Math.PI / 2), 0, 2.1, 0.235)]), dark);
   add(at(new THREE.PlaneGeometry(0.44, 0.11), 0, 1.93, 0.2335), new Mat({ map: canvasTexture(512, 128, (x) => {
-    x.fillStyle = '#e9e6da'; x.fillRect(0, 0, 512, 128); x.fillStyle = '#1b1d20'; x.textAlign = 'center'; x.font = '700 50px system-ui, sans-serif'; x.fillText('ORDNUNGSAMT', 256, 60); x.font = '500 34px system-ui, sans-serif'; x.fillText('Außenstelle Mars', 256, 104);
+    x.fillStyle = '#e9e6da'; x.fillRect(0, 0, 512, 128); x.fillStyle = '#1b1d20'; x.textAlign = 'center'; x.font = '700 50px system-ui, sans-serif'; x.fillText('ORDNUNGSAMT', 256, 60); x.font = '500 34px system-ui, sans-serif'; x.fillText(office, 256, 104);
   }) }));
-  const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: glareTexture(), color: new THREE.Color(1.6, 0.4, 0.25), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, fog: false }));
+  const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: glareTexture(), color: new THREE.Color(...colour), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, fog: false }));
   flash.position.set(0, 2.52, 0.4); flash.scale.setScalar(16); flash.visible = false; g.add(flash);
   return { group: g, flash };
 }
-function createSign(low) {
+export function createSign(low, limit = LIMIT) {
   const g = new THREE.Group(), Mat = low ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial;
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.8, 10).translate(0, 1.1, 0), new Mat({ color: 0x8a8f94 }));
   const face = new THREE.Mesh(new THREE.CircleGeometry(0.42, 40).translate(0, 2.35, 0.045), new Mat({ map: canvasTexture(256, 256, (x) => {
     x.fillStyle = '#c4161c'; x.fillRect(0, 0, 256, 256); x.fillStyle = '#f4f4f0'; x.beginPath(); x.arc(128, 128, 98, 0, 7); x.fill();
-    x.fillStyle = '#111'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 98px "Arial Narrow", Arial, sans-serif'; x.fillText(String(LIMIT), 128, 134, 170);
+    x.fillStyle = '#111'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 98px "Arial Narrow", Arial, sans-serif'; x.fillText(String(limit), 128, 134, 170);
   }) }));
   const back = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.02, 40).rotateX(Math.PI / 2).translate(0, 2.35, 0.032), post.material);
   g.add(post, face, back); g.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = !low; });
   return g;
+}
+
+// the picture as such devices take it: grey, coarse, pulled to full contrast, with the reading in a bar
+export function develop(shot, bar) {
+  const c = document.createElement('canvas'); c.width = 480; c.height = 320; const x = c.getContext('2d', { willReadFrequently: true });
+  const h = Math.min(shot.height, shot.width / 1.5), W = h * 1.5; x.drawImage(shot, (shot.width - W) / 2, (shot.height - h) / 2, W, h, 0, 0, 480, 320);
+  const d = x.getImageData(0, 0, 480, 320), a = d.data, hist = new Uint32Array(256), n = 480 * 320;
+  for (let i = 0; i < a.length; i += 4) { a[i] = 0.3 * a[i] + 0.59 * a[i + 1] + 0.11 * a[i + 2]; hist[a[i]]++; }
+  const level = (k) => { let q = 0, s = 0; while (q < 255 && (s += hist[q]) < k * n) q++; return q; }, lo = level(0.01), hi = Math.max(lo + 24, level(0.99));
+  for (let i = 0; i < a.length; i += 4) a[i] = a[i + 1] = a[i + 2] = 245 * Math.min(1, Math.max(0, (a[i] - lo) / (hi - lo))) + 14 * (Math.random() - 0.5);
+  x.putImageData(d, 0, 0);
+  x.fillStyle = '#000'; x.fillRect(0, 0, 480, 26); x.fillStyle = '#fff'; x.font = '600 16px ui-monospace, monospace'; x.fillText(bar, 10, 19);
+  return c;
 }
 
 // hooks: H(x, z) ground height, photo(eye, target) → a canvas or null, say(text, s), puff(point, colours, n, speed),
@@ -113,19 +126,6 @@ export function createSpeedTrap({ scene, low, hooks }) {
   }
   function closeLetter() { letter?.remove(); letter = open = null; }
 
-  // the picture as such devices take it: grey, coarse, pulled to full contrast, with the reading in a bar
-  function develop(shot, fine) {
-    const c = document.createElement('canvas'); c.width = 480; c.height = 320; const x = c.getContext('2d', { willReadFrequently: true });
-    const h = Math.min(shot.height, shot.width / 1.5), W = h * 1.5; x.drawImage(shot, (shot.width - W) / 2, (shot.height - h) / 2, W, h, 0, 0, 480, 320);
-    const d = x.getImageData(0, 0, 480, 320), a = d.data, hist = new Uint32Array(256), n = 480 * 320;
-    for (let i = 0; i < a.length; i += 4) { a[i] = 0.3 * a[i] + 0.59 * a[i + 1] + 0.11 * a[i + 2]; hist[a[i]]++; }
-    const level = (k) => { let q = 0, s = 0; while (q < 255 && (s += hist[q]) < k * n) q++; return q; }, lo = level(0.01), hi = Math.max(lo + 24, level(0.99));
-    for (let i = 0; i < a.length; i += 4) a[i] = a[i + 1] = a[i + 2] = 245 * Math.min(1, Math.max(0, (a[i] - lo) / (hi - lo))) + 14 * (Math.random() - 0.5);
-    x.putImageData(d, 0, 0);
-    x.fillStyle = '#000'; x.fillRect(0, 0, 480, 26); x.fillStyle = '#fff'; x.font = '600 16px ui-monospace, monospace'; x.fillText(`MARS  LIMIT ${LIMIT}  MEASURED ${fine.measured} km/h`, 10, 19);
-    return c;
-  }
-
   return {
     // the camera, for those who look around, shoot or drive into it (null: none is up)
     get at() { return up ? box.group.position : null; },
@@ -157,7 +157,7 @@ export function createSpeedTrap({ scene, low, hooks }) {
       const shot = hooks.photo(w.set(0, 2.52, 0.4).applyQuaternion(b.quaternion).add(b.position), new THREE.Vector3(...car.p));
       flash = 1; box.flash.material.opacity = 1; box.flash.visible = true;
       record.count++; record.euros += fine.euros; record.points += fine.points;
-      due = { t: 4, no: record.count, fine, height, photo: shot && develop(shot, fine) };
+      due = { t: 4, no: record.count, fine, height, photo: shot && develop(shot, `MARS  LIMIT ${LIMIT}  MEASURED ${fine.measured} km/h`) };
       hooks.say('Flash. Was that a speed camera? On Mars?', 4);
       hooks.event({ type: 'fine', kmh: fine.measured, over: fine.over, euros: fine.euros, points: fine.points });
     },

@@ -71,6 +71,9 @@ import { research } from './solar/research-client.js';
 //   await planetarium.parallel(2)  → on board, among the planets: into a neighbouring Solar system where Jupiter has weighed something else for a year
 //                                    (invented; w = -1, 1, 2 or 3); resolves to where().universe: { w, name, massFactor, since, fell, left }. Rejects if the body the ship
 //                                    is at does not exist there, unless { elsewhere: true } is given
+//   await planetarium.slowLight(true) → light at 30 km/h in Würzburg, on foot (the limit is invented, aberration, Doppler colours and clocks are computed); false ends it.
+//                                    slowLight() tells { speedKmh, beta, gamma, ownS, townS, flashBehindM, caught } or null (also in where().slowLight). walk({ forward: 1, run: true,
+//                                    seconds: 12 }) gets close to the speed of light, act('flash') sends out a flash. Events: slowlight { on }, slowflash, slowlight-camera, slowlight-caught { ownS, townS, kmh }
 //   planetarium.terraform(1000)    → Mars, made habitable (invented, on the measured heights): on the way to that year (0: today, up to 1000) within
 //                                    { seconds } (0: at once). It shows from orbit and on foot; where().mars has { year, pressureBar, tempK, seaM, waterM, green, wet,
 //                                    invented } or null for Mars as it is. Only in this browser. false if the map of Mars has not loaded
@@ -178,6 +181,7 @@ export function createApi(adapter) {
     performance: (on) => adapter.performance(on),
     oops: (on) => adapter.oops(on === undefined ? undefined : !!on),
     revenge: () => adapter.revenge(),
+    slowLight: (on) => adapter.slowLight(on === undefined ? undefined : !!on),
     terraform: (year = 1000, how = {}) => adapter.terraform(Number(year), { seconds: how?.seconds >= 0 ? Number(how.seconds) : null }),
     bench: (what) => adapter.bench(what === undefined || typeof what === 'boolean' || typeof what === 'number' ? what : String(what)),
     pizza: (on = true) => adapter.pizza(!!on),
