@@ -2,6 +2,7 @@
 // API: createSurface({ renderer, hud, low }) -> { enter(spec), leave(), update(dt), render(), resize(), camera, active,
 // skyBodyGone(id), inventory, tally }. See the README section in the module docs of src/surface/test.js for a spec example.
 import * as THREE from 'three';
+import { along } from '../earth/ways.js';
 import { rng, hash, noise, smooth } from './noise.js';
 import { paceAt, pedalsAt } from '../touch.js';
 import { heightField, createTerrain, createWater, terrainMaterial, zoneTo, natural, planOf } from './terrain.js';
@@ -1696,9 +1697,9 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (!S.fresh || Math.hypot(S.pos.x - S.fresh.x, S.pos.z - S.fresh.z) > 60) { S.fresh = { x: S.pos.x, z: S.pos.z }; wd.creatures.setObstacles(obstaclesOf(wd)); }
     if (spec.kind !== 'gas') S.hf.h0 += (groundAt(S.pos.x, S.pos.z) - S.hf.h0) * Math.min(1, dt / 8);     // (heights of the air count from the ground around)
     moveView(dt); hand.after(dt, camera); meet(dt);
+    if (S.film) { K.clear(); S.film(camera, dt); }       // somebody else holds the camera (src/glass)
     if (S.later && S.t >= sayEnd) { const text = S.later; S.later = null; say(text, 7); }
-    pistol.visible = !car.driving && !S.glide && !S.lift && !(S.glass && S.ecl) && !S.film;
-    if (S.film) { const f = S.film; camera.position.fromArray(f.pos); camera.up.set(0, 1, 0); camera.lookAt(tmpV.fromArray(f.at)); if (camera.fov !== f.fov) { camera.fov = f.fov; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(); }
+    pistol.visible = !S.film && !car.driving && !S.glide && !S.lift && !(S.glass && S.ecl);
     S.peace = Math.max(0, S.peace - dt); wake(dt); pets.update(camera);
     liveWorld(dt);
     if (S.sunTurned > 0.035 || (S.ecl && S.envLight && !(S.ecl.seen / S.envLight > 0.3))) { S.sunTurned = 0; clouds?.sunMoved(); buildEnvironment(); }
@@ -2107,8 +2108,16 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     faceSun(gently) { const d = sky.sunDir; face(Math.atan2(-d.x, -d.z), Math.max(-0.05, Math.min(1.3, Math.asin(d.y) - 0.28)), gently); },
     faceShadow() { const q = atmoU.uUmb.value; if (atmoU.uUmbHere.value) face(Math.atan2(-q.x, -q.y), 0.14); },
     get gaze() { return { yaw: S.yaw, pitch: S.pitch }; },
-    // somebody else's camera, for a while: { pos, at, fov } in the ground's own metres, or null
-    set film(f) { if (!f && S.film) { S.keys.clear(); camera.fov = 70; camera.updateProjectionMatrix(); } S.film = f; }, get film() { return S.film ?? null; },
+    // for src/glass: f(camera, dt) holds the camera until film(null); the middle of the fourth arch of the old bridge, at the
+    // parapet on the side of the fortress, or null as long as there is none; put something there; stand on the deck beside it
+    film(f) { if (!f && S.film) { camera.near = 0.05; camera.fov = 70; camera.updateProjectionMatrix(); } S.film = f; },
+    get parapet() {
+      const L = S.active && !S.back && S.world?.life, e = L && L.bridges?.old; if (!e) return null;
+      const o = along(e, e.len * 3.5 / 8, {}), w = (e.width + 0.7) / 2 - 0.2, at = S.world.place, k = -Math.sign(o.dz) || 1, nx = -o.dz * k, nz = o.dx * k;
+      return { x: o.x + nx * w - at.ox, y: o.y + 1.03, z: o.z + nz * w - at.oz, yaw: Math.atan2(nx, nz), deck: { x: o.x + nx * (w - 1.1) - at.ox, y: o.y + 0.03, z: o.z + nz * (w - 1.1) - at.oz } };
+    },
+    place(object) { S.world.group.add(object); },
+    stand({ x, y, z }, yaw, pitch = 0) { S.pos.set(x, y, z); S.vel.set(0, 0, 0); S.grounded = true; S.yaw = yaw; S.pitch = pitch; S.goal = null; },
     // a person on the old bridge in Würzburg who looks at the Sun, and the visitor beside them (earth/life.js): { eye, sun } or null
     tourist(late) {
       const d = sky.sunDir, w = S.active ? S.world?.life?.tourist?.([d.x, d.y, d.z], late) : null; if (!w) return null; const l = Math.hypot(d.x, d.z) || 1, [x, y, z] = w.feet;
