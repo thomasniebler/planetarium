@@ -64,6 +64,7 @@ import { daylightAt, solarSpec } from '../solar/landing.js';
 import { siteLatLon } from '../solar/site.js';
 import { from as readyFrom, waitAt } from '../surface/descent-limits.js';
 import { invertRows, heightAbove } from '../surface/frame.js';
+import { PIECE } from '../surface/tube.js';
 import { loadPlace, placeAt, placeNear, placeInReach, placeStart, offsetFrom, pointAt, loadHouses, loadShapes, loadGardens } from '../earth/data.js';
 import { createExoLayer } from '../solar/exolayer.js';
 import { cityWorlds, worldOf } from './exoworlds.js';
@@ -1452,6 +1453,7 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
   extra: [
     { label: 'Beyond the Frontier · lost ring (fiction)', aliases: ['Frontier', 'Cosmic archaeology', 'Ruins', 'Archäologie'], run: startFrontier },
     { label: 'Expedition into the unknown · a game (invented finds)', aliases: ['Expedition', 'Game', 'Spiel', 'Equipment', 'Ausrüstung'], run: () => office.show() },
+    { label: 'Würzburg in a tube · roll up the town, or flat again', aliases: ['Tube', 'Röhre', 'Roll up', 'Aufrollen', 'Cylinder', 'Inception'], run: () => rollUp() },
     { label: 'High mountains · here, or the Grossglockner on Earth', aliases: ['Mountains', 'Grossglockner', 'Großglockner', 'Alps', 'Alpen', 'Berge'], run: () => toMountains() },
     ...TOWNS.map((name) => ({ label: `${name} · on foot, by the road to Würzburg`, aliases: [name], run: () => toTown(name) })),
     ...ECLIPSES.map((e) => ({ label: `Solar eclipse · ${e.name}`, aliases: ['Solar eclipse', 'Eclipse', 'Moon shadow', 'Sonnenfinsternis', 'Mondschatten', e.name], run: () => moonChase.start(e.name) })),
@@ -2083,6 +2085,16 @@ async function toTown(name) {
   const token = landing = {}, p = await measure('wuerzburg'), at = p?.wide?.starts.find((s) => s.name === name); if (token !== landing || !at) return false;
   leaveSurface(); if (craft.on) setShip(false); startOnEarth(pointAt(p, at.x, -at.y), { day: true }); return true;
 }
+// Würzburg rolled up into a tube (src/surface/tube.js, invented). on: true, false, or the other of the two. From anywhere: first
+// to a place by the river from where the fortress will hang overhead
+async function rollUp(on) {
+  const here = () => !!(onSurface && surface?.active && surface.tube); if (vr.state.presenting) { toast('Not with a headset on. We tried, and we would like to spare you.', 5); return false; }
+  if (on === false || (on === undefined && here() && (surface.tube.on || surface.tube.busy))) return here() && surface.roll(false);
+  if (here() && (surface.tube.possible || surface.tube.on)) return surface.roll(true);
+  const token = landing = {}, p = await measure(PIECE.dir); if (token !== landing) return false; if (!p) { toast('The map of Würzburg has not loaded, and without a map there is nothing to roll up.', 6); return false; }
+  leaveSurface(); if (craft.on) setShip(false); toast('To the Main, just upstream of Würzburg. If it is night there, the clock is put forward to the next day.', 6);
+  await startOnEarth(pointAt(p, ...PIECE.stand), { day: true }); return here() && surface.tube.possible && surface.roll(true);
+}
 // To the foot of the highest mountain near by: on the world one stands on or is close to, else on the Earth, where that is
 // the measured ground round the Grossglockner
 async function toMountains() {
@@ -2462,6 +2474,7 @@ function handleSurface(ev) {
   if (ev.type === 'takeoff' && ev.soft) liftOff();
   else if (ev.type === 'expedition') { const { type, what, ...more } = ev; tripNews(what, more); }
   else if (ev.type === 'mountains') toMountains();
+  else if (ev.type === 'tube') { const { type, ...what } = ev; emitApi('tube', what); }
   else if (ev.type === 'summit') { const { type, ...top } = ev; emitApi('summit', { body: bodyName(onSurface.body), ...top }); }
   else if (ev.type === 'takeoff') { const w = leaveSurface(); resumeShipAt(w); emitApi('takeoff', { body: bodyName(w.body) }); }
   else if (ev.type === 'jump') { const { type, ...jump } = ev; emitApi('jump', { body: bodyName(onSurface.body), ...jump }); }
@@ -2508,7 +2521,7 @@ async function startOnEarth(to = null, { day = false } = {}) {   // day: not at 
   solar.settle();         // (time went on while the maps were loading)
   const at = p ? placeStart(p) : to ?? { lat: 49.79, lon: 9.93 };
   if (day) { const e = 3 * solar.EARTH, q = solar.sim.pos, now = solar.dateMs(), t = daylightAt(now, at.lat, at.lon, [q[0] - q[e], q[2] - q[e + 2], q[e + 1] - q[1]]); if (t !== now) solar.setDate(t); }
-  landOn(solar.EARTH, onMap(at.lat, at.lon), 'sun', { token });
+  return landOn(solar.EARTH, onMap(at.lat, at.lon), 'sun', { token });
 }
 // The Moon's shadow (eclipse-chase.js)
 const onEarth = () => !!onSurface && !!surface?.active && onSurface.layer === 'sun' && onSurface.body === solar.EARTH;
@@ -3035,6 +3048,7 @@ const { api, emit: emitApi } = createApi({
       lowFlight: lowNow()?.state ?? null, lander: byHand.hand?.state ?? null, landings: progress.summary, expedition: expedition.open ? expedition.state : null,
       pets: (onSurface && surface?.pets) || null,
       rover: (onSurface && surface?.rover) || null,
+      tube: (onSurface && surface?.tube) || null,
       at: (onSurface && surface?.active && surface.at) || null,
       can: (onSurface && surface?.active && surface.can) || null,
       map: (onSurface && surface?.map) || null,
@@ -3105,6 +3119,7 @@ const { api, emit: emitApi } = createApi({
   eclipse: (what) => (what === undefined ? moonChase.info() : what === false ? (moonChase.end(), true) : ['stand', 'space', 'glass', 'fast'].includes(what) ? moonChase.act(what) : moonChase.start(what)),
   findLife: () => goToLife(),
   mountains: () => toMountains(),
+  rollUp: (on) => rollUp(on),
   ideas: (id) => (id === undefined ? IDEAS.map(({ id, title, text, kind }) => ({ id, title, text, kind })) : startIdea(id)),
 });
 window.planetarium = api;
@@ -3131,6 +3146,7 @@ const IDEA = {
   expedition: () => { ideas.hide(); office.show(); },
   collision: () => collide(),
   wuerzburg: () => startOnEarth(null, { day: true }),
+  tube: () => { rollUp(true); },
   billiards: () => billiards(true),
   pizza: () => pizza.start(),
   mars: () => marsOnFoot(sunnyMars),
@@ -3163,7 +3179,7 @@ touch = createTouch({
   canvas: renderer.domElement, forced: query.has('touch') ? query.get('touch') !== '0' : null,
   move: (x, y) => { if (onSurface) surface?.stick(x, y); else if (lowNow()) lowNow().stick(x, y); else byHand.hand?.stick(x, y); }, look: (dx, dy) => { if (onSurface) surface?.look(dx, dy); else if (lowNow()) lowNow().look(dx, dy); else byHand.hand?.turn(-0.006 * dx); },
   state() {
-    if (onSurface) { const c = surface?.active ? surface.can : {}; return { mode: surface?.rover?.driving ? 'drive' : 'walk', use: c.use, scan: c.scan, takeoff: c.takeoff, call: c.callrover, callship: c.callship, carrying: c.drop }; }
+    if (onSurface) { const c = surface?.active ? surface.can : {}; return { mode: surface?.rover?.driving ? 'drive' : 'walk', use: c.use, scan: c.scan, takeoff: c.takeoff, call: c.callrover, callship: c.callship, roll: c.roll, carrying: c.drop }; }
     if (byHand.flying) return { mode: 'lander' };
     if (lowNow()) return { mode: 'low', holding: lowNow().state.followM !== null, weapon: galaxyWeapon ? 'Pulse' : 'Laser' };
     if (craft.on) return { mode: 'ship', byhand: byHand.offered && !byHand.armed, local: !!craft.local, near: !!craft.local && LL().pilot.state.nearest > 0, weapon: galaxyWeapon ? 'Pulse' : 'Laser', beacon: beacon.active, sideways: craft.local === 'sun' && !lateral.on && !lateral.away && !histories.on };
@@ -3197,6 +3213,7 @@ start().then(() => skyReady).then(() => {
   if (query.has('meet') && !visitors) toast('This invitation has no key, so nobody would see you there. Ask for a new one.', 7);
   if (visitors && query.has('meet')) followInvitation();
   else if (location.hash === '#sun') sunLife(true);
+  else if (query.has('tube')) rollUp(true);        // ?tube: Würzburg, rolled up
   else if (query.has('alps')) toMountains();        // ?alps: start on foot below the Grossglockner
   else if (query.has('eclipse')) moonChase.start(query.get('eclipse')); // ?eclipse=Spain (or a date): along with the Moon's shadow
   else if (query.has('walk')) startOnEarth(earthPoint(query.get('walk'))); // ?walk: start on foot in Würzburg

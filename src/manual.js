@@ -151,8 +151,11 @@ const SECTIONS = [
       <tr><td>V</td><td>call the rover to you</td></tr>
       <tr><td>B</td><td>call the ship to you, from anywhere on the planet (you can walk or drive all the way round)</td></tr>
       <tr><td>N</td><td>to the foot of the highest mountain near by (on Earth: the measured Grossglockner; elsewhere mountains and their names are invented). There is a book on every summit</td></tr>
+      <tr><td>U</td><td>in Würzburg: roll the town up into a tube round you, and lay it flat again. See below</td></tr>
       <tr><td>K</td><td>the map in the corner: another scale (or tap the map). See below</td></tr>
     </table>
+    <h4>Würzburg in a tube</h4>
+    <p>U rolls up 4.6 by 6 km of the town while you stand in it. The fortress ends up overhead, about 1.4 km away, and the Main flows once round. The map is the measured one; that it rolls up is invented. You can walk or drive all the way round. Where edge A meets edge B, the hills do not quite fit, and there is a cliff with a glue strip in front of it. The laser goes straight, so it hits the roofs on the other side. When you take off, the town snaps flat.</p>
     <h4>The map</h4>
     <p>Every world has one, in the corner. The way you look is up, N is north. It is read off the same ground you walk on, so hills, craters, lakes, lava and canals are where it says; round Würzburg it has the
     real streets, railways and houses, on city worlds the boulevards, parks and towers. Marked are the ship (orange, at the rim with its distance when it is further away), the rover (blue), summits, landmarks, towns, things to pick up,
@@ -282,6 +285,7 @@ const SECTIONS = [
   ['links', 'Links that start somewhere', `
     <table>
       <tr><td><code>?walk</code></td><td>start on foot in Würzburg; <code>?walk=28,86.9</code> anywhere else on the Earth (degrees north, east)</td></tr>
+      <tr><td><code>?tube</code></td><td>Würzburg, rolled up into a tube round you</td></tr>
       <tr><td><code>?alps</code></td><td>start below the Grossglockner</td></tr>
       <tr><td><code>?eclipse=Spain</code></td><td>along with the Moon's shadow; also <code>Luxor</code>, or a date like <code>2045-08-12</code></td></tr>
       <tr><td><code>?focus=Saturn</code></td><td>start looking at something (any name in the Go to list)</td></tr>
@@ -310,6 +314,7 @@ planetarium.ship(true)         // board the ship
 await planetarium.land('Mars') // aim, fly, land
 planetarium.walkTo('ship')     // on foot: walk to something nearby
 planetarium.act('ram')         // in the rover, around Würzburg: full throttle at the nearest car
+await planetarium.rollUp(true) // Würzburg becomes a tube round you; false: flat again
 planetarium.act('use')         // or 'shoot', 'takeoff', 'board', 'getout', 'callrover', 'callship', 'lift'
 planetarium.drive({ throttle: 1, steer: 0.3, seconds: 3 }) // in the rover; or { x, z }: it drives there
 planetarium.standAt(28, 86.9)  // on foot anywhere on the Earth (degrees north, east); or 'Lohr', 'Marktheidenfeld', 'Wertheim'

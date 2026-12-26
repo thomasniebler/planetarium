@@ -488,3 +488,14 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Decision: the way of a race finds itself.** `src/game/course.js` feels its way along the lowest ground or along the water and sets the next gate, so the course needs only a start and a heading. It works as well as its start: with a start beside the river the first gates stood over allotments. A search through the measured heights found a real canyon; the first guess from memory was a plain.
 - **Trap: dust behind the ship is behind the camera too.** At 600 km/h everything stirred up under the ship is out of the picture within one frame. It is now stirred up ahead and towed along for a moment.
 - *Not covered:* a real graphics card, a real phone, a headset, the sounds by ear, and other visitors, who are still seen in the old rocket.
+
+## 2026-12-26 · LL-64: Würzburg rolled up into a tube (Claude)
+
+- **What:** 4.6 by 6 km of the town roll up round the visitor, until the fortress hangs overhead and the Main flows in a circle.
+- **Decision: bend the picture, not the world.** Everything on the ground (terrain, water, houses, trees, people, cars) is drawn by some thirty different shaders. Each gets the same few lines at the end of its vertex shader: from `gl_Position` back to the view, bend, project again. Walking, houses, light and shadows know nothing of it and stay flat. The camera is always at the bottom of the tube, so what is near by is unchanged.
+- **Decision: search the seam.** A program tried pieces of the map until the river left at one edge where it came in at the other, with the same direction of flow. The hills are off by 25 m on average; that is a cliff, and a joke, not something to smooth over.
+- **Trap: what is far away is now in full view.** The ground is coarse in the distance, because one used to look along it. Overhead one looks straight at it, so beyond 600 m there is an even grid of 20 m.
+- **Trap: three.js leaves out what is behind you.** Its test knows only the flat place. The tube brings its own for each object, except for the pictures of the shadows, which are taken of the flat town.
+- **Trap: water counts on being flat.** Mirror image, waves and foam all used "up". Overhead the river was black with stripes until each point got its own "up".
+- **Trap of the test:** pictures looked wrong (black sky) only because the test left out some of the render passes to save time.
+- *Not covered:* a real graphics card, a real phone, frame rates. Not available in a headset.
