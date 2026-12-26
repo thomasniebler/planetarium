@@ -54,10 +54,11 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal, extras
   dom.addEventListener('pointermove', (e) => {
     if (!st.on || drag?.[2] !== e.pointerId) return;
     const k = (camera.fov * Math.PI) / 180 / dom.clientHeight;
+    if (surf?.low?.on) { if (e.pointerType === 'mouse') surf.low.pull((e.clientX - drag[0]) / 150, (drag[1] - e.clientY) / 150); return; }      // (fingers have a stick)
     turn((e.clientX - drag[0]) * k, (e.clientY - drag[1]) * k, 0);
     drag = [e.clientX, e.clientY, e.pointerId]; st.aim = -1; st.far = null; st.hold = 0; st.hands = 0;
   }, { signal });
-  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { if (drag?.[2] === e.pointerId) drag = null; }, { signal });
+  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { if (drag?.[2] === e.pointerId) { drag = null; surf?.low?.pull(0, 0); } }, { signal });
   dom.addEventListener('wheel', (e) => { if (!st.on) return; e.preventDefault(); st.throttle = Math.max(-0.3, Math.min(1, st.throttle - Math.sign(e.deltaY) * 0.1)); }, { passive: false, signal });
 
   // the body whose gravity rules here: the smallest sphere of influence (a (m/M)^0.4) that contains the ship
@@ -96,6 +97,7 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal, extras
 
   // Close to a body its real ground counts, and the last leg is flown by whoever draws it (src/surface/descent.js):
   // { body, height(rel) -> AU above the ground, floor: AU, no lower until the ground is there, least: AU/s, the slowest,
+  //   low: flying close above the ground like an aeroplane (src/game/lowflight.js): { on, pull(x, y), fly(dt, throttle, boost) -> { rel, quat, speed } }
   //   guide({ rel, quat }, dt, speed) -> { rel, quat, speed, landed } or null }
   let surf = null;
   const P = [0, 0, 0];
@@ -155,14 +157,15 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal, extras
     },
     update(dt) {
       if (!st.on) return null;
-      const swing = 0.9 * dt; st.hands += dt;
-      for (const code of keys) {
+      const swing = 0.9 * dt, low = surf?.low?.on && st.nearest === surf.body && st.ref === surf.body && alive(st.ref); st.hands += dt;
+      if (!low) for (const code of keys) {
         const t = TURN_KEYS[code];
         if (t) { st.hands = 0; turn(t[0] * swing, t[1] * swing, t[2] * swing * 1.3); if (t[0] || t[1]) { st.aim = -1; st.far = null; st.hold = 0; } }
       }
       if (keys.has('KeyW')) st.throttle = Math.min(1, st.throttle + 0.8 * dt);
       if (keys.has('KeyS')) st.throttle = Math.max(-0.3, st.throttle - 0.8 * dt);
       st.boost = keys.has('ShiftLeft') || keys.has('ShiftRight');
+      if (low) { const to = surf.low.fly(dt, Math.max(0, st.throttle), st.boost); for (let k = 0; k < 3; k++) st.rel[k] = to.rel[k]; quat.copy(to.quat); st.speed = to.speed; altitude(abs(P)); return null; }
       if (!alive(st.ref)) { abs(P); st.ref = -1; rebase(P); } // the body we moved with is gone (-1: rebase must not return early)
       abs(P);
       if (st.far || (st.aim >= 0 && alive(st.aim))) { // swing the nose round to the target

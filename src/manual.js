@@ -98,6 +98,7 @@ const SECTIONS = [
       <tr><td>drag, arrows</td><td>steer; Q / E roll</td></tr>
       <tr><td>click a name</td><td>turn towards that planet or moon</td></tr>
       <tr><td>L</td><td>land on the nearest body</td></tr>
+      <tr><td>close to the ground</td><td>see <a href="#m-low">Low flight</a></td></tr>
       <tr><td>Space</td><td>fire the laser at whatever is ahead</td></tr>
       <tr><td>X</td><td>stop</td></tr>
       <tr><td>R</td><td>everything back to today (Solar system only)</td></tr>
@@ -108,6 +109,17 @@ const SECTIONS = [
     wholes. The white mark is Earth's surface; the scale runs in powers of ten, from the calm between the galaxies to the edge of a black hole. The arrow
     points where it pulls. In orbit or falling you would not feel it; standing or hovering you do. Near Sagittarius A* it follows
     general relativity: what an engine must push to hover, without limit towards the horizon. Its two metres from head to feet hardly matter there – the hole is so large that its tides are gentle.</p>`],
+  ['low', 'Low flight', `
+    <p>Steer the ship close above a planet or moon (below about 1,400 m) and it flies like an aeroplane: it leans into curves, rights itself, and is as fast at 20 metres as at 2,000. It looks ahead and pulls up before hills, roofs and woods by itself. Climb above 4,000 m and you are on your way into space again.</p>
+    <table>
+      <tr><td>arrows, A / D, drag</td><td>steer: up is up</td></tr>
+      <tr><td>W / S, wheel</td><td>throttle (Shift: twice as fast). Without speed it hovers and turns on the spot</td></tr>
+      <tr><td>G</td><td>hold the height above the ground, over hill and dale; up and down then change that height</td></tr>
+      <tr><td>Q / E</td><td>a roll to the left or right</td></tr>
+      <tr><td>L</td><td>land</td></tr>
+    </table>
+    <p>On a phone the left thumb has the stick, and the right one looks around.</p>
+    <p>Real: the ground of every world as far as it is measured, and that a curve gets wider with speed. Invented: the drive, and pilots who take nine g without spilling their tea.</p>`],
   ['lander', 'Landing by hand', `
     <p>The ship lands by itself. If you would rather do it yourself, press <b>G</b> (<b>Land by hand</b>) on the way down, as soon as the landing site is announced. From about 130 metres on you have the ship, seen from outside.</p>
     <table>

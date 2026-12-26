@@ -312,14 +312,14 @@ body.touch nav.scenes button { padding: 7px 11px; border-radius: 16px; }
 #touch-menu { display: none; position: fixed; z-index: 7; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));
   font: 600 13px system-ui, -apple-system, sans-serif; color: #fff; background: rgba(8,12,20,.66); border: 1px solid rgba(255,255,255,.4); border-radius: 18px; padding: 9px 16px; }
 /* the page's panel would lie over the buttons: it waits behind "Menu" (in space, on a big screen, there is room for it) */
-body.touch:is([data-touch=walk], [data-touch=drive], [data-touch=ship], [data-touch=lander]) #touch-menu { display: block; }
-body.touch:is([data-touch=walk], [data-touch=drive], [data-touch=ship], [data-touch=lander]):not(.menu) .lil-gui.root { display: none; }
+body.touch:is([data-touch=walk], [data-touch=drive], [data-touch=ship], [data-touch=low], [data-touch=lander]) #touch-menu { display: block; }
+body.touch:is([data-touch=walk], [data-touch=drive], [data-touch=ship], [data-touch=low], [data-touch=lander]):not(.menu) .lil-gui.root { display: none; }
 body.touch.menu .lil-gui.root { top: auto; bottom: 0; right: 0; left: auto; max-height: 55vh; z-index: 6; }
 body.touch.menu :is(#touch, #car-gauge) { visibility: hidden; }
 body.touch.menu nav.scenes button:not([aria-pressed=true]) { background: rgba(8,12,20,.66); color: #fff; }
 /* the speedometer makes room for the thumb */
 body.touch #car-gauge { right: max(8px, env(safe-area-inset-right)) !important; bottom: auto !important; top: 44px; transform: scale(.66); transform-origin: top right; }
-body.touch:is([data-touch=walk], [data-touch=drive], [data-touch=ship], [data-touch=lander]) #dock { bottom: 200px; max-height: calc(100vh - 350px); overflow: hidden; }
+body.touch:is([data-touch=walk], [data-touch=drive], [data-touch=ship], [data-touch=low], [data-touch=lander]) #dock { bottom: 200px; max-height: calc(100vh - 350px); overflow: hidden; }
 @media (max-width: 700px), (max-height: 500px) {
   body.touch #top { top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); right: 96px; max-width: none; }
   body.touch #top h1 { display: none; }
@@ -623,6 +623,9 @@ body.landing :is(#flight-controls, #gravity, #facts, #help, #terraform, #speed, 
 body.touch #lander { bottom: auto; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); transform: none; width: min(300px, calc(100vw - 110px)); padding: 7px 11px 6px; }
 body.touch #lander b { font-size: 16px; }
 body.touch.landing #top { top: calc(max(10px, env(safe-area-inset-top)) + 122px); } body.touch.landing #top :is(.date, h1, nav) { display: none; }
+
+/* low flight (src/game/lowflight.js): nothing in front of the landscape */
+body.low :is(#flight-controls, #gravity, #facts, #help, #terraform, #crosshair, #labels, #oops) { display: none; }
 
 /* expedition into the unknown (src/game): the gauge while one is out, the office, and the dark when the air runs out */
 #trip-gauge { position: fixed; z-index: 5; top: 72px; right: 278px; width: 300px; box-sizing: border-box; padding: 8px 14px; border-radius: 12px; border: 1px solid rgba(140,190,230,.35); background: rgba(8,14,24,.78); color: #eef4fb; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
