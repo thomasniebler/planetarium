@@ -172,8 +172,8 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
   return {
     group, town, ready, get paving() { return paving; }, get traffic() { return traffic; }, people, herds, get bridges() { return bridges; }, get ways() { return W; },
     // me: { x, y, z, yaw } in the site's metres; ship: where it stands or null; speed: of the rover, m/s; home: is the mapped
-    // place around. Returns a message or null
-    update(dt, me, { H: ground, waterAt, eye, gaze = null, ship = null, speed = 0, home: isHome = true, day: d = 1 }) {
+    // place around; light: its speed, where it is slow (nothing goes faster, and a runner sees what is behind). Returns a message or null
+    update(dt, me, { H: ground, waterAt, eye, gaze = null, ship = null, speed = 0, home: isHome = true, day: d = 1, light = 0 }) {
       dt = Math.min(dt, 0.1); t += dt; H = ground; wet = waterAt; homeNow = isHome && !!W; town.visible = homeNow; const fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw);
       q = { x: me.x + ox, z: me.z + oz, y: me.y, sx: me.x, sz: me.z, dx: fx, dz: fz, yaw: Math.atan2(fx, fz), driving: speed > 0 || me.driving, fast: Math.abs(speed) };
       if (homeNow) {
@@ -181,12 +181,12 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
         const look = { x: eye.x + ox, y: eye.y, z: eye.z + oz, dx: gaze?.x ?? fx, dz: gaze?.z ?? fz };
         const blocks = [{ x: q.x, z: q.z, y: q.y, r: me.driving ? 1.6 : 0.5, me: true }]; if (ship) blocks.push({ x: ship.x + ox, z: ship.z + oz, y: ship.y, r: 3 }); for (const o of wrecks.list) blocks.push({ x: o.x, z: o.z, y: o.y, r: BUILT[o.kind].L * 0.35, wreck: true });
         const quick = was ? Math.hypot(q.x - was.x, q.z - was.z) / Math.max(dt, 1e-3) : 0; stride = quick < 12 && !me.driving ? { x: (q.x - was?.x) / dt || 0, z: (q.z - was?.z) / dt || 0 } : { x: 0, z: 0 }; was = { x: q.x, z: q.z };
-        roadside?.update(q.x, q.z); traffic.update(dt, q, blocks); wrecks.update(dt, q); aftermath(); for (const o of traffic.cars) if (o.held?.me && o.waits > 1.5 && !(o.honked > t)) { o.honked = t + 14; notes.push(line('car')); }
+        roadside?.update(q.x, q.z); traffic.limit = light ? 0.8 * light : Infinity; traffic.update(dt, q, blocks); wrecks.update(dt, q); aftermath(); for (const o of traffic.cars) if (o.held?.me && o.waits > 1.5 && !(o.honked > t)) { o.honked = t + 14; notes.push(line('car')); }
         const want = Math.round((low ? 8 : 80) * density); for (let i = first ? 200 : 2, n; i-- > 0 && (n = people.reduce((a, p) => a + (p.mode === 'walk'), 0)) < want;) stroller(q, first);
         gather(dt, ship && { x: ship.x + ox, z: ship.z + oz }); if (q.fast > 5) for (const p of people) if (Math.hypot(p.x - q.x, p.z - q.z) < 7) flee(p, q.x, q.z);
         for (const p of [...people]) { live(p, dt, q); if (p.over) dismiss(p); }
         // only what can be seen (or throws a shadow into the picture); far cars with fewer corners
-        const L = Math.hypot(look.dx, look.dz) || 1, seen = (x, z, r = 0) => { const ex = x - look.x, ez = z - look.z, e = Math.hypot(ex, ez); return e < 45 + r || (ex * look.dx + ez * look.dz) / L > 0.25 * e - r; };
+        const L = Math.hypot(look.dx, look.dz) || 1, seen = (x, z, r = 0) => { const ex = x - look.x, ez = z - look.z, e = Math.hypot(ex, ez); return e < (light ? 420 : 45) + r || (ex * look.dx + ez * look.dz) / L > 0.25 * e - r; };
         const car = (k, ...a) => { if (seen(a[0], a[2])) fleet.put(CARS.has(k) && Math.hypot(a[0] - look.x, a[2] - look.z) > 60 ? `${k}:far` : k, ...a); };
         fleet.begin(); for (const o of traffic.cars) if (!o.under) car(o.kind, o.x, o.y, o.z, o.yaw, o.pitch, 0, o.paint, o.second, o.rolled); for (const o of parked) car(o.kind, o.x, o.y, o.z, o.yaw, o.pitch, 0, o.paint, o.second, 0); for (const o of wrecks.list) car(o.kind, o.x, o.y, o.z, o.yaw, o.pitch, o.roll, o.paint, CARS.has(o.kind) ? DARK : o.second, o.rolled, o.dent); for (const T of traffic.trains) for (const c of T.cars) if (!c.under && seen(c.x, c.z, 15)) fleet.put(c.kind, c.x, c.y + (T.rail ? 0.02 : 0.15), c.z, c.yaw, c.pitch, 0, c.paint, c.second, c.rolled); for (const o of traffic.ships) if (seen(o.x, o.z, 60)) fleet.put(o.kind, o.x, o.y, o.z, o.yaw, 0, o.roll, o.paint, o.second);
         for (const p of people) if (p.bike) fleet.put('bike', p.x, p.y, p.z, p.yaw, p.pitch ?? 0, 0, p.top, p.low, p.rolled);

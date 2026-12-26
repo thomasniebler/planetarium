@@ -23,6 +23,11 @@ export const GUIDES = {
     { ...intoRover, done: (s) => drives(s) || atBridge(s) },
     { say: () => 'Down to the Old Main Bridge, the one with the statues. Hedges are optional.', way: toBridge, done: atBridge }],
   end: 'The Old Main Bridge. Locals stand here with a glass of wine. You came by moon rover, which is also fine.' },
+  slowlight: { title: 'Light at 30 km/h', here: (s) => !!s.slowLight, steps: [
+    { say: (t) => (t ? 'Push the stick all the way and keep running down the street.' : 'Hold Shift and W and keep running down the street.'), done: (s) => s.slowLight?.beta > 0.7 },
+    { say: () => 'Run on, past the speed camera. When it flashes, its light comes after you.', done: (s) => s.slowLight?.flashBehindM != null || s.slowLight?.caught > 0 || s.had('slowlight-camera') },
+    { say: (t) => `Now stand still and ${t ? 'tap Flash' : 'press L'}. Watch your own light crawl over the houses.`, done: (s) => s.had('slowflash') }],
+  end: 'You are now younger than Würzburg would like. Look back while running, it is worth it.' },
   mars: { title: 'Mars', here: (s) => s.onSurface === 'Mars', steps: [
     intoRover,
     { say: (t) => (t ? 'Drive with the stick. Get 300 m away from the ship.' : 'W A S D drives. Get 300 m away from the ship.'), done: (s) => drives(s) && s.rover.distM > 300 },
