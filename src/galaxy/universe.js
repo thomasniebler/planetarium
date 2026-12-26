@@ -1565,7 +1565,7 @@ const hms = (deg) => { const h = deg / 15; return `${Math.floor(h)}h ${String(Ma
 const sgn = (x, d = 1) => `${x < 0 ? '−' : '+'}${Math.abs(x).toFixed(d)}°`;
 function fillCredits() {
   const c = sky.counts;
-  creditsEl.querySelector('div').innerHTML = `${musicCredits()}
+  creditsEl.querySelector('div').innerHTML = `<p><a href="#sources" class="all-sources">All sources and licences</a></p>${musicCredits()}
     <p>${c.stars.toLocaleString('en')} stars (${c.withDistance.toLocaleString('en')} with a measured distance): <a href="https://www.astronexus.com/projects/hyg" target="_blank" rel="noopener">HYG database 4.1</a> by David Nash (Hipparcos, Yale Bright Star and Gliese catalogues), CC BY-SA 4.0.</p>
     <p>${c.constellations} constellations: figures from <a href="https://github.com/ofrohn/d3-celestial" target="_blank" rel="noopener">d3-celestial</a> by Olaf Frohn (BSD), names as defined by the IAU.</p>
     <p>${c.globulars} globular clusters and ${c.galaxies} galaxies: <a href="https://github.com/apace7/local_volume_database" target="_blank" rel="noopener">Local Volume Database</a> (Pace 2025), CC0.</p>
@@ -1580,6 +1580,7 @@ function fillCredits() {
     <p>Moons, dwarf planets and Mercury, from the same place: Moon (Clementine, Lunar Reconnaissance Orbiter), Mercury (MESSENGER), Phobos (Viking), Ceres (Dawn), Io, Europa, Ganymede and Callisto (Galileo, Voyager), Enceladus and Rhea (Cassini), Triton (Voyager 2), Pluto and Charon (New Horizons). Shapes are measured on the Moon, Mercury, Ceres, Pluto and Charon. Invented: the colours of the grey pictures (after published ones), what no probe has seen of Pluto, Charon and Triton, relief on the other moons, and everything smaller than a few kilometres. The relief of Mars is drawn 1.8 times too steep from space.</p>
     <p>Jupiter, Saturn, Uranus and Neptune: NASA, ESA, <a href="https://archive.stsci.edu/hlsp/opal" target="_blank" rel="noopener">Hubble OPAL programme</a> (A. Simon), exposures of 2020 to 2022, laid out as maps for this page; Saturn's rings from the same exposures. Contrast is raised. Invented: Uranus' far south, Neptune's far north and Saturn south of its rings (nobody could see them then), a patch of Jupiter where a moon stood before it, the finest wisps of cloud and the finest ringlets.</p>
     <p class="note">The five large galaxies are a simulation. Everything else here is measured, and shown for today only.</p>`;
+  creditsEl.querySelector('.all-sources').addEventListener('click', (e) => { e.preventDefault(); window.planetariumLegal?.open('sources'); });
 }
 function updateHud() {
   if (!halo) return;

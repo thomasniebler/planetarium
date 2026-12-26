@@ -330,7 +330,7 @@ const SECTIONS = [
       <tr><td><code>?quality=low|high</code></td><td>force the quality (low is chosen by itself on slow machines)</td></tr>
       <tr><td><code>?ideas</code></td><td>with <i>Ideas</i> open, also on a later visit</td></tr>
       <tr><td><code>?manual</code></td><td>open this manual</td></tr>
-      <tr><td><code>?legal</code></td><td>open the Impressum and the privacy notice</td></tr>
+      <tr><td><code>?legal</code></td><td>open the Impressum and the privacy notice; <code>?legal=sources</code> where all data, pictures, music and programs come from</td></tr>
     </table>
     <p>More options are listed in the <a href="https://github.com/thomasniebler/planetarium#readme" target="_blank" rel="noopener">README</a>.</p>`],
   ['api', 'For programmers and agents', `

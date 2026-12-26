@@ -197,6 +197,12 @@ nav.scenes button.manual-btn { margin-left: 6px; border-style: dashed; }
 
 /* Impressum and privacy (src/legal.js) */
 nav.scenes button.legal-btn { border-color: transparent; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#legal header nav { width: auto; flex: 1; flex-flow: row wrap; padding: 0; border: 0; overflow: visible; }
+@media (max-width: 640px) { #legal header nav { display: flex; } #legal header { padding: 6px 8px; } #legal header nav a { padding: 8px; } }
+#legal ul { list-style: none; padding: 0; }
+#legal li { margin: 8px 0; overflow-wrap: anywhere; }
+#legal summary { cursor: pointer; padding: 6px 0; }
 #legal address { font-style: normal; margin: 6px 0; }
 #legal table { overflow-wrap: anywhere; }
 #legal td:first-child { white-space: normal; width: 34%; }

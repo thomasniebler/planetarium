@@ -1,8 +1,11 @@
-// Impressum and privacy notice: a dialog, opened from the "Impressum" button, or ?legal / #legal. Works without the 3D part.
+// Impressum, privacy notice and sources (sources.js): a dialog, opened from the "Impressum" button, ?legal / #legal, or ?legal=sources.
+// Works without the 3D part.
 //
 // Name, address and e-mail are not in this repository, which is public. They come from the secret IMPRINT when the page is built for
 // the web (.github/workflows/deploy.yml): one line each for name, street and town, and a line with the e-mail address.
 // Whoever changes what the page stores, sends or loads from elsewhere changes the notice too (tests/legal.test.mjs watches the storage).
+import { sourcesHtml } from './sources.js';
+
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export function readImprint(text) {
@@ -90,22 +93,25 @@ export function wipe(storage) {
 
 export function createLegal(who = readImprint(import.meta.env?.VITE_IMPRINT)) {
   const dlg = document.createElement('dialog'); dlg.id = 'legal'; dlg.setAttribute('aria-labelledby', 'legal-title');
-  dlg.innerHTML = `<header><h2 id="legal-title">Impressum · Datenschutz · Privacy</h2><button type="button" class="close" aria-label="Schließen / Close">×</button></header>
-    <div class="body"><article tabindex="0">${legalHtml(who)}</article></div>`;
+  dlg.innerHTML = `<header><h2 id="legal-title" class="sr">Impressum, Datenschutz, Quellen</h2>
+    <nav aria-label="Sections">${[['impressum', 'Impressum'], ['datenschutz', 'Datenschutz'], ['privacy', 'Privacy'], ['sources', 'Quellen / Sources']].map(([id, name]) => `<a href="#l-${id}">${name}</a>`).join('')}</nav><button type="button" class="close" aria-label="Schließen / Close">×</button></header>
+    <div class="body"><article tabindex="0">${legalHtml(who)}${sourcesHtml()}</article></div>`;
   document.body.appendChild(dlg);
   const close = () => dlg.close();
   dlg.querySelector('.close').addEventListener('click', close);
   dlg.addEventListener('click', (e) => {
     if (e.target === dlg) return close();
+    const inside = e.target.closest('a[href^="#l-"]'); if (inside) { e.preventDefault(); return show(inside.getAttribute('href').slice(3)); }      // (the page's address stays as it is)
     if (!e.target.closest('.wipe') || !confirm('Alles löschen und die Seite neu laden?\n\nDelete everything and reload the page?')) return;
     try { wipe(localStorage); } catch { /* blocked: then nothing is stored either */ }
     location.reload();                       // what is still in memory would be written again otherwise
   });
+  function show(section) { const el = dlg.querySelector(`#l-${CSS.escape(section)}`); if (!el) return; if (el.tagName === 'DETAILS') el.open = true; el.scrollIntoView({ block: 'start' }); }
   dlg.addEventListener('close', () => { if (location.hash === '#legal') history.replaceState(null, '', location.pathname + location.search); });
   for (const t of ['keydown', 'keyup']) dlg.addEventListener(t, (e) => { if (e.key !== 'Tab') e.stopPropagation(); });      // no flying in here
-  const open = () => { if (document.pointerLockElement) document.exitPointerLock(); dispatchEvent(new Event('blur')); if (!dlg.open) dlg.showModal(); };
-  document.getElementById('legal-btn')?.addEventListener('click', open);
-  if (new URLSearchParams(location.search).has('legal') || location.hash === '#legal') open();
+  const open = (section) => { if (document.pointerLockElement) document.exitPointerLock(); dispatchEvent(new Event('blur')); if (!dlg.open) dlg.showModal(); if (section) show(section); };
+  document.getElementById('legal-btn')?.addEventListener('click', () => open());
+  const asked = new URLSearchParams(location.search).get('legal'); if (asked !== null || location.hash === '#legal') open(asked || undefined);
   addEventListener('hashchange', () => { if (location.hash === '#legal') open(); });
   return { open, close, get isOpen() { return dlg.open; } };
 }

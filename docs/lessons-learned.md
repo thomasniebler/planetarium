@@ -91,6 +91,7 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Observation and evidence:** the privacy notice (`src/legal.js`) lists every entry the page keeps in the browser. A draft from the day before knew one of five. A test now compares the list with the keys in the source, so a new one fails until the notice names it. It did so within the hour, for the sheet of LL-35.
 - **Decision:** name and address for the Impressum are a deployment secret (`IMPRINT`), not a file. They have to be on the page, but a public repository would keep them in its history for good. The deployment stops if the secret is missing.
 - **Duty for both of us:** whoever makes the page load from another server, send something new or log something changes the notice in the same pull request. The test watches storage only, not requests.
+- **Added 2026-12-26, sources:** everything that others made is listed in `src/sources.js`, shown in the same dialog. A new file in `public/` or a new package needs a line there; `tests/sources.test.mjs` fails until it has one. Music comes from `src/music/tracks.js` by itself. The test cannot see formulas, numbers typed into the program or parts copied out of a package, so those are added by hand.
 
 ## 2026-12-23 · LL-20: The rover may cheat on walls (feedback from Thomas, written down by Claude)
 
