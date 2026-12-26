@@ -2,7 +2,7 @@
 // after that from its button (and planetarium.ideas()). How each thing is started: universe.js.
 
 // kind: what one can expect of it, for the page says what is invented. wide: comes first, as a row of its own or two side
-// by side. The two of them and twelve small ones fill two, three and four columns, so phone and computer show the same. The pictures: public/ideas/<id>.webp
+// by side. The two of them and the small ones fill two, three or four columns, so phone and computer show the same. The pictures: public/ideas/<id>.webp
 export const IDEAS = [
   { id: 'expedition', title: 'Expedition into the unknown', text: 'Five minutes of air, one tank of fuel, and ruins nobody has read. Only what you bring home counts.', kind: 'a game: real worlds, invented finds', wide: true },
   { id: 'collision', title: 'Crash two galaxies', text: 'The Milky Way meets Andromeda. Do not panic, you have about four billion years to pack.', kind: 'measured start, computed star by star', wide: true },
@@ -17,6 +17,7 @@ export const IDEAS = [
   { id: 'oops', title: 'Delete the Sun', text: 'There is a button. Of course there is a button.', kind: 'invented, real gravity' },
   { id: 'histories', title: 'Try another Earth', text: 'Purple seas, endless winter, or the asteroid that missed.', kind: 'invented' },
   { id: 'sun', title: 'Watch the Sun grow old', text: 'Seven billion years in one slider. Bring sunscreen.', kind: 'computed, not measured' },
+  { id: 'bench', title: 'See the last star go out', text: 'There is a bench at the end of time. And a light switch.', kind: 'real stars, invented bench' },
   { id: 'frontier', title: 'Explore a lost ring', text: 'Three wrecks to scan. The warranty has expired.', kind: 'invented' },
 ];
 

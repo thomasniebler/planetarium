@@ -641,6 +641,13 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
       if (far.visible && far.material.uniforms.uFade.value > 0.3) out.push(of(sPos, NK, far.geometry.attributes.aMag.count, (i) => far.geometry.attributes.aMag.array[i], { far: (i) => NK + i }));
       return out;
     },
+    // everything that is drawn as a single star, as arrays (parsecs, absolute magnitude, kelvin; the last one of the first list is the Sun);
+    // names: index → name. What only has a direction stands at the distance the file gives it. The third list, Gaia's, may be missing
+    drawnStars() {
+      const of = (p, names) => ({ n: p.geometry.attributes.aMag.count, pos: p.geometry.attributes.position.array, mag: p.geometry.attributes.aMag.array, temp: p.geometry.attributes.aTemp.array, names });
+      const names = new Map(items.filter((it) => it.kind === 'star' && !it.isSun).map((it) => [it.index, it.name]));
+      return [of(near, names), of(far), ...(deep ? [of(deep)] : [])];
+    },
     starRecord: (i, deepOne = false) => (deepOne ? { key: `gaia${i}`, deep: i, local: [...deepStars.pos.subarray(3 * i, 3 * i + 3)], absMag: deepStars.mag[i], T: deepStars.temp[i] } : { key: `hip${i}`, index: i, local: starLocal(i), absMag: sMag[i] / 100, T: starTemp(i) }),
     starInfo: (index) => ({ absMag: sMag[index] / 100, T: starTemp(index), local: starLocal(index) }),
     starRadiusPc: (it) => (it.index !== undefined && !it.isSun ? starRadius(it.absMag, starTemp(it.index)) * R_SUN_PC : null),
