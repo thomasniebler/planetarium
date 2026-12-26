@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { COVER, inflate, unpack, offsetFrom, makePlace, placeAt } from '../src/earth/data.js';
 import { createLand, kindOf, turnOf, unrun, LAND, PLANT } from '../src/earth/land.js';
 import { yardAt } from '../src/earth/yards.js';
+import { cropOf, CROP, shapes } from '../src/earth/crops.js';
 
 const raw = (f) => inflate(readFileSync(new URL(`../public/earth/wuerzburg/${f}`, import.meta.url)));
 const info = JSON.parse(readFileSync(new URL('../public/earth/wuerzburg/place.json', import.meta.url)));
@@ -40,4 +41,9 @@ test('the map of the land goes into the cover, but the river stays', () => {
   const n = info.coverN, cover = new Uint16Array(n * n).fill(COVER.town), k = (x, z) => Math.floor((z + 8000) / 10) * n + Math.floor((x + 8000) / 10); cover[k(-400, -1850)] = COVER.water;
   const place = makePlace({ ...info, wide: null }, { near: new Uint16Array(info.near.n ** 2), far: new Uint16Array(info.far.n ** 2), cover, land: files }), at = placeAt(place, 0, 0);
   assert.equal(at.cover(-400, -1850), COVER.water); assert.equal(at.cover(-430, -1800), COVER.vines); assert.equal(yardAt(place, -430, -1800), null, 'green, but nobody\'s garden');
+});
+
+test('crops are read off the colours of June: gold and light green corn, dark beet, bare earth', () => {
+  assert.equal(cropOf(134, 115, 77), CROP.corn, 'ripe barley'); assert.equal(cropOf(55, 70, 45), CROP.corn, 'green wheat'); assert.equal(cropOf(30, 58, 36), CROP.beet); assert.equal(cropOf(170, 140, 105), null);
+  for (const l of shapes()) for (const g of l) { g.computeBoundingBox(); const b = g.boundingBox; assert.ok(b.max.y < 1.3 && b.min.y > -0.3 && [...g.attributes.position.array].every(Number.isFinite)); }
 });

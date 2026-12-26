@@ -50,3 +50,13 @@ export function yardPicture(place, img, wide = false) {
   const tex = new THREE.DataTexture(new Uint8Array(g.getImageData(0, 0, img.width, img.height).data.buffer), img.width, img.height, THREE.RGBAFormat);
   Object.assign(tex, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 8, needsUpdate: true }); const p = { map, tex }; fillAlpha(p); y.pictures.push(p); return tex;
 }
+
+// The satellite's picture as numbers: (X, Z), metres from the place's middle → [r, g, b], evened out over about 2 pixels so that borders
+// run smoothly; null where it is not (yet) there
+export function pictureAt(place, X, Z) {
+  const y = yardsOf(place), near = Math.max(Math.abs(X), Math.abs(Z)) < place.near.half - 20, map = near ? y.near : y.wide, p = map && y.pictures.find((q) => q.map === map); if (!p) return null;
+  const { data, width: w, height: h } = p.tex.image, nz = map.a.length / map.nx, u = (X - map.x0) / (map.cell * map.nx) * w - 0.5, v = h - 0.5 - (Z - map.z0) / (map.cell * nz) * h, i = Math.floor(u), j = Math.floor(v); if (i < 1 || j < 1 || i >= w - 2 || j >= h - 2) return null;
+  const out = [0, 0, 0]; let sum = 0;
+  for (let a = i - 1; a <= i + 2; a++) for (let b = j - 1; b <= j + 2; b++) { const m = Math.max(0, 1.5 - Math.abs(a - u)) * Math.max(0, 1.5 - Math.abs(b - v)), k = 4 * (b * w + a); sum += m; for (let c = 0; c < 3; c++) out[c] += m * data[k + c]; }
+  return out.map((c) => c / sum);
+}

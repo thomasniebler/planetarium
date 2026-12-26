@@ -244,7 +244,7 @@ or dwarf planet – and on to other stars and land on their planets too.
   Wherever you land, continents, coasts and the height of the land are true down to about 20 km; everything smaller is invented, as on the other planets.
   A ship that comes down within 60 km of Würzburg steers to the vineyards above the town. There you land on measured ground: heights every 25 m (150 m further out, to 42 km), the Main, woods, fields and
   75,000 pieces of buildings with their true footprint. Heights of buildings are measured or tagged for a third of them and estimated for the rest; walls,
-  windows and roof shapes are invented. Vineyards, orchards, meadows, hedges, rows of trees and some 18,000 single trees stand where OpenStreetMap has them (`src/earth/land.js`, `vines.js`); which way the
+  windows and roof shapes are invented. Vineyards, orchards, meadows, hedges, rows of trees and some 18,000 single trees stand where OpenStreetMap has them (`src/earth/land.js`, `vines.js`). In the fields stand wheat, barley and beet (`crops.js`): which strip has which is guessed from its colour in the satellite's picture of June; which way the
   rows of vines run is worked out from the slope, and trees in woods and gardens are made up. What sort of house stands there (`src/earth/facade.js`) follows from
   its size, its height and how densely the ground around is built on, and so does what lies between the houses (`src/earth/yards.js`): paving in the old centres, asphalt round halls, gardens elsewhere. The page draws water at one level, so the landscape is shifted smoothly, by up to 44 m
   far away and 2 m near the town, to make up for the fall of the river. More places: `tools/earth/build-place.py` and `PLACES` in `src/earth/data.js`.

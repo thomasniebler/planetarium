@@ -438,3 +438,13 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Cause 2: never divide by `v.w` of a point on the far plane.** The near plane shrinks with the height (`alt * 0.05`) while the far one lies hundreds of kilometres away. In 32 bits `w` of the unprojected point then rounds to exactly 0 at some heights and not at others: 89 % of the heights between 1 and 12 m over the Earth, 18 % between 12 and 60 m over Mars. In those pictures haze and contact shadows dropped out, so they switched on and off all the way down. A direction needs no `w`: `v.xyz / -v.z`, or `normalize(v.xyz)`. Before the smoothing it looked like a flicker, with it like black dots that stayed.
 - **How to measure flicker:** single screenshots never show it. Stop the clock, move the camera by a known part of a pixel, move the pictures back onto each other and count what still differs.
 - *Not covered:* a real graphics card, a real phone, a headset, and what the extra pass and its targets cost in frame rate. The clouds from above were not measured by themselves.
+
+## 2026-12-25 · LL-59: Fields that grow something (Claude)
+
+- **What:** two thirds of the open country round Würzburg are fields, and they were bare, brown-green ground. Now wheat, barley and beet stand there, up to 520 m away.
+- **Decision: ask the picture, not a dice.** The map has fields only as large blocks. The satellite's picture of June shows every strip in them, so its colour says what grows there, and strips come out where they really are. Which crop it was remains a guess, and is called one.
+- **Decision: a carpet with ears on top.** Real wheat has 400 ears per square metre. A closed carpet at two thirds of the height, and only as many ears standing out of it as one can tell apart, looks full with a hundredth of that. Vines and crops share one module for planting (`src/earth/rows.js`).
+- **Trap: a satellite's colour is not a leaf's colour.** Used directly it is far too dark and too pure, since a pixel of 10 m also holds the shadows between the leaves. It now chooses between three colours instead.
+- **Trap: dark lines between tiles** were the side faces of neighbours a few centimetres higher. Their normals now point up, like those of the top.
+- **Left over:** borders between two crops run in steps of 2 x 4 m, which one sees from above.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates. It is June all year.
