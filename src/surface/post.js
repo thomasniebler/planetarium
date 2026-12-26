@@ -23,6 +23,15 @@ const VIEWW = /* glsl */`
         return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear));
       }`;
 
+// The last steps on the way to the screen, for gl_FragColor in linear light
+export const FINISH_GLSL = /* glsl */`
+        #include <tonemapping_fragment>
+        // AgX keeps bright colours from turning neon but is flat: contrast and some colour back, like a print from film
+        vec3 g = pow(max(gl_FragColor.rgb, 0.0), vec3(1.34)) * 1.08; float gl = dot(g, vec3(0.2126, 0.7152, 0.0722));
+        gl_FragColor.rgb = clamp(mix(vec3(gl), g, 1.22), 0.0, 1.0);
+        #include <colorspace_fragment>`;
+export const ECHOES = 3;
+
 // sun: the Sun's light with its shadow maps (sun-shadow.js), for beams of light in the air; without it there are none
 export function createPost(renderer, atmoU, cloudU = {}, field = null, sun = null) {
   const ctxAA = renderer.getContext().getContextAttributes?.()?.antialias;
@@ -42,6 +51,7 @@ export function createPost(renderer, atmoU, cloudU = {}, field = null, sun = nul
     uSunUV: { value: new THREE.Vector2(-9, -9) }, uSunOn: { value: 0 }, uAspect: { value: 1 },
     uBloom: { value: 0.22 }, uTime: { value: 0 }, uSub: { value: -1 }, tBehind: { value: null }, uSea: { value: new THREE.Color() }, uSwim: { value: 0 }, uEyeXZ: { value: new THREE.Vector2() },    // metres of water over the eye (-1: none), the colour of the water
     tVol: { value: null }, uVol: { value: 0 },
+    uRaw: { value: 0 }, uEchoOn: { value: 0 }, uEcho: { value: Array.from({ length: ECHOES }, () => new THREE.Vector4(0, 0, 0, -1)) }, uEchoC: { value: Array.from({ length: ECHOES }, () => new THREE.Vector3()) },      // flashes: place from the eye, metres their light has made (below 0: none); colour
     uFade: { value: 1 }, uOver: { value: 1 }, uGrain: { value: 1 }, uReach: { value: 2e5 }, uMist: { value: new THREE.Vector4(0, 0, 0, 0) },   // share of the picture; how far the ground goes; cloud around the eye: colour, thickness (1/m)
   };
   const mat = new THREE.ShaderMaterial({
@@ -52,7 +62,7 @@ export function createPost(renderer, atmoU, cloudU = {}, field = null, sun = nul
       uniform float uSub, uSwim; uniform sampler2D tBehind; uniform vec3 uSea; uniform vec2 uEyeXZ;
       uniform sampler2D tAO, tGlow, tBeam; uniform float uBeam; uniform vec2 uPx;
       uniform sampler2D tColor, tDepth; uniform mat4 uInvProj; uniform mat3 uCamRot;
-      uniform float uLogF, uLogDepth, uNear, uFar, uCamY, uSunOn, uAspect, uBloom, uTime, uOver, uGrain, uReach, uVol; uniform sampler2D tVol; uniform vec4 uMist; uniform vec2 uSunUV;
+      uniform float uLogF, uLogDepth, uNear, uFar, uCamY, uSunOn, uAspect, uBloom, uTime, uOver, uGrain, uReach, uVol; uniform sampler2D tVol; uniform vec4 uMist; uniform vec2 uSunUV; uniform float uRaw, uEchoOn; uniform vec4 uEcho[${ECHOES}]; uniform vec3 uEchoC[${ECHOES}];
       varying vec2 vUv;
       ${VIEWW}
       void main() {
@@ -76,6 +86,16 @@ export function createPost(renderer, atmoU, cloudU = {}, field = null, sun = nul
               vec3 L = atmoAerial(dW, dist, uCamY + 0.5 * dW.y * dist, T);
               float shade = umbra(dW.xz * dist * 0.001); c = (c * T + L) * shade;     // (an eclipse: its edge runs over the land)
             }
+          }
+        }
+        // a flash where light is slow: what lies on the way "there and to the eye" that the light has made by now (an ellipsoid
+        // round the two) lights up, if it faces the flash. Walls do not stop it
+        if (uEchoOn > 0.5) {
+          vec3 P = dW * (dz < 1.0 ? viewW(dz) / max(1e-4, -dirV.z) : 1e5), N = normalize(cross(dFdx(P), dFdy(P)) + vec3(0.0, 1e-9, 0.0)); if (dot(N, P) > 0.0) N = -N;
+          for (int k = 0; k < ${ECHOES}; k++) if (uEcho[k].w > 0.0 && dz < 1.0) {
+            vec3 to = uEcho[k].xyz - P; float r = length(to), s = uEcho[k].w - r - length(P);
+            float wave = s > 0.0 ? exp(-s * 0.5) : smoothstep(-0.5, 0.0, s); if (wave < 0.004) continue;
+            c += (c / max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.01) * 0.8 + 0.2) * uEchoC[k] * wave * (0.25 + max(dot(N, to / r), 0.0)) / (1.0 + r * r / 900.0);
           }
         }
         if (uSub >= 0.0) {               // the eye is under water
@@ -114,14 +134,11 @@ export function createPost(renderer, atmoU, cloudU = {}, field = null, sun = nul
           glare += 0.05 * pow(abs(cos(a * 3.0)), 60.0) * exp(-r * 5.0);
           c += sunC * glare * vis;
         }
+        if (uRaw > 0.5) { gl_FragColor = vec4(max(c, 0.0), 1.0); return; }        // (somebody else finishes it: slowview.js)
         // gentle vignette
         c *= 1.0 - 0.3 * dot(vUv - 0.5, vUv - 0.5) * 2.0;
         gl_FragColor = vec4(max(c, 0.0), 1.0);
-        #include <tonemapping_fragment>
-        // AgX keeps bright colours from turning neon but is flat: contrast and some colour back, like a print from film
-        vec3 g = pow(max(gl_FragColor.rgb, 0.0), vec3(1.34)) * 1.08; float gl = dot(g, vec3(0.2126, 0.7152, 0.0722));
-        gl_FragColor.rgb = clamp(mix(vec3(gl), g, 1.22), 0.0, 1.0);
-        #include <colorspace_fragment>
+        ${FINISH_GLSL}
         gl_FragColor.a = uOver;
         gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy + uTime, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 170.0 * uGrain;   // a little grain, against banding
       }`,
@@ -206,8 +223,8 @@ export function createPost(renderer, atmoU, cloudU = {}, field = null, sun = nul
     beams: !!sun, water: null, clear: true,      // the mesh of the water, and whether it is to bend and mirror the picture
     forget: () => still.forget(),                // the scene has been hung up anew: the last pictures are no use any more
     // Render `scene` through the HDR target and composite to the screen (current render target = null).
-    // steady: with the pictures before (in flight)
-    render(scene, camera, groundY, sunDir, time, steady = false) {
+    // steady: with the pictures before (in flight). raw: only the light of the scene and its air, into this target
+    render(scene, camera, groundY, sunDir, time, steady = false, raw = null) {
       renderer.getDrawingBufferSize(sz); steady &&= !renderer.xr.isPresenting;
       const full = sz.clone(); sz.multiplyScalar(this.scale).round();
       if (rt.width !== sz.x || rt.height !== sz.y) { rt.setSize(sz.x, sz.y); aoRT.setSize(Math.ceil(sz.x / 2), Math.ceil(sz.y / 2)); }
@@ -218,11 +235,11 @@ export function createPost(renderer, atmoU, cloudU = {}, field = null, sun = nul
       u.uLogF.value = 1 / Math.log2(camera.far + 1);
       u.uNear.value = camera.near; u.uFar.value = camera.far;
       u.uCamY.value = camera.position.y - groundY;
-      u.uAspect.value = full.x / Math.max(1, full.y);
+      u.uAspect.value = raw ? camera.projectionMatrix.elements[5] / camera.projectionMatrix.elements[0] : full.x / Math.max(1, full.y);
       u.uTime.value = time % 100;
       sp.copy(sunDir).multiplyScalar(1e5).add(camera.position).project(camera);
       const inFront = sp.z < 1 && u.uEye.value.x * sunDir.x + u.uEye.value.y * sunDir.y + u.uEye.value.z * sunDir.z > -0.05 - Math.sqrt(2 * u.uEye.value.w / u.uRp.value) && Math.abs(sp.x) < 1.3 && Math.abs(sp.y) < 1.3;
-      u.uSunOn.value = inFront ? 1 : 0;
+      u.uSunOn.value = inFront && !raw ? 1 : 0; u.uRaw.value = raw ? 1 : 0;
       u.uSunUV.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5);
       const prev = renderer.getRenderTarget();
       renderer.setRenderTarget(rt);
@@ -250,17 +267,17 @@ export function createPost(renderer, atmoU, cloudU = {}, field = null, sun = nul
         const w2 = Math.ceil(sz.x / 2), h2 = Math.ceil(sz.y / 2); if (beamRT.width !== w2 || beamRT.height !== h2) beamRT.setSize(w2, h2);
         quad.material = beamMat; renderer.setRenderTarget(beamRT); renderer.render(pscene, pcam);
       }
-      glow.render(rt.texture, sz.x, sz.y, 30); u.tGlow.value = glow.wide;
+      if (!raw) glow.render(rt.texture, sz.x, sz.y, 30); u.tGlow.value = raw ? null : glow.wide;
       u.uVol.value = volume && field.tNoise.value ? volume.on : 0;
       if (u.uVol.value > 0) { volume.size(sz.x, sz.y); volume.mat.uniforms.uCamXZ.value.set(camera.position.x, camera.position.z, u.uEye.value.w); quad.material = volume.mat; renderer.setRenderTarget(volume.rt); renderer.render(pscene, pcam); }
       quad.material = mat; renderer.toneMapping = THREE.AgXToneMapping;
       const ex = renderer.toneMappingExposure; renderer.toneMappingExposure = ex * 1.75;
-      u.uGrain.value = steady ? 0 : 1; u.uOver.value = steady ? 1 : u.uFade.value;
-      renderer.setRenderTarget(steady ? still.target : prev);
+      u.uGrain.value = steady ? 0 : 1; u.uOver.value = steady || raw ? 1 : u.uFade.value;
+      renderer.setRenderTarget(raw ?? (steady ? still.target : prev));
       const auto = renderer.autoClear; if (u.uOver.value < 1) renderer.autoClear = false;      // over what is already there
       renderer.render(pscene, pcam);
       renderer.autoClear = auto;
-      if (steady) still.draw(camera, quad, pscene, pcam, prev);
+      if (steady) still.draw(camera, quad, pscene, pcam, prev); else if (raw) renderer.setRenderTarget(prev);
       renderer.toneMapping = tm; renderer.toneMappingExposure = ex;
     },
     dispose() { volume?.dispose(); glow.dispose(); still.dispose(); beamRT?.dispose(); beamMat?.dispose(); behind.dispose(); copyMat.dispose(); aoRT.dispose(); aoMat.dispose(); rt.dispose(); depth.dispose(); mat.dispose(); quad.geometry.dispose(); },

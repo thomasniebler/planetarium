@@ -519,7 +519,19 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: a test that skips drawing skips the baking too.** To save time the test replaced `renderer.render` for the frames nobody looks at. The Earth's map is baked with the same function, so the Earth stayed plain blue. It looked like a bug of the page and was one of the test.
 - *Not covered:* a real phone, a real graphics card, frame rates, a headset (it refuses there).
 
-## 2026-12-26 · LL-67: Würzburg rolled up into a tube (Claude)
+## 2026-12-26 · LL-67: Light at 30 km/h (Claude)
+
+- **What:** on foot in Würzburg light can now keep to 30 km/h. Houses bend, colours shift, one's watch falls behind, a flash crawls over the walls, and a speed camera's light has to catch the runner.
+- **Decision: bend the picture, not the town.** For things at rest, what a runner sees is exactly what somebody standing at the same place sees, with the directions shifted (aberration) and the colours changed (Doppler). So the town is drawn as always and one more pass moves the pixels. No vertex of 162,500 houses is touched, and shadows, water and fog need nothing new.
+- **Price: the runner sees further round than one camera can.** At 0.87 of the speed of light a screen shows more than half the globe. The picture is therefore put together from one to six, and `views()` in `slowlight.js` chooses them; a test checks that no pixel is left without a picture.
+- **Decision: walking speed is counted by one's own watch** (metres of town per own second). That number has no upper limit, so walking and collisions stay as they were, and the town still never measures 30 km/h.
+- **Colours need what a photograph does not have.** Running moves infrared into sight. Sunlight there is known (a 5800 K spectrum), the walls are guessed, leaves are bright beyond 700 nm as real ones are. A rule for leaves that was too generous painted green plaster pink.
+- **The computed glare is unusable:** ahead it is 43 times as bright at 0.9. It is damped to its 0.14th power, and the tint is raised to its 1.5th. Both are said in the manual.
+- **Trap: a clock put forward too early.** The visit begins by day, but the sky's time runs while houses load, days in a second, and some visits began at night. The clock is now set last, just before it is held.
+- **Trap: a photo taken from inside the camera's box is black.** Fast-forwarding tests without drawing hid it, because then every photo is empty.
+- *Not covered:* a real graphics card, a real phone, frame rates (up to six pictures of the town for one), a headset (it stays off there). People and cars are drawn where they are, not where their light set out, and walls do not stop the flash.
+
+## 2026-12-26 · LL-68: Würzburg rolled up into a tube (Claude)
 
 - **What:** 4.6 by 6 km of the town roll up round the visitor, until the fortress hangs overhead and the Main flows in a circle.
 - **Decision: bend the picture, not the world.** Everything on the ground (terrain, water, houses, trees, people, cars) is drawn by some thirty different shaders. Each gets the same few lines at the end of its vertex shader: from `gl_Position` back to the view, bend, project again. Walking, houses, light and shadows know nothing of it and stay flat. The camera is always at the bottom of the tube, so what is near by is unchanged.
