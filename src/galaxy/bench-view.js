@@ -218,6 +218,7 @@ export async function openBench(host) {
     flipper.setAttribute('aria-pressed', lit && !bang); flipper.classList.toggle('ask', phase === 'over' || (phase === 'dark' && night.clock > 6)); flipper.disabled = bang;
   }
 
+  dispatchEvent(new Event('blur'));       // let go of every key and stick that is held, for from here on nobody else hears of its release
   document.body.append(root); root.showModal(); root.addEventListener('cancel', (e) => { e.preventDefault(); host.exit(); });
   renderer.domElement.classList.add('bench-canvas'); document.body.classList.add('bench-active'); addEventListener('keydown', keys, true); addEventListener('keyup', stop, true); view.focus({ preventScroll: true });
   function stop(e) { e.stopImmediatePropagation(); }
