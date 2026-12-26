@@ -736,3 +736,5 @@ body.glass:not(.glass-far) #labels { visibility: hidden; }
 @media (max-width: 600px) { .glass-card { grid-template-columns: 1fr; } .glass-card p { min-height: 2.9em; } .glass-scale { display: block; } .glass-buttons { margin: 4px 0 2px; } .glass-buttons button { flex: 1; } }
 @media (max-height: 500px) { .glass-card { left: max(12px, env(safe-area-inset-left)); transform: none; width: 330px; grid-template-columns: 1fr; } .glass-card .glass-help { display: none; } }
 @media (min-width: 1000px) { body.ship #facts { max-width: calc(50vw - 316px); } }      /* beside the ship's buttons */
+/* on board as well: the ship comes down through bright skies */
+body.ship nav.scenes button:not([aria-pressed=true], .ideas-button) { color: var(--ink); background: rgba(8,12,20,.62); } body.ship :is(#top .sub, .facts td:first-child, #help) { color: var(--ink); text-shadow: 0 1px 3px #000, 0 0 5px rgba(0,0,0,.8); }
