@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { readFile } from 'node:fs/promises';
-import { inflate } from '../src/earth/data.js';
+import { inflate, loadGardens } from '../src/earth/data.js';
 import { readGardens, fencesIn, plantsIn, drivesIn, driveAt, gardened, treeOf, lookOf, fenceSolids, keepOff, createGardens, MAPPED, WALL } from '../src/earth/gardens.js';
 import { readShapes, houseOf, outline } from '../src/earth/survey.js';
 
@@ -57,4 +57,10 @@ test('fences are planted within their limits, and gone after they were run over'
 test('what grows in a garden has a size, and small things are not drawn far away', () => {
   let n = 0; plantsIn(placed(), 2000, 0, 2500, 500, (t) => { for (const high of [false, true]) { const q = treeOf(t, 0.5, high); assert.ok((q.high || q.scale) > 0.3 && q.far > 100); if (q.name === 'bush') assert.ok(q.far < 500); } n++; }); assert.ok(n > 50);
   for (const f of pieces(placed(), 2000, 0, 2300, 300)) { const l = lookOf(f); assert.ok(l.high > 0 && l.tint.every((v) => v > 0 && v < 2)); }
+});
+
+test('a square without fences is loaded for its plants', async (t) => {
+  const was = globalThis.fetch; globalThis.fetch = async (url) => new Response(await readFile(new URL(url.split('/wuerzburg/')[1], dir))); t.after(() => { globalThis.fetch = was; });
+  const k = Object.keys(info.gardens.tiles).find((q) => info.gardens.tiles[q] === 0), [i, j] = k.split(',').map(Number), p = { dir: '/earth/wuerzburg', plots: info.gardens, gardens: new Map() };
+  await loadGardens(p, (i + 0.5) * T, (j + 0.5) * T, 10); assert.ok(p.gardens.get(k).plants.n + p.gardens.get(k).drives.n > 0); assert.ok(gardened(p, (i + 0.5) * T, (j + 0.5) * T));
 });

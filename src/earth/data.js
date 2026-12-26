@@ -155,7 +155,7 @@ export const loadGardens = (place, x, z, reach) => loadSquares(place, x, z, reac
 function loadSquares(place, x, z, reach, name, w, here, read) {
   const wait = []; if (!w) return Promise.resolve(); const cell = (v) => Math.floor(v / w.tileM), asked = (place.askedSquares ??= {})[name] ??= new Map();
   for (let i = cell(x - reach); i <= cell(x + reach); i++) for (let j = cell(z - reach); j <= cell(z + reach); j++) {
-    const k = `${i},${j}`, T = w.tileM; if (!w.tiles[k] || here.has(k)) continue;
+    const k = `${i},${j}`, T = w.tileM; if (!(k in w.tiles) || here.has(k)) continue;      // (0: no fences, but plants)
     if (!asked.has(k)) asked.set(k, get(`${place.dir}/${name}/${i}_${j}.bin`).then((r) => r.arrayBuffer()).then(inflate).then((b) => here.set(k, read(b, (i + 0.5) * T, (j + 0.5) * T))).catch((e) => { console.warn(`Not available: ${name}`, e); setTimeout(() => asked.delete(k), 15000); }));
     wait.push(asked.get(k));
   }

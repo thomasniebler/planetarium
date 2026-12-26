@@ -52,7 +52,7 @@ export function plantsIn(place, x0, z0, x1, z1, f) {
 // what stands in a garden, for the forest (trees.js): the name of the tree there, how large, and up to how far one draws it
 export const treeOf = (t, d, high) => (t.kind === PLANT.hedge ? { name: 'bush', high: 0, scale: t.high / 1.7, far: high ? 380 : 130 } : { name: t.kind === PLANT.needles ? 'conifer' : t.kind === PLANT.fruit ? 'oak' : d < 0.4 ? 'ash' : d < 0.7 ? 'oak' : 'birch', high: t.high, scale: 0, far: t.high < 6 ? (high ? 900 : 300) : high ? 1e9 : 400 + 600 * (d * 7 % 1) });
 // is the map of the gardens there for (x, z)? (then no trees are strewn there)
-export const gardened = (place, x, z) => !!place.plots?.tiles[`${Math.floor(x / place.plots.tileM)},${Math.floor(z / place.plots.tileM)}`];
+export const gardened = (place, x, z) => !!place.plots && `${Math.floor(x / place.plots.tileM)},${Math.floor(z / place.plots.tileM)}` in place.plots.tiles;
 
 // ---- drives and paths: painted onto the ground with the streets (roadpaint.js), as if they were short ones ----
 export const WIDE = [1.3, 2.9];
