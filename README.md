@@ -77,6 +77,16 @@ the collision with a self-consistent N-body model, in place of the page's rigid 
 - *A guess:* the strength of the bonds, chosen so that Phobos gives way near 1.7 radii of Mars. *Made up:* the last fall takes hours, not ages; how the ring flattens and spreads, its bands and colour; the speed at which the pieces are seen to turn.
   `?particles=60000&stars=262144` sets the amounts by hand.
 
+### The cat
+
+**Ideas → Let the cat in**, the button below a planet's facts, Search → Cat, `?cat` or `?cat=Saturn`, or `planetarium.cat(true)`. A cat the size of the problem sits down beside a planet, looks at you, and pushes it off the table. Then the next one. The Earth comes last.
+
+- *Computed:* what follows. In space "down" is the Sun, and what keeps a planet up is its speed. The paw takes nine tenths of it, and the planet falls for about 0.18 of its year (Mars: some 135 days), under the gravity of all the bodies (`billiards.shove`).
+  `tests/cat.test.mjs` lets each of the eight fall and compares the time with the one the page states.
+- *Invented:* the cat, the table, their light (it comes from higher up than the Sun stands), and how large she is: as large as the planet, as it is drawn, needs her to be. She has no mass in the calculation.
+- *Made of:* a body modelled as a distance field by a program (`tools/cat/`, `python3 tools/cat/build.py`, needs numpy, scipy, scikit-image, Pillow and bpy), fur as shells over it, twelve bones (`src/solar/cat-model.js`), and a plain sequence of acts without any drawing (`src/solar/cat.js`).
+- Scripts: `planetarium.cat(true)`, `('Saturn')`, `('no')`, `('stroke')`, `(false)`; without arguments it tells how things stand. Events: `cat`.
+
 ## Other histories of the Earth
 
 On board the ship among the planets, **H** opens a tree of seven histories: ours, which ends today, and six invented ones that fork from it. The Earth in front of the ship shows two of them side by side, and one can jump, cross over and go home. When things happen is decided by [Genesis](docs/genesis.md) with one shared seed, so up to its fork every branch is our own past. From scripts: `await planetarium.history('saur', 4700)`, `planetarium.goHome()`. Details and limits: [reality contract](docs/reality-contract.md#the-f3-adapter-111).
@@ -618,6 +628,7 @@ Data and image credits:
   as a whole and its landscape are not from them (`tools/surface/build-ground.py`)
 - Walls and roofs of the buildings: scans by Poly Haven, CC0, in `public/surface/walls/`. They are KTX2 (Basis) files, which stay compressed on the graphics card,
   so that phones get the full size too (`src/surface/walltex.js`, `ktx.js`); built by `python3 tools/surface/build-walls.py` (needs `ktx` from KTX-Software 4.3+)
+- The cat's table: wood_table_worn by Poly Haven, CC0 (`public/cat/table.webp`). The cat herself is our own work, no scan and no model of anybody's.
 - People on the Earth: bodies, skins, clothes and hair from [MakeHuman](http://www.makehumancommunity.org) and its community packs, CC0, by way of the npm package
   ara3d-data 1.4.0; put together by `tools/earth/people/build-maps.py` (needs numpy, Pillow) and `build-meshes.mjs`. Licence: `public/earth/LICENSE.txt`.
 - Sky survey used for checking positions: Digitized Sky Survey (STScI/NASA), served by CDS Strasbourg.

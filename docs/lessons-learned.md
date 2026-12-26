@@ -499,7 +499,18 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Reuse:** `drawnStars()` in `realsky.js` hands out all drawn stars as arrays. `snapshot()` in `startBench` lets a scene of its own begin out of the page's last picture instead of with a cut.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates, the click by ear.
 
-## 2026-12-26 · LL-65: The universe in a glass (Claude)
+## 2026-12-26 · LL-65: A planet-sized cat (Claude)
+
+- **What:** a cat sits down beside a planet, looks at the visitor and pushes it off a table. The model, the coat and the acts are our own; the fall is the page's ordinary gravity.
+- **Decision: "down" is the Sun.** A floor to fall to would have been a fake. A planet stays up because it is fast, so the paw takes nine tenths of its speed, and the fall takes about 0.18 of its year. The joke then needs no special case in the physics, and a test can compare the fall with the time the page states.
+- **Decision: an animal from distance fields.** No free cat was good enough, and hands on a sculpting tool are not available here. `tools/cat/shape.py` describes her as smoothly joined shapes, colour and length of hair are functions of the same space, and a script makes the mesh. A correction ("the thigh further back") is one number and a minute of building.
+- **Decision: hair in a tiling 3D texture,** read at the place on the resting body. No unwrapping of the coat is needed for it, so no seams and no hair that changes its size at them. Short hair needs a second, finer reading, or it looks like popcorn.
+- **Trap: smooth joining webs what comes close.** Chest and forearm, thigh and elbow grew together with a skin that tore when the paw moved. Keep parts apart that move apart, and join with a small radius there.
+- **Trap: a test that skips drawing skips the painters.** Replacing `renderer.render` by nothing while running time forward also stops the pictures of planets that are painted on the graphics card. Mars was a dark ball, in this test only. Draw the first seconds for real.
+- **Checked against the neighbours:** the cat after and before 18 other things (galaxies, landing, ship, billiards, oops, Phobos, the frontier, R), in both screen sizes.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates. She has no sound.
+
+## 2026-12-26 · LL-66: The universe in a glass (Claude)
 
 - **What:** one zoom over 46 powers of ten, from the bridge in Würzburg into a glass of wine, out among the galaxies and back (`src/glass`). It uses the page's own bridge and the page's own universe; only what lies between them is new.
 - **Decision: no scene in metres.** 32-bit numbers cannot hold a bridge and a quark. Every kind of thing has its own unit, and the camera is always one unit away from the middle: the things are scaled, not the camera. Balls are drawn as flat squares with a computed surface, so they stay round at any size.
