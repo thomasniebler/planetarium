@@ -1170,6 +1170,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
         case 'KeyC': car.nextView(); break;
         case 'KeyL': car.toggleLights(S.day); break;
         case 'KeyR': car.reset(); break;
+        case 'KeyQ': hud?.nextStation?.(); break;
         case 'KeyT': takeoff(); break;
         case 'KeyB': callShip(); break;
         case 'KeyU': if (tube.possible || tube.on) roll(); break;
@@ -1946,7 +1947,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   function updatePanel(force) {
     if (!S.active) return;
     const s = S.spec, T = S.tally;
-    const keys = car.driving ? ['WASD drive', 'E get out', 'Shift booster', 'Space brake', 'C view', 'L lights', 'R upright', 'M sound', 'F/click zap'] : S.swimming && POST ? ['WASD swim', 'C dive', 'Space up', 'F/click zap'] : ['WASD walk', 'Shift run', 'Space jump', 'F/click zap'];
+    const keys = car.driving ? ['WASD drive', 'E get out', 'Shift booster', 'Space brake', 'C view', 'L lights', 'R upright', 'Q radio', 'M sound', 'F/click zap'] : S.swimming && POST ? ['WASD swim', 'C dive', 'Space up', 'F/click zap'] : ['WASD walk', 'Shift run', 'Space jump', 'F/click zap'];
     if (outing?.on) keys.unshift('X scan'); if (S.hint) keys.unshift(`<b>${S.hint}</b>`);
     if (!car.driving) {
       if (S.inventory.length) keys.push('G drop');
@@ -2227,6 +2228,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       const roll = tube.on ? 'Unroll' : tube.possible ? 'Roll up' : null, mine = reign.can;
       return { use, ...mine, conquer: roll ? null : mine.conquer, flash: slow.on, scan: !!outing?.on, takeoff: nearShip(), callrover: !!car.here && !car.driving && car.dist(S.pos) > 7, roll, callship: S.active && S.spec.kind !== 'gas' && !S.incoming && shipWay().m > 60, drop: !car.driving && S.inventory.length > 0 };
     },
+    // for the radio in it: who hears it, from how far, through how much air
+    get radio() { return S.active && car.here ? { driving: car.driving, dist: car.dist(S.pos), air: car.air } : null; },
     // the way from here to a place on this world (u: as in frame.js): metres, and degrees to the right
     wayTo(u) { if (!S.active) return null; const [x, , z] = S.hf.frame.at(u); return { distM: Math.hypot(x - S.pos.x, z - S.pos.z), bearingDeg: Math.round(-turn(x - S.pos.x, z - S.pos.z) * 180 / Math.PI) }; },
     get rover() { const i = car.info(), f = trap.record; return i && f.count ? { ...i, fines: f } : i; },

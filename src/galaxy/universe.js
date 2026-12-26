@@ -52,6 +52,8 @@ import { ageGyr, temperatureK, epoch, blackBodyRGB } from './cosmology.js';
 import { createBlackHole, SGR_A, hoverDilation, shadowAngle } from './blackhole.js';
 import { lookback, brightnessWords } from './timetravel.js';
 import { createSound, PULSARS } from './sound.js';
+import { createMusic } from '../music/player.js';
+import { MUSIC, licenceUrl } from '../music/tracks.js';
 import { createCollision } from '../nbody/collision.js';
 import { createPhobosPanel } from './phobos-panel.js';
 import { createCatPanel } from './cat-panel.js';
@@ -130,7 +132,7 @@ const params = {
   speedExp: Number((FAR_START && query.get('speed')) || 2),
   paused: query.has('paused') || (FAR_START && !(query.has('run') || query.has('t') || query.has('speed'))),
   focus: 'Local Group', goto: '–', constellation: '–',
-  brightness: 0.7, paths: true, labels: true, map: true, sound: false,
+  brightness: 0.7, paths: true, labels: true, map: true, sound: false, music: true, musicVolume: 1,
   constellations: true, photos: true, milkyway: true, exo: true, web: true,
   rewind: 0, // 0 = today … 1 = the Big Bang (log scale in redshift)
   lightTime: query.get('light') !== '0', novaExp: -1.6, disk: query.get('disk') !== '0',
@@ -339,7 +341,15 @@ let galViews = null, starViews = null, sStars = null, sLabels = [], sky = null, 
 const hole = createBlackHole({ scene, rel, low: LOW }), holeWorld = new THREE.Vector3();
 const sound = createSound();
 let pulsars = [];
-function setSound(on) { params.sound = on; sound.set(on); refreshGui(); if (on) toast('Sound on. Space itself is silent: you hear the ship’s engine, and pulsars as a radio telescope plays them.', 7); }
+// a voice between the stars, a radio in the rover (src/music). What begins is named: the licences ask for it, and one wants to know
+const music = createMusic({ say: (t, station) => { toast(station ? (t ? `${station.name}: ${t.title}, ${t.by}` : `${station.name}: ${station.says}`) : `♪ ${t.title}, ${t.by}`, 5); emitApi('music', { title: t?.title ?? null, by: t?.by ?? null, station: station?.id ?? null }); } });
+const musicCredits = () => `<p>Music: ${MUSIC.map((t) => `<a href="${t.source}" target="_blank" rel="noopener">${t.title}</a>, ${t.by}, <a href="${licenceUrl(t.licence)}" target="_blank" rel="noopener">${t.licence}</a>`).join(' · ')}. Trimmed, levelled and encoded again.</p>`;
+const playMusic = () => music.set(params.sound && params.music);
+// how much there is to listen to besides: a pulsar in focus or close by comes before the music
+let pulsarNear = 0;
+const musicFrame = (now) => music.update({ space: !onSurface && !bench, quiet: params.sound && !onSurface ? pulsarNear * 2 : 0, rover: (onSurface && surface?.active && surface.radio) || null }, now);
+function nextStation() { if (!params.sound || !params.music) { toast('The radio is silent as long as the sound or the music is off.', 4); return; } music.tune('next'); }
+function setSound(on) { params.sound = on; sound.set(on); playMusic(); refreshGui(); if (on) toast(`Sound on${params.music ? ', with music' : ''}. Space itself is silent: you hear the ship’s engine, and pulsars as a radio telescope plays them.`, 7); }
 const SGR_NAME = 'Sagittarius A* (Galactic centre)', RS = SGR_A.rsKpc;
 const earth = createEarthView({ camera, dom: renderer.domElement, scene, state: sight });
 const ship = createShip({ camera, dom: renderer.domElement, state: craft });
@@ -1315,6 +1325,8 @@ fView.add(params, 'labels').name('Labels').onChange((v) => { labelRoot.style.dis
 const mapCtl = fView.add(params, 'map').name('Map (on the ground)');
 
 gui.add(params, 'sound').name('Sound (M)').onChange((v) => setSound(v));
+fView.add(params, 'music').name('Music').onChange(playMusic);
+fView.add(params, 'musicVolume', 0, 1, 0.05).name('Music volume').onChange((v) => music.volume(v));
 gui.add({ forget: () => forgetMe() }, 'forget').name('Forget me (city peoples)');
 const vr = createVR({ renderer, scene, camera });
 vr.state.onSupport = (ok) => { if (ok) fView.add({ go: () => vr.enter().catch((e) => toast(`VR did not start: ${e.message}`)) }, 'go').name('Enter VR (experimental)'); };
@@ -1556,7 +1568,7 @@ const hms = (deg) => { const h = deg / 15; return `${Math.floor(h)}h ${String(Ma
 const sgn = (x, d = 1) => `${x < 0 ? '−' : '+'}${Math.abs(x).toFixed(d)}°`;
 function fillCredits() {
   const c = sky.counts;
-  creditsEl.querySelector('div').innerHTML = `
+  creditsEl.querySelector('div').innerHTML = `${musicCredits()}
     <p>${c.stars.toLocaleString('en')} stars (${c.withDistance.toLocaleString('en')} with a measured distance): <a href="https://www.astronexus.com/projects/hyg" target="_blank" rel="noopener">HYG database 4.1</a> by David Nash (Hipparcos, Yale Bright Star and Gliese catalogues), CC BY-SA 4.0.</p>
     <p>${c.constellations} constellations: figures from <a href="https://github.com/ofrohn/d3-celestial" target="_blank" rel="noopener">d3-celestial</a> by Olaf Frohn (BSD), names as defined by the IAU.</p>
     <p>${c.globulars} globular clusters and ${c.galaxies} galaxies: <a href="https://github.com/apace7/local_volume_database" target="_blank" rel="noopener">Local Volume Database</a> (Pace 2025), CC0.</p>
@@ -1713,7 +1725,7 @@ const tally = { galaxies: 0, creatures: 0, sages: 0, buildings: 0, rocks: 0, tre
 const gravityPanel = createGravityPanel(document.getElementById('gravity'));
 let carrying = [];                 // what the astronaut has with them, from world to world
 let surface = null, surfaceLoading = null, onSurface = null, surfacePanel = '';
-const surfaceHud = { say: (text, seconds = 5) => toast(text, seconds), setPanel: (html) => { surfacePanel = html; }, soundOn: () => params.sound, toggleSound: () => setSound(!params.sound), mapOn: () => params.map, siege: (g) => court.siege(g), curtain: (on, text) => court.curtain(on, text) };
+const surfaceHud = { say: (text, seconds = 5) => toast(text, seconds), setPanel: (html) => { surfacePanel = html; }, soundOn: () => params.sound, toggleSound: () => setSound(!params.sound), nextStation, mapOn: () => params.map, siege: (g) => court.siege(g), curtain: (on, text) => court.curtain(on, text) };
 
 // on board, close over a planet: it fills the view, and the stars' names would float on top of it
 const planetBelow = () => { if (!craft.local) return false; const L = LL(), st = L.pilot.state; return st.nearest > 0 && st.alt < 0.6 * L.radiusAU(st.nearest); };
@@ -2863,6 +2875,7 @@ function endBench() {
   emitApi('bench', { what: 'leave', years: gone.years }); return true;
 }
 function frame(now, xrFrame) {
+  musicFrame(now);
   if (backstage.inside && !frontier && !bench) {
     const r = now - last; last = now; meter.tick(r); smoothness.tick(r, false); HDR.used = !!picture; picture?.begin();
     const on = backstage.frame(Math.min(r / 1000, 0.1)); guide.update(Math.min(r / 1000, 0.1));
@@ -3098,6 +3111,7 @@ function frame(now, xrFrame) {
   const T = temperatureK(z), glow = 0.38 * smooth(650, 3000, T) * (0.25 + 0.75 * smooth(2000, 9000, T));   // held back, so the text stays readable
   document.body.classList.toggle('glow', glow > 0.05);
   if (glow > 0) { const c = blackBodyRGB(T); renderer.setClearColor(new THREE.Color(c[0] * glow, c[1] * glow, c[2] * glow)); } else renderer.setClearColor(0x000000);
+  pulsarNear = 0;
   if (params.sound && sky) {
     const cam = sky.state.camLocal, fwd = camera.getWorldDirection(tmpB);
     sound.update({
@@ -3109,7 +3123,8 @@ function frame(now, xrFrame) {
           const cos = sky.world(it, tmpC).sub(camera.position).normalize().dot(fwd);
           rate = 1 / (shipInfo.gamma * (1 - shipInfo.beta * cos));
         }
-        return { name: it.name, period: it.period, rate, volume: Math.max(it === realFocus ? 0.45 : 0, 1 / (1 + (d / 25) ** 2)) };
+        const volume = Math.max(it === realFocus ? 0.45 : 0, 1 / (1 + (d / 25) ** 2)); if (volume > 0.05) pulsarNear = Math.max(pulsarNear, volume);
+        return { name: it.name, period: it.period, rate, volume };
       }),
     });
   }
@@ -3323,6 +3338,13 @@ const { api, emit: emitApi } = createApi(leavingFirst({
     if (!on) { lowWanted = null; if (!low) return false; endLow(surface.descent, LL().pilot); LL().pilot.state.throttle = 0; return true; }
     if (low) { if (holdM !== null) low.follow(holdM); return true; } endTrip(); const st = LL().pilot.state; st.aim = -1; st.far = null; lowWanted = { follow: holdM }; return !!surface?.descent.canSkim();
   },
+  music(how) {
+    if (typeof how === 'boolean') { params.music = how; if (how && !params.sound) setSound(true); else playMusic(); refreshGui(); }
+    else if (how === 'next') music.skip();
+    else if (Number.isFinite(how?.volume)) { params.musicVolume = music.volume(how.volume); refreshGui(); }
+    return music.state;
+  },
+  radio: (id) => music.tune(id),
   oops: (on) => oops(on),
   revenge: () => plutosRevenge(),
   terraform: (year, { seconds = null } = {}) => terraform(year, seconds),

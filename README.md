@@ -545,6 +545,13 @@ The S-stars use orbital elements after Gillessen et al. 2017, rounded; S2 is che
 What is not real: the bright thin disc (the real Sgr A* is surrounded by faint, hot, puffy gas), and the background,
 which is the Milky Way panorama as seen from the Sun, not from the Galactic centre. The hole does not rotate here.
 
+### Music
+
+With the sound on (M), a soprano sings between the stars, and the rover has a radio (Q: next station; thrash metal first). Who is
+heard, how loud and through what: `src/music/player.js`; the recordings and their stations: `src/music/tracks.js`. Without air the
+radio is heard inside the rover only. The stations are invented; the recordings are real and free to use, also commercially, if they
+are named (`public/music/LICENSE.txt`, a test keeps list, files and licences together). Nothing is loaded before the sound is on.
+
 ### The universe
 
 - **The cosmic web** (*Zoom out: the cosmic web*): 600,000 galaxies and 80,000 quasars of the 1.6 million with a

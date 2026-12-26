@@ -35,7 +35,7 @@ export function buttonsFor(s) {
       s.takeoff && ['KeyT', 'Take off', { now: true }],
       ['KeyC', 'View', { more: true }], ['KeyF', 'Laser', { more: true, look: true }], ['KeyL', 'Lights', { more: true }],
       s.callship && ['KeyB', 'Call ship', { more: true }], s.roll && ['KeyU', s.roll, { more: true }],
-      ['KeyR', 'Upright', { more: true }], ['KeyM', 'Sound', { more: true }]].filter(Boolean);
+      ['KeyR', 'Upright', { more: true }], ['KeyQ', 'Radio', { more: true }], ['KeyM', 'Sound', { more: true }]].filter(Boolean);
     case 'indoors': return [['Space', s.floating ? 'Up' : 'Jump', { hold: s.floating }], s.floating && ['KeyC', 'Down', { hold: true }], s.use && ['KeyE', s.use, { now: true }], ['Escape', 'Leave']].filter(Boolean);
     case 'lander': return [['Space', 'Thrust', { hold: true }], ['KeyG', 'Autopilot'], ['KeyM', 'Sound', { more: true }]];
     case 'low': return [
@@ -49,13 +49,13 @@ export function buttonsFor(s) {
       s.byhand ? ['KeyG', 'Land by hand', { now: true }] : s.local && s.near && ['KeyL', 'Land', { now: true }],
       ['ShiftLeft', 'Boost', { hold: true, more: true }], ['KeyV', 'Ship view', { more: true }], ['KeyO', 'Next ship', { more: true }], ['KeyY', 'Weapon', { more: true }],
       ['KeyU', s.beacon ? 'Clear beacon' : 'Beacon', { more: true }],
-      ['KeyP', 'Pizza', { more: true }],
+      ['KeyP', 'Pizza', { more: true }], ['KeyM', 'Sound', { more: true }],
       s.sideways && ['KeyN', 'Race', { more: true }],
       s.sideways && ['KeyK', 'Other universes', { more: true }],
       ['KeyQ', 'Roll left', { hold: true, more: true }], ['KeyE', 'Roll right', { hold: true, more: true }],
       ...(s.local ? [] : [['KeyG', 'Next drive', { more: true }], ['Comma', 'Time −', { more: true }], ['Period', 'Time +', { more: true }]]),
       ['Escape', 'Leave ship', { more: true }]].filter(Boolean);
-    case 'space': return [['Space', s.paused ? 'Run' : 'Pause'], ['Period', 'Time +'], ['Comma', 'Time −'], ['KeyJ', 'Fly there']];
+    case 'space': return [['Space', s.paused ? 'Run' : 'Pause'], ['Period', 'Time +'], ['Comma', 'Time −'], ['KeyJ', 'Fly there'], ['KeyM', 'Sound', { more: true }]];
     default: return [];
   }
 }
