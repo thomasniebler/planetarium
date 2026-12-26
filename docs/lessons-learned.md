@@ -532,7 +532,16 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: a photo taken from inside the camera's box is black.** Fast-forwarding tests without drawing hid it, because then every photo is empty.
 - *Not covered:* a real graphics card, a real phone, frame rates (up to six pictures of the town for one), a headset (it stays off there). People and cars are drawn where they are, not where their light set out, and walls do not stop the flash.
 
-## 2026-12-26 · LL-68: The journey of a particle of light (Claude)
+## 2026-12-26 · LL-68: Playing it like a visitor, then leading one (Claude)
+
+- **What:** first steps for every idea (`src/guide.js`), a tidier display, and a way home from an expedition that ends by day above Würzburg, where the finds are on show (`src/solar/approach.js`, `src/game/trophies.js`).
+- **Why:** every feature had been checked on its own and worked. Played from the front door, the gaps were between them: an idea started something and nobody said what to do with it, and a trip to Mars ended at night on an island in the Pacific.
+- **Decision: the hints watch, they do not drive.** Each step is a sentence and a test on `planetarium.where()` or an event. So a step counts however somebody got it done, and whoever goes elsewhere loses the card after four seconds. A test asks for steps for every new entry in `src/ideas.js`.
+- **Decision: bend the aim, not the flight.** The pilot flies straight at a body's centre and lands where it arrives. Now it is given another point to steer at while it is between 30 and 1.2 radii away. That needs no new flight mode, and any touch on the stick ends it as before.
+- **Trap: a state that can vanish between two steps.** Giving up an expedition makes `where().expedition` null; a hint that read the bag then threw in every frame, ahead of the ground's own update. Codex found it, the play-through had not. A step's test must survive every state, not only the one it is meant for.
+- *Not covered:* a real graphics card, a real phone, and whether new visitors read the card at all.
+
+## 2026-12-26 · LL-69: The journey of a particle of light (Claude)
 
 - **What:** a random walk out of the Sun, eight minutes to the Earth, over the old bridge in Würzburg into the eye of a tourist, who blinks. One card leads through it.
 - **Decision: the true page wherever it can be.** Only the Sun's inside and the eye are pictures of their own. In between, the ship's pilot (LL-12) is the camera: it is placed on the straight line from the Sun to the bridge, in true scale, and the landing builds the town behind a white veil. So the planets, the Sun's height over the town and the 8:08 minutes of today are right without anybody setting them.

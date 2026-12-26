@@ -42,6 +42,7 @@
     <div class="date" id="date"></div>
     <div class="sub" id="speed"></div>
     <div class="sub" id="event" role="status"></div>
+    <section id="guide" hidden aria-label="What to do next"></section>
     <div id="beacon-status" class="sub" hidden aria-label="Earth light beacon status"></div>
   </div>
   <div id="dock">
@@ -72,7 +73,7 @@
     <canvas width="240" height="240" role="img" aria-label="Horizon chart: north up, zenith in the centre, shower radiants as dots"></canvas>
     <p id="sky-status" role="status"></p>
   </section>
-  <div id="help" class="hud">drag: rotate · wheel: zoom, from the moons out to the edge of the universe · right-drag: pan · click a name: fly there · click a dot: what it is, fly or land there · E: view from Earth · F: spaceship · B: blow up the selected star · L: its sky · space: run / pause time · , / . : slower / faster · R: planets back to today · ?: manual</div>
+  <div id="help" class="hud">drag: rotate · wheel: zoom, out to the edge of the universe · click a name: fly there · F: spaceship · E: view from Earth · ?: every key</div>
   <dialog id="commands" aria-label="Search destinations and commands">
     <header>
       <input type="search" role="combobox" aria-label="Destination, view or experiment" aria-expanded="true"

@@ -1,6 +1,7 @@
 /* One look for every scene: HUD top-left, facts and cards bottom-left, lil-gui top-right. */
 :root { --ink: #dfe6f0; --ink-strong: #fff; --ink-2: #9fb0c8; --muted: #7f8da3; --line: rgba(255,255,255,.12);
-  --card: rgba(12,15,22,.93); --accent: #a6d9fc; color-scheme: dark; }
+  --card: rgba(12,15,22,.93); --accent: #a6d9fc; --side: 0px; color-scheme: dark; }
+body:not(.touch):has(.lil-gui.root:not(.closed)) { --side: 262px; }      /* what stands at the right moves over for the open settings */
 html, body { margin: 0; height: 100%; overflow: hidden; background: #02030a; color: var(--ink);
   font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
 canvas { display: block; }
@@ -139,7 +140,7 @@ body.startup-failed :is(#top, #dock, #help) { display: none; }
 /* meteor showers */
 #meteor-card { width: 300px; }
 /* sits beside the control panel, which fills the right edge */
-#sky-card { position: fixed; right: 276px; bottom: 34px; width: 260px; }
+#sky-card { position: fixed; right: calc(14px + var(--side)); bottom: 34px; width: 260px; }
 #sky-card canvas { width: 240px; height: 240px; margin: 2px auto 0; }
 #sky-status { font-variant-numeric: tabular-nums; }
 
@@ -274,7 +275,7 @@ nav.scenes button.manual-btn { margin-left: 6px; border-style: dashed; }
 #gravity .g-bar u { position: absolute; top: -2px; width: 2px; height: 9px; background: #fff; }
 .label .kind { opacity: .6; font-size: .9em; }
 @media (min-width: 1100px) { /* room next to the panel: leave the left column to the facts */
-  #gravity { position: fixed; right: 276px; bottom: 56px; width: 250px; }
+  #gravity { position: fixed; right: calc(14px + var(--side)); bottom: 56px; width: 250px; }
   body:has(#flight-controls:not([hidden])) #gravity { bottom: 88px; } /* above the ship's buttons */
   body:has(#sky-card:not([hidden])) #gravity { bottom: 350px; }
 }
@@ -363,7 +364,7 @@ body.surface #beacon-status { display: none; }
 #players .close { min-width: 36px; font-size: 20px; }
 
 /* chasing a solar eclipse (src/galaxy/eclipse-chase.js) */
-#eclipse-card { position: fixed; z-index: 5; right: 276px; top: 64px; width: 268px; border-color: rgba(255,150,70,.45); background: linear-gradient(160deg, rgba(38,16,46,.88), rgba(10,12,26,.88)); }
+#eclipse-card { position: fixed; z-index: 5; right: calc(14px + var(--side)); top: 64px; width: 268px; border-color: rgba(255,150,70,.45); background: linear-gradient(160deg, rgba(38,16,46,.88), rgba(10,12,26,.88)); }
 #eclipse-card header { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--ink-2); }
 #eclipse-card select, #eclipse-card button { font: inherit; color: #fff; background: rgba(8,12,20,.66); border: 1px solid rgba(255,255,255,.3); border-radius: 14px; padding: 5px 10px; cursor: pointer; touch-action: manipulation; }
 #eclipse-card .big { margin-top: 6px; font-size: 20px; font-weight: 600; color: #ffb070; font-variant-numeric: tabular-nums; }
@@ -588,13 +589,13 @@ nav.scenes button.ideas-button:hover { color: #000; background: #ffe39a; }
 #ideas .idea span { font-size: 12px; line-height: 1.35; color: #b9c5d8; }
 #ideas .idea small { margin-top: auto; padding-top: 3px; font-size: 11px; color: #ffd46a; }
 #ideas .ideas-foot { margin: 10px 4px 0; font-size: 12px; }
-body:not(.touch) #ideas { left: calc((100vw - 262px) / 2); width: min(960px, 100vw - 286px); }   /* beside the control panel */
+body:not(.touch) #ideas { left: calc((100vw - var(--side)) / 2); width: min(960px, 100vw - 24px - var(--side)); }   /* beside the control panel */
 @media (max-height: 500px) { #ideas { max-height: 88vh; max-height: 88dvh; } }
 @media (max-width: 700px), (max-height: 500px) { body.touch:is([data-touch=space], [data-touch=earth]):not(.menu) #ideas-pill { display: block; }
   body.touch:is([data-touch=space], [data-touch=earth]) #top :is(.date, #speed) { margin-right: 74px; } }   /* beside the button; the messages below keep their width */
 body.encounter #ideas-pill, body.startup-failed :is(#ideas, #ideas-pill) { display: none !important; }
 #performance { position: fixed; z-index: 8; right: 12px; top: 64px; width: 260px; font-size: 12px; }
-@media (min-width: 900px) { #performance { right: 290px; } }      /* (beside the settings panel) */
+@media (min-width: 900px) { #performance { right: calc(14px + var(--side)); } }      /* (beside the settings panel) */
 #performance canvas { width: 240px; height: 60px; display: block; }
 #performance pre { margin: 6px 0; font: inherit; white-space: pre-wrap; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
 #performance button { font: inherit; color: var(--ink); background: none; border: 1px solid rgba(255,255,255,.25); border-radius: 4px; padding: 5px 9px; margin-right: 6px; cursor: pointer; }
@@ -649,7 +650,7 @@ body.touch.landing #top { top: calc(max(10px, env(safe-area-inset-top)) + 122px)
 body.low :is(#flight-controls, #gravity, #facts, #help, #terraform, #crosshair, #labels, #oops) { display: none; }
 
 /* expedition into the unknown (src/game): the gauge while one is out, the office, and the dark when the air runs out */
-#trip-gauge { position: fixed; z-index: 5; top: 72px; right: 278px; width: 300px; box-sizing: border-box; padding: 8px 14px; border-radius: 12px; border: 1px solid rgba(140,190,230,.35); background: rgba(8,14,24,.78); color: #eef4fb; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
+#trip-gauge { position: fixed; z-index: 5; top: 72px; right: calc(16px + var(--side)); width: 300px; box-sizing: border-box; padding: 8px 14px; border-radius: 12px; border: 1px solid rgba(140,190,230,.35); background: rgba(8,14,24,.78); color: #eef4fb; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
 #trip-gauge[hidden], #trip-gauge [hidden], body.landing #trip-gauge, body.office #trip-gauge, body.touch.menu #trip-gauge, body.encounter #trip-gauge { display: none; }
 #trip-gauge div { display: grid; grid-template-columns: 34px 1fr 40px; align-items: center; gap: 8px; height: 20px; }
 #trip-gauge span { font-size: 12px; color: #b7c4d6; } #trip-gauge b { font-size: 15px; text-align: right; font-variant-numeric: tabular-nums; }
@@ -658,7 +659,7 @@ body.low :is(#flight-controls, #gravity, #facts, #help, #terraform, #crosshair, 
 #trip-gauge s[data-is=mind] { background: #ffd166; } #trip-gauge s[data-is=bad] { background: #ff6a55; }
 #trip-gauge i { position: absolute; top: -3px; width: 2px; height: 14px; margin-left: -1px; background: #fff; }
 #trip-gauge p { margin: 3px 0 0; font-size: 12px; line-height: 1.3; color: #d3deec; } #trip-gauge p[data-is=bad] { color: #ff8674; }
-body:not(.touch):has(#trip-gauge:not([hidden])) :is(#speed, #event) { max-width: calc(100vw - 620px); }        /* (long sentences wrap beside the gauge) */
+body:not(.touch):has(#trip-gauge:not([hidden])) :is(#speed, #event) { max-width: calc(100vw - 360px - var(--side)); }        /* (long sentences wrap beside the gauge) */
 #xp-dark { position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 18%, rgba(2,4,10,.96) 82%); transition: opacity .3s; }
 body.expedition :is(#terraform, #oops, #table-buttons) { display: none !important; }
 #expedition { position: fixed; z-index: 31; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(620px, calc(100vw - 24px)); max-height: min(88vh, 760px); max-height: min(88dvh, 760px); overflow-y: auto; overscroll-behavior: contain; background: #0d1422; border: 1px solid #3b5a7c; border-radius: 14px; color: var(--ink); }
@@ -673,7 +674,7 @@ body.expedition :is(#terraform, #oops, #table-buttons) { display: none !importan
 #expedition ul { list-style: none; margin: 0; padding: 0; } #expedition li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #22304a; } #expedition li b { color: #ffd46a; }
 #expedition .xp-gear { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; } #expedition .xp-gear > div { display: flex; flex-direction: column; gap: 2px; padding: 10px; background: #131d30; border-radius: 10px; } #expedition .xp-gear button { margin-top: 8px; padding: 0 6px; } #expedition .xp-gear small, #expedition .xp-foot { font-size: 12px; color: var(--ink-2); } #expedition .xp-foot { margin-top: 14px; }
 #expedition .xp-result { margin-bottom: 12px; padding: 12px 14px; background: #14283a; border-radius: 10px; } #expedition .xp-result > b:first-child { font-size: 20px; color: #ffd46a; }
-body:not(.touch) #expedition { left: calc((100vw - 262px) / 2); width: min(620px, 100vw - 286px); }   /* beside the control panel */
+body:not(.touch) #expedition { left: calc((100vw - var(--side)) / 2); width: min(620px, 100vw - 24px - var(--side)); }   /* beside the control panel */
 #ideas .idea.wide { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(130px, 36%) 1fr; grid-template-rows: auto auto 1fr; padding: 0; border-color: #ffd46a; } #ideas .idea.wide img { grid-row: 1 / -1; height: 100%; min-height: 130px; aspect-ratio: auto; margin: 0; } #ideas .idea.wide b { padding-top: 12px; font-size: 17px; } #ideas .idea.wide small { margin: 0; padding-bottom: 10px; }
 @media (min-width: 701px) { #ideas .idea.wide { grid-column: span 2; } }      /* side by side, where there is room */
 #ideas .idea[data-idea=collision] img { object-fit: contain; background: #000; }      /* two galaxies, not one and a half */
@@ -715,6 +716,42 @@ body.photon :is(#touch, #flight-controls, #top, #dock, #help, #gravity, #event, 
 @media (max-height: 500px) { #photon { width: min(330px, 46vw); bottom: 8px; left: max(8px, env(safe-area-inset-left)); max-height: calc(100vh - 16px); } #photon:not([data-act=end]) .ph-note { display: none; } #photon canvas { width: 60px; height: 60px; } }
 body[data-photon=sun] #labels, body[data-photon=air] #labels { visibility: hidden; }
 
+/* the settings: a button until they are opened */
+body:not(.touch) .lil-gui.root.closed { width: auto; top: 14px; border-radius: 16px; overflow: hidden; }
+body:not(.touch) .lil-gui.root.closed > .title { height: 32px; line-height: 32px; padding: 0 14px; font-size: 13px; background: rgba(12,15,22,.82); border: 1px solid rgba(255,255,255,.3); border-radius: 16px; }
+
+/* on the ground the sky can be bright: words get something dark behind them */
+body.surface #top :is(.date, #speed, #event) { box-sizing: border-box; width: fit-content; max-width: 100%; padding: 3px 11px; border-radius: 10px; background: rgba(8,12,20,.7); color: var(--ink); }
+body.surface #top .date { color: #fff; } body.surface #top :is(#speed, #event) { margin-top: 4px; }
+body.surface :is(#top h1, #credits) { display: none; }
+body.surface #facts { box-sizing: border-box; max-width: min(520px, 100%); padding: 8px 12px; border-radius: 12px; background: rgba(8,12,20,.66); }
+body.surface #facts:empty, body.surface #help { display: none; }
+body.surface:not(.touch) #dock { bottom: 14px; }
+body.surface nav.scenes button:not([aria-pressed=true], .ideas-button) { color: #fff; background: rgba(8,12,20,.7); }
+#event:empty, #speed:empty { display: none; }
+
+/* what to do next (src/guide.js) */
+#guide { position: relative; box-sizing: border-box; width: min(340px, 100%); margin-top: 8px; padding: 8px 34px 10px 12px; border-radius: 10px; border: 1px solid rgba(255,212,106,.55); border-left: 4px solid #ffd46a; background: rgba(8,12,20,.86); color: #fff; text-shadow: none; }
+#guide[hidden], #guide [hidden], body:is(.landing, .encounter, .office) #guide, body.touch.menu #guide { display: none; }
+#guide p { margin: 0; } #guide .gd-head { display: flex; gap: 8px; font-size: 12px; color: #ffd46a; } #guide .gd-head span { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+#guide .gd-text { font-size: 14px; line-height: 1.35; } #guide .gd-way { margin-top: 3px; font-size: 15px; font-weight: 600; color: #ffd46a; font-variant-numeric: tabular-nums; }
+#guide button { pointer-events: auto; font: inherit; cursor: pointer; touch-action: manipulation; }
+#guide .gd-go { margin-top: 7px; min-height: 34px; padding: 0 14px; color: #1b1204; font-weight: 600; background: #ffd46a; border: 0; border-radius: 16px; }
+#guide .gd-close { position: absolute; top: 0; right: 0; width: 36px; height: 36px; font-size: 20px; line-height: 1; color: var(--ink-2); background: none; border: 0; }
+body.touch #guide .gd-close { width: 44px; height: 44px; } body.touch #guide { padding-right: 42px; }
+@media (max-width: 700px), (max-height: 500px) {      /* beside the map; one thing at a time under it */
+  body.touch.surface #top { right: 142px; } body.touch.surface:has(#guide:not([hidden])) #terraform { display: none; }
+  #guide .gd-text { font-size: 13px; }
+}
+/* some ideas have a card of their own in that corner */
+body:not(.touch):has(#pizza:not([hidden])):not(.surface) #guide { position: fixed; top: 58px; right: calc(16px + var(--side)); margin: 0; }
+@media (max-width: 700px) { body.touch:has(#pizza:not([hidden])):not(.surface) #guide { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 258px); left: 12px; margin: 0; }
+  body.touch:has(#eclipse-card:not([hidden], .ground)) #guide { position: fixed; bottom: 180px; left: 12px; width: min(300px, 74vw); margin: 0; }
+  body.histories #guide { position: fixed; z-index: 6; top: calc(max(10px, env(safe-area-inset-top)) + 222px); left: 12px; margin: 0; }
+  body.touch:has(#trip-gauge:not([hidden])) #guide { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 176px); left: max(10px, env(safe-area-inset-left)); width: min(300px, calc(100vw - 156px)); margin: 0; } }
+@media (max-height: 500px) { #guide { width: min(270px, 100%); } body.touch:has(#pizza:not([hidden])):not(.surface) #guide { margin-left: 84px; } }
+@media (max-width: 700px) { body.touch.cat:has(#guide:not([hidden])) #top :is(#speed, #event) { display: none; } body.touch.cat #guide { margin-top: 22px; } }      /* her face stays free */
+
 /* the universe in a glass of wine (src/glass): nothing but the picture and what one is looking at */
 #glass { position: fixed; inset: 0; z-index: 25; } #glass[hidden] { display: none; }
 body.glass :is(#top, #dock, #help, #touch, #touch-menu, #flight-controls, #minimap, #crosshair, #trip-gauge, #eclipse-card, #ideas-pill, #terraform, #pick, #pick-ring, #gravity, .lil-gui.root) { display: none !important; }
@@ -731,3 +768,6 @@ body.glass :is(#top, #dock, #help, #touch, #touch-menu, #flight-controls, #minim
 body.glass:not(.glass-far) #labels { visibility: hidden; }
 @media (max-width: 600px) { .glass-card { grid-template-columns: 1fr; } .glass-card p { min-height: 2.9em; } .glass-scale { display: block; } .glass-buttons { margin: 4px 0 2px; } .glass-buttons button { flex: 1; } }
 @media (max-height: 500px) { .glass-card { left: max(12px, env(safe-area-inset-left)); transform: none; width: 330px; grid-template-columns: 1fr; } .glass-card .glass-help { display: none; } }
+@media (min-width: 1000px) { body.ship #facts { max-width: calc(50vw - 316px); } }      /* beside the ship's buttons */
+/* on board as well: the ship comes down through bright skies */
+body.ship nav.scenes button:not([aria-pressed=true], .ideas-button) { color: var(--ink); background: rgba(8,12,20,.62); } body.ship :is(#top .sub, .facts td:first-child, #help) { color: var(--ink); text-shadow: 0 1px 3px #000, 0 0 5px rgba(0,0,0,.8); }
