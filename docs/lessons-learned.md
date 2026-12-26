@@ -459,3 +459,14 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: a new file with the name of an old one.** `src/earth/shapes.js` already held the outlines of the cars; writing the new module over it broke the page. `git status` showed it as changed instead of new. Look before choosing a name.
 - **Cost:** 1.1 million triangles in and round the town became 1.8 million. After a jump of 2 km all the squares that are missing take up to 0.8 s of computing, spread over the pictures (in this container, without a graphics card).
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates. The ground still has heights every 25 m, so a house on a slope can stand somewhat too high or too low.
+
+## 2026-12-26 · LL-61: Houses need a garden (Claude)
+
+- **What:** after LL-60 the houses were right and still looked like models on a green cloth, because nothing lay between them. Now they have gardens: hedges, fences, walls, drives, paths, trees and mown lawns.
+- **Decision: plots from the houses, not from a register.** Which ground belongs to whom is not open data that we use. Every point goes to the house it is nearest to (Voronoi of the outlines), at most 16 m away, minus streets and mapped land. It is invented and called so, but the borders come out where one expects them. OpenStreetMap's 4,700 walls, fences and hedges come first.
+- **Trap: borders of a Voronoi diagram are wavy.** Between two L-shaped houses they are curves, and a curved fence looks wrong at once. Borders to the neighbours are straightened by 2.2 m, those to the street only by 0.35 m.
+- **Decision: drives are paint.** They go into the ground's picture of the streets as short extra ones (`createPaving(ways, size, drives)`) and cost no geometry.
+- **Lawns made the largest difference,** and cost nothing: the same scanned ground, greener, and without the tall grass of the meadows.
+- **Trap: numpy integers wrap round.** `at += m` with an int16 from a file ran over silently and gave wrong streets. Turn what is read into Python's int first.
+- **Cost:** on Standard at most 0.1 million triangles more in a suburb (of about 1.5 million), nothing in the old town. Small trees are left out beyond 130 to 1000 m there.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates. Gates, flower beds, terraces and play equipment are missing.

@@ -4,6 +4,7 @@
 import { COVER_KINDS } from '../surface/zones.js';
 import { createLand, kindOf, LAND } from './land.js';
 import { readShapes } from './survey.js';
+import { readGardens } from './gardens.js';
 const BASE = `${import.meta.env?.BASE_URL ?? '/'}earth/`;
 const get = async (file, base = BASE) => { const r = await fetch(base + file); if (!r.ok) throw new Error(`${file}: ${r.status}`); return r; };
 
@@ -113,7 +114,7 @@ export function makePlace(info, { near, far, cover, buildings = null, roads = nu
   const place = { ...info, water: info.waterM, near: grid(info.near, near), far: grid(info.far, far), cover, photoNear, photoFar, houses: buildings ? readHouses(buildings) : [] };
   place.land = land && info.land ? createLand(info, land) : null;
   place.roads = roads ? readRoads(info.roads, roads, place) : null;
-  place.level = level; const N = info.coverN; place.wide = null; place.tiles = new Map(); place.surveyed = info.shapes ?? null; place.shapes = new Map();
+  place.level = level; const N = info.coverN; place.wide = null; place.tiles = new Map(); place.surveyed = info.shapes ?? null; place.shapes = new Map(); place.plots = info.gardens ?? null; place.gardens = new Map();
   // which squares of the cover map have a building on them
   place.built = { x0: -info.near.halfM, z0: -info.near.halfM, cell: 2 * info.near.halfM / N, nx: N, a: new Uint8Array(N * N) };
   mark(place.built, place.houses);
@@ -148,11 +149,14 @@ export function loadHouses(place, x, z, reach) {
   return Promise.all(wait);
 }
 // The same for the surveyed walls and roofs (survey.js): place.shapes
-export function loadShapes(place, x, z, reach) {
-  const w = place.surveyed, wait = []; if (!w) return Promise.resolve(); const cell = (v) => Math.floor(v / w.tileM); place.askedShapes ??= new Map();
+export const loadShapes = (place, x, z, reach) => loadSquares(place, x, z, reach, 'shapes', place.surveyed, place.shapes, readShapes);
+// ... and for the gardens round them (gardens.js): place.gardens
+export const loadGardens = (place, x, z, reach) => loadSquares(place, x, z, reach, 'gardens', place.plots, place.gardens, readGardens);
+function loadSquares(place, x, z, reach, name, w, here, read) {
+  const wait = []; if (!w) return Promise.resolve(); const cell = (v) => Math.floor(v / w.tileM), asked = (place.askedSquares ??= {})[name] ??= new Map();
   for (let i = cell(x - reach); i <= cell(x + reach); i++) for (let j = cell(z - reach); j <= cell(z + reach); j++) {
-    const k = `${i},${j}`, T = w.tileM, asked = place.askedShapes; if (!w.tiles[k] || place.shapes.has(k)) continue;
-    if (!asked.has(k)) asked.set(k, get(`${place.dir}/shapes/${i}_${j}.bin`).then((r) => r.arrayBuffer()).then(inflate).then((b) => place.shapes.set(k, readShapes(b, (i + 0.5) * T, (j + 0.5) * T))).catch((e) => { console.warn('Shapes of the houses not available:', e); setTimeout(() => asked.delete(k), 15000); }));
+    const k = `${i},${j}`, T = w.tileM; if (!(k in w.tiles) || here.has(k)) continue;      // (0: no fences, but plants)
+    if (!asked.has(k)) asked.set(k, get(`${place.dir}/${name}/${i}_${j}.bin`).then((r) => r.arrayBuffer()).then(inflate).then((b) => here.set(k, read(b, (i + 0.5) * T, (j + 0.5) * T))).catch((e) => { console.warn(`Not available: ${name}`, e); setTimeout(() => asked.delete(k), 15000); }));
     wait.push(asked.get(k));
   }
   return Promise.all(wait);

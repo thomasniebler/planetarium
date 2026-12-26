@@ -104,6 +104,7 @@ export function createCar({ scene, low, camera, hooks }) {
         hooks.puff(v3.set(o.x, o.top, o.z).clone(), [W.stoneC, W.stoneC.clone().multiplyScalar(0.6)], 50, 4 + r.s * 3, 3, 0.7);
         cam.shake = Math.max(cam.shake, 0.5); sound.knock(0.7);
         hooks.sayOnce('carrock', 'Crunch. That was a rock. It is several rocks now.', 3, 40);
+      } else if (o.what === 'hedge' || o.what === 'fence') { hooks.flat(o); cam.shake = Math.max(cam.shake, 0.2); sound.knock(o.what === 'hedge' ? 0.2 : 0.5);
       } else if (o.what === 'tree') {
         hooks.fell(r); hooks.puff(new THREE.Vector3(o.x, W.hf.H(o.x, o.z) + Math.min(3, r.h * 0.5), o.z), [leafC, leafC.clone().multiplyScalar(0.6), 0x6b4a2a], r.h < 2.4 ? 35 : 90, 3, 4, 0.4);
         if (r.h >= 2.4) { cam.shake = Math.max(cam.shake, 0.6); sound.knock(0.8); }
