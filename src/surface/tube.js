@@ -188,13 +188,14 @@ export function createTube({ renderer, scene, camera, sun, S, straight = [], low
     get possible() { return here() && inPiece(S.pos.x + place().ox, S.pos.z + place().oz, 20); },
     // up: roll it up, or flat again. fast: at once
     async roll(up, fast = false) {
-      if (!up) { way = k > 0 ? -1 : 0; if (busy) { busy = false; } if (fast) { k = t = way = 0; tell(); show(false); } return true; }
+      if (!up) { way = k > 0 ? -1 : 0; busy = api.wait = false; api.token = null; if (fast) { k = t = way = 0; tell(); show(false); } return true; }
       if (busy || way > 0 || k === 1) return true; if (!api.possible) return false; busy = true; const w = S.world, mine = {}; api.token = mine;
-      const gone = () => S.world !== w || !busy || api.token !== mine || !S.active;
-      if (of !== w || !group) { drop(); for (const _ of build()) { await new Promise((r) => setTimeout(r, 0)); if (gone()) { drop(); busy = false; return false; } } }
+      // called off: what a later call has begun in the meantime is left alone (build() has not hung anything up yet by then)
+      const gone = () => { if (api.token === mine && S.world === w && S.active) return false; if (api.token === mine) busy = api.wait = false; return true; };
+      if (of !== w || !group) { drop(); for (const _ of build()) { await new Promise((r) => setTimeout(r, 0)); if (gone()) return false; } }
       // the shaders are put together before the first bent picture; meanwhile the last flat one stays
-      if (dress()) { api.wait = true; try { await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 12000))]); } catch { /* then they are made as they are needed */ } api.wait = false; }
-      if (gone()) { busy = false; return false; }
+      if (dress()) { api.wait = true; try { await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 12000))]); } catch { /* then they are made as they are needed */ } if (api.token === mine) api.wait = false; }
+      if (gone()) return false;
       busy = false; way = 1; if (fast) { t = 1; k = 1; } return true;
     },
     // → 'closed' or 'flat' when it has got there

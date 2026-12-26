@@ -1241,6 +1241,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (!now && !nearShip()) { sayOnce('far', 'Walk back to your ship to take off.', 3, 3); return false; }
     if (!now && car.driving && S.vel.length() > 2) { sayOnce('far', 'Stop first, then take off.', 3, 3); return false; }
     if (S.lift) return true;
+    if (tube.busy && !tube.on) tube.roll(false, true);       // (still being prepared: called off)
     if (tube.on) { tube.roll(false, true); say('Würzburg is let go and snaps flat. Everybody was told to hold on to something.', 5); S.events.push({ type: 'tube', what: 'flat' }); }      // (one flies over the flat map)
     slow.stop(null);
     // back into the seat: the camera goes up to the ship's window, and then the ship takes over

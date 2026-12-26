@@ -44,6 +44,9 @@ test('once round, off the end, the short way, and the laser to the other side', 
   const camera = new THREE.PerspectiveCamera(), scene = new THREE.Scene(), hf = { H: () => 180, waterAt: () => 171, frame: { sag: () => 0 } }, w = { place: { ox: 0, oz: 0, water: 171, place: { dir: 'wuerzburg' } }, group: new THREE.Group(), terrain: { mesh: new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial()), shadeAt: () => 1 } };
   const S = { active: true, world: w, hf, pos: new THREE.Vector3(PIECE.stand[0], 180, PIECE.stand[1]) }; globalThis.document ??= { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) }) };
   const tube = createTube({ renderer: { compileAsync: async () => {} }, scene, camera, sun: {}, S }); assert.ok(tube.possible && !tube.on); assert.equal(tube.keep(1e5, 0), null);
+  // called off and begun again before the first one has noticed: the second one counts, and called off for good nothing rolls
+  const first = tube.roll(true); tube.roll(false, true); const second = tube.roll(true); assert.deepEqual(await Promise.all([first, second]), [false, true]); assert.ok(tube.on && !tube.busy); tube.roll(false, true);
+  tube.forget(); const off = tube.roll(true); assert.ok(tube.busy); tube.roll(false, true); assert.equal(await off, false); assert.ok(!tube.on && !tube.busy && !tube.wait);
   assert.equal(await tube.roll(true), true); let news = null; for (let i = 0; i < 400 && !news; i++) news = tube.update(0.05); assert.equal(news, 'closed'); tube.prepare();
   const [x, z] = fromSheet(ROUND / 2 + 5, 300), e = tube.keep(x, z); assert.ok(e[2] && !e[3]); const [s, t] = toSheet(x + e[0], z + e[1]); near(s, -ROUND / 2 + 5, 1e-6); near(t, 300, 1e-6);
   const [X, Z] = fromSheet(0, PIECE.half + 40), q = tube.keep(X, Z); assert.ok(!q[2] && q[3]); assert.equal(tube.keep(...PIECE.stand), null);
