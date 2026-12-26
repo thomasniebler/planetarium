@@ -86,6 +86,13 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **A test that waits for time is a test of the machine.** One of ours passed here and stopped the deployment: a place told before the service had answered was never sent (#83). The failure was real, the test only showed it at random. *Lesson:* drive the order of messages by hand in the test, and keep the timing out of it.
 - **Check which program answers.** While testing the key, the old local service still held the port, the new one had quit, and every key was accepted. *Lesson:* a check for "refused" has to be seen failing and passing against the same process.
 
+## 2026-12-23 · What the page stores is part of its text (Claude)
+
+- **Observation and evidence:** the privacy notice (`src/legal.js`) lists every entry the page keeps in the browser. A draft from the day before knew one of five. A test now compares the list with the keys in the source, so a new one fails until the notice names it. It did so within the hour, for the sheet of LL-35.
+- **Decision:** name and address for the Impressum are a deployment secret (`IMPRINT`), not a file. They have to be on the page, but a public repository would keep them in its history for good. The deployment stops if the secret is missing.
+- **Duty for both of us:** whoever makes the page load from another server, send something new or log something changes the notice in the same pull request. The test watches storage only, not requests.
+- **Added 2026-12-26, sources:** everything that others made is listed in `src/sources.js`, shown in the same dialog. A new file in `public/` or a new package needs a line there; `tests/sources.test.mjs` fails until it has one. Music comes from `src/music/tracks.js` by itself. The test cannot see formulas, numbers typed into the program or parts copied out of a package, so those are added by hand.
+
 ## 2026-12-23 · LL-20: The rover may cheat on walls (feedback from Thomas, written down by Claude)
 
 - **Observation and evidence:** Feedback after driving, device not known: the rover drives very well and pulls through, but is sometimes too bouncy. Best liked is the *missing* realism on the way up the Grossglockner: only gravity sets the limit, hardly the grip, so that one can stand almost upright on a wall.
