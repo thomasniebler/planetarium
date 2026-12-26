@@ -5,6 +5,9 @@
 //  - the Local Group simulated over billions of years: Milky Way, Andromeda, Triangulum and the Magellanic Clouds
 import { createTouch, forFingers } from '../touch.js';
 import { createShipView } from './ship-view.js';
+import { COURSES, courseOf, clock as raceClock, verdict as raceVerdict, PENALTY, RING } from '../game/course.js';
+import { fineFor } from '../surface/speedtrap.js';
+import { SHIPS, chooseShip, nextShip, shipKind, shipNow as craftNow } from '../surface/gliders.js';
 import { createPizza } from './pizza-view.js';
 import { LAPSE as PIZZA_LAPSE } from './pizza.js';
 import { aimGalaxy, createGalaxyBursts } from './galaxy-burst.js';
@@ -1328,6 +1331,8 @@ addEventListener('keydown', (e) => {
     }
   }
   if (craft.on && e.code === 'KeyV') { toggleShipView(); return; }
+  if (craft.on && craft.local !== 'exo' && e.code === 'KeyN' && !e.ctrlKey && !e.metaKey && !e.altKey) { if (!e.repeat) startRace(); return; }
+  if (craft.on && e.code === 'KeyO' && !e.ctrlKey && !e.metaKey && !e.altKey) { if (!e.repeat) changeShip(); return; }
   if (craft.on && e.code === 'KeyP' && !e.ctrlKey && !e.metaKey && !e.altKey) { if (!e.repeat) pizza.start(); return; }
   if (craft.on && e.key.toLowerCase() === 'y') { toggleWeapon(); return; }
   if (craft.local) { // among the planets: W/S/Q/E, arrows, wheel and drag are pilot.js's
@@ -1460,6 +1465,8 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
     { label: 'Deliver a pizza to the black hole (invented, with real clocks)', aliases: ['Pizza', 'Pizza delivery', 'Pizza liefern', 'Schwarzes Loch'], run: () => pizza.start() },
     { label: 'Life of the Sun · until it is a red giant', aliases: ['Life of the Sun', 'Red giant', 'Roter Riese', 'Sonne altern', 'Stellar evolution'], run: () => sunLife(true) },
     { label: 'Planet billiards · fling planets at each other', aliases: ['Billiards', 'Billard', 'Planeten-Billard', 'Fling'], run: () => billiards(true) },
+    ...COURSES.map((c) => ({ label: `${c.name} · a race on ${c.body} (real ground, invented gates)`, aliases: [c.name, 'Race', 'Rennen', 'Course', c.id === 'main' ? 'Main' : 'Canyon'], run: () => startRace(c.id) })),
+    ...Object.entries(SHIPS).map(([k, v]) => ({ label: `Fly the ${v.name} (${v.says})`, aliases: [v.name, 'Ship', 'Glider', 'Gleiter', 'Raumschiff'], run: () => changeShip(k) })),
     { label: 'Pluto’s revenge (invented)', aliases: ['Pluto’s revenge', 'Revenge'], run: () => plutosRevenge() },
     ...(LOW ? [] : [['high', 'High'], ['standard', 'Standard']].filter(([k]) => k !== LEVEL).map(([k, n]) => ({ label: `Graphics: ${n}${k === 'high' ? ' · for a graphics card of its own' : ' · for phones and laptops'} (loads the page anew)`, aliases: ['Graphics', 'Quality', 'Grafik', 'Qualität'], run: () => chooseLevel(k) }))),
     { label: 'Frame rate · how smoothly this runs here', aliases: ['FPS', 'Frame rate', 'Performance', 'Bildrate', 'Ruckeln'], run: () => smoothness.open() },
@@ -1688,10 +1695,19 @@ const surfaceHud = { say: (text, seconds = 5) => toast(text, seconds), setPanel:
 
 // on board, close over a planet: it fills the view, and the stars' names would float on top of it
 const planetBelow = () => { if (!craft.local) return false; const L = LL(), st = L.pilot.state; return st.nearest > 0 && st.alt < 0.6 * L.radiusAU(st.nearest); };
+// 0..1: how the air glows round the ship on the way down (looks, not physics: the cruise drive is invented)
+const entryGlow = (air, speed) => Math.min(1, 2.2 * Math.sqrt(Math.max(0, air)) * (speed / 1500) ** 1.5);
+const entryHeat = () => (craft.local && ground.alt < 3e5 && surface?.descent.planet ? entryGlow(surface.descent.air, Math.abs(LL().pilot.state.speed) * AU_M) : 0);
 function toggleShipView() {
   showShip = !showShip;
   document.getElementById('ship-view').setAttribute('aria-pressed', String(showShip));
 }
+// which ship one flies: 'kestrel', 'halcyon', 'rocket', or nothing: the next one
+function changeShip(to = null) {
+  const name = to === null ? nextShip() : chooseShip(to); if (!name) return null; const b = document.getElementById('ship-kind'); b.textContent = name;
+  toast(`${name}: ${craftNow().says}.`); return shipKind();
+}
+document.getElementById('ship-kind').textContent = craftNow().name; document.getElementById('ship-kind').onclick = () => changeShip();
 function toggleWeapon() {
   galaxyWeapon = !galaxyWeapon;
   const button = document.getElementById('ship-weapon');
@@ -1722,7 +1738,7 @@ function fireGalaxyPulse() {
   emitApi('galaxy-burst', { galaxy: hit.name });
 }
 function fireLaser() {
-  shipView ??= createShipView();
+  shipView ??= createShipView(renderer, LOW);
   shipView.fire(galaxyWeapon);
   if (galaxyWeapon) { fireGalaxyPulse(); return; }
   if (craft.local) {
@@ -1999,7 +2015,7 @@ function lowFrame(d, pl, R, as) {
   if (bound || !d.canSkim() || !(lowWanted || (st.hands < 1.5 && st.throttle > 0.02))) return;
   if (!d.skim(as({ rel: st.rel, quat: pl.quat }), st.speed * AU_M)) return;
   const m = low.model.state.P; for (let k = 0; k < 3; k++) st.rel[k] = m[k] / AU_M;
-  if (lowWanted?.follow) low.follow(lowWanted.follow); lowWanted = null; emitApi('lowflight', { on: true, body: bodyName(st.nearest) });
+  if (lowWanted?.follow) low.follow(lowWanted.follow); const run = lowWanted?.course; if (run && d.race(run)) { lowTold = true; toast(`${run.hello} ${touch?.on ? 'The stick steers.' : 'Arrows steer, Shift boosts.'}`, 8); } lowWanted = null; emitApi('lowflight', { on: true, body: bodyName(st.nearest) });
   if (!lowTold) { lowTold = true; toast(touch?.on ? 'Low flight. The stick steers, Hold height follows the hills, Land takes you down.' : 'Low flight. Arrows or A / D steer, G holds the height above the hills, Q / E roll, L lands.', 7); }
 }
 // Low above a place of the Solar system at once, without the way there. holdM: metres above every hill, or null
@@ -2008,12 +2024,32 @@ async function lowOver(i, { lat, lon }, { headingDeg = 0, heightM = 300, holdM =
   await Promise.all([i === solar.EARTH ? solar.earthMaps : i === solar.MARS ? solar.marsMaps : solar.mapped(i), readySurface(), near && measure(near.dir)]); if (token !== landing || onSurface || craft.on || !solar.sim.alive[i]) return false;
   if (!solar.owns) solar.take(new THREE.Vector3(1, 1, 1)); endDescent(); solar.settle();
   if (day && i === solar.EARTH) { const e = 3 * i, q = solar.sim.pos, now = solar.dateMs(), t = daylightAt(now, lat, lon, [q[0] - q[e], q[2] - q[e + 2], q[e + 1] - q[1]]); if (t !== now) solar.setDate(t); }
+  if (day && i !== solar.EARTH) {      // the clock is put forward by up to a day and a bit; worlds that turn more slowly stay as they are
+    const now = solar.dateMs(), u = onMap(lat, lon), high = () => { const e = 3 * i, q = solar.sim.pos, s = [q[0] - q[e], q[2] - q[e + 2], q[e + 1] - q[1]]; return planetFor('sun', i).globe.reduce((sum, r, k) => sum + s[k] * (r[0] * u[0] + r[1] * u[1] + r[2] * u[2]), 0) / Math.hypot(...s); };
+    let k = 0; while (high() < 0.45 && ++k < 27) solar.setDate(now + k * 3600000); if (k === 27) solar.setDate(now);
+  }
   setShip(true); if (craft.local !== 'sun') return false;
   const { globe, R } = planetFor('sun', i), put = (a, o) => { const u = onMap(a, o); return globe.map((r) => r[0] * u[0] + r[1] * u[1] + r[2] * u[2]); }, h = headingDeg * RAD, e = 1e-4;
   const at = put(lat, lon), to = put(lat + e * Math.cos(h), lon + e * Math.sin(h) / Math.max(0.05, Math.cos(lat * RAD))), nose = new THREE.Vector3(...to).sub(new THREE.Vector3(...at)).normalize(), up = new THREE.Vector3(...at).normalize();
   const k = (Math.hypot(...at) + 0.004 * R + 9000) / Math.hypot(...at) / AU_M; solar.pilot.place(i, at.map((v) => v * k), new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), nose, up)));
   solar.pilot.state.throttle = throttle; lowWanted = { follow: holdM, heightM, throttle }; return true;
 }
+// A race through the gates of a course (src/game/course.js). id: which one; nothing: the other one, or the first
+async function startRace(id = null) {
+  const c = id === null ? COURSES[(COURSES.findIndex((x) => x.id === lastRace) + 1) % COURSES.length] : courseOf(id); if (!c) return false; const i = solar.indexOf(c.body); if (!(i > 0) || !solar.sim.alive[i]) { toast(`The course is on ${c.body}. There is no ${c.body}. Somebody should look into that.`); return false; }
+  lastRace = c.id; if (!await lowOver(i, c, { headingDeg: c.headingDeg, heightM: c.heightM, throttle: 0.55, day: true })) return false; lowWanted.course = c; surface.raced = raceNews; return true;
+}
+let lastRace = null;
+function raceNews(e) {
+  const c = e.course; emitApi('race', { what: e.what, course: c.id, gate: e.gate, hit: e.hit, timeS: e.time, missed: e.missed });
+  if (e.what === 'start') toast(e.hit ? 'Go!' : 'The clock runs. The gate would have been the round thing.', 3);
+  else if (e.what === 'miss') toast(`Missed by ${Math.max(1, Math.round(e.off - RING))} m. ${PENALTY} seconds on top.`, 3);
+  else if (e.what === 'flash') {
+    const v = lowNow()?.state.speedMs ?? 0, f = fineFor(v * 3.6); flashEl.style.background = '#fff'; flashEl.style.opacity = 0.85; setTimeout(() => { flashEl.style.opacity = 0; setTimeout(() => { flashEl.style.background = ''; }, 400); }, 70);
+    if (f) { later(() => toast(`Flash! ${f.measured} km/h in a 100 zone: ${f.euros} €, ${f.points} points, ${f.months} months on foot. The camera also fines spaceships.`, 6)); emitApi('fine', { ...f, ship: true }); }
+  } else if (e.what === 'end') { const { was, record } = progress.raced(c.id, e.time); toast(`${c.name}: ${raceClock(e.time)}${e.missed ? `, ${e.missed} missed` : ''}. ${raceVerdict({ time: e.time, missed: e.missed, total: c.gates, best: was })}`, 10); emitApi('race', { what: 'result', course: c.id, timeS: e.time, missed: e.missed, record }); }
+}
+const later = (f) => setTimeout(f, 250);
 function endLow(d, pl) {
   const to = d.lowFlight.end(); if (!to) return; const st = pl.state; for (let k = 0; k < 3; k++) st.rel[k] = to.pos[k] / AU_M;
   pl.quat.copy(to.quat); st.speed = to.speed / AU_M; st.hands = 9; emitApi('lowflight', { on: false, body: bodyName(st.nearest) });
@@ -2378,6 +2414,7 @@ function shimmer() {
   renderer.domElement.animate([{ filter: 'hue-rotate(90deg) brightness(1.8) blur(3px)' }, { filter: 'none' }], { duration: 700, easing: 'ease-out' });
 }
 document.getElementById('ship-pizza').onclick = (e) => { pizza.start(); if (e.detail) e.currentTarget.blur(); };
+document.getElementById('ship-race').onclick = (e) => { startRace(); if (e.detail) e.currentTarget.blur(); };
 document.getElementById('ship-lateral').onclick = (e) => { if (histories.on || histories.away) histories.toggle(); else lateral.toggle(); if (e.detail) e.currentTarget.blur(); };
 
 function forgetMe() {
@@ -2509,11 +2546,15 @@ function surfaceFrame(dt) {
     hudTick = 10;
   }
 }
+function raceLine() {
+  const r = lowNow()?.course?.state; if (!r) return ''; if (r.done) return ` · finished in ${raceClock(r.timeS)}`; const turn = r.left > 0.5 ? '← ' : r.left < -0.5 ? '→ ' : r.rise > 0.25 ? '↑ ' : r.rise < -0.25 ? '↓ ' : '';
+  return ` · ${turn}gate ${r.gate + 1} of ${r.total} in ${r.aheadM} m · ${raceClock(r.timeS)}${r.missed ? ` · ${r.missed} missed` : ''}`;
+}
 function updateLocalShipHud() {
   const L = LL(), st = L.pilot.state, kms = Math.abs(st.speed) * AU_KM;
   const low = lowNow()?.state, m = low && Math.round(low.heightM);
   timeEl.textContent = low ? `${Math.round(low.speedMs * 3.6).toLocaleString('en')} km/h · ${m} m up` : `Spaceship · ${fmtPace(kms)}`;
-  speedEl.textContent = low ? `low flight (invented drive) · throttle ${Math.round(Math.max(0, st.throttle) * 100)} %${st.boost ? ' · boost ×2' : ''}${low.followM ? ` · holding ${Math.round(low.followM)} m` : ''}${low.pullUp ? ' · pulling up' : ''} · ${meter.fps.toFixed(0)} fps` : cruiseLine(st.throttle, st.boost);
+  speedEl.textContent = low ? `low flight (invented drive) · throttle ${Math.round(Math.max(0, st.throttle) * 100)} %${st.boost ? ' · boost ×2' : ''}${low.followM ? ` · holding ${Math.round(low.followM)} m` : ''}${low.pullUp ? ' · pulling up' : ''}${raceLine()} · ${meter.fps.toFixed(0)} fps` : cruiseLine(st.throttle, st.boost);
   const near = { name: bodyName(st.nearest) }, rows2 = [['Height above ' + near.name, fmtKm(st.alt * AU_KM)], ['Speed', fmtPace(kms)], ['Moving along with', bodyName(st.ref)]];
   if (st.aim >= 0) {
     const P = L.pilot.position([0, 0, 0]), B = L.bodyAU(st.aim, tmpA);
@@ -2598,7 +2639,7 @@ async function startFrontier() {
     if (!wantFrontier || vr.state.presenting || document.querySelector('dialog[open]')) return;
     document.exitPointerLock?.();
     const previous = document.activeElement;
-    shipView ??= createShipView();
+    shipView ??= createShipView(renderer, LOW);
     frontier = expedition({ renderer, low: LOW, ship: shipView, exit() {
       frontier.close();
       frontier = null;
@@ -2919,8 +2960,8 @@ function frame(now, xrFrame) {
   drawMates(!nearHole && ground.fade < 0.5);
   pizza.frame(dtReal);
   if (craft.on && !vr.state.presenting) {
-    shipView ??= createShipView();
-    shipView.render(renderer, camera.aspect, dtReal, showShip, shipInfo?.thrust, lowNow() ? 1 : 1 - smooth(120, 700, ground.alt), pizza.cargo);
+    shipView ??= createShipView(renderer, LOW);
+    shipView.render(renderer, camera.aspect, dtReal, showShip, shipInfo?.thrust, lowNow() ? 1 : 1 - smooth(120, 700, ground.alt), pizza.cargo, false, entryHeat());
   }
   // the ground has a picture of its own (surface/post.js): the more of it one sees, the less is done here
   if (picture?.on) picture.end({ k: 1 - ground.fade, glow: (0.55 - 0.43 * (holeInfo?.near ?? 0)) * (1 - 0.88 * smooth(0.04, 0.12, glare?.front ? glare.r : 0)), most: glare || nearSun ? 40 : 7, sun: glare, time: now / 1000 });
@@ -3015,6 +3056,8 @@ const { api, emit: emitApi } = createApi({
   fire() { if (onSurface) return api.act('shoot'); if (!craft.on) return false; fireLaser(); return true; },
   walk(move) { return !!(onSurface && surface?.control?.(move)); },
   act(what) { return !!(onSurface && surface?.act?.(what)); },
+  race: (id) => (id === undefined ? { now: lowNow()?.course?.state ?? null, best: progress.races, all: COURSES.map((c) => c.id) } : id === false ? (lowNow()?.course?.end(), true) : startRace(id === true ? null : id)),
+  craft: (kind) => (kind === undefined ? { kind: shipKind(), all: Object.keys(SHIPS) } : changeShip(kind)),
   walkTo(what) { return (onSurface && surface?.walkTo(what)) || false; },
   drive(how) { return (onSurface && surface?.drive(how)) || false; },
   map(how) {

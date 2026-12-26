@@ -11,6 +11,7 @@
 // and, every picture, where the ship is (fly). In return it gets the share of the picture that is ours and the height
 // above the real ground. For the last leg, and for lifting off, guide() moves the ship.
 import * as THREE from 'three';
+import { airDensity } from './car-physics.js';
 import { createField } from './field.js';
 import { createFrame, invertRows, heightAbove } from './frame.js';
 import { createGround, createClipmap, clipUniforms } from './clipmap.js';
@@ -33,7 +34,7 @@ const turnY = (v, a) => [v[0] * Math.cos(a) - v[2] * Math.sin(a), v[1], v[0] * M
 
 export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, cloudU, clouds, sky, env, S, ship, setAir, buildSite, disposeWorld, liveWorld, show, bodyLight, getPost, cabin, arrive, render, hand, lowFlight: lf, tall }) {
   let planet = null, field = null, ground = null, back = null, queue = [], cur = null, next = null, site = null, deck = null;
-  let fade = 0, grown = 0, sheet = 0, flying = false, alt = Infinity, high = Infinity, steady = 0, rise = null, blendRT = null, blendQuad = null;
+  let fade = 0, grown = 0, sheet = 0, flying = false, alt = Infinity, high = Infinity, steady = 0, air = 0, rise = null, blendRT = null, blendQuad = null;
   const pos = [0, 0, 0], last = [NaN, 0, 0], vel = [0, 0, 0], up = [0, 1, 0];
   const q = new THREE.Quaternion(), qf = new THREE.Quaternion(), qi = new THREE.Quaternion(), M = new THREE.Matrix4(), v3 = new THREE.Vector3(), lvl = new THREE.Quaternion(), e = new THREE.Euler();
 
@@ -197,7 +198,7 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
     // (on foot, the air counts from the ground one stands on: over into that on the last kilometres)
     const g0 = planet.gas ? 0 : S.hf.h0 * (1 - smooth(600, 4000, alt)), h = Math.max(high - g0, 0), R = planet.R; S.base = g0; const post = getPost(), thin = Math.exp(-h / atmoU.uHs.value), H = cur.height; S.air = planet.cover ? 1 - smooth(0.6 * planet.cover, planet.cover, h) : thin;
     camera.position.fromArray(pos); camera.quaternion.copy(q); camera.fov = p.fov;
-    camera.near = Math.max(0.05, Math.min(alt * 0.05, 500)); camera.far = Math.max(4e5, 12 * R); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); hand.view(camera, dt); hand.after(dt); lf.view(camera, qf, pos, dt, floorAt);
+    camera.near = Math.max(0.05, Math.min(alt * 0.05, 500)); camera.far = Math.max(4e5, 12 * R); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); hand.view(camera, dt); hand.after(dt); lf.view(camera, qf, pos, dt, floorAt); lf.course?.draw(cur.frame, qf, S.t, dt);
     atmoU.uEye.value.set(up[0], up[1], up[2], h); atmoU.uRp.value = R;
     sky.group.scale.setScalar(Math.max(1, camera.far / 4e5));
     S.pos.set(pos[0], pos[1] - Math.min(alt, 400), pos[2]);
@@ -225,7 +226,7 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
       const tint = planet.cover && S.spec.colors.haze || WHITE, most = Math.max(...tint, 0.01);
       m.uMist.value.set(0.9 * (g.r * day + a.r) * tint[0] / most, 0.9 * (g.g * day + a.g) * tint[1] / most, 0.9 * (g.b * day + a.b) * tint[2] / most, mist > 0.01 ? mist * 0.02 : 0);
     } else if (scene.fog) scene.fog.density = S.fogDensity * thin / (1 + h / 2500);
-    S.starVis = Math.max(S.starVis, 1 - smooth(0.02, 0.4, thin));
+    air = airDensity(S.spec) * thin; S.starVis = Math.max(S.starVis, 1 - smooth(0.02, 0.4, thin));
     sky.update(dt, camera, S.starVis, (d) => { const [L, T] = bodyLight(d); return [L.map((v) => v * thin), T.map((v) => v ** thin)]; }, S.t);
   }
 
@@ -236,6 +237,13 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
   // p: as in fly(); from the picture's camera to the ship in front of it, and back
   const canSkim = () => !!cur && !!planet && !planet.gas && !rise && !hand.flying && !hand.armed && alt < lf.doorOf(planet.R);
   function skim(p, speed) { if (lf.on || !canSkim()) return false; lf.begin({ pos: p.pos, quat: p.quat, speed, R: planet.R, ground: under, high: (v) => heightAbove(back, v) }); last[0] = NaN; if (cur.landing) cur.scenery = true; return true; }
+
+  // gates along the valley or the river ahead (src/game/course.js), from where the ship is now
+  function race(course) {
+    if (!lf.on || !lf.course) return false; const s = lf.model.state;
+    const probe = (U) => { const u = unit(mul(back, U)), g = field.height(u), w = field.water(u), wet = w !== null && w > g; return { h: wet ? w : g, wet }; }, base = (U, h) => { const r = h + 1 / Math.hypot(...mul(back, U)); return U.map((v) => v * r); };
+    lf.course.begin(course, { from: { U: s.U, F: s.F }, R: planet.R, probe, base }); return true;
+  }
 
   // ---- the last leg ------------------------------------------------------------------------------------------------------
   const seat = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 60 };
@@ -303,11 +311,12 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
   return {
     open, close, fly, guide, setPlace, heightOver,
     get planet() { return planet; }, get fade() { return flying ? fade : 1; }, get flying() { return flying; }, get alt() { return alt; },
+    get air() { return flying && planet ? air : 0; },          // kg/m³ round the ship
     get landing() { return !!cur?.landing && !cur.scenery; }, hand, lowFlight: lf, get canLandByHand() { return !!cur?.landing && !cur.scenery && !lf.on && !rise && flying && !hand.flying; }, get rising() { return !!rise; }, get canFly() { return !!cur; }, get ready() { return !cur?.set || cur.set.ready; }, get there() { return !!cur; },
     get spec() { return cur?.spec; },
     get debug() { return { cur, next, site, field, queue, ground, steady, pos, deck, vel, cloudU }; },
     materials: () => [cur?.set?.material.userData.u, next?.set?.material.userData.u],
-    draw() { render(); }, skim, canSkim, lower(m) { alt -= m; high -= m; last[0] = NaN; },
+    draw() { render(); }, skim, canSkim, race, lower(m) { alt -= m; high -= m; last[0] = NaN; },
     get tooHigh() { return !!planet && alt > lf.ceilingOf(planet.R); },
     // the high mountains nearest to u: { summit, u: a place at its foot } or null (summits.js)
     mountain(p, u) { close(); open(p); loadAll(); const m = findMountain(field, u, (v) => { want(v, 20000); loadAll(); }); close(); return m; },

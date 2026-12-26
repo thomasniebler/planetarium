@@ -40,15 +40,16 @@ export function buttonsFor(s) {
     case 'low': return [
       ['KeyW', 'Faster', { hold: true }], ['KeyS', 'Slower', { hold: true }], ['ShiftLeft', 'Boost', { hold: true }],
       ['KeyG', s.holding ? 'Free height' : 'Hold height'], ['KeyL', 'Land', { now: true }],
-      ['KeyQ', 'Roll left', { more: true }], ['KeyE', 'Roll right', { more: true }], ['Space', s.weapon ?? 'Fire', { more: true, look: true }],
+      ['KeyO', 'Next ship', { more: true }], ['KeyN', 'Race', { more: true }], ['KeyQ', 'Roll left', { more: true }], ['KeyE', 'Roll right', { more: true }], ['Space', s.weapon ?? 'Fire', { more: true, look: true }],
       ['KeyX', 'Stop', { more: true }], ['KeyM', 'Sound', { more: true }], ['Escape', 'Leave ship', { more: true }]];
     case 'ship': return [
       ['KeyW', 'Faster', { hold: true, left: true }], ['KeyS', 'Slower', { hold: true, left: true }],
       ['Space', s.weapon ?? 'Fire', { look: true }], ['KeyJ', 'Fly there'], ['KeyX', 'Stop'],
       s.byhand ? ['KeyG', 'Land by hand', { now: true }] : s.local && s.near && ['KeyL', 'Land', { now: true }],
-      ['ShiftLeft', 'Boost', { hold: true, more: true }], ['KeyV', 'Ship view', { more: true }], ['KeyY', 'Weapon', { more: true }],
+      ['ShiftLeft', 'Boost', { hold: true, more: true }], ['KeyV', 'Ship view', { more: true }], ['KeyO', 'Next ship', { more: true }], ['KeyY', 'Weapon', { more: true }],
       ['KeyU', s.beacon ? 'Clear beacon' : 'Beacon', { more: true }],
       ['KeyP', 'Pizza', { more: true }],
+      s.sideways && ['KeyN', 'Race', { more: true }],
       s.sideways && ['KeyK', 'Other universes', { more: true }],
       ['KeyQ', 'Roll left', { hold: true, more: true }], ['KeyE', 'Roll right', { hold: true, more: true }],
       ...(s.local ? [] : [['KeyG', 'Next drive', { more: true }], ['Comma', 'Time −', { more: true }], ['Period', 'Time +', { more: true }]]),

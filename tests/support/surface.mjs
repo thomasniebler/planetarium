@@ -31,6 +31,7 @@ export async function surfaceForTest(t) {
   let seed = 7; const dice = Math.random; Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;      // the same every time
   if (!globalThis.window) { put.window = 1; globalThis.window = globalThis; }
   t.after(() => { Math.random = dice; for (const k in put) { delete globalThis[k]; if (before[k]) Object.defineProperty(globalThis, k, before[k]); } });
+  const { chooseShip } = await import('../../src/surface/gliders.js'); chooseShip('rocket');      // (it is built on the spot; the gliders would have to fetch their files)
   const { createSurface } = await import('../../src/surface/surface.js'), panels = [];
   return { surface: createSurface({ renderer: renderer(), hud: { say: nop, setPanel: (html) => panels.push(html) }, low: true }), panels };
 }
