@@ -509,3 +509,12 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: a test that skips drawing skips the painters.** Replacing `renderer.render` by nothing while running time forward also stops the pictures of planets that are painted on the graphics card. Mars was a dark ball, in this test only. Draw the first seconds for real.
 - **Checked against the neighbours:** the cat after and before 18 other things (galaxies, landing, ship, billiards, oops, Phobos, the frontier, R), in both screen sizes.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates. She has no sound.
+
+## 2026-12-26 · LL-66: The bench was in pieces, and a square that is not a number (Claude)
+
+- **What:** Thomas called the bench of LL-64 broken. It was: put together from a kit by reading its coordinates, with arm rests and a bar floating in the air. The new one is our own design, cast iron and weathered slats, from a script (`tools/bench/bench.py`, Blender as a Python module).
+- **Trap: a model checked only where it stands was not checked.** All our pictures showed it small, dark and from behind, and nobody looked twice. Every new model now gets four views in plain daylight, near and from all sides, before it goes into a scene.
+- **Trap: `pow(x, 2.0)` is undefined for a negative x.** The software renderer gives the square, other chips may give "not a number", which spreads through reflections and glow until whole objects are black. With a strict `pow` put in its place, the bench, the switch and the nebula went black here too. Whether a real iPhone does it is not known. Five places squared that way, two of them in the city. `tests/shader-powers.test.mjs` finds new ones.
+- **Reuse:** the strict test needs no phone: wrap `WebGL2RenderingContext.prototype.shaderSource`, replace `pow(` by a function that returns `uintBitsToFloat(0x7fc00000u)` for a negative base, and look.
+- **Trap: baking hidden corners with the full material** took eleven minutes, with plain grey a tenth of it.
+- *Not covered:* a real graphics card, a real phone, frame rates.

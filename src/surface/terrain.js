@@ -326,7 +326,7 @@ const KIND_FRAG = {
       glow = mix(glow, lampC * mix(win * lit, 0.13, far) * (0.05 + 0.8 * (1.0 - uDay)), wall);
     }
     float quay = smoothstep(1.0, -1.0, edge) * lie.w; col = mix(col, vec3(0.36, 0.35, 0.33) * (0.9 + 0.2 * n2) * (1.0 - 0.25 * grout), quay); col = mix(col, vec3(0.05, 0.06, 0.05), smoothstep(0.8, -0.6, alt));
-    glow = mix(glow, vec3(1.0, 0.75, 0.45) * (1.0 - uDay) * 0.35 * exp(-pow(fract((pz.x + pz.y) / 30.0) - 0.5, 2.0) * 60.0) * step(-22.0, edge), quay);
+    glow = mix(glow, vec3(1.0, 0.75, 0.45) * (1.0 - uDay) * 0.35 * exp(-pow(abs(fract((pz.x + pz.y) / 30.0) - 0.5), 2.0) * 60.0) * step(-22.0, edge), quay);
     // warm pools of light under the plaza lamps at night (14 lamps on a 38 m circle)
     #ifdef TLOW
       glow += vec3(1.0, 0.75, 0.45) * col * exp(-(r - 37.5) * (r - 37.5) / 20.0) * 0.8 * (1.0 - uDay);

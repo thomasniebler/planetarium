@@ -78,5 +78,5 @@ export function ROAD_GLSL(p, glow, col) {
     c = mix(c, vec3(0.66), (1.0 - smoothstep(0.14, 0.14 + w, abs(a - 8.6))));
     c = mix(vec3(0.07, 0.12, 0.045) * (0.7 + 0.6 * svn(${p} * 1.7)), c, smoothstep(1.7, 1.7 + w, a));
     ${col} = c;
-    ${glow} = vec3(1.0, 0.78, 0.45) * (0.02 + 0.5 * (1.0 - uDay)) * (1.0 - smoothstep(0.05, 0.05 + w, abs(a - 8.2))) + c * vec3(1.0, 0.75, 0.45) * (1.0 - uDay) * 1.3 * exp(-pow(fract(l / 26.0) - 0.5, 2.0) * 40.0) * smoothstep(1.5, 9.0, a); }`;
+    ${glow} = vec3(1.0, 0.78, 0.45) * (0.02 + 0.5 * (1.0 - uDay)) * (1.0 - smoothstep(0.05, 0.05 + w, abs(a - 8.2))) + c * vec3(1.0, 0.75, 0.45) * (1.0 - uDay) * 1.3 * exp(-pow(abs(fract(l / 26.0) - 0.5), 2.0) * 40.0) * smoothstep(1.5, 9.0, a); }`;
 }

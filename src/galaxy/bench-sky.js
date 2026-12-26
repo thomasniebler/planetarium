@@ -58,6 +58,8 @@ export function castOf(lists) {
 }
 
 const add = { transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending };
+// (pow() of a negative number is not defined, also not to the power of two: on some graphics chips it is no number at all, and that eats the picture)
+export const SQ = 'float sq(float x) { return x * x; }';
 const NOISE = /* glsl */`
   float h3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
   float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -101,11 +103,11 @@ export function createSky({ cast, hdr, octaves, milkyway, cmb }) {
         if (puff) { float f = gone / 0.05; float big = kind < 0.5 ? 13.0 * sqrt(f) : 6.0 + 2.2 * f; vPuff = kind < 0.5 ? 1.0 : 2.0; vA = uK * exp(-f * 0.75) * (kind < 0.5 ? 0.75 : 0.5) * clamp(1.6 - aA.x * 0.2, 0.15, 1.0); gl_PointSize = big * uPx * 2.0; }
       }`,
     fragmentShader: /* glsl */`
-      varying vec3 vCol; varying float vA, vCore, vHot, vPuff;
+      varying vec3 vCol; varying float vA, vCore, vHot, vPuff; ${SQ}
       void main() {
         vec2 c = gl_PointCoord - 0.5; float d2 = dot(c, c) * 4.0; if (d2 > 1.0) discard; float r = sqrt(d2);
         if (vPuff > 0.5) {      // what is left of it: a thin shell
-          float a = atan(c.y, c.x), wob = 0.06 * sin(a * 5.0 + 1.0) + 0.04 * sin(a * 9.0), shell = exp(-pow((r - 0.68 - wob) / 0.16, 2.0)) + 0.25 * smoothstep(0.7, 0.0, r), dot_ = exp(-d2 * 90.0);
+          float a = atan(c.y, c.x), wob = 0.06 * sin(a * 5.0 + 1.0) + 0.04 * sin(a * 9.0), shell = exp(-sq((r - 0.68 - wob) / 0.16)) + 0.25 * smoothstep(0.7, 0.0, r), dot_ = exp(-d2 * 90.0);
           vec3 k = vPuff < 1.5 ? mix(vec3(0.25, 0.55, 1.0), vec3(1.0, 0.28, 0.2), smoothstep(0.45, 0.8, r)) : mix(vec3(0.15, 0.95, 0.8), vec3(1.0, 0.25, 0.35), smoothstep(0.5, 0.85, r));
           gl_FragColor = vec4((k * shell * smoothstep(1.0, 0.85, r) + dot_) * vA, 1.0); return;
         }
@@ -123,7 +125,7 @@ export function createSky({ cast, hdr, octaves, milkyway, cmb }) {
     vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * vec4((modelViewMatrix * vec4(position, 0.0)).xyz, 1.0); }',
     fragmentShader: /* glsl */`
       uniform sampler2D map, tCmb; uniform mat3 uM31; uniform vec3 uHeart, uUp, uSun, uSunCol; uniform float uT, uTime, uOut, uBack, uSunR, uSunI, uShell, uBang, uK, uAll; varying vec3 vD;
-      ${MILKYWAY_GLSL} ${NOISE}
+      ${MILKYWAY_GLSL} ${NOISE} ${SQ}
       float ss(float a, float b, float x) { return smoothstep(a, b, x); }
       // (away from the seam at 12h the derivative is the true one; the textures have no smaller copies)
       vec2 ll(vec3 d) { return vec2(0.5 - atan(d.y, d.x) / 6.28318530718, 0.5 + asin(clamp(d.z, -1.0, 1.0)) / 3.14159265359); }
@@ -165,7 +167,7 @@ export function createSky({ cast, hdr, octaves, milkyway, cmb }) {
         // the Sun: a point of light today, a disc as a giant (its true size from forty astronomical units away)
         float ang = acos(clamp(dot(d, uSun), -1.0, 1.0));
         if (uSunI > 0.0) {
-          float edge = max(fwidth(ang), 1e-5), disc = ss(uSunR + edge, uSunR - edge, ang), mu = sqrt(max(0.0, 1.0 - pow(ang / max(uSunR, 1e-5), 2.0)));
+          float edge = max(fwidth(ang), 1e-5), disc = ss(uSunR + edge, uSunR - edge, ang), mu = sqrt(max(0.0, 1.0 - sq(ang / max(uSunR, 1e-5))));
           vec3 grain = uSunR > 0.004 ? vec3(0.8 + 0.4 * fbm(d * 160.0 + uTime * 0.05)) : vec3(1.0);
           c = mix(c, uSunCol * (0.5 + 0.9 * mu) * grain * 1.7, disc * min(1.0, uSunI));
           c += uSunCol * uSunI * (0.9 * exp(-max(0.0, ang - uSunR) * 42.0) + 0.22 * exp(-max(0.0, ang - uSunR) * 9.0)) * (1.0 - disc);
@@ -173,7 +175,7 @@ export function createSky({ cast, hdr, octaves, milkyway, cmb }) {
         if (uShell >= 0.0) {      // the nebula it leaves, blown past the bench: oxygen green-blue inside, hydrogen red outside
           float R = 0.02 + 0.62 * (1.0 - exp(-uShell * 0.55)), n = fbm(d * 7.0 + 1.0), n2 = fbm(d * 19.0 + 5.0), r = ang / R * (0.88 + 0.28 * n);
           vec3 t1 = normalize(cross(uSun, uUp)); float a = atan(dot(d, cross(uSun, t1)), dot(d, t1)), rays = 0.7 + 0.5 * pow(abs(sin(a * 9.0 + 9.0 * n)), 3.0);
-          float shell = exp(-pow((r - 0.86) / 0.10, 2.0)), inner = ss(0.95, 0.25, r) * (0.35 + 0.8 * n2), halo = ss(1.75, 0.95, r) * ss(0.8, 1.0, r) * pow(n2, 1.5) * rays;
+          float shell = exp(-sq((r - 0.86) / 0.10)), inner = ss(0.95, 0.25, r) * (0.35 + 0.8 * n2), halo = ss(1.75, 0.95, r) * ss(0.8, 1.0, r) * pow(n2, 1.5) * rays;
           float fade = ss(0.0, 0.6, uShell) * (1.0 - ss(5.0, 11.0, uShell));
           c += fade * (vec3(0.10, 0.85, 0.80) * inner * 0.55 + vec3(0.35, 1.0, 0.75) * shell * n2 * 0.7 + vec3(1.0, 0.22, 0.20) * (shell * n * 1.0 + halo * 1.0) + vec3(0.55, 0.25, 0.9) * halo * n * 0.8);
           c += vec3(0.75, 0.88, 1.0) * exp(-ang * 420.0) * 6.0 * (1.0 - ss(6.0, 14.0, uShell));      // the white dwarf
