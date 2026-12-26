@@ -25,11 +25,12 @@ import { research } from './solar/research-client.js';
 //                                    throttle(1) and steer({ x, y, turn, seconds }) fly: x right, y up (-1..1), turn 1 or -1 a roll. land('Mars') goes down. Events: lowflight { on, body }
 //   planetarium.expedition(true)   → sets out into the unknown from an orbit round the Earth (or goes on with a trip that was put aside); then fly and land as always,
 //                                    act('scan') looks for finds, which are in where().nearby from then on ('find', 'ruin'): walkTo('find'), act('use'). Near the ship they are
-//                                    stowed and the air is refilled; land on the Earth to cash in. expedition(false) gives up, expedition('tank' | 'fuel' | 'bag' | 'scanner') buys equipment at home
+//                                    stowed and the air is refilled; land on the Earth to cash in: land('Earth') then goes to Würzburg, where the finds are on show ('exhibit' in where().nearby, act('use') reads the plate). expedition(false) gives up, expedition('tank' | 'fuel' | 'bag' | 'scanner') buys equipment at home
 //   planetarium.expedition()       → { on, paused, points, total, rank, trips, tasks, gear }, on a trip also { fuel, fuelMax, homeCost, aboard, worlds }, on foot { oxygenS, bag, world }
 //   planetarium.gravity()          → { ms2, g, sources: [{ name, ms2, share }], tidalMs2 }: the gravity acting here
 //   planetarium.stop()             → engines off
 //   planetarium.fire()             → the laser, straight ahead
+//                                    where().guide: the hint on the page for the idea or first expedition under way { idea, step, of, text, distM }, or null
 //   planetarium.walk({ forward, right, turn, dive, jump, seconds }) → on a surface: walk for a while (dive: 1 down in water, -1 up)
 //   planetarium.walkTo('ship')     → on a surface: walk to a thing from where().nearby (an id or a kind: ship, crate, sage, alien, person, animal)
 //   planetarium.act('shoot' | 'use' | 'takeoff') → on a surface: the same as the keys
@@ -49,6 +50,9 @@ import { research } from './solar/research-client.js';
 //                                    standAt(0.67, 23.47, 'Moon') → on any world with real maps (see src/solar/worlds.js); its shape between the measured points is made up
 //                                    standAt('Lohr'), 'Marktheidenfeld' or 'Wertheim': above that town. Between them and Würzburg where().at has the town you are in and
 //                                    towns: [{ name, distM, bearingDeg, x, z }], in a straight line (drive({ x, z }) goes there, but knows no roads)
+//   await planetarium.rollUp(true) → Würzburg rolls up into a tube round you (invented, on the measured town), 4.6 km once round, with the river closed into a ring;
+//                                    from anywhere: goes there first. true once it has begun, about 15 s later it is closed; rollUp(false) lays it flat again, without an
+//                                    argument: the other of the two. where().tube has { on, closed, share (0..1), possible }, or null when not on the ground
 //   planetarium.map(3000)         → the map in the corner on the ground: metres from its middle to the rim (nearest of 200, 800, 3000, 10000); map() is the next scale,
 //                                    map(false) and map(true) hide and show it; where().map has { radiusM }, or null without a map
 //   planetarium.findLife()         → the camera flies to the nearest star with aliens or a city world: { star, distLy, worlds }
@@ -62,12 +66,21 @@ import { research } from './solar/research-client.js';
 //   planetarium.sunLife(7.5)       → the Sun 7.5 billion years old (4.57 is today), after a published table: { age, mass, radius, radiusAU, luminosity, tempK, hz, phase, earth };
 //                                    null outside the table. sunLife(true) opens the timeline, sunLife(false) goes back to today, sunLife() only tells
 //   planetarium.revenge()          → Pluto comes back with Jupiter's mass and flies at the Earth (invented)
+//   planetarium.glass(true)        → zoom into a glass of wine on the old bridge in Würzburg, through molecules and atoms, until the galaxies come out at the other end and lead back
+//                                    to the same glass (the sizes are true, the shortcut is invented). glass() tells { depth, of, round, held, stage, sight, scale }, null: not on; glass('hold'),
+//                                    glass('go'); glass(12): to that depth, within the part one is in; glass(false) gets out. Events: glass (on, sight)
 //   planetarium.pizza()            → take a pizza to somebody hovering at the black hole (invented; the three clocks are computed). From anywhere: the ship flies to the
 //                                    pizzeria first. Then throttle(1), and throttle(0) in time; where().pizza has { phase, customer, radii, distance (in Schwarzschild
 //                                    radii), speedC, minutes: { pizzeria, courier, customer }, bill }. pizza(false) cancels
+//   planetarium.photon(true)       → you are a particle of light: a random walk out of the Sun, straight to the Earth, into an eye on the old bridge in Würzburg (or a number: always the same walk).
+//                                    photon('push' | 'skip' | 'back' | 'real' | 'again' | 'stay'): push outwards, skip ahead, look back or ahead, real time on or off, once more, get off in Würzburg; photon(false) ends it.
+//                                    photon() tells { act: sun, space, air, ground, eye or end, seed, pushes, radius, years, seconds, ofSeconds, kmToGo, realTime } (also in where().photon), or null
 //   await planetarium.parallel(2)  → on board, among the planets: into a neighbouring Solar system where Jupiter has weighed something else for a year
 //                                    (invented; w = -1, 1, 2 or 3); resolves to where().universe: { w, name, massFactor, since, fell, left }. Rejects if the body the ship
 //                                    is at does not exist there, unless { elsewhere: true } is given
+//   await planetarium.slowLight(true) → light at 30 km/h in Würzburg, on foot (the limit is invented, aberration, Doppler colours and clocks are computed); false ends it.
+//                                    slowLight() tells { speedKmh, beta, gamma, ownS, townS, flashBehindM, caught } or null (also in where().slowLight). walk({ forward: 1, run: true,
+//                                    seconds: 12 }) gets close to the speed of light, act('flash') sends out a flash. Events: slowlight { on }, slowflash, slowlight-camera, slowlight-caught { ownS, townS, kmh }
 //   planetarium.terraform(1000)    → Mars, made habitable (invented, on the measured heights): on the way to that year (0: today, up to 1000) within
 //                                    { seconds } (0: at once). It shows from orbit and on foot; where().mars has { year, pressureBar, tempK, seaM, waterM, green, wet,
 //                                    invented } or null for Mars as it is. Only in this browser. false if the map of Mars has not loaded
@@ -108,7 +121,7 @@ import { research } from './solar/research-client.js';
 //   planetarium.ideas('pizza')     → starts one of them; whatever was going on ends, and the Solar system is as it stands today. false if there is no such idea
 //   planetarium.phobos(true)       → Phobos comes too close to Mars, is torn apart by its pull and becomes a ring; false puts it back. phobos() tells { act: in, heap or ring,
 //                                    seconds, distanceKm, loose, bondsLeft, boulders }, or null (also in where().phobos). Events: phobos (what: start, heap, breaks with km, ring, done, failed)
-//   planetarium.on('land', cb)     → events: phobos (as above), collision (what: start, pass, merged, dark-matter-deleted, dark-matter-back, end), land (body, system; by hand also byHand: { grade: feather, good, rough or crash, points, sinkMs, driftMs, offM, fuel, bumps, record, first }), takeoff, jump, arrive, destroyed, supernova, mission, system, say, encounter (step, rule; step null: closed), oops, revenge, fling (as above), impact (body, into, kmS, left: share of the mass in the largest piece, pieces), pizza (what: 'pickup' or 'delivered'; then customer, free, thrown, kilotons, pizzaC, minutes, complaint), universe (w, name; w 0: home), history (id, name, myr; id home: back), sunlife (age, or on: false), engulfed (body: a planet ends in the old Sun), fine, objection, summit (name, heightM, invented), lift (to: platform, plaza or rim), caught (by), expedition (what: start, site, find, stowed, air, faint, leak, tow, home, over; home has points, pay, finds, tasks, rank), kidnap (name, species), remark (a Lanterner said something: name, text, about, stance, ai: true if a language model wrote it),
+//   planetarium.on('land', cb)     → events: phobos (as above), talk (body, who, name), tube (what: rolling, closed, flat, round: over the seam, shot with distM), collision (what: start, pass, merged, dark-matter-deleted, dark-matter-back, end), land (body, system; by hand also byHand: { grade: feather, good, rough or crash, points, sinkMs, driftMs, offM, fuel, bumps, record, first }), takeoff, jump, arrive, destroyed, supernova, mission, system, say, encounter (step, rule; step null: closed), oops, revenge, fling (as above), impact (body, into, kmS, left: share of the mass in the largest piece, pieces), photon (what: born, out, air, ground, eye, absorbed with years and pushes, closed), pizza (what: 'pickup' or 'delivered'; then customer, free, thrown, kilotons, pizzaC, minutes, complaint), universe (w, name; w 0: home), history (id, name, myr; id home: back), sunlife (age, or on: false), engulfed (body: a planet ends in the old Sun), fine, objection, summit (name, heightM, invented), lift (to: platform, plaza or rim), caught (by), expedition (what: start, site, find, stowed, air, faint, leak, tow, home, over; home has points, pay, finds, tasks, rank), kidnap (name, species), remark (a Lanterner said something: name, text, about, stance, ai: true if a language model wrote it),
 //                                    visitors (online, name), room, came, left, emote (name, what)
 export function createApi(adapter) {
   const listeners = new Map();
@@ -172,13 +185,17 @@ export function createApi(adapter) {
     findLife: () => adapter.findLife(),
     eclipse: (what) => adapter.eclipse(what),
     mountains: () => adapter.mountains(),
+    rollUp: async (on) => adapter.rollUp(on === undefined ? undefined : !!on),
     performance: (on) => adapter.performance(on),
     oops: (on) => adapter.oops(on === undefined ? undefined : !!on),
     revenge: () => adapter.revenge(),
+    slowLight: (on) => adapter.slowLight(on === undefined ? undefined : !!on),
     terraform: (year = 1000, how = {}) => adapter.terraform(Number(year), { seconds: how?.seconds >= 0 ? Number(how.seconds) : null }),
     bench: (what) => adapter.bench(what === undefined || typeof what === 'boolean' || typeof what === 'number' ? what : String(what)),
     pizza: (on = true) => adapter.pizza(!!on),
+    photon: (what) => adapter.photon(['boolean', 'number', 'undefined'].includes(typeof what) ? what : String(what)),
     sunLife: (age) => adapter.sunLife(age),
+    glass: (how) => adapter.glass(how),
     phobos: (on) => adapter.phobos(on === undefined ? undefined : !!on),
     collision: (way, on) => adapter.collision(way === undefined || way === false ? way : String(way), on === undefined ? undefined : !!on),
     cat: (what) => adapter.cat(what === undefined || typeof what === 'boolean' ? what : String(what)),

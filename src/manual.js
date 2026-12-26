@@ -18,7 +18,7 @@ const SECTIONS = [
     <p>Three quick things to try: press <b>On foot</b> and walk to the crate; open <i>Real sky → Fly to the nearest life</i>;
     or select a star and press <b>B</b>.</p>
     <p>Does it stutter? Search for <b>Frame rate</b>: it shows how smoothly the page runs on your device, and <b>Copy</b> makes a text of it to send. <b>Graphics</b>, in the panel or by search, has two levels: High for a graphics card of its own, Standard for phones and laptops. The page picks one by itself; changing it loads the page anew.</p>
-    <p>The panel on the right has every setting. The line at the bottom always shows the keys for what you are doing.</p>`],
+    <p><b>Settings</b> at the top right has every setting. The line at the bottom, or on the ground the panel at the bottom left, has the most useful keys; this manual has them all. After a picture under <b>Ideas</b>, and on your first expedition, a small card says what to do next. Its × closes it.</p>`],
   ['touch', 'On a phone or tablet', `
     <p>Buttons appear as soon as you touch the screen, and only those that do something where you are. <b>More</b> has the rest. On a small screen, <b>Menu</b> has the viewpoints, search, this manual and the settings. Tap the round map for another scale.</p>
     <table>
@@ -38,6 +38,7 @@ const SECTIONS = [
       <tr><td>Fuel</td><td>every lift-off and every way costs some; the white line in the gauge is what the way home takes. Calling the ship to you costs a little. If you run dry, you are towed, and the towing service keeps your finds</td></tr>
       <tr><td>Home</td><td>only what you bring to the Earth counts. Land by hand (<b>G</b>): like a feather it is worth ten per cent more, after a crash half of it is broken</td></tr>
     </table>
+    <p>On the way home the autopilot makes for the vineyards above <b>Würzburg</b>, by day. There your finds are on show next to the landing spot, the twelve best of them, each with a plate (E). Steer, and you land wherever you like. The finds count there too.</p>
     <p>Points buy a bigger tank, bag and scanner in the expedition office (tap the gauge). Three assignments are always open, and finds are worth more on hard and distant worlds, less on worlds you have been to.
     Temperature, pressure, gravity and distances are those of the page's worlds. The finds, the ruins and all the numbers of the game are invented. Your progress is kept in this browser only. Starting something else puts a trip aside, and you can go on with it later.</p>`],
   ['space', 'Flying through space', `
@@ -151,13 +152,21 @@ const SECTIONS = [
       <tr><td>V</td><td>call the rover to you</td></tr>
       <tr><td>B</td><td>call the ship to you, from anywhere on the planet (you can walk or drive all the way round)</td></tr>
       <tr><td>N</td><td>to the foot of the highest mountain near by (on Earth: the measured Grossglockner; elsewhere mountains and their names are invented). There is a book on every summit</td></tr>
+      <tr><td>U</td><td>in Würzburg: roll the town up into a tube round you, and lay it flat again. See below</td></tr>
       <tr><td>K</td><td>the map in the corner: another scale (or tap the map). See below</td></tr>
     </table>
+    <h4>Würzburg in a tube</h4>
+    <p>U rolls up 4.6 by 6 km of the town while you stand in it. The fortress ends up overhead, about 1.4 km away, and the Main flows once round. The map is the measured one; that it rolls up is invented. You can walk or drive all the way round. Where edge A meets edge B, the hills do not quite fit, and there is a cliff with a glue strip in front of it. The laser goes straight, so it hits the roofs on the other side. When you take off, the town snaps flat.</p>
     <h4>The map</h4>
     <p>Every world has one, in the corner. The way you look is up, N is north. It is read off the same ground you walk on, so hills, craters, lakes, lava and canals are where it says; round Würzburg it has the
     real streets, railways and houses, on city worlds the boulevards, parks and towers. Marked are the ship (orange, at the rim with its distance when it is further away), the rover (blue), summits, landmarks, towns, things to pick up,
     peaceful beings and other visitors (green). Not marked: whoever might want to eat you, and the speed camera on Mars, since devices that warn of those are not allowed at the wheel in Germany (§ 23 StVO).
     Over a gas giant there is only your platform. That is accurate. <i>View → Map</i> in the settings hides it.</p>
+    <h4>Light at 30 km/h</h4>
+    <p><i>Ideas → Slow light down</i> puts you in front of Würzburg's cathedral, where light now keeps to the limit of 30 km/h. Hold Shift and W: the houses bend, colours slide towards blue ahead and red behind,
+    and your watch falls behind the town hall clock. L sends out a flash and you watch it crawl over the walls. There is a speed camera too. It flashes behind you, and then its light has to catch you.</p>
+    <p>Real: the formulas of special relativity for the bent view, the colours, the clocks and the chase. Invented: the limit, your legs, the office. Guessed: how walls and leaves look in infrared and ultraviolet. The tint is stronger and the glare
+    weaker than computed, walls do not stop the flash, and people and cars are drawn where they are, not where their light set out.</p>
     <h4>The rover</h4>
     <p>It waits next to the ship on every world with solid ground. Walk up to it and press E. How fast it gets depends on the real air
     (about 60 km/h on Venus, over 300 on the Moon), how far it jumps on the real gravity. It also floats. Ground-only stability assistance holds the direction you steer; sharp turns reduce speed automatically.
@@ -245,6 +254,7 @@ const SECTIONS = [
     <p><b>Pluto’s revenge</b> (<i>Solar system → Physics</i>): Pluto returns with the mass of Jupiter and flies at the Earth. Its flight is invented; what its mass does to everyone on the way is real gravity.</p>
     <p><b>Starman:</b> Elon Musk's Tesla Roadster is out there on its real orbit (JPL Horizons), launched on 6 February 2018. Pick <i>Starman</i> as the focus, or fly there with the ship.
     It is true to size, so it takes some getting close.</p>
+    <p><b>The universe in a glass</b> (<b>Ideas</b>, or search for <i>wine</i>): one zoom from the old bridge in Würzburg into a glass of Silvaner, past bubbles, yeast and molecules into an atom, out among the galaxies and back to the same glass. Wheel or pinch: faster, slower, backwards; drag: look around; space: hold; Esc: get out. Sizes are true, the glass and the shortcut from a quark to the cosmos are invented.</p>
     <p><b>Pizza express</b> (<b>P</b> on board, or search for <i>pizza</i>): take a Margherita to somebody hovering at the black hole, in 30 minutes or it is free. From anywhere the ship first
     flies to the pizzeria. Then W to go (Shift: hurry), and brake at the door. The pizza and the customers are invented; the three clocks are not. They follow from the way you fly and the Schwarzschild metric,
     and one second of watching is a minute at the pizzeria. The next customers live deeper and deeper.</p>
@@ -289,6 +299,7 @@ const SECTIONS = [
   ['links', 'Links that start somewhere', `
     <table>
       <tr><td><code>?walk</code></td><td>start on foot in Würzburg; <code>?walk=28,86.9</code> anywhere else on the Earth (degrees north, east)</td></tr>
+      <tr><td><code>?tube</code></td><td>Würzburg, rolled up into a tube round you</td></tr>
       <tr><td><code>?alps</code></td><td>start below the Grossglockner</td></tr>
       <tr><td><code>?eclipse=Spain</code></td><td>along with the Moon's shadow; also <code>Luxor</code>, or a date like <code>2045-08-12</code></td></tr>
       <tr><td><code>?focus=Saturn</code></td><td>start looking at something (any name in the Go to list)</td></tr>
@@ -317,12 +328,14 @@ planetarium.ship(true)         // board the ship
 await planetarium.land('Mars') // aim, fly, land
 planetarium.walkTo('ship')     // on foot: walk to something nearby
 planetarium.act('ram')         // in the rover, around Würzburg: full throttle at the nearest car
+await planetarium.rollUp(true) // Würzburg becomes a tube round you; false: flat again
 planetarium.act('use')         // or 'shoot', 'takeoff', 'board', 'getout', 'callrover', 'callship', 'lift'
 planetarium.drive({ throttle: 1, steer: 0.3, seconds: 3 }) // in the rover; or { x, z }: it drives there
 planetarium.standAt(28, 86.9)  // on foot anywhere on the Earth (degrees north, east); or 'Lohr', 'Marktheidenfeld', 'Wertheim'
 planetarium.eclipse('Luxor')   // along with the Moon's shadow; then 'stand', 'glass', 'space', false; or a date
 planetarium.findLife()         // to the nearest star with life
 planetarium.mountains()        // on foot below the highest mountain near by
+planetarium.glass(true)        // into the glass of wine; then 'hold', 'go' or false
 planetarium.ideas()            // what one can do here; planetarium.ideas('pizza') starts one of them
 planetarium.on('land', e => console.log(e))</pre>`],
 ];

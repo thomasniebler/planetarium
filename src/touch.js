@@ -21,20 +21,20 @@ export function pedalsAt({ x, y }) {
 // How fast one walks: up to walking speed over most of the way, a run at the rim. In multiples of walking speed.
 export const paceAt = (m, run) => (m < 0.75 ? m / 0.75 : 1 + (Math.min(1, m) - 0.75) / 0.25 * (run - 1));
 
-// s: { mode: 'space' | 'earth' | 'ship' | 'low' | 'lander' | 'walk' | 'drive', byhand, local, near, weapon, paused, use, scan, takeoff, call, callship, carrying }
+// s: { mode: 'space' | 'earth' | 'ship' | 'low' | 'lander' | 'walk' | 'drive', byhand, local, near, weapon, paused, use, scan, takeoff, call, callship, roll, carrying }
 // → [code, label, options]; hold: works as long as it is held; more: behind the "More" button; now: only offered here
 export function buttonsFor(s) {
   switch (s.mode) {
     case 'walk': return [
       ['Space', 'Jump'], ['KeyF', 'Laser', { look: true }], s.scan && ['KeyX', 'Scan'],
-      s.use && ['KeyE', s.use, { now: true }], s.takeoff && ['KeyT', 'Take off', { now: true }],
-      s.call && ['KeyV', 'Call rover', { more: true }], s.callship && ['KeyB', 'Call ship', { more: true }], s.carrying && ['KeyG', 'Drop', { more: true }],
+      s.use && ['KeyE', s.use, { now: true }], s.flash && ['KeyL', 'Flash', { now: true }], s.takeoff && ['KeyT', 'Take off', { now: true }],
+      s.call && ['KeyV', 'Call rover', { more: true }], s.callship && ['KeyB', 'Call ship', { more: true }], s.roll && ['KeyU', s.roll, { more: true }], s.carrying && ['KeyG', 'Drop', { more: true }],
       ['KeyN', 'Mountains', { more: true }], ['KeyH', 'Drink', { more: true }], ['KeyP', 'You know', { more: true }], ['KeyM', 'Sound', { more: true }]].filter(Boolean);
     case 'drive': return [
       ['ShiftLeft', 'Boost', { hold: true }], ['Space', 'Brake', { hold: true }], ['KeyE', 'Get out'], s.scan && ['KeyX', 'Scan'],
       s.takeoff && ['KeyT', 'Take off', { now: true }],
       ['KeyC', 'View', { more: true }], ['KeyF', 'Laser', { more: true, look: true }], ['KeyL', 'Lights', { more: true }],
-      s.callship && ['KeyB', 'Call ship', { more: true }],
+      s.callship && ['KeyB', 'Call ship', { more: true }], s.roll && ['KeyU', s.roll, { more: true }],
       ['KeyR', 'Upright', { more: true }], ['KeyM', 'Sound', { more: true }]].filter(Boolean);
     case 'lander': return [['Space', 'Thrust', { hold: true }], ['KeyG', 'Autopilot'], ['KeyM', 'Sound', { more: true }]];
     case 'low': return [

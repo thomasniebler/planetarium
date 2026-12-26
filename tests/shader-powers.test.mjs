@@ -1,5 +1,5 @@
 // pow(x, 2.0) is not defined in GLSL for a negative x. Software and most desktop chips give the square, others "not a number",
-// which then spreads over the picture (LL-66). What may be negative is squared by multiplying, or goes through abs() or max().
+// which then spreads over the picture (LL-71). What may be negative is squared by multiplying, or goes through abs() or max().
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
