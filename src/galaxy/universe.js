@@ -15,6 +15,7 @@ import { discoverWorlds } from '../world-discovery.js';
 import { distanceText, planetName } from '../catalogue-search.js';
 import { installCommands } from '../commands.js';
 import { IDEAS, createIdeas, firstVisit } from '../ideas.js';
+import { createGlassRun } from '../glass/run.js';
 import { createChase, ECLIPSES } from './eclipse-chase.js';
 import { openExperiment } from '../solar/experiment-panel.js';
 import { createSunPanel } from '../solar/sun-panel.js';
@@ -169,7 +170,7 @@ const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 1
 camera.position.set(-500, 650, 1050);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.dampingFactor = 0.08; controls.zoomSpeed = 2;
-controls.minDistance = 2e-5; controls.maxDistance = 4.5e7; // a fiftieth of a parsec … 45 Gpc, three times the observable universe
+controls.minDistance = 2e-5; const FARTHEST = 4.5e7; controls.maxDistance = FARTHEST; // a fiftieth of a parsec … 45 Gpc, three times the observable universe
 
 // aType = galaxy * 3 + (0 disk, 1 bulge, 2 stellar halo)
 const STYLE = /* glsl */ `
@@ -1143,7 +1144,7 @@ function takeSolar() {
   solar.take(tmpA);
   controls.enabled = false; flyTo = null; flyDir = null;
   if (pendingPlanet) { solar.setFocus(pendingPlanet); pendingPlanet = null; params.goto = '–'; refreshGui(); } else if (flying) solar.setFocus(0);
-  pause.resume();
+  if (!glass.on) pause.resume();      // (inside the glass the clock stands still: the day over the bridge has to last)
   showClock();
   if (prank) { const run = prank; prank = null; run(); }
 }
@@ -1465,6 +1466,7 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
     { label: 'Phobos · torn into a ring around Mars', aliases: ['Rings of Mars', 'Roche limit', 'Marsring', 'Phobos ring'], run: () => phobos() },
     { label: 'Oops · delete the Sun (or put it back)', aliases: ['Ups', 'Oops'], run: () => oops() },
     { label: 'Terraform Mars (invented)', aliases: ['Mars bewohnbar machen', 'Terraforming', 'Green Mars'], run: () => toMars() },
+    { label: 'Zoom into a glass of wine, until the universe comes out again (invented, with true sizes)', aliases: ['Universe in a glass', 'Wine', 'Silvaner', 'Weinglas', 'Universum im Weinglas', 'Atom', 'Molecules'], run: () => startIdea('glass') },
     { label: 'Deliver a pizza to the black hole (invented, with real clocks)', aliases: ['Pizza', 'Pizza delivery', 'Pizza liefern', 'Schwarzes Loch'], run: () => pizza.start() },
     { label: 'The bench at the end of time · every star goes out (real stars, invented bench)', aliases: ['Bench', 'End of time', 'Last star', 'Light switch', 'Bank am Ende der Zeit', 'Ende der Zeit', 'Lichtschalter', 'Letzter Stern'], run: () => startBench() },
     { label: 'Life of the Sun · until it is a red giant', aliases: ['Life of the Sun', 'Red giant', 'Roter Riese', 'Sonne altern', 'Stellar evolution'], run: () => sunLife(true) },
@@ -1771,6 +1773,7 @@ function shootOddity(o) {
 let prank = null;
 // one: whoever starts something else there gives up the eclipse first, for its end would undo what was just started
 function atHome(run, chase = false) {
+  glass.stop();
   if (!chase && !onSurface) moonChase.end();
   if (onSurface) { toast('Not while you are standing on something. Take off first.'); return false; }
   visiting = null; pickCard.hide();
@@ -2457,6 +2460,39 @@ document.getElementById('ship-pizza').onclick = (e) => { pizza.start(); if (e.de
 document.getElementById('ship-race').onclick = (e) => { startRace(); if (e.detail) e.currentTarget.blur(); };
 document.getElementById('ship-lateral').onclick = (e) => { if (histories.on || histories.away) histories.toggle(); else lateral.toggle(); if (e.detail) e.currentTarget.blur(); };
 
+// ---- the universe in a glass of wine (src/glass): one zoom into a glass on the old bridge, out among the galaxies, back to the glass
+const OLD_BRIDGE = { lat: 49.79306, lon: 9.92612 }, BY_BRIDGE = { lat: 49.7929, lon: 9.92075 }, KPC_M = AU_M / AU_KPC;
+const glassDir = new THREE.Vector3(); let glassHome = false, glassWas = null;       // glassWas: the visitor's own settings, back when it is over
+const glass = createGlassRun({ root: document.getElementById('glass'), renderer, low: LOW, touch: () => !!touch?.on, still, host: {
+  why: () => (vr.state.presenting ? 'No drinks in a headset yet.' : !sky ? 'The bar is not open yet. One moment.' : !solar.alive(solar.EARTH) ? 'There is no Earth left to have a glass on. Press R to put everything back.' : null),
+  warm() { cosmos?.ensure(); mw.ensure(); },
+  land() { leaveSurface(); pause.release(); return startOnEarth(BY_BRIDGE, { day: true }); },      // (the ship levels the ground it stands on, so it waits on the meadow below the fortress and not in the river; the clock stands still, or it would be night by the time one gets there)
+  ready: () => onEarth() && !!surface.parapet,
+  bridge() { const p = surface.parapet; if (p) surface.stand(p.deck, p.yaw + Math.PI); return p; },
+  film: (f) => { if (f) readySurface().then(() => { if (glass.on) surface.film(f); }); else surface?.film(null); },
+  place: (o) => surface.place(o),
+  stand() { const p = onEarth() && surface.parapet; if (p) surface.stand(p.deck, p.yaw + Math.PI, -0.35); pause.resume(); },
+  where: () => (onSurface ? 'ground' : craft.on || sight.on ? 'elsewhere' : 'space'),
+  toSpace() {
+    landing = null; leaveSurface(); pause.release(); releaseSolar(); setFocus('Sun'); flyTo = null; flyDir = null; controls.enabled = false; controls.maxDistance = Infinity; glassHome = false; glassWas = { magnification: solar.params.magnification, constellations: params.constellations }; params.constellations = false;
+    solar.settle(); const rows = planetFor('sun', solar.EARTH).globe, u = onMap(OLD_BRIDGE.lat, OLD_BRIDGE.lon); glassDir.set(...rows.map((r) => r[0] * u[0] + r[1] * u[1] + r[2] * u[2])).normalize();
+  },
+  fly(m) {
+    flyTo = null; flyDir = null;
+    if (solar.owns) {
+      if (!glassHome) { glassHome = true; pause.release(); solar.setFocus(solar.EARTH, true); }
+      solar.params.magnification = glassWas.magnification ** smooth(10.7, 12.6, Math.log10(m));      // the planets are drawn enlarged from afar, in true size close up
+      solar.camera.position.copy(glassDir).multiplyScalar(m / AU_M * SOLAR_U); solar.controls.target.set(0, 0, 0); return;
+    }
+    focusPoint(lastFocus); controls.target.copy(lastFocus); camera.position.copy(glassDir).applyQuaternion(SOLAR_Q).multiplyScalar(m / KPC_M).add(lastFocus);
+  },
+  freeSpace() {
+    controls.maxDistance = FARTHEST; if (glassWas) { solar.params.magnification = glassWas.magnification; params.constellations = glassWas.constellations; glassWas = null; }
+    if (!solar.owns) controls.enabled = !craft.on && !sight.on; else { pause.resume(); solar.setFocus(solar.EARTH); } showClock(); refreshGui();
+  },
+  say: toast, changed: (s) => { hudTick = 0; touch?.update(); emitApi('glass', s); },
+} });
+
 function forgetMe() {
   const gone = minds.forget(); surface?.forgotten();
   toast(gone ? 'Forgotten. The peoples of the cities look at you with friendly, empty curiosity. Nothing about you is left in this browser\'s memory of them.' : 'They have forgotten you for now, but this browser did not let the stored memory be deleted.', 7);
@@ -2572,7 +2608,7 @@ function surfaceFrame(dt) {
   const ev = surface.update(dt);
   handleSurface(ev);
   if (!onSurface) return; // just took off
-  surface.render();
+  surface.render(); glass.draw();
   if (hudTick-- <= 0) {
     const s = onSurface.spec;
     timeEl.textContent = `On ${s.name ?? 'the surface'}`;
@@ -2672,6 +2708,7 @@ let frontier = null, openingFrontier = false, wantFrontier = false;
 async function startFrontier() {
   wantFrontier = true;
   if (frontier || openingFrontier || bench) return;
+  glass.stop();
   if (vr.state.presenting || document.fullscreenElement && document.fullscreenElement !== document.documentElement)
     return toast('Leave VR or fullscreen to explore the frontier.', 5);
   openingFrontier = true;
@@ -2696,6 +2733,7 @@ function startBench() {
   wantBench = true;
   if (bench) return Promise.resolve(true);
   if (frontier || openingFrontier || vr.state.presenting) { toast('One thing at a time: come back first, then sit down.', 5); return Promise.resolve(false); }
+  glass.stop();
   return (openingBench ??= (async () => {
     toast('A bench is being put up at the end of time. One moment.', 6);
     try {
@@ -2731,6 +2769,8 @@ function frame(now, xrFrame) {
     return;
   }
   encounter.check();
+  glass.update(Math.min(0.1, Math.max(0, now - last) / 1000));
+  if (glass.covers) { const r = now - last; last = now; meter.tick(r); smoothness.tick(r, false); glass.draw(); return; }
   if (onSurface && surface?.active) { const r = now - last; last = now; meter.tick(r); smoothness.tick(r, false); surfaceFrame(Math.min(r / 1000, 0.1)); return; }
   if (onSurface) { last = now; return; } // still loading the surface
   vr.begin();
@@ -2859,7 +2899,7 @@ function frame(now, xrFrame) {
     setUp(tmpC.copy(ECL_UP).lerp(GAL_UP, f).normalize());
     controls.update();
     orbit = camera.position.distanceTo(controls.target);
-    camera.fov = viewFov; camera.near = Math.max(1e-14, orbit * 1e-3); camera.far = 1e8;
+    camera.fov = viewFov; camera.near = Math.max(1e-14, orbit * 1e-3); camera.far = glass.on ? 1e11 : 1e8;
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   }
 
@@ -3037,6 +3077,7 @@ function frame(now, xrFrame) {
   }
   // the ground has a picture of its own (surface/post.js): the more of it one sees, the less is done here
   if (picture?.on) picture.end({ k: 1 - ground.fade, glow: (0.55 - 0.43 * (holeInfo?.near ?? 0)) * (1 - 0.88 * smooth(0.04, 0.12, glare?.front ? glare.r : 0)), most: glare || nearSun ? 40 : 7, sun: glare, time: now / 1000 });
+  glass.draw();
   if (hudTick-- <= 0) {
     updateGravity(fadeNear > 0.5, z);
     if (craft.local) updateLocalShipHud();
@@ -3099,7 +3140,7 @@ const { api, emit: emitApi } = createApi({
       // (on the Earth and on Mars degrees east of the prime meridian, elsewhere from the left edge of the globe's map)
       site: onSurface?.spec.site ? { what: onSurface.spec.site.what, ...(onSurface.spec.site.zone && { zone: onSurface.spec.site.zone }), name: onSurface.spec.site.name ?? null, lat: +onSurface.spec.site.lat.toFixed(2), lon: +(onSurface.spec.site.lon - (onSurface.spec.site.east ? 180 : 0)).toFixed(2) } : null,
       collision: collision.tell(), phobos: phobosPanel.tell(solar.phobosShow), cat: solar.cat.state, universe: lateral.away, history: histories.away, encounter: encounter.state, pizza: pizza.state, bench: bench?.state ?? null, mars: solar.terra && { ...solar.terra, sky: undefined, haze: undefined, glow: undefined },
-      sunGone: solar.sunGone, plutoAngry: solar.angry,
+      sunGone: solar.sunGone, plutoAngry: solar.angry, glass: glass.state,
       focus: solar.owns && !craft.on ? solar.focusName : realFocus?.name ?? params.focus, carrying: [...(onSurface && surface ? surface.inventory : carrying)], tally: { ...tally, ...(onSurface && surface?.tally) },
       missions: MISSIONS.map((m) => ({ id: m.id, text: m.text, done: !!m.done })),
       gravity: api.gravity(), course: trip ? trip.name : course?.name ?? null,
@@ -3160,6 +3201,7 @@ const { api, emit: emitApi } = createApi({
   },
   pizza: (on) => (on ? pizza.start() : pizza.cancel()),
   sunLife: (age) => sunLife(age),
+  glass(how) { if (how === true) return startIdea('glass'); if (how === false) return glass.stop(true); if (how === 'hold' || how === 'go') return glass.hold(how === 'hold'); if (typeof how === 'number') return glass.seek(how); return glass.state; },
   billiards: (on) => billiards(on),
   cat: (what) => (what === undefined ? solar.cat.state : cat(what)),
   phobos(on) { return on === undefined ? phobosPanel.tell(solar.phobosShow) : phobos(on); },
@@ -3194,7 +3236,7 @@ window.planetarium = api;
 // "What can I do here?" (src/ideas.js). Whoever picks something there gets it, whatever they are in the middle of: all of
 // it ends first, and the Solar system is as it stands today
 function afresh() {
-  expedition.pause(); office.hide(); pickCard.hide(); visiting = null; toastUntil = 0;
+  glass.stop(); expedition.pause(); office.hide(); pickCard.hide(); visiting = null; toastUntil = 0;
   if (collision.on) endCollision();
   encounter.close(); greening++; growing = null; wantFrontier = wantBench = false;      // also what is still loading
   pizza.cancel(); lateral.close(); histories.close();
@@ -3214,6 +3256,7 @@ const IDEA = {
   collision: () => collide(),
   wuerzburg: () => startOnEarth(null, { day: true }),
   tube: () => { rollUp(true); },
+  glass: () => glass.start(),
   billiards: () => billiards(true),
   cat: () => cat(true),
   pizza: () => pizza.start(),
@@ -3284,6 +3327,7 @@ start().then(() => skyReady).then(() => {
   if (visitors && query.has('meet')) followInvitation();
   else if (location.hash === '#sun') sunLife(true);
   else if (query.has('tube')) rollUp(true);        // ?tube: Würzburg, rolled up
+  else if (query.has('glass')) startIdea('glass'); // ?glass: into the glass of wine on the old bridge
   else if (query.has('alps')) toMountains();        // ?alps: start on foot below the Grossglockner
   else if (query.has('eclipse')) moonChase.start(query.get('eclipse')); // ?eclipse=Spain (or a date): along with the Moon's shadow
   else if (query.has('walk')) startOnEarth(earthPoint(query.get('walk'))); // ?walk: start on foot in Würzburg

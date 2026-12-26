@@ -248,6 +248,7 @@ const SECTIONS = [
     <p><b>Pluto’s revenge</b> (<i>Solar system → Physics</i>): Pluto returns with the mass of Jupiter and flies at the Earth. Its flight is invented; what its mass does to everyone on the way is real gravity.</p>
     <p><b>Starman:</b> Elon Musk's Tesla Roadster is out there on its real orbit (JPL Horizons), launched on 6 February 2018. Pick <i>Starman</i> as the focus, or fly there with the ship.
     It is true to size, so it takes some getting close.</p>
+    <p><b>The universe in a glass</b> (<b>Ideas</b>, or search for <i>wine</i>): one zoom from the old bridge in Würzburg into a glass of Silvaner, past bubbles, yeast and molecules into an atom, out among the galaxies and back to the same glass. Wheel or pinch: faster, slower, backwards; drag: look around; space: hold; Esc: get out. Sizes are true, the glass and the shortcut from a quark to the cosmos are invented.</p>
     <p><b>Pizza express</b> (<b>P</b> on board, or search for <i>pizza</i>): take a Margherita to somebody hovering at the black hole, in 30 minutes or it is free. From anywhere the ship first
     flies to the pizzeria. Then W to go (Shift: hurry), and brake at the door. The pizza and the customers are invented; the three clocks are not. They follow from the way you fly and the Schwarzschild metric,
     and one second of watching is a minute at the pizzeria. The next customers live deeper and deeper.</p>
@@ -328,6 +329,7 @@ planetarium.standAt(28, 86.9)  // on foot anywhere on the Earth (degrees north, 
 planetarium.eclipse('Luxor')   // along with the Moon's shadow; then 'stand', 'glass', 'space', false; or a date
 planetarium.findLife()         // to the nearest star with life
 planetarium.mountains()        // on foot below the highest mountain near by
+planetarium.glass(true)        // into the glass of wine; then 'hold', 'go' or false
 planetarium.ideas()            // what one can do here; planetarium.ideas('pizza') starts one of them
 planetarium.on('land', e => console.log(e))</pre>`],
 ];

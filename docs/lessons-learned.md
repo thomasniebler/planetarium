@@ -510,7 +510,16 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Checked against the neighbours:** the cat after and before 18 other things (galaxies, landing, ship, billiards, oops, Phobos, the frontier, R), in both screen sizes.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates. She has no sound.
 
-## 2026-12-26 · LL-66: Würzburg rolled up into a tube (Claude)
+## 2026-12-26 · LL-66: The universe in a glass (Claude)
+
+- **What:** one zoom over 46 powers of ten, from the bridge in Würzburg into a glass of wine, out among the galaxies and back (`src/glass`). It uses the page's own bridge and the page's own universe; only what lies between them is new.
+- **Decision: no scene in metres.** 32-bit numbers cannot hold a bridge and a quark. Every kind of thing has its own unit, and the camera is always one unit away from the middle: the things are scaled, not the camera. Balls are drawn as flat squares with a computed surface, so they stay round at any size.
+- **Trap: the ship levels the ground it stands on.** Landed on the coordinates of the bridge, it raised a green island in the Main with the bridge buried in it. The ship now waits on a meadow 360 m away, and only the visitor is moved.
+- **Trap: one frame of running clock is enough.** Taking over the Solar system resumes the planets' clock. At 5 days per second one frame is hours, and the zoom came down on America instead of Franconia. Whoever needs a certain time of day has to hold the clock through every handover.
+- **Trap: a test that skips drawing skips the baking too.** To save time the test replaced `renderer.render` for the frames nobody looks at. The Earth's map is baked with the same function, so the Earth stayed plain blue. It looked like a bug of the page and was one of the test.
+- *Not covered:* a real phone, a real graphics card, frame rates, a headset (it refuses there).
+
+## 2026-12-26 · LL-67: Würzburg rolled up into a tube (Claude)
 
 - **What:** 4.6 by 6 km of the town roll up round the visitor, until the fortress hangs overhead and the Main flows in a circle.
 - **Decision: bend the picture, not the world.** Everything on the ground (terrain, water, houses, trees, people, cars) is drawn by some thirty different shaders. Each gets the same few lines at the end of its vertex shader: from `gl_Position` back to the view, bend, project again. Walking, houses, light and shadows know nothing of it and stay flat. The camera is always at the bottom of the tube, so what is near by is unchanged.
