@@ -125,6 +125,10 @@ import { research } from './solar/research-client.js';
 //   planetarium.say('hello')       → a line on the screen
 //   planetarium.ideas()            → what the sheet "What can I do here?" offers: [{ id, title, text, kind }]
 //   planetarium.ideas('pizza')     → starts one of them; whatever was going on ends, and the Solar system is as it stands today. false if there is no such idea
+//   planetarium.backstage(true)    → behind the scenery (invented): through the tear in the painted sky at the edge of the universe into the workshop, on foot. false: out again;
+//                                    backstage() tells { x, y, z (metres; the tear is at z = 0), headingDeg (0: into the hall), gravity, near, says }, or null (also in where().backstage). In there walk() and act('use') work.
+//                                    travel('The Tear in the Sky') flies to the front of it. Events: backstage { what: enter, leave, gravity (g) }
+//   planetarium.lever(0)           → in the workshop: the gravity lever, -1 to 3 times normal. It holds in there, for the real planets and for the galaxies, also after leaving; false elsewhere
 //   planetarium.phobos(true)       → Phobos comes too close to Mars, is torn apart by its pull and becomes a ring; false puts it back. phobos() tells { act: in, heap or ring,
 //                                    seconds, distanceKm, loose, bondsLeft, boulders }, or null (also in where().phobos). Events: phobos (what: start, heap, breaks with km, ring, done, failed)
 //   planetarium.on('land', cb)     → events: phobos (as above), talk (body, who, name), tube (what: rolling, closed, flat, round: over the seam, shot with distM), collision (what: start, pass, merged, dark-matter-deleted, dark-matter-back, end), land (body, system; by hand also byHand: { grade: feather, good, rough or crash, points, sinkMs, driftMs, offM, fuel, bumps, record, first }), takeoff, jump, arrive, destroyed, supernova, mission, system, say, encounter (step, rule; step null: closed), oops, revenge, fling (as above), impact (body, into, kmS, left: share of the mass in the largest piece, pieces), photon (what: born, out, air, ground, eye, absorbed with years and pushes, closed), pizza (what: 'pickup' or 'delivered'; then customer, free, thrown, kilotons, pizzaC, minutes, complaint), universe (w, name; w 0: home), history (id, name, myr; id home: back), sunlife (age, or on: false), engulfed (body: a planet ends in the old Sun), fine, objection, summit (name, heightM, invented), lift (to: platform, plaza or rim), caught (by), expedition (what: start, site, find, stowed, air, faint, leak, tow, home, over; home has points, pay, finds, tasks, rank), kidnap (name, species), remark (a Lanterner said something: name, text, about, stance, ai: true if a language model wrote it),
@@ -202,6 +206,8 @@ export function createApi(adapter) {
     pizza: (on = true) => adapter.pizza(!!on),
     photon: (what) => adapter.photon(['boolean', 'number', 'undefined'].includes(typeof what) ? what : String(what)),
     sunLife: (age) => adapter.sunLife(age),
+    backstage: (on) => adapter.backstage(on === undefined ? undefined : !!on),
+    lever: (g) => adapter.lever(Number(g)),
     glass: (how) => adapter.glass(how),
     phobos: (on) => adapter.phobos(on === undefined ? undefined : !!on),
     collision: (way, on) => adapter.collision(way === undefined || way === false ? way : String(way), on === undefined ? undefined : !!on),

@@ -581,3 +581,14 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Reuse:** the strict test needs no phone: wrap `WebGL2RenderingContext.prototype.shaderSource`, replace `pow(` by a function that returns `uintBitsToFloat(0x7fc00000u)` for a negative base, and look.
 - **Trap: baking hidden corners with the full material** took eleven minutes, with plain grey a tenth of it.
 - *Not covered:* a real graphics card, a real phone, frame rates.
+
+## 2026-12-26 · LL-73: A workshop behind the sky (Claude)
+
+- **What:** at the edge of the universe the sky is a painted canvas with a tear, and behind it lies the workshop of the planets, with a crew on its coffee break and a gravity lever that sets the real `gMult`.
+- **Decision: the room is drawn into the tear,** with the camera turned into the room's own metres (a metre in there is 200,000 kpc out here), only in the rectangle of the screen the tear covers. So one looks in before one flies in, and there is no cut. From inside, the universe is one still picture looked up by direction: drawing it live would cost a second scene per frame for something that does not visibly move.
+- **Gravity below zero was never tried before:** `Math.sqrt(g)` and `g ** 0.5` in displays and in the pull of the galaxies gave NaN. Whoever opens a slider to negative numbers has to look for roots first.
+- **Trap: compressed pictures come in blocks of 4 x 4.** KTX2 with other sizes fails only on some machines, with a GL error and a black surface.
+- **Trap: one box round two tables.** A rubber duck sat in the air between them. Take the obstacle from the model's own bounds, and look at every object from close by and from all sides: from the door the room looked finished, close up the tear was paper triangles.
+- **Trap: two rooms, two floors.** The canvas outside hung 1.65 m higher than the room drawn behind it, because one was placed at eye height and the other on the floor. It passed for a view until a second look: the picture in a window has to be checked against the window's own edge.
+- **Tear in cloth:** one ribbon that starts on the ragged edge and curls outwards by its arc length looks like cloth; a triangle per tooth looks like a Christmas tree. The way out has to be smoothed over the teeth, or the ribbon crosses itself.
+- *Not covered:* a real graphics card, a real phone, frame rates. In a headset one cannot go in.

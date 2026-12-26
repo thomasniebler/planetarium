@@ -404,6 +404,7 @@ planetarium.pick(400, 300)    // what is the dot at that place of the window? It
 planetarium.gravity()         // { ms2, g, sources: [{ name, ms2, share }], tidalMs2 }
 planetarium.goTo('Starman')   // the Tesla Roadster; travel, aim and fire work on it too
 planetarium.pizza()           // a pizza for the black hole; then throttle(1), and throttle(0) in time; where().pizza has the clocks
+planetarium.backstage(true)   // to the tear in the sky; planetarium.lever(-1 … 5) sets gravity, walk() and act() work in there; false: out
 planetarium.photon()          // you are light; then 'push', 'skip', 'back', 'real', 'again', 'stay' (on the bridge), 'end'; where().photon has the clocks
 planetarium.glass(true)       // into a glass of wine and out among the galaxies; 'hold', 'go', a number (powers of ten so far), false; without anything: where
 planetarium.eclipse('Luxor')  // chase the Moon's shadow; then 'stand', 'glass', 'fast', 'space', false; or a date; without anything: how it stands
@@ -438,6 +439,9 @@ planetarium.events()          // the last 200 events
   sea and plants. The relief it happens on is measured (MOLA), so Hellas and the northern lowlands fill up. All known ice gives
   a sea at −4,630 m; the end of the story, an old shoreline at −3,792 m, takes nearly four times that. The carbon dioxide within reach
   would give about 20 mbar (Jakosky & Edwards 2018), so the dense air is invented, like the years and the plants.
+- **Behind the scenery** (*Ideas → Look behind the sky*, `?workshop`, `?workshop=in`; `src/workshop`, all of it invented): 1.3e7 kpc out, just in
+  front of the afterglow of the Big Bang, the sky is a painted canvas with a tear. The workshop behind it is drawn into the tear, so one sees it from
+  outside and flies in without a cut. Its gravity lever is the real `gMult`: the Solar system on the table there is the computed one.
 - **The universe in a glass** (*Ideas*, `?glass`): one zoom without an end. From the clouds over Würzburg to a glass of Silvaner on the old bridge,
   through bubbles, tartar crystals, yeast, molecules and an oxygen atom into a proton, out among the galaxies, and home to the same glass, which
   is a little emptier every time. Wheel or pinch: faster, slower, backwards. To scale: everything in the wine (12 % alcohol: one molecule in 25), the
@@ -468,7 +472,7 @@ planetarium.events()          // the last 200 events
 - Sizes are magnified by default ("Body size ×"); set it to 1 for true scale.
 
 URL options: `?walk` (start on foot in Würzburg; `?walk=28,86.9`: anywhere on the Earth, degrees north and east), `?alps` (start below the Grossglockner), `?tube` (Würzburg, rolled up), `?focus=Saturn`, `?tex=0.5` (texture scale), `?quality=low|high`, `?graphics=high|standard` (level of graphics; by default High with a graphics card of its own, Standard on phones and laptops, also a switch in the panel that is remembered in `localStorage`), `?fps` (frame rate panel with a text to copy), `?picture=0` (space without the HDR pass), `?steady=0` (flight to the ground without the smoothing over several pictures), `?speed=1` (log10 days/s), `?paused`,
-`?sun2` (second Sun), `?oops`, `?revenge`, `?eclipse=Spain`, `?terraform` (or `?terraform=400`), `?pizza`, `?glass`, `?photon` (or `?photon=7`, always the same walk), `?focus=Starman`, `?meteors=one|all`, `?iau=7`, `?sky`, `?lat=…&lon=…`, `?swarm` (with `?scenario=1…4`, `?period=long`, `?algo=NH`, `?metric=…`).
+`?sun2` (second Sun), `?oops`, `?revenge`, `?eclipse=Spain`, `?terraform` (or `?terraform=400`), `?pizza`, `?glass`, `?workshop`, `?photon` (or `?photon=7`, always the same walk), `?focus=Starman`, `?meteors=one|all`, `?iau=7`, `?sky`, `?lat=…&lon=…`, `?swarm` (with `?scenario=1…4`, `?period=long`, `?algo=NH`, `?metric=…`).
 
 ## Milky Way
 

@@ -33,7 +33,8 @@ test('buttons: only what works here is offered', () => {
   assert.ok(codes({ mode: 'ship', local: true, near: true, byhand: true }).includes('KeyG') && !codes({ mode: 'ship', local: true, near: true, byhand: true }).includes('KeyL'));
   assert.ok(codes({ mode: 'ship', local: false }).includes('KeyG') && !codes({ mode: 'ship', local: true }).includes('KeyG'));
   assert.deepEqual(codes({ mode: 'earth' }), []);
-  for (const mode of ['walk', 'drive', 'lander', 'low', 'ship', 'space']) { const c = codes({ mode, use: 'x', takeoff: true, call: true, carrying: true, near: true }); assert.equal(new Set(c).size, c.length, mode); }
+  assert.deepEqual(codes({ mode: 'indoors' }), ['Space', 'Escape']); assert.ok(codes({ mode: 'indoors', floating: true }).includes('KeyC'));
+  for (const mode of ['walk', 'drive', 'lander', 'low', 'ship', 'space', 'indoors']) { const c = codes({ mode, use: 'x', takeoff: true, call: true, carrying: true, near: true }); assert.equal(new Set(c).size, c.length, mode); }
 });
 
 test('texts do not ask for keys that are not there', () => {

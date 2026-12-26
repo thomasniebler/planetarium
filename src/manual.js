@@ -248,6 +248,11 @@ const SECTIONS = [
     Beside you hangs a light switch (tap it, or press <b>L</b>). It works. It works best after the last star.</p>
     <p>Real: the stars, from the catalogue, with their place, brightness and colour. Estimated from that: their mass, and how long they last. Their age today is drawn by lot, for hardly any is known. The Sun follows the model named above. Whether Andromeda really hits the Milky Way is open; here it does.
     Invented: stars that are not born yet, the last one among them, the looks of the merged galaxy, the pavement, the bus stop and the switch. The stars stay where they are today; really all of them would wander off within a few million years.</p>
+    <h4>Behind the scenery (invented)</h4>
+    <p>Search for <i>tear</i>, or pick <i>Look behind the sky</i> under <i>Ideas</i>. At the edge of what can be seen the sky turns out to be a painted canvas with a tear in it. Hold <b>W</b> and fly through: behind it is the workshop where the planets are made, and the crew is on its coffee break.
+    <b>W A S D</b> walk, the mouse looks round, <b>Space</b> jumps, <b>E</b> talks, pulls and pokes. <b>1</b> to <b>5</b> set the gravity lever, from “up is down” to Jupiter. Walk out through the tear, or press <b>Esc</b>.</p>
+    <p>The lever works on everything, also on the real planets: the table behind it shows the Solar system as it is computed right now, and when you leave, the lever stays where you put it. The slider <i>Gravity</i> on the right puts it back, and so does any of the <i>Ideas</i>.
+    Nothing else in there is real, apart from the maps on the half-finished planets and the colour of the coffee, which is the measured average colour of the galaxies.</p>
     <h4>Terraforming Mars (invented)</h4>
     <p>Fly to Mars, look at it or stand on it, and press <i>Terraform Mars</i>. Within a thousand invented years the air gets thicker, the sky blue, the sea fills the lowlands and something starts to grow. Slide through the years, or run them while you stand there.
     The heights are measured (MOLA), so the water collects where it really would. The rest is a story: all the ice we know of would only give a sea at −4.6 km, and the carbon dioxide within reach about 20 millibars.</p>
