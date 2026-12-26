@@ -39,7 +39,7 @@ import { createLowFlight } from '../game/lowflight.js';
 import { createSpeedTrap } from './speedtrap.js';
 import { createSlowTown } from './slowtown.js';
 import { createSlowView } from './slowview.js';
-import { C as SLOW_C } from './slowlight.js';
+import { C as SLOW_C, townwards } from './slowlight.js';
 import { createDescent } from './descent.js';
 import { createHand } from '../game/hand.js';
 import { createWake } from '../game/wake.js';
@@ -1377,6 +1377,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     }
     camera.updateMatrixWorld();
     const dir = camera.getWorldDirection(new THREE.Vector3());
+    if (slow.on) dir.fromArray(townwards(dir.toArray(), slow.beta.toArray()));       // what is seen there is elsewhere: the pistol knows (invented)
     ray.set(camera.position.clone(), dir);
     const muzzle = car.driving ? car.muzzle(new THREE.Vector3()) : new THREE.Vector3(0.12, -0.1, -0.52).applyMatrix4(camera.matrixWorld);
     let best = { t: tube.closed ? 60 : 6000, kind: null };       // (further off the flat map is not what one sees)
@@ -1826,7 +1827,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       wd.towers?.update(S.pos.x, S.pos.z);
       wd.trees?.update(S.t, S.pos.x, S.pos.z);
       if (wd.town && !S.back) { const p = wd.place, x = S.pos.x, z = S.pos.z; if (p.place.wide && !(Math.hypot(x - S.asked?.x, z - S.asked?.z) < 300)) { S.asked = { x, z }; loadHouses(p.place, x + p.ox, z + p.oz, LOW ? 3500 : 7000); if (!LOW) { loadShapes(p.place, x + p.ox, z + p.oz, 2200); loadGardens(p.place, x + p.ox, z + p.oz, 2400); } } moreGardens(wd); wd.town.update(x, z); wd.planted?.forEach((r) => r.update(S.t, x, z)); if (p.place.wide) moreYards(p.place); }
-      wd.creatures.update(dt, S.t, S.pos, spec.g, S.day); if (wd.life) liven(dt, alt);
+      wd.creatures.update(dt, S.t, S.pos, spec.g, S.day); if (wd.life) for (let n = slow.on ? Math.max(1, Math.ceil(dt * 10 - 1e-6)) : 1, i = 0; i < n; i++) liven(dt / n, alt);      // (takes 0.1 s at most at once, a runner's picture can last longer for the town)
       updateItems(dt);
       updateTowers(dt);
       particles.update(dt, spec.g, spec.pressureBar > 0.001 ? 1.5 * Math.min(2, Math.sqrt(spec.pressureBar)) : 0);
