@@ -196,6 +196,7 @@ export function createShip(low) {
     g.add(new THREE.Mesh(geo, mats[k]));
   }
   g.userData.hull = hull;
+  g.userData.flight = { turn: new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -Math.PI / 2), middle: [0, 5.6, 0] };      // nose ahead, windows up; turns about its middle
   g.userData.flame = flame;
   return g;
 }

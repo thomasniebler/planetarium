@@ -33,6 +33,7 @@ import { createMinds, recall } from './minds.js';
 import { createParticles, createBeam, createScorches, createFader } from './fx.js';
 import * as TX from './texts.js';
 import { createCar } from './car.js';
+import { createLowFlight } from '../game/lowflight.js';
 import { createSpeedTrap } from './speedtrap.js';
 import { createDescent } from './descent.js';
 import { createHand } from '../game/hand.js';
@@ -800,7 +801,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     }
     ship.position.set(shipXZ.x, gas ? 0 : S.hf.H(0, 0) - 0.05, shipXZ.z);
     ship.visible = now;
-    ship.rotation.y = R() * 6.28;
+    ship.rotation.set(0, R() * 6.28, 0);
     ship.userData.hull.color.set(0xffffff);
     S.shipZaps = 0;
 
@@ -1792,7 +1793,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     others.update(dt, { frame: f, g: S.spec.g, camera, mine: { u: at.u, ship: mine } });
   }
   // the site as a whole, seen or not
-  function show(on) { S.world.group.visible = ship.visible = on; if (car.here) car.root.visible = on; }
+  // own: with what one brought along (not in a landscape one only flies over)
+  function show(on, own = true) { S.world.group.visible = ship.visible = on; if (car.here) car.root.visible = on && own; if (!own) for (const i of S.items) i.mesh.visible = false; }
 
   // where one sits in the ship, and the view from there
   function cabin(out, yaw = S.yaw) {
@@ -2078,7 +2080,16 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       const h = S.hf.H(x, z); if (h < waterAt(x, z) + 0.4 || S.world.town && town.solids(x, z, room + 3).length || S.world.towers && !(S.world.towers.free(x, z, room + 2) && S.world.towers.edge(x, z) > 24)) return false;
       const e = Math.max(1.5, 0.7 * room); return [[e, 0], [-e, 0], [0, e], [0, -e]].every(([p, q]) => Math.abs(S.hf.H(x + p, z + q) - h) < (room > 4 ? 0.22 : 0.5) * e) && rocksOf(S.world).every((r) => !r.alive || r.s < 0.4 || Math.hypot(r.x - x, r.z - z) > r.s + Math.min(room, 4));
     } } });
-  const descent = createDescent({ hand, SUN_I, renderer, scene, camera, low: LOW, atmoU, cloudU, clouds, sky, env, S, ship, setAir, buildSite, disposeWorld, liveWorld, show, bodyLight,
+  // for low flight: how high whatever stands at (x, z) is, m
+  function tall(x, z) {
+    const w = S.world; if (!w) return 0; let top = 0;
+    if (w.towers) for (const b of w.towers.list) { const dx = x - b.x, dz = z - b.z; if (Math.abs(dx) + Math.abs(dz) < 160 && Math.abs(b.c * dx + b.s * dz) < b.w / 2 + 9 && Math.abs(-b.s * dx + b.c * dz) < b.d / 2 + 9) top = Math.max(top, b.h); }
+    if (w.towers) for (const m of w.towers.marks.list) if (Math.hypot(x - m.lift.x, z - m.lift.z) < 60) top = Math.max(top, m.lift.top - m.lift.y + 30);
+    if (w.town) { const g = S.hf.H(x, z); for (const o of town.solids(x, z, 8)) top = Math.max(top, o.top - g); }
+    return Math.max(top, coverAt(x, z) === COVER.trees ? 17 : 0);
+  }
+  const lowFlight = createLowFlight({ ship });
+  const descent = createDescent({ hand, lowFlight, tall, SUN_I, renderer, scene, camera, low: LOW, atmoU, cloudU, clouds, sky, env, S, ship, setAir, buildSite, disposeWorld, liveWorld, show, bodyLight,
     getPost: () => (POST ? (post ??= createPost(renderer, atmoU, cloudU, clouds?.field)) : null), cabin, arrive, render: () => render(true) });
 
   const api = {

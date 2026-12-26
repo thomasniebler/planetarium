@@ -470,3 +470,12 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: numpy integers wrap round.** `at += m` with an int16 from a file ran over silently and gave wrong streets. Turn what is read into Python's int first.
 - **Cost:** on Standard at most 0.1 million triangles more in a suburb (of about 1.5 million), nothing in the old town. Small trees are left out beyond 130 to 1000 m there.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates. Gates, flower beds, terraces and play equipment are missing.
+
+## 2026-12-26 · LL-62: Flying low (Claude)
+
+- **What:** near the ground the ship was a cursor: as fast as it was high (72 km/h at 20 m), out of the picture below 120 m, and any nose pointing down began a landing. Now it flies there like an aeroplane, banks, holds its height over hills, and lands only when asked.
+- **Decision: the flying is a model of its own** (`src/game/skim.js`), without drawing and without the ground's frame: a place in doubles round the planet's centre, a direction carried along over the globe. So it is tested in node on hills, cliffs and a lap round a small moon, and the frame below may change in the middle of a curve.
+- **Never hitting the ground is a slope, not a push.** It looks 0.1 to 5.5 s ahead and takes the steepest slope that anything there needs. The same line with another height above the ground is terrain following. Roofs, towers and woods count as ground as soon as they are built.
+- **The landing site was already the scenery.** Trees, houses and animals are built round `S.pos`, which follows the ship. A site without a pad, kept for up to 1.2 % of the radius, is a whole landscape to fly over.
+- **Trap: keys that were held before.** A listener that only counts keys while low flight is on misses the arrow key that started it.
+- *Not covered:* a real graphics card, a real phone, a headset, and whether houses and trees arrive quickly enough at 1,150 km/h.

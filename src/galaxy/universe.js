@@ -48,6 +48,7 @@ import { createSound, PULSARS } from './sound.js';
 import { createCollision } from '../nbody/collision.js';
 import { createPhobosPanel } from './phobos-panel.js';
 import { createProgress } from '../game/progress.js';
+import { fastest } from '../game/skim.js';
 import { createExpedition, legCost, liftCost } from '../game/expedition.js';
 import { createExpeditionPanel } from '../game/expedition-panel.js';
 import { createLanderPanel } from '../game/lander-panel.js';
@@ -1304,6 +1305,7 @@ const PHONE = Math.min(innerWidth, innerHeight) < 500;
 if (innerWidth < 700 || PHONE || matchMedia('(pointer: coarse)').matches) gui.close();
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || onSurface) return; // on foot: src/surface has the keys
+  if (lowNow() && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyG') { if (!e.repeat) holdHeight(); return; }
   if (craft.local && !e.ctrlKey && !e.metaKey && !e.altKey) {     // landing by hand: G there and back, and until then the keys are src/game/hand.js's
     if (e.code === 'KeyG' && (byHand.flying || byHand.offered)) { if (!e.repeat) landByHand(!byHand.flying && !byHand.armed); return; }
     if (byHand.flying && e.key !== '?' && e.code !== 'KeyM') { if (e.key === 'Escape') landByHand(false); if (e.code === 'Space') e.preventDefault(); return; }
@@ -1725,6 +1727,7 @@ function fireLaser() {
   if (galaxyWeapon) { fireGalaxyPulse(); return; }
   if (craft.local) {
     const i = LL().fireLaser();
+    if (lowNow() && i === LL().pilot.state.ref) { toast(`The laser refuses: ${bodyName(i)} is what you are flying over. It has read the manual.`, 4); return; }
     if (i >= LL().sim.n) shootOddity(i - LL().sim.n);
     else if (i >= 0) blowUpBody(i);
     return;
@@ -1890,6 +1893,7 @@ function landByHand(on) {
 }
 function handFrame() {
   const h = byHand.hand; landerPanel.update(h?.state ?? null, !touch?.on);
+  document.body.classList.toggle('low', !!lowNow());
   if (byHand.offered && !h.armed) { if (!offered) { offered = true; if (performance.now() > toastUntil) toast(touch?.on ? 'Landing site ahead. By hand: land the ship yourself.' : 'Landing site ahead. G: land the ship yourself.', 5); } } else if (!byHand.offered) offered = false;
 }
 function handlePilot(ev) {
@@ -1969,7 +1973,9 @@ function descend(dt) {
   const as = (v) => ({ pos: v.rel.map((x) => x * AU_M), quat: v.quat, fov: viewFov, throttle: st.throttle, hands: st.hands });
   pl.surf = { body: i, floor: d?.there ? 0 : waitAt(R), least: 3 / AU_M,
     height: (rel) => { const v = rel.map((x) => x * AU_M); return (d?.planet ? d.heightOver(v) : heightAbove(back, v)) / AU_M; },
+    low: d?.planet && { get on() { return d.lowFlight.on; }, pull: d.lowFlight.pull, fly: (t, throttle, boost) => { const to = d.lowFlight.fly(t, throttle, boost); return { ...to, rel: to.pos.map((x) => x / AU_M), speed: to.speed / AU_M }; } },
     guide: (v, t, speed) => { const to = d?.guide(as(v), t, speed * AU_M); return to && { ...to, rel: to.pos.map((x) => x / AU_M), speed: to.speed / AU_M }; } };
+  if (d?.planet) lowFrame(d, pl, R, as);
   if (d?.planet) ground = d.fly(as({ rel: st.rel, quat: pl.quat }), dt) ?? ground;
 }
 // the measured ground that is nearest to the ship, once it comes near enough for it to be seen
@@ -1979,6 +1985,43 @@ function measureBelow(p, rel, back) {
   measure(goal.dir).then((q) => { if (q && surface.descent.planet === p && !d.landing) d.setPlace(q); });
 }
 let heldAt = null, warned = false;
+// Low flight (src/game/lowflight.js): it begins by itself for whoever steers close above the ground, and ends high up, or
+// as soon as the ship has somewhere to go (also down to the landing: L). wanted: from here on, whether somebody steers or not
+const lowNow = () => (craft.local && !onSurface && surface?.descent.lowFlight.on ? surface.descent.lowFlight : null);
+let lowWanted = null, lowTold = false;
+function lowFrame(d, pl, R, as) {
+  const st = pl.state, low = d.lowFlight, bound = st.aim >= 0 || !!st.far;
+  if (low.on) { if (bound || d.tooHigh) endLow(d, pl); return; }
+  if (bound) lowWanted = null;
+  if (lowWanted?.heightM) {        // (put there by lowOver: it waits high up until the ground is known)
+    st.speed = 0; if (!d.there || !d.ready || measuring) return; const h = d.heightOver(st.rel.map((v) => v * AU_M)) - lowWanted.heightM, l = Math.hypot(...st.rel) * AU_M;
+    for (let k = 0; k < 3; k++) st.rel[k] *= 1 - h / l; st.speed = 0.6 * lowWanted.throttle * fastest(R) / AU_M; lowWanted.heightM = 0; d.lower(h); }
+  if (bound || !d.canSkim() || !(lowWanted || (st.hands < 1.5 && st.throttle > 0.02))) return;
+  if (!d.skim(as({ rel: st.rel, quat: pl.quat }), st.speed * AU_M)) return;
+  const m = low.model.state.P; for (let k = 0; k < 3; k++) st.rel[k] = m[k] / AU_M;
+  if (lowWanted?.follow) low.follow(lowWanted.follow); lowWanted = null; emitApi('lowflight', { on: true, body: bodyName(st.nearest) });
+  if (!lowTold) { lowTold = true; toast(touch?.on ? 'Low flight. The stick steers, Hold height follows the hills, Land takes you down.' : 'Low flight. Arrows or A / D steer, G holds the height above the hills, Q / E roll, L lands.', 7); }
+}
+// Low above a place of the Solar system at once, without the way there. holdM: metres above every hill, or null
+async function lowOver(i, { lat, lon }, { headingDeg = 0, heightM = 300, holdM = null, throttle = 0.5, day = false } = {}) {
+  if (vr.state.presenting) return false; if (onSurface) leaveSurface(); if (sight.on) setEarth(false); setShip(false); const token = landing = {}, near = i === solar.EARTH ? placeInReach(lat, lon) : null; ensureToday();
+  await Promise.all([i === solar.EARTH ? solar.earthMaps : i === solar.MARS ? solar.marsMaps : solar.mapped(i), readySurface(), near && measure(near.dir)]); if (token !== landing || onSurface || craft.on || !solar.sim.alive[i]) return false;
+  if (!solar.owns) solar.take(new THREE.Vector3(1, 1, 1)); endDescent(); solar.settle();
+  if (day && i === solar.EARTH) { const e = 3 * i, q = solar.sim.pos, now = solar.dateMs(), t = daylightAt(now, lat, lon, [q[0] - q[e], q[2] - q[e + 2], q[e + 1] - q[1]]); if (t !== now) solar.setDate(t); }
+  setShip(true); if (craft.local !== 'sun') return false;
+  const { globe, R } = planetFor('sun', i), put = (a, o) => { const u = onMap(a, o); return globe.map((r) => r[0] * u[0] + r[1] * u[1] + r[2] * u[2]); }, h = headingDeg * RAD, e = 1e-4;
+  const at = put(lat, lon), to = put(lat + e * Math.cos(h), lon + e * Math.sin(h) / Math.max(0.05, Math.cos(lat * RAD))), nose = new THREE.Vector3(...to).sub(new THREE.Vector3(...at)).normalize(), up = new THREE.Vector3(...at).normalize();
+  const k = (Math.hypot(...at) + 0.004 * R + 9000) / Math.hypot(...at) / AU_M; solar.pilot.place(i, at.map((v) => v * k), new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), nose, up)));
+  solar.pilot.state.throttle = throttle; lowWanted = { follow: holdM, heightM, throttle }; return true;
+}
+function endLow(d, pl) {
+  const to = d.lowFlight.end(); if (!to) return; const st = pl.state; for (let k = 0; k < 3; k++) st.rel[k] = to.pos[k] / AU_M;
+  pl.quat.copy(to.quat); st.speed = to.speed / AU_M; st.hands = 9; emitApi('lowflight', { on: false, body: bodyName(st.nearest) });
+}
+function holdHeight(h) {
+  const low = lowNow(); if (!low) return null; const was = low.state.followM, now = low.follow(h === undefined ? (was === null ? true : null) : h);
+  toast(now === null ? 'Free flight again.' : `Holding ${Math.round(now)} m above whatever is down there. ${touch?.on ? 'The stick' : 'Up and down'} changes it.`, 4); return now;
+}
 function endDescent() {
   surface?.setEclipse(null);
   if (surface?.descent.planet && !onSurface) surface.descent.close();
@@ -2468,8 +2511,9 @@ function surfaceFrame(dt) {
 }
 function updateLocalShipHud() {
   const L = LL(), st = L.pilot.state, kms = Math.abs(st.speed) * AU_KM;
-  timeEl.textContent = `Spaceship · ${fmtPace(kms)}`;
-  speedEl.textContent = cruiseLine(st.throttle, st.boost);
+  const low = lowNow()?.state, m = low && Math.round(low.heightM);
+  timeEl.textContent = low ? `${Math.round(low.speedMs * 3.6).toLocaleString('en')} km/h · ${m} m up` : `Spaceship · ${fmtPace(kms)}`;
+  speedEl.textContent = low ? `low flight (invented drive) · throttle ${Math.round(Math.max(0, st.throttle) * 100)} %${st.boost ? ' · boost ×2' : ''}${low.followM ? ` · holding ${Math.round(low.followM)} m` : ''}${low.pullUp ? ' · pulling up' : ''} · ${meter.fps.toFixed(0)} fps` : cruiseLine(st.throttle, st.boost);
   const near = { name: bodyName(st.nearest) }, rows2 = [['Height above ' + near.name, fmtKm(st.alt * AU_KM)], ['Speed', fmtPace(kms)], ['Moving along with', bodyName(st.ref)]];
   if (st.aim >= 0) {
     const P = L.pilot.position([0, 0, 0]), B = L.bodyAU(st.aim, tmpA);
@@ -2486,6 +2530,7 @@ function updateLocalShipHud() {
   infoEl.innerHTML = `<h2>On board</h2><table>${rows2.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`;
   const close = st.alt < 0.1 * L.radiusAU(st.nearest) && st.nearest > 0;
   eventEl.textContent = performance.now() < toastUntil ? toastText
+    : low ? (st.throttle < 0.03 && low.speedMs < 5 ? hint('Hovering. W: throttle up.') : '')
     : close ? hint(`${near.name} below: fly down to land (the drive slows down by itself), or press L.`)
       : st.speed === 0 && st.throttle === 0 ? hint('Engines idle. W or the wheel: throttle up; click a name to turn towards it.') : '';
 }
@@ -2875,7 +2920,7 @@ function frame(now, xrFrame) {
   pizza.frame(dtReal);
   if (craft.on && !vr.state.presenting) {
     shipView ??= createShipView();
-    shipView.render(renderer, camera.aspect, dtReal, showShip, shipInfo?.thrust, 1 - smooth(120, 700, ground.alt), pizza.cargo);
+    shipView.render(renderer, camera.aspect, dtReal, showShip, shipInfo?.thrust, lowNow() ? 1 : 1 - smooth(120, 700, ground.alt), pizza.cargo);
   }
   // the ground has a picture of its own (surface/post.js): the more of it one sees, the less is done here
   if (picture?.on) picture.end({ k: 1 - ground.fade, glow: (0.55 - 0.43 * (holeInfo?.near ?? 0)) * (1 - 0.88 * smooth(0.04, 0.12, glare?.front ? glare.r : 0)), most: glare || nearSun ? 40 : 7, sun: glare, time: now / 1000 });
@@ -2946,7 +2991,7 @@ const { api, emit: emitApi } = createApi({
       missions: MISSIONS.map((m) => ({ id: m.id, text: m.text, done: !!m.done })),
       gravity: api.gravity(), course: trip ? trip.name : course?.name ?? null,
       nearby: onSurface && surface ? surface.nearby(60).slice(0, 12) : null,
-      lander: byHand.hand?.state ?? null, landings: progress.summary, expedition: expedition.open ? expedition.state : null,
+      lowFlight: lowNow()?.state ?? null, lander: byHand.hand?.state ?? null, landings: progress.summary, expedition: expedition.open ? expedition.state : null,
       pets: (onSurface && surface?.pets) || null,
       rover: (onSurface && surface?.rover) || null,
       at: (onSurface && surface?.active && surface.at) || null,
@@ -2979,7 +3024,14 @@ const { api, emit: emitApi } = createApi({
   expedition: (what) => (what === undefined ? expedition.state : what === true ? setOut() : what === false ? expedition.giveUp() : expedition.buy(what)),
   performance: (on) => { if (on !== undefined) smoothness.open(!!on); return smoothness.report(); },
   byHand: (on) => landByHand(on),
-  steer: (how) => byHand.hand?.control(how) ?? false,
+  steer: (how) => (lowNow() ? lowNow().control(how) : byHand.hand?.control(how) ?? false),
+  lowFlight(on, { holdM = null, lat, lon, body = 'Earth', ...how } = {}) {
+    const low = lowNow(); if (on === undefined) return low?.state ?? null;
+    if (on && lat !== undefined) { const i = solar.indexOf(body), to = i > 0 && (i === solar.EARTH || BODIES[i]?.name in WORLDS) && solar.sim.alive[i] ? earthPoint({ lat, lon }) : null; if (to) lowOver(i, to, { holdM, ...how }); return !!to; }
+    if (!craft.local || onSurface) return false;
+    if (!on) { lowWanted = null; if (!low) return false; endLow(surface.descent, LL().pilot); LL().pilot.state.throttle = 0; return true; }
+    if (low) { if (holdM !== null) low.follow(holdM); return true; } endTrip(); const st = LL().pilot.state; st.aim = -1; st.far = null; lowWanted = { follow: holdM }; return !!surface?.descent.canSkim();
+  },
   oops: (on) => oops(on),
   revenge: () => plutosRevenge(),
   terraform: (year, { seconds = null } = {}) => terraform(year, seconds),
@@ -3066,10 +3118,11 @@ function startIdea(id) {
 const ideas = createIdeas({ root: document.getElementById('ideas'), buttons: [...document.querySelectorAll('.ideas-button')], storage: () => window.localStorage, start: startIdea, fingers: () => !!touch?.on });
 touch = createTouch({
   canvas: renderer.domElement, forced: query.has('touch') ? query.get('touch') !== '0' : null,
-  move: (x, y) => { if (onSurface) surface?.stick(x, y); else byHand.hand?.stick(x, y); }, look: (dx, dy) => { if (onSurface) surface?.look(dx, dy); else byHand.hand?.turn(-0.006 * dx); },
+  move: (x, y) => { if (onSurface) surface?.stick(x, y); else if (lowNow()) lowNow().stick(x, y); else byHand.hand?.stick(x, y); }, look: (dx, dy) => { if (onSurface) surface?.look(dx, dy); else if (lowNow()) lowNow().look(dx, dy); else byHand.hand?.turn(-0.006 * dx); },
   state() {
     if (onSurface) { const c = surface?.active ? surface.can : {}; return { mode: surface?.rover?.driving ? 'drive' : 'walk', use: c.use, scan: c.scan, takeoff: c.takeoff, call: c.callrover, callship: c.callship, carrying: c.drop }; }
     if (byHand.flying) return { mode: 'lander' };
+    if (lowNow()) return { mode: 'low', holding: lowNow().state.followM !== null, weapon: galaxyWeapon ? 'Pulse' : 'Laser' };
     if (craft.on) return { mode: 'ship', byhand: byHand.offered && !byHand.armed, local: !!craft.local, near: !!craft.local && LL().pilot.state.nearest > 0, weapon: galaxyWeapon ? 'Pulse' : 'Laser', beacon: beacon.active, sideways: craft.local === 'sun' && !lateral.on && !lateral.away && !histories.on };
     return { mode: sight.on ? 'earth' : 'space', paused: params.paused };
   },

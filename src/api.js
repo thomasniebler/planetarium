@@ -19,6 +19,10 @@ import { research } from './solar/research-client.js';
 //   planetarium.byHand(true)       → land the ship yourself: possible once the ship heads for a landing site (some kilometres up); from about 130 m on it is yours. false: back to the autopilot
 //   planetarium.steer({ x, y, thrust, turn, seconds }) → then: lean right / forwards (-1..1), engine (0..1); { auto: true, seconds: 60 } lets a few lines of code do it.
 //                                    where().lander has { heightM, sinkMs, driftMs, fuel (0..1), offM, thrust, bumps } meanwhile, where().landings the best so far on every world
+//   planetarium.lowFlight(true, { holdM: 60 }) → fly close above the ground like an aeroplane (below about 1400 m, or as soon as the ship gets there), here 60 m above every hill;
+//                                    lowFlight(true, { body: 'Mars', lat: -9, lon: -70, headingDeg: 90, heightM: 300 }) starts there at once (Earth, Mars and the other mapped worlds);
+//                                    lowFlight(false) ends it, lowFlight() tells { heightM, speedMs, topMs, followM, climb, bank, pullUp, metres } (also in where().lowFlight), or null.
+//                                    throttle(1) and steer({ x, y, turn, seconds }) fly: x right, y up (-1..1), turn 1 or -1 a roll. land('Mars') goes down. Events: lowflight { on, body }
 //   planetarium.expedition(true)   → sets out into the unknown from an orbit round the Earth (or goes on with a trip that was put aside); then fly and land as always,
 //                                    act('scan') looks for finds, which are in where().nearby from then on ('find', 'ruin'): walkTo('find'), act('use'). Near the ship they are
 //                                    stowed and the air is refilled; land on the Earth to cash in. expedition(false) gives up, expedition('tank' | 'fuel' | 'bag' | 'scanner') buys equipment at home
@@ -141,6 +145,8 @@ export function createApi(adapter) {
     pick: (x, y) => adapter.pick(Number(x), Number(y)),
     byHand: (on = true) => adapter.byHand(!!on),
     steer: (how = {}) => adapter.steer({ ...(how?.auto && { auto: true }), ...Object.fromEntries(['x', 'y', 'thrust', 'turn', 'seconds'].filter((k) => Number.isFinite(how?.[k])).map((k) => [k, how[k]])) }),
+    lowFlight: (on, how = {}) => adapter.lowFlight(on === undefined ? undefined : !!on, { holdM: how?.holdM > 0 ? Number(how.holdM) : null, ...(how?.body && { body: String(how.body) }),
+      ...Object.fromEntries(['lat', 'lon', 'headingDeg', 'heightM', 'throttle'].filter((k) => Number.isFinite(how?.[k])).map((k) => [k, how[k]])) }),
     expedition: (what) => adapter.expedition(typeof what === 'boolean' ? what : what === undefined ? undefined : String(what)),
     gravity: () => adapter.gravity(),
     throttle: (v) => adapter.throttle(Number(v)),
