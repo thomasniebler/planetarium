@@ -307,6 +307,9 @@ or dwarf planet – and on to other stars and land on their planets too.
   courtesy thrusters help), click the view for mouse look. F or a click fires the laser pistol, E picks up or talks, G drops,
   P takes a dump, H drinks, T takes off when you stand next to the ship. Gas giants get a floating platform over the clouds
   (mind the gap). Invented animals live on the living worlds (see *Creatures* below).
+- **Würzburg in a tube** (invented, on the measured map): **U** on foot or in the rover, *Roll up Würzburg* among the ideas, `?tube`, or `planetarium.rollUp(true)`.
+  4.6 by 6 km of the town roll up round you in 15 seconds, until the fortress hangs overhead and the Main flows in a circle. The piece of the map was chosen so that the river meets itself at the seam;
+  the hills there are off by 25 m on average, which is left as a cliff with a strip that says where to put the glue. Only the picture is bent (`src/surface/tube.js`): walking, houses, light and shadows stay flat.
 - **Creatures** (`src/surface/creature*.js`): every living world has up to three species of its own from six builds (grazers, runners, crawlers,
   long-legged giants, colossi, hoppers), about seven in ten also have something that hunts (stalker, spider or serpent), plus gliders where the air is thick
   enough; gas giants have drifting bells. A species is a set of dice rolls turned into bones and muscles; the skin is the surface of
@@ -464,7 +467,7 @@ planetarium.events()          // the last 200 events
 - Works without a GPU: detects CPU rendering and lowers texture size and resolution automatically
 - Sizes are magnified by default ("Body size ×"); set it to 1 for true scale.
 
-URL options: `?walk` (start on foot in Würzburg; `?walk=28,86.9`: anywhere on the Earth, degrees north and east), `?alps` (start below the Grossglockner), `?focus=Saturn`, `?tex=0.5` (texture scale), `?quality=low|high`, `?graphics=high|standard` (level of graphics; by default High with a graphics card of its own, Standard on phones and laptops, also a switch in the panel that is remembered in `localStorage`), `?fps` (frame rate panel with a text to copy), `?picture=0` (space without the HDR pass), `?steady=0` (flight to the ground without the smoothing over several pictures), `?speed=1` (log10 days/s), `?paused`,
+URL options: `?walk` (start on foot in Würzburg; `?walk=28,86.9`: anywhere on the Earth, degrees north and east), `?alps` (start below the Grossglockner), `?tube` (Würzburg, rolled up), `?focus=Saturn`, `?tex=0.5` (texture scale), `?quality=low|high`, `?graphics=high|standard` (level of graphics; by default High with a graphics card of its own, Standard on phones and laptops, also a switch in the panel that is remembered in `localStorage`), `?fps` (frame rate panel with a text to copy), `?picture=0` (space without the HDR pass), `?steady=0` (flight to the ground without the smoothing over several pictures), `?speed=1` (log10 days/s), `?paused`,
 `?sun2` (second Sun), `?oops`, `?revenge`, `?eclipse=Spain`, `?terraform` (or `?terraform=400`), `?pizza`, `?glass`, `?photon` (or `?photon=7`, always the same walk), `?focus=Starman`, `?meteors=one|all`, `?iau=7`, `?sky`, `?lat=…&lon=…`, `?swarm` (with `?scenario=1…4`, `?period=long`, `?algo=NH`, `?metric=…`).
 
 ## Milky Way

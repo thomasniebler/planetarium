@@ -67,8 +67,8 @@ function shapes() {
 
 // at: from placeAt; H: height of the ground. Returns what surface.js and car.js need. The houses are put up in squares of
 // CHUNK metres: those within reach of (x, z), nearest first, and those far behind are taken down again (update).
-// near: up to which distance the surveyed shapes are drawn, m
-export function createTown({ at, H, low, cloudU = {}, seed = 1, walls = null, x = 0, z = 0, near = 1000 }) {
+// near: up to which distance the surveyed shapes are drawn, m; far: how far (cx, cz) is from (x, z) (in the tube, surface/tube.js, there is a shorter way round)
+export function createTown({ at, H, low, cloudU = {}, seed = 1, walls = null, x = 0, z = 0, near = 1000, far = (cx, cz, x, z) => Math.hypot(cx - x, cz - z) }) {
   const group = new THREE.Group(), geo = shapes(), [wallM, roofM] = ['wall', 'roof'].map((k) => (walls ? fineMaterial(k, cloudU, walls) : material(k, low, null, cloudU)));
   const reach = low ? 3500 : 9000, fine = low ? 1200 : 4500, trims = walls ? 700 : 0, true_ = walls ? near : 0, chunks = new Map(), grid = new Map(), taken = new Set(); let list = [], job = null, look = 0;
   const [realWall, realRoof] = walls ? ['wall', 'roof'].map((k) => fineMaterial(k, cloudU, walls, true)) : [], cores = [], solid = new Map();
@@ -191,7 +191,7 @@ export function createTown({ at, H, low, cloudU = {}, seed = 1, walls = null, x 
   function next(x, z) {
     let best = null, d = Infinity;
     for (const c of chunks.values()) {
-      const e = Math.max(0, Math.hypot(c.x - x, c.z - z) - 0.7 * CHUNK), want = e < true_ && known(c) ? 3 : e < fine ? 2 : e < reach ? 1 : 0;
+      const e = Math.max(0, far(c.x, c.z, x, z) - 0.7 * CHUNK), want = e < true_ && known(c) ? 3 : e < fine ? 2 : e < reach ? 1 : 0;
       if (c.up && e > reach + 1500) { fell(c); continue; }
       if (c.level === 3 && e > true_ + 400) c.level = 0;      // (far behind: boxes will do again)
       if (want > c.level && e < d) { d = e; best = [c, want]; }
