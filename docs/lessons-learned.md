@@ -541,3 +541,13 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Decision: bend the aim, not the flight.** The pilot flies straight at a body's centre and lands where it arrives. Now it is given another point to steer at while it is between 30 and 1.2 radii away. That needs no new flight mode, and any touch on the stick ends it as before.
 - **Trap: a state that can vanish between two steps.** Giving up an expedition makes `where().expedition` null; a hint that read the bag then threw in every frame, ahead of the ground's own update. Codex found it, the play-through had not. A step's test must survive every state, not only the one it is meant for.
 - *Not covered:* a real graphics card, a real phone, and whether new visitors read the card at all.
+
+## 2026-12-26 · LL-69: The journey of a particle of light (Claude)
+
+- **What:** a random walk out of the Sun, eight minutes to the Earth, over the old bridge in Würzburg into the eye of a tourist, who blinks. One card leads through it.
+- **Decision: the true page wherever it can be.** Only the Sun's inside and the eye are pictures of their own. In between, the ship's pilot (LL-12) is the camera: it is placed on the straight line from the Sun to the bridge, in true scale, and the landing builds the town behind a white veil. So the planets, the Sun's height over the town and the 8:08 minutes of today are right without anybody setting them.
+- **Decision: time is stretched at both ends.** At a steady pace the Earth is a dot until the last twentieth of a second. The clock on the card always shows light's real time and how much faster or slower the picture runs.
+- **Trap: the way to an eye has things on it.** First a saint's statue stood between the Sun and the tourist, then a lamp post. The tourist's place is now searched along the bridge for a free line towards the Sun, and that depends on the hour.
+- **Trap: nobody stands still.** The place of the eye taken from the resting body was a hand's breadth off, because standing people sway. The eye is now carried by the head bone of the movement just drawn, and its skin matches the tourist's.
+- **Trap: on a tall screen the card covers what the camera aims at.** The aim is raised by a third of half the height, in space, on the ground and in the eye alike.
+- *Not covered:* a real graphics card, a real phone, a headset, the full eight minutes in real time. The 170,000 years (Mitalas & Sills 1992) are quoted from memory; only the reference could be found, not the text.
