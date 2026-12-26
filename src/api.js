@@ -25,11 +25,12 @@ import { research } from './solar/research-client.js';
 //                                    throttle(1) and steer({ x, y, turn, seconds }) fly: x right, y up (-1..1), turn 1 or -1 a roll. land('Mars') goes down. Events: lowflight { on, body }
 //   planetarium.expedition(true)   → sets out into the unknown from an orbit round the Earth (or goes on with a trip that was put aside); then fly and land as always,
 //                                    act('scan') looks for finds, which are in where().nearby from then on ('find', 'ruin'): walkTo('find'), act('use'). Near the ship they are
-//                                    stowed and the air is refilled; land on the Earth to cash in. expedition(false) gives up, expedition('tank' | 'fuel' | 'bag' | 'scanner') buys equipment at home
+//                                    stowed and the air is refilled; land on the Earth to cash in: land('Earth') then goes to Würzburg, where the finds are on show ('exhibit' in where().nearby, act('use') reads the plate). expedition(false) gives up, expedition('tank' | 'fuel' | 'bag' | 'scanner') buys equipment at home
 //   planetarium.expedition()       → { on, paused, points, total, rank, trips, tasks, gear }, on a trip also { fuel, fuelMax, homeCost, aboard, worlds }, on foot { oxygenS, bag, world }
 //   planetarium.gravity()          → { ms2, g, sources: [{ name, ms2, share }], tidalMs2 }: the gravity acting here
 //   planetarium.stop()             → engines off
 //   planetarium.fire()             → the laser, straight ahead
+//                                    where().guide: the hint on the page for the idea or first expedition under way { idea, step, of, text, distM }, or null
 //   planetarium.walk({ forward, right, turn, dive, jump, seconds }) → on a surface: walk for a while (dive: 1 down in water, -1 up)
 //   planetarium.walkTo('ship')     → on a surface: walk to a thing from where().nearby (an id or a kind: ship, crate, sage, alien, person, animal)
 //   planetarium.act('shoot' | 'use' | 'takeoff') → on a surface: the same as the keys
@@ -68,6 +69,9 @@ import { research } from './solar/research-client.js';
 //   planetarium.pizza()            → take a pizza to somebody hovering at the black hole (invented; the three clocks are computed). From anywhere: the ship flies to the
 //                                    pizzeria first. Then throttle(1), and throttle(0) in time; where().pizza has { phase, customer, radii, distance (in Schwarzschild
 //                                    radii), speedC, minutes: { pizzeria, courier, customer }, bill }. pizza(false) cancels
+//   planetarium.photon(true)       → you are a particle of light: a random walk out of the Sun, straight to the Earth, into an eye on the old bridge in Würzburg (or a number: always the same walk).
+//                                    photon('push' | 'skip' | 'back' | 'real' | 'again' | 'stay'): push outwards, skip ahead, look back or ahead, real time on or off, once more, get off in Würzburg; photon(false) ends it.
+//                                    photon() tells { act: sun, space, air, ground, eye or end, seed, pushes, radius, years, seconds, ofSeconds, kmToGo, realTime } (also in where().photon), or null
 //   await planetarium.parallel(2)  → on board, among the planets: into a neighbouring Solar system where Jupiter has weighed something else for a year
 //                                    (invented; w = -1, 1, 2 or 3); resolves to where().universe: { w, name, massFactor, since, fell, left }. Rejects if the body the ship
 //                                    is at does not exist there, unless { elsewhere: true } is given
@@ -118,7 +122,7 @@ import { research } from './solar/research-client.js';
 //   planetarium.lever(0)           → in the workshop: the gravity lever, -1 to 3 times normal. It holds in there, for the real planets and for the galaxies, also after leaving; false elsewhere
 //   planetarium.phobos(true)       → Phobos comes too close to Mars, is torn apart by its pull and becomes a ring; false puts it back. phobos() tells { act: in, heap or ring,
 //                                    seconds, distanceKm, loose, bondsLeft, boulders }, or null (also in where().phobos). Events: phobos (what: start, heap, breaks with km, ring, done, failed)
-//   planetarium.on('land', cb)     → events: phobos (as above), collision (what: start, pass, merged, dark-matter-deleted, dark-matter-back, end), land (body, system; by hand also byHand: { grade: feather, good, rough or crash, points, sinkMs, driftMs, offM, fuel, bumps, record, first }), takeoff, jump, arrive, destroyed, supernova, mission, system, say, encounter (step, rule; step null: closed), oops, revenge, fling (as above), impact (body, into, kmS, left: share of the mass in the largest piece, pieces), pizza (what: 'pickup' or 'delivered'; then customer, free, thrown, kilotons, pizzaC, minutes, complaint), universe (w, name; w 0: home), history (id, name, myr; id home: back), sunlife (age, or on: false), engulfed (body: a planet ends in the old Sun), fine, objection, summit (name, heightM, invented), lift (to: platform, plaza or rim), caught (by), expedition (what: start, site, find, stowed, air, faint, leak, tow, home, over; home has points, pay, finds, tasks, rank), kidnap (name, species), remark (a Lanterner said something: name, text, about, stance, ai: true if a language model wrote it),
+//   planetarium.on('land', cb)     → events: phobos (as above), talk (body, who, name), collision (what: start, pass, merged, dark-matter-deleted, dark-matter-back, end), land (body, system; by hand also byHand: { grade: feather, good, rough or crash, points, sinkMs, driftMs, offM, fuel, bumps, record, first }), takeoff, jump, arrive, destroyed, supernova, mission, system, say, encounter (step, rule; step null: closed), oops, revenge, fling (as above), impact (body, into, kmS, left: share of the mass in the largest piece, pieces), photon (what: born, out, air, ground, eye, absorbed with years and pushes, closed), pizza (what: 'pickup' or 'delivered'; then customer, free, thrown, kilotons, pizzaC, minutes, complaint), universe (w, name; w 0: home), history (id, name, myr; id home: back), sunlife (age, or on: false), engulfed (body: a planet ends in the old Sun), fine, objection, summit (name, heightM, invented), lift (to: platform, plaza or rim), caught (by), expedition (what: start, site, find, stowed, air, faint, leak, tow, home, over; home has points, pay, finds, tasks, rank), kidnap (name, species), remark (a Lanterner said something: name, text, about, stance, ai: true if a language model wrote it),
 //                                    visitors (online, name), room, came, left, emote (name, what)
 export function createApi(adapter) {
   const listeners = new Map();
@@ -189,6 +193,7 @@ export function createApi(adapter) {
     terraform: (year = 1000, how = {}) => adapter.terraform(Number(year), { seconds: how?.seconds >= 0 ? Number(how.seconds) : null }),
     bench: (what) => adapter.bench(what === undefined || typeof what === 'boolean' || typeof what === 'number' ? what : String(what)),
     pizza: (on = true) => adapter.pizza(!!on),
+    photon: (what) => adapter.photon(['boolean', 'number', 'undefined'].includes(typeof what) ? what : String(what)),
     sunLife: (age) => adapter.sunLife(age),
     backstage: (on) => adapter.backstage(on === undefined ? undefined : !!on),
     lever: (g) => adapter.lever(Number(g)),

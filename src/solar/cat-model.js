@@ -98,7 +98,7 @@ export async function loadCat({ renderer, LOW, HIGH, LOG_V, LOG_F, base = import
         if (h > 0.0) { if (bare > 0.5) discard; float tall = (0.62 + 0.38 * s.g) * (0.80 + 0.35 * tuft.r), need = mix(0.06, 0.80, pow(h / tall, 0.85)); if (h > tall) discard; a = clamp((s.r - need) / max(fwidth(s.r), 0.06) + 0.5, 0.0, 1.0); if (a < 0.08) discard; }
         vec3 c = texture2D(tCoat, vU).rgb; c *= 0.82 + 0.36 * s.g; c = mix(c, c * c * 1.3 + c * 0.25, 0.35 * (1.0 - h) * (1.0 - bare));
         vec3 N = normalize(vN), T = normalize(vT), V = normalize(uEye - vP), L = uSunL; float nl = dot(N, L), tl = dot(T, L), tv = dot(T, V);
-        float sun = shadeAt(vP + N * (0.006 + 0.5 * l), 0.0035) * ballShade(vP), deep = mix(mix(0.34, 1.0, pow(h, 0.7)), 1.0, bare), open = vH.z;
+        float sun = shadeAt(vP + N * (0.006 + 0.5 * l), 0.0035) * ballShade(vP), deep = mix(mix(mix(0.42, 0.66, brief), 1.0, pow(h, 0.7)), 1.0, bare), open = vH.z;
         float wrap = clamp((nl + 0.28) / 1.28, 0.0, 1.0), hair = sqrt(max(0.0, 1.0 - tl * tl)); float diff = wrap * mix(1.0, 0.55 + 0.6 * hair, 1.0 - bare) * mix(0.35, 1.0, step(0.0, nl)*1.0 + (1.0 - step(0.0, nl)) * (1.0 + nl / 0.28));
         float gl = sqrt(max(0.0, 1.0 - tv * tv)) * hair - tl * tv, shine = pow(clamp(gl, 0.0, 1.0), 42.0) * 0.16 * h; float rim = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0);
         vec3 col = c * diff * sun * deep * 1.42 * mix(0.6, 1.0, open) + vec3(1.0, 0.93, 0.82) * shine * sun * wrap;
@@ -118,12 +118,13 @@ export async function loadCat({ renderer, LOW, HIGH, LOG_V, LOG_F, base = import
   }
 
   // --- eyes: a ball with an iris behind glass, and a slightly larger one for the lids ------------------------------------------
-  const ballGeo = new THREE.SphereGeometry(1, 48, 32), eyes = [1, -1].map((side) => {
-    const u = { ...light, ...eyeIn, uGaze: { value: v3([0, 0, 1]) }, uSlit: { value: 0.12 }, uShine: { value: 0 }, uLids: { value: new THREE.Vector2(0.5, -0.7) }, uAt: { value: new THREE.Vector4() }, uHead: { value: B.head }, uSide: { value: side } };
-    const VS = (r) => `${LOG_V} uniform mat4 uHead; uniform vec4 uAt; varying vec3 vD, vP; void main() { vD = position; vP = (uHead * vec4(uAt.xyz + position * uAt.w * ${r}, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(vP, 1.0);
+  const ballGeo = new THREE.SphereGeometry(1, 48, 32), lidGeo = new THREE.InstancedBufferGeometry(), LID = LOW ? 6 : 12; lidGeo.index = ballGeo.index; lidGeo.setAttribute('position', ballGeo.attributes.position); lidGeo.setAttribute('shell', new THREE.InstancedBufferAttribute(Float32Array.from({ length: LID }, (_, i) => i / (LID - 1)), 1)); lidGeo.instanceCount = LID;
+  const eyes = [1, -1].map((side) => {
+    const u = { ...light, ...eyeIn, uGaze: { value: v3([0, 0, 1]) }, uSlit: { value: 0.12 }, uShine: { value: 0 }, uLids: { value: new THREE.Vector2(0.5, -0.7) }, uAt: { value: new THREE.Vector4() }, uHead: { value: B.head }, uSide: { value: side }, tHair: { value: strand } };
+    const VS = (r) => `${LOG_V} uniform mat4 uHead; uniform vec4 uAt; uniform vec2 uLids; varying vec3 vD, vP; void main() { vD = position; vP = (uHead * vec4(uAt.xyz + position * uAt.w * ${r}, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(vP, 1.0);
       #include <logdepthbuf_vertex>
       }`;
-    const FS = (main) => `${LOG_F} uniform vec3 uEye, uGaze; uniform mat4 uHead; uniform vec2 uLids; uniform float uSlit, uShine, uSide; ${LIGHT} varying vec3 vD, vP; float hash(float x) { return fract(sin(x * 127.1) * 43758.5); }
+    const FS = (main) => `${LOG_F} precision highp sampler3D; uniform sampler3D tHair; uniform vec3 uEye, uGaze; uniform mat4 uHead; uniform vec2 uLids; uniform float uSlit, uShine, uSide; ${LIGHT} varying vec3 vD, vP; float hash(float x) { return fract(sin(x * 127.1) * 43758.5); }
       float n1(float x) { float i = floor(x), f = fract(x); return mix(hash(i), hash(i + 1.0), f * f * (3.0 - 2.0 * f)); }
       void main() {
         #include <logdepthbuf_fragment>
@@ -142,10 +143,13 @@ export async function loadCat({ renderer, LOW, HIGH, LOG_V, LOG_F, base = import
         vec3 Hh = normalize(uSunL + V); float s = max(dot(N, Hh), 0.0); col += vec3(1.0, 0.97, 0.9) * (pow(s, 1400.0) * 6.0 + pow(s, 90.0) * 0.07) * sun * uLit;
         vec3 rf = reflect(-V, N); float fr = 0.03 + 0.5 * pow(1.0 - max(dot(N, V), 0.0), 4.0); col += fr * (vec3(0.30, 0.20, 0.12) * smoothstep(0.05, -0.5, rf.y) + vec3(0.10, 0.14, 0.24) * smoothstep(-0.1, 0.8, rf.y)) * mix(0.4, 1.0, lid) * uLit;
         col += uShine * mix(vec3(0.75, 1.0, 0.30), vec3(0.35, 1.0, 0.55), R) * (exp(-R * 1.3) * 1.5 * smoothstep(1.02, 0.86, R)) * (0.35 + 0.65 * pupil);`) }));
-    const lids = new THREE.Mesh(ballGeo, new THREE.ShaderMaterial({ uniforms: u, side: THREE.DoubleSide, vertexShader: VS('1.035'), fragmentShader: FS(/* glsl */ `
-        float tip = 0.22 * uSide * d.x, el = asin(clamp(d.y - tip, -1.0, 1.0)), up = uLids.x - 0.45 * d.x * d.x, lo = uLids.y + 0.45 * d.x * d.x; float e = max(el - up, lo - el); if (e < 0.0 || d.z < -0.1) discard;
-        vec3 c = mix(vec3(0.045, 0.02, 0.015), mix(vec3(0.70, 0.40, 0.20), vec3(0.52, 0.24, 0.09), n1(d.x * 60.0 + el * 9.0)), smoothstep(0.05, 0.17, e)); float nl = clamp((dot(N, uSunL) + 0.25) / 1.25, 0.0, 1.0);
-        col = c * (nl * mix(0.2, 1.0, sun) * 1.05 + 0.08) * uLit;`) }));
+    // the lids wear fur like the skin round them, in shells of their own
+    const lids = new THREE.Mesh(lidGeo, new THREE.ShaderMaterial({ uniforms: u, side: THREE.DoubleSide, alphaToCoverage: true, vertexShader: VS('(1.035 + 0.06 * smoothstep(0.55, -0.05, uLids.x) + 0.11 * shell)').replace('varying vec3 vD', 'attribute float shell; varying float vS; varying vec3 vD').replace('vD = position;', 'vD = position; vS = shell;'), fragmentShader: FS(/* glsl */ `
+        vec3 root = normalize(d - vec3(uSide * 0.10, d.y > 0.0 ? 0.12 : -0.12, 0.0) * vS);
+        float tip = 0.22 * uSide * root.x, el = asin(clamp(root.y - tip, -1.0, 1.0)), bow = 0.45 * smoothstep(-0.2, 0.35, uLids.x) * root.x * root.x, sag = 0.10 * (1.0 - smoothstep(-0.2, 0.35, uLids.x)) * (1.0 - 1.6 * root.x * root.x), up = uLids.x - bow - sag, lo = uLids.y + bow - sag, e = max(el - up, lo - el); if (e < 0.0 || d.z < -0.1) discard;
+        vec2 s = texture(tHair, root * 1.25).rg; float edge = smoothstep(0.03, 0.12, e); if (vS > 0.0) { float tall = (0.5 + 0.5 * s.g) * edge; if (vS > tall || s.r < mix(0.06, 0.75, vS / tall)) discard; }
+        vec3 c = mix(vec3(0.045, 0.02, 0.015), vec3(0.76, 0.35, 0.14) * (0.82 + 0.36 * s.g), edge); float nl = clamp((dot(N, uSunL) + 0.28) / 1.28, 0.0, 1.0);
+        col = c * (nl * mix(0.12, 1.0, sun) * 1.35 * mix(0.60, 1.0, pow(vS, 0.7)) + 0.09) * uLit;`).replace('varying vec3 vD', 'varying float vS; varying vec3 vD') }));
     u.uAt.value.set(side * J.eye.x, J.eye.y, J.eye.z, file.at.eyeR); for (const m of [globe, lids]) m.frustumCulled = false; group.add(globe, lids); return u;
   });
 

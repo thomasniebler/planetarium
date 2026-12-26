@@ -20,3 +20,7 @@ body.backstage > :not(canvas):not(#workshop):not(#touch):not(script):not(dialog)
 body.touch #workshop .ws-says { bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 112px); font-size: 15px; }
 @media (max-height: 500px) { body.touch #workshop .ws-says { top: calc(max(12px, env(safe-area-inset-top)) + 58px); } }
 body.touch #workshop .ws-leave { display: none; }
+body.backstage #guide:not([hidden]) { visibility: visible; position: fixed; z-index: 23; top: calc(max(12px, env(safe-area-inset-top)) + 50px); left: max(14px, env(safe-area-inset-left)); width: min(340px, calc(100vw - 28px)); margin: 0; }
+@media (max-width: 760px) { body.backstage #guide:not([hidden]) { top: calc(max(12px, env(safe-area-inset-top)) + 104px); } }
+@media (max-height: 500px) { body.backstage #guide:not([hidden]) { top: calc(max(12px, env(safe-area-inset-top)) + 54px); width: min(300px, 40vw); } }
+body.touch.backstage:has(#guide:not([hidden])) #workshop .ws-says { top: auto; bottom: 200px; }

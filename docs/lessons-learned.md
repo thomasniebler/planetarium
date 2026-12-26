@@ -506,6 +506,7 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Decision: an animal from distance fields.** No free cat was good enough, and hands on a sculpting tool are not available here. `tools/cat/shape.py` describes her as smoothly joined shapes, colour and length of hair are functions of the same space, and a script makes the mesh. A correction ("the thigh further back") is one number and a minute of building.
 - **Decision: hair in a tiling 3D texture,** read at the place on the resting body. No unwrapping of the coat is needed for it, so no seams and no hair that changes its size at them. Short hair needs a second, finer reading, or it looks like popcorn.
 - **Trap: smooth joining webs what comes close.** Chest and forearm, thigh and elbow grew together with a skin that tore when the paw moved. Keep parts apart that move apart, and join with a small radius there.
+- **Trap: checked only from where the page's camera stands.** The first version looked right there and was wrong from behind, from the side and with her eyes shut: skin torn at the elbow, a coat of bars instead of stripes, lids like wood. Turn a model all the way round in plain light, near by and in every pose, before it goes live.
 - **Trap: a test that skips drawing skips the painters.** Replacing `renderer.render` by nothing while running time forward also stops the pictures of planets that are painted on the graphics card. Mars was a dark ball, in this test only. Draw the first seconds for real.
 - **Checked against the neighbours:** the cat after and before 18 other things (galaxies, landing, ship, billiards, oops, Phobos, the frontier, R), in both screen sizes.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates. She has no sound.
@@ -517,6 +518,7 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: the ship levels the ground it stands on.** Landed on the coordinates of the bridge, it raised a green island in the Main with the bridge buried in it. The ship now waits on a meadow 360 m away, and only the visitor is moved.
 - **Trap: one frame of running clock is enough.** Taking over the Solar system resumes the planets' clock. At 5 days per second one frame is hours, and the zoom came down on America instead of Franconia. Whoever needs a certain time of day has to hold the clock through every handover.
 - **Trap: a test that skips drawing skips the baking too.** To save time the test replaced `renderer.render` for the frames nobody looks at. The Earth's map is baked with the same function, so the Earth stayed plain blue. It looked like a bug of the page and was one of the test.
+- **Rule: walk round every model in daylight, at arm's length.** The first pictures only showed the way of the camera. From the side the bottle had corners, nothing had a shadow under it, and the parapet was a blur. Nine pictures from all sides showed it at once.
 - *Not covered:* a real phone, a real graphics card, frame rates, a headset (it refuses there).
 
 ## 2026-12-26 · LL-67: Light at 30 km/h (Claude)
@@ -531,12 +533,32 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: a photo taken from inside the camera's box is black.** Fast-forwarding tests without drawing hid it, because then every photo is empty.
 - *Not covered:* a real graphics card, a real phone, frame rates (up to six pictures of the town for one), a headset (it stays off there). People and cars are drawn where they are, not where their light set out, and walls do not stop the flash.
 
-## 2026-12-26 · LL-68: A workshop behind the sky (Claude)
+## 2026-12-26 · LL-68: Playing it like a visitor, then leading one (Claude)
+
+- **What:** first steps for every idea (`src/guide.js`), a tidier display, and a way home from an expedition that ends by day above Würzburg, where the finds are on show (`src/solar/approach.js`, `src/game/trophies.js`).
+- **Why:** every feature had been checked on its own and worked. Played from the front door, the gaps were between them: an idea started something and nobody said what to do with it, and a trip to Mars ended at night on an island in the Pacific.
+- **Decision: the hints watch, they do not drive.** Each step is a sentence and a test on `planetarium.where()` or an event. So a step counts however somebody got it done, and whoever goes elsewhere loses the card after four seconds. A test asks for steps for every new entry in `src/ideas.js`.
+- **Decision: bend the aim, not the flight.** The pilot flies straight at a body's centre and lands where it arrives. Now it is given another point to steer at while it is between 30 and 1.2 radii away. That needs no new flight mode, and any touch on the stick ends it as before.
+- **Trap: a state that can vanish between two steps.** Giving up an expedition makes `where().expedition` null; a hint that read the bag then threw in every frame, ahead of the ground's own update. Codex found it, the play-through had not. A step's test must survive every state, not only the one it is meant for.
+- *Not covered:* a real graphics card, a real phone, and whether new visitors read the card at all.
+
+## 2026-12-26 · LL-69: The journey of a particle of light (Claude)
+
+- **What:** a random walk out of the Sun, eight minutes to the Earth, over the old bridge in Würzburg into the eye of a tourist, who blinks. One card leads through it.
+- **Decision: the true page wherever it can be.** Only the Sun's inside and the eye are pictures of their own. In between, the ship's pilot (LL-12) is the camera: it is placed on the straight line from the Sun to the bridge, in true scale, and the landing builds the town behind a white veil. So the planets, the Sun's height over the town and the 8:08 minutes of today are right without anybody setting them.
+- **Decision: time is stretched at both ends.** At a steady pace the Earth is a dot until the last twentieth of a second. The clock on the card always shows light's real time and how much faster or slower the picture runs.
+- **Trap: the way to an eye has things on it.** First a saint's statue stood between the Sun and the tourist, then a lamp post. The tourist's place is now searched along the bridge for a free line towards the Sun, and that depends on the hour.
+- **Trap: nobody stands still.** The place of the eye taken from the resting body was a hand's breadth off, because standing people sway. The eye is now carried by the head bone of the movement just drawn, and its skin matches the tourist's.
+- **Trap: on a tall screen the card covers what the camera aims at.** The aim is raised by a third of half the height, in space, on the ground and in the eye alike.
+- *Not covered:* a real graphics card, a real phone, a headset, the full eight minutes in real time. The 170,000 years (Mitalas & Sills 1992) are quoted from memory; only the reference could be found, not the text.
+
+## 2026-12-26 · LL-70: A workshop behind the sky (Claude)
 
 - **What:** at the edge of the universe the sky is a painted canvas with a tear, and behind it lies the workshop of the planets, with a crew on its coffee break and a gravity lever that sets the real `gMult`.
 - **Decision: the room is drawn into the tear,** with the camera turned into the room's own metres (a metre in there is 200,000 kpc out here), only in the rectangle of the screen the tear covers. So one looks in before one flies in, and there is no cut. From inside, the universe is one still picture looked up by direction: drawing it live would cost a second scene per frame for something that does not visibly move.
 - **Gravity below zero was never tried before:** `Math.sqrt(g)` and `g ** 0.5` in displays and in the pull of the galaxies gave NaN. Whoever opens a slider to negative numbers has to look for roots first.
 - **Trap: compressed pictures come in blocks of 4 x 4.** KTX2 with other sizes fails only on some machines, with a GL error and a black surface.
 - **Trap: one box round two tables.** A rubber duck sat in the air between them. Take the obstacle from the model's own bounds, and look at every object from close by and from all sides: from the door the room looked finished, close up the tear was paper triangles.
+- **Trap: two rooms, two floors.** The canvas outside hung 1.65 m higher than the room drawn behind it, because one was placed at eye height and the other on the floor. It passed for a view until a second look: the picture in a window has to be checked against the window's own edge.
 - **Tear in cloth:** one ribbon that starts on the ragged edge and curls outwards by its arc length looks like cloth; a triangle per tooth looks like a Christmas tree. The way out has to be smoothed over the teeth, or the ribbon crosses itself.
 - *Not covered:* a real graphics card, a real phone, frame rates. In a headset one cannot go in.

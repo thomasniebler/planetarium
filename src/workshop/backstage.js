@@ -163,7 +163,7 @@ export function createBackstage({ renderer, scene, camera, level, picture, HDR, 
   function act() {
     const s = inside; if (!s) return false; const n = s.near; if (!n) return false;
     if (n.lever) { pull(nextNotch(host.gravity())); return true; }
-    if (n.who) { const { who, text } = room.people.talk(n.who); say(`${who} (${n.who.job}): “${text}”`, 9); return true; }
+    if (n.who) { const { who, text } = room.people.talk(n.who); say(`${who} (${n.who.job}): “${text}”`, 9); host.emit('backstage', { what: 'talk', who }); return true; }
     const i = s.said.get(n) ?? 0; s.said.set(n, i + 1); say(n.lines[i % n.lines.length], 8); return true;
   }
   const FEET = new THREE.Vector3(), look = new THREE.Vector3(), side = new THREE.Vector3(), wish = new THREE.Vector3();
