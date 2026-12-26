@@ -517,6 +517,7 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: the ship levels the ground it stands on.** Landed on the coordinates of the bridge, it raised a green island in the Main with the bridge buried in it. The ship now waits on a meadow 360 m away, and only the visitor is moved.
 - **Trap: one frame of running clock is enough.** Taking over the Solar system resumes the planets' clock. At 5 days per second one frame is hours, and the zoom came down on America instead of Franconia. Whoever needs a certain time of day has to hold the clock through every handover.
 - **Trap: a test that skips drawing skips the baking too.** To save time the test replaced `renderer.render` for the frames nobody looks at. The Earth's map is baked with the same function, so the Earth stayed plain blue. It looked like a bug of the page and was one of the test.
+- **Rule: walk round every model in daylight, at arm's length.** The first pictures only showed the way of the camera. From the side the bottle had corners, nothing had a shadow under it, and the parapet was a blur. Nine pictures from all sides showed it at once.
 - *Not covered:* a real phone, a real graphics card, frame rates, a headset (it refuses there).
 
 ## 2026-12-26 · LL-67: Light at 30 km/h (Claude)
@@ -531,7 +532,16 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: a photo taken from inside the camera's box is black.** Fast-forwarding tests without drawing hid it, because then every photo is empty.
 - *Not covered:* a real graphics card, a real phone, frame rates (up to six pictures of the town for one), a headset (it stays off there). People and cars are drawn where they are, not where their light set out, and walls do not stop the flash.
 
-## 2026-12-26 · LL-68: Music and a radio (Claude)
+## 2026-12-26 · LL-68: Playing it like a visitor, then leading one (Claude)
+
+- **What:** first steps for every idea (`src/guide.js`), a tidier display, and a way home from an expedition that ends by day above Würzburg, where the finds are on show (`src/solar/approach.js`, `src/game/trophies.js`).
+- **Why:** every feature had been checked on its own and worked. Played from the front door, the gaps were between them: an idea started something and nobody said what to do with it, and a trip to Mars ended at night on an island in the Pacific.
+- **Decision: the hints watch, they do not drive.** Each step is a sentence and a test on `planetarium.where()` or an event. So a step counts however somebody got it done, and whoever goes elsewhere loses the card after four seconds. A test asks for steps for every new entry in `src/ideas.js`.
+- **Decision: bend the aim, not the flight.** The pilot flies straight at a body's centre and lands where it arrives. Now it is given another point to steer at while it is between 30 and 1.2 radii away. That needs no new flight mode, and any touch on the stick ends it as before.
+- **Trap: a state that can vanish between two steps.** Giving up an expedition makes `where().expedition` null; a hint that read the bag then threw in every frame, ahead of the ground's own update. Codex found it, the play-through had not. A step's test must survive every state, not only the one it is meant for.
+- *Not covered:* a real graphics card, a real phone, and whether new visitors read the card at all.
+
+## 2026-12-26 · LL-69: Music and a radio (Claude)
 
 - **What:** a soprano between the stars, a radio with three stations in the rover, all from files on our own server, nothing loaded before the sound is on.
 - **Trap: a licence field is a claim, not a licence.** On archive.org, albums of well-known thrash bands (Slayer, Megadeth, Meshuggah) are marked CC0 or public domain by whoever uploaded them. Only recordings whose uploader is the band, the orchestra or its publisher, or that Wikimedia Commons traces to such a source, were taken. Look at who says it, not only at what it says.

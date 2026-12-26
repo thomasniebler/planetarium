@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { C, TOP, betaOf, gammaOf, dopplerAt, townwards, runnerwards, shifted, planck, views } from '../src/surface/slowlight.js';
+import { makeRoom } from '../src/surface/slowtown.js';
 
 const near = (a, b, e = 1e-9, m) => assert.ok(Math.abs(a - b) < e, `${m ?? ''} ${a} is not ${b}`), ang = (d) => d * Math.PI / 180;
 
@@ -42,4 +43,11 @@ test('the pictures cover the whole view, at every speed and wherever one looks',
     if (beta === 0) assert.equal(list.length, 1);
   }
   assert.ok(most.has(1) && most.has(2));
+});
+
+test('the light that is after somebody is never dropped for a new flash', () => {
+  const chase = { chase: true }, list = [chase];
+  for (let i = 0; i < 6; i++) { makeRoom(list, chase).push({ i }); assert.ok(list.includes(chase)); assert.ok(list.length <= 3); }
+  assert.deepEqual(list.slice(1).map((e) => e.i), [4, 5], 'the oldest others went');
+  makeRoom(list).push({ i: 6 }); assert.ok(!list.includes(chase), 'afterwards it is one like any other');
 });

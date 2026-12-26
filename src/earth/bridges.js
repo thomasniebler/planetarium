@@ -102,8 +102,12 @@ export function createBridges({ ways, H, water, low, cloudU = {}, shadows, x: x0
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); geo.setIndex(index);
   const plain = low || !Object.keys(cloudU).length, NOISE = GLSL_NOISE.replace(/vec3 sbump[\s\S]*$/, ''), more = { uniforms: plain ? {} : { ...cloudU }, ...(!plain && { sunVis: 'cloudSun(vWP)' }) };
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), top = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
-  patchMaterial(mat, `bridge${plain ? '-low' : ''}`, { ...more, vertexPars: 'varying vec3 vWP;', vertexMain: 'vWP = sWorld.xyz;', fragPars: `${NOISE}${plain ? '' : CLOUD_GLSL} varying vec3 vWP;`,
-    fragColor: 'diffuseColor.rgb *= 0.72 + 0.34 * svn(vec2(vWP.x + vWP.z, vWP.y * 2.0) * 0.6) + 0.22 * svn(vWP.xz * 3.0 + vWP.y * 5.0);' });
+  patchMaterial(mat, `bridge${plain ? '-low' : ''}`, { ...more, vertexPars: 'varying vec3 vWP;', vertexMain: 'vWP = sWorld.xyz;', fragPars: `${NOISE}${plain ? '' : CLOUD_GLSL} varying vec3 vWP;
+    // sandstone from close by: grains and pits, each size only as long as a pixel is smaller than it
+    float grit(vec2 q, float f, float px) { return (svn(q * f) - svn(q * f + vec2(0.45, 0.3))) * (1.0 - smoothstep(0.25, 0.9, px * f)); }
+    float sandstone(vec3 p) { float px = length(fwidth(p)); if (px > 0.06) return 1.0; vec2 q = mod(p.xz, 16.0) + p.y * vec2(0.71, 0.53); float pit = smoothstep(0.74, 0.9, svn(q * 75.0) * 0.6 + svn(q * 31.0) * 0.4) * (1.0 - smoothstep(0.25, 0.9, px * 75.0));
+      return 1.0 + 0.16 * grit(q, 14.0, px) + 0.24 * grit(q, 70.0, px) + 0.3 * grit(q, 260.0, px) + 0.3 * grit(q, 800.0, px) - 0.3 * pit; }`,
+    fragColor: 'diffuseColor.rgb *= sandstone(vWP); diffuseColor.rgb *= 0.72 + 0.34 * svn(vec2(vWP.x + vWP.z, vWP.y * 2.0) * 0.6) + 0.22 * svn(vWP.xz * 3.0 + vWP.y * 5.0);' });
   // the street on top, in the same paint as the streets on the ground
   patchMaterial(top, `bridge-street${plain ? '-low' : ''}`, { ...more, vertexPars: 'attribute vec2 aUS; attribute vec4 aSpec, aLane; attribute vec3 aCut; varying vec2 vUS; flat varying vec4 vSpec, vLane; flat varying vec3 vCut; varying vec3 vWP;', vertexNormal: 'objectNormal = vec3(0.0, 1.0, 0.0);', vertexMain: 'vWP = sWorld.xyz; vUS = aUS; vSpec = aSpec; vLane = aLane; vCut = aCut;',
     fragPars: `${NOISE}${plain ? '' : CLOUD_GLSL} varying vec2 vUS; flat varying vec4 vSpec, vLane; flat varying vec3 vCut; varying vec3 vWP; ${STREET_GLSL}`,

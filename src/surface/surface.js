@@ -39,7 +39,7 @@ import { createLowFlight } from '../game/lowflight.js';
 import { createSpeedTrap } from './speedtrap.js';
 import { createSlowTown } from './slowtown.js';
 import { createSlowView } from './slowview.js';
-import { C as SLOW_C } from './slowlight.js';
+import { C as SLOW_C, townwards } from './slowlight.js';
 import { createDescent } from './descent.js';
 import { createHand } from '../game/hand.js';
 import { createWake } from '../game/wake.js';
@@ -47,6 +47,7 @@ import { createCourse } from '../game/course-view.js';
 import { buzz } from '../game/feel.js';
 import { createSfx } from '../game/sfx.js';
 import { createOuting } from '../game/outing.js';
+import { createTrophies } from '../game/trophies.js';
 import { NO_ROOM } from '../game/words.js';
 import { airDensity } from './car-physics.js';
 import { createOthers, HULL } from './others.js';
@@ -375,7 +376,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     for (const b of w.boulders) b.carry(m);
     w.creatures.carry(m, turned); w.life?.carry(m, turned); particles.carry(go); scorches.carry(M); beam.hide(); car.carry(m, Q); trap.carry(M, Q); slow.carry(M, Q);
     for (const k of w.skins) { const u = k.ground.userData.u; if (u.uPhoto) { const q = atHome(S.pos.x, S.pos.z); u.uPhoto.value.x = w.place.ox + q[0] - S.pos.x; u.uPhoto.value.y = w.place.oz + q[1] - S.pos.z; } }
-    outing?.carry(M, Q); hand.clear(); descent.reframe(to);
+    outing?.carry(M, Q); trophies?.carry(M, Q); hand.clear(); descent.reframe(to);
     S.sunTurned += 2 * Math.acos(Math.min(1, Math.abs(Q.w)));
   }
 
@@ -685,7 +686,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
     });
     if (car.here) car.leave();
-    clearTops(); outing?.leave(); others?.clear(); trap.stop(); slow.stop(null); slowView?.free(); ship.visible = false; S.items = [];
+    clearTops(); outing?.leave(); trophies?.clear(); others?.clear(); trap.stop(); slow.stop(null); slowView?.free(); ship.visible = false; S.items = [];
     w.terrain?.dispose(); w.water?.dispose(); w.creatures?.dispose(); w.trees?.dispose(); w.planted?.forEach((r) => r.dispose()); w.near?.dispose(); w.town?.dispose(); w.life?.dispose(); w.towers?.dispose(); w.air?.dispose(); w.signs?.dispose(); w.planting?.dispose(); S.ride = null;
     S.world = S.mind = S.folk = null;
   }
@@ -866,6 +867,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (post) { post.uniforms.uFade.value = 1; post.uniforms.uReach.value = 2e5; post.uniforms.uMist.value.w = 0; if (post.volume) post.volume.on = 0; }
     resize();
     outing?.enter(ship.position, { seed: S.spec.seed, kind: S.spec.kind, R: S.hf.R, deck: S.spec.kind === 'gas' ? PLATFORM_R : null });
+    if (S.spec.home) trophies?.enter(S.pos, S.yaw); else trophies?.clear();
     S.panel = '';
     updatePanel(true);
     S.later = verdict ? TX.welcome(S.spec) : null; say(verdict ?? TX.welcome(S.spec), 7);
@@ -1273,6 +1275,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     return car.driveTo(S.pos.x, S.pos.z, 5, true);
   }
 
+  const talked = (who, name = null) => S.events.push({ type: 'talk', who, name });
   function interact(quiet = false) {
     if (!S.active) return false;
     if (car.driving) return car.getOut();
@@ -1286,10 +1289,11 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       return true;
     }
     if (outing?.use()) { updatePanel(true); return true; }
+    if (!car.driving && trophies?.use()) return true;
     if (board()) return true;
     if (pets.use()) return true;
     const cl = S.world.creatures.list, folk = people();
-    if (S.world.creatures.wild && nearest(cl, 20, (c) => c.kind === 'wise') && S.world.creatures.parley()) { const c = nearest(cl, 20, (q) => q.kind === 'wise'); c.speak = 6; say(remark(c, pick(folk.truce), 'talk'), 7); deed('greeted', c.name, true); return true; }
+    if (S.world.creatures.wild && nearest(cl, 20, (c) => c.kind === 'wise') && S.world.creatures.parley()) { const c = nearest(cl, 20, (q) => q.kind === 'wise'); c.speak = 6; say(remark(c, pick(folk.truce), 'talk'), 7); talked('folk', c.name); deed('greeted', c.name, true); return true; }
     const w = nearest(cl, 4.5, (c) => c.kind === 'wise');
     if (w) {
       // every third time what they have learnt from this visitor, otherwise what they say to everyone
@@ -1299,12 +1303,12 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       S.talkN++; w.speak = 4;
       // (tea and lessons stay what they are)
       if (own || k === 0 || !talks()) plain(); else { say(`${w.name} lifts the lantern and considers you.`, 3.5); aloud(w, 'talk', plain); }
-      outing?.note(folk.name, true); deed('greeted', w.name, true); if (!own && k === 0) deed('tea', w.name, true);
+      talked('folk', w.name); outing?.note(folk.name, true); deed('greeted', w.name, true); if (!own && k === 0) deed('tea', w.name, true);
       return true;
     }
     const a = nearestAnimal();
-    if (a) { outing?.note(a.sp.name); say(`${fieldNote(a, S.spec.g)} ${greeting(a, pick)}`, 11); return true; }
-    const local = S.world.life?.near(S.pos); if (local) { S.met = (S.met ?? 0) + 1; say(`${S.world.life.talk(local)}${S.met === 1 && local.kind === 'person' ? ' (The streets, rails, benches and bridges here are real. The people and what they say are made up.)' : ''}`, local.kind === 'animal' ? 11 : 8); return true; }
+    if (a) { talked('animal', a.sp.name); outing?.note(a.sp.name); say(`${fieldNote(a, S.spec.g)} ${greeting(a, pick)}`, 11); return true; }
+    const local = S.world.life?.near(S.pos); if (local) { S.met = (S.met ?? 0) + 1; talked(local.kind); say(`${S.world.life.talk(local)}${S.met === 1 && local.kind === 'person' ? ' (The streets, rails, benches and bridges here are real. The people and what they say are made up.)' : ''}`, local.kind === 'animal' ? 11 : 8); return true; }
     if (takeLift()) return true;
     if (quiet) return false;
     if (nearShip()) { say('Your trusty ship. Press T to take off.', 3); return false; }
@@ -1369,6 +1373,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     }
     camera.updateMatrixWorld();
     const dir = camera.getWorldDirection(new THREE.Vector3());
+    if (slow.on) dir.fromArray(townwards(dir.toArray(), slow.beta.toArray()));       // what is seen there is elsewhere: the pistol knows (invented)
     ray.set(camera.position.clone(), dir);
     const muzzle = car.driving ? car.muzzle(new THREE.Vector3()) : new THREE.Vector3(0.12, -0.1, -0.52).applyMatrix4(camera.matrixWorld);
     let best = { t: 6000, kind: null };
@@ -1744,7 +1749,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (nearShip()) hint = 'T: take off';
     if (car.driving) hint = 'E: get out'; else if (car.dist(S.pos) < 3.4) hint = 'E: drive the rover';
     const it = car.driving ? null : nearest(S.items, 2.6, (i) => i.resting);
-    const found = outing?.hint(car.driving); if (it) hint = `E: pick up the ${it.id}`; else if (found) hint = found;
+    const found = outing?.hint(car.driving) ?? (car.driving ? null : trophies?.hint()); if (it) hint = `E: pick up the ${it.id}`; else if (found) hint = found;
     else if (!car.driving && car.dist(S.pos) >= 3.4) {
       if (pets.hint()) hint = pets.hint();
       else if (wd.creatures.wild && nearest(wd.creatures.list, 20, (c) => c.kind === 'wise')) hint = 'E: say hello, politely';
@@ -1789,7 +1794,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       wd.towers?.update(S.pos.x, S.pos.z);
       wd.trees?.update(S.t, S.pos.x, S.pos.z);
       if (wd.town && !S.back) { const p = wd.place, x = S.pos.x, z = S.pos.z; if (p.place.wide && !(Math.hypot(x - S.asked?.x, z - S.asked?.z) < 300)) { S.asked = { x, z }; loadHouses(p.place, x + p.ox, z + p.oz, LOW ? 3500 : 7000); if (!LOW) { loadShapes(p.place, x + p.ox, z + p.oz, 2200); loadGardens(p.place, x + p.ox, z + p.oz, 2400); } } moreGardens(wd); wd.town.update(x, z); wd.planted?.forEach((r) => r.update(S.t, x, z)); if (p.place.wide) moreYards(p.place); }
-      wd.creatures.update(dt, S.t, S.pos, spec.g, S.day); if (wd.life) liven(dt, alt);
+      wd.creatures.update(dt, S.t, S.pos, spec.g, S.day); if (wd.life) for (let n = slow.on ? Math.max(1, Math.ceil(dt * 10 - 1e-6)) : 1, i = 0; i < n; i++) liven(dt / n, alt);      // (takes 0.1 s at most at once, a runner's picture can last longer for the town)
       updateItems(dt);
       updateTowers(dt);
       particles.update(dt, spec.g, spec.pressureBar > 0.001 ? 1.5 * Math.min(2, Math.sqrt(spec.pressureBar)) : 0);
@@ -1861,7 +1866,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     const w = S.world;
     if (w.fences && !S.back && S.grounded) { const q = { x: p.x + w.place.ox, z: p.z + w.place.oz }, hit = keepOff(w.place.place, q); if (hit) { p.x = q.x - w.place.ox; p.z = q.z - w.place.oz; sayOnce('fence', `Somebody’s ${hit}. Jump to climb over. The gnomes are watching.`, 4, 90); } }
     if (w.town) town.collide(p);
-    w.life?.push(p); for (const o of outing?.solids(p.x, p.z, 3) ?? []) { const rx = p.x - o.x, rz = p.z - o.z, dd = Math.hypot(rx, rz), rr = o.r + 0.3; if (dd < rr && p.y < o.top) { p.x = o.x + rx / (dd || 1) * rr; p.z = o.z + rz / (dd || 1) * rr; } }
+    w.life?.push(p); for (const o of [...outing?.solids(p.x, p.z, 3) ?? [], ...trophies?.solids(p.x, p.z, 3) ?? []]) { const rx = p.x - o.x, rz = p.z - o.z, dd = Math.hypot(rx, rz), rr = o.r + 0.3; if (dd < rr && p.y < o.top) { p.x = o.x + rx / (dd || 1) * rr; p.z = o.z + rz / (dd || 1) * rr; } }
     w.creatures?.collide(p);
     {
       for (const r of rocksOf(w)) {
@@ -1898,14 +1903,14 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   function updatePanel(force) {
     if (!S.active) return;
     const s = S.spec, T = S.tally;
-    const keys = car.driving ? ['WASD drive', 'Shift booster', 'Space brake', 'C view', 'L lights', 'R upright', 'Q radio', 'M sound', 'F/click zap'] : S.swimming && POST ? ['WASD swim', 'C dive', 'Space up', 'F/click zap'] : ['WASD walk', 'Shift run', 'Space jump', 'F/click zap'];
+    const keys = car.driving ? ['WASD drive', 'E get out', 'Shift booster', 'Space brake', 'C view', 'L lights', 'R upright', 'Q radio', 'M sound', 'F/click zap'] : S.swimming && POST ? ['WASD swim', 'C dive', 'Space up', 'F/click zap'] : ['WASD walk', 'Shift run', 'Space jump', 'F/click zap'];
     if (outing?.on) keys.unshift('X scan'); if (S.hint) keys.unshift(`<b>${S.hint}</b>`);
     if (!car.driving) {
       if (S.inventory.length) keys.push('G drop');
       keys.push('P dump', 'H drink');
       if (car.here && car.dist(S.pos) > 7) keys.push('V call the rover');
     }
-    const to = shipWay(), away = to.m > 60 && !S.incoming; if (away) keys.push('B call the ship'); if (s.kind !== 'gas' && s.kind !== 'city') keys.push('N high mountains');
+    const to = shipWay(), away = to.m > 60 && !S.incoming; if (away) keys.push('B call the ship'); else if (!car.driving) keys.push('T take off'); if (s.kind !== 'gas' && s.kind !== 'city') keys.push('N high mountains'); keys.push('K map scale', '? every key');
     const at = here(), top = summitWay(), signs = towns(), arrow = (left) => '↑↖←↙↓↘→↗'[(Math.round(left / (Math.PI / 4)) + 8) % 8];
     const ms = (s.missions || []).map((m) => `${S.done.has(m.id) ? '&#10003;' : '&#9744;'} ${m.text}`).join('<br>');
     const html = `<b>${s.name}</b>${s.host ? ` · ${s.host}` : ''}<br>`
@@ -1918,8 +1923,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       + (ms ? `${ms}<br>` : '')
       + (S.mind && people() ? `<small>${people().folk} (invented) ${THINK[S.mind.stance]}</small><br>` : '')
       + (document.body.classList.contains('touch') ? '' : `<small>${keys.join(' · ')}</small><br>`)
-      + `<small>Colonial report: ${T.creatures} creatures, ${T.sages} sages, ${T.buildings} buildings, ${T.rocks + T.trees} rocks/trees, `
-      + `${T.celestial} moons/planets, ${T.stars} stars</small>`;
+      + (T.creatures + T.sages + T.buildings + T.rocks + T.trees + T.celestial + T.stars ? `<small>Colonial report: ${T.creatures} creatures, ${T.sages} sages, ${T.buildings} buildings, ${T.rocks + T.trees} rocks/trees, `
+        + `${T.celestial} moons/planets, ${T.stars} stars</small>` : '');
     if (force || html !== S.panel) { S.panel = html; hud?.setPanel?.(html); }
   }
 
@@ -2022,7 +2027,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     const out = [{ what: 'ship', id: 'ship', p: ship.position }];
     if (car.here && !car.driving) out.push({ what: 'rover', id: 'rover', p: car.position(new THREE.Vector3()) });
     for (const it of S.items) if (it.alive && it.resting) out.push({ what: 'item', id: it.id, p: it.mesh.position });
-    if (outing?.on) out.push(...outing.marks());
+    if (outing?.on) out.push(...outing.marks()); if (trophies) out.push(...trophies.marks());
     if (trap.at) out.push({ what: 'speed camera', id: 'speedcamera', p: trap.at });
     out.push(...S.world.life?.around() ?? []);
     S.world.creatures.list.forEach((c, k) => { if (c.alive) out.push({ what: c.kind === 'wise' ? 'sage' : 'alien', id: `${c.kind}-${k}`, name: c.name ?? c.sp.name, ...(c.young && { young: true }), ...(c.pet && { yours: true }), ...((c.hunter || c.sp.genome?.defends || c.kind === 'wise' && S.world.creatures.wild) && { dangerous: true }), p: c.obj ? c.obj.position : c.mesh.position }); });
@@ -2115,13 +2120,13 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     }  };
   ship.userData.changed = () => car.again();      // (another ship, another shape to drive round)
   const hand = createHand(hosts);
-  const outing = expedition && createOuting({ exp: expedition, host: { scene, low: LOW, sfx, say, pos: S.pos, keys: () => !document.body.classList.contains('touch'), changed: () => updatePanel(true),
+  const gameHost = expedition && { scene, low: LOW, sfx, say, pos: S.pos, keys: () => !document.body.classList.contains('touch'), changed: () => updatePanel(true),
     H: (x, z) => (S.spec.kind === 'gas' ? 0 : Math.max(S.hf.H(x, z), waterAt(x, z))), burst: (x, z, colour) => puff(tmpV.set(x, S.pos.y + 0.6, z), [colour, 0xffffff], LOW ? 20 : 50, 1.8, 1.6, 0.6),
     spot(x, z, room) {
       if (Math.hypot(x - S.spawn.x, z - S.spawn.z) < room + 2 || Math.hypot(x - ship.position.x, z - ship.position.z) < room + 3 || car.dist({ x, z }) < room + 3) return false; if (S.spec.kind === 'gas') return Math.hypot(x, z) < PLATFORM_R - 2;        // (the ship is not in the middle)
       const h = S.hf.H(x, z); if (h < waterAt(x, z) + 0.4 || S.world.town && town.solids(x, z, room + 3).length || S.world.towers && !(S.world.towers.free(x, z, room + 2) && S.world.towers.edge(x, z) > 24)) return false;
       const e = Math.max(1.5, 0.7 * room); return [[e, 0], [-e, 0], [0, e], [0, -e]].every(([p, q]) => Math.abs(S.hf.H(x + p, z + q) - h) < (room > 4 ? 0.22 : 0.5) * e) && rocksOf(S.world).every((r) => !r.alive || r.s < 0.4 || Math.hypot(r.x - x, r.z - z) > r.s + Math.min(room, 4));
-    } } });
+    } }, outing = expedition && createOuting({ exp: expedition, host: gameHost }), trophies = expedition && createTrophies({ kept: expedition.kept, host: gameHost });
   // for low flight: how high whatever stands at (x, z) is, m
   function tall(x, z) {
     const w = S.world; if (!w) return 0; let top = 0;
@@ -2164,6 +2169,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     },
     // for the radio in it: who hears it, from how far, through how much air
     get radio() { return S.active && car.here ? { driving: car.driving, dist: car.dist(S.pos), air: car.air } : null; },
+    // the way from here to a place on this world (u: as in frame.js): metres, and degrees to the right
+    wayTo(u) { if (!S.active) return null; const [x, , z] = S.hf.frame.at(u); return { distM: Math.hypot(x - S.pos.x, z - S.pos.z), bearingDeg: Math.round(-turn(x - S.pos.x, z - S.pos.z) * 180 / Math.PI) }; },
     get rover() { const i = car.info(), f = trap.record; return i && f.count ? { ...i, fines: f } : i; },
     // where one is on the planet (degrees), and the ship from here: metres over the ground, degrees to the right
     get at() { const h = here(); if (!S.active) return null; const w = shipWay(), t = summitWay(); return { ...(h && { lat: +h.lat.toFixed(4), lon: +h.lon.toFixed(4) }), what: S.spec.site?.what ?? S.spec.kind, ...(S.spec.kind !== 'gas' && { heightM: Math.round(heightHere()), summit: t && { name: t.name, invented: t.invented, heightM: t.heightM, distM: t.distM, bearingDeg: Math.round(-t.left * 180 / Math.PI), x: Math.round(t.x), z: Math.round(t.z) } }), ship: { distM: Math.round(w.m), bearingDeg: Math.round(-w.left * 180 / Math.PI) }, ...((q) => q && { town: q.town, towns: q.ways.map((v) => ({ name: v.name, distM: v.distM, bearingDeg: Math.round(-turn(v.x, v.z) * 180 / Math.PI), x: Math.round(S.pos.x + v.x), z: Math.round(S.pos.z + v.z) })) })(towns()) }; },
