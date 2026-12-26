@@ -25,7 +25,7 @@ export function largestLeft(m1, m2, kmS) {
 
 // How fast they really meet: the simulation may count them as touching while they are still apart (enlarged bodies, see
 // billiards.js), so what gravity would still add on the way down is put on top. r: distance now, R: both radii (AU).
-export const speedAtContact = (v, mu, r, R) => Math.sqrt(v * v + (r > R && R > 0 ? 2 * mu * (1 / R - 1 / r) : 0)) * KMS;
+export const speedAtContact = (v, mu, r, R) => Math.sqrt(Math.max(0, v * v + (r > R && R > 0 ? 2 * mu * (1 / R - 1 / r) : 0))) * KMS;      // (less than nothing: gravity that pushes)
 
 function empty() {
   const n = MAX_SHARDS;

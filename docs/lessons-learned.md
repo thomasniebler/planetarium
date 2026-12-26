@@ -600,3 +600,14 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Decision: the name appears when a piece begins**, besides the credits and `public/music/LICENSE.txt`. A test compares the list, the files and the licence text, so a recording cannot come in unnamed.
 - **Phones let a player speak only after a tap has started it once,** and the volume of an audio element cannot be set on an iPhone. So both players get a moment of silence at the tap that switches the sound on, and fading is done with gain nodes. The first is taken from documentation, not tried on a phone.
 - *Not covered:* Claude cannot listen. Thomas approved the recordings by ear from samples; measured were the levels at the output (voice, radio, and silence with the music off). A real phone is still to be tried.
+
+## 2026-12-26 · LL-75: Eight ideas at once, checked together (Claude)
+
+- **What:** the ideas of the day were started one after another in some 400 pairs, the second one always from the search, as a visitor would. Alone, each was clean. Eight faults lay between them, most of one kind: a mode that owns the page (the workshop, the particle of light) did not know about the ways past it.
+- **Rule: the "Ideas" clear the table first (`afresh`), the search did not.** Entries of the search now come out of the workshop, the light and the glass before they run (`outFirst`); an entry that may stay says so with `stay: true`. The API does the same in `leavingFirst`. A new mode that takes over `frame()` belongs into `comeOut()`.
+- **A lever that changes the world needs a way back everywhere:** "Reset everything" put the gravity of the planets right and left that of the galaxies. The eclipse computes its date with real orbits and has to set gravity to 1 itself.
+- **Do not ask the last picture where one is.** A race started from the edge of the universe ended beside the Sun: `setShip` decides by the distance of the camera, which was still far away in the frame in which the planets took over. Whoever has just put the ship somewhere says so (`setShip(true, true)`).
+- **A negative number under a root, again:** the speed of an impact with gravity below zero (see LL-73).
+- **Look at models in a bare studio first.** A page with one sun, one floor and only the model bundles in half a second and takes ten pictures in seven; the whole page needs almost five minutes without a graphics card. Seen that way, the exhibition of finds was grey boxes, and the golden statue showed the steps of its grid (now smoothed after Taubin, which does not shrink it).
+- **Trap in the check itself:** "not there after 7 seconds" was mostly a long flight or a landing, not a fault. Wait for the thing, with a limit, before calling it missing. And end old check runs for real (`kill -9`): some went on opening browsers until the memory was full.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates, sound.

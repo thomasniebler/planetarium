@@ -8,6 +8,7 @@ import { buildSkin, muscle } from '../surface/creature-mesh.js';
 import { noise3, smooth } from '../surface/creature-kit.js';
 import { crownShape } from '../solar/crown.js';
 import { HOLD_R } from './empire.js';
+import { limestone, metres } from './trophy-look.js';
 
 const RED = new THREE.Color(0xff3b5c), GOLD = new THREE.Color(0xffc53a), W = 14, HH = 5, SEG = 120;
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
@@ -27,6 +28,15 @@ function emblem() {           // purple, a crown, and a flash of lightning
 // The visitor in gold: a figure in a spacesuit that is cast in one piece, like the creatures (creature-mesh.js), one hand raised to
 // the people, the other on the hip, with a cape in the wind. 1.8 units high, looking along z. And two parts with a finish of their own
 let cast = null;
+// takes the steps of the grid out of a cast skin, without making it thinner (Taubin 1995: one step in, a slightly longer one out)
+function even({ position: p, index }, times) {
+  const n = p.length / 3, sum = new Float32Array(3 * n), count = new Uint16Array(n);
+  for (let t = 0; t < 2 * times; t++) {
+    sum.fill(0); count.fill(0);
+    for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) { const a = index[i + k], b = index[i + (k + 1) % 3]; count[a]++; for (let c = 0; c < 3; c++) sum[3 * a + c] += p[3 * b + c]; }
+    const w = t % 2 ? -0.53 : 0.5; for (let i = 0; i < n; i++) if (count[i]) for (let c = 0; c < 3; c++) p[3 * i + c] += w * (sum[3 * i + c] / count[i] - p[3 * i + c]);
+  }
+}
 function sculpt(low) {
   if (cast) return cast; const m = [], add = (a, b, ra, rb, k = 0.03, w = null, carve = false) => m.push(muscle(0, a, b, ra, rb, { k, w, carve })), ring = (a, r, tube, w = 1) => { for (let i = 0; i < 12; i++) { const p = (j) => { const t = j / 12 * 2 * Math.PI; return [a[0] + Math.cos(t) * r, a[1], a[2] + Math.sin(t) * r * w]; }; add(p(i), p(i + 1), tube, tube, 0.006); } };
   // legs: the left one a step ahead; knee pads, boots with a sole and a cuff
@@ -47,7 +57,8 @@ function sculpt(low) {
   // neck ring, helmet with a rim round the visor and an ear on each side
   ring([0, 1.475, 0.005], 0.128, 0.026); add([0, 1.61, 0.01], [0, 1.625, 0.01], 0.168, 0.168, 0.015); for (const s of [1, -1]) add([s * 0.155, 1.61, 0], [s * 0.18, 1.61, 0], 0.045, 0.04, 0.006);
   for (let i = 0; i < 16; i++) { const p = (j) => { const t = j / 16 * 2 * Math.PI; return [Math.cos(t) * 0.133, 1.618 + Math.sin(t) * 0.098, 0.012 + 0.176 * Math.sqrt(1 - (Math.cos(t) * 0.133 / 0.176) ** 2 - (Math.sin(t) * 0.098 / 0.176) ** 2)]; }; add(p(i), p(i + 1), 0.0125, 0.0125, 0.004); }
-  const cell = low ? 0.024 : 0.0155, skin = buildSkin({ muscles: m, nBones: 1, cell, soft: 0, ref: 0.02 });
+  const cell = low ? 0.024 : 0.013, skin = buildSkin({ muscles: m, nBones: 1, cell, soft: 0, ref: 0.02 });
+  if (!low) even(skin, 6);
   // creases where the suit bends: the light needs something to play with
   const pos = skin.position, nor = skin.normal; for (let i = 0; i < pos.length; i += 3) { const [x, y, z] = pos.subarray(i, i + 3), limb = smooth(0.17, 0.24, Math.abs(x)) + smooth(0.92, 0.82, y) * smooth(0.3, 0.36, y), f = Math.min(1, limb) * 0.0024 * Math.sin(y * 78 + 16 * noise3(x * 7, y * 7, z * 7)); for (let c = 0; c < 3; c++) pos[i + c] += nor[i + c] * f; }
   const body = new THREE.BufferGeometry(); body.setAttribute('position', new THREE.BufferAttribute(pos, 3)); body.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: pos.length }, (_, i) => 0.35 + 0.65 * skin.ao[Math.floor(i / 3)]), 3)); body.setIndex(skin.index); body.computeVertexNormals();
@@ -78,7 +89,7 @@ export function browOf(rig) {
 
 // H(x, z): height of the ground there
 export function createReignView({ scene, low = false, H, shadows = false }) {
-  const gold = new THREE.MeshStandardMaterial({ color: 0xffb938, metalness: low ? 0.35 : 1, roughness: 0.34, emissive: 0x4a2600, emissiveIntensity: 0.3 }), laurel = Object.assign(gold.clone(), { side: THREE.DoubleSide, roughness: 0.3 }), shaded = Object.assign(gold.clone(), { vertexColors: true }), polish = new THREE.MeshStandardMaterial({ color: 0xffa51f, metalness: low ? 0.35 : 1, roughness: 0.14, emissive: 0x3a1a00, emissiveIntensity: 0.3 }), ruby = new THREE.MeshStandardMaterial({ color: 0xff2d6b, roughness: 0.15, emissive: 0x7a0a30, emissiveIntensity: 0.6 }), drape = new THREE.MeshStandardMaterial({ color: 0xd98a1c, metalness: low ? 0.3 : 0.9, roughness: 0.42, side: THREE.DoubleSide, emissive: 0x3a1c00, emissiveIntensity: 0.3 }), plate = new THREE.MeshStandardMaterial({ map: null, color: 0x8c8c8c, metalness: 0.4, roughness: 0.4 }), stone = new THREE.MeshStandardMaterial({ color: 0x8d8a86, roughness: 0.85 }), wood = new THREE.MeshStandardMaterial({ color: 0xe6e2da, roughness: 0.4, metalness: 0.5 });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xffb938, metalness: low ? 0.35 : 1, roughness: 0.34, emissive: 0x4a2600, emissiveIntensity: 0.3 }), laurel = Object.assign(gold.clone(), { side: THREE.DoubleSide, roughness: 0.3 }), shaded = Object.assign(gold.clone(), { vertexColors: true }), polish = new THREE.MeshStandardMaterial({ color: 0xffa51f, metalness: low ? 0.35 : 1, roughness: 0.14, emissive: 0x3a1a00, emissiveIntensity: 0.3 }), ruby = new THREE.MeshStandardMaterial({ color: 0xff2d6b, roughness: 0.15, emissive: 0x7a0a30, emissiveIntensity: 0.6 }), drape = new THREE.MeshStandardMaterial({ color: 0xd98a1c, metalness: low ? 0.3 : 0.9, roughness: 0.42, side: THREE.DoubleSide, emissive: 0x3a1c00, emissiveIntensity: 0.3 }), plate = new THREE.MeshStandardMaterial({ map: null, color: 0x8c8c8c, metalness: 0.4, roughness: 0.4 }), stone = new THREE.MeshStandardMaterial({ roughness: 0.92, bumpScale: 1.6 }), wood = new THREE.MeshStandardMaterial({ color: 0xe6e2da, roughness: 0.4, metalness: 0.5 });
   const flagMat = new THREE.MeshStandardMaterial({ map: null, color: 0xb4b4b4, side: THREE.DoubleSide, roughness: 0.7, emissive: 0xffffff, emissiveIntensity: 0.05 });
   const solid = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = shadows; return o; };
   let flag = null, ring = null, statue = null, bolts = [], leaves = null; const halos = new Set();
@@ -107,9 +118,9 @@ export function createReignView({ scene, low = false, H, shadows = false }) {
       const col = ring.geometry.attributes.color; for (let i = 0; i <= SEG; i++) for (const k of [0, 1]) { const q = i / SEG <= share ? GOLD : RED; col.setXYZ(2 * i + k, q.r, q.g, q.b); } col.needsUpdate = true;
     },
     raise(x, z, yaw, grown = false) {
-      clearStatue(); const obj = new THREE.Group(), p = sculpt(low), man = new THREE.Group(), step = (w, h, y) => { const o = solid(new RoundedBoxGeometry(w, h, w, 3, 0.05), stone); o.position.y = y + h / 2; obj.add(o); };
+      clearStatue(); const obj = new THREE.Group(), p = sculpt(low), man = new THREE.Group(), step = (w, h, y) => { const o = solid(metres(new RoundedBoxGeometry(w, h, w, 3, 0.05), 0.9), stone); o.position.y = y + h / 2; obj.add(o); };
       step(3.2, 0.9, -0.55); step(2.5, 0.3, 0.35); step(1.95, 1.35, 0.65); step(2.3, 0.22, 2); man.add(solid(p.body, shaded), solid(p.visor, polish), solid(p.crown, polish), solid(p.cape, drape), solid(p.gems, ruby)); man.scale.setScalar(2.7); man.position.y = 2.22; obj.add(man);
-      flagMat.map ??= emblem(); plate.map ??= flagMat.map; const sign = solid(new THREE.BoxGeometry(1.2, 0.75, 0.05), plate); sign.position.set(0, 1.33, 0.98); obj.add(sign);
+      flagMat.map ??= emblem(); plate.map ??= flagMat.map; const S = limestone(); stone.map = S.map; if (!low) stone.bumpMap = S.bump; stone.needsUpdate = true; const sign = solid(new THREE.BoxGeometry(1.2, 0.75, 0.05), plate); sign.position.set(0, 1.33, 0.98); obj.add(sign);
       let y = Infinity; for (let k = 0; k < 6; k++) y = Math.min(y, H(x + 1.4 * Math.cos(k), z + 1.4 * Math.sin(k))); obj.position.set(x, y, z); obj.rotation.y = yaw; scene.add(obj); statue = { obj, up: grown ? 1 : 0, y }; if (!grown) obj.position.y = y - 7.5;
     },
     // a flash of lightning down to p
