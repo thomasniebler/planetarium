@@ -510,7 +510,16 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Checked against the neighbours:** the cat after and before 18 other things (galaxies, landing, ship, billiards, oops, Phobos, the frontier, R), in both screen sizes.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates. She has no sound.
 
-## 2026-12-26 · LL-66: Light at 30 km/h (Claude)
+## 2026-12-26 · LL-66: The universe in a glass (Claude)
+
+- **What:** one zoom over 46 powers of ten, from the bridge in Würzburg into a glass of wine, out among the galaxies and back (`src/glass`). It uses the page's own bridge and the page's own universe; only what lies between them is new.
+- **Decision: no scene in metres.** 32-bit numbers cannot hold a bridge and a quark. Every kind of thing has its own unit, and the camera is always one unit away from the middle: the things are scaled, not the camera. Balls are drawn as flat squares with a computed surface, so they stay round at any size.
+- **Trap: the ship levels the ground it stands on.** Landed on the coordinates of the bridge, it raised a green island in the Main with the bridge buried in it. The ship now waits on a meadow 360 m away, and only the visitor is moved.
+- **Trap: one frame of running clock is enough.** Taking over the Solar system resumes the planets' clock. At 5 days per second one frame is hours, and the zoom came down on America instead of Franconia. Whoever needs a certain time of day has to hold the clock through every handover.
+- **Trap: a test that skips drawing skips the baking too.** To save time the test replaced `renderer.render` for the frames nobody looks at. The Earth's map is baked with the same function, so the Earth stayed plain blue. It looked like a bug of the page and was one of the test.
+- *Not covered:* a real phone, a real graphics card, frame rates, a headset (it refuses there).
+
+## 2026-12-26 · LL-67: Light at 30 km/h (Claude)
 
 - **What:** on foot in Würzburg light can now keep to 30 km/h. Houses bend, colours shift, one's watch falls behind, a flash crawls over the walls, and a speed camera's light has to catch the runner.
 - **Decision: bend the picture, not the town.** For things at rest, what a runner sees is exactly what somebody standing at the same place sees, with the directions shifted (aberration) and the colours changed (Doppler). So the town is drawn as always and one more pass moves the pixels. No vertex of 162,500 houses is touched, and shadows, water and fog need nothing new.

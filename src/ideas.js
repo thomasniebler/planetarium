@@ -6,6 +6,7 @@
 export const IDEAS = [
   { id: 'expedition', title: 'Expedition into the unknown', text: 'Five minutes of air, one tank of fuel, and ruins nobody has read. Only what you bring home counts.', kind: 'a game: real worlds, invented finds', wide: true },
   { id: 'collision', title: 'Crash two galaxies', text: 'The Milky Way meets Andromeda. Do not panic, you have about four billion years to pack.', kind: 'measured start, computed star by star', wide: true },
+  { id: 'glass', title: 'The universe in a glass', text: 'Zoom into a glass of Silvaner until the galaxies come out at the bottom. Then keep going.', kind: 'true sizes, one invented shortcut' },
   { id: 'wuerzburg', title: 'Stroll through Würzburg', text: 'Vineyards, river, old town. Nobody checks tickets on the tram.', kind: 'real map, invented people' },
   { id: 'slowlight', title: 'Slow light down', text: 'In Würzburg it now does 30 km/h. Run, and the houses bend. Even the speed camera has to chase you.', kind: 'invented limit, real relativity' },
   { id: 'billiards', title: 'Play planet billiards', text: 'Fling Venus at the Earth. For science.', kind: 'invented rules' },
