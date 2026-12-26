@@ -7,12 +7,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { LINES, T0, T_LAST, U_END, U_LAST, U_SUN, createNight, lineAt, lot, placeAt, smooth, sunThen, yearsText, BLOWS } from './last-light.js';
-import { SUN_DIR, createSky, headingAt, loadCast } from './bench-sky.js';
+import { SQ, SUN_DIR, createSky, headingAt, loadCast } from './bench-sky.js';
 import './bench.css';
 
-const SEAT = [0, 1.2, 0.02], AWAY = [0.5, 1.7, 5.3];            // the eyes: sitting on it, and standing behind it
+const SEAT = [0, 1.2, 0.02], AWAY = [-1.3, 1.32, 2.75];         // the eyes: sitting on it, and standing beside the lamp, where one sees what a bench it is
 const SUN_AU = 40;                       // so far from the Sun the bench stands (invented); its size in the sky follows
-const LAMP = [-1.75, 0, 0.62], STOP = [1.95, 0, 0.75];
+const PLAQUE = [0.271, 0.8347, 0.276];            // on the bench's top slat: its tilt, height and depth
+const LAMP = [-1.75, 0, 0.62], STOP = [2.2, 0, -0.1];
 
 const canvasTexture = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 const wear = (x, w, h, n, color) => { for (let i = 0; i < n; i++) { x.fillStyle = color(lot(i)); x.beginPath(); x.ellipse(w * lot(3 * i + 5), h * lot(3 * i + 6), 1 + 5 * lot(i + 70) ** 3, 1 + 3 * lot(i + 90) ** 3, 3 * lot(i), 0, 7); x.fill(); } };
@@ -27,6 +28,13 @@ const busStop = () => canvasTexture(512, 768, (x, w, h) => {
 const plea = () => canvasTexture(512, 200, (x, w, h) => {
   x.fillStyle = '#f2eedf'; x.fillRect(0, 0, w, h); x.strokeStyle = '#8c1f1a'; x.lineWidth = 9; x.strokeRect(13, 13, w - 26, h - 26);
   x.fillStyle = '#8c1f1a'; x.textAlign = 'center'; x.font = '700 47px Georgia, serif'; x.fillText('Last one out, please', w / 2, 88); x.fillText('switch off the light.', w / 2, 146); wear(x, w, h, 90, () => 'rgba(90,50,25,0.25)');
+});
+
+const inMemory = () => canvasTexture(640, 188, (x, w, h) => {
+  const g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#c9a45c'); g.addColorStop(0.45, '#e6cb8a'); g.addColorStop(1, '#a8803c'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < 420; i++) { x.fillStyle = `rgba(${lot(i) < 0.5 ? '255,240,200' : '70,45,15'},0.07)`; x.fillRect(0, h * lot(i + 300), w, 1); }
+  x.strokeStyle = '#4a3212'; x.lineWidth = 4; x.strokeRect(14, 14, w - 28, h - 28); x.fillStyle = '#35220a'; x.textAlign = 'center'; x.font = 'italic 400 42px Georgia, serif'; x.fillText('In loving memory of', w / 2, 80); x.font = '700 58px Georgia, serif'; x.fillText('EVERYTHING', w / 2, 142);
+  wear(x, w, h, 120, (q) => (q < 0.5 ? 'rgba(45,70,50,0.22)' : 'rgba(60,35,10,0.18)'));
 });
 
 // a piece of pavement, torn out of somewhere with the rock under it
@@ -48,7 +56,7 @@ export async function openBench(host) {
   const { renderer, base } = host, tex = new THREE.TextureLoader(), own = [];
   const picture = async (name, color) => { const t = await tex.loadAsync(`${base}bench/${name}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (color) t.colorSpace = THREE.SRGBColorSpace; own.push(t); return t; };
   const map = async (name) => { const t = await tex.loadAsync(`${base}sky/${name}.jpg`); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping; own.push(t); return t; };
-  const [gltf, milkyway, cmb, cast, ...ground] = await Promise.all([new GLTFLoader().loadAsync(`${base}bench/bench.glb`), map('milkyway'), map('cmb'), loadCast(host.sky, base),
+  const [gltf, lantern, milkyway, cmb, cast, ...ground] = await Promise.all([new GLTFLoader().loadAsync(`${base}bench/bench.glb`), new GLTFLoader().loadAsync(`${base}bench/lamp.glb`), map('milkyway'), map('cmb'), loadCast(host.sky, base),
     ...['paving', 'rock'].flatMap((n) => [picture(n, true), picture(`${n}-n`), picture(`${n}-arm`)])]);
   if (!host.wanted()) { for (const t of own) t.dispose(); return null; }      // something else came first while it was loading
   const night = createNight({ on: (what) => { host.emit(what, tell()); if (what === 'bang') mark(); } });
@@ -56,11 +64,12 @@ export async function openBench(host) {
 
   // ---- the place
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.05, 60);
-  const parts = {}; gltf.scene.traverse((o) => { if (o.isMesh) parts[o.name] = o; });
+  const parts = {}; for (const g of [gltf, lantern]) g.scene.traverse((o) => { if (o.isMesh) parts[o.name] = o; });
   const lampHead = new THREE.MeshBasicMaterial(), glass = new THREE.MeshPhysicalMaterial({ color: 0xfff0d8, transparent: true, opacity: 0.16, roughness: 0.25, depthWrite: false });
   for (const [name, o] of Object.entries(parts)) {
     o.castShadow = o.receiveShadow = true; if (o.material.map) for (const k of ['map', 'normalMap', 'roughnessMap']) if (o.material[k]) o.material[k].anisotropy = 8;
     if (['lamp', 'glass', 'bulb'].includes(name)) { o.position.set(...LAMP); o.rotation.y = 0.5; }
+    if (name === 'bench') o.material.color.setScalar(2);       // (the lamp only just reaches its back)
     if (name === 'glass') { o.material = glass; o.castShadow = false; } if (name === 'bulb') { o.material = lampHead; o.castShadow = false; }
     if (name === 'lamp') o.castShadow = false;       // the light stands inside it
     scene.add(o);
@@ -72,7 +81,11 @@ export async function openBench(host) {
   const metal = new THREE.MeshStandardMaterial({ color: 0x6d7472, metalness: 0.75, roughness: 0.5 });
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 2.45, 20).translate(0, 1.225, 0), metal), board = new THREE.Mesh(new RoundedBoxGeometry(0.46, 0.69, 0.018, 3, 0.008), metal);
   const timetable = new THREE.MeshStandardMaterial({ map: busStop(), roughness: 0.45 }), face = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.66), timetable), back = face.clone(); face.position.z = 0.0105; back.position.z = -0.0105; back.rotation.y = Math.PI;
-  const sign = new THREE.Group(); board.position.y = face.position.y = back.position.y = 2.02; pole.position.z = -0.035; sign.add(pole, board, face, back); sign.position.set(...STOP); sign.rotation.y = -0.32; sign.traverse((o) => { o.castShadow = o.receiveShadow = true; }); scene.add(sign);
+  const sign = new THREE.Group(); board.position.y = face.position.y = back.position.y = 2.02; pole.position.z = -0.035; sign.add(pole, board, face, back); sign.position.set(...STOP); sign.rotation.y = -0.32; sign.traverse((o) => { o.castShadow = true; }); scene.add(sign);
+
+  // a plaque on the back of the bench (its place comes from tools/bench/bench.py, which says at the end where the top slat is)
+  const brass = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.059, 0.003, 2, 0.0012), new THREE.MeshStandardMaterial({ color: 0xb08d4e, metalness: 0.7, roughness: 0.4 })), engraved = new THREE.Mesh(new THREE.PlaneGeometry(0.196, 0.0555), new THREE.MeshStandardMaterial({ map: inMemory(), color: new THREE.Color(1.9, 1.9, 1.9), metalness: 0.1, roughness: 0.42 }));
+  engraved.position.z = 0.0017; brass.add(engraved); brass.position.set(0.3, PLAQUE[1], PLAQUE[2]); brass.rotation.x = PLAQUE[0]; brass.castShadow = brass.receiveShadow = engraved.receiveShadow = true; scene.add(brass);
 
   // the switch: white plastic, a little yellow with the years, on a cable that comes from nowhere
   const plastic = new THREE.MeshPhysicalMaterial({ color: 0xb4ae9e, roughness: 0.34, clearcoat: 0.35, clearcoatRoughness: 0.4 }), sw = new THREE.Group();
@@ -86,11 +99,11 @@ export async function openBench(host) {
 
   // ---- the light
   const lamp = new THREE.SpotLight(0xffc27a, 0, 14, 1.12, 0.75, 1.6), spill = new THREE.PointLight(0xffb765, 0, 7, 1.8), hemi = new THREE.HemisphereLight(0x9fb4ff, 0x2a2430, 0), sun = new THREE.DirectionalLight(0xffffff, 0), ember = new THREE.PointLight(0xff7a20, 0, 0.9, 2);
-  lamp.position.set(LAMP[0], 3.3, LAMP[2]); lamp.target.position.set(-0.1, 0, -0.25); spill.position.set(LAMP[0], 3.2, LAMP[2]); lamp.castShadow = true; lamp.shadow.mapSize.set(host.low ? 512 : 1536, host.low ? 512 : 1536); lamp.shadow.camera.near = 0.6; lamp.shadow.camera.far = 9; lamp.shadow.bias = -0.0006; lamp.shadow.normalBias = 0.012; lamp.shadow.radius = 4;
+  lamp.position.set(LAMP[0], 3.3, LAMP[2]); lamp.target.position.set(-0.1, 0, -0.25); spill.position.set(LAMP[0], 3.2, LAMP[2]); lamp.castShadow = true; lamp.shadow.mapSize.set(host.low ? 512 : 1536, host.low ? 512 : 1536); lamp.shadow.camera.near = 0.6; lamp.shadow.camera.far = 9; lamp.shadow.bias = -0.0016; lamp.shadow.normalBias = 0.02; lamp.shadow.radius = 2.5; lamp.shadow.focus = 0.65;      // (all of it for the bench)
   scene.add(lamp, lamp.target, spill, hemi, sun, sun.target, ember);
   const shadows = renderer.shadowMap.enabled, shadowType = renderer.shadowMap.type; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   const room = new THREE.Scene(); room.add(new THREE.Mesh(new THREE.SphereGeometry(5, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'varying vec3 d; void main() { vec3 n = normalize(d); float band = exp(-pow(dot(n, normalize(vec3(0.5, 0.7, 0.3))) * 3.2, 2.0)); gl_FragColor = vec4(mix(vec3(0.05, 0.045, 0.05), vec3(0.16, 0.2, 0.34), smoothstep(-0.2, 0.7, n.y)) + band * vec3(0.7, 0.72, 0.85) * step(-0.1, n.y), 1.0); }' })));
+    fragmentShader: `${SQ} varying vec3 d; void main() { vec3 n = normalize(d); float band = exp(-sq(dot(n, normalize(vec3(0.5, 0.7, 0.3))) * 3.2)); gl_FragColor = vec4(mix(vec3(0.05, 0.045, 0.05), vec3(0.16, 0.2, 0.34), smoothstep(-0.2, 0.7, n.y)) + band * vec3(0.7, 0.72, 0.85) * step(-0.1, n.y), 1.0); }` })));
   const pmrem = new THREE.PMREMGenerator(renderer), env = pmrem.fromScene(room, 0.03); pmrem.dispose(); room.children[0].geometry.dispose(); room.children[0].material.dispose(); scene.environment = env.texture;
 
   // ---- the page's last picture, dissolving
@@ -148,12 +161,11 @@ export async function openBench(host) {
     clock += dt; if (!settled && clock > 6.5) sit(true);
     seated += Math.sign((sitting ? 1 : 0) - seated) * Math.min(Math.abs((sitting ? 1 : 0) - seated), dt / 4);
     const k = smooth(0, 1, seated), a = camera.aspect = innerWidth / innerHeight, narrow = Math.max(0, 1 - a);
-    // round the bench, not through its back
-    const from = AWAY, x = from[0] * (1 - k) + 1.5 * Math.sin(Math.PI * k), far = from[2] + 1.6 * narrow;
-    camera.position.set(x + SEAT[0] * k, from[1] + (SEAT[1] - from[1]) * k + 0.16 * Math.sin(Math.PI * k), far + (SEAT[2] - far) * k);
+    // a slow step closer, then between lamp and bench round its end, and down
+    const near = calm ? 0.5 : smooth(0, 9, clock), back = 1.12 - 0.12 * near + 0.55 * narrow, ahead = smooth(0, 0.72, k), over = smooth(0.42, 1, k);
+    camera.position.set(AWAY[0] * (back + (1 - back) * ahead) * (1 - over), AWAY[1] + (SEAT[1] - AWAY[1]) * k + 0.14 * Math.sin(Math.PI * k), AWAY[2] * back * (1 - ahead) + SEAT[2] * ahead);
     camera.fov = (52 + 14 * k) * (a < 1 ? 1.08 : 1); camera.updateProjectionMatrix();
-    const down = 0.03 * (1 - k) + (a < 1 ? 0.07 * (1 - k) : 0);
-    camera.rotation.set(-0.03 * (1 - k) + 0.08 * k - down + pitch, yaw + 0.1 * (1 - k) + 0.35 * Math.sin(Math.PI * k), 0, 'YXZ');
+    camera.rotation.set(0.08 * k - (0.19 + 0.03 * narrow) * (1 - k) + pitch, yaw - (0.42 + 0.05 * narrow) * (1 - k) - 0.3 * Math.sin(Math.PI * k), 0, 'YXZ');
     // within reach on the right, wherever the picture ends there
     const h = Math.atan(Math.tan(camera.fov * Math.PI / 360) * a), az = Math.min(0.5, h * 0.68), r = 1.12;
     sw.position.set(r * Math.sin(az), 1.2, 0.02 - r * Math.cos(az)); sw.rotation.set(0, -az * 0.9 + 0.05 * Math.sin(clock * 0.43), 0.012 * Math.sin(clock * 0.61));
@@ -176,7 +188,7 @@ export async function openBench(host) {
     hemi.intensity = 0.95 * milky + 2.4 * flash + 0.9 * neb + 0.012; hemi.color.setRGB(0.62 + 0.4 * smooth(9.5, 10, T) + flash * 0.4, 0.72 + 0.1 * neb, Math.max(0.3, 1 - 0.5 * smooth(9.6, 11, T)) * (flash ? Math.max(0.25, Math.exp(-bang * 0.7)) : 1)); hemi.groundColor.setRGB(0.2, 0.17, 0.2);
     scene.environmentIntensity = 0.75 * milky + 1.6 * flash + 0.6 * neb + 0.1 * on + 0.006;
     sun.intensity = giant ? shine * (0.35 + 2.6 * big) : neb * 0.8; sun.color.setRGB(1, giant ? 0.92 - 0.42 * big : 1, giant ? 0.8 - 0.62 * big : 1); sun.position.copy(v.copy(SUN_DIR).applyMatrix4(sky.world.matrix)).multiplyScalar(10); if (sun.position.y < 0.3) sun.position.y = 0.3;
-    lamp.intensity = 36 * on; spill.intensity = 2.2 * on; lampHead.color.setRGB(0.05 + 9 * on, 0.045 + 5.6 * on, 0.04 + 2.6 * on); glass.emissive.setRGB(1, 0.62, 0.28); glass.emissiveIntensity = 1.5 * on; glass.opacity = 0.16 + 0.3 * on;
+    lamp.intensity = 50 * on; spill.intensity = 2.2 * on; lampHead.color.setRGB(0.05 + 9 * on, 0.045 + 5.6 * on, 0.04 + 2.6 * on); glass.emissive.setRGB(1, 0.62, 0.28); glass.emissiveIntensity = 1.5 * on; glass.opacity = 0.16 + 0.3 * on;
     const want = lit ? 1 : -1; press += (want - press) * 0.35; rocker.rotation.x = 0.075 * press; const e = lit && phase !== 'bang' ? 0.25 : 2.6; glow.color.setRGB(1.3 * e, 0.42 * e, 0.06 * e); ember.intensity = lit && phase !== 'bang' ? 0 : 0.05;
   }
   let woken = false;

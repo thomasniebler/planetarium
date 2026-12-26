@@ -1,9 +1,8 @@
-"""The bench at the end of time: public/bench/bench.glb and the paving under it, from scans and models by Poly Haven (CC0).
+"""What stands around the bench at the end of time: public/bench/lamp.glb and the paving, from scans and models by Poly Haven (CC0). The bench itself: bench.py.
 
-    python3 tools/bench/build.py [cache folder]        needs Pillow with WebP, fetches about 9 MB from polyhaven.org
+    python3 tools/bench/build.py [cache folder]        needs Pillow with WebP, fetches a few MB from polyhaven.org
 
-modular_street_seating (Stuart Attenborrow) is a kit: what makes one bench of it is picked out below and merged by material.
-street_lamp_01 (Josh Dean) comes along in the same file, as nodes of its own. The page only ever sees the result.
+street_lamp_01 (Josh Dean) is merged by material. The page only ever sees the result.
 """
 import json, math, os, struct, sys, urllib.request
 from io import BytesIO
@@ -53,11 +52,8 @@ def turn(q, p):
     return (a + w * tx + y * tz - z * ty, b + w * ty + z * tx - x * tz, c + w * tz + x * ty - y * tx)
 
 
-# [node, turned about the vertical, shift]. The kit's bench runs from x = -2.32 to 0 and faces +z; ours stands in the middle and faces -z
-BENCH = [['crossbar'], ['legs_single'], ['legs_single', True, (-2.32, 0, 0)], ['suspended_support_01'], ['back_support_r'], ['back_support_l'],
-         ['arm_rest_01'], ['arm_rest_01', True, (-2.32, 0, 0)], ['seat'], ['seat_back']]
 # file, longest side of its pictures
-SIZE = {'timber': 1024, 'supports': 512, 'armrests': 512, 'lamp': 1024, 'glass': 0, 'bulb': 0}
+SIZE = {'lamp': 1024, 'glass': 0, 'bulb': 0}
 
 buf, views, access, meshes, nodes, materials, images, textures = bytearray(), [], [], [], [], [], [], []
 
@@ -104,13 +100,11 @@ def collect(g, pieces, name_of):
     parts = {}
     byname = {n['name']: n for n in g['nodes']}
     for piece in pieces:
-        node, about, shift = byname[piece[0]], len(piece) > 1 and piece[1], piece[2] if len(piece) > 2 else (0, 0, 0)
+        node = byname[piece]
         q, t = node.get('rotation', (0, 0, 0, 1)), node.get('translation', (0, 0, 0))
         def way(p, move=True):
             p = turn(q, p)
             if move: p = tuple(p[k] + t[k] for k in range(3))
-            if about: p = (-p[0], p[1], -p[2])
-            if move: p = tuple(p[k] + shift[k] for k in range(3))
             return p
         for prim in g['meshes'][node['mesh']]['primitives']:
             tris, pos, nor, uv = parts.setdefault(prim['material'], ([], [], [], []))
@@ -119,20 +113,17 @@ def collect(g, pieces, name_of):
             tris += [base + i[0] for i in read(g, prim['indices'])]
     for mat, (tris, pos, nor, uv) in parts.items():
         name = name_of(g['materials'][mat]['name'])
-        if name in ('timber', 'supports', 'armrests'):      # to the middle, facing -z
-            pos = [(-(p[0] + 1.16), p[1], -p[2]) for p in pos]; nor = [(-n[0], n[1], -n[2]) for n in nor]
         emit(name, g, mat, tris, pos, nor, uv)
 
 
-collect(model('modular_street_seating'), BENCH, lambda s: s.split('_')[-1])
-collect(model('street_lamp_01'), [['street_lamp_01']], lambda s: {'glass': 'glass', 'bulb': 'bulb'}.get(s.split('_')[-1], 'lamp'))
+collect(model('street_lamp_01'), ['street_lamp_01'], lambda s: {'glass': 'glass', 'bulb': 'bulb'}.get(s.split('_')[-1], 'lamp'))
 while len(buf) % 4: buf.append(0)
 doc = json.dumps({'asset': {'version': '2.0', 'generator': 'tools/bench/build.py', 'copyright': 'CC0, Poly Haven'}, 'extensionsUsed': ['EXT_texture_webp', 'KHR_mesh_quantization'],
                   'extensionsRequired': ['EXT_texture_webp', 'KHR_mesh_quantization'], 'scene': 0, 'scenes': [{'nodes': list(range(len(nodes)))}], 'nodes': nodes, 'meshes': meshes,
                   'materials': materials, 'textures': textures, 'images': images, 'accessors': access, 'bufferViews': views, 'buffers': [{'byteLength': len(buf)}]}, separators=(',', ':')).encode()
 doc += b' ' * (-len(doc) % 4)
 os.makedirs(OUT, exist_ok=True)
-with open(os.path.join(OUT, 'bench.glb'), 'wb') as f:
+with open(os.path.join(OUT, 'lamp.glb'), 'wb') as f:
     f.write(struct.pack('<4sII', b'glTF', 2, 28 + len(doc) + len(buf)) + struct.pack('<I4s', len(doc), b'JSON') + doc + struct.pack('<I4s', len(buf), b'BIN\0') + buf)
 
 # the paving on top, the rock it was torn out of below
