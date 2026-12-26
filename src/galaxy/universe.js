@@ -2841,7 +2841,7 @@ function goBackstage(through = false) {
   if (!sky || vr.state.presenting || frontier || bench) return false;
   if (backstage.inside) return true;
   if (onSurface || expedition.on || collision.on || encounter.on || pizza.flying || lateral.away || histories.away) afresh();      // (the canvas hangs in today's quiet sky only)
-  photon.end(); glass.stop();
+  photon.end(); glass.stop(); pizza.cancel(); solar.billiards.turn(false);
   if (craft.on) setShip(false); if (sight.on) setEarth(false); ensureToday(); releaseSolar();
   const { pos, quat } = backstage.before(sunWorld, through ? 4 : 9);
   camera.position.copy(pos); camera.quaternion.copy(quat); setShip(true); setDrive('cruise');
