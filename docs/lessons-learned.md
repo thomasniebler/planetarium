@@ -552,7 +552,18 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: on a tall screen the card covers what the camera aims at.** The aim is raised by a third of half the height, in space, on the ground and in the eye alike.
 - *Not covered:* a real graphics card, a real phone, a headset, the full eight minutes in real time. The 170,000 years (Mitalas & Sills 1992) are quoted from memory; only the reference could be found, not the text.
 
-## 2026-12-26 · LL-70: Conquering planets, with a family (Claude)
+## 2026-12-26 · LL-70: Würzburg rolled up into a tube (Claude)
+
+- **What:** 4.6 by 6 km of the town roll up round the visitor, until the fortress hangs overhead and the Main flows in a circle.
+- **Decision: bend the picture, not the world.** Everything on the ground (terrain, water, houses, trees, people, cars) is drawn by some thirty different shaders. Each gets the same few lines at the end of its vertex shader: from `gl_Position` back to the view, bend, project again. Walking, houses, light and shadows know nothing of it and stay flat. The camera is always at the bottom of the tube, so what is near by is unchanged.
+- **Decision: search the seam.** A program tried pieces of the map until the river left at one edge where it came in at the other, with the same direction of flow. The hills are off by 25 m on average; that is a cliff, and a joke, not something to smooth over.
+- **Trap: what is far away is now in full view.** The ground is coarse in the distance, because one used to look along it. Overhead one looks straight at it, so beyond 600 m there is an even grid of 20 m.
+- **Trap: three.js leaves out what is behind you.** Its test knows only the flat place. The tube brings its own for each object, except for the pictures of the shadows, which are taken of the flat town.
+- **Trap: water counts on being flat.** Mirror image, waves and foam all used "up". Overhead the river was black with stripes until each point got its own "up".
+- **Trap of the test:** pictures looked wrong (black sky) only because the test left out some of the render passes to save time.
+- *Not covered:* a real graphics card, a real phone, frame rates. Not available in a headset.
+
+## 2026-12-26 · LL-71: Conquering planets, with a family (Claude)
 
 - **What:** a flag can be planted on every world but the Earth, the people there object and are talked round, and somebody of a city world may be courted in the manner of Zeus; the children are demigods. All invented. Rules and words: `src/game/empire.js`; the ground: `reign.js`; the look: `reign-view.js`; the crowns seen from space: `src/solar/crown.js`.
 - **Decision: a siege is an argument.** One wins by persuading, and shooting sets one back. What happens behind the clouds stays there, a no is final, and nobody is asked who has not been greeted before.

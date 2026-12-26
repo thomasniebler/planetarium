@@ -23,6 +23,10 @@ export const GUIDES = {
     { ...intoRover, done: (s) => drives(s) || atBridge(s) },
     { say: () => 'Down to the Old Main Bridge, the one with the statues. Hedges are optional.', way: toBridge, done: atBridge }],
   end: 'The Old Main Bridge. Locals stand here with a glass of wine. You came by moon rover, which is also fine.' },
+  tube: { title: 'Würzburg in a tube', here: (s) => !!s.tube, steps: [
+    { say: () => 'Stand still and look up. The town folds over you, which takes a quarter of a minute.', done: (s) => !!s.tube?.closed },
+    { say: (t) => (t ? 'The fortress hangs overhead. Aim up there and tap Laser.' : 'The fortress hangs overhead. Aim up there and press F.'), done: (s) => s.had('tube', (e) => e.what === 'shot') }],
+  end: 'You have shot at the ceiling, and it lives there. The rover takes you all the way round, 4.6 km.' },
   slowlight: { title: 'Light at 30 km/h', here: (s) => !!s.slowLight, steps: [
     { say: (t) => (t ? 'Push the stick all the way and keep running down the street.' : 'Hold Shift and W and keep running down the street.'), done: (s) => s.slowLight?.beta > 0.7 },
     { say: () => 'Run on, past the speed camera. When it flashes, its light comes after you.', done: (s) => s.slowLight?.flashBehindM != null || s.slowLight?.caught > 0 || s.had('slowlight-camera') },
