@@ -107,7 +107,7 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
   function bench(x, z, yaw, taken) { things.push(['bench', x, null, z, yaw]); if (taken) for (const s of rnd() < 0.5 ? [0] : [-0.42, 0.42]) stander(x + Math.cos(yaw) * s, z - Math.sin(yaw) * s, yaw, ['sit'], { says: 'sit' }); }
 
   // ---- curious people around the ship ----
-  let landed = 0, ticket = 40 + rnd() * 40, notes = [];
+  let gazer = null, landed = 0, ticket = 40 + rnd() * 40, notes = [];
   function gather(dt, ship) {
     if (!ship) { landed = 0; return; } landed += dt; const here = people.filter((p) => p.gawk), most = low ? 2 : 6;
     if (landed > 6 && here.length < most && busy <= 0) {
@@ -205,6 +205,16 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
     deck: (x, z, y) => (homeNow && bridges ? bridges.deck(x + ox, z + oz, y) : null),
     setDay(d) { day = d; fleet?.setDay(d); for (const c of crowds.values()) if (c.home) c.setDay(d); },
     setDensity(k) { density = k; if (traffic) traffic.size = Math.round(FEW[low ? 0 : 1] * k); },
+    // Somebody on the old bridge who looks at the Sun (sun: the way there), for the light that arrives (galaxy/photon-view.js). → where the right eye is and the ground
+    // under it, or null as long as they are not drawn yet; late: rather roughly than not at all
+    tourist(sun, late = false) {
+      if (!homeNow || !W || !bridges?.old) return null; const yaw = Math.atan2(sun[0], sun[2]);
+      if (!gazer || !people.includes(gazer)) { const o = bridges.old, l = Math.hypot(sun[0], sun[2]) || 1, X = sun[0] / l, Z = sun[2] / l, stands = [...bridges.statues, ...W.lamps, ...people.filter((q) => q.deck !== undefined)];
+        const room = (v) => { const k = along(o, o.len * v, {}); let free = 2.5; for (const q of stands) { const a = q.x - k.x, b = q.z - k.z, f = a * X + b * Z; if (f > -1.5 && f < 10) free = Math.min(free, Math.abs(a * Z - b * X)); } return free - 2 * Math.abs(v - 0.5); };      // not behind a saint or a lamp
+        let best = 0.5; for (let v = 0.25; v < 0.75; v += 0.01) if (room(v) > room(best)) best = v; const k = along(o, o.len * best, {}), s = k.dx * sun[2] - k.dz * sun[0] > 0 ? 1.7 : -1.7; gazer = stander(k.x - k.dz * s, k.z + k.dx * s, yaw, ['stand'], { y: k.y, deck: k.y, says: 'sun' }); }
+      gazer.yaw = gazer.face = yaw; if (gazer.clip === 'stand') gazer.u = 0.015 * (1 + Math.sin(t)); const e = gazer.crowd.eye?.(gazer) ?? null; if (!e && !low && !late) return null;
+      const [x, y, z] = e?.at ?? [0.032, 1.63, 0.1], c = Math.cos(yaw), n = Math.sin(yaw), k = gazer.size; return { dark: !!e?.dark, eye: [gazer.x - ox + k * (x * c + z * n), gazer.y + k * y, gazer.z - oz + k * (z * c - x * n)], feet: [gazer.x - ox, gazer.y, gazer.z - oz] };
+    },
     // who one could talk to or look at from p, within r metres
     near(p, r = 3.2) {
       let best = null, bd = r; for (const o of live3()) { const d = Math.hypot(o.x - ox - p.x, o.z - oz - p.z); if (d < bd && Math.abs(o.y - p.y) < 2.2) { bd = d; best = { kind: 'person', o, ...site3(o) }; } }

@@ -506,6 +506,7 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Decision: an animal from distance fields.** No free cat was good enough, and hands on a sculpting tool are not available here. `tools/cat/shape.py` describes her as smoothly joined shapes, colour and length of hair are functions of the same space, and a script makes the mesh. A correction ("the thigh further back") is one number and a minute of building.
 - **Decision: hair in a tiling 3D texture,** read at the place on the resting body. No unwrapping of the coat is needed for it, so no seams and no hair that changes its size at them. Short hair needs a second, finer reading, or it looks like popcorn.
 - **Trap: smooth joining webs what comes close.** Chest and forearm, thigh and elbow grew together with a skin that tore when the paw moved. Keep parts apart that move apart, and join with a small radius there.
+- **Trap: checked only from where the page's camera stands.** The first version looked right there and was wrong from behind, from the side and with her eyes shut: skin torn at the elbow, a coat of bars instead of stripes, lids like wood. Turn a model all the way round in plain light, near by and in every pose, before it goes live.
 - **Trap: a test that skips drawing skips the painters.** Replacing `renderer.render` by nothing while running time forward also stops the pictures of planets that are painted on the graphics card. Mars was a dark ball, in this test only. Draw the first seconds for real.
 - **Checked against the neighbours:** the cat after and before 18 other things (galaxies, landing, ship, billiards, oops, Phobos, the frontier, R), in both screen sizes.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates. She has no sound.
@@ -541,7 +542,17 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: a state that can vanish between two steps.** Giving up an expedition makes `where().expedition` null; a hint that read the bag then threw in every frame, ahead of the ground's own update. Codex found it, the play-through had not. A step's test must survive every state, not only the one it is meant for.
 - *Not covered:* a real graphics card, a real phone, and whether new visitors read the card at all.
 
-## 2026-12-26 · LL-69: Würzburg rolled up into a tube (Claude)
+## 2026-12-26 · LL-69: The journey of a particle of light (Claude)
+
+- **What:** a random walk out of the Sun, eight minutes to the Earth, over the old bridge in Würzburg into the eye of a tourist, who blinks. One card leads through it.
+- **Decision: the true page wherever it can be.** Only the Sun's inside and the eye are pictures of their own. In between, the ship's pilot (LL-12) is the camera: it is placed on the straight line from the Sun to the bridge, in true scale, and the landing builds the town behind a white veil. So the planets, the Sun's height over the town and the 8:08 minutes of today are right without anybody setting them.
+- **Decision: time is stretched at both ends.** At a steady pace the Earth is a dot until the last twentieth of a second. The clock on the card always shows light's real time and how much faster or slower the picture runs.
+- **Trap: the way to an eye has things on it.** First a saint's statue stood between the Sun and the tourist, then a lamp post. The tourist's place is now searched along the bridge for a free line towards the Sun, and that depends on the hour.
+- **Trap: nobody stands still.** The place of the eye taken from the resting body was a hand's breadth off, because standing people sway. The eye is now carried by the head bone of the movement just drawn, and its skin matches the tourist's.
+- **Trap: on a tall screen the card covers what the camera aims at.** The aim is raised by a third of half the height, in space, on the ground and in the eye alike.
+- *Not covered:* a real graphics card, a real phone, a headset, the full eight minutes in real time. The 170,000 years (Mitalas & Sills 1992) are quoted from memory; only the reference could be found, not the text.
+
+## 2026-12-26 · LL-70: Würzburg rolled up into a tube (Claude)
 
 - **What:** 4.6 by 6 km of the town roll up round the visitor, until the fortress hangs overhead and the Main flows in a circle.
 - **Decision: bend the picture, not the world.** Everything on the ground (terrain, water, houses, trees, people, cars) is drawn by some thirty different shaders. Each gets the same few lines at the end of its vertex shader: from `gl_Position` back to the view, bend, project again. Walking, houses, light and shadows know nothing of it and stay flat. The camera is always at the bottom of the tube, so what is near by is unchanged.

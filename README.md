@@ -404,6 +404,7 @@ planetarium.pick(400, 300)    // what is the dot at that place of the window? It
 planetarium.gravity()         // { ms2, g, sources: [{ name, ms2, share }], tidalMs2 }
 planetarium.goTo('Starman')   // the Tesla Roadster; travel, aim and fire work on it too
 planetarium.pizza()           // a pizza for the black hole; then throttle(1), and throttle(0) in time; where().pizza has the clocks
+planetarium.photon()          // you are light; then 'push', 'skip', 'back', 'real', 'again', 'stay' (on the bridge), 'end'; where().photon has the clocks
 planetarium.glass(true)       // into a glass of wine and out among the galaxies; 'hold', 'go', a number (powers of ten so far), false; without anything: where
 planetarium.eclipse('Luxor')  // chase the Moon's shadow; then 'stand', 'glass', 'fast', 'space', false; or a date; without anything: how it stands
 planetarium.oops()            // deletes the Sun; again (or oops(false)) puts it back
@@ -447,6 +448,11 @@ planetarium.events()          // the last 200 events
   courier and the customer, added up in the Schwarzschild metric along the way really flown (`src/galaxy/pizza.js`, tested against hovering,
   free orbits, free fall and special relativity). The drive stays below the speed of light for once: 80 %, with boost 95 %, as measured on the spot.
   Left out: spin, the time an order takes to travel, and what the engine would weigh.
+- **You are light** (*Ideas* or *Search → You are light*, `?photon`): from the Sun's core out through the gas, eight minutes to the Earth, over the
+  old bridge in Würzburg and into the eye of a tourist, who blinks. Real: the way from the Sun, the places and sizes of the planets, light's time for
+  it (490 s on average; it follows the date), and what the Sun is like inside (a standard solar model). Computed: every trip's own random walk, on average 170,000 years
+  (Mitalas & Sills 1992, quoted from memory). Invented: that it is the same particle all the way (each collision swallows one and sends out another), the colours
+  in the Sun, the view, and the tourist. *Push outwards* does what it does for real light: nothing. See `src/galaxy/photon.js`.
 - **Chase the Moon's shadow** (*Search → Solar eclipse*): umbra and penumbra on the globe, worked out from where Sun, Moon and Earth stand; the
   camera goes along, or one stands in its way – or tries to stay in it with the rover. Six real eclipses from 1973 to 2081, any other by its date.
   Against NASA's predictions: greatest eclipse within 13 s, durations within 1.5 s, central line within about 20 km (46 km near the end of
@@ -462,7 +468,7 @@ planetarium.events()          // the last 200 events
 - Sizes are magnified by default ("Body size ×"); set it to 1 for true scale.
 
 URL options: `?walk` (start on foot in Würzburg; `?walk=28,86.9`: anywhere on the Earth, degrees north and east), `?alps` (start below the Grossglockner), `?tube` (Würzburg, rolled up), `?focus=Saturn`, `?tex=0.5` (texture scale), `?quality=low|high`, `?graphics=high|standard` (level of graphics; by default High with a graphics card of its own, Standard on phones and laptops, also a switch in the panel that is remembered in `localStorage`), `?fps` (frame rate panel with a text to copy), `?picture=0` (space without the HDR pass), `?steady=0` (flight to the ground without the smoothing over several pictures), `?speed=1` (log10 days/s), `?paused`,
-`?sun2` (second Sun), `?oops`, `?revenge`, `?eclipse=Spain`, `?terraform` (or `?terraform=400`), `?pizza`, `?glass`, `?focus=Starman`, `?meteors=one|all`, `?iau=7`, `?sky`, `?lat=…&lon=…`, `?swarm` (with `?scenario=1…4`, `?period=long`, `?algo=NH`, `?metric=…`).
+`?sun2` (second Sun), `?oops`, `?revenge`, `?eclipse=Spain`, `?terraform` (or `?terraform=400`), `?pizza`, `?glass`, `?photon` (or `?photon=7`, always the same walk), `?focus=Starman`, `?meteors=one|all`, `?iau=7`, `?sky`, `?lat=…&lon=…`, `?swarm` (with `?scenario=1…4`, `?period=long`, `?algo=NH`, `?metric=…`).
 
 ## Milky Way
 

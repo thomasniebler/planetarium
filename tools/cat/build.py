@@ -16,8 +16,8 @@ for i in range(0, len(ax[0]), 16):
 v, t, _, _ = marching_cubes(D, 0, spacing=(H,) * 3); v = v.astype(np.float32) + np.array(lo, np.float32); t = t.copy()
 for _ in range(2): v = v - S.grad(S.sdf, v) * S.sdf(v)[:, None] * 0.9
 bpy.ops.wm.read_factory_settings(use_empty=True); me = bpy.data.meshes.new('cat'); me.from_pydata(v.tolist(), [], t.tolist()); o = bpy.data.objects.new('cat', me); bpy.context.collection.objects.link(o); bpy.context.view_layer.objects.active = o; o.select_set(True)
-# the face keeps the most, the feet some
-q = S.mirror(S.inside(v)); w = 1 - 0.97 * S.step(0.13, 0.06, np.linalg.norm(q - S.V(0.02, 0.72, 0.25), axis=1)); w = np.minimum(w, 1 - 0.7 * S.step(0.10, 0.06, v[:, 1])); w = np.minimum(w, np.where(v[:, 1] > 0.83, 0.5, 1))
+# the face keeps the most, the feet and the elbow that bends some
+q = S.mirror(S.inside(v)); w = 1 - 0.97 * S.step(0.13, 0.06, np.linalg.norm(q - S.V(0.02, 0.72, 0.25), axis=1)); w = np.minimum(w, 1 - 0.7 * S.step(0.10, 0.06, v[:, 1])); w = np.minimum(w, np.where(v[:, 1] > 0.83, 0.5, 1)); w = np.minimum(w, 1 - 0.8 * S.step(0.13, 0.08, np.linalg.norm(v - S.V(-0.07, 0.27, 0.07), axis=1)))
 g = o.vertex_groups.new(name='w')
 for k in range(21): m = np.nonzero(np.round(w * 20) == k)[0]; len(m) and g.add(m.tolist(), max(0.001, k / 20), 'REPLACE')
 d = o.modifiers.new('d', 'DECIMATE'); d.ratio = FACES / len(t); d.vertex_group = 'w'; d.vertex_group_factor = 1.0; bpy.ops.object.modifier_apply(modifier='d')
