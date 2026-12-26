@@ -117,9 +117,12 @@ const SECTIONS = [
       <tr><td>G</td><td>hold the height above the ground, over hill and dale; up and down then change that height</td></tr>
       <tr><td>Q / E</td><td>a roll to the left or right</td></tr>
       <tr><td>L</td><td>land</td></tr>
+      <tr><td>N</td><td>a race: ten gates down the Main through Würzburg, or fourteen through a canyon on Mars. Five seconds for every gate you miss. One of the two has a speed camera</td></tr>
+      <tr><td>O</td><td>change the ship, in flight or beside it: Kestrel (has seen things), Halcyon (has seen them politely) or the old rocket</td></tr>
     </table>
+    <p>Dust, spray and wind come with the height: below about 40 metres you leave a trail. On worlds without air there is no wind to hear, only the ship.</p>
     <p>On a phone the left thumb has the stick, and the right one looks around.</p>
-    <p>Real: the ground of every world as far as it is measured, and that a curve gets wider with speed. Invented: the drive, and pilots who take nine g without spilling their tea.</p>`],
+    <p>Real: the ground of every world as far as it is measured, and that a curve gets wider with speed. Invented: the drive, all three ships, the gates, and pilots who take nine g without spilling their tea.</p>`],
   ['lander', 'Landing by hand', `
     <p>The ship lands by itself. If you would rather do it yourself, press <b>G</b> (<b>Land by hand</b>) on the way down, as soon as the landing site is announced. From about 130 metres on you have the ship, seen from outside.</p>
     <table>

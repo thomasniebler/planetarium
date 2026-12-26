@@ -20,11 +20,12 @@ function account(a) {
 }
 
 function read(text) {          // (whatever is in there, nobody may crash the page with it)
-  const out = { v: 1, landings: {}, expedition: account(null) };
+  const out = { v: 1, landings: {}, races: {}, expedition: account(null) };
   try {
     const got = JSON.parse(text);
     if (got?.v !== 1) return out; out.expedition = account(got.expedition);
     for (const [world, l] of Object.entries(got.landings ?? {}).slice(0, 2000)) if (l && Object.hasOwn(RANK, l.grade)) out.landings[world.slice(0, 80)] = { n: whole(l.n), crashes: whole(l.crashes), best: whole(l.best, 100), grade: l.grade };
+    for (const [id, s] of Object.entries(got.races ?? {}).slice(0, 50)) if (Number.isFinite(s) && s > 0) out.races[id.slice(0, 40)] = Math.min(s, 1e5);
   } catch { /* begin anew */ }
   return out;
 }
@@ -40,6 +41,9 @@ export function createProgress({ storage = () => null } = {}) {
       l.n++; if (grade === 'crash') l.crashes++; l.best = Math.max(l.best, points); if (RANK[grade] > RANK[l.grade]) l.grade = grade;
       save(); return { best: l.best, record, first };
     },
+    // a course flown to its end in so many seconds. Returns { was: the best before, or null, record }
+    raced(id, seconds) { const was = Object.hasOwn(data.races, id) ? data.races[id] : null, record = was === null || seconds < was; if (record) { data.races[id] = Math.round(100 * seconds) / 100; save(); } return { was, record }; },
+    get races() { return { ...data.races }; },
     get summary() {
       const all = Object.entries(data.landings), stood = all.filter(([, l]) => l.n > l.crashes);
       return { worlds: stood.length, landings: all.reduce((n, [, l]) => n + l.n, 0), crashes: all.reduce((n, [, l]) => n + l.crashes, 0), best: Object.fromEntries(stood.map(([w, l]) => [w, { points: l.best, grade: l.grade }])) };

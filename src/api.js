@@ -20,7 +20,7 @@ import { research } from './solar/research-client.js';
 //   planetarium.steer({ x, y, thrust, turn, seconds }) → then: lean right / forwards (-1..1), engine (0..1); { auto: true, seconds: 60 } lets a few lines of code do it.
 //                                    where().lander has { heightM, sinkMs, driftMs, fuel (0..1), offM, thrust, bumps } meanwhile, where().landings the best so far on every world
 //   planetarium.lowFlight(true, { holdM: 60 }) → fly close above the ground like an aeroplane (below about 1400 m, or as soon as the ship gets there), here 60 m above every hill;
-//                                    lowFlight(true, { body: 'Mars', lat: -9, lon: -70, headingDeg: 90, heightM: 300 }) starts there at once (Earth, Mars and the other mapped worlds);
+//                                    lowFlight(true, { body: 'Mars', lat: -9, lon: -70, headingDeg: 90, heightM: 300 }) starts there at once (Earth, Mars and the other mapped worlds; day: true puts the clock forward to daylight);
 //                                    lowFlight(false) ends it, lowFlight() tells { heightM, speedMs, topMs, followM, climb, bank, pullUp, metres } (also in where().lowFlight), or null.
 //                                    throttle(1) and steer({ x, y, turn, seconds }) fly: x right, y up (-1..1), turn 1 or -1 a roll. land('Mars') goes down. Events: lowflight { on, body }
 //   planetarium.expedition(true)   → sets out into the unknown from an orbit round the Earth (or goes on with a trip that was put aside); then fly and land as always,
@@ -37,6 +37,9 @@ import { research } from './solar/research-client.js';
 //   planetarium.act('ram')        → in the rover, in Würzburg and around: full throttle at the nearest car (where().nearby lists them as 'car'); it flies, nobody is hurt.
 //                                    Every hit comes as an event { type: 'rammed', car, speedKmh }
 //   planetarium.act('object')     → object to the last speeding fine from Mars while its letter is open; fines so far: where().rover.fines
+//   planetarium.craft('halcyon')  → which ship one flies and lands with: 'kestrel', 'halcyon' (both invented) or 'rocket'; craft() tells { kind, all }
+//   planetarium.race('canyon')    → a course through gates of light, against the clock: 'canyon' (Mars) or 'main' (Würzburg); false ends it, race() tells { now (gate, total, aheadM, left and rise: radians to the next gate), best, all }.
+//                                    Events: race { what: start, pass, miss, flash, end, result; course, gate, timeS, missed }
 //   planetarium.act('callship')   → on the ground, far from the ship: it comes and lands close by; where().at has your place (lat, lon) and the way to the ship
 //   planetarium.act('lift')       → on a city world: the lift beside a landmark, up or down; down by a canal: the rescue that brings you up again
 //   planetarium.drive({ throttle, steer, brake, handbrake, boost, seconds }) → in the rover: pedals and wheel for a while (steer 1 = right)
@@ -145,7 +148,7 @@ export function createApi(adapter) {
     pick: (x, y) => adapter.pick(Number(x), Number(y)),
     byHand: (on = true) => adapter.byHand(!!on),
     steer: (how = {}) => adapter.steer({ ...(how?.auto && { auto: true }), ...Object.fromEntries(['x', 'y', 'thrust', 'turn', 'seconds'].filter((k) => Number.isFinite(how?.[k])).map((k) => [k, how[k]])) }),
-    lowFlight: (on, how = {}) => adapter.lowFlight(on === undefined ? undefined : !!on, { holdM: how?.holdM > 0 ? Number(how.holdM) : null, ...(how?.body && { body: String(how.body) }),
+    lowFlight: (on, how = {}) => adapter.lowFlight(on === undefined ? undefined : !!on, { holdM: how?.holdM > 0 ? Number(how.holdM) : null, day: !!how?.day, ...(how?.body && { body: String(how.body) }),
       ...Object.fromEntries(['lat', 'lon', 'headingDeg', 'heightM', 'throttle'].filter((k) => Number.isFinite(how?.[k])).map((k) => [k, how[k]])) }),
     expedition: (what) => adapter.expedition(typeof what === 'boolean' ? what : what === undefined ? undefined : String(what)),
     gravity: () => adapter.gravity(),
@@ -154,6 +157,8 @@ export function createApi(adapter) {
     fire: () => adapter.fire(),
     walk: (move = {}) => adapter.walk(move),
     act: (what) => adapter.act(String(what)),
+    craft: (kind) => adapter.craft(kind),
+    race: (id) => adapter.race(typeof id === 'boolean' || id === undefined ? id : String(id)),
     walkTo: (what) => adapter.walkTo(String(what)),
     drive: (how = {}) => adapter.drive(how),
     standAt: (lat, lon, body) => adapter.standAt(lat, lon, body),

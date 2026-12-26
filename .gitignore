@@ -1,3 +1,4 @@
 node_modules
 dist
 tools/sky/.cache
+__pycache__/

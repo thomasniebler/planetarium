@@ -479,3 +479,12 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **The landing site was already the scenery.** Trees, houses and animals are built round `S.pos`, which follows the ship. A site without a pad, kept for up to 1.2 % of the radius, is a whole landscape to fly over.
 - **Trap: keys that were held before.** A listener that only counts keys while low flight is on misses the arrow key that started it.
 - *Not covered:* a real graphics card, a real phone, a headset, and whether houses and trees arrive quickly enough at 1,150 km/h.
+
+## 2026-12-26 · LL-63: Two gliders, painted by a program (Claude)
+
+- **What:** two ships of our own design, Kestrel and Halcyon, next to the old rocket, with fire, dust, spray, wind, the glow of entering the air, and two courses with gates. The shapes and the paint come from scripts (`tools/ships`, Blender as a Python module), so a ship can be changed and baked again without anyone's hand-made file.
+- **Decision: the detail is in the picture, not in the mesh.** Panels, rivets, wear and soot are painted in the script, baked once with their shadows in the gaps, and shipped as KTX2. The page only loads half a hull and mirrors it.
+- **Trap: shape and pictures belong together.** The unwrapping is made anew at every bake. A new `.bin` with old pictures shows a ship in random colours, and nothing reports an error. Always replace all files of one ship at once.
+- **Decision: the way of a race finds itself.** `src/game/course.js` feels its way along the lowest ground or along the water and sets the next gate, so the course needs only a start and a heading. It works as well as its start: with a start beside the river the first gates stood over allotments. A search through the measured heights found a real canyon; the first guess from memory was a plain.
+- **Trap: dust behind the ship is behind the camera too.** At 600 km/h everything stirred up under the ship is out of the picture within one frame. It is now stirred up ahead and towed along for a moment.
+- *Not covered:* a real graphics card, a real phone, a headset, the sounds by ear, and other visitors, who are still seen in the old rocket.
