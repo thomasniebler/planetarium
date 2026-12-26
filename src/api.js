@@ -88,6 +88,9 @@ import { research } from './solar/research-client.js';
 //   planetarium.fling('Mars', { at: 'Earth', speed: 60 }) → while the Solar system is in view: throws a planet (with its moons) at another one, km/s, at most 250. null if it is too far for that speed (300 days).
 //                                    Or { velocity: [x, y, z] }: km/s relative to the Sun, ecliptic axes. → { body, kmS, hits, inDays } (hits: what it will meet, or null), or null.
 //                                    Bodies then touch at the size they are drawn at, and whoever throws is in a universe of their own until "Back to today"
+//   planetarium.cat(true)          → a cat the size of a few planets (invented) sits down beside one and pushes it off the table: it loses nine tenths of its speed, and the Sun is "down"
+//                                    (computed). cat('Saturn'): that one, or that one next; cat('no') forbids it, for what that is worth; cat('stroke'); cat(false) shoos her away.
+//                                    cat() tells { act, seconds, body, no, fallen, takenKmS, leftKmS, fallDays, purring } or null; events: cat { what, body }
 //   planetarium.minds()            → what the peoples of the city worlds (invented) remember of you, for every city world you have visited:
 //                                    [{ world, visits, first, last, deeds, trust, fear, curiosity, stance, beliefs }]; kept in this browser, fades in 90 days
 //   planetarium.forgetMe()         → they forget all of it
@@ -174,6 +177,7 @@ export function createApi(adapter) {
     sunLife: (age) => adapter.sunLife(age),
     phobos: (on) => adapter.phobos(on === undefined ? undefined : !!on),
     collision: (way, on) => adapter.collision(way === undefined || way === false ? way : String(way), on === undefined ? undefined : !!on),
+    cat: (what) => adapter.cat(what === undefined || typeof what === 'boolean' ? what : String(what)),
     billiards: (on) => adapter.billiards(on === undefined ? undefined : !!on),
     fling: (name, how) => adapter.fling(String(name), { ...(how?.at !== undefined && { at: String(how.at) }), ...(how?.speed !== undefined && { speed: Number(how.speed) }), ...(how?.velocity && { velocity: Array.from(how.velocity, Number) }) }),
     parallel: (w, how = {}) => adapter.parallel(Number(w), { elsewhere: !!how?.elsewhere }),
