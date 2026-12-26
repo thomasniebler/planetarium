@@ -808,7 +808,8 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   fPhys.add(params, 'oops').name('Oops (delete the Sun, or put it back)');
   fPhys.add(params, 'revenge').name('Pluto’s revenge');
   fPhys.add(params, 'phobos').name('Tear Phobos into a ring');
-  fPhys.add(params, 'G', 0, 5, 0.01).name('Gravitational constant ×').onChange((v) => { sim.gMult = v; sim.computeAcc(); diagnostics?.reset(sim); });
+  const setG = (v) => { params.G = sim.gMult = v; sim.computeAcc(); diagnostics?.reset(sim); };
+  fPhys.add(params, 'G', -1, 5, 0.01).name('Gravitational constant ×').onChange(setG);
   fPhys.add(params, 'focusMassExp', -2, 4, 0.01).name('Focused body mass × 10^').onChange((v) => {
     if (odd >= 0) { params.focusMassExp = 0; refreshGui(); say(`${odds[odd].def.name} weighs nothing in this simulation, and ten times nothing is nothing.`); return; }
     sim.massMult[focus] = Math.pow(10, v);
@@ -1344,7 +1345,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     get swarmActive() { return !!swarm?.active; },
     noSwarm() { if (!params.swarm) return; params.swarm = false; toggleSwarm(); refreshGui(); },   // (also one that is still loading)
     get painting() { return toPaint(); },
-    dateMs, setDate, setFocus, resetSim, resetParams, updateHud,
+    setG, dateMs, setDate, setFocus, resetSim, resetParams, updateHud,
     get histories() { return (past ??= createHistoryView({ earth: bodies[EARTH], camera, LOW })); },
     pristine, checkpoint, install, ghost, onDate: null,   // onDate: set by the page: another date has been set, which also ends a parallel universe
     // Take the camera, standing `rel` (layer units, from the Sun) away from the Sun, looking at the Sun

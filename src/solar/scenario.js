@@ -33,7 +33,7 @@ export function restoreSnapshot(data) {
   fields(data, ['version', 'bodies', 't', 'gMult', 'events', ...arrays]);
   const n = names.length;
   check(data.version === 1 && vector(data.bodies, n, (name, i) => name === names[i]), 'Incompatible checkpoint');
-  check(within(data.t, -1e9, 1e9) && within(data.gMult, 0, 1e6), 'Bad epoch or gravity');
+  check(within(data.t, -1e9, 1e9) && within(data.gMult, -10, 1e6), 'Bad epoch or gravity');
   const sim = new Sim(CATALOGUE);
   const flag = x => x === 0 || x === 1;
   const index = x => integer(x, -1, n - 1);

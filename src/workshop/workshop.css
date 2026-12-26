@@ -1,0 +1,21 @@
+/* The workshop behind the scenery: what stays on the screen in there */
+body.backstage > :not(canvas):not(#workshop):not(#touch):not(script):not(dialog) { visibility: hidden !important; }
+#workshop { position: fixed; inset: 0; z-index: 22; pointer-events: none; font: 14px/1.4 system-ui, -apple-system, sans-serif; color: #fff4e0; text-shadow: 0 1px 4px #000; }
+#workshop[hidden], #workshop [hidden] { display: none; }
+#workshop header { position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); display: flex; align-items: center; gap: 10px; }
+#workshop header b { font-size: 17px; } #workshop header span { color: #c79bff; font-size: 13px; }
+#workshop button { pointer-events: auto; min-height: 40px; padding: 0 14px; font: inherit; color: #fff4e0; background: rgba(38, 26, 16, .82); border: 1px solid #c99a52; border-radius: 8px; cursor: pointer; touch-action: manipulation; }
+#workshop button:hover { border-color: #ffe3ac; }
+#workshop .ws-says { position: absolute; left: 50%; bottom: 17%; transform: translateX(-50%); width: max-content; max-width: min(620px, calc(100vw - 40px)); margin: 0; padding: 10px 16px; box-sizing: border-box; border-radius: 10px; background: rgba(20, 13, 8, .78); font-size: 16px; text-align: center; }
+#workshop .ws-use { position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%); background: #c02a1c; border-color: #ffb48a; font-weight: 600; }
+#workshop .ws-lever { position: absolute; right: max(14px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); display: flex; align-items: stretch; gap: 4px; }
+#workshop .ws-lever i { align-self: center; font-style: normal; margin-right: 6px; color: #ffd9a0; }
+#workshop .ws-lever button { min-width: 52px; padding: 3px 6px; font-weight: 700; line-height: 1.15; } #workshop .ws-lever small { display: block; font-size: 10px; font-weight: 400; }
+#workshop .ws-lever [aria-pressed=true] { background: #c02a1c; border-color: #ffd0b0; }
+#workshop .ws-lever.near { filter: drop-shadow(0 0 8px #ff9a5a); }
+@media (max-width: 700px) {
+  #workshop .ws-lever { top: calc(max(12px, env(safe-area-inset-top)) + 50px); left: max(14px, env(safe-area-inset-left)); right: auto; }
+  #workshop .ws-lever i { display: none; } #workshop .ws-lever button { min-width: 50px; min-height: 44px; }
+}
+body.touch #workshop .ws-says { bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 112px); font-size: 15px; }
+@media (max-height: 500px) { body.touch #workshop .ws-says { top: calc(max(12px, env(safe-area-inset-top)) + 58px); } }

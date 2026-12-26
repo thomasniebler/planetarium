@@ -7,11 +7,12 @@ import code from 'three/examples/jsm/libs/basis/basis_transcoder.js?url';
 import wasm from 'three/examples/jsm/libs/basis/basis_transcoder.wasm?url';
 
 const loaders = new WeakMap();
-export function loadKtx(renderer, url) {
+export function ktxLoader(renderer) {
   let l = loaders.get(renderer);
   if (!l) {
     const m = new LoadingManager(); m.setURLModifier((u) => (/basis_transcoder\.js$/.test(u) ? code : /basis_transcoder\.wasm$/.test(u) ? wasm : u));
     loaders.set(renderer, l = new KTX2Loader(m).setWorkerLimit(2).detectSupport(renderer));
   }
-  return l.loadAsync(url);
+  return l;
 }
+export const loadKtx = (renderer, url) => ktxLoader(renderer).loadAsync(url);
