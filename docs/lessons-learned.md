@@ -509,3 +509,34 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: a test that skips drawing skips the painters.** Replacing `renderer.render` by nothing while running time forward also stops the pictures of planets that are painted on the graphics card. Mars was a dark ball, in this test only. Draw the first seconds for real.
 - **Checked against the neighbours:** the cat after and before 18 other things (galaxies, landing, ship, billiards, oops, Phobos, the frontier, R), in both screen sizes.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates. She has no sound.
+
+## 2026-12-26 · LL-66: The universe in a glass (Claude)
+
+- **What:** one zoom over 46 powers of ten, from the bridge in Würzburg into a glass of wine, out among the galaxies and back (`src/glass`). It uses the page's own bridge and the page's own universe; only what lies between them is new.
+- **Decision: no scene in metres.** 32-bit numbers cannot hold a bridge and a quark. Every kind of thing has its own unit, and the camera is always one unit away from the middle: the things are scaled, not the camera. Balls are drawn as flat squares with a computed surface, so they stay round at any size.
+- **Trap: the ship levels the ground it stands on.** Landed on the coordinates of the bridge, it raised a green island in the Main with the bridge buried in it. The ship now waits on a meadow 360 m away, and only the visitor is moved.
+- **Trap: one frame of running clock is enough.** Taking over the Solar system resumes the planets' clock. At 5 days per second one frame is hours, and the zoom came down on America instead of Franconia. Whoever needs a certain time of day has to hold the clock through every handover.
+- **Trap: a test that skips drawing skips the baking too.** To save time the test replaced `renderer.render` for the frames nobody looks at. The Earth's map is baked with the same function, so the Earth stayed plain blue. It looked like a bug of the page and was one of the test.
+- *Not covered:* a real phone, a real graphics card, frame rates, a headset (it refuses there).
+
+## 2026-12-26 · LL-67: Light at 30 km/h (Claude)
+
+- **What:** on foot in Würzburg light can now keep to 30 km/h. Houses bend, colours shift, one's watch falls behind, a flash crawls over the walls, and a speed camera's light has to catch the runner.
+- **Decision: bend the picture, not the town.** For things at rest, what a runner sees is exactly what somebody standing at the same place sees, with the directions shifted (aberration) and the colours changed (Doppler). So the town is drawn as always and one more pass moves the pixels. No vertex of 162,500 houses is touched, and shadows, water and fog need nothing new.
+- **Price: the runner sees further round than one camera can.** At 0.87 of the speed of light a screen shows more than half the globe. The picture is therefore put together from one to six, and `views()` in `slowlight.js` chooses them; a test checks that no pixel is left without a picture.
+- **Decision: walking speed is counted by one's own watch** (metres of town per own second). That number has no upper limit, so walking and collisions stay as they were, and the town still never measures 30 km/h.
+- **Colours need what a photograph does not have.** Running moves infrared into sight. Sunlight there is known (a 5800 K spectrum), the walls are guessed, leaves are bright beyond 700 nm as real ones are. A rule for leaves that was too generous painted green plaster pink.
+- **The computed glare is unusable:** ahead it is 43 times as bright at 0.9. It is damped to its 0.14th power, and the tint is raised to its 1.5th. Both are said in the manual.
+- **Trap: a clock put forward too early.** The visit begins by day, but the sky's time runs while houses load, days in a second, and some visits began at night. The clock is now set last, just before it is held.
+- **Trap: a photo taken from inside the camera's box is black.** Fast-forwarding tests without drawing hid it, because then every photo is empty.
+- *Not covered:* a real graphics card, a real phone, frame rates (up to six pictures of the town for one), a headset (it stays off there). People and cars are drawn where they are, not where their light set out, and walls do not stop the flash.
+
+## 2026-12-26 · LL-68: A workshop behind the sky (Claude)
+
+- **What:** at the edge of the universe the sky is a painted canvas with a tear, and behind it lies the workshop of the planets, with a crew on its coffee break and a gravity lever that sets the real `gMult`.
+- **Decision: the room is drawn into the tear,** with the camera turned into the room's own metres (a metre in there is 200,000 kpc out here), only in the rectangle of the screen the tear covers. So one looks in before one flies in, and there is no cut. From inside, the universe is one still picture looked up by direction: drawing it live would cost a second scene per frame for something that does not visibly move.
+- **Gravity below zero was never tried before:** `Math.sqrt(g)` and `g ** 0.5` in displays and in the pull of the galaxies gave NaN. Whoever opens a slider to negative numbers has to look for roots first.
+- **Trap: compressed pictures come in blocks of 4 x 4.** KTX2 with other sizes fails only on some machines, with a GL error and a black surface.
+- **Trap: one box round two tables.** A rubber duck sat in the air between them. Take the obstacle from the model's own bounds, and look at every object from close by and from all sides: from the door the room looked finished, close up the tear was paper triangles.
+- **Tear in cloth:** one ribbon that starts on the ragged edge and curls outwards by its arc length looks like cloth; a triangle per tooth looks like a Christmas tree. The way out has to be smoothed over the teeth, or the ribbon crosses itself.
+- *Not covered:* a real graphics card, a real phone, frame rates. In a headset one cannot go in.

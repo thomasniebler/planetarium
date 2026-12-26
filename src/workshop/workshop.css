@@ -19,3 +19,4 @@ body.backstage > :not(canvas):not(#workshop):not(#touch):not(script):not(dialog)
 }
 body.touch #workshop .ws-says { bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 112px); font-size: 15px; }
 @media (max-height: 500px) { body.touch #workshop .ws-says { top: calc(max(12px, env(safe-area-inset-top)) + 58px); } }
+body.touch #workshop .ws-leave { display: none; }

@@ -1,0 +1,5 @@
+props.glb is made of models by Poly Haven (https://polyhaven.com): CoffeeCart_01, round_wooden_table_01, wooden_stool_01,
+hanging_industrial_lamp, standing_chalkboard_01, wooden_ladder, WetFloorSign_01, wooden_bucket_01, steel_frame_shelves_01,
+cross_pein_hammer, rubber_duck_toy, lightbulb_01, painted_wooden_table, wooden_broom, handsaw_wood, spray_paint_bottles,
+wooden_crate_01, cardboard_box_01, croissant and wall_clock. The other *.ktx2 are made from the scans old_wooden_floor_02,
+factory_brick, rough_linen and plywood, also by Poly Haven. All CC0, public domain. Put together by tools/workshop/build-props.mjs.

@@ -21,7 +21,7 @@ const vs = `#include <common>
 // host: { today(), aboard(), place(pos, quat, aboard), gravity(), setGravity(g), bodies, pass(seconds), tell(text, s), emit(type, data), hint(text), changed() }
 export function createBackstage({ renderer, scene, camera, level, picture, HDR, pointPx, host }) {
   const low = level === 'low', B = new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), DIR.clone().negate()), new THREE.Vector3(0, 1, 0), DIR.clone().negate()), QB = new THREE.Quaternion().setFromRotationMatrix(B), QBi = QB.clone().invert();
-  const mid = new THREE.Vector3(), group = new THREE.Group(); group.quaternion.copy(QB); group.scale.setScalar(S); group.visible = false; scene.add(group);
+  const mid = new THREE.Vector3(), group = new THREE.Group(), up = new THREE.Vector3(0, 1, 0).applyQuaternion(QB); group.quaternion.copy(QB); group.scale.setScalar(S); group.visible = false; scene.add(group);
   let made = null, room = null, loading = null, failed = 0, rt = null, still = null, inside = null, wantIn = false, armed = true, fade = 0, pulled = false;
   const at = new THREE.Vector3(), was = new THREE.Vector3(1e9, 0, 1e9), q = new THREE.Quaternion(), v = new THREE.Vector3(), cam = new THREE.PerspectiveCamera(60, 1, 0.04, 90);
   const toHall = (p, out) => out.copy(p).sub(mid).applyQuaternion(QBi).divideScalar(S).add(v.set(0, EYE, 0));
@@ -81,7 +81,7 @@ export function createBackstage({ renderer, scene, camera, level, picture, HDR, 
   // ---- in the universe: every picture. Afterwards it says whether somebody has just gone through
   const box = new THREE.Box2(), c = new THREE.Vector3(), walker = { x: 0, y: 0, z: 0 };
   function outside(dt, sun, beta) {
-    mid.copy(DIR).multiplyScalar(CANVAS.kpc).add(sun); group.position.copy(mid);
+    mid.copy(DIR).multiplyScalar(CANVAS.kpc).add(sun); group.position.copy(mid).addScaledVector(up, -EYE * S);      // (mid is at the height of one's eyes, the cloth begins on the floor)
     toHall(camera.position, at); const d = at.length(), on = host.today() && !(beta > 0.001);
     fade = on ? 1 - THREE.MathUtils.smoothstep(d, NEAR, FAR) : 0; group.visible = fade > 0.003;
     if (!group.visible) { was.copy(at); if (d > 2 * FAR && room && !wantIn) forget(); return false; }
@@ -120,7 +120,7 @@ export function createBackstage({ renderer, scene, camera, level, picture, HDR, 
 
   // ---- inside: on foot
   const root = document.createElement('section'); root.id = 'workshop'; root.hidden = true; root.setAttribute('aria-label', 'The workshop behind the scenery (invented)');
-  root.innerHTML = `<header><b>Behind the scenery</b><span>invented</span><button type="button" data-do="leave">Leave</button></header><p class="ws-says" role="status"></p><button type="button" class="ws-use" data-do="use" hidden></button><div class="ws-lever" role="group" aria-label="Gravity"><i>Gravity</i>${NOTCHES.map((n) => `<button type="button" data-g="${n.g}" title="${n.says}">${n.g < 0 ? '−1' : n.g === 0.17 ? '⅙' : n.g}<small>${n.name}</small></button>`).join('')}</div>`;
+  root.innerHTML = `<header><b>Behind the scenery</b><span>invented</span><button type="button" data-do="leave" class="ws-leave">Leave</button></header><p class="ws-says" role="status"></p><button type="button" class="ws-use" data-do="use" hidden></button><div class="ws-lever" role="group" aria-label="Gravity"><i>Gravity</i>${NOTCHES.map((n) => `<button type="button" data-g="${n.g}" title="${n.says}">${n.g < 0 ? '−1' : n.g === 0.17 ? '⅙' : n.g}<small>${n.name}</small></button>`).join('')}</div>`;
   document.body.append(root);
   const says = root.querySelector('.ws-says'), use = root.querySelector('.ws-use'), panel = root.querySelector('.ws-lever'), keys = new Set(), stick = { x: 0, y: 0 };
   let saysUntil = 0;

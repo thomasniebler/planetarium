@@ -158,6 +158,11 @@ const SECTIONS = [
     real streets, railways and houses, on city worlds the boulevards, parks and towers. Marked are the ship (orange, at the rim with its distance when it is further away), the rover (blue), summits, landmarks, towns, things to pick up,
     peaceful beings and other visitors (green). Not marked: whoever might want to eat you, and the speed camera on Mars, since devices that warn of those are not allowed at the wheel in Germany (§ 23 StVO).
     Over a gas giant there is only your platform. That is accurate. <i>View → Map</i> in the settings hides it.</p>
+    <h4>Light at 30 km/h</h4>
+    <p><i>Ideas → Slow light down</i> puts you in front of Würzburg's cathedral, where light now keeps to the limit of 30 km/h. Hold Shift and W: the houses bend, colours slide towards blue ahead and red behind,
+    and your watch falls behind the town hall clock. L sends out a flash and you watch it crawl over the walls. There is a speed camera too. It flashes behind you, and then its light has to catch you.</p>
+    <p>Real: the formulas of special relativity for the bent view, the colours, the clocks and the chase. Invented: the limit, your legs, the office. Guessed: how walls and leaves look in infrared and ultraviolet. The tint is stronger and the glare
+    weaker than computed, walls do not stop the flash, and people and cars are drawn where they are, not where their light set out.</p>
     <h4>The rover</h4>
     <p>It waits next to the ship on every world with solid ground. Walk up to it and press E. How fast it gets depends on the real air
     (about 60 km/h on Venus, over 300 on the Moon), how far it jumps on the real gravity. It also floats. Ground-only stability assistance holds the direction you steer; sharp turns reduce speed automatically.
@@ -228,6 +233,11 @@ const SECTIONS = [
     Beside you hangs a light switch (tap it, or press <b>L</b>). It works. It works best after the last star.</p>
     <p>Real: the stars, from the catalogue, with their place, brightness and colour. Estimated from that: their mass, and how long they last. Their age today is drawn by lot, for hardly any is known. The Sun follows the model named above. Whether Andromeda really hits the Milky Way is open; here it does.
     Invented: stars that are not born yet, the last one among them, the looks of the merged galaxy, the pavement, the bus stop and the switch. The stars stay where they are today; really all of them would wander off within a few million years.</p>
+    <h4>Behind the scenery (invented)</h4>
+    <p>Search for <i>tear</i>, or pick <i>Look behind the sky</i> under <i>Ideas</i>. At the edge of what can be seen the sky turns out to be a painted canvas with a tear in it. Hold <b>W</b> and fly through: behind it is the workshop where the planets are made, and the crew is on its coffee break.
+    <b>W A S D</b> walk, the mouse looks round, <b>Space</b> jumps, <b>E</b> talks, pulls and pokes. <b>1</b> to <b>5</b> set the gravity lever, from “up is down” to Jupiter. Walk out through the tear, or press <b>Esc</b>.</p>
+    <p>The lever works on everything, also on the real planets: the table behind it shows the Solar system as it is computed right now, and when you leave, the lever stays where you put it. The slider <i>Gravity</i> on the right puts it back, and so does any of the <i>Ideas</i>.
+    Nothing else in there is real, apart from the maps on the half-finished planets and the colour of the coffee, which is the measured average colour of the galaxies.</p>
     <h4>Terraforming Mars (invented)</h4>
     <p>Fly to Mars, look at it or stand on it, and press <i>Terraform Mars</i>. Within a thousand invented years the air gets thicker, the sky blue, the sea fills the lowlands and something starts to grow. Slide through the years, or run them while you stand there.
     The heights are measured (MOLA), so the water collects where it really would. The rest is a story: all the ice we know of would only give a sea at −4.6 km, and the carbon dioxide within reach about 20 millibars.</p>
@@ -245,6 +255,7 @@ const SECTIONS = [
     <p><b>Pluto’s revenge</b> (<i>Solar system → Physics</i>): Pluto returns with the mass of Jupiter and flies at the Earth. Its flight is invented; what its mass does to everyone on the way is real gravity.</p>
     <p><b>Starman:</b> Elon Musk's Tesla Roadster is out there on its real orbit (JPL Horizons), launched on 6 February 2018. Pick <i>Starman</i> as the focus, or fly there with the ship.
     It is true to size, so it takes some getting close.</p>
+    <p><b>The universe in a glass</b> (<b>Ideas</b>, or search for <i>wine</i>): one zoom from the old bridge in Würzburg into a glass of Silvaner, past bubbles, yeast and molecules into an atom, out among the galaxies and back to the same glass. Wheel or pinch: faster, slower, backwards; drag: look around; space: hold; Esc: get out. Sizes are true, the glass and the shortcut from a quark to the cosmos are invented.</p>
     <p><b>Pizza express</b> (<b>P</b> on board, or search for <i>pizza</i>): take a Margherita to somebody hovering at the black hole, in 30 minutes or it is free. From anywhere the ship first
     flies to the pizzeria. Then W to go (Shift: hurry), and brake at the door. The pizza and the customers are invented; the three clocks are not. They follow from the way you fly and the Schwarzschild metric,
     and one second of watching is a minute at the pizzeria. The next customers live deeper and deeper.</p>
@@ -323,6 +334,7 @@ planetarium.standAt(28, 86.9)  // on foot anywhere on the Earth (degrees north, 
 planetarium.eclipse('Luxor')   // along with the Moon's shadow; then 'stand', 'glass', 'space', false; or a date
 planetarium.findLife()         // to the nearest star with life
 planetarium.mountains()        // on foot below the highest mountain near by
+planetarium.glass(true)        // into the glass of wine; then 'hold', 'go' or false
 planetarium.ideas()            // what one can do here; planetarium.ideas('pizza') starts one of them
 planetarium.on('land', e => console.log(e))</pre>`],
 ];
