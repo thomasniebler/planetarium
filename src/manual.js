@@ -2,7 +2,7 @@
 // Plain HTML in one place, so it is easy to keep in step with the page (keys are listed as the page handles them).
 const SECTIONS = [
   ['start', 'Getting started', `
-    <p><b>Ideas</b> (the yellow button at the top; on foot and on board, a phone has it behind Menu) shows fourteen things to try, each one tap away. It opens by itself on your first visit. Whatever was going on ends, and the Solar system is put back as it stands today.</p>
+    <p><b>Ideas</b> (the yellow button at the top; on foot and on board, a phone has it behind Menu) shows a page of things to try, each one tap away. It opens by itself on your first visit. Whatever was going on ends, and the Solar system is put back as it stands today.</p>
     <p>Use <b>Search</b> (Ctrl or Cmd + K) to find a destination, view or experiment. Try Saturn, Proxima Centauri b, Kepler-22b or #12345 (internal star index). Distances are from your camera when you search. Exoplanets follow modelled orbits. If the orbit is unknown you will visit the host star. Tap a result or use ↑ and ↓ then Enter. Escape returns to the previous control. Choosing a destination leaves the current flight.</p>
     <p>Open <b>Worlds</b> to browse Earth-like candidates, planets in the habitable zone, or fictional inhabited and city worlds. Results are ordered by distance to their host, with pages and a name filter. Switch scope to include generated nearby planets or all HYG stars. Earth is the only confirmed inhabited world in the list.</p>
     <p>In the ship, <b>V</b> toggles the external ship view, <b>Y</b> switches between the laser and Galaxy pulse, and <b>Space</b> fires. You can also use the controls at the bottom of the view. Aim at a galaxy from outside it: it disperses and gradually reappears over 12 seconds. This is a fictional visual effect; the gravity model continues unchanged. Use <b>Beacon</b> (U, or More → Beacon on touch devices) while flying or search for Launch Earth light beacon. The cyan sphere expands at light speed in a local inertial model. With the relativistic drives the beacon uses coordinate time; cruise, warp and free camera use the separate playback speed. Clear the beacon with the same button.</p>
@@ -238,6 +238,7 @@ const SECTIONS = [
     <p><b>Pluto’s revenge</b> (<i>Solar system → Physics</i>): Pluto returns with the mass of Jupiter and flies at the Earth. Its flight is invented; what its mass does to everyone on the way is real gravity.</p>
     <p><b>Starman:</b> Elon Musk's Tesla Roadster is out there on its real orbit (JPL Horizons), launched on 6 February 2018. Pick <i>Starman</i> as the focus, or fly there with the ship.
     It is true to size, so it takes some getting close.</p>
+    <p><b>The universe in a glass</b> (<b>Ideas</b>, or search for <i>wine</i>): one zoom from the old bridge in Würzburg into a glass of Silvaner, past bubbles, yeast and molecules into an atom, out among the galaxies and back to the same glass. Wheel or pinch: faster, slower, backwards; drag: look around; space: hold; Esc: get out. Sizes are true, the glass and the shortcut from a quark to the cosmos are invented.</p>
     <p><b>Pizza express</b> (<b>P</b> on board, or search for <i>pizza</i>): take a Margherita to somebody hovering at the black hole, in 30 minutes or it is free. From anywhere the ship first
     flies to the pizzeria. Then W to go (Shift: hurry), and brake at the door. The pizza and the customers are invented; the three clocks are not. They follow from the way you fly and the Schwarzschild metric,
     and one second of watching is a minute at the pizzeria. The next customers live deeper and deeper.</p>
@@ -316,6 +317,7 @@ planetarium.standAt(28, 86.9)  // on foot anywhere on the Earth (degrees north, 
 planetarium.eclipse('Luxor')   // along with the Moon's shadow; then 'stand', 'glass', 'space', false; or a date
 planetarium.findLife()         // to the nearest star with life
 planetarium.mountains()        // on foot below the highest mountain near by
+planetarium.glass(true)        // into the glass of wine; then 'hold', 'go' or false
 planetarium.ideas()            // what one can do here; planetarium.ideas('pizza') starts one of them
 planetarium.on('land', e => console.log(e))</pre>`],
 ];

@@ -488,3 +488,12 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Decision: the way of a race finds itself.** `src/game/course.js` feels its way along the lowest ground or along the water and sets the next gate, so the course needs only a start and a heading. It works as well as its start: with a start beside the river the first gates stood over allotments. A search through the measured heights found a real canyon; the first guess from memory was a plain.
 - **Trap: dust behind the ship is behind the camera too.** At 600 km/h everything stirred up under the ship is out of the picture within one frame. It is now stirred up ahead and towed along for a moment.
 - *Not covered:* a real graphics card, a real phone, a headset, the sounds by ear, and other visitors, who are still seen in the old rocket.
+
+## 2026-12-26 · LL-64: The universe in a glass (Claude)
+
+- **What:** one zoom over 46 powers of ten, from the bridge in Würzburg into a glass of wine, out among the galaxies and back (`src/glass`). It uses the page's own bridge and the page's own universe; only what lies between them is new.
+- **Decision: no scene in metres.** 32-bit numbers cannot hold a bridge and a quark. Every kind of thing has its own unit, and the camera is always one unit away from the middle: the things are scaled, not the camera. Balls are drawn as flat squares with a computed surface, so they stay round at any size.
+- **Trap: the ship levels the ground it stands on.** Landed on the coordinates of the bridge, it raised a green island in the Main with the bridge buried in it. The ship now waits on a meadow 360 m away, and only the visitor is moved.
+- **Trap: one frame of running clock is enough.** Taking over the Solar system resumes the planets' clock. At 5 days per second one frame is hours, and the zoom came down on America instead of Franconia. Whoever needs a certain time of day has to hold the clock through every handover.
+- **Trap: a test that skips drawing skips the baking too.** To save time the test replaced `renderer.render` for the frames nobody looks at. The Earth's map is baked with the same function, so the Earth stayed plain blue. It looked like a bug of the page and was one of the test.
+- *Not covered:* a real phone, a real graphics card, frame rates, a headset (it refuses there).

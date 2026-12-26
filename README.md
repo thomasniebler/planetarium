@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-**New here?** *Ideas*, the yellow button on the page (or `?ideas` in the address), shows fourteen things to try, one tap each: billiards with planets,
+**New here?** *Ideas*, the yellow button on the page (or `?ideas` in the address), shows a page of things to try, one tap each: billiards with planets,
 pizza to the black hole, a walk through Würzburg. It opens by itself on the first visit; its list is in [src/ideas.js](src/ideas.js).
 
 **Manual:** the *Manual* button on the page (or the ? key, or `?manual` in the address) explains every mode, key and panel,
@@ -387,6 +387,7 @@ planetarium.pick(400, 300)    // what is the dot at that place of the window? It
 planetarium.gravity()         // { ms2, g, sources: [{ name, ms2, share }], tidalMs2 }
 planetarium.goTo('Starman')   // the Tesla Roadster; travel, aim and fire work on it too
 planetarium.pizza()           // a pizza for the black hole; then throttle(1), and throttle(0) in time; where().pizza has the clocks
+planetarium.glass(true)       // into a glass of wine and out among the galaxies; 'hold', 'go', a number (powers of ten so far), false; without anything: where
 planetarium.eclipse('Luxor')  // chase the Moon's shadow; then 'stand', 'glass', 'fast', 'space', false; or a date; without anything: how it stands
 planetarium.oops()            // deletes the Sun; again (or oops(false)) puts it back
 planetarium.revenge()         // Pluto's revenge
@@ -419,6 +420,11 @@ planetarium.events()          // the last 200 events
   sea and plants. The relief it happens on is measured (MOLA), so Hellas and the northern lowlands fill up. All known ice gives
   a sea at −4,630 m; the end of the story, an old shoreline at −3,792 m, takes nearly four times that. The carbon dioxide within reach
   would give about 20 mbar (Jakosky & Edwards 2018), so the dense air is invented, like the years and the plants.
+- **The universe in a glass** (*Ideas*, `?glass`): one zoom without an end. From the clouds over Würzburg to a glass of Silvaner on the old bridge,
+  through bubbles, tartar crystals, yeast, molecules and an oxygen atom into a proton, out among the galaxies, and home to the same glass, which
+  is a little emptier every time. Wheel or pinch: faster, slower, backwards. To scale: everything in the wine (12 % alcohol: one molecule in 25), the
+  orbitals of oxygen (Slater's charges) and the nucleus. Invented: the glass, the colours down there, and the shortcut from a quark to the
+  cosmos. Below 1 µm motion is slowed down enormously (`src/glass`; the numbers are in `dive.js` and `field.js`).
 - **Pizza express** (*Pizza* or P on board, `?pizza`): deliver a pizza to somebody hovering 3, 1.5 or 1.05 Schwarzschild radii from Sagittarius A*,
   in 30 minutes or it is free – by whose clock? Invented: pizza, pizzeria, customers. Computed: the clocks of the pizzeria (far away), the
   courier and the customer, added up in the Schwarzschild metric along the way really flown (`src/galaxy/pizza.js`, tested against hovering,
@@ -439,7 +445,7 @@ planetarium.events()          // the last 200 events
 - Sizes are magnified by default ("Body size ×"); set it to 1 for true scale.
 
 URL options: `?walk` (start on foot in Würzburg; `?walk=28,86.9`: anywhere on the Earth, degrees north and east), `?alps` (start below the Grossglockner), `?focus=Saturn`, `?tex=0.5` (texture scale), `?quality=low|high`, `?graphics=high|standard` (level of graphics; by default High with a graphics card of its own, Standard on phones and laptops, also a switch in the panel that is remembered in `localStorage`), `?fps` (frame rate panel with a text to copy), `?picture=0` (space without the HDR pass), `?steady=0` (flight to the ground without the smoothing over several pictures), `?speed=1` (log10 days/s), `?paused`,
-`?sun2` (second Sun), `?oops`, `?revenge`, `?eclipse=Spain`, `?terraform` (or `?terraform=400`), `?pizza`, `?focus=Starman`, `?meteors=one|all`, `?iau=7`, `?sky`, `?lat=…&lon=…`, `?swarm` (with `?scenario=1…4`, `?period=long`, `?algo=NH`, `?metric=…`).
+`?sun2` (second Sun), `?oops`, `?revenge`, `?eclipse=Spain`, `?terraform` (or `?terraform=400`), `?pizza`, `?glass`, `?focus=Starman`, `?meteors=one|all`, `?iau=7`, `?sky`, `?lat=…&lon=…`, `?swarm` (with `?scenario=1…4`, `?period=long`, `?algo=NH`, `?metric=…`).
 
 ## Milky Way
 

@@ -62,6 +62,9 @@ import { research } from './solar/research-client.js';
 //   planetarium.sunLife(7.5)       → the Sun 7.5 billion years old (4.57 is today), after a published table: { age, mass, radius, radiusAU, luminosity, tempK, hz, phase, earth };
 //                                    null outside the table. sunLife(true) opens the timeline, sunLife(false) goes back to today, sunLife() only tells
 //   planetarium.revenge()          → Pluto comes back with Jupiter's mass and flies at the Earth (invented)
+//   planetarium.glass(true)        → zoom into a glass of wine on the old bridge in Würzburg, through molecules and atoms, until the galaxies come out at the other end and lead back
+//                                    to the same glass (the sizes are true, the shortcut is invented). glass() tells { depth, of, round, held, stage, sight, scale }, null: not on; glass('hold'),
+//                                    glass('go'); glass(12): to that depth, within the part one is in; glass(false) gets out. Events: glass (on, sight)
 //   planetarium.pizza()            → take a pizza to somebody hovering at the black hole (invented; the three clocks are computed). From anywhere: the ship flies to the
 //                                    pizzeria first. Then throttle(1), and throttle(0) in time; where().pizza has { phase, customer, radii, distance (in Schwarzschild
 //                                    radii), speedC, minutes: { pizzeria, courier, customer }, bill }. pizza(false) cancels
@@ -172,6 +175,7 @@ export function createApi(adapter) {
     terraform: (year = 1000, how = {}) => adapter.terraform(Number(year), { seconds: how?.seconds >= 0 ? Number(how.seconds) : null }),
     pizza: (on = true) => adapter.pizza(!!on),
     sunLife: (age) => adapter.sunLife(age),
+    glass: (how) => adapter.glass(how),
     phobos: (on) => adapter.phobos(on === undefined ? undefined : !!on),
     collision: (way, on) => adapter.collision(way === undefined || way === false ? way : String(way), on === undefined ? undefined : !!on),
     billiards: (on) => adapter.billiards(on === undefined ? undefined : !!on),
