@@ -41,6 +41,17 @@ const SECTIONS = [
     <p>On the way home the autopilot makes for the vineyards above <b>Würzburg</b>, by day. There your finds are on show next to the landing spot, the twelve best of them, each with a plate (E). Steer, and you land wherever you like. The finds count there too.</p>
     <p>Points buy a bigger tank, bag and scanner in the expedition office (tap the gauge). Three assignments are always open, and finds are worth more on hard and distant worlds, less on worlds you have been to.
     Temperature, pressure, gravity and distances are those of the page's worlds. The finds, the ruins and all the numbers of the game are invented. Your progress is kept in this browser only. Starting something else puts a trip aside, and you can go on with it later.</p>`],
+  ['empire', 'Conquering planets (a game)', `
+    <p>Every world but the Earth can be yours. Nobody gets hurt, unless you insist. <b>Ideas → Conquer a planet</b> shows what you own and takes you to the Moon to practise.</p>
+    <table>
+      <tr><td>U, or Conquer</td><td>plants your flag. Stay inside the ring until it has turned gold; ten seconds outside and it was a hike</td></tr>
+      <tr><td>E</td><td>where somebody lives, up to five of them come to object, and the ring stops filling. Talk to each of them twice. Shooting one makes a martyr and sets you back</td></tr>
+      <tr><td>U on your own world</td><td>a decree. The first one is always the statue</td></tr>
+      <tr><td>L, or Flirt</td><td>next to somebody of a city world to whom you have said hello (<b>E</b>): you try it the way Zeus did, in disguise. <b>L</b> again asks. A no is a no</td></tr>
+      <tr><td>Demigods</td><td>step out of a flash of lightning, grown up, like Athena. Each has a gift: thunder against whatever hunts you, charm for objectors, winged boots, or the golden touch. Up to three travel with you; <b>E</b> on a world of your own lets one of them rule it, and takes them back</td></tr>
+    </table>
+    <p>Your worlds wear a crown, seen from space. They pay tribute every hour. If you shoot your subjects they leave the empire at the third, unless a demigod rules there. On worlds that hunt you, being caught ends the conquest.
+    All of this is invented, and kept in this browser only. In truth nobody can own a world: the Outer Space Treaty of 1967 says so.</p>`],
   ['space', 'Flying through space', `
     <table>
       <tr><td>drag</td><td>turn around the thing in focus</td></tr>

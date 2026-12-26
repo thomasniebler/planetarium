@@ -60,6 +60,9 @@ import { createProgress } from '../game/progress.js';
 import { fastest } from '../game/skim.js';
 import { createExpedition, legCost, liftCost } from '../game/expedition.js';
 import { createExpeditionPanel } from '../game/expedition-panel.js';
+import { createEmpire } from '../game/empire.js';
+import { createEmpirePanel } from '../game/empire-panel.js';
+import { crownWorlds } from '../solar/crown.js';
 import { createLanderPanel } from '../game/lander-panel.js';
 import { verdict } from '../game/words.js';
 import { createVR } from './vr.js';
@@ -1469,7 +1472,8 @@ const TOWNS = ['Lohr am Main', 'Marktheidenfeld', 'Wertheim'];      // one can s
 const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => b.name), ...GOTO.slice(1), ...FOCI.slice(1)], {
   extra: [
     { label: 'Beyond the Frontier · lost ring (fiction)', aliases: ['Frontier', 'Cosmic archaeology', 'Ruins', 'Archäologie'], run: startFrontier },
-    { label: 'Expedition into the unknown · a game (invented finds)', aliases: ['Expedition', 'Game', 'Spiel', 'Equipment', 'Ausrüstung'], run: () => office.show() },
+    { label: 'Expedition into the unknown · a game (invented finds)', aliases: ['Expedition', 'Game', 'Spiel', 'Equipment', 'Ausrüstung'], run: () => { court.hide(); office.show(); } },
+    { label: 'Your empire · conquer planets, found a dynasty (invented)', aliases: ['Empire', 'Conquer', 'Demigods', 'Zeus', 'Imperium', 'Erobern', 'Unterwerfen', 'Halbgötter'], run: () => { office.hide(); court.show(); } },
     { label: 'Würzburg in a tube · roll up the town, or flat again', aliases: ['Tube', 'Röhre', 'Roll up', 'Aufrollen', 'Cylinder', 'Inception'], run: () => rollUp() },
     { label: 'High mountains · here, or the Grossglockner on Earth', aliases: ['Mountains', 'Grossglockner', 'Großglockner', 'Alps', 'Alpen', 'Berge'], run: () => toMountains() },
     ...TOWNS.map((name) => ({ label: `${name} · on foot, by the road to Würzburg`, aliases: [name], run: () => toTown(name) })),
@@ -1713,7 +1717,7 @@ const tally = { galaxies: 0, creatures: 0, sages: 0, buildings: 0, rocks: 0, tre
 const gravityPanel = createGravityPanel(document.getElementById('gravity'));
 let carrying = [];                 // what the astronaut has with them, from world to world
 let surface = null, surfaceLoading = null, onSurface = null, surfacePanel = '';
-const surfaceHud = { say: (text, seconds = 5) => toast(text, seconds), setPanel: (html) => { surfacePanel = html; }, soundOn: () => params.sound, toggleSound: () => setSound(!params.sound), nextStation, mapOn: () => params.map };
+const surfaceHud = { say: (text, seconds = 5) => toast(text, seconds), setPanel: (html) => { surfacePanel = html; }, soundOn: () => params.sound, toggleSound: () => setSound(!params.sound), nextStation, mapOn: () => params.map, siege: (g) => court.siege(g), curtain: (on, text) => court.curtain(on, text) };
 
 // on board, close over a planet: it fills the view, and the stars' names would float on top of it
 const planetBelow = () => { if (!craft.local) return false; const L = LL(), st = L.pilot.state; return st.nearest > 0 && st.alt < 0.6 * L.radiusAU(st.nearest); };
@@ -1914,7 +1918,20 @@ const byHand = { get hand() { return craft.local && !onSurface ? surface?.descen
 // Expedition into the unknown (src/game/expedition.js): the same flying, landing and walking as ever, with a price and a purpose
 const expedition = createExpedition({ kept: progress.expedition, save: progress.save });
 const office = createExpeditionPanel({ gauge: document.getElementById('trip-gauge'), sheet: document.getElementById('expedition'), exp: expedition, host: { launch: () => setOut(), giveUp: () => expedition.giveUp(), changed: () => {} } });
-Object.defineProperty(expedition, 'hold', { get: () => office.on || ideas.on });       // (nobody loses air while reading)
+Object.defineProperty(expedition, 'hold', { get: () => office.on || court.on || ideas.on });       // (nobody loses air while reading)
+// Conquering worlds, and a dynasty in the manner of Zeus (src/game/empire.js): on the ground in reign.js, from space the crowns
+const empire = createEmpire({ kept: progress.empire, save: progress.save, away: () => !!(lateral.away || histories.away) });
+const court = createEmpirePanel({ sheet: document.getElementById('empire'), gauge: document.getElementById('siege'), curtain: document.getElementById('curtain'), empire, host: {
+  people: () => nearestCity(), practise() { afresh(); empire.raiding = true; if (!empire.own('Sun/Moon')) guide.start('empire'); const i = solar.indexOf('Moon'); worldOnFoot(i, () => sunnyOn(i)); },
+  go(star, world) { afresh(); empire.raiding = true; if (!empire.own(`${star}/${world}`)) guide.start('empire'); if (/ rock \d+$/.test(world)) { visit(world); return; } if (star === 'Sun' && world in WORLDS && solar.indexOf(world) > 0 && solar.indexOf(world) !== solar.EARTH) { const i = solar.indexOf(world); worldOnFoot(i, () => sunnyOn(i)); return; } visit(star === 'Sun' ? world : star, star === 'Sun' ? null : world); },
+} });
+// the city world of a known star that is nearest to the Sun: { star, world, distLy }
+let cityNear = null;
+function nearestCity() {
+  if (cityNear || !exo) return cityNear; const far = (h) => Math.hypot(...h.local);
+  for (const h of exo.hosts.filter((q) => !q.isSun && q.system && q.local).sort((a, b) => far(a) - far(b))) { const w = livingWorlds(h.system).find((q) => q.kind === 'city'); if (w) return (cityNear = { star: h.name, world: w.planet, distLy: far(h) * 3.26156 }); }
+  return null;
+}
 const inLy = (it) => (it?.isSun || !it?.local ? [0, 0, 0] : Array.from(it.local, (v) => v * 3.26156));
 function placeOf(layer, i) {
   const L = layer === 'exo' ? exoLayer : solar, o = L.bodyAU(0, new THREE.Vector3()), b = L.bodyAU(i, new THREE.Vector3()).sub(o); return { star: layer === 'exo' ? exoHost.name : 'Sun', body: layer === 'exo' ? exoLayer.name(i) : BODIES[i].name, au: b.toArray(), ly: layer === 'exo' ? inLy(exoHost) : [0, 0, 0] };
@@ -2554,7 +2571,7 @@ function forgetMe() {
   toast(gone ? 'Forgotten. The peoples of the cities look at you with friendly, empty curiosity. Nothing about you is left in this browser\'s memory of them.' : 'They have forgotten you for now, but this browser did not let the stored memory be deleted.', 7);
   return gone;
 }
-const readySurface = () => (surfaceLoading ??= import('../surface/surface.js').then((m) => (surface = m.createSurface({ renderer, hud: surfaceHud, low: LOW, minds, voice, visitors, expedition, ...(PHONE && { texSize: 512, cloudSize: { width: 1920, height: 576 } }) }))));   // a small screen, and less memory
+const readySurface = () => (surfaceLoading ??= import('../surface/surface.js').then((m) => (surface = m.createSurface({ renderer, hud: surfaceHud, low: LOW, minds, voice, visitors, expedition, empire, ...(PHONE && { texSize: 512, cloudSize: { width: 1920, height: 576 } }) }))));   // a small screen, and less memory
 function pack() {
   surface.inventory.length = 0; surface.inventory.push(...carrying);
   if (surface.tally) Object.assign(surface.tally, tally);
@@ -2593,6 +2610,7 @@ function handleSurface(ev) {
   if (!ev) return;
   if (ev.type === 'takeoff' && ev.soft) liftOff();
   else if (ev.type === 'expedition') { const { type, what, ...more } = ev; tripNews(what, more); }
+  else if (ev.type === 'conquest' || ev.type === 'decree' || ev.type === 'court' || ev.type === 'demigod') { const { type, ...how } = ev; emitApi(type, { body: bodyName(onSurface.body), ...how }); }
   else if (ev.type === 'mountains') toMountains();
   else if (ev.type === 'tube') { const { type, ...what } = ev; emitApi('tube', what); }
   else if (ev.type === 'summit') { const { type, ...top } = ev; emitApi('summit', { body: bodyName(onSurface.body), ...top }); }
@@ -3107,6 +3125,7 @@ function frame(now, xrFrame) {
     // orbits and streams fade out between 800 and 20,000 AU, where they shrink to nothing
     const out = smooth(Math.log(800), Math.log(20000), Math.log(dAU));
     solar.layout(dtReal, { fade: solarFade * (1 - out), beltFade: solarFade * (1 - smooth(Math.log(3e4), Math.log(2e5), Math.log(dAU))), labels: params.labels, swarmReady, paused: params.paused });
+    crownWorlds(solar.bodies, 'Sun', empire, solar.camera);
     solar.paint();
   }
   solar.scene.visible = solarShown;
@@ -3134,6 +3153,7 @@ function frame(now, xrFrame) {
   if (craft.local === 'exo' || exoAt) {
     const dStar = tmpA.subVectors(camera.position, exoWorld).length() / AU_KPC, plain = !craft.on;
     exoLayer.layout(dtReal, { labels: params.labels && !nearHole && ground.fade < 0.5, plain, showBelts: solar.params.belts, fade: 1 - smooth(Math.log(PREVIEW / 6), Math.log(PREVIEW), Math.log(dStar)) });
+    if (exoHost) crownWorlds(exoLayer.bodies, exoHost.name, empire, exoLayer.camera);
     picture?.bind();      // (it may just have painted a planet's texture)
     if (craft.on) sky.setStarMag(exoLayer.it, exoLayer.glow > 0.5 || boom?.nova.item === exoLayer.it ? 99 : null);
     if (!covered) {
@@ -3221,7 +3241,7 @@ const { api, emit: emitApi } = createApi({
       missions: MISSIONS.map((m) => ({ id: m.id, text: m.text, done: !!m.done })),
       gravity: api.gravity(), course: trip ? trip.name : course?.name ?? null,
       nearby: onSurface && surface ? surface.nearby(60).slice(0, 12) : null,
-      lowFlight: lowNow()?.state ?? null, lander: byHand.hand?.state ?? null, landings: progress.summary, expedition: expedition.open ? expedition.state : null,
+      lowFlight: lowNow()?.state ?? null, lander: byHand.hand?.state ?? null, landings: progress.summary, expedition: expedition.open ? expedition.state : null, empire: empire.state,
       pets: (onSurface && surface?.pets) || null,
       rover: (onSurface && surface?.rover) || null,
       tube: (onSurface && surface?.tube) || null,
@@ -3256,6 +3276,7 @@ const { api, emit: emitApi } = createApi({
     return !!(onSurface && surface?.zoomMap(how));
   },
   expedition: (what) => (what === undefined ? expedition.state : what === true ? setOut() : what === false ? expedition.giveUp() : expedition.buy(what)),
+  empire: (show) => { if (show === true) { office.hide(); court.show(); } else if (show === false) court.hide(); return empire.state; },
   performance: (on) => { if (on !== undefined) smoothness.open(!!on); return smoothness.report(); },
   byHand: (on) => landByHand(on),
   steer: (how) => (lowNow() ? lowNow().control(how) : byHand.hand?.control(how) ?? false),
@@ -3323,12 +3344,12 @@ const guide = createGuide({ root: document.getElementById('guide'), host: {
   touch: () => !!touch?.on, ideas: () => ideas.show(), go: (what) => { if (what === 'mars') marsOnFoot(sunnyMars); },
   where: () => ({ ...api.where(), nearby: onSurface && surface?.active ? surface.nearby(3000) : null, sun: sunLife(), eclipse: moonChase.info(), wayTo: (p) => (onSurface && surface?.active ? surface.wayTo(onMap(p.lat, p.lon)) : null) }),
 } });
-for (const type of ['talk', 'jump', 'summit', 'fling', 'impact', 'collision', 'expedition', 'slowlight-camera', 'slowflash', 'tube']) api.on(type, (e) => guide.event(e));
+for (const type of ['conquest', 'decree', 'talk', 'jump', 'summit', 'fling', 'impact', 'collision', 'expedition', 'slowlight-camera', 'slowflash', 'tube']) api.on(type, (e) => guide.event(e));
 
 // "What can I do here?" (src/ideas.js). Whoever picks something there gets it, whatever they are in the middle of: all of
 // it ends first, and the Solar system is as it stands today
 function afresh() {
-  glass.stop(); guide.stop(); expedition.pause(); office.hide(); pickCard.hide(); visiting = null; toastUntil = 0;
+  glass.stop(); guide.stop(); expedition.pause(); office.hide(); court.hide(); empire.raiding = false; pickCard.hide(); visiting = null; toastUntil = 0;
   if (collision.on) endCollision();
   encounter.close(); greening++; growing = null; wantFrontier = wantBench = false;      // also what is still loading
   photon.end(); pizza.cancel(); lateral.close(); histories.close();
@@ -3344,7 +3365,8 @@ function afresh() {
   params.paused = false; pause.manual();    // whatever was held: what one picks shall move
 }
 const IDEA = {
-  expedition: () => { ideas.hide(); photon.end(); office.show(); },
+  expedition: () => { ideas.hide(); photon.end(); court.hide(); office.show(); },
+  empire: () => { ideas.hide(); photon.end(); office.hide(); court.show(); },
   collision: () => collide(),
   wuerzburg: () => startOnEarth(null, { day: true }),
   tube: () => { rollUp(true); },
@@ -3368,16 +3390,19 @@ const IDEA = {
 // where probes have landed on Mars, degrees north and east: Jezero, Gale, Meridiani, Gusev, Ares Vallis, Chryse, Utopia
 const LANDED = [[18.44, 77.45], [-4.59, 137.44], [-1.95, -5.53], [-14.57, 175.47], [19.1, -33.25], [22.27, -47.95], [25.07, 109.93]];
 // the one with the highest Sun just now: nobody's first step on Mars should be into the dark
-function sunnyMars() {
+const sunnyMars = () => sunnyOn(solar.MARS, LANDED, 1);
+// the place of these where the Sun stands closest to that height (its sine); of a whole world: well up, with shadows
+const ALL_ROUND = Array.from({ length: 36 }, (_, k) => [[-22, 4, 19][k % 3], 30 * Math.floor(k / 3) - 175]);
+function sunnyOn(i, places = ALL_ROUND, height = 0.55) {
   solar.settle();
-  const i = solar.MARS, d = solar.bodyAU(0, new THREE.Vector3()).sub(solar.bodyAU(i, new THREE.Vector3())).toArray(), sun = unit(invertRows(planetFor('sun', i).globe).map((row) => row.reduce((s, v, k) => s + v * d[k], 0)));
-  const high = ([lat, lon]) => onMap(lat, lon).reduce((s, v, k) => s + v * sun[k], 0), [lat, lon] = LANDED.reduce((a, b) => (high(b) > high(a) ? b : a));
+  const d = solar.bodyAU(0, new THREE.Vector3()).sub(solar.bodyAU(i, new THREE.Vector3())).toArray(), sun = unit(invertRows(planetFor('sun', i).globe).map((row) => row.reduce((s, v, k) => s + v * d[k], 0)));
+  const high = ([lat, lon]) => onMap(lat, lon).reduce((s, v, k) => s + v * sun[k], 0), off = (p) => Math.abs(high(p) - height), [lat, lon] = places.reduce((a, b) => (off(b) < off(a) ? b : a));
   return { lat, lon };
 }
 function startIdea(id) {
   if (!Object.hasOwn(IDEA, id) || frontier || bench || vr.state.presenting) return false;
-  if (id !== 'expedition') afresh();        // (that one only opens its office: whoever is out stays out)
-  IDEA[id](); refreshGui(); if (id !== 'expedition') guide.start(id);
+  if (id !== 'expedition' && id !== 'empire') afresh();        // (these two only open their sheet: whoever is out stays out)
+  IDEA[id](); refreshGui(); if (id !== 'expedition' && id !== 'empire') guide.start(id);
   return true;
 }
 const ideas = createIdeas({ root: document.getElementById('ideas'), buttons: [...document.querySelectorAll('.ideas-button')], storage: () => window.localStorage, start: startIdea, fingers: () => !!touch?.on });
@@ -3385,7 +3410,7 @@ touch = createTouch({
   canvas: renderer.domElement, forced: query.has('touch') ? query.get('touch') !== '0' : null,
   move: (x, y) => { if (onSurface) surface?.stick(x, y); else if (lowNow()) lowNow().stick(x, y); else byHand.hand?.stick(x, y); }, look: (dx, dy) => { if (onSurface) surface?.look(dx, dy); else if (lowNow()) lowNow().look(dx, dy); else byHand.hand?.turn(-0.006 * dx); },
   state() {
-    if (onSurface) { const c = surface?.active ? surface.can : {}; return { mode: surface?.rover?.driving ? 'drive' : 'walk', use: c.use, flash: c.flash, scan: c.scan, takeoff: c.takeoff, call: c.callrover, callship: c.callship, roll: c.roll, carrying: c.drop }; }
+    if (onSurface) { const c = surface?.active ? surface.can : {}; return { mode: surface?.rover?.driving ? 'drive' : 'walk', use: c.use, flash: c.flash, scan: c.scan, takeoff: c.takeoff, call: c.callrover, callship: c.callship, roll: c.roll, carrying: c.drop, conquer: c.conquer, eager: c.eager, court: c.court }; }
     if (byHand.flying) return { mode: 'lander' };
     if (lowNow()) return { mode: 'low', holding: lowNow().state.followM !== null, weapon: galaxyWeapon ? 'Pulse' : 'Laser' };
     if (craft.on) return { mode: 'ship', byhand: byHand.offered && !byHand.armed, local: !!craft.local, near: !!craft.local && LL().pilot.state.nearest > 0, weapon: galaxyWeapon ? 'Pulse' : 'Laser', beacon: beacon.active, sideways: craft.local === 'sun' && !lateral.on && !lateral.away && !histories.on };

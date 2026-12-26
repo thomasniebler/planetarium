@@ -220,7 +220,7 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
     scene, camera, U,
     get active() { return !!it; },
     get it() { return it; },
-    get sim() { return sim; },
+    get sim() { return sim; }, get bodies() { return bodies; },
     get pilot() { return pilot; },
     get pilotEvent() { const e = pilotEvent; pilotEvent = null; return e; },
     get belts() { return beltList; },
