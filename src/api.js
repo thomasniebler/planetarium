@@ -68,6 +68,9 @@ import { research } from './solar/research-client.js';
 //   await planetarium.mountains() → on foot below the highest mountain near by, on the world you are on or close to (else the Grossglockner); true if there is one.
 //                                    where().at then has heightM and the nearest summit: { name, invented, heightM, distM, bearingDeg, x, z } (drive({ x, z }) goes there)
 //   planetarium.goTo('Starman')    → the Tesla Roadster on its real orbit (travel, aim and fire work too); there is also a teapot
+//   planetarium.music(true)        → sound and music on (a browser lets it be heard only after the visitor has tapped or pressed something); music(false): only the music off;
+//                                    music('next') the next piece, music({ volume: 0.5 }); music() tells { on, volume, station, stations, playing: { where: space or radio, title, by, licence } }
+//   planetarium.radio('next')      → the station of the rover's radio (or its id from music().stations); radio() tells the id, null: no such station. Events: music (title, by, station)
 //   planetarium.oops()             → deletes the Sun; oops(false) puts it back, without an argument: the other of the two
 //   planetarium.sunLife(7.5)       → the Sun 7.5 billion years old (4.57 is today), after a published table: { age, mass, radius, radiusAU, luminosity, tempK, hz, phase, earth };
 //                                    null outside the table. sunLife(true) opens the timeline, sunLife(false) goes back to today, sunLife() only tells
@@ -198,6 +201,8 @@ export function createApi(adapter) {
     mountains: () => adapter.mountains(),
     rollUp: async (on) => adapter.rollUp(on === undefined ? undefined : !!on),
     performance: (on) => adapter.performance(on),
+    music: (how) => adapter.music(how),
+    radio: (id) => adapter.radio(id === undefined ? undefined : String(id)),
     oops: (on) => adapter.oops(on === undefined ? undefined : !!on),
     revenge: () => adapter.revenge(),
     slowLight: (on) => adapter.slowLight(on === undefined ? undefined : !!on),

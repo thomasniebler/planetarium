@@ -598,3 +598,11 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: two rooms, two floors.** The canvas outside hung 1.65 m higher than the room drawn behind it, because one was placed at eye height and the other on the floor. It passed for a view until a second look: the picture in a window has to be checked against the window's own edge.
 - **Tear in cloth:** one ribbon that starts on the ragged edge and curls outwards by its arc length looks like cloth; a triangle per tooth looks like a Christmas tree. The way out has to be smoothed over the teeth, or the ribbon crosses itself.
 - *Not covered:* a real graphics card, a real phone, frame rates. In a headset one cannot go in.
+
+## 2026-12-26 · LL-74: Music and a radio (Claude)
+
+- **What:** a soprano between the stars, a radio with three stations in the rover, all from files on our own server, nothing loaded before the sound is on.
+- **Trap: a licence field is a claim, not a licence.** On archive.org, albums of well-known thrash bands (Slayer, Megadeth, Meshuggah) are marked CC0 or public domain by whoever uploaded them. Only recordings whose uploader is the band, the orchestra or its publisher, or that Wikimedia Commons traces to such a source, were taken. Look at who says it, not only at what it says.
+- **Decision: the name appears when a piece begins**, besides the credits and `public/music/LICENSE.txt`. A test compares the list, the files and the licence text, so a recording cannot come in unnamed.
+- **Phones let a player speak only after a tap has started it once,** and the volume of an audio element cannot be set on an iPhone. So both players get a moment of silence at the tap that switches the sound on, and fading is done with gain nodes. The first is taken from documentation, not tried on a phone.
+- *Not covered:* Claude cannot listen. Thomas approved the recordings by ear from samples; measured were the levels at the output (voice, radio, and silence with the music off). A real phone is still to be tried.

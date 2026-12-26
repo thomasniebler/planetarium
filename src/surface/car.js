@@ -353,7 +353,7 @@ export function createCar({ scene, low, camera, hooks }) {
 
   return {
     enter, leave, update, board, getOut, reset, dist,
-    get here() { return !!W; }, get driving() { return S.driving; }, get view() { return S.view; }, get root() { return model?.root; },
+    get here() { return !!W; }, get driving() { return S.driving; }, get air() { return W?.rho ?? 0; }, get view() { return S.view; }, get root() { return model?.root; },
     // over into another frame (carry in travel.js)
     carry(m, turn) {
       if (!W) return;
