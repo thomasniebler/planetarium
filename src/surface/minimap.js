@@ -31,7 +31,7 @@ export function bearings(frame, u, ahead) {
 
 // ---- colours -------------------------------------------------------------------------------------------------------------
 const GROUND = { terran: [0.16, 0.27, 0.1], desert: [0.5, 0.36, 0.2], ice: [0.72, 0.78, 0.84], ocean: [0.55, 0.5, 0.36], rock: [0.3, 0.3, 0.3], lava: [0.1, 0.08, 0.08], city: [0.2, 0.21, 0.24], place: [0.24, 0.3, 0.13] };
-export const COVERS = { [COVER.trees]: [0.07, 0.16, 0.06], [COVER.meadow]: [0.2, 0.32, 0.1], [COVER.field]: [0.36, 0.34, 0.17], [COVER.town]: [0.3, 0.28, 0.26], [COVER.shrubs]: [0.15, 0.22, 0.09], [COVER.ice]: [0.75, 0.8, 0.86], [COVER.other]: [0.32, 0.31, 0.29] };
+export const COVERS = { [COVER.trees]: [0.07, 0.16, 0.06], [COVER.meadow]: [0.2, 0.32, 0.1], [COVER.field]: [0.36, 0.34, 0.17], [COVER.town]: [0.3, 0.28, 0.26], [COVER.shrubs]: [0.15, 0.22, 0.09], [COVER.vines]: [0.24, 0.33, 0.1], [COVER.orchard]: [0.17, 0.28, 0.09], [COVER.ice]: [0.75, 0.8, 0.86], [COVER.other]: [0.32, 0.31, 0.29] };
 // the ground's own colour, but bright enough to see white marks and shadows on
 function legible(c) {
   const l = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2], k = clamp(l, 0.14, 0.5) / Math.max(1e-3, l); return c.map((v) => Math.min(0.85, v * k));
@@ -133,10 +133,11 @@ const SHAPES = {
   rover(x) { x.fillStyle = '#6fd0ff'; x.rect(-7, -10, 14, 20); }, item(x) { x.fillStyle = '#ffe27a'; x.rect(-6, -6, 12, 12); },
   summit(x) { x.fillStyle = '#fff'; x.moveTo(0, -10); x.lineTo(10, 8); x.lineTo(-10, 8); x.closePath(); },
   sight(x) { x.fillStyle = '#e7b8ff'; for (let k = 0; k < 10; k++) { const r = k % 2 ? 4.5 : 11, a = k * Math.PI / 5; x[k ? 'lineTo' : 'moveTo'](r * Math.sin(a), -r * Math.cos(a)); } x.closePath(); },
+  find(x) { x.fillStyle = '#ff7ad9'; x.moveTo(0, -11); x.lineTo(8, -3); x.lineTo(0, 11); x.lineTo(-8, -3); x.closePath(); }, ruin(x) { x.fillStyle = '#4fe8ff'; x.rect(-10, -9, 5, 18); x.rect(5, -9, 5, 18); x.rect(-10, -12, 20, 5); },
   visitor(x) { x.fillStyle = '#4fe0a0'; x.moveTo(0, -11); x.lineTo(9, 0); x.lineTo(0, 11); x.lineTo(-9, 0); x.closePath(); },
   town(x) { x.fillStyle = '#ffe04a'; x.arc(0, 0, 7, 0, 7); }, folk(x) { x.fillStyle = '#ffd9a0'; x.arc(0, 0, 6, 0, 7); }, animal(x) { x.fillStyle = '#d8f0a0'; x.arc(0, 0, 4.5, 0, 7); },
 };
-const KEPT = new Set(['ship', 'visitor', 'town']), NAMED = new Set(['town', 'visitor', 'sight', 'summit']);       // stay at the rim; have a name on the map
+const KEPT = new Set(['ship', 'visitor', 'town', 'find', 'ruin']), NAMED = new Set(['town', 'visitor', 'sight', 'summit']);       // stay at the rim; have a name on the map
 export const far = (m) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(m < 1e4 ? 1 : 0)} km`);
 // where a mark goes: metres and radians to the left of where one looks → pixels from the middle; null: not on this map
 export function markAt({ what, m, left }, r, rim) {

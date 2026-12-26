@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-**New here?** *What can I do here?* on the page (or `?ideas` in the address) shows twelve things to try, one tap each: billiards with planets,
+**New here?** *Ideas*, the yellow button on the page (or `?ideas` in the address), shows fourteen things to try, one tap each: billiards with planets,
 pizza to the black hole, a walk through Würzburg. It opens by itself on the first visit; its list is in [src/ideas.js](src/ideas.js).
 
 **Manual:** the *Manual* button on the page (or the ? key, or `?manual` in the address) explains every mode, key and panel,
@@ -47,6 +47,35 @@ were. The changed mass is invented. Its consequences are computed with the page'
 a year, changed, and integrated forward to the same moment (`src/solar/parallel.js`). The way between two neighbours is a picture, not
 physics. Jupiter gets the new mass at once and keeps its size; which moon hits which can depend on tiny details.
 Scripts: `await planetarium.parallel(3)`, `planetarium.goHome()`.
+
+## The Milky Way meets Andromeda, particle by particle
+
+**Search → Milky Way × Andromeda**, `?collision`, Physics → *Collide*, or the second picture under *Ideas*. `src/nbody/` calculates
+the collision with a self-consistent N-body model, in place of the page's rigid haloes (see [The simulation](#the-simulation-the-future)).
+
+- **What pulls:** 36,000 particles (100,000 with a graphics card of its own, 8,000 without any graphics chip): dark halo, bulge and disc of both
+  galaxies, every one pulling on all others through a Barnes–Hut tree (θ 0.9, softening 0.4 kpc) and a leapfrog of one million years, in web workers, with
+  a WebAssembly SIMD kernel. Nobody tells the galaxies to brake or to merge: orbital energy goes into the haloes by itself.
+- **What one sees:** 98,000 stars without mass (393,000 with such a card) that follow the same tree on the graphics card. Each is drawn as up to three points. New stars, glowing
+  gas and dust are drawn stronger where it is crowded, by a rule of thumb: there is no gas pressure and no starburst in the calculation.
+- **How it starts:** haloes and bulges from Eddington's formula (Hernquist profiles), discs with their measured tilt, masses and paths of the page's
+  model until the centres are 200 kpc apart. Triangulum and the Magellanic Clouds are left out. With them, a collision within ten billion years is only about as likely as a coin toss
+  ([Sawala et al. 2025](https://www.nature.com/articles/s41550-025-02563-1)); the page says so.
+- **Checked by tests** (`tests/nbody.test.mjs`): force against direct summation, energy and momentum, a lone galaxy that stays as it is, the rotation curve at the Sun,
+  and that the two merge. The panel shows the energy error while it runs.
+- **To play with:** *Who is who* colours the stars by origin, *Show dark matter*, *Delete dark matter* (the stars keep their speed and nothing holds them),
+  two invented ways to begin.
+- Scripts: `await planetarium.collision()`, `('headon')`, `('fast')`, `('origin')`, `('show')`, `('dark')`, `(false)`; without arguments it tells how things stand.
+
+### Phobos becomes a ring
+
+**Search → Phobos · torn into a ring around Mars**, `?phobos`, Physics → *Tear Phobos into a ring*, or `planetarium.phobos(true)`; `(false)` puts it back, without arguments it tells how things stand.
+
+- *Real:* Phobos comes about 2 cm closer to Mars every year, and in 20 to 40 million years it falls apart or down ([Black & Mittal 2015](https://doi.org/10.1038/ngeo2583)).
+- *Computed* (`src/nbody/rubble.js`, in a worker): 900, 1,800 or 3,500 boulders, depending on the graphics, with gravity among them, soft contacts, friction and bonds that can break, in the field of Mars.
+  Left alone, or on today's orbit, the heap holds; at about 5,600 km it is torn apart. Afterwards each piece follows its own Kepler orbit, and the differences close the ring.
+- *A guess:* the strength of the bonds, chosen so that Phobos gives way near 1.7 radii of Mars. *Made up:* the last fall takes hours, not ages; how the ring flattens and spreads, its bands and colour; the speed at which the pieces are seen to turn.
+  `?particles=60000&stars=262144` sets the amounts by hand.
 
 ## Other histories of the Earth
 
@@ -160,6 +189,9 @@ or dwarf planet – and on to other stars and land on their planets too.
   rule at every scale: each second it can cover the distance to the nearest thing, or on course to whichever is closer, where it set
   out or its target (`src/galaxy/journey.js`). Around a star things appear as they get large enough in the sky: comet cloud, outer belt, orbits and
   planets, and near a planet its moons. Speed, throttle, course and view are handed over at the edge of a system. G still switches to the drives below that keep to the speed of light.
+- **Every star and galaxy shown as a dot is a place.** Click or tap one: a card says what it is and what about it is measured, and offers *Fly there* and *Land there*.
+  Stars inside other galaxies, single galaxies of the Sloan survey, the Fornax and Shapley clusters and stars without a measured distance get invented stars and planets, always the same ones
+  (`src/galaxy/deepfield.js`). A star's name is its address: `?land=SDSS G5` goes down in a galaxy 1.15 billion light-years away.
 - **Gravity here**: a gauge with the gravity acting on you, summed over planets, moons, the nearest stars, Sagittarius A* and the galaxies
   as wholes (`src/galaxy/gravity.js`), with its sources and direction. Newton, except at the black hole: there it is the acceleration needed to
   hover in the Schwarzschild metric, GM/r² / √(1 − r_s/r). Most stars' masses are estimated from their brightness and colour.
@@ -211,13 +243,21 @@ or dwarf planet – and on to other stars and land on their planets too.
   simulated date and time (faster than about one turn in 12 seconds it only keeps turning). Made up are the clouds and the edge of the Arctic sea ice.
   Wherever you land, continents, coasts and the height of the land are true down to about 20 km; everything smaller is invented, as on the other planets.
   A ship that comes down within 60 km of Würzburg steers to the vineyards above the town. There you land on measured ground: heights every 25 m (150 m further out, to 42 km), the Main, woods, fields and
-  75,000 pieces of buildings with their true footprint. Heights of buildings are measured or tagged for a third of them and estimated for the rest; walls,
-  windows, roof shapes and single trees are invented. The page draws water at one level, so the landscape is shifted smoothly, by up to 44 m
+  the houses as surveyed: outlines, eaves, ridges and roof shapes of 162,500 of them, from here to Lohr and Marktheidenfeld, come from Bavaria's official 3D buildings (`src/earth/survey.js`; far away, and on low quality, boxes
+  with the same heights stand for them). Around Wertheim, which is not in Bavaria, footprints are OpenStreetMap's, and most heights and roofs are estimated. Windows, doors, colours, chimneys and small dormers are invented everywhere. Vineyards, orchards, meadows, hedges, rows of trees and some 18,000 single trees stand where OpenStreetMap has them (`src/earth/land.js`, `vines.js`). In the fields stand wheat, barley and beet (`crops.js`): which strip has which is guessed from its colour in the satellite's picture of June; which way the
+  rows of vines run is worked out from the slope, and trees in woods and gardens are made up.
+  Round the houses lie gardens (`src/earth/gardens.js`, `tools/earth/build-gardens.py`): some 4,700 walls, fences and hedges are OpenStreetMap's, but which ground belongs to which house, and its
+  other hedges, fences, drives, paths, trees and shrubs, are made up from where the houses and streets are. On foot one climbs over them with a jump; the rover drives through hedges and fences. What sort of house stands there (`src/earth/facade.js`) follows from
+  its use in the official register, its size, its height and how densely the ground around is built on, and so does what lies between the houses (`src/earth/yards.js`): paving in the old centres, asphalt round halls, gardens elsewhere. The page draws water at one level, so the landscape is shifted smoothly, by up to 44 m
   far away and 2 m near the town, to make up for the fall of the river. More places: `tools/earth/build-place.py` and `PLACES` in `src/earth/data.js`.
   From there the real roads lead to **Karlstadt, Lohr, Marktheidenfeld and Wertheim** (25, 43, 30 and 42 km), through 31 × 34 km of country with heights every 25 m, 87,000 more pieces of buildings, streets, railways,
-  river and bridges; the buildings load on the way. The ground under the 187 km of road between the towns is levelled, which the map does not say. Tunnels are missing (the road goes over the top), and heights of
-  bridges are estimated. The corner of the screen says which town you are in and which way the others lie. A ship coming down near one of them lands there; or search for the town, or `planetarium.standAt('Lohr')`.
-  Built by `tools/earth/build-place.py`, `build-west.py`, `build-ways.py`, in this order.
+  river and bridges; the buildings load on the way. The corner of the screen says which town you are in and which way the others lie. A ship coming down near one of them lands there; or search for the town, or
+  `planetarium.standAt('Lohr')`.
+  **Streets look like what they are on the map** (`src/earth/roadpaint.js`, `roadside.js`): motorways with lanes, hard shoulder, steel barriers and blue signs, federal roads with their yellow number, country roads with
+  edge lines and white posts, town streets with kerb and pavement, cobbles, field tracks, paths and railway tracks. Course, kind, number, surface and which way passes above which come from the map. **Estimated or invented:**
+  how many lanes there are, where a line, a post or a sign stands, how a bridge is built, and every height of a road: the map has none. Bridges, ramps, embankments and cuttings are worked out so that everything below has
+  headroom and everything above can be reached (`tools/earth/build-grades.mjs`). Short underpasses lie in open cuttings; longer tunnels are missing (the road goes over the top).
+  Built by `tools/earth/build-place.py`, `build-west.py`, `build-houses.py`, `build-ways.py`, `build-grades.mjs`, `build-land.py`, `build-gardens.py`, in this order.
   The second measured place is the **Grossglockner** (3,798 m; `?alps`, N on foot, or fly there: one lands where one likes): heights every 12.5 m in a square of 16 km and every 131 m to 42 km,
   the Pasterze glacier and the snow of 10 September 2023 from a satellite's picture, and the course of the Grossglockner High Alpine Road and its neighbours. How the asphalt looks, crags smaller than the
   measured grid and single trees are invented; tunnels are missing (the road goes over the top), and so are the houses. One starts on the Kaiser-Franz-Josefs-Höhe. `tools/earth/build-mountains.py`, `src/earth/road.js`.
@@ -226,12 +266,15 @@ or dwarf planet – and on to other stars and land on their planets too.
   They are invented; on the Earth they only stand where the real map is rugged, and on the real airless worlds they are worn round. The highest point of each range square has a name (invented, and not
   serious), an iron cross and a summit book (`src/surface/summits.js`). The line on the screen shows your height and the way to the next summit. N, or *Real sky → To the high mountains*, takes you to the foot of the highest one near by.
 - **Life on Earth** (`src/earth/life.js` and its neighbours): in Würzburg cars, trams, trains, ships, walkers and cyclists move on the real network of
-  39,000 pieces of street, path, track and river from the map; street lamps, benches and bridges stand where they really stand (heights of bridges are
+  39,000 pieces of street, path, track and river from the map; street lamps, benches and bridges stand where they really stand (heights and looks of bridges are
   estimated). Who drives or walks where, parked cars, timetables and everything anyone says are invented. Elsewhere there are herds of animals that live in
   the region (17 species with real sizes and facts, rough ranges, invented individuals). They graze, walk, and run when you come too close. E talks to people
-  and reads field notes. The laser hurts nobody here. You can walk and drive over the bridges. Map data: `tools/earth/fetch-ways.py`, `build-ways.py`.
+  and reads field notes. The laser hurts nobody here. You can walk and drive over the bridges. The people
+  are twelve dressed bodies from young to old, each with its own mix of skin, hair and dyed clothes (`src/earth/people.js`); nobody is a picture of a real person. Map data: `tools/earth/fetch-ways.py`, `build-ways.py`, `build-grades.mjs`.
 - **Map on the ground** (`src/surface/minimap.js`): a round one on every world, turned the way you look; K or a tap changes the scale (200 m to 10 km). It samples the ground's own height function and the measured
   streets, railways and houses round Würzburg, so it is as real or invented as the ground itself. Beings that might attack and the speed camera on Mars are not marked. Gas giants have only the platform on it.
+- **Cars around Würzburg**: a few on the streets, and they can be rammed with the rover or shoved by running into them (`src/earth/wrecks.js`): a rigid body with real
+  gravity, momentum and friction, dents where it was hit, chain reactions, a short swim in the Main. Invented: nobody is hurt, and in a crash the rover counts four times its weight.
 - **Rover**: a buggy waits next to the ship wherever there is solid ground (not on gas giants). E gets in and out, WASD or the arrow keys drive,
   Shift fires the booster, Space brakes all four wheels (held in the air, with WASD: flips and rolls; S alone dives), C changes the view (behind, cockpit,
   wheel), L the lights, R puts it back on its wheels, V calls it to you. Speed is limited by the real air (about 60 km/h in the soup of
@@ -338,6 +381,9 @@ planetarium.standAt(28, 86.9) // on foot anywhere on the Earth (degrees north, e
 planetarium.findLife()        // camera to the nearest star with aliens or a city world
 await planetarium.mountains() // on foot below the highest mountain near by, else the Grossglockner; where().at.summit: the way up
 planetarium.travel('Proxima Centauri') // from anywhere to anywhere; resolves on arrival, rejects if you steer away or set another target
+planetarium.visit('Comet 12')           // … or to a dot of the belts: 'Belt rock 5', 'Kuiper object 77', 'AU Mic rock 7000'
+planetarium.visit('Sloan Great Wall')   // … and all the way down to a planet: of any star, nebula, cluster or galaxy (invented where none is known)
+planetarium.pick(400, 300)    // what is the dot at that place of the window? Its name works in travel and visit
 planetarium.gravity()         // { ms2, g, sources: [{ name, ms2, share }], tidalMs2 }
 planetarium.goTo('Starman')   // the Tesla Roadster; travel, aim and fire work on it too
 planetarium.pizza()           // a pizza for the black hole; then throttle(1), and throttle(0) in time; where().pizza has the clocks
@@ -346,6 +392,7 @@ planetarium.oops()            // deletes the Sun; again (or oops(false)) puts it
 planetarium.revenge()         // Pluto's revenge
 planetarium.terraform(1000)   // Mars, made habitable (invented): on the way to that year, 0 is today
 planetarium.standAt(18.4, 77.5, 'Mars') // on foot at a place on Mars (here: Jezero crater)
+planetarium.standAt(-43.3, -11.2, 'Moon') // the same on every world with real maps (here: Tycho)
 planetarium.say('hello')
 planetarium.on('land', (ev) => …) // land, takeoff, jump, arrive, interrupted, destroyed, supernova, mission, system, say ('*' for all)
 planetarium.events()          // the last 200 events
@@ -391,7 +438,7 @@ planetarium.events()          // the last 200 events
 - Works without a GPU: detects CPU rendering and lowers texture size and resolution automatically
 - Sizes are magnified by default ("Body size ×"); set it to 1 for true scale.
 
-URL options: `?walk` (start on foot in Würzburg; `?walk=28,86.9`: anywhere on the Earth, degrees north and east), `?alps` (start below the Grossglockner), `?focus=Saturn`, `?tex=0.5` (texture scale), `?quality=low|high`, `?speed=1` (log10 days/s), `?paused`,
+URL options: `?walk` (start on foot in Würzburg; `?walk=28,86.9`: anywhere on the Earth, degrees north and east), `?alps` (start below the Grossglockner), `?focus=Saturn`, `?tex=0.5` (texture scale), `?quality=low|high`, `?graphics=high|standard` (level of graphics; by default High with a graphics card of its own, Standard on phones and laptops, also a switch in the panel that is remembered in `localStorage`), `?fps` (frame rate panel with a text to copy), `?picture=0` (space without the HDR pass), `?steady=0` (flight to the ground without the smoothing over several pictures), `?speed=1` (log10 days/s), `?paused`,
 `?sun2` (second Sun), `?oops`, `?revenge`, `?eclipse=Spain`, `?terraform` (or `?terraform=400`), `?pizza`, `?focus=Starman`, `?meteors=one|all`, `?iau=7`, `?sky`, `?lat=…&lon=…`, `?swarm` (with `?scenario=1…4`, `?period=long`, `?algo=NH`, `?metric=…`).
 
 ## Milky Way
@@ -511,6 +558,18 @@ models, shown with their photographs while the simulation is at today. Near the 
 Mars: heights from MOLA (NASA/GSFC), colours from the Viking orbiters (NASA/JPL/USGS), both public domain, made by
 `tools/mars/build-globe.py`; see `public/mars/LICENSE.txt`.
 
+The Earth from space (`public/earth/`, made by `tools/earth/build-space.py`): land from ESA WorldCover's Sentinel-2 composite 2021
+(CC BY 4.0) on NASA's Blue Marble, the clouds of 20 March 2026 from NOAA's GMGSI (public domain), lights at night from
+VIIRS, Light Every Night (CC BY 4.0). The air is computed, scattering step by step (`src/solar/air.js`), and drawn twice as thick as it is.
+
+Moon, Mercury, Phobos, Ceres, the large moons, Pluto and Charon: mosaics and heights of the space probes that went there
+(NASA, published by USGS Astrogeology, public domain), made by `tools/worlds/build.py`. `public/worlds/LICENSE.txt` names the
+missions and says what is made up: the colours of grey mosaics, the parts nobody has seen, everything below a few kilometres.
+
+Jupiter, Saturn, Uranus, Neptune and Saturn's rings: exposures of the Hubble Space Telescope (NASA, ESA, STScI, OPAL programme,
+A. Simon, public domain), turned into maps by `tools/worlds/build-giants.py`. How clouds and rings throw light and shadows:
+`src/solar/giants.js` and `src/solar/rings.js`.
+
 The assets in `public/sky/` are built by `node tools/sky/build.mjs` (needs curl, ImageMagick and ffmpeg),
 `node tools/sky/build-exo.mjs` (planets), `python3 tools/sky/build-gaia.py` (Gaia stars; needs numpy) and
 `python3 tools/sky/build-cosmos.py` (galaxy survey and microwave background; needs numpy, Pillow, healpy).
@@ -542,8 +601,9 @@ Data and image credits:
   three-globe) and the relief map from the same source; heights from the [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS (Mapzen; ETOPO1 and GMTED: NOAA, USGS;
   SRTM: NASA; EU-DEM: produced using Copernicus data and information funded by the European Union); coastlines: Natural Earth (`world-atlas`).
   Würzburg: contains modified Copernicus Sentinel data 2025 (Sentinel-2, 12 June 2025); land cover © ESA WorldCover project 2021 / contains modified Copernicus Sentinel
-  data (2021) processed by ESA WorldCover consortium, CC BY 4.0; buildings © OpenStreetMap contributors, [Overture Maps Foundation](https://overturemaps.org), ODbL
-  (`buildings.bin`, `ways.bin` and most of `wide/` in `public/earth/wuerzburg/` are derived databases under the ODbL).
+  data (2021) processed by ESA WorldCover consortium, CC BY 4.0; buildings © OpenStreetMap contributors, [Overture Maps Foundation](https://overturemaps.org), ODbL,
+  and their measured shapes: Bayerische Vermessungsverwaltung – [www.geodaten.bayern.de](https://www.geodaten.bayern.de), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed
+  (`buildings.bin`, `ways.bin`, `grades.bin`, `land.bin`, `plants.bin` and most of `wide/` in `public/earth/wuerzburg/` are derived databases under the ODbL).
   Grossglockner: heights from the Terrain Tiles on AWS (Austria: © offene Daten Österreichs, Digitales Geländemodell, CC BY 3.0 AT; around it EU-DEM); contains modified Copernicus Sentinel data 2023
   (Sentinel-2, 10 September 2023); land cover as above; roads © OpenStreetMap contributors, Overture Maps Foundation, ODbL (`public/earth/glockner/roads.bin` is a derived database under the ODbL). Made by `tools/earth/`; licences: `public/earth/LICENSE.txt`.
 - Ground and rock of the surface worlds: scans of real ground from [Poly Haven](https://polyhaven.com) (CC0), at 1K first and then at 2K:
@@ -552,6 +612,8 @@ Data and image credits:
   as a whole and its landscape are not from them (`tools/surface/build-ground.py`)
 - Walls and roofs of the buildings: scans by Poly Haven, CC0, in `public/surface/walls/`. They are KTX2 (Basis) files, which stay compressed on the graphics card,
   so that phones get the full size too (`src/surface/walltex.js`, `ktx.js`); built by `python3 tools/surface/build-walls.py` (needs `ktx` from KTX-Software 4.3+)
+- People on the Earth: bodies, skins, clothes and hair from [MakeHuman](http://www.makehumancommunity.org) and its community packs, CC0, by way of the npm package
+  ara3d-data 1.4.0; put together by `tools/earth/people/build-maps.py` (needs numpy, Pillow) and `build-meshes.mjs`. Licence: `public/earth/LICENSE.txt`.
 - Sky survey used for checking positions: Digitized Sky Survey (STScI/NASA), served by CDS Strasbourg.
 
 ### Spaceship

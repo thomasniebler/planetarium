@@ -17,7 +17,8 @@ const contact = (who) => who ? `<address>${who.address.map(esc).join('<br>')}<br
 export const STORED = [
   ['planetarium.minds', 'Woran sich die Bewohner der Stadtwelten bei dir erinnern', 'what the peoples of the city worlds remember about you', 'bis 90 Tage nach dem letzten Besuch', 'until 90 days after your last visit'],
   ['planetarium.pets', 'Jungtiere, die du mitgenommen hast', 'the baby animals you took along', 'bis du sie löschst', 'until you delete it'],
-  ['planetarium.game', 'dein Spielstand, zum Beispiel Bestwerte beim Landen', 'your progress in the game, for example your best landings', 'bis du ihn löschst', 'until you delete it'],
+  ['planetarium.graphics', 'welche Grafikstufe du gewählt hast', 'which graphics level you chose', 'bis du sie löschst', 'until you delete it'],
+  ['planetarium.game', 'dein Spielstand: Bestwerte beim Landen, Punkte, Ausrüstung und Aufträge der Expedition', 'your progress in the game: best landings, points, gear and tasks of the expedition', 'bis du ihn löschst', 'until you delete it'],
   ['planetarium-ideas-seen', 'dass du die Übersicht „What can I do here?“ schon gesehen hast, damit sie nicht jedes Mal aufgeht', 'that you have seen “What can I do here?”, so that it does not open every time', 'bis du es löschst', 'until you delete it'],
   ['planetarium.live.key', 'Zugang aus einem privaten Einladungslink', 'the access from a private invitation link', 'bis du ihn löschst', 'until you delete it'],
   ['planetarium.live.everywhere', 'dass du „Andere Besucher“ eingeschaltet hast', 'that you switched on “Other visitors”', 'bis du es ausschaltest', 'until you switch it off'],
@@ -41,6 +42,7 @@ export const legalHtml = (who) => `
     <h4>Was in deinem Browser bleibt</h4>
     <p>Manches merkt sich die Seite im Speicher deines Browsers, aber erst, wenn du die jeweilige Funktion benutzt. Das ist für diese Funktion nötig (§ 25 Abs. 2 Nr. 2 TDDDG).
       Diese Einträge bleiben auf deinem Gerät, außer wo unten unter „Andere Besucher“ etwas anderes steht.</p>
+    <p>Um eine passende Grafikstufe zu wählen, liest die Seite außerdem den Namen deiner Grafikkarte. Auch der wird nicht übertragen.</p>
     ${stored(1, 3)}${WIPE}
     <h4>Andere Besucher (nur mit privatem Einladungslink)</h4>
     <p>Nur wenn du das einschaltest und zustimmst, verbindet sich die Seite mit einem Dienst auf demselben Server. Der Schlüssel aus dem Einladungslink geht dabei mit.
@@ -67,6 +69,7 @@ export const legalHtml = (who) => `
       The server is hosted by Uberspace (Jonas Pasche, Kaiserstr. 15, 55116 Mainz, Germany), which processes the data on our behalf.</p>
     <h4>What stays in your browser</h4>
     <p>The page keeps some things in your browser's storage, only once you use the feature that needs them (§ 25(2) no. 2 TDDDG). They stay on your device, except as described under “Other visitors”.</p>
+    <p>To choose a fitting graphics level, the page also reads the name of your graphics card. That is not sent anywhere either.</p>
     ${stored(2, 4)}${WIPE}
     <h4>Other visitors (only with a private invitation link)</h4>
     <p>Only if you switch this on and agree, the page connects to a service on the same server, using the key from the invitation link. It tells others who have agreed too where in the planetarium you are, which way you look,

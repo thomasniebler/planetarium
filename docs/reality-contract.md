@@ -57,3 +57,16 @@ nav.back();
 - **What is what:** the dice are the toy's. The seed was picked, from some hundred million, because its undisturbed history resembles ours (life at 500, animals at 4010, technology at 4510 Myr); it is no evidence for anything. Names, colours, cities, rings and causes are invented.
 - **Limits:** the continents are today's at every age. There is no ground: the ship stops at 12 % of the radius, and landing on the Earth, leaving the ship or setting a date ends the history. From other bodies the Earth in the sky looks as at home. Not together with the lateral drive or the satellite swarm; not in a headset. Other visitors do not see each other across histories.
 - **Bounds:** seven recipes of 501 samples, made when first asked for, no worker. One shader globe takes the place of the Earth's own; while comparing, both histories are cut from the same globe instead of drawing two.
+
+## Places behind every dot
+
+`src/galaxy/deepfield.js` (model, no three.js), `src/galaxy/deepview.js` (drawing, register of galaxies), `src/galaxy/picking.js` (what is under the pointer), `src/galaxy/pick-card.js`; the page's part is `pickAt` and `visit` in `universe.js`.
+
+- **Measured:** places of the galaxies and quasars of the Sloan survey, of nearby galaxies, clusters, nebulae and catalogue stars; the known exoplanets.
+- **Assumed:** the distance of the 10,225 catalogue stars whose parallax is too small to measure (400 to 6000 pc, from colour and brightness), and the orbits of the planets of seven stars for which nobody has measured any.
+- **Invented:** every single star in another galaxy, the shape of each survey galaxy, all galaxies drawn in the Fornax and Shapley clusters, and all planets except the known ones. The card, the info panel and the evidence rows say so.
+- **Same for everybody:** stars are dealt out per cell from a hash of galaxy, class and cell. The name is the address (`M31 C3.0.1f.2`), nothing is stored. Changing `LEVELS`, the hash or the order of random draws moves every star and breaks links.
+- **Order of the survey file is an address too:** `SDSS G5` is the sixth galaxy in the list. Rebuilding the file renames galaxies.
+- **Precision:** offsets are taken in 64 bits before drawing. At a billion light-years a 64-bit coordinate is good to about 0.01 AU, so the camera stops about 8 AU from a star there, far enough that nothing trembles; inside a system the ship has its own origin.
+- **Dots of the belts and the comet cloud** (`src/solar/belts.js`): the belts are real, each single body in them is invented, with its size, ground and orbit. `Belt rock 5`, `Kuiper object 77`, `Comet 12` and, round other stars, `AU Mic rock 7000` are addresses: changing the random draws or the counts moves them. Whoever goes to one puts it into the place kept for it (`Small body` in `bodies.js`, the last body in `exolayer.js`): one at a time. It feels gravity, but its own pull is left out of the physics.
+- **Not landed on:** the satellites of the swarm. The ship flies beside them; the model of the satellite is invented, its orbit is computed.

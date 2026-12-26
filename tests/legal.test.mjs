@@ -17,7 +17,8 @@ test('the notice names everything the page keeps in the browser, and nothing els
   for (const f of await readdir(src, { recursive: true })) {
     if (!f.endsWith('.js') || f === 'legal.js') continue;
     const text = await readFile(new URL(f, src), 'utf8');
-    if (/localStorage|storage\b/.test(text)) for (const [, key] of text.matchAll(/\bKEY = '([^']+)'/g)) used.add(key);
+    if (/localStorage|storage\b/i.test(text)) for (const [, key] of text.matchAll(/KEY = '([^']+)'/g)) used.add(key);
+    for (const [, key] of text.matchAll(/(?:set|get|remove)Item\(['"`]([^'"`]+)/g)) used.add(key);
     assert.doesNotMatch(text, /document\.cookie|sessionStorage|indexedDB/, `${f}: a kind of storage the notice does not know`);
   }
   assert.deepEqual([...used].sort(), STORED.map((s) => s[0]).sort());

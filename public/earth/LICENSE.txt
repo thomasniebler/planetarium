@@ -1,6 +1,17 @@
 Files in this folder and where they come from. They are made by tools/earth.
 
-colour.jpg   NASA Earth Observatory, Blue Marble: Next Generation. Public domain.
+colour.jpg, colour-8k.avif
+             Land up to 60 degrees north: (c) ESA WorldCover project 2021, Sentinel-2 composite / Contains modified Copernicus Sentinel
+             data (2021) processed by ESA WorldCover consortium. CC BY 4.0, https://creativecommons.org/licenses/by/4.0/.
+             Changed: resampled, its tones brought close to NASA's picture. Everything else: NASA Earth Observatory, Blue Marble:
+             Next Generation. Public domain. Changed: the relief of the sea floor made fainter.
+clouds.avif  Clouds of 20 March 2026, every place at its noon: NOAA GMGSI, visible light (weather satellites GOES, Meteosat, Himawari),
+             eight hours of nine days. Public domain. Changed: the ground taken out. Beyond about 65 degrees, which these
+             satellites do not see, there are clouds from elsewhere (made up).
+lights.avif  Lights at night: VIIRS Day/Night Band, from "Light Every Night", World Bank, University of Michigan, NOAA.
+             CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Changed: resampled; moonlit snow and bush fires taken out.
+slopes.avif, slopes-8k.avif
+             Slopes of the land, from the same Terrain Tiles as height.bin.
 height.bin   Terrain Tiles on AWS (Mapzen, Tilezen Joerd): ETOPO1 (NOAA), GMTED2010 (USGS), SRTM (NASA). Ice sheets: NASA relief map.
              Coastlines: Natural Earth, public domain.
 cover.bin    What grows where on the globe, one value per 0.35 degrees.
@@ -14,11 +25,23 @@ wuerzburg/photo-near.jpg, photo-far.jpg
 wuerzburg/cover.bin
              (c) ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA
              WorldCover consortium. CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Changed: resampled, classes merged.
+wuerzburg/shapes/*.bin
+             3D-Gebaeudemodell LoD2: Bayerische Vermessungsverwaltung - www.geodaten.bayern.de. CC BY 4.0,
+             https://creativecommons.org/licenses/by/4.0/. Changed: other coordinates, rounded, uses merged into a few, corners on straight lines left out.
+wuerzburg/gardens/*.bin
+             Fences, hedges, walls, drives and plants round the houses, made up from the outlines of the houses
+             (Bayerische Vermessungsverwaltung - www.geodaten.bayern.de, LoD2, CC BY 4.0, changed) and from streets, land use, walls and fences:
+             (c) OpenStreetMap contributors, Overture Maps Foundation. A derived database under the Open Database License (ODbL) 1.0.
 wuerzburg/buildings.bin
+             Bayerische Vermessungsverwaltung - www.geodaten.bayern.de (LoD2, CC BY 4.0, changed: turned into boxes). Buildings missing there:
              (c) OpenStreetMap contributors, Overture Maps Foundation; parts: Microsoft ML Buildings. A derived database
              under the Open Database License (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/
-wuerzburg/ways.bin
-             (c) OpenStreetMap contributors, Overture Maps Foundation. Streets, paths, tracks, river, lamps and benches. A derived
+wuerzburg/ways.bin, grades.bin
+             (c) OpenStreetMap contributors, Overture Maps Foundation. Streets, paths, tracks, river, lamps and benches; grades.bin:
+             estimated heights of bridges and streets, worked out from these and the heights above. A derived
+             database under the Open Database License (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/
+wuerzburg/land.bin, plants.bin, wide/land.bin
+             (c) OpenStreetMap contributors, Overture Maps Foundation. Use of the land, single trees, rows of trees and hedges. A derived
              database under the Open Database License (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/
 wuerzburg/wide/height.bin
              As height-near.bin.
@@ -27,7 +50,8 @@ wuerzburg/wide/photo.jpg
 wuerzburg/wide/cover.bin
              As cover.bin above (ESA WorldCover, CC BY 4.0).
 wuerzburg/wide/ways.bin, routes.bin, the squares (-3_2.bin and so on), and the names of towns in place.json
-             (c) OpenStreetMap contributors, Overture Maps Foundation; parts of the buildings: Microsoft ML Buildings. Derived
+             (c) OpenStreetMap contributors, Overture Maps Foundation; parts of the buildings: Microsoft ML Buildings, and in Bavaria
+             Bayerische Vermessungsverwaltung - www.geodaten.bayern.de (LoD2, CC BY 4.0, changed: turned into boxes). Derived
              databases under the Open Database License (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/
 glockner/height-near.bin, height-far.bin
              Terrain Tiles on AWS (Mapzen, Tilezen Joerd). Austria: (c) offene Daten Oesterreichs - Digitales Gelaendemodell (DGM)
@@ -41,3 +65,9 @@ glockner/cover.bin
 glockner/roads.bin
              (c) OpenStreetMap contributors, Overture Maps Foundation. A derived database under the Open Database License
              (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/
+people/people.bin, people/*.webp
+             Bodies, skins, clothes, hair and shoes: MakeHuman (http://www.makehumancommunity.org), released under CC0 1.0 (public
+             domain) by Data Collection AB, Joel Palmius and Jonas Hauquier; suits, a dress and some hairstyles from the MakeHuman
+             community packs (suits01, dress01, hair01) by Margaret Toigo, culturalibre and others, CC0 1.0. Taken from the npm
+             package ara3d-data 1.4.0 (its motion capture is not used). Changed: joined into dressed people with fewer triangles, emblems
+             painted over, colours of the cloth taken out so that the page can dye it.

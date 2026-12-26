@@ -263,3 +263,216 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap in our own check:** to step quickly through a flight the script switched off `renderer.render`. The height maps are drawn on the graphics card as well, so Mars lay 39 km too deep and was black. Only what goes to the screen may be skipped.
 - **Trap: a thing that is there before it has a place.** The rover's model stood at the origin until its first picture on foot, just where one lands. Ask the physics (`car.dist`), not the mesh.
 - *Not covered:* a real graphics card, a real phone, sound (it runs without errors, nobody has listened to it yet).
+
+## 2026-12-24 · LL-40: Two levels of graphics, and a way to measure them (Claude)
+
+- **Decision:** `HIGH` in `src/common/gfx.js` is true with a graphics card of its own, false on phones, tablets and laptops without one (`LEVEL` says it as a word; `LOW` stays for machines without any graphics chip). It is fixed while the page is open, and switching loads the page anew. That way shaders, textures and buffers can be chosen once, at the start, and nobody has to write code that rebuilds them.
+- **How it is guessed:** from the name the browser gives for the card. Safari hides it ("Apple GPU"), so a strong Mac starts with Standard there. Names of chips inside a processor also contain "Radeon", "Vega" and "Arc"; the list in `tests/picture.test.mjs` is the place to add one that was guessed wrong.
+- **Measuring:** `?fps` or the search entry "Frame rate" shows the times between pictures and copies them as text, with place, pixels, level and card. Typical and 95 % times are given, for an average hides stutter. If a machine stays below about 26 pictures a second for six seconds, the resolution goes down in steps to 55 % at the lowest. A phone that is held to 30 by its saving mode does not count as slow.
+- *Not covered:* the guess and the steps have been tried with invented names and software rendering only, not on real devices.
+
+## 2026-12-24 · LL-41: Real maps for the solid worlds (Claude)
+
+- **Decision:** thirteen worlds get the mosaics of the probes that went there instead of invented noise (`src/solar/worlds.js`, `tools/worlds/build.py`), five of them with measured heights. All come as a 280 KB preview first; the large maps load when a world is near and are dropped again. Colour, slopes and heights are separate files, because light should come from the page's Sun and not from the photograph.
+- **What made the difference:** not the resolution but the light. Bare dust reflects back to where the light comes from (McEwen's lunar-Lambert law), so a full moon is as bright at its edge as in the middle. With an ordinary matte material the same map looks like a painted ball. The second thing was shadows: a walk over the height map towards the Sun, 10 or 18 steps per pixel.
+- **Trap: a planet's map on a globe of triangles** bends near the poles and has a seam. The place on the map is now worked out per pixel, with derivatives that know about the seam.
+- **Trap: made-up craters all alike.** The first ones had one size and one depth and read as a pattern of dots at once. Few large, many small, most worn flat, and some plains with hardly any: then nobody sees the grid.
+- **Trap: mosaics that begin at 180 degrees.** The files say so in their projection (`lon_0`), not in their name. A crater whose place is known is the check (tests/worlds-maps.test.mjs).
+- *Not covered:* a real graphics card, a real phone, a headset. The repository grew by about 50 MB.
+
+## 2026-12-24 · LL-42: Why the ground looked flat: the sky was counted twice, with the Sun in it (Claude)
+
+- **Observation:** on the ground hardly a shadow could be seen, although the shadow map was fine. Drawing each light alone showed it: the picture made from the sky's light alone was as bright as the whole.
+- **Three reasons on top of each other:** (1) three r187 lights Lambert and Phong materials with `scene.environment` too, not only the shiny ones, so the ground got the sky's light from there and from the hemisphere light. (2) That picture of the sky contained the Sun's disc and its glare: sunlight without any shadow. (3) The sky's radiance belongs to a Sun about six times as strong as our lamp.
+- **Change:** the hemisphere light only fills in at night. The sky is painted without the Sun when it serves as light (`uAsLight` in `sky.js`). The sky gives no more than about half of what the air took from the Sun. The lamp is 3.4 times as strong, and the exposure makes up for all that, so level ground is as bright as before (`applyLight` in `surface.js`).
+- **Shadows:** three's `SunLight` has two steps in one texture. Ours (`sun-shadow.js`) are 28 and 260 m (Standard) or 42 and 700 m (High), placed by whole texels; the old single map ended at 65 m and began 0.4 m away from the thing that cast it. Grass and people go into the near one only.
+- **Also:** bloom by the same chain as in space (`common/glow.js`), and on High beams of light in the haze, asked of the shadow maps.
+- **Habit:** when a picture looks wrong, draw every light alone before tuning any of them.
+- **Trap:** the preparing scenes for new ground clone every light, and three then builds the shadow with no arguments. The unit tests did not see it, the landing check did.
+- *Not covered:* a real graphics card, a real phone, a headset. In software a picture takes as long as before (1.9 s against 2.0 s at 960 × 540, one run). `?beams` shows the beams on Standard.
+
+## 2026-12-24 · LL-43: Two galaxies that really pull (Claude)
+
+- **What:** `src/nbody/` replaces scripted braking by gravity between particles. The tree is built and walked in workers; its nodes also go to the graphics card as two float textures, where a fragment shader walks the same tree for every visible star. So the visible stars cost no transfer and no extra tree.
+- **Measured** (30,000 particles, θ = 1, one thread here): walking the tree for each particle 185 ms, for groups of up to 48 with one shared list and a WebAssembly SIMD kernel 51 ms. The shared list is what makes SIMD worth it.
+- **Surprise 1:** a halo cut off at 250 kpc and then scaled back up to its full mass turned the Sun's orbit 261 km/s fast. Cut off means lighter, not denser. A test holds the rotation curve now.
+- **Surprise 2:** 500 km/s, the page's "throw Andromeda" speed, is above escape speed: with real gravity the two pass and never come back. The old model merged them because its friction was a formula. The merging test uses the head-on way at today's speed.
+- **Surprise 3:** "35 % energy error" was a wrong yardstick: for a nearly unbound pair the total energy is close to zero. Errors are given as a share of the potential energy.
+- **Surprise 4:** work per picture was cut whenever a picture took longer than 24 ms. A telephone that saves power shows 30 a second and would have taken twenty minutes to the merger. `pacer.js` measures every four seconds how long a picture takes without the work. **Rule:** a slow picture is only a reason to do less if the work is what makes it slow.
+- **Found only on the running page, not by stepping frames by hand:** letting go of the planets holds the time, so the collision stood still from the first moment. Every check so far had driven the frames itself. **Rule:** at least one check must leave the page's own clock running.
+- *Not covered:* a real graphics card, a real phone, a headset. No gas pressure, no star formation; Triangulum and the Magellanic Clouds are left out.
+
+## 2026-12-24 · LL-44: An expedition, and what it does to everything else (Claude)
+
+- **Decision:** the game is a layer of prices and purposes over what was there, not a second way to fly or walk. The rules (`src/game/expedition.js`) know nothing about drawing and are asked at four places only: touching down, lifting off, every moment on foot, and coming home. Whoever has not set out never meets them.
+- **The worlds set the difficulty.** Temperature, pressure and gravity decide how long the air lasts, escape speed and distance decide what a trip costs. Those are the page's own numbers. The rates, points, finds and ruins are invented, and the page says so.
+- **Nobody gets stuck.** Running out of fuel costs all finds and leaves enough for the shortest ways, instead of ending the trip. Paying by the place where one lands, not by how one got there, also covers every shortcut the page has (on foot, mountains, search).
+- **Putting a trip aside had a hole in the plan:** the ship is back at the Earth afterwards, so pausing would have been a free way home. Going on now charges that way.
+- **Trap: two readers of one queue.** Both the page and the ground took news from the same list, so a find was sometimes picked up without a word. Only one of them reads it at a time now.
+- **Checked** in a browser without a graphics card: a whole trip to Mars and to the Moon and back, Jupiter's platform, an ocean world at Toliman, running out of air on foot and in the rover, and each of the twelve other ideas during a trip (it is put aside each time).
+- *Not covered:* a real phone, a real graphics card, the sounds by ear, city worlds, and whether the prices are any fun. That takes people playing it.
+
+## 2026-12-24 · LL-45: An Earth as satellites see it, and air that is computed (Claude)
+
+- **Decision:** the glow round planets is gone. Sunlight is scattered step by step along the line of sight (`src/solar/air.js`), in the material of the ground and of the clouds for what lies in front of the globe, and in a shell for what lies beside it. Red dusk, a blue edge by day, Pluto's ring of light against the Sun and Titan's thick haze all come from the same few lines, with other numbers.
+- **Why not one shell over everything:** the picture is blended in screen encoding (LL-38). A thin veil of light added there comes out several times too bright. Inside a material the sum is linear, and right.
+- **Clouds were invented until now.** NOAA puts the mosaic of all weather satellites into an open bucket, hour by hour. Eight hours of one day give every place its noon; the second darkest of nine days is the ground without clouds, and what is brighter is cloud. Storms with their spiral arms cannot be invented that well.
+- **Colours:** Sentinel-2 alone looked washed out, and it is an average over seasons in the north. Its detail on the tones of the old picture keeps the ground, which was matched to that picture, as it was.
+- **Trap:** two parts of a shader that both bring the noise functions along do not compile, and three.js draws everything else without a word on the page. The checking script has to read the console.
+- **Drawn larger than life, and said so on the page:** mountains, thickness of the air, height of the clouds.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates.
+
+## 2026-12-24 · LL-46: A black spot on Mars, from three pixels below zero (Claude)
+
+- **Observation (from another branch's check):** now and then a black spot with an orange rim hung in the picture on Mars. The HDR picture held values below zero, and the new bloom spread them over a hundred pixels. Before LL-42 they were single dark pixels nobody saw.
+- **Cause:** pebbles thinner than a pixel. With multisampling a varying is worked out at the middle of the pixel, which lies outside a sliver of a triangle, and runs past its limits. "Share of sunlight" became negative. On the Moon the ground did the same, a little.
+- **Change:** the shares are clamped in the shaders of stones and ground, and both the bloom and the last pass drop whatever is below zero, not a number or beyond 60 000. `grep` found the same trap already noted at the grass: a remark in one shader does not protect the next.
+- **Check:** read the HDR target back and count values below zero, over many views. Counting needs no good eye.
+- *Not covered:* a real graphics card. How far varyings run depends on it.
+
+## 2026-12-24 · LL-47: A moon that breaks by itself (Claude)
+
+- **What:** `src/nbody/rubble.js` holds Phobos together by its own gravity, contacts, friction and weak bonds. Mars is a point mass. No line of code says when it breaks. On today's orbit it holds, near 5,600 km it is drawn out and torn.
+- **Trap: a correction that hid a bug.** The tree was asked for the pull on `n` boulders, but the argument counts tree nodes. The outer boulders felt no gravity at all. The mean pull was then subtracted "to keep the momentum", which spread the error evenly and made it look like a small constant. Only a comparison with the exact sum, boulder by boulder, showed it. **Rule:** measure what a correction takes away; if it is not tiny, it covers something.
+- **Trap: strength per bond.** The same strength per bond makes a heap of many small boulders weaker than one of few large ones. It is scaled with the number of boulders now, so that every graphics setting breaks at the same place.
+- **Surprise: the light decides.** The first version broke in the shadow of Mars and nobody could see it. The orbit now arrives so that the heap is let go at a time of day from which it breaks in the sun.
+- **Surprise: too far away.** Following the longest piece, the camera went back 600 km and the break-up was a smudge. It keeps to the middle of the debris now, 70 to 400 km away.
+- *Not covered:* a real graphics card, a real phone, a headset. The boulders are spheres to the calculation, whatever they look like; the craters of Phobos and its true, longish shape are left out.
+
+## 2026-12-24 · LL-48: The giants from raw Hubble exposures, and a hole in Jupiter (Claude)
+
+- **Surprise:** finished maps of the outer planets lie on servers that are closed to us, but the telescope's raw exposures are in an open bucket. A dozen of them cover one turn of the planet. Edge of the disc, the IAU's rotation and Minnaert's law are enough to turn them into a map: `tools/worlds/build-giants.py`, two minutes a planet. The Great Red Spot, the storm of August 2020 and Neptune's dark spot are the real ones.
+- **Trap: a fit without a range.** How much the edge darkens cannot be measured where every pixel is near the edge. Fitted there all the same, it gave Jupiter turquoise poles. Latitudes now count by how much of the range they cover.
+- **Trap: exposures of nothing.** Two of Saturn's 44 exposures had lost the planet. They made orange clouds in the map. A table with the brightness in the middle of each one found them at once.
+- **Decision:** rings are a table of depth and brightness by radius, asked by the rings themselves, by their unlit side and by the globe for the shadow on it. Saturn's comes from the same exposures. In 2026 the Sun stands low over the rings, so the shadow is a narrow dark band, as it really is.
+- **An old hole, found while looking at the approach:** from 900 km down to the clouds there was only black sky below Jupiter and Saturn. The deck of clouds was drawn with the mean radius, almost a thousand kilometres above the eye, because both planets are flattened. Lengths near a flattened globe must come from the place itself.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates. The clouds do not drift with the winds.
+
+## 2026-12-24 · LL-49: Every dot is a place (Claude)
+
+- **What:** any star, nebula or galaxy on the screen can be clicked, flown to and landed on, up to the Sloan Great Wall. 600,000 galaxies got stars and planets without a byte of data: a star is a function of galaxy, cell and number, and its name is that address.
+- **Decision: ask the whole list.** Picking runs through all visible stars and galaxies on the processor, in 64 bits, once per click. 5 to 21 ms on a slow machine, no picking picture, no tree to keep up to date. It also works a billion light-years from home, where 32 bits are off by whole light-years.
+- **Trap: a name taken twice.** `find('Andromeda')` is the constellation, so "land in Andromeda" said there was nothing to land on. Ask for the kind of thing that is wanted, not for the first thing of that name.
+- **Trap: checking every kind, not a few examples.** Going through all 5,782 named things showed seven stars with planets but without a single measured orbit, so with nothing to land on. No sample had one.
+- **Surprise: right and hardly visible.** The first survey galaxies had correct arms and were almost black: 9,000 points do not make a surface. One point in ten is now a wide, faint haze that stands for all stars too faint to tell apart.
+
+## 2026-12-24 · LL-50: Invented worlds get computed air (Claude)
+
+- **Decision:** the planets of other stars use the same air, clouds, rings and giants' clouds as the Solar system. How deep and how high their air is follows from the pressure, temperature and gravity the page already gave them (`src/solar/exoair.js`), so a new kind of world needs no look of its own. Everything that comes out of `worldOf()` gets it.
+- **Gas planets looked like wood.** One noise bent the bands and a steep ramp coloured them, which draws growth rings. Now the place is carried along by the wind in six steps, each smaller, before the bands are read, and brightness and colour go their own ways.
+- **Trap: thin air shows the triangles.** Where the air is thinner than the gap between a ball and its triangles, the way through it is wrong in the middle of each triangle, and the planet wears a net. The way now ends at the ball itself, not at the triangle.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates.
+
+## 2026-12-24 · LL-51: The small dots are places, too (Claude)
+
+- **What:** all 48,000 dots of the Solar system's belts and comet cloud, and those round other stars, can be clicked, flown to and landed on; satellites can be visited.
+- **Decision: one place kept, not 48,000 bodies.** The dots stay a drawing on the graphics card. The one somebody goes to takes the seat of a sleeping body, exactly where its dot is, and the ship, the ground and the laser know it as a body like any other.
+- **Trap: a flag that means something else.** Planet billiards calls a body molten when its radius is not the one it had when the page was opened. A body that changes its seat has another radius, so nobody could land, and nothing said why. The cause was three files away from the change.
+- **Trap: a test that tests itself.** To save time the browser check skipped all drawing while it wound time forward, and with it the painting of the planets' maps. Every ground was black, even the Moon's, and it looked like a fault of the page. Comparing with an untouched body on `main` told the two apart.
+- **Trap: a new body in the catalogue changes every saved file.** Checkpoints list the bodies by name. The extra seat made older ones unreadable, and after a visit to an asteroid the parallel universes no longer started. A checkpoint now leaves the seat out.
+- **Trap: a cost without a ceiling.** Expedition fuel grew with the square root of the distance round one star. A comet at 36,000 AU cost more than the largest tank holds, and more than another galaxy.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates.
+
+## 2026-12-24 · LL-52: What only breaks between two features (Claude)
+
+- **What:** pull requests #153 to #166 were tried together: 206 ordered pairs of features started one after the other in a headless browser, each time comparing what the page says about itself, plus whole flights with a landing by hand. Every feature worked alone. Nine faults lay between them.
+- **Faults of one kind: something still waiting.** A flight to a survey galaxy waits for the catalogue; whoever chose something else meanwhile was carried off all the same. The card of a clicked dot stayed open over the next idea. **Rule:** whatever can wait needs one owner, and every way of going elsewhere clears it.
+- **Trap: "today" came a moment too late.** After the galaxy collision the clock went back to zero only after a short wait. Until then the page took the planets away again, and the chosen idea with them. State that others read must be right before the first `await`.
+- **Trap: a pause without a name.** The page paused by setting the flag instead of using `cameraPause`, so it counted as held by hand and the planets stood still after coming home from the collision.
+- **Trap: the empty seat again (LL-51).** The sleeping body for asteroids counted as destroyed, so every system of another star looked tampered with and visitors there could not see each other. Found by reading; the rule is now `untouched()` in `src/bodies.js`, with a test.
+- **Measurement: graphics memory at the start, Standard:** about 440 MB of textures, now about 305 MB. The measured maps of the Earth and Mars stayed on the card after the globes had been painted from them. three uploads a disposed texture again by itself, so letting go is safe.
+- **Trap: a preview server that is older than the build.** `vite preview` kept serving the page of an earlier build into the same folder, and a finished fix looked broken. Restart it after each build.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates; three features in a row.
+
+## 2026-12-25 · LL-53: Why Würzburg looked like a toy (Claude)
+
+- **What:** Thomas called landscape, houses and people on the Earth "totally unrealistic". Eight fixed places were looked at before anything was changed. Two things did most of the damage: every house wore the same grid of windows with bright shutters, garages and churches too, and the ground between the houses was bare earth, even on the market square.
+- **Cause of the bare earth:** a satellite pixel of 10 m in a town mixes roofs, streets and gardens into brown, and the ground took that for soil. More texture detail (#93) had only made the wrong thing sharper. Now the houses say what lies between them.
+- **Decision: the old centres are found, not listed.** Pitched roofs over a third of the ground, 140 m around: that rule alone finds Würzburg, Lohr, Marktheidenfeld and Wertheim within about 300 m of where they are, and village centres, too. A first try with circles typed in by hand paved half of Lohr's outskirts.
+- **Trap: windows must fit their wall.** A grid in metres cuts windows off at corners and under roofs. The wall is divided evenly by whole storeys and axes instead.
+- **Trap: added later, turned twice.** Chimneys come after their house; hung into its group they took part in a turn of the ground (`carry`) that their numbers already contained, and floated beside the roofs.
+- **No new texture unit:** the yards travel in the alpha of the satellite's picture, since the ground's shader is near the limit of 16. All ground materials now share one copy of that picture.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates. In software rendering two pictures of the old town took as long as before (2.4 and 2.1 s).
+
+## 2026-12-25 · LL-54: Few cars, and ones that give way (Claude)
+
+- **What:** the streets of Würzburg were full of cars. Counted in the code: 130 driving, and a parked one in 42 % of all gaps along both kerbs, which makes hundreds within 260 m in the old town. Now 14 drive (5 on Low) and at most 10 are parked. They can be rammed, shoved on foot, and push each other.
+- **Decision: a car is a body only after the first knock.** Until then it is a point on a route, as before; the first impulse turns it into a rigid body (`src/earth/wrecks.js`) and takes it off the street. That keeps the cost where something happens and the traffic model untouched. The rover meets it through one new contract, `yields` on a solid (`car-physics.js`): speed there, how easily it gives, and an impulse.
+- **Realistic momentum was no fun:** the rover weighs less than a hatchback and nearly stopped. In a crash it now counts four times its weight (`RAM`), which is written on the page as invented. A bus still stops it.
+- **Draw the details, do not model them.** Windows, lamps, gaps, handles and wheels are one drawing per kind, laid over a lofted body from four sides. That looks far better than more corners did, and the same drawing serves the coarse far model.
+- **Traps:** a canvas scaled to 0..1 draws no text, for its font would be smaller than a pixel. A list that is rebuilt every 60 m (parked cars) brings back what was knocked away, unless it remembers. A floating car is nearly still and must not fall asleep, or it never sinks.
+- *Not covered:* a real graphics card, a real phone, sound by ear. Other visitors see their own cars, not ours: the wrecks are not shared. Buses and lorries do not drive for now: their old, plain shapes looked wrong beside the new cars.
+
+## 2026-12-25 · LL-55: People who are not made of clay (Claude)
+
+- **What:** the people on the Earth were sculpted by formula out of simple muscles. That works for sheep, not for faces: one sees in a tenth of a second that a person is wrong. They are now twelve dressed bodies from MakeHuman (CC0), fitted, dyed and given an age by `tools/earth/people/`, on the same seventeen bones and the same computed movements as before.
+- **Decision: measured bodies, own movements.** `planFrom()` in `src/earth/bodies.js` needs only the joints of a body; walking, sitting and drinking then fit every height. The sculpted people stay as a stand-in where the files cannot be loaded, and in the simplest picture level.
+- **Decision: one stack of 20 pictures instead of a picture per person.** Cloth is stored as lightness and folds only, and is dyed per person, so nine outfits give hundreds of combinations. The price is about 110 MB on the graphics card (20 x 1024 x 1024, not compressed), only near mapped towns. If a phone runs out of memory, this is the first thing to compress (KTX2).
+- **Trap: a file format guessed from its names.** The lists of body shapes store each number as the step from the one before. Read as plain numbers they changed nothing but two corners by the eye, so every face was the same and had a spike in it. The spike was looked for in brows, lashes and weights first. If all variants look alike, check that the variation arrives at all.
+- **Trap: whole numbers through a varying.** An eye colour of 2.0 arrives as 1.9999998 and flickers between two pictures. Round before `floor` and `mod`.
+- **Trap: what is told by height must be told on the average body.** Trousers were found by "ends below the waist"; on a taller body jeans became part of the jacket.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates.
+
+## 2026-12-25 · LL-56: Bridges nobody could reach (Claude)
+
+- **What:** The bridges near Würzburg looked absurd, nobody could get onto them, and all streets looked the same. The map was not to blame.
+- **Cause 1: a flag read at the wrong place.** Overture says from where to where along a street a bridge goes. The build asked only at the middle between two junctions, so bridges were missing or ended in the wrong place: 406 before, 1076 now.
+- **Cause 2: heights every 25 m know no embankment.** Road and bridge lay at the same height there, and 307 of 406 bridges lay flat on the ground. `build-grades.mjs` now gives every crossing its headroom, raises the upper way, sinks the lower one and lets both run out along the network; the ground follows the streets.
+- **Trap: two rules that feed each other.** "Raise what is above" and "sink what is below" chased each other up to absurd heights where ramps are close together. Who has to rise is now decided once, in the first round, and the build stops if anything moves by more than 10 m.
+- **Trap: a hole in the index.** A bridge was found by the 50 m cells its points lie in. Where it cut the corner of a cell there was no deck for a metre or two, and whoever walked there fell into the river. No picture showed it.
+- **Lesson: walk over all of them.** Pictures of ten bridges looked fine while hundreds had a step at the end. A test (`tests/roads.test.mjs`, about 5 s) now crosses all 810 bridges for feet and cars both ways, on the page's own heights. It found the hole above, decks that went on past their end, and parapets across slip roads.
+- **Trap: the driver is not where the car is.** At the wheel the visitor's height was that of the bare ground, so getting out on a bridge put them in the river below it. Only driving there with the keys in the real page and pressing E showed it.
+- **Trap: faces lit from behind.** With `DoubleSide` a face wound the wrong way is lit as if it looked down: kerbs on one side glowed as green as the meadow below.
+- **Left over:** in the interchange near the Berliner Ring two slip roads lie so close that one comes up through the edge of the next (steps of 0.8 to 2.4 m); seven more bridges have a kerb of about 0.5 m.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates.
+
+## 2026-12-25 · LL-57: The vineyard was a brown hill (Claude)
+
+- **What:** the ship lands "in the vineyards above the town", and there was not one vine. The satellite's land cover knows no vineyards: it calls the Stein partly wood, partly meadow, partly field. OpenStreetMap has every parcel, with the variety of grape, and 18,000 single trees, 143 km of tree rows and 87 km of hedges besides. All of that now goes into `land.bin` and `plants.bin` (about 1 MB together).
+- **Decision: people's map before the satellite's.** `cover()` asks the mapped land first and the satellite second. Only water stays the satellite's, because the heights along the river were fitted to that.
+- **Decision: runs, not cells.** 10 million cells of 5 m with a parcel number each are 300 kB as runs of equal cells, and are back in memory in a tenth of a second, both maps together.
+- **Rows without a list of rows.** A lattice turned by the parcel's angle goes on from one square to the next, so any square can be planted alone and the rows still meet. Three stages (every leaf to 26 m, cards to 84 m, plain walls of leaves beyond) plant half a kilometre in 0.2 s in all, spread over the pictures.
+- **Trap: a tint for the leaves paints the wood, too.** Colour per instance multiplies trunks and posts as well. The leaf's colour belongs into the vertices, only the variation into the instance.
+- **Look at the data before the shader.** Twice now the ground was brown because nobody knew what stood there (LL-53), not because its texture was poor.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates. One walks through the rows as through a bush, and the vines have summer leaves all year, as the trees do.
+
+## 2026-12-25 · LL-58: Why the ground flickered on the way down (Claude)
+
+- **What:** on every landing the ground flickered. There were two causes, and only one of them was the obvious one.
+- **Cause 1: more detail than pixels.** Houses, trees and scanned ground are smaller than a pixel from the air. MSAA smooths the edges of triangles, not what a shader or a cut-out leaf does inside them. `src/surface/steady.js` now shifts the camera by a part of a pixel in each picture and mixes in the pictures before, moved to where the ground is now (temporal antialiasing). It runs in flight only, not on foot. `?steady=0` switches it off for comparing.
+- **Measurement: share of pixels that jump by more than 6 of 255 levels** while the camera glides, Würzburg, before and after: 33 % and 0.0 % from 1200 m, 5.8 % and 0.0 % from 200 m. The picture is a little softer for it, sharpened again at the end.
+- **Cause 2: never divide by `v.w` of a point on the far plane.** The near plane shrinks with the height (`alt * 0.05`) while the far one lies hundreds of kilometres away. In 32 bits `w` of the unprojected point then rounds to exactly 0 at some heights and not at others: 89 % of the heights between 1 and 12 m over the Earth, 18 % between 12 and 60 m over Mars. In those pictures haze and contact shadows dropped out, so they switched on and off all the way down. A direction needs no `w`: `v.xyz / -v.z`, or `normalize(v.xyz)`. Before the smoothing it looked like a flicker, with it like black dots that stayed.
+- **How to measure flicker:** single screenshots never show it. Stop the clock, move the camera by a known part of a pixel, move the pictures back onto each other and count what still differs.
+- *Not covered:* a real graphics card, a real phone, a headset, and what the extra pass and its targets cost in frame rate. The clouds from above were not measured by themselves.
+
+## 2026-12-25 · LL-59: Fields that grow something (Claude)
+
+- **What:** two thirds of the open country round Würzburg are fields, and they were bare, brown-green ground. Now wheat, barley and beet stand there, up to 520 m away.
+- **Decision: ask the picture, not a dice.** The map has fields only as large blocks. The satellite's picture of June shows every strip in them, so its colour says what grows there, and strips come out where they really are. Which crop it was remains a guess, and is called one.
+- **Decision: a carpet with ears on top.** Real wheat has 400 ears per square metre. A closed carpet at two thirds of the height, and only as many ears standing out of it as one can tell apart, looks full with a hundredth of that. Vines and crops share one module for planting (`src/earth/rows.js`).
+- **Trap: a satellite's colour is not a leaf's colour.** Used directly it is far too dark and too pure, since a pixel of 10 m also holds the shadows between the leaves. It now chooses between three colours instead.
+- **Trap: dark lines between tiles** were the side faces of neighbours a few centimetres higher. Their normals now point up, like those of the top.
+- **Left over:** borders between two crops run in steps of 2 x 4 m, which one sees from above.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates. It is June all year.
+
+## 2026-12-26 · LL-60: The town had its real streets and somebody else's houses (Claude)
+
+- **What:** the houses round Würzburg were boxes: true footprints, but two thirds of the heights guessed and every roof made up. The cathedral was a barn. Bavaria gives away its official 3D buildings (LoD2, CC BY 4.0), with every wall and roof as surveyed. 162,500 of them now stand there, and one recognises the cathedral, the Residence and the fortress.
+- **Decision: polygons in the file, triangles in the browser.** Gigabytes of CityGML become 15 MB in squares of 2 km when a house is a list of corners (2 cm steps) and rings that point at them. Shared corners also tell which edge of a roof is an eave, a gable or a joint, so the overhang and the gutters are worked out while drawing.
+- **Decision: boxes stay for what is far away, for the car and for low quality,** but cut from the same outlines, with measured eaves and ridges, so that the change at 0.9 to 1.4 km is hard to see.
+- **The register also knows the use.** Garage, church, canopy, city wall: less guessing from the size what a building is.
+- **Windows only where there is a wall to see.** For each wall the build looks 30 cm outside it whether the house next door stands there, and up to what height.
+- **Trap: a new file with the name of an old one.** `src/earth/shapes.js` already held the outlines of the cars; writing the new module over it broke the page. `git status` showed it as changed instead of new. Look before choosing a name.
+- **Cost:** 1.1 million triangles in and round the town became 1.8 million. After a jump of 2 km all the squares that are missing take up to 0.8 s of computing, spread over the pictures (in this container, without a graphics card).
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates. The ground still has heights every 25 m, so a house on a slope can stand somewhat too high or too low.
+
+## 2026-12-26 · LL-61: Houses need a garden (Claude)
+
+- **What:** after LL-60 the houses were right and still looked like models on a green cloth, because nothing lay between them. Now they have gardens: hedges, fences, walls, drives, paths, trees and mown lawns.
+- **Decision: plots from the houses, not from a register.** Which ground belongs to whom is not open data that we use. Every point goes to the house it is nearest to (Voronoi of the outlines), at most 16 m away, minus streets and mapped land. It is invented and called so, but the borders come out where one expects them. OpenStreetMap's 4,700 walls, fences and hedges come first.
+- **Trap: borders of a Voronoi diagram are wavy.** Between two L-shaped houses they are curves, and a curved fence looks wrong at once. Borders to the neighbours are straightened by 2.2 m, those to the street only by 0.35 m.
+- **Decision: drives are paint.** They go into the ground's picture of the streets as short extra ones (`createPaving(ways, size, drives)`) and cost no geometry.
+- **Lawns made the largest difference,** and cost nothing: the same scanned ground, greener, and without the tall grass of the meadows.
+- **Trap: numpy integers wrap round.** `at += m` with an int16 from a file ran over silently and gave wrong streets. Turn what is read into Python's int first.
+- **Cost:** on Standard at most 0.1 million triangles more in a suburb (of about 1.5 million), nothing in the old town. Small trees are left out beyond 130 to 1000 m there.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates. Gates, flower beds, terraces and play equipment are missing.

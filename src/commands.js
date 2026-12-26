@@ -22,7 +22,7 @@ export function registry(names, { go, mode, experiment, sky, distance, beacon, e
       for (const entry of catalog ? destinations(catalog) : []) targets.set(entry.name, entry);
       search = indexCommands([...commands, ...extra, ...Array.from(targets.values(), destination)]);
     }
-    const star = numberedStar(catalog, query);
+    const star = numberedStar(catalog, query) ?? catalog?.lookFurther?.(query);      // (names that are addresses: stars in other galaxies)
     return star ? [destination({ name: star.name, item: star })] : search(query);
   };
 }

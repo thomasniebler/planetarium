@@ -12,19 +12,25 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { BODIES, AU_KM, G0 } from '../bodies.js';
 import { Diagnostics } from './diagnostics.js';
-import { orbitOf, Sim } from '../physics.js';
+import { elementsToState, orbitOf, Sim } from '../physics.js';
 import { createBaker, NOISE_GLSL, TEX } from '../textures.js';
 import { createEffects } from './effects.js';
 import { createMeteorLayer } from './meteors.js';
-import { createBelts } from './belts.js';
+import { createBelts, rockAt, rockIndex, rowPlace, solarRows } from './belts.js';
 import { createPilot } from './pilot.js';
 import { createDots } from './dots.js';
 import { trueDistance } from '../galaxy/gravity.js';
 import { kindOf, siteOnEarth } from './landing.js';
 import { facing, towards, turnAt } from './spin.js';
 import { planetOf } from './globemap.js';
-import { loadGlobe, loadMars } from '../earth/data.js';
+import { loadGlobe, loadMars, spaceImage } from '../earth/data.js';
 import { marsIn } from './terraform.js';
+import { HIGH } from '../common/gfx.js';
+import { airFrom, airShell, airUniforms, patchAir } from './air.js';
+import { CLOUD_SCALE, cloudUniforms, earthUniforms, patchClouds, patchEarth } from './earthlook.js';
+import { createGiants, GIANTS, giantUniforms, isGiant, MOONS, patchGiant } from './giants.js';
+import { ringMesh, saturnTable, uranusTable } from './rings.js';
+import { createWorlds, hasMap, patchWorld, WORLDS, worldUniforms } from './worlds.js';
 import { ODDITIES, oddityIndex, placeOddities } from './oddities.js';
 import { createRevenge } from './revenge.js';
 import { earthAxes, shadowOf, skyOf } from './eclipse.js';
@@ -36,6 +42,7 @@ import { createGhost } from './ghost.js';
 import { createHistoryView } from './history-view.js';
 import { createBilliards } from './billiards.js';
 import { createCorona, lightSun, sunMaterial } from './sun-look.js';
+import { createPhobosShow, sizeFor as phobosSize } from './phobos.js';
 
 export const U = 1e5;
 export const J2000_MS = Date.UTC(2000, 0, 1, 12);
@@ -72,6 +79,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     secondSun: () => secondSun(),
     oops: () => oops(),
     revenge: () => revenge(),
+    phobos: () => (api.askPhobos ?? phobos)(),
     resetSim: () => resetSim(),
     resetParams: () => resetParams(),
   };
@@ -96,71 +104,6 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   const Y = new THREE.Vector3(0, 1, 0);
   const timeUniform = { value: 0 };
 
-  function atmosphereMaterial(a) {
-    return new THREE.ShaderMaterial({
-      uniforms: { uColor: { value: new THREE.Vector3(...a.color) }, uStrength: { value: a.strength }, uPower: { value: a.power }, uSunDir: { value: new THREE.Vector3(1, 0, 0) } },
-      vertexShader: `${LOG_V} varying vec3 vN; varying vec3 vW;
-        void main(){ vN=normalize(mat3(modelMatrix)*normal); vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz;
-          gl_Position=projectionMatrix*viewMatrix*w;
-          #include <logdepthbuf_vertex>
-        }`,
-      fragmentShader: `${LOG_F} uniform vec3 uColor; uniform float uStrength; uniform float uPower; uniform vec3 uSunDir; varying vec3 vN; varying vec3 vW;
-        void main(){
-          #include <logdepthbuf_fragment>
-          vec3 n=normalize(vN);
-          float x=max(dot(n,normalize(cameraPosition-vW)),0.0);
-          const float xl=0.305; // where the line of sight grazes the planet's limb (shell radius 1.05)
-          float rim=x<xl?pow(x/xl,2.5):pow(1.0-(x-xl)/(1.0-xl),uPower);
-          float day=smoothstep(-0.3,0.45,dot(n,uSunDir));
-          gl_FragColor=vec4(uColor*rim*day*uStrength,1.0);
-        }`,
-      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
-    });
-  }
-
-  function ringMesh(r) {
-    const geo = new THREE.RingGeometry(r.inner, r.outer, 256, 1);
-    geo.rotateX(-Math.PI / 2);
-    const mat = new THREE.ShaderMaterial({
-      uniforms: { uInner: { value: r.inner }, uOuter: { value: r.outer }, uStyle: { value: r.style },
-        uCenter: { value: new THREE.Vector3() }, uSunPos: { value: new THREE.Vector3() }, uPlanetR: { value: 1 }, uLight: { value: 1 } },
-      vertexShader: `${LOG_V} varying float vR; varying vec3 vW;
-        void main(){ vR=length(position.xz); vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz;
-          gl_Position=projectionMatrix*viewMatrix*w;
-          #include <logdepthbuf_vertex>
-        }`,
-      fragmentShader: `${LOG_F} uniform float uInner; uniform float uOuter; uniform int uStyle; uniform vec3 uCenter; uniform vec3 uSunPos; uniform float uPlanetR; uniform float uLight;
-        varying float vR; varying vec3 vW;
-        ${NOISE_GLSL}
-        void main(){
-          #include <logdepthbuf_fragment>
-          float t=(vR-uInner)/(uOuter-uInner);
-          vec3 col; float alpha;
-          if(uStyle==0){
-            float n=0.5+0.5*snoise(vec3(t*45.0,0.5,3.0)), n2=0.5+0.5*snoise(vec3(t*150.0,1.5,7.0));
-            float fine=0.58+0.27*n+0.15*n2;
-            float c=smoothstep(0.0,0.04,t)*(1.0-smoothstep(0.265,0.285,t))*0.22;
-            float b=smoothstep(0.27,0.30,t)*(1.0-smoothstep(0.682,0.692,t));
-            float cas=smoothstep(0.69,0.70,t)*(1.0-smoothstep(0.755,0.765,t))*0.07;
-            float a=smoothstep(0.76,0.772,t)*(1.0-smoothstep(0.985,1.0,t))*0.72*smoothstep(0.0,0.005,abs(t-0.949));
-            alpha=clamp(c*fine+b*(0.5+0.6*fine)+cas+a*(0.6+0.5*fine),0.0,0.97);
-            col=mix(vec3(0.50,0.43,0.36),vec3(0.93,0.87,0.74),clamp(b*fine*1.2+a*0.5,0.0,1.0));
-          } else {
-            float l=exp(-pow((t-0.85)/0.08,2.0))+0.5*exp(-pow((t-0.35)/0.05,2.0))+0.4*exp(-pow((t-0.1)/0.04,2.0));
-            alpha=clamp(l,0.0,1.0)*0.5; col=vec3(0.55,0.62,0.66);
-          }
-          vec3 L=normalize(uSunPos-vW), rel=vW-uCenter;
-          float tc=-dot(rel,L), lit=1.0;
-          if(tc>0.0){ float d=sqrt(max(dot(rel,rel)-tc*tc,0.0)); lit=smoothstep(uPlanetR*0.96,uPlanetR*1.03,d); }
-          gl_FragColor=vec4(col*(0.05+0.95*lit*uLight),alpha);
-        }`,
-      transparent: true, side: THREE.DoubleSide, depthWrite: false,
-    });
-    const m = new THREE.Mesh(geo, mat);
-    m.renderOrder = 2;
-    return m;
-  }
-
   function glowTexture() {
     const c = document.createElement('canvas'); c.width = c.height = 256;
     const ctx = c.getContext('2d'), g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
@@ -175,11 +118,18 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   const bake = createBaker(renderer), shade = createShade(), cloudTurn = { value: 0 };
   // the Earth is painted from real maps; without them (offline, an old browser) with made-up continents
   let earthReady = false;
-  const earthMaps = loadGlobe().then((g) => bake.setGlobe(g)).catch((e) => console.warn('Real Earth not available, continents are made up:', e)).finally(() => { earthReady = true; });
+  const earthMaps = loadGlobe({ sharp: HIGH }).then((g) => bake.setGlobe(g)).catch((e) => console.warn('Real Earth not available, continents are made up:', e)).finally(() => { earthReady = true; });
   // Mars' maps are 3 MB, a third of the first visit, for a dot in the distance: they come after the start (universe.js),
   // or at once when somebody turns to Mars. Until then it is a plain ball, never made-up ground.
   let marsReady = false, marsLoad = null;
   const getMars = () => (marsLoad ??= loadMars().then((g) => bake.setMars(g)).catch((e) => console.warn('Measured Mars not available, it is made up:', e)).finally(() => { marsReady = true; }));
+  const rich = HIGH;     // the upper of the two levels of graphics
+  // the other worlds somebody has mapped: a small picture each at first, the large maps when one comes near (see nearWorlds)
+  const worlds = createWorlds({ renderer, LOW, rich, ...(query.has('maps') && { size: Number(query.get('maps')) }) }); let smallReady = false;
+  worlds.preview.catch((e) => console.warn('Maps of the moons not available, they are made up:', e)).finally(() => { smallReady = true; });
+  // the giants as Hubble saw them: the same, a small picture first (giants.js)
+  const giants = createGiants({ renderer, LOW }); let giantsReady = false;
+  giants.preview.catch((e) => console.warn('Maps of the giants not available, they are made up:', e)).finally(() => { giantsReady = true; });
   const toPaint = () => bakeQueue.length - (!marsReady && bakeQueue.some((b) => b.i === MARS));      // what is only waiting for them does not count
   const ORBIT_SEG = 256, MARS = sim.index.get('Mars');
   const tmpSpin = new THREE.Vector3(), qSpin = new THREE.Quaternion();
@@ -198,15 +148,13 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     } else {
       // flat-coloured placeholder; the real texture is painted a few frames later (see paintNext)
       b.mesh = new THREE.Mesh(sphereGeo, new THREE.MeshStandardMaterial({ color: b.color, roughness: 1 }));
-      bakeQueue.push(b);
+      if (!def.rock) bakeQueue.push(b);
       if (def.shape) b.mesh.scale.set(...def.shape);
       if (def.oblate) tilt.scale.set(1, def.oblate, 1);
       if (def.atmo) {
-        b.atmo = new THREE.Mesh(sphereGeo, atmosphereMaterial(def.atmo));
-        b.atmo.scale.setScalar(1.05); b.atmo.renderOrder = 3;
-        tilt.add(b.atmo);
+        b.air = airUniforms(def.atmo); b.atmo = airShell(sphereGeo, b.air, { LOW, LOG_V, LOG_F }); tilt.add(b.atmo);
       }
-      if (def.ring) { b.ring = ringMesh(def.ring); tilt.add(b.ring); }
+      if (def.ring) { b.ring = ringMesh(def.ring.style === 0 ? saturnTable(def.radiusKm) : uranusTable(def.ring), { LOG_V, LOG_F }); tilt.add(b.ring); }
     }
     tilt.add(b.mesh);
 
@@ -238,7 +186,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   const oddOn = ODDITIES.map(() => true);  // false: shot
   const oddHere = (o) => oddOn[o] && sim.t >= ODDITIES[o].since;
   const alive = (i) => (i < N ? !!sim.alive[i] : oddHere(i - N));
-  const pilot = createPilot({ sim, bodies, camera, dom: renderer.domElement, landable: (i) => i !== 0 && !BODIES[i].guest && !billiards.molten(i), solid: (i) => i !== 0 || !sunGone,
+  const pilot = createPilot({ sim, bodies, camera, dom: renderer.domElement, landable: (i) => i !== 0 && !BODIES[i].guest && !billiards.molten(i) && !(i === PHOBOS && tearing()), solid: (i) => i !== 0 || !sunGone,
     extras: { n: NO, on: oddHere, radius: (o) => ODDITIES[o].radiusKm / AU_KM,
       position(o, out) { const p = sim.tracers.pos; out[0] = p[3 * o]; out[1] = p[3 * o + 2]; out[2] = -p[3 * o + 1]; return out; } } });
   const dots = createDots(scene, [...bodies, ...ODDITIES].map((b) => new THREE.Color(b.color)));
@@ -281,13 +229,25 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
         }`);
   }
 
+  // the slopes and the lights of the Earth come when they come: it is there without them
+  function spaceMaps(u) {
+    const take = (t, on) => (map) => { u[t].value = map; u[on].value = 1; };
+    spacePicture(HIGH ? 'slopes-8k.avif' : 'slopes.avif', LOW ? 2048 : 0).then(take('tSlope', 'uHasSlope')).catch((e) => console.warn('No slopes for the Earth:', e));
+    spacePicture('lights.avif', LOW ? 2048 : 0).then(take('tLights', 'uHasLights')).catch((e) => console.warn('No lights for the Earth:', e));
+  }
+  const spacePicture = async (file, fit) => {
+    const t = new THREE.Texture(await spaceImage(file, fit)); return Object.assign(t, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, flipY: false, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()), needsUpdate: true });
+  };
+
   // Paint one body's textures per frame so the page never freezes (matters a lot on CPU rendering).
   const bakeTotal = bakeQueue.length;
   function paintNext() {
-    const next = bakeQueue.findIndex((b) => (earthReady || b.i !== EARTH) && (marsReady || b.i !== MARS));
+    const next = bakeQueue.findIndex((b) => (earthReady || b.i !== EARTH) && (marsReady || b.i !== MARS) && (smallReady || !hasMap(b.def)) && (giantsReady || !isGiant(b.def)));
     if (next < 0) return;
     const [b] = bakeQueue.splice(next, 1), def = b.def;
-    const tex = bake(def.tex in TEX ? def : { ...def, tex: 'grayrock' }, (sim.isMoon[b.i] || def.dwarf ? 1024 : b.i === EARTH ? 4096 : 2048) * TEX_SCALE);
+    if (hasMap(def) && worlds.small(def.name)) { mapWorld(b); return; }
+    if (isGiant(def) && giants.small(def.name)) { mapGiant(b); return; }
+    const tex = bake(def.tex in TEX ? def : { ...def, tex: 'grayrock' }, (sim.isMoon[b.i] || def.dwarf ? 1024 : b.i === EARTH ? (HIGH ? 8192 : 4096) : b.i === MARS ? 4096 : 2048) * TEX_SCALE, b.i === EARTH ? { flat: true, clouds: 4096 * TEX_SCALE } : {});
     const mat = new THREE.MeshStandardMaterial({ map: tex.map, metalness: 0, roughness: 1 });
     if (tex.normalMap) mat.normalMap = tex.normalMap;
     // roughness lives in the albedo texture's alpha channel (shiny oceans, matte land)
@@ -297,15 +257,79 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       if (b.i === EARTH) agedGround(s);
     };
     if (b.i === EARTH) mat.customProgramCacheKey = () => 'earth'; // or three.js would take the shader of the planet painted before it
-    if (b.i === EARTH) shade.patch(mat);
+    if (b.i === EARTH) { b.look = earthUniforms(); mat.normalMap = null; patchEarth(mat, b.look); shade.patch(mat); spaceMaps(b.look); }
+    if (b.i === MARS && !LOW && bake.hasMars()) mapMars(b, mat, tex);
+    if (b.air) patchAir(mat, b.air, LOW);
     b.mesh.material.dispose();
+    if (def.rock) { b.rt?.dispose(); b.nrt?.dispose(); mat.color.setRGB(...def.tint).multiplyScalar(1.5); }
     b.mesh.material = mat; b.rt = tex.rt; b.nrt = tex.nrt;
     if (tex.clouds) {
-      b.clouds = new THREE.Mesh(sphereGeo, new THREE.MeshStandardMaterial({ map: tex.clouds, transparent: true, depthWrite: false, roughness: 1 }));
-      if (b.i === EARTH) shade.patch(b.clouds.material, cloudTurn);
-      b.clouds.scale.setScalar(1.012); b.clouds.renderOrder = 1;
+      const cm = new THREE.MeshStandardMaterial({ map: tex.clouds, transparent: true, depthWrite: false, roughness: 1 });
+      b.clouds = new THREE.Mesh(sphereGeo, cm); b.look.tCloud.value = tex.clouds; b.cloudLook = cloudUniforms(b.look); patchClouds(cm, b.cloudLook, LOW);
+      shade.patch(cm, cloudTurn); patchAir(cm, b.air, LOW);
+      b.clouds.scale.setScalar(CLOUD_SCALE); b.clouds.renderOrder = 1;
       b.tilt.add(b.clouds);
     }
+  }
+
+  // --- worlds as they were mapped (worlds.js) --------------------------------------------------------------
+  const fineGeo = LOW ? sphereGeo : new THREE.SphereGeometry(1, 384, 192);        // so that the edge of a globe that fills the picture stays round
+  const airy = (b, mat) => (b.air ? patchAir(mat, b.air, LOW) : mat);
+  function mapWorld(b) {
+    const w = WORLDS[b.def.name], u = worldUniforms(), mat = airy(b, patchWorld(new THREE.MeshStandardMaterial({ map: worlds.small(b.def.name), metalness: 0, roughness: 1 }), u, LOW));
+    u.uRough.value = w.rough ?? 0; u.uTexel.value = 2 * Math.PI / 512; u.uSteps.value = rich ? 18 : 10; u.uMoonlike.value = w.dusty ?? 1; u.uPits.value = w.pits ?? 0.5;
+    b.mesh.material.dispose(); b.mesh.material = mat; b.world = { u, mat, full: null, version: 0 };
+  }
+  function mapGiant(b) {
+    const u = giantUniforms(GIANTS[b.def.name], b.def.oblate), mat = airy(b, patchGiant(new THREE.MeshStandardMaterial({ map: giants.small(b.def.name), color: new THREE.Color().setScalar(GIANTS[b.def.name].dim ?? 1), metalness: 0, roughness: 1 }), u, LOW));
+    if (b.def.ring?.style === 0) { u.tRing = b.ring.material.uniforms.tRing; u.uRing.value = b.ring.material.uniforms.uRing.value; }        // (Uranus' rings are too narrow for a shadow one could see)
+    b.mesh.material.dispose(); b.mesh.material = mat; b.giant = { u, mat, full: null, moons: BODIES.map((d, i) => i).filter((i) => BODIES[i].parent === b.def.name).slice(0, MOONS) };
+  }
+  const moonAt = new THREE.Vector3();
+  // the large map when somebody comes near; where the Sun stands, and the moons that may stand before it
+  function nearGiant(b, close) {
+    const g = b.giant, e = close ? giants.near(b.def.name) : giants.peek(b.def.name), R = radiusOf(b.i);
+    if (e?.map && g.full !== e) { g.full = e; g.mat.map = e.map; g.u.uTexel.value = 2 * Math.PI / e.map.image.width; bake.setWorld(b.def.name, { map: e.map }); }
+    b.mesh.getWorldQuaternion(invTurn).invert(); moonAt.copy(sunPos).sub(b.group.position); g.u.uSunWide.value = radiusOf(0) / moonAt.length(); g.u.uSunL.value.copy(moonAt).normalize().applyQuaternion(invTurn);
+    g.moons.forEach((i, k) => { const m = bodies[i]; moonAt.copy(m.group.position).sub(b.group.position).divideScalar(R).applyQuaternion(invTurn); g.u.uMoons.value[k].set(moonAt.x, moonAt.y, moonAt.z, sim.alive[i] ? radiusOf(i) / R : 0); });
+  }
+  // Mars keeps the picture the baker paints for it (it may turn green); its slopes and shadows are the measured ones
+  function mapMars(b, mat, tex) {
+    const u = worldUniforms(); mat.normalMap = null; mat.onBeforeCompile = () => {}; patchWorld(mat, u, false);
+    u.uPits.value = WORLDS.Mars.pits; u.uGain.value = WORLDS.Mars.gain; u.uMoonlike.value = 0.6; u.uSteps.value = rich ? 18 : 10; u.uTexel.value = 2 * Math.PI / tex.map.image.width; u.tKm.value = bake.marsKm(); u.uHasKm.value = 1; u.uKmIs.value = 1 / b.def.radiusKm;
+    b.world = { u, mat, full: null, version: 0, own: true };
+  }
+  function dress(b, e) {
+    if (b.world.own) { b.world.u.tSlope.value = e?.slope ?? null; b.world.u.uHasSlope.value = e?.slope ? 1 : 0; b.world.full = e; b.world.version = e?.version ?? 0; worlds.settled(e); return; }
+    const { u, mat } = b.world, map = e?.map ?? worlds.small(b.def.name);
+    mat.map = map; u.uTexel.value = 2 * Math.PI / map.image.width; u.tSlope.value = e?.slope ?? null; u.uHasSlope.value = e?.slope ? 1 : 0; u.tKm.value = e?.km ?? null; u.uHasKm.value = e?.km ? 1 : 0;
+    b.world.full = e; b.world.version = e?.version ?? 0; bake.setWorld(b.def.name, e && { map: e.map, km: e.km }); worlds.settled(e);
+  }
+  const mapsOf = (i) => { const def = BODIES[i]; if (!def || !(def.name in WORLDS)) return null; return worlds.near(def.name, def.radiusKm * 1000); };
+  const waiting = (i) => { const g = bodies[i]?.giant; if (g) return !!giants.peek(BODIES[i].name) && !g.full; const e = hasMap(BODIES[i]) ? worlds.peek(BODIES[i].name) : null; return !!e && !e.failed && (!e.ready || bodies[i].world?.full !== e); };
+  // resolves once the large maps of a body are there and the ground can be made of them
+  async function mapped(i) {
+    const e = mapsOf(i), b = bodies[i]; if (!e) return; await e.done; if (!e.ready || e.gone) return;
+    if (b.world) { if (b.world.full !== e) dress(b, e); } else if (hasMap(b.def)) bake.setWorld(b.def.name, { map: e.map, km: e.km });
+  }
+  const invTurn = new THREE.Quaternion();
+  function nearWorlds() {
+    const pxPerRad = innerHeight / 2 / Math.tan((camera.fov * Math.PI) / 360), on = pilot.state.on;
+    for (const b of bodies) {
+      if (b.i && !b.sun) {
+        const px = b.group.visible ? radiusOf(b.i) / Math.max(camera.position.distanceTo(b.group.position), 1e-9) * pxPerRad : 0; b.px = px;
+        const geo = px > 200 ? fineGeo : sphereGeo; if (b.mesh.geometry !== geo) { b.mesh.geometry = geo; if (b.clouds) b.clouds.geometry = geo; if (b.atmo) b.atmo.geometry = geo; }
+      }
+      const close = b.px > 70 || (on && (pilot.state.nearest === b.i && pilot.state.alt < 40 * b.radiusAU || pilot.state.aim === b.i));
+      if (b.giant) nearGiant(b, close);
+      if (!b.world) continue;
+      const e = close ? mapsOf(b.i) : worlds.peek(b.def.name);
+      if (e?.ready && (b.world.full !== e || b.world.version !== (e.version ?? 0))) dress(b, e);
+      if (e?.ready && b.px > 260) worlds.sharpen(e);
+      if (b.world.own) b.world.u.uWet.value = b.def.terra?.wet ? 1 : 0;
+      b.world.u.uSunL.value.copy(sunPos).sub(b.group.position).normalize().applyQuaternion(b.mesh.getWorldQuaternion(invTurn).invert());
+    }
+    worlds.tidy((name) => { const b = bodies[sim.index.get(name)]; return b.px > 40 || (on && pilot.state.nearest === b.i) || hold; }, (e) => dress(bodies[sim.index.get(e.name)], null));
   }
 
   // --- Mars, made habitable (terraform.js, invented) ---------------------------------------------------
@@ -314,12 +338,13 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   let marsClouds = null;
   delete mars.def.terra;
   function setMars(year) {
-    terra.year = year; const t = marsIn(year), u = mars.atmo.material.uniforms;
+    terra.year = year; const t = marsIn(year);
     if (t) mars.def.terra = t; else delete mars.def.terra;
-    mars.def.atmo = t ? { ...AIR_NOW, ...t.glow } : AIR_NOW; u.uColor.value.set(...mars.def.atmo.color);
+    mars.def.atmo = t ? { ...AIR_NOW, ...t.glow } : AIR_NOW; airFrom(mars.def.atmo, mars.air);
     if (t?.clouds > 0 && !marsClouds) {
       marsClouds = new THREE.Mesh(sphereGeo, new THREE.MeshStandardMaterial({ map: bake.clouds(mars.def, 2048 * TEX_SCALE), transparent: true, depthWrite: false, roughness: 1 }));
-      marsClouds.scale.setScalar(1.012); marsClouds.renderOrder = 1; mars.tilt.add(marsClouds);
+      mars.cloudLook = cloudUniforms({ tCloud: { value: marsClouds.material.map } }); patchAir(patchClouds(marsClouds.material, mars.cloudLook, LOW), mars.air, LOW);
+      marsClouds.scale.setScalar(CLOUD_SCALE); marsClouds.renderOrder = 1; mars.tilt.add(marsClouds);
     }
     if (marsClouds) { marsClouds.visible = !!t; marsClouds.material.opacity = t?.clouds ?? 0; }
     mars.clouds = t?.clouds > 0 ? marsClouds : null; terra.stale = true;
@@ -328,6 +353,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   // to a year of the story within so many seconds (0: at once). false: Mars is not there, or not as it was measured
   function terraform(year, seconds = 24) {
     if (!bake.hasMars() || !sim.alive[MARS]) return false;
+    if (Number(year) > 0) endTear();
     const to = Math.round(Math.min(1000, Math.max(0, Number(year) || 0))); if (to === terra.year && !terra.run) return true;
     terra.run = { from: terra.year, to, t: 0, T: Math.max(0, seconds) };
     if (!terra.run.T) terraTick(0); return true;
@@ -373,7 +399,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   // --- the Sun, deleted -------------------------------------------------------------------------------
   let sunShown = 1, sunMultBeforeOops = 1; // sunShown: 1 = shining … 0 = gone
   function oops(on = !sunGone) {
-    stopAging();
+    stopAging(); endTear();
     if (on === sunGone) return sunGone;
     if (on && effects.exploded) { say('There is no Sun left to delete. Press R to put everything back.'); return false; }
     sunGone = on;
@@ -390,7 +416,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   // --- Pluto, with a grudge ---------------------------------------------------------------------------
   const grudge = createRevenge(sim), PLUTO = grudge.pluto;
   function revenge() {
-    stopAging();
+    stopAging(); endTear();
     if (grudge.on) { say('Pluto is already on its way.'); return true; }
     if (!grudge.start()) { say(sim.alive[EARTH] ? 'Pluto is gone. So is its grudge. Press R to put everything back.' : 'There is no Earth left to be angry with. Press R to put everything back.'); return false; }
     diagnostics?.reset(sim); clearTrails(); overShoulder = false;
@@ -433,6 +459,39 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   // A star like the Sun passes through: it comes in from 40 AU at 30 km/s (a typical speed between neighbouring
   // stars), aimed to miss the Sun by a few AU. Real stars come this close perhaps once in the Sun's lifetime.
   const GUEST = sim.index.get('Second Sun');
+  // --- one of the many small ones ----------------------------------------------------------------------
+  // The dots of the belts are not in the physics. The one somebody wants to go to takes the place of the body kept for that, at
+  // the spot where its dot is, and is a body like all others from then on: it falls, has ground, can be landed on or shot.
+  const ROCK = sim.index.get('Small body');
+  function seatRock(name) {
+    const id = rockIndex(name), def = BODIES[ROCK], b = bodies[ROCK]; if (id < 0) return null;
+    if (def.id === id && sim.alive[ROCK]) return def.name;
+    const st = pilot.state, near = st.on && (st.ref === ROCK || st.nearest === ROCK) ? pilot.position([0, 0, 0]) : null, how = near && { throttle: st.throttle, speed: st.speed };
+    if (focus === ROCK && !st.on) setFocus(0, true);
+    const old = def.name, x = rockAt(id); sim.index.delete(old); Object.assign(def, x, { guest: false }); sim.index.set(def.name, ROCK);
+    sim.radius[ROCK] = b.radiusAU = def.radiusKm / AU_KM; billiards.resized(ROCK); sim.massMult[ROCK] = 1; sim.parent[ROCK] = sim.parent0[ROCK] = 0; sim.isMoon[ROCK] = 0;
+    const eps = def.tilt * Math.PI / 180, lon = def.poleLon * Math.PI / 180; sim.pole[ROCK] = [Math.sin(eps) * Math.cos(lon), Math.sin(eps) * Math.sin(lon), Math.cos(eps)];
+    b.tilt.quaternion.setFromUnitVectors(Y, toThree(sim.pole[ROCK]).normalize()); b.mesh.scale.set(...def.shape); b.color.set(def.color); b.mesh.material.color.copy(b.color).multiplyScalar(1);
+    b.mesh.material.map = null; b.mesh.material.normalMap = null; b.mesh.material.needsUpdate = true; b.trail.count = 0;
+    b.label.innerHTML = `<i style="background:${def.color}"></i>${def.name} <span class="kind">invented</span>`;
+    const { r, v } = elementsToState(def.el, G0, sim.t); sim.summon(ROCK, r, v); sim.period0[ROCK] = 2 * Math.PI * Math.sqrt(def.el[0] ** 3 / G0);
+    if (!bakeQueue.includes(b)) bakeQueue.unshift(b);
+    computeDisplay(); if (near) { const q = pilot.quat.clone(), keys = [...pilot.keys]; pilot.enter(near, q, how); for (const k of keys) pilot.keys.add(k); }
+    return def.name;
+  }
+  // far outside, the layer keeps the ship (and the camera) as long as it is with that body: comets are 100,000 AU away
+  const withRock = () => !!sim.alive[ROCK] && (pilot.state.on ? pilot.state.aim === ROCK || pilot.state.nearest === ROCK : focus === ROCK && odd < 0);
+  // one of the satellites of the swarm: the place in ODDITIES kept for it follows it
+  const SAT = ODDITIES.findIndex((o) => o.sat), satRel = new THREE.Vector3(); let satK = -1;
+  function seatSat(k) {
+    if (!(k >= 0) || k >= (swarm?.count ?? 0)) return null; const def = ODDITIES[SAT], o = odds[SAT];
+    satK = k; def.since = -Infinity; def.title = swarm.nameOf(k); oddOn[SAT] = true; o.label.innerHTML = `<i style="background:${def.color}"></i>${def.title}`; followSat(); computeDisplay(); return def.name;
+  }
+  function followSat() {
+    if (satK < 0) return; if (satK >= (swarm?.count ?? 0)) { satK = -1; ODDITIES[SAT].since = Infinity; if (odd === SAT) setFocus(EARTH); return; }
+    const T = sim.tracers, e = 3 * EARTH, j = 3 * SAT, R = bodies[EARTH].radiusAU; swarm.satAt(satK, satRel).multiplyScalar(R);
+    const p = [satRel.x, -satRel.z, satRel.y]; for (let k = 0; k < 3; k++) { T.pos[j + k] = sim.pos[e + k] + p[k]; T.vel[j + k] = sim.vel[e + k]; }
+  }
   const guestLight = new THREE.PointLight(0xffd9b0, 3.3, 0, 0); guestLight.visible = false; scene.add(guestLight);
   function secondSun() {
     stopAging();
@@ -535,6 +594,56 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     refreshGui(); api?.onYoung?.();
   }
 
+  // --- Phobos becomes a ring (phobos.js) ---------------------------------------------------------------------------
+  const PHOBOS = sim.index.get('Phobos'), axes = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], tearAt = [0, 0, 0];
+  let tear = null, tearDist = 0, tearAngle = 0;
+  const kmU = () => U * params.magnification / AU_KM, tearing = () => !!tear?.state.on;
+  // the planets wait while it goes on. Whatever else wants them puts Phobos back first; the finished ring may stay
+  const tearBusy = () => tearing() && !(tear.state.act === 'ring' && tear.state.x >= 1), endTear = () => { if (tearBusy()) resetSim(); };
+  function phobos(on = true) {
+    if (!on) { if (!tearing()) return false; resetSim(); return true; }
+    if (!sim.alive[MARS] || !sim.alive[PHOBOS] || aging) return false;
+    const sunward = new THREE.Vector3(-sim.pos[3 * MARS], -sim.pos[3 * MARS + 2], sim.pos[3 * MARS + 1]);
+    tear ??= createPhobosShow({ parent: scene, amount: phobosSize({ low: LOW, high: HIGH }), LOG_V, LOG_F, onEvent: tearEvent });
+    billiards.turn(false);
+    const rel = (A, k) => A[3 * PHOBOS + k] - A[3 * MARS + k], v3 = (A) => new THREE.Vector3(rel(A, 0), rel(A, 2), -rel(A, 1));
+    axes[0].copy(v3(sim.pos)).normalize(); axes[2].copy(axes[0]).cross(v3(sim.vel)).normalize(); axes[1].copy(axes[2]).cross(axes[0]);
+    tear.start(Math.atan2(sunward.dot(axes[1]), sunward.dot(axes[0]))); bodies[PHOBOS].trail.count = 0; tearDist = 0;
+    look(MARS, 24000, [0.35, 0.8, 0.42]);
+    return true;
+  }
+  // the camera flies to body i, `km` away, on the side given by shares of: away from Mars, towards the Sun, up from the orbit
+  function look(i, km, [out, sunny, up]) {
+    if (!owning || pilot.state.on) return;
+    setFocus(i); flyDist = km * kmU() * Math.max(1, 1.1 / camera.aspect);
+    const p = sim.pos, s = new THREE.Vector3(-p[3 * MARS], -p[3 * MARS + 2], p[3 * MARS + 1]).normalize(); s.addScaledVector(axes[2], -s.dot(axes[2]));
+    tear.at(tearAt); flyDir = axes[0].clone().multiplyScalar(tearAt[0]).addScaledVector(axes[1], tearAt[1]).normalize().multiplyScalar(out).addScaledVector(s, sunny).addScaledVector(axes[2], up).normalize();
+  }
+  function tearEvent(e) {
+    // (whoever has gone to look at something else meanwhile, or flies a ship, is left alone)
+    if (e.what === 'heap') { if (focus === MARS || focus === PHOBOS) look(PHOBOS, 52, [0.75, 0.5, 0.42]); tearAngle = Math.atan2(tear.at(tearAt)[1], tearAt[0]); }
+    if (e.what === 'ring') { const held = focus === PHOBOS; sim.destroy(PHOBOS); bodies[PHOBOS].label.style.display = 'none'; if (held) { setFocus(MARS); look(MARS, 17000, [0.15, 0.75, 0.5]); } diagnostics?.reset(sim); }
+    if (e.what === 'failed') resetSim();
+    api.onPhobos?.(e);
+  }
+  // one picture further. Returns whether the planets have to wait meanwhile
+  function tearStep(dt) {
+    if (!tearing()) return false;
+    tear.step(dt); const S = tear.state; if (!S.on) return false;
+    if (S.act !== 'ring') {
+      tear.at(tearAt); const w = Math.sqrt(42828.37 / S.a ** 3) * 86400, conv = (a, b, c) => axes[0].clone().multiplyScalar(a).addScaledVector(axes[1], b).addScaledVector(axes[2], c).divideScalar(AU_KM), p = conv(...tearAt), v = conv(-tearAt[1] * w, tearAt[0] * w, 0);
+      [p.x, -p.z, p.y].forEach((x, k) => { sim.pos[3 * PHOBOS + k] = sim.pos[3 * MARS + k] + x; }); [v.x, -v.z, v.y].forEach((x, k) => { sim.vel[3 * PHOBOS + k] = sim.vel[3 * MARS + k] + x; });
+    }
+    if (S.act === 'heap' && focus === PHOBOS && owning && !pilot.state.on) {
+      // Mars stays where it is in the picture, and the camera steps back while the pieces spread
+      const a = Math.atan2(tearAt[1], tearAt[0]), d = Math.atan2(Math.sin(a - tearAngle), Math.cos(a - tearAngle)); tearAngle = a;
+      camera.position.applyAxisAngle(axes[2], d); flyDir?.applyAxisAngle(axes[2], d);
+      const far = [[0.95, 1100], [0.75, 420], [0.4, 200], [0.1, 110], [0.01, 72]].find(([l]) => S.loose > l)?.[1] ?? 0;
+      if (far > tearDist) { tearDist = far; flyDist = Math.max(camera.position.length(), far * kmU() * Math.max(1, 1.1 / camera.aspect)); flying = true; }
+    }
+    return S.act !== 'ring' || S.x < 1;
+  }
+
   // --- planet billiards ---------------------------------------------------------------------------------------------
   const billiards = createBilliards({ scene, camera, dom: renderer.domElement, labelRoot, sim, bodies, U, LOG_V, LOG_F, LOW, host: {
     params, shared, refresh: () => refreshGui(), magOf: (i) => magOf(i), radiusOf: (i) => radiusOf(i), playing: () => owning && !aging && !pilot.state.on && !swarm?.active,
@@ -542,7 +651,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   } });
   // the inner planets from above, filling the picture
   function table() {
-    stopAging();
+    stopAging(); endTear();
     if (params.magnification < 50) { params.magnification = 100; refreshGui(); }
     setFocus(0); flyDist = (1.9 * U) / (Math.tan((camera.fov * Math.PI) / 360) * Math.min(1, camera.aspect)); flyDir = new THREE.Vector3(0, 0.82, 0.57);
   }
@@ -578,6 +687,8 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       disp[3 * i + 1] = disp[3 * j + 1] + (p[3 * i + 2] - p[3 * j + 2]) * s;
       disp[3 * i + 2] = disp[3 * j + 2] - (p[3 * i + 1] - p[3 * j + 1]) * s;
     }
+    // the satellite is as high above the drawn globe as its dot is, however large that is drawn (its place in the physics is the true one)
+    if (satK >= 0) { const g = radiusOf(EARTH); for (let k = 0; k < 3; k++) oddDisp[3 * SAT + k] = disp[3 * EARTH + k] + satRel.getComponent(k) / bodies[EARTH].radiusAU * g; }
   }
 
   let infoTick = 0;
@@ -587,7 +698,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     if (i === undefined) return;
     if (i === MARS) getMars();
     if (i >= N && !alive(i)) {
-      say(oddOn[i - N] ? 'Not launched yet: on this date the Roadster is still a car.' : 'It is gone. You shot it. Press R to put everything back.');
+      say(ODDITIES[i - N].sat ? 'Switch on the satellite swarm first, then click one of its dots.' : oddOn[i - N] ? 'Not launched yet: on this date the Roadster is still a car.' : 'It is gone. You shot it. Press R to put everything back.');
       return;
     }
     if (pilot.state.on) { if (alive(i)) { pilot.aimAt(i, i >= N ? 5 * ODDITIES[i - N].radiusKm / AU_KM : 0); if (i < N) params.focus = BODIES[i].name; refreshGui(); } return; }
@@ -599,7 +710,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     }
     (odd >= 0 ? odds[odd] : bodies[i]).label.classList.add('focus');
     flyDist = i === 0 ? Math.max(aging ? 4 * U : 6 * U, 3.5 * radiusOf(0)) : radiusOf(i) * 5;
-    flyDir = odd >= 0 || (i === PLUTO && grudge.on) ? sunnySide(i) : null;
+    flyDir = odd >= 0 || i === ROCK || (i === PLUTO && grudge.on) ? sunnySide(i) : null;
     if (odd >= 0) odds[odd].spin = Math.atan2(-flyDir.z, flyDir.x) - 0.75; // nose (or spout) towards the camera, a little aside
     flying = recentering = true;
     if (instant) { pan.fill(0); if (flyDir) camera.position.copy(flyDir); camera.position.setLength(flyDist); flying = recentering = false; }
@@ -696,6 +807,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   fPhys.add(params, 'secondSun').name('Throw in a second Sun');
   fPhys.add(params, 'oops').name('Oops (delete the Sun, or put it back)');
   fPhys.add(params, 'revenge').name('Pluto’s revenge');
+  fPhys.add(params, 'phobos').name('Tear Phobos into a ring');
   fPhys.add(params, 'G', 0, 5, 0.01).name('Gravitational constant ×').onChange((v) => { sim.gMult = v; sim.computeAcc(); diagnostics?.reset(sim); });
   fPhys.add(params, 'focusMassExp', -2, 4, 0.01).name('Focused body mass × 10^').onChange((v) => {
     if (odd >= 0) { params.focusMassExp = 0; refreshGui(); say(`${odds[odd].def.name} weighs nothing in this simulation, and ten times nothing is nothing.`); return; }
@@ -726,7 +838,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     if (sunGone) { sunGone = false; sim.radius[0] = bodies[0].radiusAU; sim.massMult[0] = 1; params.sunGravity = 1; if (focus === 0) params.focusMassExp = 0; refreshGui(); }
     // after an explosion the Sun comes back with normal gravity, or the Earth would fall straight back in
     if (sunMultBeforeBoom !== null) { sim.massMult[0] = 1; sunMultBeforeBoom = null; params.sunGravity = 1; if (focus === 0) params.focusMassExp = 0; refreshGui(); }
-    effects.reset(); billiards.reset();
+    effects.reset(); billiards.reset(); tear?.stop(); bodies[PHOBOS].mesh.visible = true;
   }
   function readMasses() {
     params.G = sim.gMult; params.sunGravity = Math.min(10, sim.massMult[0]); params.focusMassExp = odd >= 0 ? 0 : Math.log10(Math.max(sim.massMult[focus], 0.01));
@@ -738,7 +850,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   const ghost = createGhost({ scene, labelRoot, U });
   let past = null;          // the Earth of another history (history-view.js), made when it is first looked at
   // nothing has been blown up, swallowed, called in or made heavier: the system can be followed back in time
-  const pristine = () => !branch && !billiards.thrown && !aging && !sunGone && !grudge.on && !effects.exploded && sim.gMult === 1
+  const pristine = () => !branch && !tearing() && !billiards.thrown && !aging && !sunGone && !grudge.on && !effects.exploded && sim.gMult === 1
     && BODIES.every((d, i) => (d.guest ? !sim.alive[i] : sim.alive[i] && sim.massMult[i] === 1));
   const checkpoint = () => ({ state: capture(sim), odd: [...oddOn], t: sim.t });
   // home: the checkpoint this is to come back to, or null: this is home
@@ -834,7 +946,8 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     const d = BODIES[focus], rows = [];
     const mult = sim.massMult[focus];
     rows.push(['Radius', `${Math.round(bodies[focus].radiusAU * AU_KM).toLocaleString('en')} km`]);
-    rows.push(['Mass', `${(sim.mass[focus] * 1.98847e30).toExponential(2)} kg${mult !== 1 ? ` (×${fmt(mult, 2)})` : ''}`]);
+    if (d.rock) rows.push(['What', `${d.type}, invented`]);
+    rows.push(['Mass', `${(d.rock ? d.massKg : sim.mass[focus] * 1.98847e30).toExponential(2)} kg${mult !== 1 ? ` (×${fmt(mult, 2)})` : ''}`]);
     const el = sim.osculating(focus);
     if (el) {
       const ref = BODIES[sim.parent[focus]].name;
@@ -861,7 +974,8 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     if (el.a !== undefined) rows.push(['Eccentricity', fmt(el.e)]);
     rows.push(['Orbital period', el.bound ? fmtDays(el.period) : 'unbound – escaping']);
     if (odd === 0) rows.push(['Mileage', `${((sim.t - d.since) * 86400 * 25.4 / 1e9).toFixed(1)} billion km (the warranty covered 58,000)`], ['Orbit', 'real: JPL Horizons']);
-    else rows.push(['Tea', 'cold'], ['Orbit', 'invented']);
+    else if (odd === 1) rows.push(['Tea', 'cold'], ['Orbit', 'invented']);
+    else rows.push(['Orbit', 'as in the satellite swarm']);
     hud.infoEl.innerHTML = `<h2>${d.title}</h2><table>${rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`;
   }
   function oddOrbit(o) {
@@ -943,6 +1057,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     // on board the planets move in real time: at the usual time-lapse they would not be there when the ship arrives
     billiards.before(pilot.state.on);
     if (hold || billiards.aiming) run = false;   // while aiming, too; close over a planet: everything stands still, or the ground would slide away below
+    if (tearStep(run ? dtReal : 0)) run = false;
     const days = pilot.state.on ? dtReal / 86400 : dtReal * Math.pow(10, params.speedExp) * (params.reverse ? -1 : 1);
     const angry = run && grudge.on && days > 0 && !!sim.alive[PLUTO] && !!sim.alive[EARTH];
     if (grudge.on && !(sim.alive[PLUTO] && sim.alive[EARTH])) grudge.stop();
@@ -960,6 +1075,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     handleCollisions();
     if (advanced) diagnostics?.observe(sim);
     const swarmReady = swarm ? swarm.step() : false; // may jump the date, so it runs before the layout
+    followSat();
     if (dtReal > 0 && run) {
       lagging = !angry && Math.abs(advanced) < 0.9 * dtReal * Math.pow(10, params.speedExp);
       effSpeed += (advanced / dtReal - effSpeed) * 0.1;
@@ -974,10 +1090,10 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       if (Math.abs(turn) <= spinCap) b.spin = towards(b.spin, spinNow(b), 1.5 * dtReal);
     }
     for (const o of odds) o.spin += Math.max(-0.5 * spinCap, Math.min(0.5 * spinCap, (2 * Math.PI * advanced * 86400) / o.def.spinS));
-    if (grudge.on) { // the heart (at +x of the globe) looks at the Earth all the way
+    if (grudge.on) { // the heart (at +x of the made-up globe; on the real one opposite Charon, at -x) looks at the Earth all the way
       const p = sim.pos, a = 3 * EARTH, c = 3 * PLUTO;
       tmp.set(p[a] - p[c], p[a + 2] - p[c + 2], p[c + 1] - p[a + 1]).applyQuaternion(tmpQ.copy(bodies[PLUTO].tilt.quaternion).invert());
-      bodies[PLUTO].spin = Math.atan2(-tmp.z, tmp.x);
+      bodies[PLUTO].spin = Math.atan2(-tmp.z, tmp.x) + (bodies[PLUTO].world ? Math.PI : 0);
     }
     computeDisplay(); goAlong();
     if (pilot.state.on) {
@@ -1023,6 +1139,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   }
 
   // place everything relative to the origin. fade: how much of the layer is shown (orbits, streams, names)
+  const turnBack = new THREE.Quaternion();
   function layout(dtReal, { fade, beltFade = fade, labels, swarmReady, paused }) {
     fadeNow = fade;
     sunPos.set(disp[0] - origin[0], disp[1] - origin[1], disp[2] - origin[2]);
@@ -1043,12 +1160,15 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       b.group.position.set(disp[3 * i] - origin[0], disp[3 * i + 1] - origin[1], disp[3 * i + 2] - origin[2]);
       b.group.scale.setScalar(R);
       b.mesh.rotation.y = b.spin;
+      if (i === PHOBOS && tear) b.mesh.visible = tear.state.act !== 'heap';
       if (b.clouds) { b.clouds.rotation.y = b.spin + cloudTime * 0.004; if (i === EARTH) { cloudTurn.value = cloudTime * 0.004; b.clouds.material.opacity = 1 - earthAge.uDry.value; b.clouds.visible &&= earthAge.uDry.value < 1; } }
-      if (b.atmo) b.atmo.material.uniforms.uStrength.value = b.def.atmo.strength * sunShown * (i === EARTH ? 1 - 0.75 * earthAge.uDry.value : 1);
-      if (b.atmo) b.atmo.material.uniforms.uSunDir.value.copy(sunPos).sub(b.group.position).normalize();
+      if (b.air) b.air.uStrength.value = sunShown * (i === EARTH ? 1 - 0.75 * earthAge.uDry.value : 1);
+      if (b.look) { b.look.uTurn.value = cloudTurn.value; b.look.uThin.value = b.clouds.visible ? 1 - earthAge.uDry.value : 0; b.look.uHasLights.value = b.look.tLights.value && !aging && !earthAge.uDry.value ? 1 : 0; }
+      for (const [m, w] of [[b.mesh, b.look], [b.clouds, b.cloudLook]]) if (m && w) w.uSunL.value.copy(sunPos).sub(b.group.position).normalize().applyQuaternion(m.getWorldQuaternion(turnBack).invert());
+      if (b.air) b.air.uSunDir.value.copy(sunPos).sub(b.group.position).normalize();
       if (b.ring) {
         const u = b.ring.material.uniforms;
-        u.uCenter.value.copy(b.group.position); u.uSunPos.value.copy(sunPos); u.uPlanetR.value = R; u.uLight.value = sunShown;
+        u.uSunPos.value.copy(sunPos); u.uLight.value = sunShown;
       }
       if (b.glow) {
         const fg = i === 0 ? glowFade : 1;
@@ -1082,9 +1202,10 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     bodies.forEach((b) => {
       const i = b.i, j = sim.parent[i], moon = sim.isMoon[i];
       const orbit = i === 0 ? 0 : b.group.position.distanceTo(moon ? bodies[j].group.position : sunPos);
-      dots.set(i, b.group.position, { orbit, radius: radiusOf(i), dist: camera.position.distanceTo(b.group.position), pxPerRad, on: i > 0 && !!sim.alive[i] && !(i === EARTH && swarmOn) });
+      dots.set(i, b.group.position, { orbit, radius: radiusOf(i), dist: camera.position.distanceTo(b.group.position), pxPerRad, on: i > 0 && !!sim.alive[i] && !(i === EARTH && swarmOn) && !(i === PHOBOS && tear?.state.act === 'heap') });
     });
     zone.visible = !!aging && fade > 0.02;
+    tear?.place(bodies[MARS].group.position, ...axes, kmU(), sunPos, pxPerRad * renderer.getPixelRatio(), fade);
     if (zone.visible) { zone.position.copy(sunPos); zone.scale.setScalar(aging.hz[1] * U); zone.material.uniforms.uInner.value = aging.hz[0] / aging.hz[1]; zone.material.uniforms.uOpacity.value = fade * Math.min(1, Math.max(0, camera.position.length() / (0.25 * aging.hz[0] * U) - 0.2)); }   // (next to a planet it would fill the whole sky)
     placeOdds(pxPerRad);
     past?.update(dtReal, sunPos);
@@ -1142,6 +1263,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
         const pb = bodies[j];
         if (Math.hypot(b.sx - pb.sx, b.sy - pb.sy) < (sim.isMoon[b.i] ? 26 : 12)) ok = false;
       }
+      if (b.i === PHOBOS && tear?.state.act === 'heap') ok = false;
       b.label.style.display = ok ? '' : 'none';
       if (ok) b.label.style.transform = `translate(${b.sx.toFixed(1)}px,${b.sy.toFixed(1)}px)`;
     });
@@ -1188,7 +1310,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   if (query.has('terraform')) getMars().then(() => terraform(query.get('terraform') || 1000, 0));
   if (params.swarm) toggleSwarm();
 
-  const planetKey = (i) => `sun/${i}${i === MARS ? `@${bake.hasMars() ? terra.version : 'made up'}` : ''}`;       // (another ground after every change)
+  const planetKey = (i) => `sun/${i}${i === ROCK ? `/${BODIES[ROCK].name}` : i === MARS ? `@${bake.hasMars() ? terra.version : 'made up'}` : (hasMap(BODIES[i]) && bodies[i].world?.full) || bodies[i].giant?.full ? '@mapped' : ''}`;       // (another ground after every change)
   const api = {
     scene, camera, controls, sim, params, bodies, U, EARTH,
     onPick: null,          // set by the page: a body was chosen in the menu (the page brings the camera here first)
@@ -1202,11 +1324,21 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     get marsMaps() { return getMars(); }, get marsReady() { return marsReady; },      // marsMaps: asking for them loads them
     // the year Mars is in, or null: as it is today. running: the year it is on the way to
     get terra() { return mars.def.terra ?? null; }, get terraTo() { return terra.run?.to ?? null; }, get canTerraform() { return bake.hasMars() && !!sim.alive[MARS]; },
+    phobos, get phobosShow() { return tear; }, get tearing() { return tearing(); }, get tearBusy() { return tearBusy(); },
+    askPhobos: null,       // set by the page: what else has to end first
+    onPhobos: null,        // set by the page: something has happened to it
     oops, revenge, alive, setAge, stopAging, whenText,
     get aging() { return aging; },
     onYoung: null,         // set by the page: the Sun is as today again
     billiards, table, onThrow: null, onImpact: null, // the last two set by the page: a planet has been thrown, has hit something
     indexOf: (name) => sim.index.get(name) ?? (oddityIndex(name) >= 0 ? N + oddityIndex(name) : undefined),
+    // the small ones: seatRock(name), seatSat(k) → the name to fly to; withRock: the layer goes along, however far out
+    seatRock, seatSat, get withRock() { return withRock(); },
+    // for picking.js: AU from the Sun, in the layer's axes; the camera's distance: AU
+    rocks(dist) { const s = belts.source(), v = [0, 0, 0]; return { n: s.n, id: s.id, light: (k) => s.light(k, dist), at(k, out) { s.at(k, v); out[0] = v[0]; out[1] = v[2]; out[2] = -v[1]; } }; },
+    rockPlace(id, out) { const v = rowPlace(solarRows()[id], sim.t); out[0] = v[0]; out[1] = v[2]; out[2] = -v[1]; return out; },
+    // (as drawn: the Earth is drawn larger from afar)
+    satellites() { const d = 3 * EARTH, R = radiusOf(EARTH), v = new THREE.Vector3(); return { n: swarm?.count ?? 0, nameOf: (k) => swarm.nameOf(k), at(k, out) { swarm.satAt(k, v).multiplyScalar(R); for (let c = 0; c < 3; c++) out[c] = (disp[d + c] - disp[c] + v.getComponent(c)) / U; return out; } }; },
     // the car or the teapot, shot
     shootOdd(o) { oddOn[o] = false; },
     get swarmActive() { return !!swarm?.active; },
@@ -1270,6 +1402,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     eclipseSky, shadowNow, markEclipse, chaseShadow(on = true) { chase = on ? { up: null } : null; }, get chasing() { return !!chase; },
     // the clock alone goes on by so many seconds while someone stands on the ground (the globe is turned again on leaving)
     pass(seconds) { sim.advance(seconds / 86400); handleCollisions(); },
+    mapped, waiting,      // the large maps of a world: a promise; are they on their way?
     settle,                // every globe turned to where it is at the current date, at once
     earthMaps,             // settled when the Earth's maps are there, or are known not to come
     // a laser shot from the ship: returns the body hit (or -1); the beam is drawn for a moment
@@ -1307,6 +1440,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     paint() {
       if (!marsLoad && pilot.state.on && (pilot.state.nearest === MARS || pilot.state.aim === MARS)) getMars();
       if (bakeQueue.length) paintNext();
+      nearWorlds();
     },
     hudTick() { if (infoTick-- <= 0) { updateHud(); infoTick = 8; } },
     key(e) {

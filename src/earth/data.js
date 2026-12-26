@@ -2,6 +2,9 @@
 // finely enough to stand in. The files in public/earth are made by tools/earth. Nothing here needs WebGL, so that a
 // seamless globe can use the same maps later.
 import { COVER_KINDS } from '../surface/zones.js';
+import { createLand, kindOf, LAND } from './land.js';
+import { readShapes } from './survey.js';
+import { readGardens } from './gardens.js';
 const BASE = `${import.meta.env?.BASE_URL ?? '/'}earth/`;
 const get = async (file, base = BASE) => { const r = await fetch(base + file); if (!r.ok) throw new Error(`${file}: ${r.status}`); return r; };
 
@@ -32,9 +35,15 @@ export const GLOBE_W = 2048, GLOBE_H = 1024;
 // what grows there (tools/earth/build-cover.py), 1024 x 512; lon: -180..180
 const COVER_W = 1024;
 export const coverIndex = (cover, lat, lon) => cover[Math.min(COVER_W / 2 - 1, Math.floor((90 - lat) / 180 * COVER_W / 2)) * COVER_W + (((Math.floor((lon + 180) / 360 * COVER_W)) % COVER_W) + COVER_W) % COVER_W];
-export async function loadGlobe() {
-  const [[h, land], colour, [cover]] = await Promise.all([numbers('height.bin', GLOBE_W, 2), picture('colour.jpg'), numbers('cover.bin', COVER_W).catch(() => [null])]);
-  return { width: GLOBE_W, height: GLOBE_H, metres: Float32Array.from(h, (v) => v - 12000), land: Uint8Array.from(land), colour, coverAt: (lat, lon) => (cover ? COVER_KINDS[coverIndex(cover, lat, lon)] || null : null) };
+// pictures of the whole globe for the view from space (tools/earth/build-space.py), upside down as the graphics card wants them
+export async function spaceImage(file, wide = 0) {
+  const r = await fetch(BASE + file); if (!r.ok) throw new Error(`${file}: ${r.status}`);
+  return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', imageOrientation: 'flipY', ...(wide && { resizeWidth: wide, resizeHeight: wide / 2, resizeQuality: 'high' }) });
+}
+// sharp: the picture twice as wide
+export async function loadGlobe({ sharp = false } = {}) {
+  const [[h, land], colour, [cover], clouds] = await Promise.all([numbers('height.bin', GLOBE_W, 2), sharp ? spaceImage('colour-8k.avif').catch(() => picture('colour.jpg')) : picture('colour.jpg'), numbers('cover.bin', COVER_W).catch(() => [null]), spaceImage('clouds.avif').catch(() => null)]);
+  return { width: GLOBE_W, height: GLOBE_H, metres: Float32Array.from(h, (v) => v - 12000), land: Uint8Array.from(land), colour, clouds, coverAt: (lat, lon) => (cover ? COVER_KINDS[coverIndex(cover, lat, lon)] || null : null) };
 }
 
 // Mars, the same way: Viking's colours and the heights of the laser altimeter MOLA, m above the areoid (tools/mars)
@@ -85,22 +94,27 @@ export function loadPlace(dir = PLACES[0].dir) {
 }
 async function readPlace(dir) {
   const info = await (await get(`${dir}/place.json`)).json(), f = `${dir}/`, w = info.wide;
-  const [[near], [far], [cover], photoNear, photoFar, buildings, roads, wide] = await Promise.all([
+  const raw = (name) => get(f + name).then((r) => r.arrayBuffer()).then(inflate);
+  const [[near], [far], [cover], photoNear, photoFar, buildings, roads, wide, level, land] = await Promise.all([
     numbers(f + 'height-near.bin', info.near.n), numbers(f + 'height-far.bin', info.far.n), numbers(f + 'cover.bin', info.coverN),
     picture(f + 'photo-near.jpg'), picture(f + 'photo-far.jpg'), info.houses === false ? null : get(f + 'buildings.bin').then((r) => r.arrayBuffer()).then(inflate), info.roads ? numbers(f + 'roads.bin', info.roads.n, 2) : null,
-    w ? Promise.all([numbers(f + 'wide/height.bin', w.nx), numbers(f + 'wide/cover.bin', w.nx * w.cellM / w.coverM), numbers(f + 'wide/routes.bin', w.routes.n, 2)]) : null]);
-  const place = makePlace({ ...info, dir }, { near, far, cover, photoNear, photoFar, buildings, roads, wide: wide && { height: wide[0][0], cover: wide[1][0], routes: wide[2] } });
+    w ? Promise.all([numbers(f + 'wide/height.bin', w.nx), numbers(f + 'wide/cover.bin', w.nx * w.cellM / w.coverM), numbers(f + 'wide/routes.bin', w.routes.n, 2)]) : null,
+    w ? loadGrades(dir).then((g) => g.level).catch((e) => { console.warn('Heights of the streets not available:', e); return null; }) : null,
+    info.land ? Promise.all([raw('land.bin'), raw('wide/land.bin'), raw('plants.bin').then((b) => unpack(b, info.land.plants, 3))]).catch((e) => { console.warn('Map of the land not available:', e); return null; }) : null]);
+  const place = makePlace({ ...info, dir }, { near, far, cover, photoNear, photoFar, buildings, roads, level, wide: wide && { height: wide[0][0], cover: wide[1][0], routes: wide[2] }, land: land && { near: land[0], wide: land[1], plants: land[2] } });
   // (nobody waits for the wide picture: until it is there the coarse one shows)
   if (w) place.wide.photo = picture(f + 'wide/photo.jpg').catch((e) => { console.warn('Satellite picture not available:', e); return null; });
   return place;
 }
 
-export const COVER = { other: 0, trees: 1, meadow: 2, field: 3, town: 4, water: 5, shrubs: 6, ice: 7 };
-export function makePlace(info, { near, far, cover, buildings = null, roads = null, wide = null, photoNear = null, photoFar = null }) {
+export const COVER = { other: 0, trees: 1, meadow: 2, field: 3, town: 4, water: 5, shrubs: 6, ice: 7, vines: 8, orchard: 9 };
+const COVERED = { [LAND.wood]: COVER.trees, [LAND.meadow]: COVER.meadow, [LAND.field]: COVER.field, [LAND.vines]: COVER.vines, [LAND.orchard]: COVER.orchard, [LAND.scrub]: COVER.shrubs, [LAND.lawn]: COVER.meadow, [LAND.plots]: COVER.shrubs, [LAND.bare]: COVER.other };
+export function makePlace(info, { near, far, cover, buildings = null, roads = null, level = null, wide = null, photoNear = null, photoFar = null, land = null }) {
   const grid = (g, a) => ({ half: g.halfM, x0: -g.halfM, z0: -g.halfM, cell: 2 * g.halfM / g.n, nx: g.n, nz: g.n, k: g.stepM, a: Uint16Array.from(a) });
   const place = { ...info, water: info.waterM, near: grid(info.near, near), far: grid(info.far, far), cover, photoNear, photoFar, houses: buildings ? readHouses(buildings) : [] };
+  place.land = land && info.land ? createLand(info, land) : null;
   place.roads = roads ? readRoads(info.roads, roads, place) : null;
-  const N = info.coverN; place.wide = null; place.tiles = new Map();
+  place.level = level; const N = info.coverN; place.wide = null; place.tiles = new Map(); place.surveyed = info.shapes ?? null; place.shapes = new Map(); place.plots = info.gardens ?? null; place.gardens = new Map();
   // which squares of the cover map have a building on them
   place.built = { x0: -info.near.halfM, z0: -info.near.halfM, cell: 2 * info.near.halfM / N, nx: N, a: new Uint8Array(N * N) };
   mark(place.built, place.houses);
@@ -134,18 +148,33 @@ export function loadHouses(place, x, z, reach) {
   }
   return Promise.all(wait);
 }
+// The same for the surveyed walls and roofs (survey.js): place.shapes
+export const loadShapes = (place, x, z, reach) => loadSquares(place, x, z, reach, 'shapes', place.surveyed, place.shapes, readShapes);
+// ... and for the gardens round them (gardens.js): place.gardens
+export const loadGardens = (place, x, z, reach) => loadSquares(place, x, z, reach, 'gardens', place.plots, place.gardens, readGardens);
+function loadSquares(place, x, z, reach, name, w, here, read) {
+  const wait = []; if (!w) return Promise.resolve(); const cell = (v) => Math.floor(v / w.tileM), asked = (place.askedSquares ??= {})[name] ??= new Map();
+  for (let i = cell(x - reach); i <= cell(x + reach); i++) for (let j = cell(z - reach); j <= cell(z + reach); j++) {
+    const k = `${i},${j}`, T = w.tileM; if (!(k in w.tiles) || here.has(k)) continue;      // (0: no fences, but plants)
+    if (!asked.has(k)) asked.set(k, get(`${place.dir}/${name}/${i}_${j}.bin`).then((r) => r.arrayBuffer()).then(inflate).then((b) => here.set(k, read(b, (i + 0.5) * T, (j + 0.5) * T))).catch((e) => { console.warn(`Not available: ${name}`, e); setTimeout(() => asked.delete(k), 15000); }));
+    wait.push(asked.get(k));
+  }
+  return Promise.all(wait);
+}
 export function addHouses(place, k, bytes) {
   const [i, j] = k.split(',').map(Number), T = place.wide.tileM, list = readHouses(bytes, (i + 0.5) * T, (j + 0.5) * T);
   mark(place.wide.built, list); place.tiles.set(k, list); return list;
 }
 
 // Oriented boxes: l, w, h in metres (h to the ridge), a: angle of the long side, from east towards south
-// kind: 0 pitched roof, 1 flat roof, 2 church
+// kind: 0 pitched roof, 1 flat roof, 2 church. From the official survey also use (USE in survey.js), eaves (m above the ground) and
+// hip: does the roof slope on all four sides?; alone: there is no surveyed shape of it (tools/earth/build-houses.py)
 function readHouses(bytes, x0 = 0, z0 = 0) {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), out = [];
   for (let o = 0; o + 10 <= bytes.byteLength; o += 10) {
     out.push({ x: x0 + v.getInt16(o, true) / 4, z: z0 - v.getInt16(o + 2, true) / 4, l: v.getUint8(o + 4) / 2, w: v.getUint8(o + 5) / 2, h: v.getUint8(o + 6) / 2,
-      a: -v.getUint8(o + 7) / 256 * Math.PI, kind: v.getUint8(o + 8) });
+      a: -v.getUint8(o + 7) / 256 * Math.PI, kind: v.getUint8(o + 8) & 3 });
+    const k = v.getUint8(o + 8), e = v.getUint8(o + 9); if (k & 4) out.at(-1).alone = true; else if (e) Object.assign(out.at(-1), { eaves: Math.min(e / 4, out.at(-1).h), use: k >> 3 & 15, hip: k > 127 });
   }
   return out;
 }
@@ -186,6 +215,59 @@ export function roadFinder(roads) {
   };
 }
 
+// ---- streets, bridges and the ground (tools/earth/build-grades.mjs) ----
+export const CAP = 1;
+const grades = new Map();
+export function loadGrades(dir) {
+  if (!grades.has(dir)) grades.set(dir, get(`${dir}/grades.bin`).then((r) => r.arrayBuffer()).then(inflate).then(readGrades).catch((e) => { grades.delete(dir); throw e; }));
+  return grades.get(dir);
+}
+// → { edges: of how many streets, first, steps: heights of the bridges in cm (ways.js, raise), town: is a street in one,
+//     level: { n, half, kind, from, p: x, z, height, one after the other }: the lines the ground follows }
+export function readGrades(b) {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength), [edges, nL, nP, nS] = [0, 4, 8, 12].map((o) => v.getUint32(o, true)); let o = 16;
+  const i32 = (n) => Int32Array.from({ length: n }, () => { o += 4; return v.getInt32(o - 4, true); }), i16 = (n) => Int16Array.from({ length: n }, () => { o += 2; return v.getInt16(o - 2, true); }), u8 = (n) => b.slice(o, (o += n));
+  const start = i32(3 * nL), first = i32(nS), count = i16(nL), [dx, dz, dh] = [i16(nP), i16(nP), i16(nP)], steps = i16((b.byteLength - o - 2 * nL - edges) / 2), half = Float32Array.from(u8(nL), (q) => q / 10), kind = u8(nL), town = u8(edges);
+  const p = new Float32Array(3 * nP), from = new Uint32Array(nL + 1); let k = 0;
+  for (let l = 0; l < nL; l++) { let [x, z, h] = start.subarray(3 * l, 3 * l + 3); from[l] = k; for (let i = 0; i < count[l]; i++, k++) { p[3 * k] = (x += dx[k]) / 4; p[3 * k + 1] = (z += dz[k]) / 4; p[3 * k + 2] = (h += dh[k]) / 100; } }
+  from[nL] = k; return { edges, first, steps, town, level: { n: nL, half, kind, from, p } };
+}
+// The ground with streets in it: (x, z, y: how high it would be) → how high it is. Level on the street itself; beside it an
+// embankment or a cutting runs out at 1 : 1.6 until it meets the ground. Where several streets are near, the nearer counts more.
+const MARGIN = 16, SLOPE = 1 / 1.6, SEAT = 1.5;
+export function leveller(level) {
+  const { n, half, kind, from, p } = level, C = 32, grid = new Map(), key = (i, j) => i * 8192 + j;
+  for (let l = 0; l < n; l++) for (let i = from[l]; i + 1 < from[l + 1]; i++) {
+    const r = half[l] + MARGIN, [ax, az, , bx, bz] = p.subarray(3 * i, 3 * i + 5), L = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.ceil(L / C)); let last = null;
+    for (let s = 0; s < m; s++) {      // (piece by piece, or a long slanting street would fill a whole square of cells)
+      const x0 = ax + (bx - ax) * s / m, x1 = ax + (bx - ax) * (s + 1) / m, z0 = az + (bz - az) * s / m, z1 = az + (bz - az) * (s + 1) / m;
+      for (let a = Math.floor((Math.min(x0, x1) - r) / C); a <= (Math.max(x0, x1) + r) / C; a++) for (let b = Math.floor((Math.min(z0, z1) - r) / C); b <= (Math.max(z0, z1) + r) / C; b++) { const k = key(a, b); let g = grid.get(k); if (!g) grid.set(k, g = []); if (g.at(-2) !== l || g.at(-1) !== i) g.push(l, i); }
+    }
+  }
+  return (x, z, y) => {
+    const g = grid.get(key(Math.floor(x / C), Math.floor(z / C))); if (!g) return y; let sum = 0, all = 0, close = MARGIN, line = -1, best = MARGIN, to = 0, lid = Infinity, side = Infinity, on = 0;
+    const put = () => { if (best < MARGIN) { const w = (1 / (best + 0.06) - 1 / (MARGIN + 0.06)) ** 2 + 1e-9; sum += w * to; all += w; if (best < close) { close = best; on = to; } } };
+    // first what must stay free below the bridges: the hill is cut away there (but not where the bridge lies on its bank) ...
+    for (let k = 0; k < g.length; k += 2) {
+      const l = g[k], m = kind[l]; if (!(m & CAP)) continue; const i = g[k + 1], o = 3 * i, ax = p[o], az = p[o + 1], ux = p[o + 3] - ax, uz = p[o + 4] - az, L = ux * ux + uz * uz || 1e-6, t = ((x - ax) * ux + (z - az) * uz) / L, q = Math.sqrt(L), a = i === from[l], b = i + 2 === from[l + 1], bank = a && b ? Math.min(SEAT, q / 4) : SEAT, lo = m & 2 && a ? bank / q : 0, hi = m & 4 && b ? 1 - bank / q : 1;
+      if (lo > hi) continue; const s = t < lo ? lo : t > hi ? hi : t, wide = half[l] + 0.5, end = t < lo ? a : t > hi && b; let d = end ? Math.hypot(Math.abs(t - s) * q, Math.max(0, Math.abs((x - ax) * uz - (z - az) * ux) / q - wide)) : Math.max(0, Math.hypot(x - ax - s * ux, z - az - s * uz) - wide); const h = p[o + 2] + (p[o + 5] - p[o + 2]) * s;
+      // (nor may the round corner of a wide deck's next piece reach back over the bank)
+      if (d < 3) for (const [f, u, v] of [[m & 2, from[l], from[l] + 1], [m & 4, from[l + 1] - 1, from[l + 1] - 2]]) { if (!f) continue; const X = x - p[3 * u], Z = z - p[3 * u + 1], dx = p[3 * v] - p[3 * u], dz = p[3 * v + 1] - p[3 * u + 1]; if (Math.hypot(X, Z) < wide * 1.5) d = Math.max(d, bank - (X * dx + Z * dz) / (Math.hypot(dx, dz) || 1)); }
+      const cut = y - h - d; if (cut > 0 && d < MARGIN) { const f = Math.max(0, d / 8 - 1); y -= cut * (1 - f * f * (3 - 2 * f)); } if (d > 0) side = Math.min(side, h + 4 * d); else lid = Math.min(lid, h);
+    }
+    // ... then the streets, which lie in it
+    for (let k = 0; k < g.length; k += 2) {
+      const l = g[k], m = kind[l]; if (m & CAP) continue; const i = g[k + 1], o = 3 * i, ax = p[o], az = p[o + 1], ux = p[o + 3] - ax, uz = p[o + 4] - az, L = ux * ux + uz * uz || 1e-6, t = ((x - ax) * ux + (z - az) * uz) / L, s = t < 0 ? 0 : t > 1 ? 1 : t, h = p[o + 2] + (p[o + 5] - p[o + 2]) * s, wide = half[l] + 0.5; let d, mid = 1;
+      if (l !== line) { put(); line = l; best = MARGIN; }                 // (of one street only its nearest piece counts)
+      const past = t < 0 ? i === from[l] && m & 2 : t > 1 && i + 2 === from[l + 1] && m & 4;
+      if (past) { const q = Math.sqrt(L), a = Math.abs((x - ax) * uz - (z - az) * ux) / q; d = Math.hypot((t < 0 ? -t : t - 1) * q, Math.max(0, a - wide)); mid = Math.min(1, a / wide); }
+      else { const q = Math.hypot(x - ax - s * ux, z - az - s * uz); d = Math.max(0, q - wide); mid = Math.min(1, q / wide); }      // (mid: two that overlap: the one in whose middle one is)
+      if (d + 0.35 * mid < best) { best = d + 0.35 * mid; to = Math.min(h + d * SLOPE, Math.max(h - d * SLOPE, y)); }
+    }
+    put(); if (!all) return y; const e = Math.min(1, (MARGIN - close) / 5); return Math.min(close > 0.36 ? Math.min(lid, side) : on > lid + 0.6 ? Infinity : lid, y + (sum / all - y) * e * e * (3 - 2 * e));
+  };
+}
+
 // Smooth (Catmull-Rom) lookup in one of the height grids; at the edge the last value goes on
 function height(g, x, z) {
   const { nx, nz, a, k } = g;
@@ -220,7 +302,8 @@ export function placeAt(place, ox, oz) {
     },
     // is there a map of what grows and stands there; and what it says
     mapped(x, z) { return within(x + ox, z + oz) || inside(box, x + ox, z + oz) > 0; },
-    cover(x, z) { const X = x + ox, Z = z + oz; return (within(X, Z) ? look(fine, X, Z) : wide && look(wide.cover, X, Z)) ?? COVER.field; },
+    // (the satellite's map, and what people have mapped in more detail; the river comes from the first, as the heights fit that)
+    cover(x, z) { const X = x + ox, Z = z + oz, c = (within(X, Z) ? look(fine, X, Z) : wide && look(wide.cover, X, Z)) ?? COVER.field; return c === COVER.water || !place.land ? c : COVERED[kindOf(place.land.at(X, Z))] ?? c; },
     built(x, z) { const X = x + ox, Z = z + oz; return (within(X, Z) ? look(built, X, Z) : wide && look(wide.built, X, Z)) === 1; },
     // the frame of the ground may be hung up anew there (surface.js): well inside of what is measured, m from its edge
     holds(x, z, room = 1500) { return !!wide && (Math.max(Math.abs(x + ox), Math.abs(z + oz)) < half - room || inside(box, x + ox, z + oz) > room); },

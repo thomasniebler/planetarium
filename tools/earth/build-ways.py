@@ -3,7 +3,7 @@ python build-ways.py WAYSDIR(from fetch-ways.py) OUT(folder of the place)
 Writes ways.bin for the fine square in the middle. Where place.json has "wide" (build-west.py; fetch-ways.py with 49.89 9.72 27)
 also wide/ways.bin, which goes on from it: the streets of the country around, and in the towns the paths, too; and
 wide/routes.bin: the roads between the towns, whose ground is levelled. The towns' names go into place.json."""
-import collections, heapq, json, math, struct, sys, zlib
+import collections, heapq, json, math, re, struct, sys, zlib
 import numpy as np, pyarrow.parquet as pq, shapely, shapely.ops
 from houses import flat as metres
 from sources import pack
@@ -19,10 +19,10 @@ def in_wide(p):
 read = lambda n: pq.read_table(f'{SRC}/{n}.parquet').to_pylist()
 
 # class: number, usual width (m), usual speed (km/h). The order is that of CLASSES in ways.js
-CLASS = {'motorway': (0, 11, 120), 'trunk': (1, 9, 80), 'primary': (2, 8.5, 50), 'secondary': (3, 7.5, 50), 'tertiary': (4, 6.5, 50), 'unclassified': (5, 5.5, 50), 'residential': (6, 5.5, 30),
+CLASS = {'motorway': (0, 11.5, 130), 'trunk': (1, 8, 100), 'primary': (2, 7.5, 50), 'secondary': (3, 7, 50), 'tertiary': (4, 6.2, 50), 'unclassified': (5, 5.5, 50), 'residential': (6, 5.5, 30),
          'living_street': (7, 5, 10), 'service': (8, 3.6, 15), 'pedestrian': (9, 6, 0), 'footway': (10, 2, 0), 'cycleway': (11, 2.4, 0), 'path': (12, 1.6, 0), 'steps': (13, 2, 0), 'track': (14, 2.8, 0),
          'standard_gauge': (15, 3, 100), 'tram': (16, 2.6, 35)}
-BRIDGE, TUNNEL, ONE_WAY, PAVED_STONE, LOOSE = 1, 2, 4, 8, 16
+BRIDGE, TUNNEL, ONE_WAY, PAVED_STONE, LOOSE, LINK = 1, 2, 4, 8, 16, 32
 
 nodes, xz, edges, wide = {}, [], [], []
 def node(key, p):
@@ -48,21 +48,92 @@ for r in read('segment'):
     if any(a['access_type'] == 'denied' and not a['when'] and not a['between'] for a in r['access_restrictions'] or []) and c[0] < 9: continue
     back = any(a['access_type'] == 'denied' and (a['when'] or {}).get('heading') == 'backward' for a in r['access_restrictions'] or [])
     fwd = any(a['access_type'] == 'denied' and (a['when'] or {}).get('heading') == 'forward' for a in r['access_restrictions'] or [])
-    cut = sorted({(round(q['at'], 7), q['connector_id']) for q in r['connectors']}); L = g.length
+    cut = {round(q['at'], 7): q['connector_id'] for q in r['connectors']}; L = g.length
     if len(cut) < 2: continue
+    # a bridge or tunnel begins and ends where it says, not at the next junction (which may be a kilometre away)
+    for q in [f for f in (r['road_flags'] or []) + (r['rail_flags'] or []) if set(f['values']) & {'is_bridge', 'is_tunnel'}] + list(r['level_rules'] or []):
+        for t in q['between'] or ():
+            t = round(t, 7)
+            if min(abs(t - k) for k in cut) * L > 0.3: cut[t] = f"{r['id']}@{t}"
+    cut = sorted(cut.items())
     for (a, ka), (b, kb) in zip(cut, cut[1:]):
         if (b - a) * L < 0.3: continue
         s = shapely.simplify(shapely.ops.substring(g, a, b, normalized=True), 0.35); m = (a + b) / 2
         p = np.array(s.coords); f = {v for q in rules(r, 'road_flags', m) for v in q['values']} | {v for q in rules(r, 'rail_flags', m) for v in q['values']}
         surf = next((q['value'] for q in rules(r, 'road_surface', m)), None)
         speed = next((q['max_speed']['value'] for q in rules(r, 'speed_limits', m) if q['max_speed'] and not q['when']), c[2]); width = next((q['value'] for q in rules(r, 'width_rules', m)), c[1])
-        if back and c[1] > 5 and c[0] < 8: width = min(width, c[1] * (0.75 if c[0] < 2 else 0.6)) if not r['width_rules'] else width
-        if 'is_link' in flags: width = min(width, 4.5); speed = min(speed, 50)
+        ref, link = route_name(r), 'is_link' in flags
+        # the map does not say how many lanes there are. Carriageways of one direction: two lanes and the hard shoulder on a
+        # motorway (three on the A 3), two lanes on a trunk road, one and a bit on the others
+        if c[0] == 0 and ref == 'A 3': width = 15
+        elif back and c[1] > 5 and 0 < c[0] < 8 and not r['width_rules']: width = 7.5 if c[0] == 1 else c[1] * 0.6
+        if link: width = 6 if c[0] < 2 else min(width, 4.5); speed = min(speed, 60)
         if fwd and not back: p = p[::-1]; ka, kb = kb, ka
-        fl = ('is_bridge' in f) * BRIDGE | ('is_tunnel' in f) * TUNNEL | (back != fwd) * ONE_WAY | (surf == 'paving_stones') * PAVED_STONE | (surf in ('gravel', 'unpaved', 'dirt')) * LOOSE
-        e = [c[0], fl, min(255, round(width * 10)), min(255, int(speed)), ka, kb, p, route_name(r)]
+        fl = ('is_bridge' in f) * BRIDGE | ('is_tunnel' in f) * TUNNEL | (back != fwd) * ONE_WAY | (surf == 'paving_stones') * PAVED_STONE | (surf in ('gravel', 'unpaved', 'dirt')) * LOOSE | link * LINK
+        level = next((q['value'] for q in rules(r, 'level_rules', m)), (fl & BRIDGE) - (fl & TUNNEL) // TUNNEL)
+        e = [c[0], fl, min(255, round(width * 10)), min(255, int(speed)), ka, kb, p, ref, max(-8, min(7, level))]
         if inner and np.abs(p).max() <= 8150: edges.append(e)
         elif W and in_wide(p): wide.append(e)
+
+# Short underpasses: the ground is a sheet of heights and has no holes, so the way below lies in an open cutting, and what
+# crosses it gets a bridge there. Long tunnels, and passages under houses, stay what they are.
+def underpasses(lists):
+    all_ = [e for l in lists for e in l]; shape = [shapely.LineString(e[6]) for e in all_]; tree = shapely.STRtree(shape); cuts, opened = collections.defaultdict(list), 0
+    for i, e in enumerate(all_):
+        if not e[1] & TUNNEL or shape[i].length > 45: continue
+        over = []
+        for j in tree.query(shape[i], predicate='crosses'):
+            f = all_[j]
+            if f[1] & TUNNEL or {f[4], f[5]} & {e[4], e[5]}: continue
+            for x in shapely.get_parts(shape[i].intersection(shape[j])):
+                if x.geom_type != 'Point': continue
+                s = shape[j].project(x); a, b = (np.array(shape[j].interpolate(s + d).coords[0]) for d in (-1, 1)); t = shape[i].project(x); u, v = (np.array(shape[i].interpolate(t + d).coords[0]) for d in (-1, 1))
+                p, q_ = b - a, v - u; k = abs(p[0] * q_[1] - p[1] * q_[0]) / max(1e-6, np.hypot(*p) * np.hypot(*q_)); over.append((j, s, (e[2] / 20 + 1.3 + f[2] / 20 * math.sqrt(1 - min(1, k) ** 2)) / max(0.35, k)))
+        if not over or len(over) > 4: continue
+        opened += 1; e[1] &= ~TUNNEL; e[8] = min(e[8], -1)
+        for j, s, r in over:
+            if not all_[j][1] & BRIDGE: cuts[id(all_[j])].append((s - r, s + r))
+    for l in lists:
+        out = []
+        for e in l:
+            c = cuts.get(id(e))
+            if not c: out.append(e); continue
+            g = shapely.LineString(e[6]); L = g.length; spans = []
+            for a, b in sorted((max(0, a), min(L, b)) for a, b in c):
+                if spans and a < spans[-1][1] + 3: spans[-1][1] = max(b, spans[-1][1])
+                else: spans.append([a if a > 1.5 else 0, b if b < L - 1.5 else L])
+            at = sorted({0, L, *(v for s in spans for v in s)}); key = lambda v: e[4] if v == 0 else e[5] if v == L else f'{id(e)}@{v:.2f}'
+            for a, b in zip(at, at[1:]):
+                if b - a < 0.05: continue
+                q = list(e); q[4], q[5], q[6] = key(a), key(b), np.array(shapely.ops.substring(g, a, b).coords)
+                if any(s[0] <= a and b <= s[1] for s in spans): q[1] |= BRIDGE; q[8] = max(q[8], 0) + 1
+                out.append(q)
+        l[:] = out
+    print(opened, 'underpasses opened')
+underpasses([edges, wide])
+# Some bridges of the map end above the very track they cross. They go on until what is below has room beside the abutment.
+def abutments(lists):
+    all_ = [e for l in lists for e in l]; shape = [shapely.LineString(e[6]) for e in all_]; tree = shapely.STRtree(shape); at, longer = collections.defaultdict(list), 0
+    for i, e in enumerate(all_): at[e[4]].append(i); at[e[5]].append(i)
+    for i, e in enumerate(all_):
+        if not e[1] & BRIDGE: continue
+        for end in (0, 1):
+            other = [j for j in at[e[4 + end]] if j != i]
+            if len(other) != 1 or all_[other[0]][1] & (BRIDGE | TUNNEL) or all_[other[0]][0] != e[0]: continue
+            j = other[0]; f = all_[j]; g = shape[j] if f[4] == e[4 + end] else shape[j].reverse(); x = shapely.Point(g.coords[0])
+            low = [k for k in tree.query(x, predicate='dwithin', distance=12) if k not in (i, j) and not all_[k][1] & (BRIDGE | TUNNEL) and all_[k][8] < e[8] and not {all_[k][4], all_[k][5]} & {e[4], e[5], f[4], f[5]} and (all_[k][0] < 9 or all_[k][0] == 15)]
+            free = lambda d: all(shape[k].distance(g.interpolate(d)) >= all_[k][2] / 20 + 2.2 for k in low)
+            if free(0): continue
+            d = next((d for d in np.arange(1, 21, 0.5) if free(d)), None)
+            if d is None or g.length < d + 3: continue
+            a, b = np.array(shapely.ops.substring(g, 0, d).coords), np.array(shapely.ops.substring(g, d, g.length).coords); key = f'{e[4 + end]}+{i}'; longer += 1
+            e[6] = np.concatenate([a[::-1][:-1], e[6]]) if end == 0 else np.concatenate([e[6], a[1:]]); f[6] = b if f[4] == e[4 + end] else b[::-1]
+            at[key] = [i, j]
+            if f[4] == e[4 + end]: f[4] = key
+            else: f[5] = key
+            e[4 + end] = key; shape[i], shape[j] = shapely.LineString(e[6]), shapely.LineString(f[6])
+    print(longer, 'bridges made longer')
+abutments([edges, wide])
 for e in edges: e[4], e[5] = node(e[4], e[6][0]), node(e[5], e[6][-1])
 inner_nodes = len(xz)
 for e in wide: e[4], e[5] = node(e[4], e[6][0]), node(e[5], e[6][-1])
@@ -112,12 +183,17 @@ def spots_in(ok):
     return out
 
 q = lambda v: np.round(np.asarray(v, float) * 4).astype(int)                  # quarters of a metre
+# which layer a street lies on (0: the ground), and its number, as an index into a list that comes last
+def names(edges):
+    refs = [r for r, _ in collections.Counter(e[7] for e in edges if e[7] and re.fullmatch(r'(A|B|St|L) ?\d+\w?', e[7])).most_common(254)]; at = {r: i + 1 for i, r in enumerate(refs)}
+    return bytes(e[8] + 8 for e in edges), bytes(at.get(e[7], 0) for e in edges), json.dumps(refs).encode()
 def write(path, nodes, edges, river, spots):
     i16 = lambda a: np.asarray(a).astype('<i2').tobytes(); i32 = lambda a: np.asarray(a).astype('<i4').tobytes(); pts = [q(e[6]) for e in edges]
     steps = np.concatenate([np.diff(p, axis=0) for p in pts]); assert np.abs(steps).max() < 32768
     data = struct.pack('<5I', nodes, len(edges), sum(len(p) for p in pts), len(river), len(spots)) + b''.join([
         np.array([e[4] for e in edges] + [e[5] for e in edges], '<u4').tobytes(), i32([p[0] for p in pts]), i32(q([r[:2] for r in river])), i32(q([s[1:] for s in spots])),      # each street's first point,
-        i16([len(p) for p in pts]), i16(steps), i16(q([r[2] for r in river])), *(bytes(e[k] for e in edges) for k in range(4)), bytes(s[0] for s in spots)])                       # then the differences
+        i16([len(p) for p in pts]), i16(steps), i16(q([r[2] for r in river])), *(bytes(e[k] for e in edges) for k in range(4)), bytes(s[0] for s in spots),                       # then the differences
+        *names(edges)])
     with open(path, 'wb') as f: f.write(zlib.compress(data, 9))
     print(path, nodes, 'nodes', len(edges), 'streets', len(river), 'river points', len(spots), 'spots', len(zlib.compress(data, 9)), 'bytes', sorted(collections.Counter(e[0] for e in edges).items()))
 box = shapely.box(-HALF, -HALF, HALF, HALF)

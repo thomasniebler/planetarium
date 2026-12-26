@@ -23,7 +23,8 @@ import { evidence } from './evidence.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import GUI from 'three/addons/libs/lil-gui.module.min.js';
-import { query, LOW, createRenderer, WORKERS, fpsMeter } from '../common/gfx.js';
+import { query, LOW, createRenderer, WORKERS, fpsMeter, glName, HIGH, LEVEL, TOUCH, chooseLevel } from '../common/gfx.js';
+import { createPerformance } from '../common/performance.js';
 import { createPicture, HDR } from '../common/picture.js';
 import { GALAXIES, Halos, initialHalos, buildStars, m31Velocity } from './lgmodel.js';
 import { KMS } from './units.js';
@@ -36,26 +37,35 @@ import { relUniforms } from './relativity.js';
 import { createSupernova } from './supernova.js';
 import { createExoplanets } from './exoplanets.js';
 import { createCosmos } from './cosmos.js';
+import { createDeepView } from './deepview.js';
+import { assumeDistance, bestWorld } from './deepfield.js';
+import { pickPoint, projector } from './picking.js';
+import { createPickCard, originOf } from './pick-card.js';
 import { ageGyr, temperatureK, epoch, blackBodyRGB } from './cosmology.js';
 import { createBlackHole, SGR_A, hoverDilation, shadowAngle } from './blackhole.js';
 import { lookback, brightnessWords } from './timetravel.js';
 import { createSound, PULSARS } from './sound.js';
+import { createCollision } from '../nbody/collision.js';
+import { createPhobosPanel } from './phobos-panel.js';
 import { createProgress } from '../game/progress.js';
+import { createExpedition, legCost, liftCost } from '../game/expedition.js';
+import { createExpeditionPanel } from '../game/expedition-panel.js';
 import { createLanderPanel } from '../game/lander-panel.js';
 import { verdict } from '../game/words.js';
 import { createVR } from './vr.js';
-import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView, eqDir, solarToScene } from './skymath.js';
+import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView, eqDir, solarToScene, apparentMag, EQ2SCENE } from './skymath.js';
 import { createSolarSystem, U as SOLAR_U } from '../solar/system.js';
 import { entryOf, isOutdated, walkAddress, watchParts } from '../outdated.js';
 import { daylightAt, solarSpec } from '../solar/landing.js';
 import { siteLatLon } from '../solar/site.js';
 import { from as readyFrom, waitAt } from '../surface/descent-limits.js';
 import { invertRows, heightAbove } from '../surface/frame.js';
-import { loadPlace, placeAt, placeNear, placeInReach, placeStart, offsetFrom, pointAt, loadHouses } from '../earth/data.js';
+import { loadPlace, placeAt, placeNear, placeInReach, placeStart, offsetFrom, pointAt, loadHouses, loadShapes, loadGardens } from '../earth/data.js';
 import { createExoLayer } from '../solar/exolayer.js';
 import { cityWorlds, worldOf } from './exoworlds.js';
 import { inventSystem } from './starsystems.js';
-import { BODIES } from '../bodies.js';
+import { BODIES, untouched } from '../bodies.js';
+import { WORLDS } from '../solar/worlds.js';
 import { createGalaxyViews } from './galaxyviews.js';
 import { createSStars } from './sstars.js';
 import { createStarViews } from './starviews.js';
@@ -82,14 +92,15 @@ import { createMates, SEEN as MATE_SEEN } from './mates.js';
 import { createVoice, CONSENT } from '../surface/voice.js';
 import { daysAt } from '../solar/spin.js';
 import { ODDITIES, oddityIndex } from '../solar/oddities.js';
+import { rockAt, rockIndex, starRock } from '../solar/belts.js';
 
 const QUALITY = Number(query.get('n') ?? (LOW ? 0.35 : 1));
 // The page opens at the planets, unless the link asks for something out in the galaxy (old Local Group links carry ?lg).
-const SOLAR_NAMES = { has: (name) => BODIES.some((b) => b.name === name) || oddityIndex(name ?? '') >= 0 }; // also the car and the teapot
+const SOLAR_NAMES = { has: (name) => BODIES.some((b) => b.name === name) || oddityIndex(name ?? '') >= 0 || rockIndex(name ?? '') >= 0 }; // also the car and the teapot, and the dots of the belts
 // Other visitors: private for now, only with the key from an invitation. It is taken out of the address, so that a link to anything else does not pass it on
 const meetKey = liveKey(query, () => window.localStorage);
 if (query.get('live')) { const l = new URL(location.href); l.searchParams.set('live', ''); history.replaceState(history.state, '', l); }
-const FAR_START = query.has('lg') || ['from', 'earth', 'look', 'ship', 'web', 'rewind', 'hole', 'pizza', 'boom', 'throw', 't', 'horizon', 'vt'].some((k) => query.has(k))
+const FAR_START = query.has('lg') || ['from', 'earth', 'look', 'ship', 'web', 'rewind', 'hole', 'pizza', 'boom', 'throw', 't', 'horizon', 'vt', 'collision'].some((k) => query.has(k))
   || (query.has('focus') && !SOLAR_NAMES.has(query.get('focus')));
 const NG = GALAXIES.length;
 const iMW = 0, iM31 = 1;
@@ -138,7 +149,7 @@ const FLY = { 'Local Group': 1100, 'Milky Way': 110, 'Andromeda (M31)': 160, 'Tr
 // --- renderer --------------------------------------------------------------------------------
 const renderer = createRenderer({ antialias: !LOW, logDepth: true });
 // the HDR picture of the space views (?picture=0: straight to the screen, for comparison)
-const picture = LOW || query.get('picture') === '0' || !renderer.extensions.has('EXT_color_buffer_float') ? null : createPicture(renderer);
+const picture = LOW || query.get('picture') === '0' || !renderer.extensions.has('EXT_color_buffer_float') ? null : createPicture(renderer, { samples: HIGH || TOUCH ? 4 : 2 });
 const glareV = new THREE.Vector3();
 // where a star stands on the screen and how large it is, for the glare (picture.js)
 function glareOf(g, cam) {
@@ -189,7 +200,7 @@ const PATH = 700, PATH_DT = 10; // points, Myr between points
 const gal = GALAXIES.map((g, i) => {
   const el = document.createElement('div');
   el.className = 'label'; el.innerHTML = `<i style="background:${g.color}"></i>${g.name}`;
-  el.addEventListener('click', () => setFocus(g.name));
+  el.addEventListener('click', () => { setFocus(g.name); showPick({ name: g.name }); });
   labelRoot.appendChild(el);
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: g.color, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true }));
   glow.renderOrder = 2; scene.add(glow);
@@ -208,16 +219,19 @@ let pool, S, points, posArr, valArr, ready = false, halo = null, events = [], wa
 const loadingEl = document.getElementById('loading');
 
 async function start() {
+  collision.stop();      // (back to today)
   ready = false;
   mw?.restart(); mwWanted = 0;
   loadingEl.textContent = 'Placing galaxies…';
   loadingEl.classList.remove('done');
-  await new Promise((r) => setTimeout(r, 30));
   const H = new Halos(GALAXIES, { friction: params.friction });
   H.setMassMult(iMW, params.mwMass); H.setMassMult(iM31, params.m31Mass);
   initialHalos(H, GALAXIES, { m31Tangential: params.m31Tangential, m31Radial: params.thrown });
-  S = buildStars(H, GALAXIES, QUALITY);
+  // it is today at once, not only when the stars stand there: until then the page would hide the planets again from whoever goes there
   halo = { pos: H.pos.slice(), vel: H.vel.slice(), t: 0 };
+  gal.forEach((b) => { b.count = 0; b.head = 0; b.lastT = -1e9; b.pos.set(H.pos[3 * b.i], H.pos[3 * b.i + 2], -H.pos[3 * b.i + 1]); });
+  await new Promise((r) => setTimeout(r, 30));
+  S = buildStars(H, GALAXIES, QUALITY);
   posArr = new Float32Array(3 * S.n); valArr = new Float32Array(S.n);
   copyPos(0, S.pos); valArr.set(S.val);
   if (points) { scene.remove(points); points.geometry.dispose(); }
@@ -234,7 +248,6 @@ async function start() {
     const side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize();
     camera.position.copy(side.multiplyScalar(-1).add(new THREE.Vector3(0, 0.45, 0)).setLength(Number(query.get('dist') ?? 1100)));
   }
-  gal.forEach((b) => { b.count = 0; b.head = 0; b.lastT = -1e9; b.pos.set(H.pos[3 * b.i], H.pos[3 * b.i + 2], -H.pos[3 * b.i + 1]); });
   events = []; watch = { prev: Infinity, falling: false, mergedSince: null, lmcPrev: Infinity, lmcFalling: false, lmcDone: false };
 
   pool?.terminate();
@@ -258,8 +271,13 @@ function copyPos(a, pos) {
 }
 const onSlice = (a, pos) => copyPos(a, pos);
 function onAll(data) {
+  if (!ready) return;      // (a step of the run before)
   points.geometry.attributes.position.needsUpdate = true;
-  halo = { pos: data.halos.pos, vel: data.halos.vel, t: data.t };
+  if (!collision.ready) { moved({ pos: data.halos.pos, vel: data.halos.vel, t: data.t }); watchEvents(); }
+}
+// the galaxies' centres are somewhere else now
+function moved(to) {
+  halo = to;
   gal.forEach((b) => {
     const p = halo.pos, i = b.i;
     b.pos.set(p[3 * i], p[3 * i + 2], -p[3 * i + 1]);
@@ -268,7 +286,6 @@ function onAll(data) {
       b.head = (b.head + 1) % PATH; b.count = Math.min(b.count + 1, PATH); b.lastT = halo.t;
     }
   });
-  watchEvents();
 }
 
 const sep = (i, j) => {
@@ -312,24 +329,27 @@ function setSound(on) { params.sound = on; sound.set(on); refreshGui(); if (on) 
 const SGR_NAME = 'Sagittarius A* (Galactic centre)', RS = SGR_A.rsKpc;
 const earth = createEarthView({ camera, dom: renderer.domElement, scene, state: sight });
 const ship = createShip({ camera, dom: renderer.domElement, state: craft });
-const skyReady = createRealSky({ scene, camera, labelRoot, low: LOW, rel, onPick: (it) => setFocus(it.name) })
+const skyReady = createRealSky({ scene, camera, labelRoot, low: LOW, rel, onPick: (it) => { setFocus(it.name); if (it.kind !== 'mark' && it.kind !== 'planet') showPick(realFocus?.name === it.name ? realFocus : it); } })
   .then((s) => { sky = s; boom = createSupernova({ group: s.group, rel }); sgr = s.find(SGR_NAME); fillCredits();
     if (sgr) sStars = createSStars({ scene, sgr });
     starViews = createStarViews({ scene, sky: s, low: LOW });
     cosmos = createCosmos({ scene, sky: s, rel, low: LOW });
+    s.lookFurther = deepItem; s.hideField = (name, on) => deep?.hide(name, on);
     pulsars = PULSARS.map(([name, ra, dec, pc, period, note], k) => ({ kind: 'dso', name, local: eqDir(ra, dec).map((x) => x * pc), distPc: pc, prio: 30 + k, type: 'Pulsar (a spinning neutron star)',
       note: `${note} Switch on the sound (M) to hear it turn.`, period, col: [0.7, 1.0, 0.9] }));
     s.addItems(pulsars, ' (pulsar)');
-    createGalaxyViews({ sky: s, rel }).then((g) => { galViews = g; }).catch((e) => console.error('galaxy photos failed to load', e));
+    createGalaxyViews({ sky: s, rel }).then((g) => { galViews = g; }).catch((e) => console.error('galaxy photos failed to load', e))
+      .then(() => { deep = createDeepView({ scene, sky: s, cosmos, rel, low: LOW, high: HIGH }); });      // (after the photos: it needs to know how each disc lies)
     // the planets belong to the catalogue: wait for them, so that their names can be found from the first moment
     return createExoplanets({ scene, sky: s, rel, sunPlanets: false }).then((x) => { exo = x; fillCredits(); }).catch((e) => console.error('exoplanets failed to load', e)); })
   .catch((e) => { console.error('real sky failed to load', e); });
 
 // The real sky is known for today only: before showing it, go back to today and hold time.
 function ensureToday() {
-  if (!solar.owns) params.paused = true;
+  if (!solar.owns) pause.release();      // (held by the page, not by hand: back home the planets run on)
   params.rewind = 0; rewinding = 0;
   if (halo && halo.t > 0.02 && ready) start();
+  collision.stop();      // (one that is still being put together has not moved the time yet)
 }
 const lookFov = (it) => (it.photo ? Math.max(0.1, (it.photo.fov[1] / 60) * 1.6) : it.kind === 'con' ? 55 : it.kind === 'dso' ? Math.max(1, (it.angular / 60) * 3)
   : it.kind === 'glob' ? 2 : it.kind === 'gal' ? 6 : Math.min(earth.view.fov, 40));
@@ -337,7 +357,7 @@ const unitOf = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x /
 
 // home: a star to stand at instead of the Sun ("the sky from Vega"); only its place matters
 function setEarth(on, home = null) {
-  landing = null;
+  landing = visiting = null;
   if (on === sight.on && home === sight.home) return;
   if (on) {
     if (!sky) { skyReady.then(() => sky && setEarth(true, home)); return; }
@@ -393,7 +413,7 @@ function walkFromHere() {
   startOnEarth();
 }
 const setMode = (mode) => {
-  landing = null;
+  landing = visiting = null;
   if (mode === 'ship' && onSurface && surface?.active && surface.descent.canFly) { surface.takeoff(true); return; }
   const w = leaveSurface();
   if (mode === 'walk') { if (w) landOn(w.body, w.u, w.layer); else walkFromHere(); return; }
@@ -403,7 +423,7 @@ const setMode = (mode) => {
 
 // The spaceship takes over the camera where it is. The world stays at today while flying.
 function setShip(on) {
-  landing = null;   // whoever goes elsewhere while the maps are still loading does not want to land any more
+  landing = visiting = null;   // whoever goes elsewhere while the maps are still loading does not want to land any more
   if (on === craft.on) return;
   if (on) {
     solar.stopAging();
@@ -472,14 +492,56 @@ const localIndex = (name) => (craft.local === 'sun' ? solar.indexOf(name) : LL()
 // Every star has planets: the known ones where there are any, invented ones (starsystems.js) everywhere else.
 const inventedHosts = new Map(); // stars outside the item list (unnamed catalogue stars, Gaia stars), by key
 function giveSystem(it, s) { it.teff ??= s.T; it.system = inventSystem({ key: s.key, name: it.name, absMag: s.absMag, T: s.T }); return it; }
-const starName = (s) => (s.index !== undefined ? `Star ${s.index}` : `Gaia star ${s.deep}`);
+// Everything shown as a point has a home here: invented stars in other galaxies, galaxies of the survey, and stars with a
+// direction but no distance (deepfield.js, deepview.js). By name: the item, or undefined
+let deep = null, pickCard = null;
+function deepItem(name) {
+  const rock = rockIndex(name); if (rock >= 0) return rockItem(rock);
+  const n = /^star\s*#?\s*(\d+)$/i.exec(name.trim());
+  if (n) return sky && Number(n[1]) >= sky.counts.withDistance && Number(n[1]) < sky.counts.stars ? hostOfFar(Number(n[1])) : undefined;
+  const found = deep?.find(name);
+  if (found?.star) return hostOfStar(found.star);
+  if (found?.item) { if (!sky.items.includes(found.item)) sky.addItems([found.item], ' (galaxy)'); return found.item; }
+}
+// One of the small bodies in the belts and the comet cloud, or a satellite of the swarm: an item for the card and for a course.
+// Its place is asked for anew each time, for it moves. (layer axes, AU) → (equatorial, parsecs)
+const AXES = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((v) => sceneToEq(solarToScene(v)).map((x) => x / 206264.806));
+const toEqPc = (v, out = [0, 0, 0]) => { const [x, y, z] = v; for (let k = 0; k < 3; k++) out[k] = AXES[0][k] * x + AXES[1][k] * y + AXES[2][k] * z; return out; };
+const smallItems = new Map();
+function rockItem(id) {
+  const r = rockAt(id); if (!smallItems.has(r.name)) smallItems.set(r.name, { kind: 'rock', name: r.name, type: `${r.type}, ${Math.round(2 * r.radiusKm)} km across`, prio: 900, get distPc() { return Math.hypot(...this.local); },
+    get local() { const i = solar.indexOf(r.name); return toEqPc(i > 0 && solar.alive(i) ? solar.bodyAU(i, new THREE.Vector3()).sub(solar.bodyAU(0, new THREE.Vector3())).toArray() : solar.rockPlace(id, [0, 0, 0])); } });
+  return smallItems.get(r.name);
+}
+const satItem = (k, s) => ({ kind: 'sat', name: 'Satellite', title: s.nameOf(k), sat: k, type: 'Satellite of the swarm experiment', distPc: 0, get local() { const now = solar.satellites(); return k < now.n ? toEqPc(now.at(k, [0, 0, 0])) : null; } });
+// whoever wants to go there first has to have it there
+const seat = (name) => {
+  if (rockIndex(name) >= 0) solar.seatRock(name);
+  else if (name === 'Satellite') { if (!solar.alive(solar.indexOf(name))) solar.seatSat(0); }      // (any one will do for whoever names none)
+  else { const r = craft.local === 'exo' && starRock(name); if (r && r.star.toLowerCase() === exoHost.name.toLowerCase()) exoLayer.seatRock(r.id); }
+};
+// the same round another star, while one is there: exoLayer's axes are the page's own
+function exoRockItem(id) {
+  const host = exoHost, r = exoLayer.rock(id), v = new THREE.Vector3(); if (!smallItems.has(r.name)) smallItems.set(r.name, { kind: 'rock', host, name: r.name, type: `${r.type}, ${Math.round(2 * r.radiusKm)} km across`, prio: 900, get distPc() { return Math.hypot(...this.local); },
+    get local() { return exoHost === host && exoLayer.active ? sceneToEq(exoLayer.rockPlace(id, v).toArray()).map((x, k) => host.local[k] + x / 206264.806) : host.local; } });
+  return smallItems.get(r.name);
+}
+// a star too far away for its parallax to be measured: its distance is assumed from its colour and brightness
+function hostOfFar(i) {
+  const { absMag, T, local } = sky.starInfo(i), d = Math.hypot(...local), mag = apparentMag(absMag, d), to = assumeDistance(mag, T, i);
+  return hostOfStar({ key: `far${i}`, title: `Star ${i}`, assumed: true, local: local.map((x) => (x / d) * to), absMag: mag - 5 * Math.log10(to / 10), T });
+}
+const starName = (s) => (s.title || s.field ? s.title ?? s.name : s.index !== undefined ? `Star ${s.index}` : `Gaia star ${s.deep}`);
 function hostOfStar(s) {
   const named = s.index !== undefined ? sky.starItem(s.index) : null;
   if (named) return named.system ? named : giveSystem(named, s);
   let it = inventedHosts.get(s.key);
   if (!it) {
     it = { kind: 'star', index: s.index, name: starName(s), local: s.local, absMag: s.absMag, teff: s.T, distPc: Math.hypot(...s.local), prio: 0 };
+    if (s.field || s.assumed) { it.island = s.island; it.assumed = s.assumed; it.name = s.title ?? s.name; }
     inventedHosts.set(s.key, giveSystem(it, s));
+    // (close enough to see its planets, though never so close that 64 bits run out: far from the Sun places are coarser)
+    if (s.field || s.assumed) it.flightPc = Math.max(2.8 * Math.max(...it.system.planets.map((p) => p[1]), 0.05) / 206264.806, 1.1e-13 * it.distPc);
     sky.addItems([it], ' (star)'); // now it can be found by name and flown to
   }
   return it;
@@ -498,7 +560,7 @@ function findLife() {
   const c = sky.state.camLocal, dist = (h) => Math.hypot(h.local[0] - c[0], h.local[1] - c[1], h.local[2] - c[2]);
   for (let r = 15; r <= 2000; r *= 3) {
     // the drawn stars, and the hosts of known planets that are not in the star catalogue
-    const cands = [...sky.starsWithin(c, r), ...(exo?.hosts ?? []).filter((h) => h.index === undefined && !h.isSun && dist(h) < r).map((h) => ({ host: h, dPc: dist(h) }))]
+    const cands = [...sky.starsWithin(c, r), ...(deep?.within(c, r) ?? []), ...(exo?.hosts ?? []).filter((h) => h.index === undefined && !h.isSun && dist(h) < r).map((h) => ({ host: h, dPc: dist(h) }))]
       .sort((a, b) => a.dPc - b.dPc);
     for (const s of cands) {
       if (s.dPc < 1e-4) continue; // the star we are at
@@ -540,7 +602,7 @@ function nearestHost() {
   if (!exo || !sky) return null;
   const c = sky.state.camLocal, take = TAKE / 206264.806, known = nearestKnown(take);
   if (known) return known.host;
-  const s = sky.nearestStar(c, take);
+  const s = sky.nearestStar(c, take) ?? (deep?.nearest?.dPc < take ? deep.nearest.star : null);
   return s ? hostOfStar(s) : null;
 }
 // between the systems, at the speed the planets' pilot had
@@ -568,6 +630,7 @@ function cruiseKpc(pos, target, boost) {
   if (pizza.flying) return pizza.limit(boost);
   let near = pos.distanceTo(sunWorld), floor = 0;
   if (starNear && sky) near = Math.min(near, pos.distanceTo(sky.world(starNear, starWorld)));
+  if (deep) near = Math.min(near, deep.pace() / 1000);      // (inside other galaxies, and between them)
   if (sgr) {
     const d = pos.distanceTo(sky.world(sgr, starWorld)) - RS;
     if (d < near) { near = Math.max(d, 0); floor = 0.02 * RS; } // the last bit to the horizon can be crossed
@@ -614,7 +677,9 @@ function setThrottle(v) { if (craft.local) LL().pilot.state.throttle = v; else s
 // Fly to a star, a planet or moon, the black hole, a nebula, a galaxy – from anywhere to anywhere, without a cut.
 function travel(name) {
   if (onSurface || vr.state.presenting || !sky) return false;
-  let body = null, it = null;
+  visiting = null; seat(name); let body = null, it = null;
+  const gone = craft.local === 'exo' ? -1 : solar.indexOf(name) ?? -1;
+  if (gone > 0 && !solar.alive(gone)) { toast(name === 'Satellite' ? 'Switch on the satellite swarm first.' : `${name} is not there just now.`); return false; }
   const local = craft.local ? localIndex(name) : undefined, solarName = SOLAR_NAMES.has(name) && name !== 'Sun';
   if (local === undefined) {
     if (solarName) { body = name; it = sky.find('Sun'); }
@@ -636,6 +701,154 @@ function travel(name) {
   toast(`On course for ${trip.name}. The ship speeds up as it leaves and slows down as it arrives. Steer or press X to take over.`, 7);
   refreshGui();
   return trip.id;
+}
+// --- landing on anything -----------------------------------------------------------------------------------
+// visit(name): from wherever one is to a planet of that star, or of a star in that cluster, nebula or galaxy, and down to
+// the ground. Whoever steers, or picks something else, ends it.
+let visiting = null;
+const visitCities = () => (exo ? (knownCities ??= cityWorlds(exo.hosts.map((h) => h.system))) : NO_CITIES);
+async function visit(name) {
+  if (onSurface) { toast('Take off first: only the ship can go there.'); return null; }
+  if (vr.state.presenting || !sky || !exo || !deep) return false;
+  seat(name);
+  if (SOLAR_NAMES.has(name) || name === 'Sun') return landHere('sun', name === 'Sun' ? 'Earth' : name);
+  const token = visiting = { name }, small = sky.find(name) ? null : starRock(name);      // (a small body of another star: to the star first)
+  let it = sky.find(small ? small.star : name) ?? null;
+  if ((!it && /^SDSS /i.test(name)) || it?.kind === 'web') {
+    toast('Looking it up in the galaxy survey…', 8);
+    await cosmos.ensure();
+    if (visiting !== token || onSurface) return null;      // (somebody has gone elsewhere meanwhile)
+    it ??= sky.find(name) ?? null;
+  }
+  if (it?.kind === 'con') it = null;      // (a constellation is no place, but Andromeda is also a galaxy)
+  const isle = it ? null : deep.galaxyNamed(name);
+  if (!it && !isle) { visiting = null; return false; }
+  let star = it?.kind === 'star' || it?.kind === 'exo' ? it : null;
+  if (!star) { const s = deep.gate(it ?? { island: isle }); star = s && hostOfStar(s); }
+  if (star) ensureSystem(star);
+  const world = !star ? null : small ? { name: `${star.name} rock ${small.id + 1}` } : bestWorld(star.system, visitCities());
+  if (!world) { visiting = null; toast(`${name} has no planet that anybody could find.`); return false; }
+  Object.assign(token, { star, world: world.name, title: it?.name ?? isle.name });
+  if (craft.local === 'exo' && exoHost === star) return landHere('exo', world.name);
+  if (!travel(star.name)) { visiting = null; return false; }
+  token.trip = trip.id; visiting = token;
+  toast(star.name === token.title ? `To ${star.name}, and down to ${world.name}. Steer or press X to take over.`
+    : `To ${token.title}: a star in it is ${star.name}, with ${world.name} to land on${star.island ? ' (both invented)' : ''}. Steer or press X to take over.`, 10);
+  return true;
+}
+// down to a planet of the system one is in (the Sun's: fly there first if need be)
+function landHere(layer, name) {
+  visiting = null;
+  if (layer === 'sun') {
+    const i = solar.indexOf(name);
+    if (!(i > 0) || i >= solar.sim.n) return !!travel(name);
+    if (craft.local === 'sun') { endTrip(); course = null; solar.pilot.aimAt(i); solar.pilot.state.throttle = 1; return true; }
+    if (!travel(name)) return false;
+    visiting = { solar: name, trip: trip.id };
+    return true;
+  }
+  seat(name); const i = exoLayer.sim.index.get(name);
+  if (i === undefined) return false;
+  endTrip(true); course = null;
+  exoLayer.pilot.aimAt(i); exoLayer.pilot.state.throttle = 1;
+  toast(`Down to ${name}.`, 5);
+  return true;
+}
+function visitFrame() {
+  const v = visiting;
+  if (!v?.trip) return;
+  if (v.star ? craft.local === 'exo' && exoHost === v.star : craft.local === 'sun') { landHere(v.star ? 'exo' : 'sun', v.world ?? v.solar); return; }
+  if (trip?.id !== v.trip) visiting = null;
+}
+// --- pointing at a dot --------------------------------------------------------------------------------------
+pickCard = createPickCard({
+  root: document.getElementById('pick'), ring: document.getElementById('pick-ring'),
+  fly(it) { if (it.kind === 'sat' && !solar.seatSat(it.sat)) return; if (craft.on) travel(it.name); else setFocus(it.name, it.local ? it : null); },
+  land: (it) => { visit(it.name); },
+});
+const galaxyAt = new THREE.Vector3(), dotShift = new THREE.Vector3(), mwShift = new THREE.Vector3(), ringAt = [0, 0];
+function showPick(it) {
+  if (!it || it.kind === 'con' || it.isSun || onSurface) { pickCard.hide(); return; }
+  if (it.local) sky.world(it, galaxyAt); else galaxyPoint(it.name, galaxyAt);
+  const kind = it.kind === 'star' || it.kind === 'exo' ? 'Star' : it.type ?? 'Galaxy';
+  pickCard.show(it, { what: `${kind} · ${distanceText(galaxyAt.distanceTo(camera.position) / AU_KPC)} from here`,
+    tag: it.local ? originOf(it) : { kind: 'mixed', text: 'Place and size measured. Its single stars and planets are invented' }, lands: it.kind !== 'sat' });
+}
+const screenOf = () => projector({ view: camera.matrixWorldInverse.elements, projection: camera.projectionMatrix.elements, width: innerWidth, height: innerHeight, beta: rel.uBeta.value });
+const camPc = () => sceneToEq(tmpA.subVectors(camera.position, sunWorld).toArray()).map((x) => x * 1000);
+// the thing under the pointer, as an item of the catalogue, or null
+function pickAt(x, y, reach = 9) {
+  if (!sky || !deep || onSurface || collision.on) return null;
+  const inSpace = !sight.on;
+  if (inSpace) {      // a planet in front of it
+    const discs = craft.local === 'exo' ? exoLayer.discs([]) : solar.discs ? solar.discs([]) : [];
+    if (discs.some((d) => Math.hypot(x - d[0], y - d[1]) < d[2])) return null;
+  }
+  const limit = sky.state.limit ?? 6.5, cam = camPc();
+  const items = sky.items.filter((it) => ['dso', 'glob', 'gal'].includes(it.kind) || (it.kind === 'exo' && params.exo));
+  const sources = [...sky.starSources(limit), { n: items.length, at: (i, q) => { const l = items[i].local; q[0] = l[0]; q[1] = l[1]; q[2] = l[2]; }, cost: () => 1, item: (i) => items[i] }];
+  if (inSpace) sources.push(...dotsOfSun(), ...dotsOfStar());
+  if (inSpace) sources.push(...deep.sources(limit), ...(cosmos?.sources() ?? []), ...dotsOfGalaxies());
+  const hit = pickPoint({ sources, project: screenOf(), cam, x, y, reach });
+  if (!hit) return null;
+  const { src, i } = hit;
+  if (src.item) return src.item(i);
+  if (src.rock) return rockItem(src.rock(i));
+  if (src.index) return hostOfStar(sky.starRecord(src.index(i)));
+  if (src.deep) return hostOfStar(sky.starRecord(src.deep(i), true));
+  if (src.far) return hostOfFar(src.far(i));
+  if (src.star) return hostOfStar(src.star(i));
+  if (src.key || src.galaxy) return deepItem(src.key ? src.key(i) : src.galaxy(i).key) ?? null;
+  const p = [0, 0, 0];
+  src.at(i, p);
+  return hostOfStar(deep.starAt(p));      // one of the simulated dots: a star at that place
+}
+// the belts, the comet cloud and the satellites round the Earth
+function dotsOfStar() {
+  if (craft.local !== 'exo' || !exoLayer.active) return [];
+  const v = [0, 0, 0], r = exoLayer.rocks(), h = exoHost.local;
+  return [{ n: r.n, item: (i) => exoRockItem(r.id(i)), at(i, q) { r.at(i, v); const e = sceneToEq(v); for (let k = 0; k < 3; k++) q[k] = h[k] + e[k] / 206264.806; }, cost(i) { const l = r.light(i); return l < 0.08 ? null : 4 - 2 * Math.min(1, l); } }];
+}
+function dotsOfSun() {
+  const dAU = camera.position.distanceTo(sunWorld) / AU_KPC; if (!solarWasShown || dAU > 2e5) return [];
+  const v = [0, 0, 0], r = solar.rocks(dAU), s = solar.satellites();
+  return [{ n: r.n, rock: r.id, at(i, q) { r.at(i, v); toEqPc(v, q); }, cost(i) { const l = r.light(i); return l < 0.08 ? null : 4 - 2 * Math.min(1, l); } },      // (behind the stars, of which there are fewer)
+    { n: s.n, item: (i) => satItem(i, s), at(i, q) { s.at(i, v); toEqPc(v, q); }, cost: () => -4 }];
+}
+// the dots the simulated galaxies are made of (each stands for millions of stars)
+function dotsOfGalaxies() {
+  const out = [];
+  const add = (arr, n, shift, shown) => out.push({ n, cost: (i) => (shown(i) ? 3 : null), at(i, q) {
+    const x = arr[3 * i] + shift.x, y = arr[3 * i + 1] + shift.y, z = arr[3 * i + 2] + shift.z;
+    for (let k = 0; k < 3; k++) q[k] = 1000 * (EQ2SCENE[0][k] * x + EQ2SCENE[1][k] * y + EQ2SCENE[2][k] * z);
+  } });
+  if (points?.visible) { const show = starMat.uniforms.uShow.value; add(posArr, S.n, dotShift.copy(sunWorld).negate(), (i) => show[3 * S.gal[i] + S.type[i]] > 0.3); }
+  const m = mw?.dots;
+  if (m) add(m.pos, m.n, mwShift.copy(gal[iMW].pos).sub(sunWorld), () => true);
+  return out;
+}
+function pickFrame() {
+  const it = pickCard.item;
+  if (!it) return;
+  if (it.kind === 'sat' && !it.local) { pickCard.hide(); return; }
+  const l = it.local ?? sceneToEq(galaxyPoint(it.name, galaxyAt).sub(sunWorld).toArray()).map((x) => x * 1000), cam = camPc();
+  pickCard.mark(screenOf()(l[0] - cam[0], l[1] - cam[1], l[2] - cam[2], ringAt) ? ringAt : null);
+}
+// a click or a tap that did not drag anything
+{
+  let down = null;
+  const dom = renderer.domElement;
+  dom.addEventListener('pointerdown', (e) => { down = e.isPrimary && e.button === 0 ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null; });
+  dom.addEventListener('pointerup', (e) => {
+    const d = down; down = null;
+    if (!d || !e.isPrimary || e.timeStamp - d.t > 400 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > (e.pointerType === 'mouse' ? 4 : 8)) return;
+    if (onSurface || frontier || vr.state.presenting || byHand.flying || solar.billiards?.on) return;
+    const finger = e.pointerType !== 'mouse';
+    const nearLabel = (el) => { const r = el.getBoundingClientRect(); return r.width && Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom)) < 16; };
+    if (finger && [...labelRoot.children].some(nearLabel)) return;      // (a name was meant: touch.js)
+    const it = pickAt(e.clientX, e.clientY, finger ? 22 : 9);
+    if (it) { showPick(it); emitApi('pick', { name: it.name }); } else pickCard.hide();
+  });
 }
 function arrive() {
   const { name, id } = trip; if (chasing?.trip === id) chasing.there = performance.now();
@@ -712,7 +925,7 @@ function enterExoShip(host, from = null) {
   if (craft.on && !craft.local) ship.leave();
   craft.on = true; craft.local = 'exo'; controls.enabled = false; flyTo = null; flyDir = null; shipInfo = null; rel.uBeta.value = 0; exoAhead = null;
   if (here) { realFocus = host; if (arriving && course) exoLayer.pilot.aimAt(0, trip ? holdAt(0) : 0); course = null; } else farCourse();
-  const sys = host.system, worlds = exoLayer.sim.defs.slice(1).map((d) => d.world);
+  const sys = host.system, worlds = exoLayer.sim.defs.slice(1).filter((d) => !d.rock).map((d) => d.world);
   const cityHere = worlds.filter((w) => w.kind === 'city').map((w) => w.name), lifeHere = worlds.filter((w) => w.kind !== 'city' && w.life.aliens > 0).map((w) => w.name);
   const belts = exoLayer.belts.filter((b) => b.kind !== 'cloud'), extra = ` Belts: ${belts.map(beltText).join('; ')}. Moons, where there are any, are invented.`;
   const n = sys.planets.length, what = `${n} ${sys.invented ? 'invented' : 'known'} planet${n === 1 ? '' : 's'}`;
@@ -775,6 +988,7 @@ function setRewind(v, play = 0) {
 // --- supernova on demand ---------------------------------------------------------------------------
 function explode() {
   if (!boom || !realFocus || realFocus.kind !== 'star') { toast('Select a star first: click its name or pick one under “Go to”.'); return; }
+  if (realFocus.distPc > 1e5) { toast('Too far out: supernovae go off in the Milky Way only.'); return; }
   unexplode();
   boom.ignite(realFocus);
 }
@@ -802,6 +1016,8 @@ function focusPoint(v) {
   return k >= 0 ? v.copy(gal[k].pos) : v.addVectors(gal[iMW].pos, gal[iM31].pos).multiplyScalar(0.5);
 }
 function setFocus(name, destination = null) {
+  visiting = null; seat(name);
+  if (pickCard && pickCard.item?.name !== name) pickCard.hide();
   trackedPlanet = null;
   if (name === '–') return;
   if (!craft.on && !sight.on && SOLAR_NAMES.has(name) && name !== 'Sun') { goPlanet(name); return; }
@@ -848,7 +1064,7 @@ function setFocus(name, destination = null) {
   gal.forEach((b) => b.el.classList.toggle('focus', b.def.name === params.focus));
   refreshGui();
 }
-controls.addEventListener('start', () => { flyTo = null; flyDir = null; });
+controls.addEventListener('start', () => { flyTo = null; flyDir = null; cinema = false; });
 // names lie on top of the canvas: pass the wheel through, so zooming works with the pointer on one
 labelRoot.addEventListener('wheel', (e) => {
   e.preventDefault();
@@ -896,6 +1112,7 @@ let solarWasShown = false, pendingPlanet = null, sunHidden = false, fadeNow = 1;
 // a planet picked while far away: fly to the Sun first, the Solar system takes it from there
 solar.onPick = (name) => { pendingPlanet = name; setFocus('Sun'); };
 function goPlanet(name) {
+  if (!collision.ready) collision.stop();      // (a running one ends on arrival)
   if (solar.owns) { solar.setFocus(name); params.goto = '–'; refreshGui(); return; }
   solar.onPick(name);
 }
@@ -941,6 +1158,7 @@ function releaseSolar(out = false) {
   showClock();
 }
 const push = () => pool?.broadcast({ cmd: 'params', friction: params.friction, massMult: GALAXIES.map((g, i) => params.gravity * (i === iMW ? params.mwMass : i === iM31 ? params.m31Mass : 1)) });
+if (!LOW) gui.add({ level: LEVEL }, 'level', { High: 'high', Standard: 'standard' }).name('Graphics').onChange((v) => chooseLevel(v));
 const fSky = gui.addFolder('Real sky (today)');
 fSky.add(params, 'evidence').name('Show data sources & assumptions');
 fSky.add(params, 'goto', GOTO).name('Go to').onChange(setFocus);
@@ -1012,7 +1230,43 @@ async function throwAndromeda() {
   params.paused = false; refreshGui();
   toast('Andromeda is on its way: head-on at 500 km/s, five times its real speed. They meet in about 1.4 billion years. “Restart from today” puts it back.', 9);
 }
-fPhys.add({ go: throwAndromeda }, 'go').name('Throw Andromeda at the Milky Way');
+// --- Milky Way and Andromeda, with the gravity of every particle on every other (src/nbody) -------------------------------
+// It takes the place of the simple model above, from shortly before they meet; "back to today" ends it.
+let cinema = false;        // the camera keeps both in the picture, until somebody takes hold of it
+const collision = createCollision({ renderer, scene, rel, low: LOW, high: HIGH, panel: document.getElementById('collision'), label: Object.assign(document.createElement('div'), { className: 'label', textContent: 'The Sun, perhaps', hidden: true }),
+  say: toast, emit: (d) => emitApi('collision', d), size: query.has('particles') ? { n: Math.max(4000, Math.min(200000, Number(query.get('particles')) || 0)), stars: Math.max(8192, Math.min(1048576, Number(query.get('stars')) || 131072)), each: 3 } : null,
+  onState(c) { const pos = Float64Array.from(halo.pos), vel = Float64Array.from(halo.vel); pos.set(c.where); vel.set(c.going); moved({ pos, vel, t: c.t }); },
+  onEnd: () => start() });
+labelRoot.append(collision.label);
+async function collide(way = 'measured') {
+  if (onSurface) { toast('Not while you are standing on something. Take off first.'); return false; }
+  if (!collision.on) afresh();
+  const same = collision.on, begun = collision.start(way, { m31Tangential: way === 'measured' ? params.m31Tangential : null });
+  if (!same) { releaseSolar(); toast('Two galaxies are being put together, particle by particle.', 6); }
+  const doing = () => [solar.focusName, craft.on, sight.on, !!onSurface].join(), was = doing();
+  if (!await begun) return false;
+  if (!same && doing() !== was) { collision.stop(); return false; }      // somebody has gone elsewhere meanwhile
+  gal.forEach((b) => { b.count = 0; b.head = 0; b.lastT = -1e9; });
+  if (!same) { releaseSolar(); realFocus = null; params.focus = 'Local Group'; params.goto = '–'; params.constellation = '–'; focusPoint(lastFocus); controls.target.copy(lastFocus); flyTo = null; flyDir = null;
+    // from the side, so that the way they come lies across the picture
+    const d = tmpA.subVectors(gal[iM31].pos, gal[iMW].pos), side = tmpB.crossVectors(d, tmpC.set(0, 1, 0)).normalize();
+    if (camera.aspect < 1) side.applyAxisAngle(tmpC, 0.85);      // on an upright screen one behind the other
+    camera.position.copy(controls.target).addScaledVector(side, 260).addScaledVector(tmpC, camera.aspect < 1 ? 50 : 120); setUp(GAL_UP); cinema = true; }
+  params.paused = false; pause.manual(); params.speedExp = 1.7;        // (letting go of the planets holds the time)
+  toastUntil = 0; refreshGui();
+  return true;
+}
+function endCollision() { if (!collision.on) return false; collision.stop(); pause.release(); start(); setFocus('Milky Way'); emitApi('collision', { what: 'end' }); return true; }
+collision.onWay((way) => { if (way) collide(way); else endCollision(); });
+collision.onHold(() => { params.paused = !params.paused; pause.manual(); });
+function cinemaFrame(dt) {
+  if (!cinema || !collision.ready) return;
+  const off = tmpC.subVectors(camera.position, controls.target), room = Math.min(1, camera.aspect / 1.5), want = Math.max(75, Math.min(300, 1.25 * collision.state.apart + 32)) / Math.max(room, 0.7), d = off.length();
+  off.applyAxisAngle(GAL_UP, 0.035 * dt).setLength(d * (want / d) ** (1 - Math.exp(-0.7 * dt)));
+  camera.position.copy(controls.target).add(off);
+}
+fPhys.add({ go: () => collide() }, 'go').name('Milky Way × Andromeda, particle by particle');
+fPhys.add({ go: throwAndromeda }, 'go').name('Throw Andromeda at the Milky Way (simple model)');
 const fStart = gui.addFolder('Starting conditions (restart)').close();
 fStart.add(params, 'm31Tangential', 0, 200, 1).name('M31 sideways speed km/s').onFinishChange(() => start());
 fStart.add(params, 'restart').name('Restart from today');
@@ -1190,18 +1444,23 @@ const TOWNS = ['Lohr am Main', 'Marktheidenfeld', 'Wertheim'];      // one can s
 const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => b.name), ...GOTO.slice(1), ...FOCI.slice(1)], {
   extra: [
     { label: 'Beyond the Frontier · lost ring (fiction)', aliases: ['Frontier', 'Cosmic archaeology', 'Ruins', 'Archäologie'], run: startFrontier },
+    { label: 'Expedition into the unknown · a game (invented finds)', aliases: ['Expedition', 'Game', 'Spiel', 'Equipment', 'Ausrüstung'], run: () => office.show() },
     { label: 'High mountains · here, or the Grossglockner on Earth', aliases: ['Mountains', 'Grossglockner', 'Großglockner', 'Alps', 'Alpen', 'Berge'], run: () => toMountains() },
     ...TOWNS.map((name) => ({ label: `${name} · on foot, by the road to Würzburg`, aliases: [name], run: () => toTown(name) })),
     ...ECLIPSES.map((e) => ({ label: `Solar eclipse · ${e.name}`, aliases: ['Solar eclipse', 'Eclipse', 'Moon shadow', 'Sonnenfinsternis', 'Mondschatten', e.name], run: () => moonChase.start(e.name) })),
     { label: 'Other universes · lateral drive (invented)', aliases: ['Paralleluniversum', 'Parallel universe', 'Fifth axis'], run: () => { if (!craft.on && !onSurface && !lateral.away) setShip(true); lateral.toggle(); } },
     { label: 'Other histories of the Earth (invented)', aliases: ['Histories', 'Alternate history', 'Dinosaurs', 'Purple Earth', 'Snowball Earth', 'Zeitverlauf', 'Alternative Geschichte'], run: () => { if (!craft.on && !onSurface) setShip(true); if (lateral.on) lateral.close(); if (!histories.on) histories.toggle(); } },
     { label: 'The Universe That Forgot Itself · two probe families meet (invented)', aliases: ['Encounter', 'Probe families', 'Sonden', 'Ember and Tide'], run: () => startEncounter().catch(() => {}) },
+    { label: 'Milky Way × Andromeda · the collision, particle by particle', aliases: ['Galaxy collision', 'Collision', 'Andromeda collision', 'Milkomeda', 'N-body', 'Galaxienkollision', 'Kollision'], run: () => collide() },
+    { label: 'Phobos · torn into a ring around Mars', aliases: ['Rings of Mars', 'Roche limit', 'Marsring', 'Phobos ring'], run: () => phobos() },
     { label: 'Oops · delete the Sun (or put it back)', aliases: ['Ups', 'Oops'], run: () => oops() },
     { label: 'Terraform Mars (invented)', aliases: ['Mars bewohnbar machen', 'Terraforming', 'Green Mars'], run: () => toMars() },
     { label: 'Deliver a pizza to the black hole (invented, with real clocks)', aliases: ['Pizza', 'Pizza delivery', 'Pizza liefern', 'Schwarzes Loch'], run: () => pizza.start() },
     { label: 'Life of the Sun · until it is a red giant', aliases: ['Life of the Sun', 'Red giant', 'Roter Riese', 'Sonne altern', 'Stellar evolution'], run: () => sunLife(true) },
     { label: 'Planet billiards · fling planets at each other', aliases: ['Billiards', 'Billard', 'Planeten-Billard', 'Fling'], run: () => billiards(true) },
     { label: 'Pluto’s revenge (invented)', aliases: ['Pluto’s revenge', 'Revenge'], run: () => plutosRevenge() },
+    ...(LOW ? [] : [['high', 'High'], ['standard', 'Standard']].filter(([k]) => k !== LEVEL).map(([k, n]) => ({ label: `Graphics: ${n}${k === 'high' ? ' · for a graphics card of its own' : ' · for phones and laptops'} (loads the page anew)`, aliases: ['Graphics', 'Quality', 'Grafik', 'Qualität'], run: () => chooseLevel(k) }))),
+    { label: 'Frame rate · how smoothly this runs here', aliases: ['FPS', 'Frame rate', 'Performance', 'Bildrate', 'Ruckeln'], run: () => smoothness.open() },
     { label: 'Forget me · the city peoples lose their memory of you', aliases: ['Forget me', 'Delete memory'], run: () => forgetMe() },
     ...(meetKey ? [{ label: 'Where everybody is · other visitors in the universe', aliases: ['Players', 'Visitors', 'Who is where'], run: () => playerMap.open() }] : []),
     ...ODDITIES.map(o => ({ label: 'Go to ' + o.title, name: o.name, aliases: [o.title, ...o.aliases], secret: !o.listed,
@@ -1236,7 +1495,7 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
       planet = item.system.planets.find(p => p[0] === suffix);
     }
     if (planet) params.exo = true;
-    setFocus(item?.name ?? name, item);
+    setFocus(item?.name ?? name, item); if (item) showPick(item);
     if (planet?.[1]) {
       trackedPlanet = { host: item, planet };
       flyTo = Math.max(0.01, planet[1] * 0.4) * AU_KPC;
@@ -1256,6 +1515,9 @@ const fmtLy = (l) => (l < 1e-9 ? `${Math.round(l * 9.4607e12).toLocaleString('en
 const nines = (b) => { const n = Math.floor(-Math.log10(1 - b)); return n > 14 ? '1 − 10⁻¹⁵' : b.toFixed(Math.max(3, n + 2)); };
 const fmtSpeed = (i) => (i.warp ? `${i.c < 100 ? i.c.toFixed(1) : i.c < 1e6 ? Math.round(i.c).toLocaleString('en') : i.c.toExponential(1)} c` : `${i.beta < 0.99 ? i.beta.toFixed(3) : i.gamma > 1e5 ? `(1 − ${(0.5 / (i.gamma * i.gamma)).toExponential(1)})` : nines(i.beta)} c`);
 const meter = fpsMeter();
+const smoothness = createPerformance({ renderer, name: glName, level: LEVEL, resized: () => dispatchEvent(new Event('resize')),
+  place: () => (frontier ? 'Beyond the Frontier' : onSurface ? `on foot, ${surface?.placeName ?? '?'}` : `${craft.on ? 'on board' : 'space'}, ${solar.owns ? solar.focusName : realFocus?.name ?? params.focus}`), more: () => (onSurface && surface ? { detail: surface.detail } : {}) });
+if (query.has('fps')) setTimeout(() => smoothness.open(true), 0);
 let effSpeed = 0, lastPoolT = 0, hudTick = 0;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const rows = (list) => `<table>${list.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table>`;
@@ -1272,8 +1534,11 @@ function fillCredits() {
     <p>Galaxies and quasars beyond the neighbourhood: <a href="https://www.sdss.org/" target="_blank" rel="noopener">Sloan Digital Sky Survey</a>, Data Release 17. Microwave background: NASA / WMAP Science Team (nine-year map).</p>
     <p>Milky Way band: NASA/Goddard Space Flight Center Scientific Visualization Studio, <a href="https://svs.gsfc.nasa.gov/4851" target="_blank" rel="noopener">Deep Star Maps 2020</a>.</p>
     <p>Photographs (CC BY 4.0): ${sky.photoCredits.map((p) => `<a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.name)}</a> – ${esc(p.credit)}`).join('; ')}.</p>
-    <p>The Earth: NASA <a href="https://visibleearth.nasa.gov/collection/1484/blue-marble" target="_blank" rel="noopener">Blue Marble</a>; heights from <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (NASA, NOAA, USGS; EU-DEM, produced using Copernicus data and information funded by the European Union); coastlines: Natural Earth. Würzburg: buildings © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, Overture Maps Foundation (ODbL); land cover © ESA WorldCover 2021 (CC BY 4.0); contains modified Copernicus Sentinel data 2025. Grossglockner: heights © offene Daten Österreichs, Digitales Geländemodell (CC BY 3.0 AT); roads and land cover as in Würzburg; contains modified Copernicus Sentinel data 2023.</p>
+    <p>The Earth: NASA <a href="https://visibleearth.nasa.gov/collection/1484/blue-marble" target="_blank" rel="noopener">Blue Marble</a>; heights from <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (NASA, NOAA, USGS; EU-DEM, produced using Copernicus data and information funded by the European Union); coastlines: Natural Earth. Würzburg: buildings © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, Overture Maps Foundation (ODbL), and their measured shapes: Bayerische Vermessungsverwaltung – <a href="https://www.geodaten.bayern.de" target="_blank" rel="noopener">www.geodaten.bayern.de</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, changed); land cover © ESA WorldCover 2021 (CC BY 4.0); contains modified Copernicus Sentinel data 2025. Grossglockner: heights © offene Daten Österreichs, Digitales Geländemodell (CC BY 3.0 AT); roads and land cover as in Würzburg; contains modified Copernicus Sentinel data 2023.</p>
     <p>Mars: heights from the laser altimeter MOLA on Mars Global Surveyor (NASA/GSFC), colours from the Viking orbiters (NASA/JPL), both as published by <a href="https://astrogeology.usgs.gov/" target="_blank" rel="noopener">USGS Astrogeology</a>.</p>
+    <p>Earth from space: land © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, changed), over NASA's Blue Marble; clouds of 20 March 2026 from NOAA's weather satellite mosaic GMGSI; lights at night: VIIRS, Light Every Night, World Bank and NOAA (CC BY 4.0, changed). Invented: the clouds near the poles, the finest detail of all clouds. Drawn larger than life: mountains (4 times as steep), the air (twice as thick), the height of the clouds.</p>
+    <p>Moons, dwarf planets and Mercury, from the same place: Moon (Clementine, Lunar Reconnaissance Orbiter), Mercury (MESSENGER), Phobos (Viking), Ceres (Dawn), Io, Europa, Ganymede and Callisto (Galileo, Voyager), Enceladus and Rhea (Cassini), Triton (Voyager 2), Pluto and Charon (New Horizons). Shapes are measured on the Moon, Mercury, Ceres, Pluto and Charon. Invented: the colours of the grey pictures (after published ones), what no probe has seen of Pluto, Charon and Triton, relief on the other moons, and everything smaller than a few kilometres. The relief of Mars is drawn 1.8 times too steep from space.</p>
+    <p>Jupiter, Saturn, Uranus and Neptune: NASA, ESA, <a href="https://archive.stsci.edu/hlsp/opal" target="_blank" rel="noopener">Hubble OPAL programme</a> (A. Simon), exposures of 2020 to 2022, laid out as maps for this page; Saturn's rings from the same exposures. Contrast is raised. Invented: Uranus' far south, Neptune's far north and Saturn south of its rings (nobody could see them then), a patch of Jupiter where a moon stood before it, the finest wisps of cloud and the finest ringlets.</p>
     <p class="note">The five large galaxies are a simulation. Everything else here is measured, and shown for today only.</p>`;
 }
 function updateHud() {
@@ -1291,6 +1556,12 @@ function updateHud() {
   }
   timeEl.textContent = sight.on ? (sight.home ? `The sky from ${sight.home.name}` : sight.horizon ? `${fmtUTC(sight.ms)} UTC` : 'The sky from Earth') : today ? 'Today' : `Today + ${fmtT(halo.t)}`;
   const want = Math.pow(10, params.speedExp);
+  if (collision.on) {
+    collision.show(); collision.held(params.paused); infoEl.innerHTML = ''; eventEl.textContent = performance.now() < toastUntil ? toastText : ''; const c = collision.state;
+    timeEl.textContent = c.ready ? `Today + ${fmtT(c.t)}` : 'Building two galaxies…';
+    speedEl.textContent = c.ready ? `${params.paused ? 'time stands still' : `up to ${want.toFixed(0)} million years per second`} · ${c.n.toLocaleString('en')} particles pull on each other, ${c.stars.toLocaleString('en')} stars · ${meter.fps.toFixed(0)} fps` : '';
+    return;
+  }
   const lag = !params.paused && effSpeed < 0.8 * want ? ` (running at ${effSpeed.toFixed(0)} – CPU limit)` : '';
   speedEl.textContent = (sight.on
     ? `${sight.horizon && !sight.home ? `${Math.abs(sight.lat).toFixed(2)}° ${sight.lat < 0 ? 'S' : 'N'}, ${Math.abs(sight.lon).toFixed(2)}° ${sight.lon < 0 ? 'W' : 'E'} · ` : ''}field of view ${earth.view.fov >= 1 ? earth.view.fov.toFixed(0) : earth.view.fov.toFixed(2)}°`
@@ -1468,7 +1739,8 @@ function fireLaser() {
 function shootOddity(o) {
   solar.shootOdd(o); endTrip(); LL().pilot.state.aim = -1;
   emitApi('destroyed', { body: ODDITIES[o].name, moons: [] });
-  toast(o === 0 ? 'You shot the Roadster. The warranty does not cover lasers. Starman kept both hands where you could see them. R brings everything back.'
+  toast(ODDITIES[o].sat ? `You shot ${ODDITIES[o].title}. The ground station will spend a week looking for the mistake in its own software. R brings everything back.`
+    : o === 0 ? 'You shot the Roadster. The warranty does not cover lasers. Starman kept both hands where you could see them. R brings everything back.'
     : 'You destroyed Russell’s teapot. Now nobody can prove it was ever here. R brings everything back.', 10);
 }
 // Two ways to ruin the Solar system. From anywhere: the camera or the ship goes there first.
@@ -1477,6 +1749,7 @@ let prank = null;
 function atHome(run, chase = false) {
   if (!chase && !onSurface) moonChase.end();
   if (onSurface) { toast('Not while you are standing on something. Take off first.'); return false; }
+  visiting = null; pickCard.hide();
   if (craft.on) setShip(false);
   if (sight.on) setEarth(false);
   if (solar.owns) { run(); return true; }
@@ -1506,6 +1779,23 @@ function sunLife(age) {
   atHome(go);
   return tell();
 }
+// Phobos torn into a ring (src/solar/phobos.js)
+const phobosPanel = createPhobosPanel(document.getElementById('phobos'), { end: () => phobos(false), again: () => phobos(true), hold: () => { params.paused = !params.paused; pause.manual(); } });
+function phobos(on = true) {
+  if (!on) return solar.phobos(false);
+  if (onSurface) { toast('Not while you are standing on something. Take off first.'); return false; }
+  if (solar.swarmActive) { toast('Switch off the satellite swarm first: it would not survive this.'); return false; }
+  atHome(() => { solar.terraform(0, 0); solar.stopAging(); solar.resetSim(); params.paused = false; pause.manual(); if (!solar.phobos(true)) toast('Mars or Phobos is missing. Press R to put everything back.', 6); });
+  return true;
+}
+solar.askPhobos = () => phobos();
+solar.onPhobos = (e) => {
+  if (e.what === 'failed') toast(`Phobos could not be calculated here (${e.message}).`, 9);
+  if (e.what === 'heap') toast('Look closer: Phobos is a heap of boulders, and little holds it together.', 6);
+  if (e.what === 'breaks') toast('Mars pulls harder on the near side than on the far side. Phobos gives way.', 6);
+  if (e.what === 'done') toast('Mars has rings. It took fifty million years, or one coffee.', 7);
+  emitApi('phobos', e);
+};
 function plutosRevenge() { return atHome(() => { if (solar.revenge()) emitApi('revenge', { body: 'Pluto', target: 'Earth' }); }); }
 const oopsBtn = document.getElementById('oops');
 oopsBtn.onclick = (e) => { oops(); if (e.detail) oopsBtn.blur(); };
@@ -1534,7 +1824,7 @@ cueBtn.onclick = (e) => { billiards(); if (e.detail) cueBtn.blur(); };
 rackBtn.onclick = (e) => { solar.resetSim(); solar.table(); toast('Every planet is back where it is today.'); if (e.detail) rackBtn.blur(); };
 for (const b of [cueBtn, rackBtn]) b.onkeydown = (e) => { if (e.code === 'Space') e.stopPropagation(); };
 function showBilliards() {
-  const show = solar.owns && !craft.on && !onSurface && !sight.on && !solar.swarmActive && !solar.aging, on = solar.billiards.on;
+  const show = solar.owns && !craft.on && !onSurface && !sight.on && !solar.swarmActive && !solar.aging && !solar.tearBusy, on = solar.billiards.on;
   if (cueBtn.hidden === show) cueBtn.hidden = !show;
   if (rackBtn.hidden === (show && solar.billiards.thrown)) rackBtn.hidden = !rackBtn.hidden;
   if (cueBtn.getAttribute('aria-pressed') !== String(on)) { cueBtn.setAttribute('aria-pressed', String(on)); }
@@ -1554,6 +1844,42 @@ function blowUpBody(i) {
 // The last metres by hand (src/game): offered as soon as the place to land is known, for whoever asks. Without that the ship lands itself, as ever
 const progress = createProgress({ storage: () => window.localStorage }), landerPanel = createLanderPanel(document.getElementById('lander'));
 const byHand = { get hand() { return craft.local && !onSurface ? surface?.descent.hand : null; }, get flying() { return !!this.hand?.flying; }, get armed() { return !!this.hand?.armed; }, get offered() { return !!this.hand && surface.descent.canLandByHand; } };
+// Expedition into the unknown (src/game/expedition.js): the same flying, landing and walking as ever, with a price and a purpose
+const expedition = createExpedition({ kept: progress.expedition, save: progress.save });
+const office = createExpeditionPanel({ gauge: document.getElementById('trip-gauge'), sheet: document.getElementById('expedition'), exp: expedition, host: { launch: () => setOut(), giveUp: () => expedition.giveUp(), changed: () => {} } });
+Object.defineProperty(expedition, 'hold', { get: () => office.on || ideas.on });       // (nobody loses air while reading)
+const inLy = (it) => (it?.isSun || !it?.local ? [0, 0, 0] : Array.from(it.local, (v) => v * 3.26156));
+function placeOf(layer, i) {
+  const L = layer === 'exo' ? exoLayer : solar, o = L.bodyAU(0, new THREE.Vector3()), b = L.bodyAU(i, new THREE.Vector3()).sub(o); return { star: layer === 'exo' ? exoHost.name : 'Sun', body: layer === 'exo' ? exoLayer.name(i) : BODIES[i].name, au: b.toArray(), ly: layer === 'exo' ? inLy(exoHost) : [0, 0, 0] };
+}
+const escapeKmS = (g, layer, i) => Math.sqrt(2 * g * (layer === 'exo' ? exoLayer : solar).radiusAU(i) * AU_M) / 1000;
+// from the edge of the page into the first orbit, or on with the trip that waits
+function setOut() {
+  if (expedition.on) return true; if (vr.state.presenting || frontier) return false; afresh(); setShip(true); if (!craft.on) return false; besideBody(solar.EARTH, 1.45, 0.4);
+  if (!expedition.resume()) expedition.start(placeOf('sun', solar.EARTH)); refreshGui(); return true;
+}
+function touchedDown(layer, i, spec, grade = null) {
+  if (!expedition.on || lateral.away || histories.away) return; expedition.land(placeOf(layer, i), { name: spec.name ?? bodyName(i), tempK: spec.tempK, pressureBar: spec.pressureBar || 0, g: spec.g, esc: escapeKmS(spec.g, layer, i) }, grade);
+}
+const NEWS = {
+  start: () => (touch?.on ? 'Off you go. Tap a world and fly there; the gauge says what it costs.' : 'Off you go. Click a world and press J to fly there; the gauge says what it costs.'), resume: () => 'Back on duty. The ship flew home in the meantime, and the fuel for that is gone.',
+  tow: (e) => `Out of fuel. The towing service came${e.lost ? `, and took your ${e.lost} ${e.lost === 1 ? 'find' : 'finds'} as payment` : ''}. They left you 40 units and a leaflet.`, leak: (e) => `The landing cost you ${Math.round(e.leak)} units of fuel. They are now part of the landscape.`,
+  over: () => 'Expedition called off. Officially, it never happened.',
+};
+function questFrame(dt) {
+  if (!(onSurface && surface?.active)) for (let e; (e = expedition.next());) { const { what, ...more } = e; tripNews(what, more); }
+  const st = craft.local && !onSurface ? LL().pilot.state : null; let to = null;
+  if (expedition.on && craft.on && !onSurface) {
+    const layer = craft.local === 'exo' ? 'exo' : 'sun';
+    if (st?.aim > 0 && st.aim < LL().sim.n) { const p = placeOf(layer, st.aim), L = LL(), g = layer === 'exo' ? exoLayer.world(st.aim)?.g : null, home = p.star === 'Sun' && p.body === 'Earth', esc = g ? escapeKmS(g, layer, st.aim) : Math.sqrt(2 * L.sim.mass[st.aim] * gravity.GM_SUN / (L.radiusAU(st.aim) * AU_M)) / 1000; to = { name: p.body, there: legCost(expedition.from, p), back: home ? 0 : liftCost(esc) + legCost(p, expedition.home) }; }
+    else if (course?.it?.local && !course.it.isSun) { const p = { star: course.it.name, body: '', au: [0, 0, 0], ly: inLy(course.it) }; if (p.star !== expedition.from.star) to = { name: p.star, there: legCost(expedition.from, p), back: legCost(p, expedition.home) }; }
+  }
+  office.update(dt, onSurface && surface?.active ? 'foot' : craft.on && !onSurface ? 'ship' : null, to);
+}
+function tripNews(what, more) {
+  if (what === 'home') setTimeout(() => { if (!expedition.open && onSurface) office.show(more); }, 3200); else if (NEWS[what]) toast(NEWS[what](more), 7);
+  emitApi('expedition', { what, ...more });
+}
 let offered = false;
 function landByHand(on) {
   const h = byHand.hand; if (!h) return false; const pl = LL().pilot;
@@ -1578,6 +1904,7 @@ function handlePilot(ev) {
     if (marks) { const kept = progress.landed(`${layer === 'exo' ? exoHost.name : 'Sun'}/${body}`, marks); text = verdict(marks, kept, body, progress.summary.worlds); game = { grade: marks.grade, points: marks.points, sinkMs: +marks.sink.toFixed(2), driftMs: +marks.drift.toFixed(2), offM: +marks.off.toFixed(1), fuel: +marks.fuel.toFixed(2), bumps: marks.bumps, record: kept.record, first: kept.first }; }
     emitApi('land', { body, system: exoHost?.name ?? 'Sun', ...(game && { byHand: game }) });
     onSurface = { layer, body: ev.body, up: ev.up, u: d.spec.ground.frame.u0, spec: null };
+    touchedDown(layer, ev.body, d.spec, marks?.grade ?? null);
     pack(); onSurface.spec = d.touchdown(text); onFoot();
   }
 }
@@ -1595,7 +1922,7 @@ function planetFor(layer, i) {
       const { lat, lon } = siteLatLon(u), goal = placeInReach(lat, lon - 180), here = placeNear(lat, lon - 180); if (!goal || measured?.dir !== goal.dir) return goal && measuring ? undefined : null;
       if (goal.open && here) return { u };             // (in the mountains there is room everywhere)
       const s = placeStart(measured, lat, lon - 180); return { u: onMap(s.lat, s.lon) };
-    } : !exo && i === solar.MARS ? () => (solar.marsReady ? null : undefined) : null,      // (nobody lands on Mars before its map is there)
+    } : !exo && i === solar.MARS ? () => (solar.marsReady ? null : undefined) : !exo ? () => (solar.waiting(i) ? undefined : null) : null,      // (nobody lands on a mapped world before its map is there)
     spec(frame, landing, map) {
       const up = unit(frame.O), more = { tally, map, frame, ...(exo && { host: exoHost.name, sunName: exoHost.name, sunColor: exoLayer.starColor() }) };
       if (earth && measured && !landing) {        // seen from the air: the measured ground in its true colours
@@ -1648,7 +1975,7 @@ function descend(dt) {
 // the measured ground that is nearest to the ship, once it comes near enough for it to be seen
 function measureBelow(p, rel, back) {
   const d = surface.descent, u = unit(back.map((r) => r[0] * rel[0] + r[1] * rel[1] + r[2] * rel[2])), { lat, lon } = siteLatLon(u), goal = placeInReach(lat, lon - 180, 170000);
-  if (!goal || measuring || d.landing) return; if (measured?.dir === goal.dir) { d.setPlace(measured); const s = placeStart(measured, lat, lon - 180), o = offsetFrom(measured, s.lat, s.lon); loadHouses(measured, o.x, o.z, 1500); return; }
+  if (!goal || measuring || d.landing) return; if (measured?.dir === goal.dir) { d.setPlace(measured); const s = placeStart(measured, lat, lon - 180), o = offsetFrom(measured, s.lat, s.lon); loadHouses(measured, o.x, o.z, 1500); if (!LOW) { loadShapes(measured, o.x, o.z, 1500); loadGardens(measured, o.x, o.z, 1500); } return; }
   measure(goal.dir).then((q) => { if (q && surface.descent.planet === p && !d.landing) d.setPlace(q); });
 }
 let heldAt = null, warned = false;
@@ -1659,9 +1986,9 @@ function endDescent() {
 }
 // On foot at once, without a flight. u: the place on the body's map; token: whoever goes elsewhere in the meantime wins
 async function landOn(i, u, layer = craft.local === 'exo' ? 'exo' : 'sun', { token = {}, top = null, view = null } = {}) {
-  landing = token; solar.stopAging();
+  landing = token; visiting = null; solar.stopAging();
   const { lat, lon } = siteLatLon(u), near = layer === 'sun' && i === solar.EARTH ? placeNear(lat, lon - 180) : null;
-  const [place] = await Promise.all([near && measure(near.dir).then(async (p) => { if (p) { const o = offsetFrom(p, lat, lon - 180); await loadHouses(p, o.x, o.z, 1500); } return p; }), layer === 'sun' && (i === solar.EARTH ? solar.earthMaps : i === solar.MARS && solar.marsMaps), readySurface()]);
+  const [place] = await Promise.all([near && measure(near.dir).then(async (p) => { if (p) { const o = offsetFrom(p, lat, lon - 180); await Promise.all([loadHouses(p, o.x, o.z, 1500), LOW ? null : loadShapes(p, o.x, o.z, 1200), LOW ? null : loadGardens(p, o.x, o.z, 1700)]); } return p; }), layer === 'sun' && (i === solar.EARTH ? solar.earthMaps : i === solar.MARS ? solar.marsMaps : solar.mapped(i)), readySurface()]);
   if (token !== landing || onSurface) return;
   const L = layer === 'exo' ? exoLayer : solar;
   endDescent(); L.settle(); L.hold = true; heldAt = L.sim.t + (L.t ?? 0);
@@ -1669,7 +1996,7 @@ async function landOn(i, u, layer = craft.local === 'exo' ? 'exo' : 'sun', { tok
   if (top) { const f = spec.ground.frame, [x, , z] = f.at(top.u), d = Math.hypot(x - f.x0, z - f.z0); spec.view = { yaw: Math.atan2(f.x0 - x, f.z0 - z), pitch: 0.5 * Math.atan((top.m - spec.ground.field.height(u)) / d) }; }
   if (view) spec.view = view;
   onSurface = { layer, body: i, up: unit(spec.ground.frame.O), u: spec.ground.frame.u0, spec };   // (a city's ground begins at the nearest plaza)
-  pack(); surface.enter(spec); onFoot();
+  touchedDown(layer, i, spec); pack(); surface.enter(spec); onFoot();
 }
 // On foot above one of the towns in the measured country west of Würzburg, by day
 async function toTown(name) {
@@ -1725,8 +2052,8 @@ const visitors = meetKey ? createVisitors({
 // ahead while one looks at the planets, the ground does not change with it, and only the light may differ between visitors
 function asEverybodySees(layer) {
   const L = layer === 'exo' ? exoLayer : solar, s = L.sim; if (s.gMult !== undefined && s.gMult !== 1) return false;
-  for (let i = 0; i < s.n; i++) if (!s.defs[i].guest && (!s.alive[i] || (s.massMult?.[i] ?? 1) !== 1)) return false;
-  return layer === 'exo' || (!solar.sunGone && !solar.angry && !solar.aging && !solar.billiards.thrown && !solar.terra && solar.terraTo === null && !histories.away);
+  if (!untouched(s)) return false;
+  return layer === 'exo' || (!solar.sunGone && !solar.angry && !solar.aging && !solar.billiards.thrown && !solar.terra && solar.terraTo === null && !solar.tearing && !histories.away);
 }
 if (visitors) {
   const f = gui.addFolder('Other visitors (private)'), v = { on: visitors.on, gesture: '–', invite: () => visitors.share(), who: () => playerMap.open() };
@@ -1887,14 +2214,16 @@ async function rebuildMars(g) {
 }
 const marsHere = () => (onSurface ? onMars() : craft.on ? craft.local === 'sun' && solar.pilot.state.nearest === solar.MARS && solar.pilot.state.alt < 40 * solar.radiusAU(solar.MARS) : solar.owns && !sight.on && solar.focusName === 'Mars');
 const marsPanel = createTerraformPanel({ root: document.getElementById('terraform'), host: {
-  near: marsHere, ready: () => solar.canTerraform, year: () => solar.terra?.year ?? 0, to: () => solar.terraTo,
+  near: marsHere, ready: () => solar.canTerraform && !solar.tearBusy, year: () => solar.terra?.year ?? 0, to: () => solar.terraTo,
   go(year, how) { if (how === 'drag') { if (!onSurface) terraform(year, 0); } else if (how !== 'drop') terraform(year); else if (onSurface) terraform(year); },
   stop() { terraform(solar.terra?.year ?? 0, 0); },
 } });
-async function marsOnFoot(at) {   // at: { lat, lon }, or what works it out once the maps are there
-  leaveSurface(); if (craft.on) setShip(false); if (sight.on) setEarth(false); const token = landing = {}; ensureToday(); await Promise.all([solar.marsMaps, readySurface()]);
+const marsOnFoot = (at) => worldOnFoot(solar.MARS, at);
+// On foot at a latitude and longitude of a world that has real maps. at: { lat, lon }, or what works it out once they are there
+async function worldOnFoot(i, at) {
+  leaveSurface(); if (craft.on) setShip(false); if (sight.on) setEarth(false); const token = landing = {}; ensureToday(); await Promise.all([i === solar.MARS ? solar.marsMaps : solar.mapped(i), readySurface()]);
   const { lat, lon } = typeof at === 'function' ? at() : at;
-  if (token === landing && solar.sim.alive[solar.MARS]) { if (!solar.owns) solar.take(new THREE.Vector3(1, 1, 1)); await landOn(solar.MARS, onMap(lat, lon), 'sun', { token }); }
+  if (token === landing && solar.sim.alive[i]) { if (!solar.owns) solar.take(new THREE.Vector3(1, 1, 1)); await landOn(i, onMap(lat, lon), 'sun', { token }); }
 }
 function toMars() { if (!marsHere()) { if (onSurface) leaveSurface(); landing = null; if (craft.on) setShip(false); if (sight.on) setEarth(false); setFocus('Mars'); } marsPanel.open(); }
 
@@ -2013,20 +2342,20 @@ function forgetMe() {
   toast(gone ? 'Forgotten. The peoples of the cities look at you with friendly, empty curiosity. Nothing about you is left in this browser\'s memory of them.' : 'They have forgotten you for now, but this browser did not let the stored memory be deleted.', 7);
   return gone;
 }
-const readySurface = () => (surfaceLoading ??= import('../surface/surface.js').then((m) => (surface = m.createSurface({ renderer, hud: surfaceHud, low: LOW, minds, voice, visitors, ...(PHONE && { texSize: 512, cloudSize: { width: 1920, height: 576 } }) }))));   // a small screen, and less memory
+const readySurface = () => (surfaceLoading ??= import('../surface/surface.js').then((m) => (surface = m.createSurface({ renderer, hud: surfaceHud, low: LOW, minds, voice, visitors, expedition, ...(PHONE && { texSize: 512, cloudSize: { width: 1920, height: 576 } }) }))));   // a small screen, and less memory
 function pack() {
   surface.inventory.length = 0; surface.inventory.push(...carrying);
   if (surface.tally) Object.assign(surface.tally, tally);
 }
 function onFoot() {
-  solar.hideLabels(); exoLayer?.hideLabels(); labelRoot.style.display = 'none';
+  solar.hideLabels(); exoLayer?.hideLabels(); labelRoot.style.display = 'none'; pickCard.hide(); visiting = null;
   document.body.classList.add('surface');
   showMode();
 }
 function leaveSurface() {
   if (!onSurface) return null;
   const where = onSurface;
-  unpack(); surface.leave();
+  expedition.lift(); unpack(); surface.leave();
   onSurface = null; endDescent();
   labelRoot.style.display = params.labels ? '' : 'none';
   document.body.classList.remove('surface');
@@ -2037,7 +2366,7 @@ function unpack() { carrying = [...surface.inventory]; if (surface.tally) Object
 function liftOff() {
   const { layer, body: i } = onSurface, d = surface.descent, at = d.liftoff(), L = layer === 'exo' ? exoLayer : solar;
   if (document.pointerLockElement) document.exitPointerLock();      // the pilot steers with the free mouse
-  unpack(); surface.alone(); surface.inventory.length = 0; onSurface = null;
+  expedition.lift(); unpack(); surface.alone(); surface.inventory.length = 0; onSurface = null;
   labelRoot.style.display = params.labels ? '' : 'none'; document.body.classList.remove('surface');
   if (sight.on) setEarth(false);
   if (layer === 'sun' && !solar.owns) solar.take(new THREE.Vector3(1, 1, 1));
@@ -2051,10 +2380,12 @@ function liftOff() {
 function handleSurface(ev) {
   if (!ev) return;
   if (ev.type === 'takeoff' && ev.soft) liftOff();
+  else if (ev.type === 'expedition') { const { type, what, ...more } = ev; tripNews(what, more); }
   else if (ev.type === 'mountains') toMountains();
   else if (ev.type === 'summit') { const { type, ...top } = ev; emitApi('summit', { body: bodyName(onSurface.body), ...top }); }
   else if (ev.type === 'takeoff') { const w = leaveSurface(); resumeShipAt(w); emitApi('takeoff', { body: bodyName(w.body) }); }
   else if (ev.type === 'jump') { const { type, ...jump } = ev; emitApi('jump', { body: bodyName(onSurface.body), ...jump }); }
+  else if (ev.type === 'rammed') emitApi('rammed', { body: bodyName(onSurface.body), car: ev.car, speedKmh: ev.speedKmh });
   else if (ev.type === 'remark') { const { type, ...said } = ev; emitApi('remark', { body: bodyName(onSurface.body), ...said }); }
   else if (ev.type === 'caught' || ev.type === 'kidnap') { const { type, ...what } = ev; emitApi(type, { body: bodyName(onSurface.body), ...what }); }
   else if (ev.type === 'lift') emitApi('lift', { body: bodyName(onSurface.body), to: ev.to });
@@ -2086,7 +2417,7 @@ function resumeShipAt({ layer, body: i, up }) {
 // the astronaut's day starts in Würzburg, next to the ship, with a crate for Mars
 // to: another place on the Earth, { lat, lon } in degrees
 async function startOnEarth(to = null, { day = false } = {}) {   // day: not at night, the clock is put forward for that
-  solar.stopAging();
+  visiting = null; solar.stopAging();
   if (craft.on) setShip(false);
   if (sight.on) setEarth(false);
   const token = landing = {};
@@ -2114,8 +2445,8 @@ const moonChase = createChase({
 });
 solar.eclipseFolder.add({ go: () => moonChase.start() }, 'go').name('Chase the Moon’s shadow');
 function surfaceFrame(dt) {
-  landerPanel.update(null);
-  showOops(); showBilliards(); marsTime(dt); marsPanel.update(); if (!onSurface || !surface.active) return;
+  landerPanel.update(null); questFrame(dt);
+  showOops(); showBilliards(); marsTime(dt); marsPanel.update(); phobosPanel.update(null); if (!onSurface || !surface.active) return;
   if (onEarth()) moonChase.ground(dt); else { surface.setEclipse(null); moonChase.space(); }
   const ev = surface.update(dt);
   handleSurface(ev);
@@ -2234,26 +2565,27 @@ async function startFrontier() {
 }
 function frame(now, xrFrame) {
   if (frontier) {
-    const dt = Math.min(.1, Math.max(0, (now - last) / 1000));
-    last = now;
+    const r = now - last, dt = Math.min(.1, Math.max(0, r / 1000));
+    last = now; smoothness.tick(r, false);
     HDR.used = !!picture; picture?.begin();
     frontier.render(dt);
     picture?.end({ time: now / 1000 });
     return;
   }
   encounter.check();
-  if (onSurface && surface?.active) { const r = now - last; last = now; meter.tick(r); surfaceFrame(Math.min(r / 1000, 0.1)); return; }
+  if (onSurface && surface?.active) { const r = now - last; last = now; meter.tick(r); smoothness.tick(r, false); surfaceFrame(Math.min(r / 1000, 0.1)); return; }
   if (onSurface) { last = now; return; } // still loading the surface
   vr.begin();
   HDR.used = !!picture && !vr.state.presenting;
   const raw = now - last; last = now;
-  meter.tick(raw);
-  showOops(); showBilliards();
+  meter.tick(raw); smoothness.tick(raw, !LOW && !vr.state.presenting && !solar.painting && now > 15000);
+  showOops(); showBilliards(); phobosPanel.update(solar.owns && !craft.on && !sight.on ? solar.phobosShow : null, params.paused);
   const dtReal = Math.min(raw / 1000, 0.1);
   exo?.advance(dtReal, craft.on);
   bursts.update(dtReal, camera);
-  const galaxyRunning = ready && orbitOwner(solar.owns, params.paused, sight.on, craft) === 'galaxy';
-  if (galaxyRunning) {
+  const galaxyRunning = (ready || collision.ready) && orbitOwner(solar.owns, params.paused, sight.on, craft) === 'galaxy';
+  collision.frame(dtReal, { running: galaxyRunning, speed: Math.pow(10, params.speedExp) });
+  if (galaxyRunning && !collision.on) {
     const speed = Math.pow(10, params.speedExp);
     wanted = Math.min(wanted + dtReal * speed, Math.max(speed * 0.15, 2));
     realAcc += dtReal;
@@ -2261,7 +2593,7 @@ function frame(now, xrFrame) {
     mwWanted = Math.min(mwWanted + dtReal * speed, Math.max(speed * 0.15, 2));
     if (mw.ready && halo.t < 3500 && !mw.busy) { mw.step(mwWanted); mwWanted = 0; }
     if (realAcc > 0.5) { effSpeed = (pool.t - lastPoolT) / realAcc; lastPoolT = pool.t; realAcc = 0; }
-  } else if (ready) { lastPoolT = pool.t; realAcc = 0; }
+  } else if (ready && !collision.on) { lastPoolT = pool.t; realAcc = 0; }
 
   // the Sun rides along with the Milky Way; the real sky fades once the simulation has left today
   sunWorld.copy(gal[iMW].pos).add(SUNV);
@@ -2276,7 +2608,7 @@ function frame(now, xrFrame) {
   fadeNow = solarFade;
   const camSunAU = camera.position.distanceTo(sunWorld) / AU_KPC;
   if (solar.owns && (solarFade < 0.5 || sight.on || (craft.on && !craft.local))) releaseSolar();
-  else if (solar.owns && solar.cameraFromSun(tmpA).length() / SOLAR_U > RELEASE) { if (craft.local) leaveLocalShip(); else releaseSolar(true); }
+  else if (solar.owns && solar.cameraFromSun(tmpA).length() / SOLAR_U > RELEASE && !solar.withRock) { if (craft.local) leaveLocalShip(); else releaseSolar(true); }
   else if (craft.on && !craft.local && solarFade > 0.5 && !sight.on && camSunAU < TAKE) enterLocalShip();
   else if (!solar.owns && solarFade > 0.5 && !sight.on && !craft.on && camSunAU < TAKE && controls.target.distanceTo(sunWorld) < 0.1 * camSunAU * AU_KPC
     && (flyTo === null || focusPoint(tmpC).distanceTo(sunWorld) < 1e-9)) takeSolar(); // not while leaving for somewhere else
@@ -2301,7 +2633,7 @@ function frame(now, xrFrame) {
   if (craft.local === 'exo') {
     exoLayer.step(dtReal, viewFov);
     handlePilot(exoLayer.pilotEvent); if (onSurface) { surfaceFrame(dtReal); return; }
-    if (craft.local === 'exo' && exoLayer.shipFromStar(tmpA).length() > RELEASE) leaveExoShip();
+    if (craft.local === 'exo' && exoLayer.shipFromStar(tmpA).length() > RELEASE && !exoLayer.withRock) leaveExoShip();
   }
 
   let orbit = 1;
@@ -2314,6 +2646,7 @@ function frame(now, xrFrame) {
       // stars with planets are not always among the drawn ones, or stand at another measured distance there
       const known = exo && nearestKnown(starNear?.dPc);
       if (known) starNear = known;
+      if (deep?.nearest && deep.nearest.dPc < (starNear?.dPc ?? Infinity)) starNear = { ...deep.nearest.star, local: deep.nearest.star.local, dPc: deep.nearest.dPc };
       passing = !course && starNear && starNear.dPc * 206265 < PASSING ? starNear.host ?? hostOfStar(starNear) : null;
     }
     prevPos.copy(camera.position);
@@ -2362,6 +2695,7 @@ function frame(now, xrFrame) {
       tmpC.subVectors(camera.position, controls.target).applyAxisAngle(camera.up, -turn * 1.2 * dtReal).multiplyScalar(Math.exp(dolly * 1.5 * dtReal));
       camera.position.copy(controls.target).add(tmpC);
     }
+    cinemaFrame(dtReal);
     // "up": the planets' north near the Sun, the Milky Way's north from a light-year out
     const lg = Math.log(camSunAU), f = smooth(Math.log(RELEASE), Math.log(UP_TURNED), lg);
     setUp(tmpC.copy(ECL_UP).lerp(GAL_UP, f).normalize());
@@ -2371,7 +2705,7 @@ function frame(now, xrFrame) {
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   }
 
-  descend(dtReal); handFrame();
+  descend(dtReal); handFrame(); questFrame(dtReal);
   chase(); tripFrame();
   lateral.update(); minding(dtReal);
   lateral.update();
@@ -2384,7 +2718,9 @@ function frame(now, xrFrame) {
   const scale = pointScale(renderer, camera), pr = renderer.getPixelRatio();
   starMat.uniforms.uScale.value = scale; starMat.uniforms.uBright.value = params.brightness * simFade;
   starMat.uniforms.uMinPx.value = LOW ? 1.2 : 1.5 * pr;
-  if (points) points.visible = simFade > 0.002;
+  if (points) points.visible = simFade > 0.002 && !collision.ready;
+  collision.look({ camera, scale, brightness: params.brightness * simFade, minPx: LOW ? 1.2 : 1.5 * pr, visible: simFade > 0.002 });
+  const left = (b) => collision.ready && b.i > iM31;       // the small galaxies are not part of the collision
   const h = innerHeight, occupied = [], nearHole = (holeInfo?.r ?? Infinity) < 2000; // names would sit at their unbent places
 
   gal.forEach((b) => {
@@ -2392,7 +2728,7 @@ function frame(now, xrFrame) {
     const dist = camera.position.distanceTo(b.pos), px = (25 * scale) / dist / pr;
     b.glow.position.copy(b.pos);
     b.glow.scale.setScalar(dist * 0.05 * b.lum);
-    b.glow.material.opacity = galaxyVisibility(b.def.name) * 0.45 * params.brightness * simFade * Math.max(0, Math.min(1, 1.6 - px / 60)) * (1 - smooth(0.02, 0.2, rel.uBeta.value));
+    b.glow.material.opacity = (left(b) ? 0 : 1) * galaxyVisibility(b.def.name) * 0.45 * params.brightness * simFade * Math.max(0, Math.min(1, 1.6 - px / 60)) * (1 - smooth(0.02, 0.2, rel.uBeta.value));
     const arr = b.path.geometry.attributes.position.array;
     arr.set([b.pos.x, b.pos.y, b.pos.z], 0);
     for (let q = 0; q < b.count; q++) {
@@ -2401,7 +2737,7 @@ function frame(now, xrFrame) {
     }
     b.path.geometry.setDrawRange(0, b.count + 1);
     b.path.geometry.attributes.position.needsUpdate = true;
-    b.path.visible = params.paths && !sight.on && !craft.on && z < 0.005;
+    b.path.visible = params.paths && !collision.ready && !sight.on && !craft.on && z < 0.005;
 
     // labels of the simulated galaxies; hide one sitting on top of a bigger galaxy's label (e.g. the LMC next to
     // the Milky Way from afar), and the Milky Way's own when we are inside it
@@ -2409,7 +2745,7 @@ function frame(now, xrFrame) {
     if (rel.uBeta.value > 0) aberrateView(tmpB, rel.uBeta.value);
     tmpC.copy(tmpB).applyMatrix4(camera.projectionMatrix);
     const x = (tmpC.x * 0.5 + 0.5) * innerWidth, y = (-tmpC.y * 0.5 + 0.5) * h;
-    let show = params.labels && !nearHole && tmpB.z < 0 && Math.abs(tmpC.x) < 1.1 && Math.abs(tmpC.y) < 1.1;
+    let show = params.labels && !left(b) && !nearHole && tmpB.z < 0 && Math.abs(tmpC.x) < 1.1 && Math.abs(tmpC.y) < 1.1;
     if (show && b.i === iMW && (sight.on || (fadeNear > 0.5 && dist < 4))) show = false;
     if (show && sight.on && sight.horizon && tmpA.subVectors(b.pos, sunWorld).dot(tmpC.fromArray(eqToScene(earth.frame.up))) < 0) show = false;
     if (show && occupied.some((s) => Math.hypot(s[0] - x, s[1] + 8 - y) < 16)) show = false;
@@ -2417,6 +2753,11 @@ function frame(now, xrFrame) {
     b.el.style.display = show ? '' : 'none';
     if (show) b.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
   });
+  if (collision.ready) {
+    const [x, y, z] = collision.state.sun, el = collision.label; tmpC.set(x, z, -y).applyMatrix4(camera.matrixWorldInverse); const front = tmpC.z < 0; tmpC.applyMatrix4(camera.projectionMatrix);
+    el.hidden = !params.labels || !front || camera.position.distanceTo(controls.target) > 90 || camera.position.distanceTo(tmpB.set(x, z, -y)) > 90;      // (from afar it lies on the name of its galaxy)
+     el.style.transform = `translate(${((tmpC.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px,${((-tmpC.y * 0.5 + 0.5) * h).toFixed(1)}px)`;
+  }
   if (sky && sgr) {
     sky.world(sgr, holeWorld);
     const starR = realFocus && sky.starRadiusPc(realFocus);
@@ -2455,15 +2796,20 @@ function frame(now, xrFrame) {
   starViews?.update({ camera, sunWorld, focus: realFocus, fade: sight.on ? 0 : fadeNear, dt: dtReal });
   // the simulated galaxies hand over to their photo (today), and the Milky Way to its detailed model
   const shown = galViews ? galViews.update({ camera, fadeNear, fadeFar, visibility: galaxyVisibility, show: params.photos, pxScale: scale, pixelRatio: pr }) : {};
-  const mwWeight = mw.ready ? 1 - smooth(2500, 3500, t) : 0;
+  const mwWeight = mw.ready && !collision.ready ? 1 - smooth(2500, 3500, t) : 0;
   gal.forEach((b) => { const o = b.i === iMW ? mwWeight : shown[b.def.name] ?? 0; for (let k = 0; k < 3; k++) starMat.uniforms.uShow.value[3 * b.i + k] = (1 - o) * galaxyVisibility(b.def.name); });
   mw.update({ center: gal[iMW].pos, weight: mwWeight * simFade * galaxyVisibility(gal[iMW].def.name), brightness: params.brightness / 0.7, pxScale: scale, minPx: LOW ? 1.2 : 1.5 * pr, cameraDistKpc: dSunKpc });
   ensureSystem(realFocus);
   planetLabels = exo && sky ? exo.update({ focus: craft.on ? null : realFocus, camLocal: sky.state.camLocal, sunWorld, fade: fadeNear, show: params.exo, pixelRatio: pr, limit: sky.state.limit ?? 6.5,
     own: craft.on && (craft.local === 'exo' || exoAhead) && exoLayer.glow > 0.5 ? exoLayer.it : null }) : [];
+  if (deep && sky) {
+    deep.update({ camLocal: camPc(), sunWorld, goal: craft.on ? course?.it ?? exoHost ?? realFocus : realFocus, fade: sight.on || collision.on ? 0 : fadeNear, web: params.web, dt: dtReal,
+      pxScale: scale, pixelRatio: pr, brightness: params.brightness, limit: sky.state.limit ?? 6.5, minPx: LOW ? 1.2 : 1.5 * pr });
+  }
+  visitFrame(); pickFrame();
   sky?.update({ away: sight.on ? sight.home : null, standIn: holeInfo?.near ?? 0, galaxyVisibility, sunWorld, fadeNear, fadeFar, earth: sight.on, fov: camera.fov, brightness: params.brightness, pxScale: scale, pixelRatio: pr,
     show: { constellations: params.constellations, photos: params.photos, milkyway: params.milkyway, labels: params.labels && !nearHole && !planetBelow(), exo: params.exo }, hideSun: sunHidden,
-    beta: rel.uBeta.value, horizonUp: sight.on ? earthInfo.horizonUp : null, extra: params.labels ? [...(sight.on ? earthInfo.extra : []), ...planetLabels, ...sLabels] : null, occupied, focusItem: realFocus,
+    beta: rel.uBeta.value, horizonUp: sight.on ? earthInfo.horizonUp : null, extra: params.labels ? [...(sight.on ? earthInfo.extra : []), ...planetLabels, ...sLabels, ...(craft.local ? [] : deep?.names ?? [])] : null, occupied, focusItem: realFocus,
     discs: craft.local === 'exo' || exoAhead ? exoLayer.discs([]) : solarWasShown && solar.discs ? solar.discs([]) : null });
   // another star's system ahead (or around the free camera): drawn in its own pass, below
   const exoAt = followAhead(dtReal, fadeNear > 0.5 && !sight.on && !vr.state.presenting);
@@ -2588,18 +2934,19 @@ const { api, emit: emitApi } = createApi({
     return {
       mode: onSurface ? 'walk' : craft.local ? 'ship-local' : craft.on ? 'ship-interstellar' : sight.on ? 'earth-sky' : 'free',
       system: craft.local === 'exo' || onSurface?.layer === 'exo' ? exoHost?.name : craft.local === 'sun' || onSurface ? 'Sun' : null,
+      galaxy: solar.owns ? 'Milky Way' : (exoHost?.island ?? deep?.active)?.name ?? null,
       near: st && st.nearest >= 0 ? bodyName(st.nearest) : null,
       altKm: st ? st.alt * AU_KM : null, speedKmS: st ? st.speed * AU_KM : null, throttle: st?.throttle ?? null,
       onSurface: onSurface ? (onSurface.spec.name ?? bodyName(onSurface.body)) : null,
       // (on the Earth and on Mars degrees east of the prime meridian, elsewhere from the left edge of the globe's map)
       site: onSurface?.spec.site ? { what: onSurface.spec.site.what, ...(onSurface.spec.site.zone && { zone: onSurface.spec.site.zone }), name: onSurface.spec.site.name ?? null, lat: +onSurface.spec.site.lat.toFixed(2), lon: +(onSurface.spec.site.lon - (onSurface.spec.site.east ? 180 : 0)).toFixed(2) } : null,
-      universe: lateral.away, history: histories.away, encounter: encounter.state, pizza: pizza.state, mars: solar.terra && { ...solar.terra, sky: undefined, haze: undefined, glow: undefined },
+      collision: collision.tell(), phobos: phobosPanel.tell(solar.phobosShow), universe: lateral.away, history: histories.away, encounter: encounter.state, pizza: pizza.state, mars: solar.terra && { ...solar.terra, sky: undefined, haze: undefined, glow: undefined },
       sunGone: solar.sunGone, plutoAngry: solar.angry,
       focus: solar.owns && !craft.on ? solar.focusName : realFocus?.name ?? params.focus, carrying: [...(onSurface && surface ? surface.inventory : carrying)], tally: { ...tally, ...(onSurface && surface?.tally) },
       missions: MISSIONS.map((m) => ({ id: m.id, text: m.text, done: !!m.done })),
       gravity: api.gravity(), course: trip ? trip.name : course?.name ?? null,
       nearby: onSurface && surface ? surface.nearby(60).slice(0, 12) : null,
-      lander: byHand.hand?.state ?? null, landings: progress.summary,
+      lander: byHand.hand?.state ?? null, landings: progress.summary, expedition: expedition.open ? expedition.state : null,
       pets: (onSurface && surface?.pets) || null,
       rover: (onSurface && surface?.rover) || null,
       at: (onSurface && surface?.active && surface.at) || null,
@@ -2612,6 +2959,8 @@ const { api, emit: emitApi } = createApi({
   aim(name) { const i = apiBody(name); if (i < 0) { if (!craft.on || !sky?.find(name)) return false; setFocus(name); return true; } endTrip(); course = null; LL().pilot.aimAt(i, i >= LL().sim.n ? holdAt(i) : 0); return true; },
   throttle(v) { if (!craft.on || (!craft.local && craft.drive !== 'cruise')) return false; setThrottle(Math.max(-0.3, Math.min(1, v || 0))); return true; },
   travel: (name) => travel(sky?.find(name)?.name ?? name),
+  visit: (name) => visit(sky?.find(name)?.name ?? name),
+  pick(x, y) { const it = pickAt(x, y); if (it) showPick(it); return it && { name: it.name, kind: it.kind, distLy: (it.distPc ?? 0) * PC_LY, about: originOf(it).text }; },
   gravity() {
     if (onSurface) return { ms2: onSurface.spec.g, g: onSurface.spec.g / gravity.G_EARTH, sources: [{ name: onSurface.spec.name, ms2: onSurface.spec.g, share: 1 }], tidalMs2: null };
     const n = gravityNow; // plain JSON knows no Infinity: null is "no engine can hold you here"
@@ -2627,6 +2976,8 @@ const { api, emit: emitApi } = createApi({
     if (typeof how === 'boolean') { params.map = how; mapCtl.updateDisplay(); return true; }
     return !!(onSurface && surface?.zoomMap(how));
   },
+  expedition: (what) => (what === undefined ? expedition.state : what === true ? setOut() : what === false ? expedition.giveUp() : expedition.buy(what)),
+  performance: (on) => { if (on !== undefined) smoothness.open(!!on); return smoothness.report(); },
   byHand: (on) => landByHand(on),
   steer: (how) => byHand.hand?.control(how) ?? false,
   oops: (on) => oops(on),
@@ -2635,6 +2986,12 @@ const { api, emit: emitApi } = createApi({
   pizza: (on) => (on ? pizza.start() : pizza.cancel()),
   sunLife: (age) => sunLife(age),
   billiards: (on) => billiards(on),
+  phobos(on) { return on === undefined ? phobosPanel.tell(solar.phobosShow) : phobos(on); },
+  collision(way, on) {
+    if (way === undefined) return collision.tell();
+    if (way === false) return endCollision();
+    return ['origin', 'show', 'dark'].includes(way) ? collision.toggle(way, on) : collide(way);
+  },
   fling: (name, how) => fling(name, how),
   parallel: (w, how) => lateral.to(w, how),
   goHome: () => histories.home() || lateral.home(),
@@ -2649,7 +3006,7 @@ const { api, emit: emitApi } = createApi({
   emote: (what) => !!visitors?.emote(what),
   follow(name) { const p = [...(visitors?.live.everyone.values() ?? [])].find((q) => q.name === name), way = p && wayTo(p, knowPlaces); if (way) { followPlayer(way,p);return true; } if(p&&canLocate(p,knowPlaces)){ resolveWay(p,knowPlaces,visitors.live).then(to=>{if(to)followPlayer(to,p);else toast('That visitor could not be located.',5);});return true;} return false; },
   say: (text) => toast(text, 6),
-  standAt(lat, lon, body = 'Earth') { if (body === 'Mars') { const to = earthPoint({ lat, lon }); if (to) marsOnFoot(to); return !!to; } const town = typeof lat === 'string' && TOWNS.find((n) => n.toLowerCase().startsWith(lat.trim().toLowerCase() || '?')); if (town) { toTown(town); return true; } const to = earthPoint({ lat, lon }); if (!to) return false; leaveSurface(); startOnEarth(to); return true; },
+  standAt(lat, lon, body = 'Earth') { if (body !== 'Earth') { const i = solar.indexOf(body), to = i > 0 && BODIES[i]?.name in WORLDS && solar.sim.alive[i] ? earthPoint({ lat, lon }) : null; if (to) worldOnFoot(i, to); return !!to; } const town = typeof lat === 'string' && TOWNS.find((n) => n.toLowerCase().startsWith(lat.trim().toLowerCase() || '?')); if (town) { toTown(town); return true; } const to = earthPoint({ lat, lon }); if (!to) return false; leaveSurface(); startOnEarth(to); return true; },
   eclipse: (what) => (what === undefined ? moonChase.info() : what === false ? (moonChase.end(), true) : ['stand', 'space', 'glass', 'fast'].includes(what) ? moonChase.act(what) : moonChase.start(what)),
   findLife: () => goToLife(),
   mountains: () => toMountains(),
@@ -2660,6 +3017,8 @@ window.planetarium = api;
 // "What can I do here?" (src/ideas.js). Whoever picks something there gets it, whatever they are in the middle of: all of
 // it ends first, and the Solar system is as it stands today
 function afresh() {
+  expedition.pause(); office.hide(); pickCard.hide(); visiting = null; toastUntil = 0;
+  if (collision.on) endCollision();
   encounter.close(); greening++; growing = null; wantFrontier = false;      // also what is still loading
   pizza.cancel(); lateral.close(); histories.close();
   leaveSurface(); endDescent(); landing = null; prank = null;
@@ -2671,8 +3030,11 @@ function afresh() {
   if (sky) sceneToEq(camera.position.clone().sub(sunWorld).multiplyScalar(1000).toArray()).forEach((x, k) => { sky.state.camLocal[k] = x; }); // findLife() looks from here
   moonChase.end(); solar.stopAging(); solar.noSwarm(); solar.billiards.turn(false);
   ensureToday(); solar.resetParams();       // the date, and gravity and masses as they are
+  params.paused = false; pause.manual();    // whatever was held: what one picks shall move
 }
 const IDEA = {
+  expedition: () => { ideas.hide(); office.show(); },
+  collision: () => collide(),
   wuerzburg: () => startOnEarth(null, { day: true }),
   billiards: () => billiards(true),
   pizza: () => pizza.start(),
@@ -2697,7 +3059,8 @@ function sunnyMars() {
 }
 function startIdea(id) {
   if (!Object.hasOwn(IDEA, id) || frontier || vr.state.presenting) return false;
-  afresh(); IDEA[id](); refreshGui();
+  if (id !== 'expedition') afresh();        // (that one only opens its office: whoever is out stays out)
+  IDEA[id](); refreshGui();
   return true;
 }
 const ideas = createIdeas({ root: document.getElementById('ideas'), buttons: [...document.querySelectorAll('.ideas-button')], storage: () => window.localStorage, start: startIdea, fingers: () => !!touch?.on });
@@ -2705,13 +3068,13 @@ touch = createTouch({
   canvas: renderer.domElement, forced: query.has('touch') ? query.get('touch') !== '0' : null,
   move: (x, y) => { if (onSurface) surface?.stick(x, y); else byHand.hand?.stick(x, y); }, look: (dx, dy) => { if (onSurface) surface?.look(dx, dy); else byHand.hand?.turn(-0.006 * dx); },
   state() {
-    if (onSurface) { const c = surface?.active ? surface.can : {}; return { mode: surface?.rover?.driving ? 'drive' : 'walk', use: c.use, takeoff: c.takeoff, call: c.callrover, callship: c.callship, carrying: c.drop }; }
+    if (onSurface) { const c = surface?.active ? surface.can : {}; return { mode: surface?.rover?.driving ? 'drive' : 'walk', use: c.use, scan: c.scan, takeoff: c.takeoff, call: c.callrover, callship: c.callship, carrying: c.drop }; }
     if (byHand.flying) return { mode: 'lander' };
     if (craft.on) return { mode: 'ship', byhand: byHand.offered && !byHand.armed, local: !!craft.local, near: !!craft.local && LL().pilot.state.nearest > 0, weapon: galaxyWeapon ? 'Pulse' : 'Laser', beacon: beacon.active, sideways: craft.local === 'sun' && !lateral.on && !lateral.away && !histories.on };
     return { mode: sight.on ? 'earth' : 'space', paused: params.paused };
   },
 });
-window.__dbg = { renderer, frame, get trip() { return trip; }, scene, solar, camera, controls, get sky() { return sky; }, hostOfStar: (s) => hostOfStar(s), get exoLayer() { return exoLayer; }, get exoHost() { return exoHost?.name; }, enterExoShip: (name) => enterExoShip(sky.find(name)), get craft() { return craft; }, get surface() { return surface; }, missions: MISSIONS, tally, setShip, startOnEarth };
+window.__dbg = { renderer, frame, collision, stopCinema: () => { cinema = false; }, get trip() { return trip; }, scene, solar, camera, controls, get sky() { return sky; }, hostOfStar: (s) => hostOfStar(s), get exoLayer() { return exoLayer; }, get deep() { return deep; }, get cosmos() { return cosmos; }, get course() { return course; }, pickAt, visit, get exoHost() { return exoHost?.name; }, enterExoShip: (name) => enterExoShip(sky.find(name)), get craft() { return craft; }, get surface() { return surface; }, missions: MISSIONS, tally, setShip, startOnEarth };
 window.__stats = () => ({ fps: meter.fps, stars: starViews?.state.shown, near: camera.near, orbit: camera.position.distanceTo(controls.target), solar: { owns: solar.owns, focus: solar.focusName, camSunAU: camera.position.distanceTo(sunWorld) / AU_KPC, date: new Date(solar.dateMs()).toISOString(), painting: solar.painting, band: clockBand, paused: params.paused }, n: S?.n, workers: pool?.workers.length, t: halo?.t, effSpeed, events,
   sky: sky && { ...sky.state, sunWorld: undefined, counts: sky.counts }, focus: realFocus?.name ?? params.focus, flying: flyTo !== null,
   earth: sight.on ? { ...earthInfo, extra: earthInfo?.extra.map((e) => e.name) } : null, ship: craft.on ? { ...shipInfo, ...ship.ship, lapseExp: craft.lapseExp } : null, camSunPc: camera.position.distanceTo(sunWorld) * 1000 });
@@ -2730,7 +3093,10 @@ start().then(() => skyReady).then(() => {
   if (query.has('hole')) visitHole(Number(query.get('hole')) || 30); // ?hole=3: start 3 Schwarzschild radii out
   if (query.has('boom')) { const id = setInterval(() => { if (flyTo === null) { clearInterval(id); explode(); } }, 300); } // once the camera has arrived
   if (query.has('throw')) throwAndromeda();
+  if (query.has('phobos')) phobos();
+  if (query.has('collision')) collide(query.get('collision') || undefined).catch((e) => toast(e.message)); // ?collision, ?collision=headon
   if (query.has('encounter')) startEncounter(query.get('encounter') || undefined).catch(() => {}); // ?encounter, ?encounter=newest
+  if (query.has('land')) { const go = () => (deep && exo ? visit(query.get('land')).then((ok) => { if (ok === false) toast(`${query.get('land')} is not known here.`); }) : setTimeout(go, 200)); go(); }      // ?land=Shapley Supercluster: all the way down
   if (query.has('trip')) travel(sky?.find(query.get('trip'))?.name ?? query.get('trip')); // ?trip=Proxima Centauri: all the way from the planets
   if (query.has('meet') && !visitors) toast('This invitation has no key, so nobody would see you there. Ask for a new one.', 7);
   if (visitors && query.has('meet')) followInvitation();

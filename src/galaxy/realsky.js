@@ -3,6 +3,7 @@
 // clusters and the galaxies of the Local Group and its surroundings. Everything is stored in equatorial J2000
 // parsecs relative to the Sun and drawn in a group that sits at the Sun's place in the Milky Way model, so the
 // camera can travel from one star to the next and out to the neighbouring galaxy groups without a cut.
+import { starCost } from './picking.js';
 import * as THREE from 'three';
 import { EQ2SCENE, eqDir, temperatureFromBV, apparentMag, aberrateView, PC_LY, RAD } from './skymath.js';
 import { REL_GLSL, relUniforms } from './relativity.js';
@@ -494,8 +495,9 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
     const out = { name: it.name, rows: [] };
     if (it.system) out.system = it.system;
     if (it.kind === 'star' || it.kind === 'exo') {
-      out.kind = it.isSun ? 'Our star' : it.kind === 'exo' ? 'Star with planets' : `Star${it.bayer ? ` · ${it.bayer}` : ''}`;
-      if (!it.isSun) out.rows.push(['Distance from the Sun', `${ly < 100 ? ly.toFixed(2) : Math.round(ly).toLocaleString('en')} light-years`],
+      if (it.note) out.note = it.note;
+      out.kind = it.isSun ? 'Our star' : it.island ? `Invented star in ${it.island.name}` : it.kind === 'exo' ? 'Star with planets' : `Star${it.bayer ? ` · ${it.bayer}` : ''}`;
+      if (!it.isSun) out.rows.push([it.assumed ? 'Assumed distance' : 'Distance from the Sun', ly >= 1e6 ? `${(ly / 1e6).toFixed(ly >= 1e8 ? 0 : 2)} million light-years` : `${ly < 100 ? ly.toFixed(2) : Math.round(ly).toLocaleString('en')} light-years`],
         ['Brightness seen from Earth', Number.isFinite(it.absMag) ? `magnitude ${apparentMag(it.absMag, it.distPc).toFixed(2)}` : '']);
       if (Number.isFinite(it.absMag)) out.rows.push(['Luminosity (visible light)', `${fmtLum(Math.pow(10, (4.83 - it.absMag) / 2.5))} × the Sun`]);
       if (it.index !== undefined && !it.isSun && Number.isFinite(it.absMag)) {
@@ -519,7 +521,8 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
   return {
     group, items, state, update, flight, describe,
     get domeMap() { return dome.material.uniforms.map.value; },
-    find: (name) => byName.get(String(name).toLowerCase()),
+    find(name) { return byName.get(String(name).toLowerCase()) ?? this.lookFurther?.(String(name)); },
+    lookFurther: null,    // names that are worked out, not listed: (name) → item (deepview.js)
     // more things to name and fly to (e.g. the stars with planets); a name already taken gets a suffix
     addItems(list, suffix) {
       for (const it of list) {
@@ -542,6 +545,7 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
     photoCredits: photos.map((p) => ({ name: p.owner.name, credit: p.credit, page: p.page })),
     // overrides the absolute magnitude of one catalogue star (null: back to the catalogue value), e.g. once it has blown up
     setStarMag(it, mag) {
+      if (it.island) this.hideField?.(it.name, mag === 99);
       const a = near.geometry.attributes.aMag;
       if (it.index === undefined || (!it.isSun && it.index >= a.count - 1)) return;
       const v = mag ?? it.absMag;
@@ -627,6 +631,17 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
       }
       return out.sort((a, b) => a.dPc - b.dPc);
     },
+    // what is drawn as single stars now, for picking.js; far: those that only have a direction
+    starSources(limit) {
+      const cost = (mag, d) => starCost(mag + 5 * Math.log10(Math.max(d, 1e-9) / 10), limit);
+      const of = (P, a, n, mag, extra) => ({ n, at: (i, q) => { const j = 3 * (a + i); q[0] = P[j]; q[1] = P[j + 1]; q[2] = P[j + 2]; }, cost: (i, d) => cost(mag(i), d), ...extra });
+      const out = [];
+      if (near.visible) out.push(of(sPos, 0, near.geometry.attributes.aMag.count - 1, (i) => near.geometry.attributes.aMag.array[i], { index: (i) => i }));
+      if (deep?.visible) out.push(of(deepStars.pos, 0, deepStars.n, (i) => deepStars.mag[i], { deep: (i) => i }));
+      if (far.visible && far.material.uniforms.uFade.value > 0.3) out.push(of(sPos, NK, far.geometry.attributes.aMag.count, (i) => far.geometry.attributes.aMag.array[i], { far: (i) => NK + i }));
+      return out;
+    },
+    starRecord: (i, deepOne = false) => (deepOne ? { key: `gaia${i}`, deep: i, local: [...deepStars.pos.subarray(3 * i, 3 * i + 3)], absMag: deepStars.mag[i], T: deepStars.temp[i] } : { key: `hip${i}`, index: i, local: starLocal(i), absMag: sMag[i] / 100, T: starTemp(i) }),
     starInfo: (index) => ({ absMag: sMag[index] / 100, T: starTemp(index), local: starLocal(index) }),
     starRadiusPc: (it) => (it.index !== undefined && !it.isSun ? starRadius(it.absMag, starTemp(it.index)) * R_SUN_PC : null),
   };

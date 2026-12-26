@@ -52,11 +52,13 @@ def flat(a, at):
 
 
 def save(path, b, mid=(0, 0)):
-    """mid: metres east and north of the place that x and y are counted from in the file"""
-    rec = np.zeros(len(b), [('x', '<i2'), ('y', '<i2'), ('l', 'u1'), ('w', 'u1'), ('h', 'u1'), ('a', 'u1'), ('k', 'u1'), ('pad', 'u1')])
+    """mid: metres east and north of the place that x and y are counted from in the file. An eighth column: the height of the eaves,
+    if it was measured; what is in the seventh then says readHouses (src/earth/data.js)"""
+    rec = np.zeros(len(b), [('x', '<i2'), ('y', '<i2'), ('l', 'u1'), ('w', 'u1'), ('h', 'u1'), ('a', 'u1'), ('k', 'u1'), ('e', 'u1')])
     rec['x'], rec['y'] = np.round((b[:, 0] - mid[0]) * 4), np.round((b[:, 1] - mid[1]) * 4)
     rec['l'], rec['w'], rec['h'] = (np.clip(np.round(b[:, i] * 2), 1, 255) for i in (2, 3, 5))
     rec['a'] = np.round(b[:, 4] / math.pi * 256).astype(int) % 256; rec['k'] = b[:, 6]
+    if b.shape[1] > 7: rec['e'] = np.clip(np.round(b[:, 7] * 4), 0, 255)
     data = zlib.compress(rec[np.lexsort((rec['x'], rec['y'] // 400))].tobytes(), 9)
     with open(path, 'wb') as f: f.write(data)
     return len(data)

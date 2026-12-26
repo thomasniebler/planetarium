@@ -77,7 +77,7 @@ export function applySite(spec, site) {
   }
 
   const out = { ...spec, colors: { ...spec.colors }, life: { ...spec.life }, seed: Math.round(spec.bodySeed * 1000) + Math.round(site.lat * 20) * 7207 + Math.round(site.lon * 20) };
-  const c = out.colors, info = { lat: site.lat, lon: site.lon, what: null, real: !!near.real, east: !!near.measured };       // east: longitudes count from the real prime meridian
+  const c = out.colors, info = { lat: site.lat, lon: site.lon, what: null, real: !!near.real, east: !!(near.measured || near.mapped) };     // east: longitudes count from the real prime meridian
   out.site = info;
   out.airKind = spec.kind;
   if (spec.kind === 'gas') {

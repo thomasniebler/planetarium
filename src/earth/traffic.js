@@ -1,6 +1,6 @@
 // What drives, rolls and floats through a real place: cars, trams and trains on the mapped streets and tracks, ships on
 // the mapped river. The network is real; which car is where, and when, is made up (no timetable is asked). No three.js.
-import { along, heights, nearest, BRIDGE, TUNNEL, ONE_WAY, forCars, forTrains, forTrams } from './ways.js';
+import { along, heights, laneOf, nearest, BRIDGE, TUNNEL, ONE_WAY, forCars, forTrains, forTrams } from './ways.js';
 
 export const dice = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -38,14 +38,14 @@ export class Route {
 const A = {}, B = {}, C = {}, D = {}, F = {}, G = {};
 
 export const PAINTS = [[0.5, 0.5, 0.49], [0.5, 0.5, 0.49], [0.012, 0.012, 0.014], [0.012, 0.012, 0.014], [0.09, 0.095, 0.1], [0.09, 0.095, 0.1], [0.24, 0.25, 0.26], [0.24, 0.25, 0.26], [0.02, 0.04, 0.12], [0.03, 0.08, 0.2], [0.3, 0.015, 0.012], [0.16, 0.01, 0.01], [0.02, 0.07, 0.04], [0.42, 0.33, 0.06], [0.2, 0.16, 0.11]];
-const SIZE = { hatch: [4.1, 2.58], estate: [4.75, 2.86], van: [5.5, 3.35], bus: [12, 6.4], truck: [11.8, 8.4] };      // length, wheelbase
+const SIZE = { hatch: [4.25, 2.62], estate: [4.75, 2.86], suv: [4.5, 2.72], van: [5.4, 3.38] };      // length, wheelbase
 const FLOW = [3, 3, 3, 2.6, 1.6, 0.9, 0.4, 0.15];                                                                // how busy a class of street is
 const PIECE = { ice: 24.8, iceHead: 24.8, regional: 24.6, regionalHead: 24.6, tram: 9.2, tramHead: 9.2, wagon: 19.6, engine: 18 };
 
 // sag(x, z): how much lower than here open water lies there, as the globe curves
 export function createTraffic({ ways, H, water, cars = 100, reach = 1100, seed = 5, sag = () => 0 }) {
   const rnd = dice(seed), high = (e) => heights(ways, e, H, water), pick = (a) => a[Math.floor(rnd() * a.length)], list = [], trains = [], ships = [], holds = new Map(), owner = new Map();
-  const lane = (e) => (e.flags & ONE_WAY || e.width < 3.6 ? 0 : e.width / 4), drivable = (e) => forCars(e) && !(e.flags & TUNNEL && e.len > 400);
+  const lane = laneOf, drivable = (e) => forCars(e) && !(e.flags & TUNNEL && e.len > 400);
   let pool = null, at = null, t = 0, room = Infinity;      // room: how many cars the streets around can take
 
   // ---- cars ----
@@ -61,10 +61,10 @@ export function createTraffic({ ways, H, water, cars = 100, reach = 1100, seed =
     return { e, dir, s };
   }
   function spawn(eye, first) {
-    const c = choose(eye, first); if (!c) return; const r = rnd(), kind = r < 0.4 ? 'hatch' : r < 0.74 ? 'estate' : r < 0.9 || c.e.cls > 5 ? 'van' : r < 0.95 ? 'bus' : 'truck', L = SIZE[kind][0];
+    const c = choose(eye, first); if (!c) return; const r = rnd(), kind = r < 0.38 ? 'hatch' : r < 0.66 ? 'estate' : r < 0.89 ? 'suv' : 'van', L = SIZE[kind][0];
     for (const o of list) if (o.leg?.e === c.e && o.leg.dir === c.dir && Math.abs(o.s - o.leg.from - c.s) < (o.L + L) / 2 + 6) return;
     const route = new Route(ways, { ok: drivable, lane, high, rnd }).add(c.e, c.dir);
-    list.push({ kind, L, base: SIZE[kind][1], route, s: c.s, v: Math.max(2, c.e.speed * 0.6), eager: 0.85 + 0.25 * rnd(), paint: kind === 'bus' ? [0.45, 0.05, 0.04] : kind === 'van' && rnd() < 0.6 ? PAINTS[0] : pick(PAINTS), second: pick([[0.5, 0.5, 0.48], [0.1, 0.2, 0.35], [0.4, 0.08, 0.05], [0.12, 0.25, 0.14]]), waits: 0, leg: route.legs[0], x: 0, y: 0, z: 0, yaw: 0, pitch: 0, rolled: 0, id: ++count });
+    list.push({ kind, L, base: SIZE[kind][1], route, s: c.s, v: Math.max(2, c.e.speed * 0.6), eager: 0.85 + 0.25 * rnd(), paint: kind === 'van' && rnd() < 0.6 ? PAINTS[0] : pick(PAINTS), second: pick([[0.5, 0.5, 0.48], [0.1, 0.2, 0.35], [0.4, 0.08, 0.05], [0.12, 0.25, 0.14]]), waits: 0, leg: route.legs[0], x: 0, y: 0, z: 0, yaw: 0, pitch: 0, rolled: 0, id: ++count });
   }
   let count = 0;
   const LOOK = 70, lanes = new Map();
@@ -85,7 +85,7 @@ export function createTraffic({ ways, H, water, cars = 100, reach = 1100, seed =
     for (const b of blocks) { if (b.own === o) continue; const dx = b.x - o.x, dz = b.z - o.z; if (Math.abs(dx) + Math.abs(dz) > 60) continue; const f = dx * fx + dz * fz, w = Math.abs(dx * fz - dz * fx); if (f > 0 && f < 45 && w < b.r + 1.15 && Math.abs((b.y ?? o.y) - o.y) < 3.5) { const g = Math.max(0.05, f - o.L / 2 - b.r - 1); if (g < gap) { gap = g; ahead = 0; who = b; } } }
     const want = 2.2 + Math.max(0, o.v * 1.15 + o.v * (o.v - ahead) / 4.5), acc = 1.9 * (1 - Math.pow(o.v / Math.max(0.5, v0), 4) - (gap < 1e8 ? (want / Math.max(0.3, gap)) ** 2 : 0));
     o.v = Math.max(0, o.v + Math.max(-8, acc) * dt); if (gap < 0.4) o.v = 0; o.s += o.v * dt; o.rolled += o.v * dt;
-    o.held = o.v < 0.3 ? who : null; o.waits = o.v < 0.3 ? o.waits + dt : 0; if (o.over && o.s > R.end - 2) o.gone = true; if (o.waits > 45 && o.held?.r === undefined) o.stuck = true; R.forget(o.s - 40);
+    o.held = o.v < 0.3 ? who : null; o.waits = o.v < 0.3 ? o.waits + dt : 0; if (o.over && o.s > R.end - 2) o.gone = true; if (o.waits > 45 && o.held?.r === undefined || o.waits > 20 && o.held?.wreck) o.stuck = true; R.forget(o.s - 40);
   }
   function pose(o, R, front, back) {
     R.at(front, F); R.at(back, G); const dx = F.x - G.x, dz = F.z - G.z, l = Math.hypot(dx, dz) || 1; o.x = (F.x + G.x) / 2; o.z = (F.z + G.z) / 2; o.y = (F.y + G.y) / 2;
@@ -150,6 +150,8 @@ export function createTraffic({ ways, H, water, cars = 100, reach = 1100, seed =
   let filled = false; const timetable = ['ice', 'regional', 'freight', 'regional', 'ice', 'regional', 'freight', 'regional'];
   return {
     cars: list, trains, ships, reaches,
+    // this one drives no longer (wrecks.js)
+    drop(o) { const i = list.indexOf(o); if (i >= 0) list.splice(i, 1); },
     get size() { return cars; }, set size(n) { cars = n; },
     // eye: { x, z, dx, dz } where one stands and looks; blocks: [{ x, z, y, r }] what stands in the way
     update(dt, eye, blocks = []) {

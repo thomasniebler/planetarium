@@ -35,7 +35,7 @@ export function marsIn(year) {
     year: y, invented: true, wet, pressureBar: v(1), tempK: v(2), seaM, green: v(4), iceFrom: v(5), clouds: v(6), blue,
     waterM: wet ? table(LAYER, seaM) : 0,                                   // as a layer over the whole globe
     warm: smooth(150, 420, y), sky: mix3(DUST.sky, AIR.sky, blue), haze: mix3(DUST.haze, AIR.haze, blue),
-    glow: { color: mix3([0.95, 0.6, 0.4], [0.35, 0.62, 1], blue), strength: mix(0.35, 0.8, blue) },
+    glow: { color: mix3([0.95, 0.6, 0.4], [0.35, 0.62, 1], blue), strength: mix(0.35, 0.8, blue), dense: mix(0.03, 0.24, blue), haze: [1, mix(0.72, 1, blue), mix(0.48, 1, blue), mix(0.13, 0.04, blue)], ozone: blue },
   };
 }
 // what stands on the globe's surface from a given year on, for a page that has to know when to build the ground anew

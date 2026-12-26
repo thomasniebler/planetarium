@@ -117,6 +117,9 @@ uniform sampler2D tEarth; uniform sampler2D tRelief; uniform float uLod; // NASA
 uniform sampler2D tMars; uniform sampler2D tMarsKm; uniform float uMarsLod; // Viking's colours; MOLA's heights in km
 uniform vec4 uTerra; uniform vec2 uTerra2; // terraform.js: zero of the heights (km), warm, green, sine of the latitude where ice begins; is there a sea, line of snow (km)
 #endif
+#ifdef REAL_WORLD
+uniform sampler2D tWorld; uniform sampler2D tWorldKm; uniform vec3 uWorld; // a world as mapped (solar/worlds.js): its colours; heights in radii; uWorld: radii -> relief, are there heights, level of detail
+#endif
 vec3 hash3(vec3 p){
   p=vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),dot(p,vec3(113.5,271.9,124.6)));
   return fract(sin(p)*43758.5453);
@@ -159,6 +162,21 @@ float bandT(vec3 p,float turb){
 float bandV(float t,float freq){
   float v=0.55*snoise(vec3(0.3,t*freq,uSeed))+0.3*snoise(vec3(1.7,t*freq*2.6,uSeed+3.0))+0.15*snoise(vec3(4.1,t*freq*6.5,uSeed+8.0));
   return 0.5+0.5*v;
+}
+// Clouds of a gas planet: belts and zones of many widths, whose edges the wind draws out and curls, wildest in some latitudes.
+// x: how bright (0 to 1), y: how much of the dark belts' own colour, z: fine structure
+vec3 gasFlow(vec3 p,float bands,float wild){
+  vec3 q=p; float f=2.2, a=0.05;
+  for(int k=0;k<6;k++){
+    float wake=0.25+0.75*smoothstep(-0.25,0.5,snoise(vec3(2.0,q.y*3.5,uSeed+5.0)));
+    vec3 E=normalize(vec3(q.z,0.0,-q.x)+vec3(1e-5,0.0,0.0));
+    vec3 s=vec3(q.x*0.8,q.y*2.4,q.z*0.8)*f+uSeed;
+    q=normalize(q+wild*wake*a*(E*snoise(s)*2.6+vec3(0.0,1.0,0.0)*snoise(s+37.0)*0.55));
+    f*=2.05; a*=0.52;
+  }
+  float y=q.y, wide=snoise(vec3(0.3,y*bands*0.5,uSeed)), mid=snoise(vec3(1.7,y*bands*1.5,uSeed+3.0)), thin=snoise(vec3(4.1,y*bands*5.0,uSeed+8.0)), hair=snoise(vec3(7.7,y*bands*14.0,uSeed+4.0));
+  float fine=fbm(vec3(q.x*7.0,y*34.0,q.z*7.0)+uSeed,4);
+  return vec3(clamp(0.52+0.30*wide+0.24*mid+0.10*thin+0.04*hair+0.10*fine,0.0,1.0),smoothstep(0.1,0.75,0.5+0.55*snoise(vec3(9.1,y*bands*0.7,uSeed+6.0))-0.35*wide),fine);
 }
 // elliptical storm at (lat, lon) in radians
 float spot(vec3 p,float lat0,float lon0,float w,float hgt){
@@ -671,21 +689,19 @@ void surface(vec3 p,out vec3 col,out float h,out float rough){
     vec3 lit; city(p,col,rough,h,lit);
   } else if(uType==30){ // exo: hot Jupiter
     vec3 sr=seedHash(6.0);
-    float t=bandT(p,1.3);
-    float v=bandV(t,mix(5.0,9.0,sr.x));
-    col=ramp4(v,vec3(0.10,0.02,0.02),vec3(0.25,0.05,0.04),vec3(0.45,0.12,0.06),vec3(0.70,0.28,0.12));
+    vec3 g=gasFlow(p,mix(6.0,10.0,sr.x),1.4);
+    col=mix(mix(vec3(0.13,0.03,0.03),vec3(0.36,0.10,0.06),g.x),vec3(0.66,0.30,0.15),smoothstep(0.55,0.95,g.x));
+    col=mix(col,col*vec3(0.75,0.6,0.9),g.y*0.6);
     col*=mix(vec3(1.0),uTint*1.7,0.4);
-    col*=1.0+0.15*fbm(vec3(p.x*9.0,t*40.0,p.z*9.0)+uSeed,4);
     float hs=dot(p,normalize(dirLL(0.0,195.0)+0.0));
     float hot=smoothstep(-0.1,1.0,hs);
     col=mix(col*0.7,col*1.25+vec3(0.55,0.22,0.06)*hot*hot,hot);
     col+=vec3(0.35,0.12,0.03)*pow(max(hs,0.0),6.0);
   } else if(uType==31){ // exo: gas giant
     vec3 sr=seedHash(7.0);
-    float t=bandT(p,mix(0.5,1.4,sr.x));
-    float v=bandV(t,mix(5.0,11.0,sr.y));
-    col=ramp4(v,uTint*0.42,uTint*0.72,mix(uTint,vec3(1.0),0.4),mix(uTint,vec3(0.97),0.78));
-    col*=1.0+0.12*fbm(vec3(p.x*9.0,t*42.0,p.z*9.0)+uSeed,4);
+    vec3 g=gasFlow(p,mix(8.0,16.0,sr.y),mix(0.6,1.5,sr.x));
+    col=mix(uTint*0.62,mix(uTint,vec3(0.97,0.95,0.92),0.62),smoothstep(0.1,0.85,g.x));
+    col=mix(col,col*mix(vec3(0.92,0.62,0.45),vec3(0.62,0.74,0.95),step(0.75,sr.z)),g.y*0.55);
     for(int i=0;i<3;i++){
       vec3 s=seedHash(10.0+float(i));
       float w=mix(0.06,0.2,s.z*s.z);
@@ -697,13 +713,12 @@ void surface(vec3 p,out vec3 col,out float h,out float rough){
     col=mix(col,uTint*0.55,smoothstep(0.80,1.0,lat)*0.6);
   } else if(uType==32){ // exo: ice giant
     vec3 sr=seedHash(8.0);
-    float t=bandT(p,mix(0.3,0.8,sr.x));
-    float v=bandV(t,mix(3.5,6.0,sr.y));
-    col=mix(uTint*0.82,mix(uTint,vec3(1.0),0.22),v);
+    vec3 g=gasFlow(p,mix(4.0,7.0,sr.y),0.7);
+    col=mix(uTint*0.8,mix(uTint,vec3(1.0),0.24),g.x);
     col=mix(col,mix(uTint,vec3(1.0),0.35),smoothstep(0.6,0.98,lat)*0.4);
     if(sr.z>0.45) col=mix(col,uTint*0.45,spot(p,-0.4+0.3*sr.x,sr.y*6.283,0.18,0.09)*0.8);
-    float streak=smoothstep(0.88,0.97,ridged(vec3(p.x*2.5,t*18.0,p.z*2.5)+uSeed,3));
-    col=mix(col,vec3(0.95,0.97,1.0),streak*0.35*sr.z);
+    float streak=smoothstep(0.86,0.98,ridged(vec3(p.x*1.6,p.y*15.0+0.4*g.z,p.z*1.6)+uSeed,4))*smoothstep(0.1,0.6,snoise(p*2.3+uSeed));
+    col=mix(col,vec3(0.95,0.97,1.0),streak*0.5*sr.z);
   } else if(uType==33){ // rocky generic: airless cratered rock
     vec3 sr=seedHash(9.0);
     float n=fbm(p*2.2+uSeed,5), d=fbm(p*11.0+uSeed,3);
@@ -719,7 +734,13 @@ void surface(vec3 p,out vec3 col,out float h,out float rough){
     h=0.5+0.35*cr+0.15*n;
   }
 }
+#ifdef REAL_CLOUDS
+uniform sampler2D tClouds;
+#endif
 float cloudCover(vec3 p){
+#ifdef REAL_CLOUDS
+  if(uType==2){ float c=textureLod(tClouds,vec2(texU(p),0.5+asin(clamp(p.y,-1.0,1.0))/3.14159265359),0.0).r; return c*c; }     // as weather satellites saw them
+#endif
   vec3 q=p+0.18*vec3(fbm(p*2.5+11.0,4),fbm(p*2.5+23.0,4),fbm(p*2.5+37.0,4));
   float c=fbm(q*vec3(2.6,4.2,2.6)+uSeed,7);
   float fine=fbm(q*18.0+uSeed,4);
@@ -732,6 +753,16 @@ float cloudCover(vec3 p){
   if(uType==26) return smoothstep(0.02,0.42,c+itcz+0.12*fine-0.08+0.12*seedHash(3.0).x)*0.95;
   return smoothstep(0.02,0.42,c+itcz+0.12*fine-0.02)*0.95;
 }
+void ground(vec3 p,out vec3 col,out float h,out float rough){
+#ifdef REAL_WORLD
+  vec2 uv=vec2(texU(p),0.5+asin(clamp(p.y,-1.0,1.0))/3.14159265359);
+  if(uWorld.y<0.5) surface(p,col,h,rough); else { rough=1.0; h=textureLod(tWorldKm,uv,0.0).r*uWorld.x+0.012*fbm(p*40.0,4); }
+  col=pow(textureLod(tWorld,uv,uWorld.z).rgb,vec3(1.0/2.2))*(1.0+0.05*fbm(p*300.0,3));
+  if(uWorld.y>0.5) gRel=h;
+#else
+  surface(p,col,h,rough);
+#endif
+}
 void main(){
   float phi=vUv.x*6.28318530718, th=(1.0-vUv.y)*3.14159265359;
   float st=sin(th), ct=cos(th), sp=sin(phi), cp=cos(phi);
@@ -739,29 +770,29 @@ void main(){
   if(uPatch>0.5) p=normalize(uC+uE*(vUv.x*2.0-1.0)+uN*(vUv.y*2.0-1.0));
   vec3 col; float h; float rough;
   if(uMode==0){
-    surface(p,col,h,rough);
+    ground(p,col,h,rough);
     gl_FragColor=vec4(pow(clamp(col,0.0,1.0),vec3(2.2)),rough);
   } else if(uMode==1){
-    surface(p,col,h,rough);
+    ground(p,col,h,rough);
     gl_FragColor=vec4(h,h,h,1.0);
   } else if(uMode==2){
     gl_FragColor=vec4(1.0,1.0,1.0,cloudCover(p));
   } else if(uMode==4){ // relief, packed into 24 bits (range -2..2)
-    surface(p,col,h,rough);
+    ground(p,col,h,rough);
     float v=clamp((gRel>-90.0?gRel:h)*0.25+0.5,0.0,0.999999);
     vec3 e=fract(v*vec3(1.0,255.0,65025.0)); e-=e.yzz*vec3(1.0/255.0,1.0/255.0,0.0);
     gl_FragColor=vec4(e,1.0);
   } else if(uMode==5){ // colour as seen (not linearised)
-    surface(p,col,h,rough);
+    ground(p,col,h,rough);
     gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
   } else if(uMode==6){
-    surface(p,col,h,rough);
+    ground(p,col,h,rough);
     gl_FragColor=clamp(gGround,0.0,1.0);
   } else { // night lights (exo_city, exo_terran)
     vec3 lit=vec3(0.0);
     if(uType==29){ vec3 dc; city(p,dc,rough,h,lit); }
     else if(uType==26){
-      surface(p,col,h,rough);
+      ground(p,col,h,rough);
       if(gLand*gHab>0.01){
         vec3 dc; city(p,dc,rough,h,lit);
         float pop=smoothstep(0.05,0.45,fbm(p*5.0+uSeed+50.0,5)+0.15*fbm(p*20.0+uSeed,3));
@@ -793,14 +824,17 @@ export function createBaker(renderer) {
   };
   const uniforms = { uMode: { value: 0 }, uSeed: { value: 0 }, uTint: { value: new THREE.Vector3(0.6, 0.6, 0.6) }, uIce: { value: -1 },
     tMars: { value: null }, tMarsKm: { value: null }, uMarsLod: { value: 0 }, uTerra: { value: new THREE.Vector4(0, 0, 0, 0.9) }, uTerra2: { value: new THREE.Vector2(0, 12) },
-    tEarth: { value: null }, tRelief: { value: null }, uLod: { value: 0 },
+    tEarth: { value: null }, tRelief: { value: null }, tClouds: { value: null }, uLod: { value: 0 },
+    tWorld: { value: null }, tWorldKm: { value: null }, uWorld: { value: new THREE.Vector3() },
     uPatch: { value: 0 }, uC: { value: new THREE.Vector3() }, uE: { value: new THREE.Vector3() }, uN: { value: new THREE.Vector3() } };
   let mars = null;        // Mars as measured, likewise (setMars)
   let globe = null;       // the real Earth's maps, once they are there (setGlobe)
   const mats = new Map(); // one specialised program per texture type
-  const matFor = (type) => {
-    if (!mats.has(type)) mats.set(type, new THREE.ShaderMaterial({ ...common, fragmentShader: BAKE_FRAG, defines: { uType: type, ...(type === TEX.earth && globe && { REAL_EARTH: '' }), ...(type === TEX.mars && mars && { REAL_MARS: '' }) }, uniforms }));
-    return mats.get(type);
+  const worlds = new Map(); // worlds as they were mapped, by name (setWorld)
+  const matFor = (type, mapped = false) => {
+    const key = mapped ? `${type} mapped` : type;
+    if (!mats.has(key)) mats.set(key, new THREE.ShaderMaterial({ ...common, fragmentShader: BAKE_FRAG, defines: { uType: type, ...(type === TEX.earth && globe && { REAL_EARTH: '', ...(globe.clouds && { REAL_CLOUDS: '' }) }), ...(type === TEX.mars && mars && { REAL_MARS: '' }), ...(mapped && { REAL_WORLD: '' }) }, uniforms }));
+    return mats.get(key);
   };
   const nmat = new THREE.ShaderMaterial({
     ...common, fragmentShader: NORMAL_FRAG,
@@ -814,10 +848,10 @@ export function createBaker(renderer) {
   function render(material, w, opts) {
     const rt = new THREE.WebGLRenderTarget(w, w / 2, { depthBuffer: false, ...opts });
     rt.texture.wrapS = THREE.RepeatWrapping;
-    quad.material = material;
+    const before = renderer.getRenderTarget(); quad.material = material;
     renderer.setRenderTarget(rt);
     renderer.render(scene, cam);
-    renderer.setRenderTarget(null);
+    renderer.setRenderTarget(before);
     return rt;
   }
   const final = (srgb) => ({
@@ -826,8 +860,13 @@ export function createBaker(renderer) {
   });
   const finish = (rt) => { rt.texture.anisotropy = aniso; return rt.texture; };
 
+  // The measured maps are only needed while something is painted from them. A few seconds later they leave the graphics card
+  // (100 MB and more, a lot for a telephone); three brings them back by itself when they are asked for again.
+  let resting = 0;
+  const rest = () => { for (const k of ['tEarth', 'tRelief', 'tClouds', 'tMars']) uniforms[k].value?.dispose(); };
   function use(def, size = 0) {
     const u = uniforms;
+    if (def.tex === 'earth' || def.tex === 'mars') { clearTimeout(resting); resting = setTimeout(rest, 4000); }
     if (globe && def.tex === 'earth') uniforms.uLod.value = size ? Math.max(0, Math.log2(globe.colour.width / size)) : 0;
     if (mars && def.tex === 'mars') {
       const t = def.terra; u.uMarsLod.value = size ? Math.max(0, Math.log2(mars.colour.width / size)) : 0;
@@ -836,24 +875,27 @@ export function createBaker(renderer) {
     u.uSeed.value = def.seed || 0;
     if (def.tint) u.uTint.value.set(...def.tint); else u.uTint.value.set(0.6, 0.6, 0.6);
     u.uIce.value = def.ice ?? -1;
-    return matFor(TEX[def.tex]);
+    const w = worlds.get(def.name);
+    if (w) { u.tWorld.value = w.map; u.tWorldKm.value = w.km ?? null; u.uWorld.value.set(def.radiusKm * 1000 / Math.min(20000, 12 * def.radiusKm), w.km ? 1 : 0, size ? Math.max(0, Math.log2(w.map.image.width / size)) : 0); }
+    return matFor(TEX[def.tex], !!w);
   }
 
   const HEIGHTS = { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
   function slopes(def, hrt, size) { const u = nmat.uniforms; u.tH.value = hrt.texture; u.uPx.value.set(1 / size, 2 / size); u.uBump.value = def.bump || 0.03; }
 
   // Returns { map (rgb = albedo, a = roughness), normalMap?, clouds?, lights? (sRGB night-side emissive) }
-  function bake(def, size) {
+  // flat: no picture of the slopes; clouds: how wide theirs is
+  function bake(def, size, { flat = false, clouds = size } = {}) {
     const u = uniforms, mat = use(def, size);
     u.uMode.value = 0;
     const rt = render(mat, size, final(true)), out = { map: finish(rt), rt };
-    if (!GAS.has(def.tex)) {
+    if (!flat && !GAS.has(def.tex)) {
       u.uMode.value = 1;
       const hrt = render(mat, size, HEIGHTS); slopes(def, hrt, size);
       out.nrt = render(nmat, size, final(false)); out.normalMap = finish(out.nrt);
       hrt.dispose();
     }
-    if (def.clouds) { u.uMode.value = 2; out.clouds = finish(render(mat, size, final(false))); }
+    if (def.clouds) { u.uMode.value = 2; out.clouds = finish(render(mat, clouds, final(false))); }
     if (def.tex === 'exo_city' || (def.tex === 'exo_terran' && def.lights)) {
       u.uMode.value = 3; out.lights = finish(render(mat, size, final(true)));
     }
@@ -887,7 +929,7 @@ export function createBaker(renderer) {
     u.uPatch.value = 1; u.uC.value.set(...at.c); u.uE.value.set(...at.e).multiplyScalar(half); u.uN.value.set(...at.n).multiplyScalar(half);
     const c = read(5), h = read(4), g = read(6), N = n * n;
     u.uPatch.value = 0; renderer.setRenderTarget(before); rt.dispose();
-    const out = { n, half, real: !!globe && def.tex === 'earth', measured: (!!globe && def.tex === 'earth') || (!!mars && def.tex === 'mars'), rgb: new Float32Array(3 * N), relief: new Float32Array(N), ground: new Float32Array(4 * N) };
+    const out = { n, half, mapped: worlds.has(def.name), real: !!globe && def.tex === 'earth', measured: (!!globe && def.tex === 'earth') || (!!mars && def.tex === 'mars') || !!worlds.get(def.name)?.km, rgb: new Float32Array(3 * N), relief: new Float32Array(N), ground: new Float32Array(4 * N) };
     for (let i = 0; i < N; i++) {
       for (let k = 0; k < 3; k++) out.rgb[3 * i + k] = c[4 * i + k] / 255;
       out.relief[i] = 4 * (h[4 * i] / 255 + h[4 * i + 1] / 65025 + h[4 * i + 2] / 16581375 - 0.5);
@@ -916,6 +958,10 @@ export function createBaker(renderer) {
     }
     const relief = new THREE.DataTexture(px, g.width, g.height, THREE.RGFormat, THREE.HalfFloatType);
     Object.assign(relief, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, needsUpdate: true });
+    if (g.clouds) {
+      const c = uniforms.tClouds.value = new THREE.Texture(g.clouds);
+      Object.assign(c, { minFilter: THREE.LinearFilter, generateMipmaps: false, wrapS: THREE.RepeatWrapping, colorSpace: THREE.NoColorSpace, flipY: false, needsUpdate: true });
+    }
     uniforms.tEarth.value = colour; uniforms.tRelief.value = relief;
     mats.get(TEX.earth)?.dispose(); mats.delete(TEX.earth);
   };
@@ -930,6 +976,8 @@ export function createBaker(renderer) {
     uniforms.tMars.value = colour; uniforms.tMarsKm.value = relief;
     mats.get(TEX.mars)?.dispose(); mats.delete(TEX.mars);
   };
-  bake.hasMars = () => !!mars;
+  bake.hasMars = () => !!mars; bake.marsKm = () => uniforms.tMarsKm.value;
+  // a world by name, as mapped: { map, km } from src/solar/worlds.js; null: made up again
+  bake.setWorld = (name, w) => { if (w) worlds.set(name, w); else worlds.delete(name); };
   return bake;
 }

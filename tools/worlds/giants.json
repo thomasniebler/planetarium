@@ -1,0 +1,151 @@
+{
+"jupiter": {
+"F631N": [
+"ie0l/ie0l09fbq/ie0l09fbq_drc.fits",
+"ie0l/ie0l09fkq/ie0l09fkq_drc.fits",
+"ie0l/ie0l10fmq/ie0l10fmq_drc.fits",
+"ie0l/ie0l10fvq/ie0l10fvq_drc.fits",
+"ie0l/ie0l11grq/ie0l11grq_drc.fits",
+"ie0l/ie0l12h0q/ie0l12h0q_drc.fits",
+"ie0l/ie0l12h9q/ie0l12h9q_drc.fits",
+"ie0l/ie0l13hmq/ie0l13hmq_drc.fits",
+"ie0l/ie0l13hsq/ie0l13hsq_drc.fits",
+"ie0l/ie0l14huq/ie0l14huq_drc.fits",
+"ie0l/ie0l14i3q/ie0l14i3q_drc.fits",
+"ie0l/ie0l15i5q/ie0l15i5q_drc.fits"
+],
+"F502N": [
+"ie0l/ie0l09fcq/ie0l09fcq_drc.fits",
+"ie0l/ie0l10fnq/ie0l10fnq_drc.fits",
+"ie0l/ie0l11gsq/ie0l11gsq_drc.fits",
+"ie0l/ie0l12h1q/ie0l12h1q_drc.fits",
+"ie0l/ie0l13hnq/ie0l13hnq_drc.fits",
+"ie0l/ie0l14hvq/ie0l14hvq_drc.fits",
+"ie0l/ie0l15i6q/ie0l15i6q_drc.fits"
+],
+"F395N": [
+"ie0l/ie0l09fdq/ie0l09fdq_drc.fits",
+"ie0l/ie0l10foq/ie0l10foq_drc.fits",
+"ie0l/ie0l11gtq/ie0l11gtq_drc.fits",
+"ie0l/ie0l12h2q/ie0l12h2q_drc.fits",
+"ie0l/ie0l13hoq/ie0l13hoq_drc.fits",
+"ie0l/ie0l14hwq/ie0l14hwq_drc.fits",
+"ie0l/ie0l15i7q/ie0l15i7q_drc.fits"
+]
+},
+"saturn": {
+"F631N": [
+"ie0l/ie0l30esq/ie0l30esq_drc.fits",
+"ie0l/ie0l30f4q/ie0l30f4q_drz.fits",
+"ie0l/ie0l31f7q/ie0l31f7q_drc.fits",
+"ie0l/ie0l31fjq/ie0l31fjq_drz.fits",
+"ie0l/ie0l32fmq/ie0l32fmq_drc.fits",
+"ie0l/ie0l33fyq/ie0l33fyq_drc.fits",
+"ie0l/ie0l33geq/ie0l33geq_drz.fits",
+"ie0l/ie0l34h5q/ie0l34h5q_drc.fits",
+"ie0l/ie0l35heq/ie0l35heq_drc.fits",
+"ie0l/ie0l35hqq/ie0l35hqq_drz.fits",
+"ie0l/ie0l36i6q/ie0l36i6q_drc.fits",
+"ie0l/ie0l37ilq/ie0l37ilq_drc.fits",
+"ie0l/ie0l38j3q/ie0l38j3q_drc.fits",
+"ie0l/ie0l39jdq/ie0l39jdq_drc.fits",
+"ie0l/ie0l39jpq/ie0l39jpq_drz.fits",
+"ie0l/ie0l40jsq/ie0l40jsq_drc.fits",
+"ie0l/ie0l41k2q/ie0l41k2q_drc.fits",
+"ie0l/ie0l41keq/ie0l41keq_drz.fits"
+],
+"F502N": [
+"ie0l/ie0l30etq/ie0l30etq_drc.fits",
+"ie0l/ie0l31f8q/ie0l31f8q_drc.fits",
+"ie0l/ie0l32fnq/ie0l32fnq_drc.fits",
+"ie0l/ie0l33fzq/ie0l33fzq_drc.fits",
+"ie0l/ie0l34h6q/ie0l34h6q_drc.fits",
+"ie0l/ie0l35hfq/ie0l35hfq_drc.fits",
+"ie0l/ie0l36i7q/ie0l36i7q_drc.fits",
+"ie0l/ie0l37imq/ie0l37imq_drc.fits",
+"ie0l/ie0l38j4q/ie0l38j4q_drc.fits",
+"ie0l/ie0l39jeq/ie0l39jeq_drc.fits",
+"ie0l/ie0l40jtq/ie0l40jtq_drc.fits",
+"ie0l/ie0l41k3q/ie0l41k3q_drc.fits"
+],
+"F395N": [
+"ie0l/ie0l30euq/ie0l30euq_drc.fits",
+"ie0l/ie0l31f9q/ie0l31f9q_drc.fits",
+"ie0l/ie0l32foq/ie0l32foq_drc.fits",
+"ie0l/ie0l33g0q/ie0l33g0q_drc.fits",
+"ie0l/ie0l34h7q/ie0l34h7q_drc.fits",
+"ie0l/ie0l35hgq/ie0l35hgq_drc.fits",
+"ie0l/ie0l36i8q/ie0l36i8q_drc.fits",
+"ie0l/ie0l37inq/ie0l37inq_drc.fits",
+"ie0l/ie0l38j5q/ie0l38j5q_drc.fits",
+"ie0l/ie0l39jfq/ie0l39jfq_drc.fits",
+"ie0l/ie0l40juq/ie0l40juq_drc.fits",
+"ie0l/ie0l41k4q/ie0l41k4q_drc.fits"
+]
+},
+"uranus": {
+"F467M": [
+"iew6/iew601riq/iew601riq_drz.fits",
+"iew6/iew601rlq/iew601rlq_drz.fits",
+"iew6/iew602s6q/iew602s6q_drz.fits",
+"iew6/iew602s9q/iew602s9q_drz.fits",
+"iew6/iew603t6q/iew603t6q_drz.fits",
+"iew6/iew603t9q/iew603t9q_drz.fits",
+"iew6/iew604uiq/iew604uiq_drz.fits",
+"iew6/iew604unq/iew604unq_drz.fits",
+"iew6/iew605yhq/iew605yhq_drz.fits",
+"iew6/iew605ykq/iew605ykq_drz.fits"
+],
+"F547M": [
+"iew6/iew601rjq/iew601rjq_drz.fits",
+"iew6/iew601rmq/iew601rmq_drz.fits",
+"iew6/iew602s7q/iew602s7q_drz.fits",
+"iew6/iew602saq/iew602saq_drz.fits",
+"iew6/iew603t7q/iew603t7q_drz.fits",
+"iew6/iew603taq/iew603taq_drz.fits",
+"iew6/iew604ujq/iew604ujq_drz.fits",
+"iew6/iew604uoq/iew604uoq_drz.fits",
+"iew6/iew605yiq/iew605yiq_drz.fits",
+"iew6/iew605ylq/iew605ylq_drz.fits"
+],
+"F657N": [
+"iew6/iew601roq/iew601roq_drz.fits",
+"iew6/iew602scq/iew602scq_drz.fits",
+"iew6/iew603tcq/iew603tcq_drz.fits",
+"iew6/iew604uwq/iew604uwq_drz.fits",
+"iew6/iew605zaq/iew605zaq_drz.fits"
+]
+},
+"neptune": {
+"F467M": [
+"ieaq/ieaq26j1q/ieaq26j1q_drz.fits",
+"ieaq/ieaq26j6q/ieaq26j6q_drz.fits",
+"ieaq/ieaq27k6q/ieaq27k6q_drz.fits",
+"ieaq/ieaq27kbq/ieaq27kbq_drz.fits",
+"ieaq/ieaq28l9q/ieaq28l9q_drz.fits",
+"ieaq/ieaq28leq/ieaq28leq_drz.fits",
+"ieaq/ieaq29nqq/ieaq29nqq_drz.fits",
+"ieaq/ieaq29nvq/ieaq29nvq_drz.fits"
+],
+"F547M": [
+"ieaq/ieaq26j2q/ieaq26j2q_drz.fits",
+"ieaq/ieaq26j7q/ieaq26j7q_drz.fits",
+"ieaq/ieaq27k7q/ieaq27k7q_drz.fits",
+"ieaq/ieaq27kcq/ieaq27kcq_drz.fits",
+"ieaq/ieaq28laq/ieaq28laq_drz.fits",
+"ieaq/ieaq28lfq/ieaq28lfq_drz.fits",
+"ieaq/ieaq29nrq/ieaq29nrq_drz.fits",
+"ieaq/ieaq29nwq/ieaq29nwq_drz.fits"
+],
+"F657N": [
+"ieaq/ieaq26j3q/ieaq26j3q_drz.fits",
+"ieaq/ieaq26j8q/ieaq26j8q_drz.fits",
+"ieaq/ieaq27k8q/ieaq27k8q_drz.fits",
+"ieaq/ieaq27kdq/ieaq27kdq_drz.fits",
+"ieaq/ieaq28lbq/ieaq28lbq_drz.fits",
+"ieaq/ieaq28lgq/ieaq28lgq_drz.fits",
+"ieaq/ieaq29nsq/ieaq29nsq_drz.fits",
+"ieaq/ieaq29nxq/ieaq29nxq_drz.fits"
+]
+}
+}

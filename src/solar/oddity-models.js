@@ -155,4 +155,17 @@ export function buildTeapot() {
   return g;
 }
 
-export const BUILD = [buildRoadster, buildTeapot];
+// --- a picosatellite ------------------------------------------------------------------------------------------
+// A cube of 10 cm, as the students of Würzburg build them, with its aerials out. Drawn four times as large.
+export function buildCubeSat() {
+  const g = new THREE.Group(), s = 0.4, frame = std('#b9bec6', 0.35, 0.8), cell = std('#14255e', 0.25, 0.3), gold = std('#c79a3a', 0.4, 0.8);
+  g.add(mesh(new THREE.BoxGeometry(s, s, s), frame));
+  for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) for (const k of [-0.5, 0.5]) {
+    const w = 0.4 * s, p = mesh(new THREE.BoxGeometry(x ? 0.006 : w, y ? 0.006 : x ? 0.8 * s : 0.8 * s, z ? 0.006 : w), y ? gold : cell, x * s / 2, y * s / 2, z * s / 2);
+    if (y) p.scale.set(1, 1, 1.9); if (x) p.position.z += k * 0.45 * s; else p.position.x += k * 0.45 * s; g.add(p);
+  }
+  for (const [x, z] of [[1, 1], [-1, -1], [1, -1], [-1, 1]]) { const a = mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.7, 6), frame, x * 0.36, -0.3, z * 0.36); a.rotation.set(z * 0.75, 0, -x * 0.75); g.add(a); }
+  return g;
+}
+
+export const BUILD = [buildRoadster, buildTeapot, buildCubeSat];

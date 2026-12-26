@@ -12,9 +12,17 @@ import { research } from './solar/research-client.js';
 //   planetarium.flyTo('Mars')      → aim and full throttle; the drive slows down near the ground
 //   planetarium.land('Mars')       → the same, and the promise resolves on landing ({ body })
 //   planetarium.travel('Proxima Centauri') → from anywhere to anywhere, without a cut; resolves on arrival ({ name })
+//   planetarium.visit('Sloan Great Wall') → all the way down: to a planet of that star, or of a star in that nebula, cluster or galaxy (invented where none is known),
+//                                    or to one of the small bodies: 'Belt rock 5', 'Kuiper object 77', 'Comet 12', 'AU Mic rock 7000';
+//                                    resolves on landing ({ body, system }). Stars inside other galaxies have names that are addresses: 'M31 C3.0.1f.2'
+//   planetarium.pick(x, y)         → what the dot at that place of the window is (CSS pixels): { name, kind, distLy, about } or null; the name works in travel and visit
 //   planetarium.byHand(true)       → land the ship yourself: possible once the ship heads for a landing site (some kilometres up); from about 130 m on it is yours. false: back to the autopilot
 //   planetarium.steer({ x, y, thrust, turn, seconds }) → then: lean right / forwards (-1..1), engine (0..1); { auto: true, seconds: 60 } lets a few lines of code do it.
 //                                    where().lander has { heightM, sinkMs, driftMs, fuel (0..1), offM, thrust, bumps } meanwhile, where().landings the best so far on every world
+//   planetarium.expedition(true)   → sets out into the unknown from an orbit round the Earth (or goes on with a trip that was put aside); then fly and land as always,
+//                                    act('scan') looks for finds, which are in where().nearby from then on ('find', 'ruin'): walkTo('find'), act('use'). Near the ship they are
+//                                    stowed and the air is refilled; land on the Earth to cash in. expedition(false) gives up, expedition('tank' | 'fuel' | 'bag' | 'scanner') buys equipment at home
+//   planetarium.expedition()       → { on, paused, points, total, rank, trips, tasks, gear }, on a trip also { fuel, fuelMax, homeCost, aboard, worlds }, on foot { oxygenS, bag, world }
 //   planetarium.gravity()          → { ms2, g, sources: [{ name, ms2, share }], tidalMs2 }: the gravity acting here
 //   planetarium.stop()             → engines off
 //   planetarium.fire()             → the laser, straight ahead
@@ -22,6 +30,8 @@ import { research } from './solar/research-client.js';
 //   planetarium.walkTo('ship')     → on a surface: walk to a thing from where().nearby (an id or a kind: ship, crate, sage, alien, person, animal)
 //   planetarium.act('shoot' | 'use' | 'takeoff') → on a surface: the same as the keys
 //   planetarium.act('board' | 'getout' | 'callrover' | 'view' | 'lights' | 'upright') → the rover: get in (stand next to it), get out, call it, …
+//   planetarium.act('ram')        → in the rover, in Würzburg and around: full throttle at the nearest car (where().nearby lists them as 'car'); it flies, nobody is hurt.
+//                                    Every hit comes as an event { type: 'rammed', car, speedKmh }
 //   planetarium.act('object')     → object to the last speeding fine from Mars while its letter is open; fines so far: where().rover.fines
 //   planetarium.act('callship')   → on the ground, far from the ship: it comes and lands close by; where().at has your place (lat, lon) and the way to the ship
 //   planetarium.act('lift')       → on a city world: the lift beside a landmark, up or down; down by a canal: the rescue that brings you up again
@@ -29,6 +39,7 @@ import { research } from './solar/research-client.js';
 //   planetarium.drive({ x, z })    → in the rover: it drives there by itself (metres east and south of the ship); its state is in where().rover
 //   planetarium.standAt(28, 86.9) → on foot anywhere on the Earth (degrees north and east); false if that is no such place
 //                                    standAt(18.4, 77.5, 'Mars') → the same on Mars (here Jezero crater, on measured heights)
+//                                    standAt(0.67, 23.47, 'Moon') → on any world with real maps (see src/solar/worlds.js); its shape between the measured points is made up
 //                                    standAt('Lohr'), 'Marktheidenfeld' or 'Wertheim': above that town. Between them and Würzburg where().at has the town you are in and
 //                                    towns: [{ name, distM, bearingDeg, x, z }], in a straight line (drive({ x, z }) goes there, but knows no roads)
 //   planetarium.map(3000)         → the map in the corner on the ground: metres from its middle to the rim (nearest of 200, 800, 3000, 10000); map() is the next scale,
@@ -53,6 +64,7 @@ import { research } from './solar/research-client.js';
 //   planetarium.terraform(1000)    → Mars, made habitable (invented, on the measured heights): on the way to that year (0: today, up to 1000) within
 //                                    { seconds } (0: at once). It shows from orbit and on foot; where().mars has { year, pressureBar, tempK, seaM, waterM, green, wet,
 //                                    invented } or null for Mars as it is. Only in this browser. false if the map of Mars has not loaded
+//   planetarium.performance()      → how smoothly it runs here: { fps, medianMs, p95Ms, worstMs, pixels, graphics, … }; performance(true) shows it, (false) hides it
 //   planetarium.goHome()           → back, ship and planets exactly as they were; where().universe is null at home
 //   planetarium.act('kidnap')      → next to a young animal: it is yours (where().pets), comes along to other worlds, and its herd is furious; 'putdown' sets it on its feet.
 //                                    Whoever may attack has dangerous: true in where().nearby; 'interact' within 20 m of the Ikkar is a greeting and saves your skin
@@ -61,6 +73,10 @@ import { research } from './solar/research-client.js';
 //   await planetarium.encounter('evidence') → two families of probes meet at Ross 248 and compare their memories (invented; or 'newest': the other rule for making one
 //                                    memory of two); resolves to where().encounter: { year, step, seconds, rule, ancestor, policy, memories, fromOutside }.
 //                                    encounter('newest', { seconds: 41 }) starts at that second of 53; encounter(false) closes it
+//   await planetarium.collision('measured') → the Milky Way and Andromeda collide, and every particle pulls on every other one; true once both stand there (false: not on this
+//                                    graphics card). 'headon': straight at us, 'fast': at 500 km/s (both invented). collision() tells { way, myr, apartLy, kmS, passes, mergedMyr, darkMatter, particles, stars,
+//                                    energyError } (also in where().collision), collision('origin' | 'show', true or false) paints the stars by where they come from, shows the
+//                                    dark matter; collision('dark', true) deletes it, false brings it back; collision(false) ends it, back to today
 //   planetarium.billiards(true)    → planet billiards: the camera goes above the inner planets, and they can be dragged; billiards(false) ends it (what was thrown stays thrown)
 //   planetarium.fling('Mars', { at: 'Earth', speed: 60 }) → while the Solar system is in view: throws a planet (with its moons) at another one, km/s, at most 250. null if it is too far for that speed (300 days).
 //                                    Or { velocity: [x, y, z] }: km/s relative to the Sun, ecliptic axes. → { body, kmS, hits, inDays } (hits: what it will meet, or null), or null.
@@ -77,7 +93,9 @@ import { research } from './solar/research-client.js';
 //   planetarium.say('hello')       → a line on the screen
 //   planetarium.ideas()            → what the sheet "What can I do here?" offers: [{ id, title, text, kind }]
 //   planetarium.ideas('pizza')     → starts one of them; whatever was going on ends, and the Solar system is as it stands today. false if there is no such idea
-//   planetarium.on('land', cb)     → events: land (body, system; by hand also byHand: { grade: feather, good, rough or crash, points, sinkMs, driftMs, offM, fuel, bumps, record, first }), takeoff, jump, arrive, destroyed, supernova, mission, system, say, encounter (step, rule; step null: closed), oops, revenge, fling (as above), impact (body, into, kmS, left: share of the mass in the largest piece, pieces), pizza (what: 'pickup' or 'delivered'; then customer, free, thrown, kilotons, pizzaC, minutes, complaint), universe (w, name; w 0: home), history (id, name, myr; id home: back), sunlife (age, or on: false), engulfed (body: a planet ends in the old Sun), fine, objection, summit (name, heightM, invented), lift (to: platform, plaza or rim), caught (by), kidnap (name, species), remark (a Lanterner said something: name, text, about, stance, ai: true if a language model wrote it),
+//   planetarium.phobos(true)       → Phobos comes too close to Mars, is torn apart by its pull and becomes a ring; false puts it back. phobos() tells { act: in, heap or ring,
+//                                    seconds, distanceKm, loose, bondsLeft, boulders }, or null (also in where().phobos). Events: phobos (what: start, heap, breaks with km, ring, done, failed)
+//   planetarium.on('land', cb)     → events: phobos (as above), collision (what: start, pass, merged, dark-matter-deleted, dark-matter-back, end), land (body, system; by hand also byHand: { grade: feather, good, rough or crash, points, sinkMs, driftMs, offM, fuel, bumps, record, first }), takeoff, jump, arrive, destroyed, supernova, mission, system, say, encounter (step, rule; step null: closed), oops, revenge, fling (as above), impact (body, into, kmS, left: share of the mass in the largest piece, pieces), pizza (what: 'pickup' or 'delivered'; then customer, free, thrown, kilotons, pizzaC, minutes, complaint), universe (w, name; w 0: home), history (id, name, myr; id home: back), sunlife (age, or on: false), engulfed (body: a planet ends in the old Sun), fine, objection, summit (name, heightM, invented), lift (to: platform, plaza or rim), caught (by), expedition (what: start, site, find, stowed, air, faint, leak, tow, home, over; home has points, pay, finds, tasks, rank), kidnap (name, species), remark (a Lanterner said something: name, text, about, stance, ai: true if a language model wrote it),
 //                                    visitors (online, name), room, came, left, emote (name, what)
 export function createApi(adapter) {
   const listeners = new Map();
@@ -115,8 +133,15 @@ export function createApi(adapter) {
       const arrival = new AbortController();
       try { return await Promise.race([once('arrive', (ev) => ev.trip === trip, timeoutMs, arrival.signal), interrupted]); } finally { off(); arrival.abort(); }
     },
+    async visit(name, timeoutMs = 600000) {
+      const going = await adapter.visit(String(name));
+      if (!going) throw new Error(going === null ? `no journey to ${name}: something else came first, or one still stands on the ground` : `${name}: nothing to land on`);
+      return once('land', () => true, timeoutMs);
+    },
+    pick: (x, y) => adapter.pick(Number(x), Number(y)),
     byHand: (on = true) => adapter.byHand(!!on),
     steer: (how = {}) => adapter.steer({ ...(how?.auto && { auto: true }), ...Object.fromEntries(['x', 'y', 'thrust', 'turn', 'seconds'].filter((k) => Number.isFinite(how?.[k])).map((k) => [k, how[k]])) }),
+    expedition: (what) => adapter.expedition(typeof what === 'boolean' ? what : what === undefined ? undefined : String(what)),
     gravity: () => adapter.gravity(),
     throttle: (v) => adapter.throttle(Number(v)),
     stop: () => adapter.throttle(0),
@@ -130,11 +155,14 @@ export function createApi(adapter) {
     findLife: () => adapter.findLife(),
     eclipse: (what) => adapter.eclipse(what),
     mountains: () => adapter.mountains(),
+    performance: (on) => adapter.performance(on),
     oops: (on) => adapter.oops(on === undefined ? undefined : !!on),
     revenge: () => adapter.revenge(),
     terraform: (year = 1000, how = {}) => adapter.terraform(Number(year), { seconds: how?.seconds >= 0 ? Number(how.seconds) : null }),
     pizza: (on = true) => adapter.pizza(!!on),
     sunLife: (age) => adapter.sunLife(age),
+    phobos: (on) => adapter.phobos(on === undefined ? undefined : !!on),
+    collision: (way, on) => adapter.collision(way === undefined || way === false ? way : String(way), on === undefined ? undefined : !!on),
     billiards: (on) => adapter.billiards(on === undefined ? undefined : !!on),
     fling: (name, how) => adapter.fling(String(name), { ...(how?.at !== undefined && { at: String(how.at) }), ...(how?.speed !== undefined && { speed: Number(how.speed) }), ...(how?.velocity && { velocity: Array.from(how.velocity, Number) }) }),
     parallel: (w, how = {}) => adapter.parallel(Number(w), { elsewhere: !!how?.elsewhere }),

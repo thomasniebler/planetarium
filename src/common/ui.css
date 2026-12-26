@@ -52,6 +52,7 @@ nav.scenes a[aria-current] { color: #000; background: var(--ink); border-color: 
   padding: 2px 6px 2px 0; color: #cfd8e6; font-size: 12px; white-space: nowrap; cursor: pointer;
   pointer-events: auto; user-select: none; text-shadow: 0 1px 3px #000; will-change: transform; }
 .label i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid rgba(255,255,255,.55); box-sizing: border-box; flex: none; }
+.label[hidden] { display: none; }
 .label.moon { font-size: 11px; color: var(--ink-2); }
 .label.focus { color: var(--ink-strong); font-weight: 600; }
 .label:hover { color: var(--ink-strong); }
@@ -557,9 +558,11 @@ body.encounter :is(#touch, #pizza, #dock, #help, #gravity, #speed, #event, #labe
 @media (max-height: 500px) and (orientation: landscape) { #encounter { bottom: 8px; left: max(8px, env(safe-area-inset-left)); width: 330px; max-height: calc(100vh - 16px); } body.encounter #top { display: none; } }
 
 /* "What can I do here?" (src/ideas.js): a sheet at the bottom, the planets stay in view above it */
-nav.scenes button.ideas-button, #ideas-pill { font: inherit; font-size: 12px; font-weight: 600; color: #1b1204; background: #ffd46a; border: 1px solid #ffe9b0; border-radius: 16px; cursor: pointer; touch-action: manipulation; }
+/* The button has one name and one look, on the phone (beside Menu) as on the computer (first in the row) */
+nav.scenes button.ideas-button, body.touch nav.scenes button.ideas-button, #ideas-pill { padding: 9px 14px; font: inherit; font-size: 13px; font-weight: 600; color: #1b1204; background: #ffd46a; border: 1px solid #ffe9b0; border-radius: 16px; cursor: pointer; touch-action: manipulation; }
+nav.scenes { align-items: center; }
 nav.scenes button.ideas-button:hover { color: #000; background: #ffe39a; }
-#ideas-pill { display: none; position: fixed; z-index: 3; top: max(10px, env(safe-area-inset-top)); right: calc(max(12px, env(safe-area-inset-right)) + 78px); padding: 9px 14px; font-size: 13px; }
+#ideas-pill { display: none; position: fixed; z-index: 3; top: max(10px, env(safe-area-inset-top)); right: calc(max(12px, env(safe-area-inset-right)) + 78px); }
 #ideas { position: fixed; z-index: 30; left: 50%; bottom: 0; transform: translateX(-50%); box-sizing: border-box; width: min(1000px, 100vw); max-height: min(68vh, 640px); max-height: min(68dvh, 640px); display: flex; flex-direction: column;
   color: var(--ink); background: rgba(10,13,24,.95); border: 1px solid #ffd46a66; border-bottom: 0; border-radius: 16px 16px 0 0; box-shadow: 0 -10px 50px #000a; }
 #ideas[hidden] { display: none; }
@@ -579,11 +582,40 @@ nav.scenes button.ideas-button:hover { color: #000; background: #ffe39a; }
 #ideas .idea small { margin-top: auto; padding-top: 3px; font-size: 11px; color: #ffd46a; }
 #ideas .ideas-foot { margin: 10px 4px 0; font-size: 12px; }
 body:not(.touch) #ideas { left: calc((100vw - 262px) / 2); width: min(960px, 100vw - 286px); }   /* beside the control panel */
-@media (max-width: 700px) { #ideas .idea img { aspect-ratio: 2; } }
 @media (max-height: 500px) { #ideas { max-height: 88vh; max-height: 88dvh; } }
 @media (max-width: 700px), (max-height: 500px) { body.touch:is([data-touch=space], [data-touch=earth]):not(.menu) #ideas-pill { display: block; }
   body.touch:is([data-touch=space], [data-touch=earth]) #top :is(.date, #speed) { margin-right: 74px; } }   /* beside the button; the messages below keep their width */
 body.encounter #ideas-pill, body.startup-failed :is(#ideas, #ideas-pill) { display: none !important; }
+#performance { position: fixed; z-index: 8; right: 12px; top: 64px; width: 260px; font-size: 12px; }
+@media (min-width: 900px) { #performance { right: 290px; } }      /* (beside the settings panel) */
+#performance canvas { width: 240px; height: 60px; display: block; }
+#performance pre { margin: 6px 0; font: inherit; white-space: pre-wrap; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
+#performance button { font: inherit; color: var(--ink); background: none; border: 1px solid rgba(255,255,255,.25); border-radius: 4px; padding: 5px 9px; margin-right: 6px; cursor: pointer; }
+
+/* Milky Way × Andromeda (src/nbody/collision.js), Phobos (src/galaxy/phobos-panel.js) */
+#dock .nb-card { width: min(340px, 100%); max-height: calc(100dvh - 190px); overflow: auto; font-variant-numeric: tabular-nums; }
+#dock .nb-card header { display: flex; justify-content: space-between; align-items: center; }
+#dock .nb-card button { font: inherit; font-size: 12px; color: var(--ink); background: #101725; border: 1px solid #354153; border-radius: 6px; padding: 5px 8px; min-height: 30px; cursor: pointer; touch-action: manipulation; }
+#dock .nb-card button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); background: #19344a; }
+#dock .nb-card .nb-x { font-size: 18px; line-height: 1; min-width: 34px; }
+#dock .nb-card .nb-when b { color: var(--ink-strong); font-size: 17px; font-weight: 600; }
+#dock .nb-card .nb-when span { display: block; color: var(--ink-2); min-height: 1.4em; }
+#dock .nb-card .nb-row { display: flex; flex-wrap: wrap; gap: 5px; margin: 7px 0; }
+#dock .nb-card dl { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; margin: 6px 0; }
+#dock .nb-card details dl { display: none; }
+#dock .nb-card dt { color: var(--ink-2); font-size: 11px; }
+#dock .nb-card dd { margin: 0; color: var(--ink); }
+#dock .nb-card summary { color: var(--accent); cursor: pointer; padding: 5px 0; }
+body:is(.collision, .phobos) #help { display: none; }
+body:is(.collision, .phobos) #dock :is(#gravity, .facts, #credits, #curve, #oops, #table-buttons) { display: none; }
+@media (max-width: 700px) {
+  #dock .nb-card { width: auto; max-height: 46dvh; }
+  #dock .nb-card header { float: right; }
+  #dock .nb-card :is(h3, .nb-when + dl) { display: none; }
+  #dock .nb-card details dl { display: grid; }
+}
+body.touch:is(.collision, .phobos)[data-touch=space] #touch { display: none; }     /* the panel has what is needed */
+body.touch #dock .nb-card button { min-height: 40px; padding: 6px 10px; }
 
 /* landing by hand (src/game) */
 #lander { position: fixed; z-index: 5; left: 50%; bottom: 24px; transform: translateX(-50%); width: 340px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 10px 14px 8px; border-radius: 12px;
@@ -601,3 +633,54 @@ body.landing :is(#flight-controls, #gravity, #facts, #help, #terraform, #speed, 
 body.touch #lander { bottom: auto; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); transform: none; width: min(300px, calc(100vw - 110px)); padding: 7px 11px 6px; }
 body.touch #lander b { font-size: 16px; }
 body.touch.landing #top { top: calc(max(10px, env(safe-area-inset-top)) + 122px); } body.touch.landing #top :is(.date, h1, nav) { display: none; }
+
+/* expedition into the unknown (src/game): the gauge while one is out, the office, and the dark when the air runs out */
+#trip-gauge { position: fixed; z-index: 5; top: 72px; right: 278px; width: 300px; box-sizing: border-box; padding: 8px 14px; border-radius: 12px; border: 1px solid rgba(140,190,230,.35); background: rgba(8,14,24,.78); color: #eef4fb; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
+#trip-gauge[hidden], #trip-gauge [hidden], body.landing #trip-gauge, body.office #trip-gauge, body.touch.menu #trip-gauge, body.encounter #trip-gauge { display: none; }
+#trip-gauge div { display: grid; grid-template-columns: 34px 1fr 40px; align-items: center; gap: 8px; height: 20px; }
+#trip-gauge span { font-size: 12px; color: #b7c4d6; } #trip-gauge b { font-size: 15px; text-align: right; font-variant-numeric: tabular-nums; }
+#trip-gauge u { position: relative; height: 8px; border-radius: 4px; background: rgba(255,255,255,.16); text-decoration: none; }
+#trip-gauge s { display: block; height: 100%; border-radius: 4px; background: #45c8ff; } #trip-gauge .xp-fuel s { background: #63e6a0; }
+#trip-gauge s[data-is=mind] { background: #ffd166; } #trip-gauge s[data-is=bad] { background: #ff6a55; }
+#trip-gauge i { position: absolute; top: -3px; width: 2px; height: 14px; margin-left: -1px; background: #fff; }
+#trip-gauge p { margin: 3px 0 0; font-size: 12px; line-height: 1.3; color: #d3deec; } #trip-gauge p[data-is=bad] { color: #ff8674; }
+body:not(.touch):has(#trip-gauge:not([hidden])) :is(#speed, #event) { max-width: calc(100vw - 620px); }        /* (long sentences wrap beside the gauge) */
+#xp-dark { position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 18%, rgba(2,4,10,.96) 82%); transition: opacity .3s; }
+body.expedition :is(#terraform, #oops, #table-buttons) { display: none !important; }
+#expedition { position: fixed; z-index: 31; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(620px, calc(100vw - 24px)); max-height: min(88vh, 760px); max-height: min(88dvh, 760px); overflow-y: auto; overscroll-behavior: contain; background: #0d1422; border: 1px solid #3b5a7c; border-radius: 14px; color: var(--ink); }
+#expedition[hidden] { display: none; }
+#expedition header { position: sticky; top: 0; display: flex; justify-content: space-between; gap: 8px; padding: 14px 8px 8px 18px; background: #0d1422; }
+#expedition h2 { margin: 0; font-size: 19px; color: var(--ink-strong); } #expedition h3 { margin: 16px 0 6px; font-size: 14px; color: var(--ink-strong); } #expedition p { margin: 4px 0; } #expedition header p { color: var(--ink-2); }
+#expedition .xp-body { padding: 0 18px 16px; }
+#expedition button { font: inherit; min-height: 44px; padding: 0 18px; color: var(--ink); background: #1a2a42; border: 1px solid #4a6d96; border-radius: 8px; cursor: pointer; touch-action: manipulation; }
+#expedition button:disabled { opacity: .45; cursor: default; }
+#expedition .xp-close { flex: none; width: 44px; padding: 0; font-size: 26px; line-height: 1; background: none; border: 0; }
+#expedition .xp-go { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; } #expedition .xp-go button:first-child { min-width: 150px; font-weight: 600; color: #1b1204; background: #ffd46a; border-color: #ffe9b0; } #expedition .xp-go .quiet { background: none; }
+#expedition ul { list-style: none; margin: 0; padding: 0; } #expedition li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #22304a; } #expedition li b { color: #ffd46a; }
+#expedition .xp-gear { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; } #expedition .xp-gear > div { display: flex; flex-direction: column; gap: 2px; padding: 10px; background: #131d30; border-radius: 10px; } #expedition .xp-gear button { margin-top: 8px; padding: 0 6px; } #expedition .xp-gear small, #expedition .xp-foot { font-size: 12px; color: var(--ink-2); } #expedition .xp-foot { margin-top: 14px; }
+#expedition .xp-result { margin-bottom: 12px; padding: 12px 14px; background: #14283a; border-radius: 10px; } #expedition .xp-result > b:first-child { font-size: 20px; color: #ffd46a; }
+body:not(.touch) #expedition { left: calc((100vw - 262px) / 2); width: min(620px, 100vw - 286px); }   /* beside the control panel */
+#ideas .idea.wide { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(130px, 36%) 1fr; grid-template-rows: auto auto 1fr; padding: 0; border-color: #ffd46a; } #ideas .idea.wide img { grid-row: 1 / -1; height: 100%; min-height: 130px; aspect-ratio: auto; margin: 0; } #ideas .idea.wide b { padding-top: 12px; font-size: 17px; } #ideas .idea.wide small { margin: 0; padding-bottom: 10px; }
+@media (min-width: 701px) { #ideas .idea.wide { grid-column: span 2; } }      /* side by side, where there is room */
+#ideas .idea[data-idea=collision] img { object-fit: contain; background: #000; }      /* two galaxies, not one and a half */
+body.touch #trip-gauge { left: max(10px, env(safe-area-inset-left)); right: auto; top: calc(max(10px, env(safe-area-inset-top)) + 96px); width: min(250px, calc(100vw - 156px)); padding: 6px 10px; }
+@media (max-height: 500px) { body.touch #trip-gauge { top: max(8px, env(safe-area-inset-top)); left: 34vw; width: 240px; } }
+
+/* A dot that was pointed at (src/galaxy/pick-card.js) */
+#pick-ring { position: fixed; z-index: 3; left: 0; top: 0; pointer-events: none; }
+#pick-ring[hidden], #pick[hidden], #pick [hidden], body.touch.menu :is(#pick, #pick-ring), body.surface :is(#pick, #pick-ring) { display: none; }
+#pick-ring::before { content: ''; position: absolute; width: 26px; height: 26px; margin: -14px 0 0 -14px; border: 1.5px solid #8fd8ff; border-radius: 50%; box-shadow: 0 0 10px #4fb4ff88; }
+#pick { position: fixed; z-index: 20; bottom: 92px; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: min(340px, calc(100vw - 24px)); padding: 10px 14px 12px; color: var(--ink);
+  background: linear-gradient(160deg, rgba(20,34,66,.94), rgba(34,18,58,.94)); border: 1px solid #5b7fc0; border-radius: 12px; }
+#pick header { display: flex; align-items: center; gap: 8px; }
+#pick strong { font-size: 16px; overflow-wrap: anywhere; }
+#pick p { margin: 3px 0; color: var(--ink-2); font-size: 13px; }
+#pick .pick-tag::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: #8fe0a8; }
+#pick .pick-tag[data-kind=mixed]::before { background: #ffd27a; }
+#pick .pick-tag[data-kind=invented]::before { background: #ff8fc7; }
+#pick div { display: flex; gap: 8px; margin-top: 8px; }
+#pick button { flex: 1; min-height: 40px; font: inherit; color: var(--ink); background: #1d3a66; border: 1px solid #5b8fd6; border-radius: 9px; cursor: pointer; touch-action: manipulation; }
+#pick header button { flex: none; margin-left: auto; min-width: 40px; padding: 0; font-size: 20px; background: none; border: 0; }
+#pick [data-act=land] { background: linear-gradient(90deg, #6a3fd0, #c04a9a); border-color: #d08cf0; }
+@media (max-width: 700px) { body.touch #pick { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 168px); } }
+@media (max-height: 500px) { #pick { bottom: 12px; width: 300px; padding: 6px 12px 8px; } }
