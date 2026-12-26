@@ -16,6 +16,7 @@ function powers(text) {      // the first argument of every shader pow(…, 2.0)
 // a difference at the top level of the expression, or a dot product or sine: may fall below zero
 function maybeNegative(x) {
   let depth = 0, top = ''; for (const c of x) { if (c === '(') depth++; if (!depth) top += c; if (c === ')') depth--; }
+  if (/^1\.0? - /.test(top)) return false;      // (1 - something from 0 to 1: the usual rim, and points that end there)
   if (/^\(/.test(x) && /^\s*[/*]/.test(top)) return maybeNegative(x.slice(1, x.indexOf(')')));
   return / - |^-/.test(top) || /^(dot|sin|cos)\b/.test(top);
 }
