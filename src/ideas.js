@@ -8,6 +8,7 @@ export const IDEAS = [
   { id: 'collision', title: 'Crash two galaxies', text: 'The Milky Way meets Andromeda. Do not panic, you have about four billion years to pack.', kind: 'measured start, computed star by star', wide: true },
   { id: 'glass', title: 'The universe in a glass', text: 'Zoom into a glass of Silvaner until the galaxies come out at the bottom. Then keep going.', kind: 'true sizes, one invented shortcut' },
   { id: 'empire', title: 'Conquer a planet', text: 'Bring a flag. Win over the locals, or marry in: Zeus did it as a swan.', kind: 'a game: real worlds, invented peoples' },
+  { id: 'backstage', title: 'Look behind the sky', text: 'The edge of the universe is painted on linen. It has a tear. Do not touch the lever.', kind: 'invented, real planets on the table' },
   { id: 'wuerzburg', title: 'Stroll through Würzburg', text: 'Vineyards, river, old town. Nobody checks tickets on the tram.', kind: 'real map, invented people' },
   { id: 'tube', title: 'Roll up Würzburg', text: 'The town becomes a tube with you inside. Mind the fortress, it hangs overhead.', kind: 'real map, invented geometry' },
   { id: 'slowlight', title: 'Slow light down', text: 'In Würzburg it now does 30 km/h. Run, and the houses bend. Even the speed camera has to chase you.', kind: 'invented limit, real relativity' },

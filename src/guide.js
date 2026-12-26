@@ -87,6 +87,11 @@ export const GUIDES = {
     { say: () => 'Pull the slider to the right until the Sun is a red giant. Mind Mercury.', done: (s) => s.sun?.radius > 20 },
     { say: () => 'Now look at what became of the Earth, then go back to today.', done: (s) => !s.sun || s.sun.age < 5 }],
   end: 'Home again. There are about five billion years left, so no rush.' },
+  backstage: { title: 'Behind the sky', here: (s) => !!s.backstage || s.mode === 'ship-interstellar', steps: [
+    { say: (t) => `There is a tear in the canvas. ${t ? 'Hold Faster' : 'Hold W'} and fly right through it.`, done: (s) => !!s.backstage },
+    { say: (t) => `The note says do not touch the lever. ${t ? 'Go there and tap Pull the lever.' : 'Go there (W A S D) and press E.'}`, done: (s) => s.had('backstage', (e) => e.what === 'gravity') },
+    { say: (t) => `The crew has its break at the back. ${t ? 'Go to somebody and tap Talk.' : 'Go to somebody and press E.'}`, done: (s) => s.had('backstage', (e) => e.what === 'talk') }],
+  end: 'Now you know how it is made. The way out is the tear. Leave the lever as you like it.' },
   // the first time anybody sets out (src/game/expedition.js)
   expedition: { title: 'First expedition', here: (s) => !!s.expedition?.on, steps: [
     { say: (t) => (t ? 'Pick a world: tap the name Mars, then Fly there.' : 'Pick a world: click the name Mars, then press J.'), done: (s) => away(s) || (s.near !== 'Earth' && s.near !== 'Moon' && s.altKm < 40000) },

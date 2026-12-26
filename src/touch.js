@@ -21,7 +21,7 @@ export function pedalsAt({ x, y }) {
 // How fast one walks: up to walking speed over most of the way, a run at the rim. In multiples of walking speed.
 export const paceAt = (m, run) => (m < 0.75 ? m / 0.75 : 1 + (Math.min(1, m) - 0.75) / 0.25 * (run - 1));
 
-// s: { mode: 'space' | 'earth' | 'ship' | 'low' | 'lander' | 'walk' | 'drive', byhand, local, near, weapon, paused, use, scan, takeoff, call, callship, roll, carrying }
+// s: { mode: 'space' | 'earth' | 'ship' | 'low' | 'lander' | 'walk' | 'drive' | 'indoors', byhand, local, near, weapon, paused, use, scan, takeoff, call, callship, roll, carrying, floating }
 // → [code, label, options]; hold: works as long as it is held; more: behind the "More" button; now: only offered here
 export function buttonsFor(s) {
   switch (s.mode) {
@@ -36,6 +36,7 @@ export function buttonsFor(s) {
       ['KeyC', 'View', { more: true }], ['KeyF', 'Laser', { more: true, look: true }], ['KeyL', 'Lights', { more: true }],
       s.callship && ['KeyB', 'Call ship', { more: true }], s.roll && ['KeyU', s.roll, { more: true }],
       ['KeyR', 'Upright', { more: true }], ['KeyQ', 'Radio', { more: true }], ['KeyM', 'Sound', { more: true }]].filter(Boolean);
+    case 'indoors': return [['Space', s.floating ? 'Up' : 'Jump', { hold: s.floating }], s.floating && ['KeyC', 'Down', { hold: true }], s.use && ['KeyE', s.use, { now: true }], ['Escape', 'Leave']].filter(Boolean);
     case 'lander': return [['Space', 'Thrust', { hold: true }], ['KeyG', 'Autopilot'], ['KeyM', 'Sound', { more: true }]];
     case 'low': return [
       ['KeyW', 'Faster', { hold: true }], ['KeyS', 'Slower', { hold: true }], ['ShiftLeft', 'Boost', { hold: true }],
@@ -67,7 +68,7 @@ const WORDS = [
   [/Press R to put everything back\./, 'Solar system → Reset puts everything back.'], [/ R brings everything back\./, ''],
   [/press F to take the ship/, 'take the Spaceship'], [/Steer or press X to take over/, 'Steer or tap Stop to take over'], [/, or press L\./, ', or tap Land.'],
   [/W or the wheel: throttle up; click a name/, 'Hold Faster; tap a name'], [/Click a name to turn towards it, then W or the wheel – or J to fly there by itself\./, 'Tap a name to turn towards it, then hold Faster, or tap Fly there.'],
-  [/click its name/, 'tap its name'], [/Then J flies there/, 'Then Fly there takes you'],
+  [/hold W and fly through/, 'hold Faster and fly through'], [/click its name/, 'tap its name'], [/Then J flies there/, 'Then Fly there takes you'],
 ];
 export const forFingers = (text) => WORDS.reduce((t, [a, b]) => t.replace(a, b), text);
 
@@ -126,7 +127,7 @@ export function createTouch({ canvas, state, move, look, forced = null }) {
   }
   function update() {
     if (!on) return;
-    const s = state(), g = s.mode === 'walk' || s.mode === 'drive' || s.mode === 'lander' || s.mode === 'low';
+    const s = state(), g = s.mode === 'walk' || s.mode === 'drive' || s.mode === 'lander' || s.mode === 'low' || s.mode === 'indoors';
     if (document.body.dataset.touch !== s.mode) {
       document.body.dataset.touch = s.mode; more = false; release();
       shut();
