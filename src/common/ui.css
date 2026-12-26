@@ -718,3 +718,20 @@ body:not(.touch):has(#pizza:not([hidden])):not(.surface) #guide { position: fixe
   body.touch:has(#trip-gauge:not([hidden])) #guide { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 176px); left: max(10px, env(safe-area-inset-left)); width: min(300px, calc(100vw - 156px)); margin: 0; } }
 @media (max-height: 500px) { #guide { width: min(270px, 100%); } body.touch:has(#pizza:not([hidden])):not(.surface) #guide { margin-left: 84px; } }
 @media (max-width: 700px) { body.touch.cat:has(#guide:not([hidden])) #top :is(#speed, #event) { display: none; } body.touch.cat #guide { margin-top: 22px; } }      /* her face stays free */
+
+/* the universe in a glass of wine (src/glass): nothing but the picture and what one is looking at */
+#glass { position: fixed; inset: 0; z-index: 25; } #glass[hidden] { display: none; }
+body.glass :is(#top, #dock, #help, #touch, #touch-menu, #flight-controls, #minimap, #crosshair, #trip-gauge, #eclipse-card, #ideas-pill, #terraform, #pick, #pick-ring, #gravity, .lil-gui.root) { display: none !important; }
+.glass-shield, .glass-sky { position: absolute; inset: 0; } .glass-shield { touch-action: none; cursor: grab; } .glass-shield:active { cursor: grabbing; }
+.glass-sky { pointer-events: none; background: radial-gradient(circle at 42% 38%, #fff, #eef3f7 45%, #cfdbe6); opacity: 0; }
+.glass-card { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); box-sizing: border-box; width: min(690px, calc(100vw - 24px)); padding: 10px 16px 9px; color: #fff;
+  display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; align-items: center; background: rgba(14,9,20,.66); border: 1px solid rgba(255,214,102,.38); border-radius: 16px; backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); pointer-events: none; }
+.glass-card h2 { display: inline; margin: 0; font-size: 18px; font-weight: 650; } .glass-card p { margin: 2px 0; font-size: 14px; min-height: 1.45em; } .glass-card small { display: block; color: #d9cfae; font-size: 12px; min-height: 1.4em; }
+.glass-scale { margin-right: 12px; font-size: 22px; font-weight: 700; line-height: 1.25; color: #ffd666; font-variant-numeric: tabular-nums; } .glass-scale:empty { display: none; }
+.glass-buttons { display: flex; gap: 8px; }
+.glass-buttons button { pointer-events: auto; min-height: 40px; min-width: 88px; padding: 0 14px; font: inherit; font-weight: 600; color: #fff; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.4); border-radius: 20px; cursor: pointer; touch-action: manipulation; }
+.glass-buttons button:first-child { color: #231a02; background: #ffd666; border-color: #ffd666; } .glass-buttons button:hover { filter: brightness(1.15); }
+.glass-card .glass-help { grid-column: 1 / -1; color: rgba(255,255,255,.62); }
+body.glass:not(.glass-far) #labels { visibility: hidden; }
+@media (max-width: 600px) { .glass-card { grid-template-columns: 1fr; } .glass-card p { min-height: 2.9em; } .glass-scale { display: block; } .glass-buttons { margin: 4px 0 2px; } .glass-buttons button { flex: 1; } }
+@media (max-height: 500px) { .glass-card { left: max(12px, env(safe-area-inset-left)); transform: none; width: 330px; grid-template-columns: 1fr; } .glass-card .glass-help { display: none; } }
