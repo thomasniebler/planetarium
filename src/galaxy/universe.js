@@ -847,7 +847,7 @@ function pickFrame() {
   dom.addEventListener('pointerup', (e) => {
     const d = down; down = null;
     if (!d || !e.isPrimary || e.timeStamp - d.t > 400 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > (e.pointerType === 'mouse' ? 4 : 8)) return;
-    if (onSurface || frontier || vr.state.presenting || byHand.flying || solar.billiards?.on) return;
+    if (onSurface || frontier || bench || vr.state.presenting || byHand.flying || solar.billiards?.on) return;
     const finger = e.pointerType !== 'mouse';
     const nearLabel = (el) => { const r = el.getBoundingClientRect(); return r.width && Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom)) < 16; };
     if (finger && [...labelRoot.children].some(nearLabel)) return;      // (a name was meant: touch.js)
@@ -1465,6 +1465,7 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
     { label: 'Terraform Mars (invented)', aliases: ['Mars bewohnbar machen', 'Terraforming', 'Green Mars'], run: () => toMars() },
     { label: 'Zoom into a glass of wine, until the universe comes out again (invented, with true sizes)', aliases: ['Universe in a glass', 'Wine', 'Silvaner', 'Weinglas', 'Universum im Weinglas', 'Atom', 'Molecules'], run: () => startIdea('glass') },
     { label: 'Deliver a pizza to the black hole (invented, with real clocks)', aliases: ['Pizza', 'Pizza delivery', 'Pizza liefern', 'Schwarzes Loch'], run: () => pizza.start() },
+    { label: 'The bench at the end of time · every star goes out (real stars, invented bench)', aliases: ['Bench', 'End of time', 'Last star', 'Light switch', 'Bank am Ende der Zeit', 'Ende der Zeit', 'Lichtschalter', 'Letzter Stern'], run: () => startBench() },
     { label: 'Life of the Sun · until it is a red giant', aliases: ['Life of the Sun', 'Red giant', 'Roter Riese', 'Sonne altern', 'Stellar evolution'], run: () => sunLife(true) },
     { label: 'Planet billiards · fling planets at each other', aliases: ['Billiards', 'Billard', 'Planeten-Billard', 'Fling'], run: () => billiards(true) },
     ...COURSES.map((c) => ({ label: `${c.name} · a race on ${c.body} (real ground, invented gates)`, aliases: [c.name, 'Race', 'Rennen', 'Course', c.id === 'main' ? 'Main' : 'Canyon'], run: () => startRace(c.id) })),
@@ -1527,7 +1528,7 @@ const nines = (b) => { const n = Math.floor(-Math.log10(1 - b)); return n > 14 ?
 const fmtSpeed = (i) => (i.warp ? `${i.c < 100 ? i.c.toFixed(1) : i.c < 1e6 ? Math.round(i.c).toLocaleString('en') : i.c.toExponential(1)} c` : `${i.beta < 0.99 ? i.beta.toFixed(3) : i.gamma > 1e5 ? `(1 − ${(0.5 / (i.gamma * i.gamma)).toExponential(1)})` : nines(i.beta)} c`);
 const meter = fpsMeter();
 const smoothness = createPerformance({ renderer, name: glName, level: LEVEL, resized: () => dispatchEvent(new Event('resize')),
-  place: () => (frontier ? 'Beyond the Frontier' : onSurface ? `on foot, ${surface?.placeName ?? '?'}` : `${craft.on ? 'on board' : 'space'}, ${solar.owns ? solar.focusName : realFocus?.name ?? params.focus}`), more: () => (onSurface && surface ? { detail: surface.detail } : {}) });
+  place: () => (frontier ? 'Beyond the Frontier' : bench ? 'on the bench at the end of time' : onSurface ? `on foot, ${surface?.placeName ?? '?'}` : `${craft.on ? 'on board' : 'space'}, ${solar.owns ? solar.focusName : realFocus?.name ?? params.focus}`), more: () => (onSurface && surface ? { detail: surface.detail } : {}) });
 if (query.has('fps')) setTimeout(() => smoothness.open(true), 0);
 let effSpeed = 0, lastPoolT = 0, hudTick = 0;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1876,7 +1877,7 @@ function placeOf(layer, i) {
 const escapeKmS = (g, layer, i) => Math.sqrt(2 * g * (layer === 'exo' ? exoLayer : solar).radiusAU(i) * AU_M) / 1000;
 // from the edge of the page into the first orbit, or on with the trip that waits
 function setOut() {
-  if (expedition.on) return true; if (vr.state.presenting || frontier) return false; afresh(); setShip(true); if (!craft.on) return false; besideBody(solar.EARTH, 1.45, 0.4);
+  if (expedition.on) return true; if (vr.state.presenting || frontier || bench) return false; afresh(); setShip(true); if (!craft.on) return false; besideBody(solar.EARTH, 1.45, 0.4);
   if (!expedition.resume()) expedition.start(placeOf('sun', solar.EARTH)); refreshGui(); return true;
 }
 function touchedDown(layer, i, spec, grade = null) {
@@ -2665,7 +2666,8 @@ let last = performance.now(), wanted = 0, realAcc = 0, exoCheck = 0, flyFrom = n
 let frontier = null, openingFrontier = false, wantFrontier = false;
 async function startFrontier() {
   wantFrontier = true;
-  if (frontier || openingFrontier) return;
+  if (frontier || openingFrontier || bench) return;
+  glass.stop();
   if (vr.state.presenting || document.fullscreenElement && document.fullscreenElement !== document.documentElement)
     return toast('Leave VR or fullscreen to explore the frontier.', 5);
   openingFrontier = true;
@@ -2684,7 +2686,39 @@ async function startFrontier() {
   } catch (e) { console.error(e); toast('The expedition could not load.', 5); }
   finally { openingFrontier = false; }
 }
+// ---- the bench at the end of time (bench-view.js). Like for the frontier, everything else waits as it is
+let bench = null, openingBench = null, wantBench = false;
+function startBench() {
+  wantBench = true;
+  if (bench) return Promise.resolve(true);
+  if (frontier || openingFrontier || vr.state.presenting) { toast('One thing at a time: come back first, then sit down.', 5); return Promise.resolve(false); }
+  glass.stop();
+  return (openingBench ??= (async () => {
+    toast('A bench is being put up at the end of time. One moment.', 6);
+    try {
+      await skyReady; const { openBench } = await import('./bench-view.js');
+      const made = await openBench({ renderer, base: import.meta.env.BASE_URL, sky, hdr: HDR, low: LOW, high: HIGH, sound: () => params.sound, exit: endBench, emit: (what, d) => emitApi('bench', { what, ...d }), wanted: () => wantBench && !vr.state.presenting && !frontier && !document.querySelector('dialog[open]'),
+        snapshot() {     // drawn once more, for a picture is gone as soon as it has been shown
+          frame(performance.now()); const size = renderer.getDrawingBufferSize(new THREE.Vector2()), t = new THREE.FramebufferTexture(size.x, size.y); renderer.setRenderTarget(null); renderer.copyFramebufferToTexture(t); return t;
+        } });
+      if (!made) return false;
+      document.exitPointerLock?.(); sound.update({}); toastUntil = 0; bench = made; emitApi('bench', { what: 'sit', ...bench.state }); return true;
+    } catch (e) { console.error(e); toast('The bench could not be put up. Try again in a moment.', 5); return false; }
+    finally { openingBench = null; }
+  })());
+}
+function endBench() {
+  wantBench = false; if (!bench) return false;
+  const gone = bench.state; bench.close(); bench = null; last = performance.now();
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) renderer.domElement.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-out' });
+  emitApi('bench', { what: 'leave', years: gone.years }); return true;
+}
 function frame(now, xrFrame) {
+  if (bench) {
+    const r = now - last, dt = Math.min(0.1, Math.max(0, r / 1000)); last = now; meter.tick(r); smoothness.tick(r, false);
+    HDR.used = !!picture; picture?.begin(); bench.render(dt); picture?.end({ time: now / 1000, glow: bench.glow, most: 14 });
+    return;
+  }
   if (frontier) {
     const r = now - last, dt = Math.min(.1, Math.max(0, r / 1000));
     last = now; smoothness.tick(r, false);
@@ -3064,7 +3098,7 @@ const { api, emit: emitApi } = createApi({
       onSurface: onSurface ? (onSurface.spec.name ?? bodyName(onSurface.body)) : null,
       // (on the Earth and on Mars degrees east of the prime meridian, elsewhere from the left edge of the globe's map)
       site: onSurface?.spec.site ? { what: onSurface.spec.site.what, ...(onSurface.spec.site.zone && { zone: onSurface.spec.site.zone }), name: onSurface.spec.site.name ?? null, lat: +onSurface.spec.site.lat.toFixed(2), lon: +(onSurface.spec.site.lon - (onSurface.spec.site.east ? 180 : 0)).toFixed(2) } : null,
-      collision: collision.tell(), phobos: phobosPanel.tell(solar.phobosShow), universe: lateral.away, history: histories.away, encounter: encounter.state, pizza: pizza.state, mars: solar.terra && { ...solar.terra, sky: undefined, haze: undefined, glow: undefined },
+      collision: collision.tell(), phobos: phobosPanel.tell(solar.phobosShow), universe: lateral.away, history: histories.away, encounter: encounter.state, pizza: pizza.state, bench: bench?.state ?? null, mars: solar.terra && { ...solar.terra, sky: undefined, haze: undefined, glow: undefined },
       sunGone: solar.sunGone, plutoAngry: solar.angry, glass: glass.state,
       focus: solar.owns && !craft.on ? solar.focusName : realFocus?.name ?? params.focus, carrying: [...(onSurface && surface ? surface.inventory : carrying)], tally: { ...tally, ...(onSurface && surface?.tally) },
       missions: MISSIONS.map((m) => ({ id: m.id, text: m.text, done: !!m.done })),
@@ -3116,6 +3150,13 @@ const { api, emit: emitApi } = createApi({
   oops: (on) => oops(on),
   revenge: () => plutosRevenge(),
   terraform: (year, { seconds = null } = {}) => terraform(year, seconds),
+  async bench(what) {
+    if (what === undefined) return bench?.state ?? null;
+    if (what === false) return endBench();
+    if (!await startBench()) return null;
+    if (what === 'switch') bench.flip(); else if (what === 'sit' || what === 'stand') bench.sit(what === 'sit'); else if (what === 'hold' || what === 'go') bench.play(what === 'go'); else if (Number.isFinite(what)) bench.to(what);
+    return bench.state;
+  },
   pizza: (on) => (on ? pizza.start() : pizza.cancel()),
   sunLife: (age) => sunLife(age),
   glass(how) { if (how === true) return startIdea('glass'); if (how === false) return glass.stop(true); if (how === 'hold' || how === 'go') return glass.hold(how === 'hold'); if (typeof how === 'number') return glass.seek(how); return glass.state; },
@@ -3153,7 +3194,7 @@ window.planetarium = api;
 function afresh() {
   glass.stop(); expedition.pause(); office.hide(); pickCard.hide(); visiting = null; toastUntil = 0;
   if (collision.on) endCollision();
-  encounter.close(); greening++; growing = null; wantFrontier = false;      // also what is still loading
+  encounter.close(); greening++; growing = null; wantFrontier = wantBench = false;      // also what is still loading
   pizza.cancel(); lateral.close(); histories.close();
   leaveSurface(); endDescent(); landing = null; prank = null;
   if (craft.on) setShip(false);
@@ -3182,6 +3223,7 @@ const IDEA = {
   histories: () => { setShip(true); besideBody(solar.EARTH, 1.45, 0.5); histories.toggle(); },
   sun: () => sunLife(true),
   frontier: () => startFrontier(),
+  bench: () => startBench(),
 };
 // where probes have landed on Mars, degrees north and east: Jezero, Gale, Meridiani, Gusev, Ares Vallis, Chryse, Utopia
 const LANDED = [[18.44, 77.45], [-4.59, 137.44], [-1.95, -5.53], [-14.57, 175.47], [19.1, -33.25], [22.27, -47.95], [25.07, 109.93]];
@@ -3193,7 +3235,7 @@ function sunnyMars() {
   return { lat, lon };
 }
 function startIdea(id) {
-  if (!Object.hasOwn(IDEA, id) || frontier || vr.state.presenting) return false;
+  if (!Object.hasOwn(IDEA, id) || frontier || bench || vr.state.presenting) return false;
   if (id !== 'expedition') afresh();        // (that one only opens its office: whoever is out stays out)
   IDEA[id](); refreshGui();
   return true;
@@ -3245,3 +3287,4 @@ start().then(() => skyReady).then(() => {
 });
 renderer.setAnimationLoop(frame);   // not requestAnimationFrame: a headset brings its own frame clock
 if (query.has('frontier')) startFrontier();
+else if (query.has('bench')) startBench();         // ?bench: sit down at the end of time

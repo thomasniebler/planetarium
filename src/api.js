@@ -74,6 +74,9 @@ import { research } from './solar/research-client.js';
 //   planetarium.terraform(1000)    → Mars, made habitable (invented, on the measured heights): on the way to that year (0: today, up to 1000) within
 //                                    { seconds } (0: at once). It shows from orbit and on foot; where().mars has { year, pressureBar, tempK, seaM, waterM, green, wet,
 //                                    invented } or null for Mars as it is. Only in this browser. false if the map of Mars has not loaded
+//   await planetarium.bench()      → what it is like on the bench at the end of time, or null if nobody sits there: { years, T (their logarithm), phase: run, over, dark or bang, lit, playing, seated, shining, stars, says }
+//                                    (also in where().bench). bench(true) goes there from anywhere, bench(4.3e12) to that many years from now, bench('switch') presses the light switch,
+//                                    'sit' / 'stand', 'hold' / 'go' (time), bench(false) goes home; where one was, everything has waited. Events: bench (what: sit, star with name, off, on, last, bang, again, leave)
 //   planetarium.performance()      → how smoothly it runs here: { fps, medianMs, p95Ms, worstMs, pixels, graphics, … }; performance(true) shows it, (false) hides it
 //   planetarium.goHome()           → back, ship and planets exactly as they were; where().universe is null at home
 //   planetarium.act('kidnap')      → next to a young animal: it is yours (where().pets), comes along to other worlds, and its herd is furious; 'putdown' sets it on its feet.
@@ -173,6 +176,7 @@ export function createApi(adapter) {
     oops: (on) => adapter.oops(on === undefined ? undefined : !!on),
     revenge: () => adapter.revenge(),
     terraform: (year = 1000, how = {}) => adapter.terraform(Number(year), { seconds: how?.seconds >= 0 ? Number(how.seconds) : null }),
+    bench: (what) => adapter.bench(what === undefined || typeof what === 'boolean' || typeof what === 'number' ? what : String(what)),
     pizza: (on = true) => adapter.pizza(!!on),
     sunLife: (age) => adapter.sunLife(age),
     glass: (how) => adapter.glass(how),
