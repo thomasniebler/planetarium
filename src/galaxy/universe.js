@@ -438,6 +438,7 @@ function walkFromHere() {
   startOnEarth();
 }
 const setMode = (mode) => {
+  if (backstage.inside) backstage.leave();
   landing = visiting = null;
   if (mode === 'ship' && onSurface && surface?.active && surface.descent.canFly) { surface.takeoff(true); return; }
   const w = leaveSurface();
@@ -447,7 +448,8 @@ const setMode = (mode) => {
 };
 
 // The spaceship takes over the camera where it is. The world stays at today while flying.
-function setShip(on) {
+// near: it has just been put among the planets, however far out the last picture was
+function setShip(on, near = false) {
   landing = visiting = null;   // whoever goes elsewhere while the maps are still loading does not want to land any more
   if (on === craft.on) return;
   if (on) {
@@ -455,7 +457,7 @@ function setShip(on) {
     if (sight.on) setEarth(false);
     craft.on = true; course = null; cruiseFrom.copy(camera.position); controls.enabled = false; flyTo = null; flyDir = null;
     // among the planets the Solar system flies the ship (true sizes, cruise drive); further out the interstellar one
-    if (fadeNow > 0.5 && camera.position.distanceTo(sunWorld) / AU_KPC < TAKE) enterLocalShip();
+    if (near || (fadeNow > 0.5 && camera.position.distanceTo(sunWorld) / AU_KPC < TAKE)) enterLocalShip();
     else { releaseSolar(); ensureToday(); ship.enter(camera.position, camera.quaternion); }
   } else if (craft.local === 'exo') {
     endTrip(); course = null; leaveExoShip(false); craft.on = false; ship.leave(); controls.enabled = true;
@@ -2117,7 +2119,7 @@ async function lowOver(i, { lat, lon }, { headingDeg = 0, heightM = 300, holdM =
     const now = solar.dateMs(), u = onMap(lat, lon), high = () => { const e = 3 * i, q = solar.sim.pos, s = [q[0] - q[e], q[2] - q[e + 2], q[e + 1] - q[1]]; return planetFor('sun', i).globe.reduce((sum, r, k) => sum + s[k] * (r[0] * u[0] + r[1] * u[1] + r[2] * u[2]), 0) / Math.hypot(...s); };
     let k = 0; while (high() < 0.45 && ++k < 27) solar.setDate(now + k * 3600000); if (k === 27) solar.setDate(now);
   }
-  setShip(true); if (craft.local !== 'sun') return false;
+  setShip(true, true); if (craft.local !== 'sun') return false;
   const { globe, R } = planetFor('sun', i), put = (a, o) => { const u = onMap(a, o); return globe.map((r) => r[0] * u[0] + r[1] * u[1] + r[2] * u[2]); }, h = headingDeg * RAD, e = 1e-4;
   const at = put(lat, lon), to = put(lat + e * Math.cos(h), lon + e * Math.sin(h) / Math.max(0.05, Math.cos(lat * RAD))), nose = new THREE.Vector3(...to).sub(new THREE.Vector3(...at)).normalize(), up = new THREE.Vector3(...at).normalize();
   const k = (Math.hypot(...at) + 0.004 * R + 9000) / Math.hypot(...at) / AU_M; solar.pilot.place(i, at.map((v) => v * k), new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), nose, up)));
