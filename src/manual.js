@@ -2,7 +2,7 @@
 // Plain HTML in one place, so it is easy to keep in step with the page (keys are listed as the page handles them).
 const SECTIONS = [
   ['start', 'Getting started', `
-    <p><b>Ideas</b> (the yellow button at the top; on foot and on board, a phone has it behind Menu) shows fourteen things to try, each one tap away. It opens by itself on your first visit. Whatever was going on ends, and the Solar system is put back as it stands today.</p>
+    <p><b>Ideas</b> (the yellow button at the top; on foot and on board, a phone has it behind Menu) shows things to try, each one tap away. It opens by itself on your first visit. Whatever was going on ends, and the Solar system is put back as it stands today.</p>
     <p>Use <b>Search</b> (Ctrl or Cmd + K) to find a destination, view or experiment. Try Saturn, Proxima Centauri b, Kepler-22b or #12345 (internal star index). Distances are from your camera when you search. Exoplanets follow modelled orbits. If the orbit is unknown you will visit the host star. Tap a result or use ↑ and ↓ then Enter. Escape returns to the previous control. Choosing a destination leaves the current flight.</p>
     <p>Open <b>Worlds</b> to browse Earth-like candidates, planets in the habitable zone, or fictional inhabited and city worlds. Results are ordered by distance to their host, with pages and a name filter. Switch scope to include generated nearby planets or all HYG stars. Earth is the only confirmed inhabited world in the list.</p>
     <p>In the ship, <b>V</b> toggles the external ship view, <b>Y</b> switches between the laser and Galaxy pulse, and <b>Space</b> fires. You can also use the controls at the bottom of the view. Aim at a galaxy from outside it: it disperses and gradually reappears over 12 seconds. This is a fictional visual effect; the gravity model continues unchanged. Use <b>Beacon</b> (U, or More → Beacon on touch devices) while flying or search for Launch Earth light beacon. The cyan sphere expands at light speed in a local inertial model. With the relativistic drives the beacon uses coordinate time; cruise, warp and free camera use the separate playback speed. Clear the beacon with the same button.</p>
@@ -226,6 +226,11 @@ const SECTIONS = [
     <h4>Life of the Sun</h4>
     <p><i>Experiments → Life of the Sun</i> lets the Sun grow old, right here in the scene: drag the timeline, press ▶ or tap one of the stages. It gets brighter, the seas evaporate in about a billion years, in seven it is a red giant that swallows Mercury. The green ring is the habitable zone.
     The Sun follows a published stellar model (MIST). The orbits are an approximation without tides; “probably gone” marks planets for which those would decide. What the scorched Earth looks like is made up. × brings back today, and so do boarding the ship and landing.</p>
+    <h4>The bench at the end of time</h4>
+    <p>Search for <i>bench</i>, or pick it under <i>Ideas</i>. You sit down, and every nine seconds ten times as many years go by, until the last star goes out in a hundred trillion years. Drag to look round, slide through time, <b>Space</b> holds it, <b>V</b> stands up, <b>Esc</b> goes home, where everything has waited.
+    Beside you hangs a light switch (tap it, or press <b>L</b>). It works. It works best after the last star.</p>
+    <p>Real: the stars, from the catalogue, with their place, brightness and colour. Estimated from that: their mass, and how long they last. Their age today is drawn by lot, for hardly any is known. The Sun follows the model named above. Whether Andromeda really hits the Milky Way is open; here it does.
+    Invented: stars that are not born yet, the last one among them, the looks of the merged galaxy, the pavement, the bus stop and the switch. The stars stay where they are today; really all of them would wander off within a few million years.</p>
     <h4>Terraforming Mars (invented)</h4>
     <p>Fly to Mars, look at it or stand on it, and press <i>Terraform Mars</i>. Within a thousand invented years the air gets thicker, the sky blue, the sea fills the lowlands and something starts to grow. Slide through the years, or run them while you stand there.
     The heights are measured (MOLA), so the water collects where it really would. The rest is a story: all the ice we know of would only give a sea at −4.6 km, and the carbon dioxide within reach about 20 millibars.</p>
@@ -238,6 +243,8 @@ const SECTIONS = [
     merge, fast ones shatter, and moons come along with their planet. You are then in a universe of your own; <i>Put the planets back</i> or R ends it.
     Computed: how much is left after a hit (a scaling law for colliding planets by Leinhardt and Stewart, 2012, taking every hit as head-on), masses and momentum, and the way of the pieces under real gravity.
     Invented: the number of pieces and their directions, the look of the explosion, a little help with aiming, and that planets touch at the size they are drawn at. At true size you would never hit anything.</p>
+    <p><b>Let the cat in</b> (button below the facts, or <i>Ideas</i>): a cat as large as the planet needs her to be looks at you and pushes it off the table. <i>No!</i> makes her think about it. <i>Stroke her</i> gives the planets a break. <i>Shoo</i> sends her away, R puts everything back.
+    Computed: the fall. In space “down” is the Sun; the paw takes nine tenths of a planet's speed, and gravity does the rest. Invented: the cat, the table and the light on them.</p>
     <p><b>Pluto’s revenge</b> (<i>Solar system → Physics</i>): Pluto returns with the mass of Jupiter and flies at the Earth. Its flight is invented; what its mass does to everyone on the way is real gravity.</p>
     <p><b>Starman:</b> Elon Musk's Tesla Roadster is out there on its real orbit (JPL Horizons), launched on 6 February 2018. Pick <i>Starman</i> as the focus, or fly there with the ship.
     It is true to size, so it takes some getting close.</p>
