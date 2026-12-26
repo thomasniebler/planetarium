@@ -146,7 +146,7 @@ export function createBackstage({ renderer, scene, camera, level, picture, HDR, 
   function fitCamera() { const { x: w, y: h } = renderer.getSize(new THREE.Vector2()); cam.aspect = w / h; }
   // out through the tear at the same place and with the same eyes; or, with `by` metres, that far in front of it, looking back at it
   function leave(by = 0) {
-    if (!inside) return false; const s = inside; inside = null; armed = false;
+    wantIn = false; if (!inside) return false; const s = inside; inside = null; armed = false;
     document.body.classList.remove('backstage'); root.hidden = true; document.exitPointerLock?.(); renderer.domElement.style.cursor = ''; keys.clear();
     if (by !== null) { at.copy(s.p); if (s.out) at.z = Math.max(at.z, 0.35); else at.set(0, EYE, by || 9); q.setFromEuler(new THREE.Euler(s.out ? s.pitch : 0, s.out ? s.yaw : 0, 0, 'YXZ')); host.place(toSky(at, c), q.premultiply(QB), s.aboard); }
     was.set(1e9, 0, 1e9); still?.dispose(); still = null; made.P.uReady.value = 1;

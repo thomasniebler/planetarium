@@ -2820,8 +2820,10 @@ const backstage = createBackstage({ renderer, scene, camera, level: LOW ? 'low' 
 } });
 // in front of it, on board; through: and in, as soon as the workshop is there
 function goBackstage(through = false) {
-  if (!sky || vr.state.presenting || onSurface || frontier || bench) return false;
-  if (backstage.inside) return true; photon.end(); glass.stop();
+  if (!sky || vr.state.presenting || frontier || bench) return false;
+  if (backstage.inside) return true;
+  if (onSurface || expedition.on || collision.on || encounter.on || pizza.flying || lateral.away || histories.away) afresh();      // (the canvas hangs in today's quiet sky only)
+  photon.end(); glass.stop();
   if (craft.on) setShip(false); if (sight.on) setEarth(false); ensureToday(); releaseSolar();
   const { pos, quat } = backstage.before(sunWorld, through ? 4 : 9);
   camera.position.copy(pos); camera.quaternion.copy(quat); setShip(true); setDrive('cruise');
