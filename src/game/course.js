@@ -49,7 +49,7 @@ export function createRace({ total }) {
       if (s.done || !gate) { last = P; return null; } const was = last; last = [...P]; if (s.on) s.t += dt; if (!was) return null;
       const side = (p) => dot(mix(p, 1, gate.P, -1), gate.F), a = side(was), b = side(P); if (!(a < 0 && b >= 0)) return null;
       const k = a / (a - b), off = Math.hypot(...mix(mix(was, 1 - k, P, k), 1, gate.P, -1)); if (off > 40 * gate.r) return null;      // (that was the other side of the planet, or nearly)
-      const hit = off <= gate.r + NEAR, n = s.gate++; if (n === 0) s.on = true; if (!hit) s.missed++; if (n > 0 && s.on) s.t -= dt * (1 - k);
+      const hit = off <= gate.r + NEAR, n = s.gate++; if (!hit) s.missed++; if (n === 0) { s.on = true; s.t = dt * (1 - k); } else if (s.gate >= total) s.t -= dt * (1 - k);      // (from line to line, not from picture to picture)
       if (s.gate >= total) { s.done = true; s.on = false; return { what: 'end', gate: n, hit, off, time: this.time, missed: s.missed }; }
       return { what: n === 0 ? 'start' : hit ? 'pass' : 'miss', gate: n, hit, off, time: this.time, missed: s.missed };
     },

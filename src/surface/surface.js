@@ -2075,6 +2075,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       const p = at.clone(); p.y += 2; ship.userData.hull.color.set(0x55504a);
       particles.burst(p, LOW ? 160 : 420, 17, [0xfff2c0, 0xffb347, 0xff6a1f, 0x8a3a1a], at.y, 3.2, 0.9); particles.burst(p, LOW ? 40 : 90, 9, [0xff4fa3, 0x45c8ff, 0xffe14d, 0x57e06c], at.y, 5, 1.4);
     }  };
+  ship.userData.changed = () => car.again();      // (another ship, another shape to drive round)
   const hand = createHand(hosts);
   const outing = expedition && createOuting({ exp: expedition, host: { scene, low: LOW, sfx, say, pos: S.pos, keys: () => !document.body.classList.contains('touch'), changed: () => updatePanel(true),
     H: (x, z) => (S.spec.kind === 'gas' ? 0 : Math.max(S.hf.H(x, z), waterAt(x, z))), burst: (x, z, colour) => puff(tmpV.set(x, S.pos.y + 0.6, z), [colour, 0xffffff], LOW ? 20 : 50, 1.8, 1.6, 0.6),

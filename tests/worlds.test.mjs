@@ -85,3 +85,7 @@ for (const kind of ['mars', 'exo', 'earth', 'lava']) test(`${kind}: everything k
   const must = ['ship', 'car', 'tracks', 'items', 'rocks', 'scorches', 'where one started', ...(kind === 'mars' ? ['trap'] : []), ...(kind === 'earth' ? [] : ['creatures'])];
   assert.deepEqual(must.filter((x) => !checked.has(x)), [], 'all of these were there to be checked');
 });
+test('the rover learns of another ship at once', async (t) => {
+  const { surface: s } = await surfaceForTest(t), { car } = s._debug, again = car.again; let told = 0; car.again = () => { told++; again(); };
+  s.enter(structuredClone(SPECS.mars)); run(s, 0.1); told = 0; const { chooseShip } = await import('../src/surface/gliders.js'); chooseShip('halcyon'); assert.equal(told, 1); chooseShip('rocket'); assert.equal(told, 2); s.leave();
+});

@@ -25,6 +25,12 @@ test('the clock runs from the first gate to the last, a miss costs time', () => 
   assert.deepEqual(got.map((e) => e.what), ['start', 'miss', 'end']); const t = 2000 / 130; assert.ok(Math.abs(got[2].time - t - PENALTY) < 0.11, String(got[2].time)); assert.equal(got[2].missed, 1);
   assert.equal(race.update([0, 0, 0], gate(0), 0.1), null);
 });
+test('the time does not depend on how many pictures a second there are', () => {
+  for (const dt of [0.005, 0.033, 0.1]) {
+    const race = createRace({ total: 14 }); let y = 0, end = null; for (let i = 0; i < 1e5 && !end; i++) { const e = race.update([0, y, 0], { P: [0, 1000 * (race.state.gate + 1), 0], F: [0, 1, 0], r: RING }, dt); if (e?.what === 'end') end = e; y += 137 * dt; }
+    assert.ok(Math.abs(end.time - 13000 / 137) < 1e-6, `${dt}: ${end.time}`);
+  }
+});
 test('flying backwards through a gate counts for nothing', () => {
   const race = createRace({ total: 2 }), g = { P: [0, 0, 0], F: [0, 1, 0], r: RING }; race.update([0, 10, 0], g, 0.1); assert.equal(race.update([0, -10, 0], g, 0.1), null); assert.equal(race.update([0, 5, 0], g, 0.1).what, 'start');
 });
