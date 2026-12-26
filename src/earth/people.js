@@ -86,7 +86,7 @@ function material(d, k, cloudU) {
   mat.onBeforeCompile = ((was) => (sh) => { was(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pRough;').replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= 0.25 + 0.75 * vAo; reflectedLight.directDiffuse *= mix(0.72, 1.0, vAo); reflectedLight.directSpecular *= vAo; if (part == 0) reflectedLight.indirectDiffuse *= vec3(1.1, 1.0, 0.95);'); })(mat.onBeforeCompile);
   const depth = new THREE.MeshDepthMaterial(); depth.customProgramCacheKey = () => 'people-depth';
   depth.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, { tPose: u.tPose, uPose: u.uPose }); sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${VERT}`).replace('#include <begin_vertex>', `vec3 transformed = (poseNow() * vec4(position, 1.0)).xyz; ${HIDE}`); };
-  return { mat, depth, pose, u, clips: b.clips };
+  return { mat, depth, pose, u, clips: b.clips, moves: b };
 }
 
 // a glass for those who hold one, in the right hand
@@ -129,6 +129,12 @@ export function createPeople({ name, max, cloudU = {}, shadows = false, nearM = 
   return {
     name, group, list, clips: like.clips, stride: like.stride, runStride: like.runStride, height: like.height_m, join, get ready() { return !!(looks || stand?.ready); }, get looks() { return looks; },
     seconds: (c) => like.clips[c].seconds,
+    // where somebody's right eye is just now, from between the feet: { at: [x, y, z] m, z ahead; dark: the skin }; null until they are drawn
+    eye(o) {
+      const L = looks?.[o.look], g = L?.k.lods[0]; if (!g || !o.wear) return null;
+      if (!L.eye) { let n = 0, head = 0; const at = [0, 0, 0]; for (let i = 0; i < g.look.length / 4; i++) if (g.look[4 * i] === 6 && g.position[3 * i] < 0) { for (let k = 0; k < 3; k++) at[k] += g.position[3 * i + k]; head = g.bone[4 * i]; n++; } L.eye = { at: n ? at.map((v, k) => v / n + (k === 2 ? 0.012 : 0)) : [-0.032, 1.6, 0.1], head }; }
+      const { data, width } = L.moves, [x, y, z] = L.eye.at, i = 4 * (width * Math.round(row(o)) + 3 * L.eye.head); return { at: [0, 4, 8].map((k) => data[i + k] * x + data[i + k + 1] * y + data[i + k + 2] * z + data[i + k + 3]), dark: o.wear.who[0] === 6 };
+    },
     setDay(d) { day = d; stand?.setDay(d); for (const L of looks ?? []) L.u.uNight.value = 0.06 * (1 - d); },
     play(o, clip, u = 0) { if (o.clip === clip) return; o.was = o.clip ? row(o) : null; o.clip = clip; o.u = u; o.fade = o.was === null ? 0 : 1; },
     draw(eye, reach = 1e9) {

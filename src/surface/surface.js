@@ -1697,7 +1697,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (spec.kind !== 'gas') S.hf.h0 += (groundAt(S.pos.x, S.pos.z) - S.hf.h0) * Math.min(1, dt / 8);     // (heights of the air count from the ground around)
     moveView(dt); hand.after(dt, camera); meet(dt);
     if (S.later && S.t >= sayEnd) { const text = S.later; S.later = null; say(text, 7); }
-    pistol.visible = !car.driving && !S.glide && !S.lift && !(S.glass && S.ecl);
+    pistol.visible = !car.driving && !S.glide && !S.lift && !(S.glass && S.ecl) && !S.film;
+    if (S.film) { const f = S.film; camera.position.fromArray(f.pos); camera.up.set(0, 1, 0); camera.lookAt(tmpV.fromArray(f.at)); if (camera.fov !== f.fov) { camera.fov = f.fov; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(); }
     S.peace = Math.max(0, S.peace - dt); wake(dt); pets.update(camera);
     liveWorld(dt);
     if (S.sunTurned > 0.035 || (S.ecl && S.envLight && !(S.ecl.seen / S.envLight > 0.3))) { S.sunTurned = 0; clouds?.sunMoved(); buildEnvironment(); }
@@ -2106,6 +2107,13 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     faceSun(gently) { const d = sky.sunDir; face(Math.atan2(-d.x, -d.z), Math.max(-0.05, Math.min(1.3, Math.asin(d.y) - 0.28)), gently); },
     faceShadow() { const q = atmoU.uUmb.value; if (atmoU.uUmbHere.value) face(Math.atan2(-q.x, -q.y), 0.14); },
     get gaze() { return { yaw: S.yaw, pitch: S.pitch }; },
+    // somebody else's camera, for a while: { pos, at, fov } in the ground's own metres, or null
+    set film(f) { if (!f && S.film) { S.keys.clear(); camera.fov = 70; camera.updateProjectionMatrix(); } S.film = f; }, get film() { return S.film ?? null; },
+    // a person on the old bridge in Würzburg who looks at the Sun, and the visitor beside them (earth/life.js): { eye, sun } or null
+    tourist(late) {
+      const d = sky.sunDir, w = S.active ? S.world?.life?.tourist?.([d.x, d.y, d.z], late) : null; if (!w) return null; const l = Math.hypot(d.x, d.z) || 1, [x, y, z] = w.feet;
+      S.pos.set(x - 1.6 * d.x / l - 1.1 * d.z / l, y, z - 1.6 * d.z / l + 1.1 * d.x / l); S.vel.set(0, 0, 0); S.grounded = true; S.yaw = Math.atan2(-d.x, -d.z) - 0.5; S.pitch = 0.02; return { eye: w.eye, dark: w.dark, sun: [d.x, d.y, d.z] };
+    },
     descent, breathe, sprout, update, render, resize, takeoff, camera, skyBodyGone, control, act, nearby, walkTo, drive, stick, look,
     // what can be done right here: use = what E would do, in a word or two (null: nothing)
     get detail() { return S.detail; }, get placeName() { return S.spec?.name; },
