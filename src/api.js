@@ -50,6 +50,9 @@ import { research } from './solar/research-client.js';
 //                                    standAt(0.67, 23.47, 'Moon') → on any world with real maps (see src/solar/worlds.js); its shape between the measured points is made up
 //                                    standAt('Lohr'), 'Marktheidenfeld' or 'Wertheim': above that town. Between them and Würzburg where().at has the town you are in and
 //                                    towns: [{ name, distM, bearingDeg, x, z }], in a straight line (drive({ x, z }) goes there, but knows no roads)
+//   await planetarium.rollUp(true) → Würzburg rolls up into a tube round you (invented, on the measured town), 4.6 km once round, with the river closed into a ring;
+//                                    from anywhere: goes there first. true once it has begun, about 15 s later it is closed; rollUp(false) lays it flat again, without an
+//                                    argument: the other of the two. where().tube has { on, closed, share (0..1), possible }, or null when not on the ground
 //   planetarium.map(3000)         → the map in the corner on the ground: metres from its middle to the rim (nearest of 200, 800, 3000, 10000); map() is the next scale,
 //                                    map(false) and map(true) hide and show it; where().map has { radiusM }, or null without a map
 //   planetarium.findLife()         → the camera flies to the nearest star with aliens or a city world: { star, distLy, worlds }
@@ -122,7 +125,7 @@ import { research } from './solar/research-client.js';
 //   planetarium.lever(0)           → in the workshop: the gravity lever, -1 to 3 times normal. It holds in there, for the real planets and for the galaxies, also after leaving; false elsewhere
 //   planetarium.phobos(true)       → Phobos comes too close to Mars, is torn apart by its pull and becomes a ring; false puts it back. phobos() tells { act: in, heap or ring,
 //                                    seconds, distanceKm, loose, bondsLeft, boulders }, or null (also in where().phobos). Events: phobos (what: start, heap, breaks with km, ring, done, failed)
-//   planetarium.on('land', cb)     → events: phobos (as above), talk (body, who, name), collision (what: start, pass, merged, dark-matter-deleted, dark-matter-back, end), land (body, system; by hand also byHand: { grade: feather, good, rough or crash, points, sinkMs, driftMs, offM, fuel, bumps, record, first }), takeoff, jump, arrive, destroyed, supernova, mission, system, say, encounter (step, rule; step null: closed), oops, revenge, fling (as above), impact (body, into, kmS, left: share of the mass in the largest piece, pieces), photon (what: born, out, air, ground, eye, absorbed with years and pushes, closed), pizza (what: 'pickup' or 'delivered'; then customer, free, thrown, kilotons, pizzaC, minutes, complaint), universe (w, name; w 0: home), history (id, name, myr; id home: back), sunlife (age, or on: false), engulfed (body: a planet ends in the old Sun), fine, objection, summit (name, heightM, invented), lift (to: platform, plaza or rim), caught (by), expedition (what: start, site, find, stowed, air, faint, leak, tow, home, over; home has points, pay, finds, tasks, rank), kidnap (name, species), remark (a Lanterner said something: name, text, about, stance, ai: true if a language model wrote it),
+//   planetarium.on('land', cb)     → events: phobos (as above), talk (body, who, name), tube (what: rolling, closed, flat, round: over the seam, shot with distM), collision (what: start, pass, merged, dark-matter-deleted, dark-matter-back, end), land (body, system; by hand also byHand: { grade: feather, good, rough or crash, points, sinkMs, driftMs, offM, fuel, bumps, record, first }), takeoff, jump, arrive, destroyed, supernova, mission, system, say, encounter (step, rule; step null: closed), oops, revenge, fling (as above), impact (body, into, kmS, left: share of the mass in the largest piece, pieces), photon (what: born, out, air, ground, eye, absorbed with years and pushes, closed), pizza (what: 'pickup' or 'delivered'; then customer, free, thrown, kilotons, pizzaC, minutes, complaint), universe (w, name; w 0: home), history (id, name, myr; id home: back), sunlife (age, or on: false), engulfed (body: a planet ends in the old Sun), fine, objection, summit (name, heightM, invented), lift (to: platform, plaza or rim), caught (by), expedition (what: start, site, find, stowed, air, faint, leak, tow, home, over; home has points, pay, finds, tasks, rank), kidnap (name, species), remark (a Lanterner said something: name, text, about, stance, ai: true if a language model wrote it),
 //                                    visitors (online, name), room, came, left, emote (name, what)
 export function createApi(adapter) {
   const listeners = new Map();
@@ -186,6 +189,7 @@ export function createApi(adapter) {
     findLife: () => adapter.findLife(),
     eclipse: (what) => adapter.eclipse(what),
     mountains: () => adapter.mountains(),
+    rollUp: async (on) => adapter.rollUp(on === undefined ? undefined : !!on),
     performance: (on) => adapter.performance(on),
     oops: (on) => adapter.oops(on === undefined ? undefined : !!on),
     revenge: () => adapter.revenge(),
