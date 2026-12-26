@@ -1146,6 +1146,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
         case 'KeyC': car.nextView(); break;
         case 'KeyL': car.toggleLights(S.day); break;
         case 'KeyR': car.reset(); break;
+        case 'KeyQ': hud?.nextStation?.(); break;
         case 'KeyT': takeoff(); break;
         case 'KeyB': callShip(); break;
         default:
@@ -1871,7 +1872,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   function updatePanel(force) {
     if (!S.active) return;
     const s = S.spec, T = S.tally;
-    const keys = car.driving ? ['WASD drive', 'Shift booster', 'Space brake', 'C view', 'L lights', 'R upright', 'M sound', 'F/click zap'] : S.swimming && POST ? ['WASD swim', 'C dive', 'Space up', 'F/click zap'] : ['WASD walk', 'Shift run', 'Space jump', 'F/click zap'];
+    const keys = car.driving ? ['WASD drive', 'Shift booster', 'Space brake', 'C view', 'L lights', 'R upright', 'Q radio', 'M sound', 'F/click zap'] : S.swimming && POST ? ['WASD swim', 'C dive', 'Space up', 'F/click zap'] : ['WASD walk', 'Shift run', 'Space jump', 'F/click zap'];
     if (outing?.on) keys.unshift('X scan'); if (S.hint) keys.unshift(`<b>${S.hint}</b>`);
     if (!car.driving) {
       if (S.inventory.length) keys.push('G drop');
@@ -2113,6 +2114,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       const h = S.hint ?? '', use = car.driving ? 'Get out' : /drive/.test(h) ? 'Drive' : /pick up/.test(h) ? 'Pick up' : /talk/.test(h) ? 'Talk' : /notes/.test(h) ? 'Look' : /lift/.test(h) ? 'Lift' : /rescue/.test(h) ? 'Rescue' : /read the/.test(h) ? 'Read' : /bag is full/.test(h) ? 'Bag full' : null;
       return { use, scan: !!outing?.on, takeoff: nearShip(), callrover: !!car.here && !car.driving && car.dist(S.pos) > 7, callship: S.active && S.spec.kind !== 'gas' && !S.incoming && shipWay().m > 60, drop: !car.driving && S.inventory.length > 0 };
     },
+    // for the radio in it: who hears it, from how far, through how much air
+    get radio() { return S.active && car.here ? { driving: car.driving, dist: car.dist(S.pos), air: car.air } : null; },
     get rover() { const i = car.info(), f = trap.record; return i && f.count ? { ...i, fines: f } : i; },
     // where one is on the planet (degrees), and the ship from here: metres over the ground, degrees to the right
     get at() { const h = here(); if (!S.active) return null; const w = shipWay(), t = summitWay(); return { ...(h && { lat: +h.lat.toFixed(4), lon: +h.lon.toFixed(4) }), what: S.spec.site?.what ?? S.spec.kind, ...(S.spec.kind !== 'gas' && { heightM: Math.round(heightHere()), summit: t && { name: t.name, invented: t.invented, heightM: t.heightM, distM: t.distM, bearingDeg: Math.round(-t.left * 180 / Math.PI), x: Math.round(t.x), z: Math.round(t.z) } }), ship: { distM: Math.round(w.m), bearingDeg: Math.round(-w.left * 180 / Math.PI) }, ...((q) => q && { town: q.town, towns: q.ways.map((v) => ({ name: v.name, distM: v.distM, bearingDeg: Math.round(-turn(v.x, v.z) * 180 / Math.PI), x: Math.round(S.pos.x + v.x), z: Math.round(S.pos.z + v.z) })) })(towns()) }; },

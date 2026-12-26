@@ -55,7 +55,7 @@ const SECTIONS = [
       <tr><td>B</td><td>blow up the selected star (supernova)</td></tr>
       <tr><td>F</td><td>take the spaceship</td></tr>
       <tr><td>J</td><td>take the spaceship and fly to the selected thing by itself</td></tr>
-      <tr><td>M</td><td>sound on / off</td></tr>
+      <tr><td>M</td><td>sound and music on / off (<i>Settings → View</i> has the music alone)</td></tr>
     </table>
     <p>Close to the Sun (within 2,000 AU) you are in the Solar system: real gravity between the Sun, the planets, their moons
     and the dwarf planets, with the asteroid and Kuiper belts. Further out the real sky takes over: 119,000 stars from the
