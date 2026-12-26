@@ -801,7 +801,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     }
     ship.position.set(shipXZ.x, gas ? 0 : S.hf.H(0, 0) - 0.05, shipXZ.z);
     ship.visible = now;
-    ship.rotation.y = R() * 6.28;
+    ship.rotation.set(0, R() * 6.28, 0);
     ship.userData.hull.color.set(0xffffff);
     S.shipZaps = 0;
 

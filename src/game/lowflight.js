@@ -41,7 +41,7 @@ export function createLowFlight({ ship }) {
     },
     // and the other way round: where the camera is, for the flight in space to go on from. null if there was no low flight
     end() {
-      if (!skim) return null; const s = skim.state, at = seat().clone().applyQuaternion(seen); skim = null; stick.x = stick.y = 0; ship.visible = false; ship.scale.setScalar(1);
+      if (!skim) return null; const s = skim.state, at = seat().clone().applyQuaternion(seen); skim = null; stick.x = stick.y = 0; ship.visible = false; ship.scale.setScalar(1); ship.rotation.set(0, 0, 0);      // (upright again: it lands on its legs)
       return { pos: s.P.map((v, k) => v + at.getComponent(k)), quat: seen.clone(), speed: s.v };
     },
     stick(x, y) { stick.x = x; stick.y = y; }, pull(x, y) { pull.x = clamp(x, -1, 1); pull.y = clamp(y, -1, 1); },
