@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 const R = 0.5, SEAT = Math.sqrt(1 - R * R);      // in radii of the world: a band this wide sits at this height
 let made = null;
-function shape() {
+export function crownShape() {
   if (made) return made; const parts = [], put = (g, x, y, z) => parts.push((g.index ? g.toNonIndexed() : g).translate(x, y, z));
   // the band and its nine points are one sheet of metal, seen from both sides
   const n = 72, pos = [], top = (k) => SEAT + 0.17 + 0.27 * Math.abs(((k * 9 / n + 0.5) % 1) * 2 - 1), at = (k, y, r) => { const a = k / n * 2 * Math.PI; return [Math.cos(a) * r, y, Math.sin(a) * r]; };
@@ -21,7 +21,7 @@ export function crownWorlds(bodies, star, empire, camera) {
   for (const b of bodies) {
     const mine = !!b.def.name && empire.count > 0 && empire.own(`${star}/${b.def.name}`);
     if (mine !== !!b.owned) { b.owned = mine; b.label?.classList.toggle('mine', mine); }
-    if (mine && !b.crown) { const m = shape(); b.crown = new THREE.Group(); b.crown.add(new THREE.Mesh(m.gold, m.metal), new THREE.Mesh(m.stones, m.ruby)); b.tilt.add(b.crown); }
+    if (mine && !b.crown) { const m = crownShape(); b.crown = new THREE.Group(); b.crown.add(new THREE.Mesh(m.gold, m.metal), new THREE.Mesh(m.stones, m.ruby)); b.tilt.add(b.crown); }
     // gone before one gets there: whoever lands at the pole shall find a pole
     if (b.crown) b.crown.visible = mine && b.group.position.distanceTo(camera.position) > 3.2 * b.group.scale.x;
   }

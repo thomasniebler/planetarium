@@ -62,7 +62,7 @@ export function createReign({ empire, host }) {
   }
 
   // ---- L: like Zeus, except that one asks
-  const suitor = () => nearest(wise(), NEAR);
+  const suitor = () => (suit && S.t - suit.at < 60 && suit.c.alive && dist(suit.c) < NEAR + 1.5 ? suit.c : nearest(wise(), NEAR));      // (in a crowd one goes on with the same person)
   function court() {
     if (!S.active || tryst || siege || S.woken || S.glide || S.lift || host.driving()) return false; const c = suitor(); if (!c) { say('Nobody is near enough for that. Olympus was built on short distances.', 4); return false; } if (wait > 0) return false; wait = 1.2;
     const t = (l) => fill(any(l), { n: c.name }); c.speak = 5; if (refused.has(c.name)) { say(t(COURT.again), 5); return false; } if (S.mind?.stance === 'apart' || S.world.creatures.wild) { say(t(COURT.afraid), 5); return false; }
@@ -95,7 +95,7 @@ export function createReign({ empire, host }) {
   }
 
   const api = {
-    view, conquer, court, solids: view.solids, get busy() { return !!tryst; }, get siege() { return siege; }, get gods() { return [...gods.values()]; }, mine, leap: () => (godNear(12) && [...gods.values()].some((c) => c.god.gift === 'wings' && dist(c) < 25) ? Math.SQRT2 : 1),
+    view, _empire: empire, conquer, court, solids: view.solids, get busy() { return !!tryst; }, get siege() { return siege; }, get gods() { return [...gods.values()]; }, mine, leap: () => (godNear(12) && [...gods.values()].some((c) => c.god.gift === 'wings' && dist(c) < 25) ? Math.SQRT2 : 1),
     // out of the ship: the standard stands beside it (nobody admits to having moved it), and the family is there
     arrive() {
       api.clear(); if (empire.raiding && !mine()) news.push([WORDS.hint, 6]); if (!mine()) return; standard(true); if (empire.world(key()).statue) statue(true); const n = empire.tribute(key()), id = empire.world(key()).folk;
