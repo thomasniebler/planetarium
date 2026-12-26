@@ -11,7 +11,7 @@ const UP = new THREE.Vector3(0, 1, 0), RAYS = 96;
 const bare = (g) => { const o = g.index ? g.toNonIndexed() : g; if (o !== g) g.dispose(); for (const k of Object.keys(o.attributes)) if (!['position', 'normal', 'uv'].includes(k)) o.deleteAttribute(k); return o; };
 
 // six-sided crystals with a point, leaning away from the middle
-function crystals(r) {
+export function crystals(r) {
   const parts = [], n = 6 + Math.floor(4 * r());
   for (let i = 0; i < n; i++) {
     const h = (i ? 0.25 + 0.45 * r() : 0.85), w = h * (0.13 + 0.08 * r()), g = new THREE.LatheGeometry([[w * 0.8, -0.1], [w, h * 0.12], [w * 0.93, h * 0.74], [w * 0.3, h * 0.95], [0.0001, h]].map(([x, y]) => new THREE.Vector2(x, y)), 6);
