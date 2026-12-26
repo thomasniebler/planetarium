@@ -63,6 +63,7 @@ export function createChase(host) {
 
   function start(what, ground = false) {
     const e = pickEclipse(what); if (!e) return false;
+    if (solar.sim.gMult !== 1) solar.setG(1);      // (the shadow's real way needs the real gravity, whatever somebody did to the lever)
     const i = ECLIPSES.findIndex((q) => q.name === e.name), known = [...select.options].find((o) => o.value === '-1');
     if (i < 0) { const o = known ?? new Option('', '-1'); o.textContent = e.name; if (!known) select.add(o); } else known?.remove();
     select.value = String(i);
