@@ -101,6 +101,8 @@ export function createBilliards({ scene, camera, dom, labelRoot, sim, bodies, U,
       const j = sim.index.get(at); if (j === undefined || j === i || !(speed > 0 && speed <= FASTEST)) return null;
       const shot = shotAt(table, j, speed); return shot && letFly(i, shot);
     },
+    // body i gets velocity v (relative to the Sun, AU/day), without aiming and without the camera
+    shove(i, v) { due = null; fling(i, v); },
     // before the physics of a frame
     before(flying) {
       if (!thrown) return;

@@ -8,6 +8,7 @@ export const IDEAS = [
   { id: 'collision', title: 'Crash two galaxies', text: 'The Milky Way meets Andromeda. Do not panic, you have about four billion years to pack.', kind: 'measured start, computed star by star', wide: true },
   { id: 'wuerzburg', title: 'Stroll through Würzburg', text: 'Vineyards, river, old town. Nobody checks tickets on the tram.', kind: 'real map, invented people' },
   { id: 'billiards', title: 'Play planet billiards', text: 'Fling Venus at the Earth. For science.', kind: 'invented rules' },
+  { id: 'cat', title: 'Let the cat in', text: 'She will look you in the eye and push Mars off the table.', kind: 'invented cat, real gravity' },
   { id: 'pizza', title: 'Pizza to the black hole', text: '30 minutes or it is free. By whose clock?', kind: 'invented, real relativity' },
   { id: 'photon', title: 'Be a particle of light', text: '170,000 years to get out of the Sun, eight minutes to Würzburg. Try to be on time.', kind: 'computed way, invented view' },
   { id: 'mars', title: 'Drive on Mars', text: 'Where a real probe landed. No traffic, but mind the speed camera.', kind: 'measured ground' },
