@@ -104,3 +104,29 @@ export const PRIMER = /* glsl */`
     float coast = smoothstep(0.045, 0.13, blue) * (0.6 + 0.4 * noise3(d * 120.0));
     return mix(c, vec3(0.13, 0.13, 0.17), max(0.35 * l, 0.75 * coast));
   }`;
+
+// The torn canvas round the hole rolls back as one hem: a ribbon that starts on the edge itself, leaves it outwards and
+// curls over, wide and tight by turns, its rim frayed. side 1: towards the universe, -1: into the workshop. Threads hang down in it
+export function hem(edge, side, seed = 8) {
+  const R = rng(seed), P = [], U = [], I = [], pts = [], N = 9;
+  for (let i = 0; i < edge.length; i++) {
+    const a = edge[i], b = edge[(i + 1) % edge.length]; if (a[1] < 0.02 && b[1] < 0.02) continue;
+    const n = Math.max(2, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.035)); for (let k = 0; k < n; k++) pts.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]);
+  }
+  // the way out, smooth over the teeth of the edge, or the ribbon would cross itself in every notch
+  const out = pts.map((_, i) => { const a = pts[Math.max(0, i - 11)], b = pts[Math.min(pts.length - 1, i + 11)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; let x = (b[1] - a[1]) / l, y = -(b[0] - a[0]) / l; if (x * pts[i][0] + y * (pts[i][1] - 1.6) < 0) { x = -x; y = -y; } return [x, y]; });
+  const f = [0, 1, 2, 3].map(() => R() * 6.28);
+  pts.forEach(([x, y], i) => {
+    const s = i * 0.035, low = Math.min(1, y / 0.5 + 0.25), wide = (0.24 + 0.1 * Math.sin(s * 2.3 + f[0]) + 0.07 * Math.sin(s * 5.9 + f[1]) + 0.035 * R()) * low, r = 0.055 + 0.03 * Math.sin(s * 3.1 + f[2]) + 0.012 * Math.sin(s * 11 + f[3]);
+    for (let k = 0; k <= N; k++) {
+      const w = wide * k / N, t = Math.min(w / r, 4.1), more = w - t * r, go = r * Math.sin(t) + more * Math.cos(t), up = r * (1 - Math.cos(t)) + more * Math.sin(t);
+      P.push(x + out[i][0] * go, Math.max(0.01, y + out[i][1] * go - 0.25 * w * w), side * (0.008 + up)); U.push(x + out[i][0] * w, y + out[i][1] * w);
+    }
+    if (i) for (let k = 0; k < N; k++) { const a = (i - 1) * (N + 1) + k, b = a + N + 1; I.push(a, b, a + 1, b, b + 1, a + 1); }
+  });
+  for (let i = 0; i < pts.length; i += 3 + Math.floor(R() * 6)) {
+    if (pts[i][1] < 0.5) continue; const l = 0.08 + 0.3 * R() ** 2, bend = (R() - 0.5) * 0.12, n = P.length / 3, w = 0.0022;
+    for (let k = 0; k <= 4; k++) { const t = k / 4, x = pts[i][0] - out[i][0] * 0.03 * Math.sin(t * 3) + bend * t * t, y = pts[i][1] - l * t; for (const e of [-w, w]) { P.push(x + e, y, side * (0.012 + 0.03 * t)); U.push(x + e, y); } if (k) I.push(n + 2 * k - 2, n + 2 * k - 1, n + 2 * k, n + 2 * k - 1, n + 2 * k + 1, n + 2 * k); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g;
+}

@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { ktxLoader, loadKtx } from '../surface/ktx.js';
 import { TEAR, G0, leverAngle, createLoose, swing, NOTCHES } from './rules.js';
-import { rng, picture, note, write, paintSky, FONTS } from './paint.js';
+import { rng, picture, note, write, paintSky, hem, FONTS } from './paint.js';
 import { createPlanets, mesh } from './planets.js';
 import { createPeople } from './people.js';
 
@@ -62,18 +62,16 @@ export async function createRoom({ renderer, level, hdr, bodies }) {
     for (const x of [-13.9, -10, -6, -2.2, 2.2, 6, 10, 13.9]) add(mesh(box(0.12, H, 0.07), batten, x, H / 2, -0.1));
     for (const [x, a] of [[-4.1, 0.85], [4.1, -0.85], [-12, 0.85], [12, -0.85]]) { const o = mesh(box(0.09, 5.1, 0.05), batten, x, 1.85, -0.09); o.rotation.z = a; add(o); }
     // the loose threads and rags along the tear hang inwards
-    const R = rng(8), P = [], I = [], U = [];
-    for (let i = 0; i < edge.length; i++) { const a = edge[i], b = edge[(i + 1) % edge.length]; if (a[1] < 0.02 && b[1] < 0.02) continue; const n = P.length / 3, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, d = Math.sign(mx || 1), l = 0.16 + 0.3 * R(); P.push(a[0], a[1], -0.015, b[0], b[1], -0.015, mx + d * l * 0.55, my - 0.1 - l * 0.55, -0.12 - l * 0.6); U.push(a[0], a[1], b[0], b[1], mx + d * l, my); I.push(n, n + 1, n + 2); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); add(mesh(g, linenM));
+    add(mesh(hem(edge, -1), linenM));
     const st = mesh(new THREE.PlaneGeometry(4.4, 0.75), std({ map: picture(1024, 176, (q, w, h) => { q.clearRect(0, 0, w, h); write(q, ['SKY  No. 3    THIS SIDE IN'], { x: 0, y: 0, w, h, font: FONTS.stencil, colour: 'rgba(40,32,26,.82)', max: 120 }); }), transparent: true, roughness: 1 }), -4.6, 5.3, -0.02, false); st.rotation.y = PI; st.receiveShadow = false; add(st);
     const n1 = note(['TEAR IN THE SKY', 'reported: 13.8 bn years ago', 'priority: low'], { width: 0.5, aspect: 1.5 }); n1.position.set(-1.55, 1.75, -0.03); n1.rotation.set(0, PI, 0.05); add(n1);
     solids.push({ min: [-14, 0, -0.14], max: [-TEAR.widest - 0.1, H, 0.4] }, { min: [TEAR.widest + 0.1, 0, -0.14], max: [14, H, 0.4] }, { min: [-1.2, TEAR.top - 0.2, -0.14], max: [1.2, H, 0.4] });
   }
-  // what one sees through it: a picture of the universe, looked up by the direction one looks in
+  // what one sees through it: a picture of the universe, looked up by the direction one looks in (beside the picture it goes on mirrored)
   const still = new THREE.ShaderMaterial({ uniforms: { tSky: { value: null }, uTan: { value: 1 }, uTo: { value: new THREE.Matrix3() } },
     vertexShader: `#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec3 vWay; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWay = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w;\n#include <logdepthbuf_vertex>\n}`,
-    fragmentShader: `#include <logdepthbuf_pars_fragment>\nuniform sampler2D tSky; uniform float uTan; uniform mat3 uTo; varying vec3 vWay; void main() {\n#include <logdepthbuf_fragment>\nvec3 d = uTo * vWay; vec2 q = d.xy / max(-d.z, 1e-4) / uTan; gl_FragColor = vec4(d.z < 0.0 ? texture2D(tSky, clamp(q * 0.5 + 0.5, 0.001, 0.999)).rgb : vec3(0.0), 1.0); }`, side: THREE.DoubleSide });
-  const door = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(edge.map((p) => new THREE.Vector2(p[0] * 1.02, p[1] * 1.005)))), still); door.position.z = 0.03; door.visible = false; add(door);
+    fragmentShader: `#include <logdepthbuf_pars_fragment>\nuniform sampler2D tSky; uniform float uTan; uniform mat3 uTo; varying vec3 vWay; void main() {\n#include <logdepthbuf_fragment>\nvec3 d = uTo * vWay; vec2 q = d.xy / max(-d.z, 1e-4) / uTan; gl_FragColor = vec4(d.z < 0.0 ? texture2D(tSky, clamp(abs(mod(q * 0.5 + 1.5, 2.0) - 1.0), 0.001, 0.999)).rgb : vec3(0.0), 1.0); }`, side: THREE.DoubleSide });
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(3, 4).translate(0, 1.99, 0), still); door.position.z = 0.03; door.visible = false; add(door);
 
   // ---- light
   const garland = new THREE.Group();
@@ -101,8 +99,8 @@ export async function createRoom({ renderer, level, hdr, bodies }) {
 
   // ---- furniture
   furniture('ladder', -6.9, 0, -4.7, 0.6, 1.25); furniture('ladder', 9.6, 0, -13.2, -0.7, 1.25);
-  furniture('bench', -12.6, 0, -8.6, PI / 2, 1.05); furniture('bench', -12.6, 0, -5.4, PI / 2, 1.05); solids.push({ min: [-13.4, 0, -10], max: [-11.95, 0.97, -4.0] });
-  furniture('shelves', -13.5, 0, -15.8, PI / 2, 0.115); furniture('shelves', 13.5, 0, -4.4, -PI / 2, 0.115); solids.push({ min: [-14, 0, -16.6], max: [-13.1, 2.6, -15] }, { min: [13.1, 0, -5.2], max: [14, 2.6, -3.6] });
+  for (const o of [furniture('bench', -12.6, 0, -8.6, PI / 2, 1.05), furniture('bench', -12.6, 0, -5.4, PI / 2, 1.05)]) { o.updateWorldMatrix(true, true); const b = new THREE.Box3().setFromObject(o); solids.push({ min: b.min.toArray(), max: b.max.toArray() }); }
+  const racks = [furniture('shelves', -13.5, 0, -15.8, PI / 2, 0.115), furniture('shelves', 13.5, 0, -4.4, -PI / 2, 0.115)]; solids.push({ min: [-14, 0, -16.6], max: [-13.1, 2.6, -15] }, { min: [13.1, 0, -5.2], max: [14, 2.6, -3.6] });
   furniture('bar', BAR[0], 0, BAR[1], 0); solids.push({ x: BAR[0], z: BAR[1], r: 0.7, y0: 0, y1: 1.0 });
   furniture('cart', CART[0], 0, CART[1], -0.5, 1.12); solids.push({ min: [CART[0] - 1.3, 0, CART[1] - 0.85], max: [CART[0] + 1.0, 1.75, CART[1] + 0.95] });
   furniture('stool', 3.5, 0, -16.2, 0.3); furniture('stool', -0.9, 0, -17.3, 1.1); solids.push({ x: 3.5, z: -16.2, r: 0.18, y0: 0, y1: 0.45 }, { x: -0.9, z: -17.3, r: 0.18, y0: 0, y1: 0.45 });
@@ -195,11 +193,11 @@ export async function createRoom({ renderer, level, hdr, bodies }) {
   const loose = (obj, x, y, z, r, more = {}) => { const g = new THREE.Group(), o = obj; g.add(o); o.position.y -= r; add(g); items.push({ p: [x, y + r, z], r, obj: g, q: new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, R() * 6.28), ...more }); return g; };
   const wrap = (name, scale = 1, set) => { const g = new THREE.Group(), o = prop(name); o.scale.multiplyScalar(scale); set?.(o); g.add(o); return g; };
   for (const a of [0.4, 2.2, 3.9, 5.2]) loose(mug(), BAR[0] + 0.42 * Math.cos(a), 1.0, BAR[1] + 0.42 * Math.sin(a), 0.05);
-  loose(wrap('croissant'), BAR[0], 1.0, BAR[1] + 0.1, 0.05); loose(wrap('duck', 1.0), -12.4, 0.97, -7.2, 0.12, { rolls: false, quack: true });
+  loose(wrap('croissant'), BAR[0], 1.0, BAR[1] + 0.1, 0.05); loose(wrap('duck', 1.0), -12.3, 0.97, -6.0, 0.12, { rolls: false, quack: true });
   loose(wrap('hammer'), -2.35, 0, -2.95, 0.05); loose(wrap('saw'), -12.5, 0.97, -9.4, 0.05); loose(wrap('broom', 1, (o) => { o.rotation.x = PI / 2; o.position.z = -0.7; }), 3.0, 0, -3.1, 0.06);
   for (const [x, z] of [[-4.2, -4.9], [-4.6, -4.55], [8.9, -5.4], [9.3, -5.0]]) loose(wrap('spray'), x, 0, z, 0.06);
   for (const [x, z] of [[-3.9, -5.6], [4.0, -5.0], [9.2, -16.0]]) loose(wrap('bucket', 0.8), x, 0, z, 0.15);
-  for (let i = 0; i < 5; i++) loose(wrap('bulb', 1.2), -12.75 + 0.22 * (i % 3), 0.97, -4.6 - 0.24 * i, 0.055);
+  for (let i = 0; i < 5; i++) loose(wrap('bulb', 1.2, (o) => o.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.emissive = new THREE.Color([0x9db8ff, 0xffffff, 0xffe2a0, 0xffb060, 0xff7a40][i]); m.material.emissiveMap = null; m.material.emissiveIntensity = 1.6; m.castShadow = false; } })), -12.75 + 0.22 * (i % 3), 0.97, -4.6 - 0.24 * i, 0.055);
   loose(wrap('crate'), -10.7, 0, -11.0, 0.22, { mass: 5 }); loose(wrap('box'), 11.9, 0, -8.2, 0.24, { mass: 2 }); loose(wrap('box', 0.8), 11.2, 0, -7.5, 0.2, { mass: 2 });
   // spare moons, and the small planets on the bench
   const small = (file, r, x, y, z, k = 1) => loose(mesh(new THREE.SphereGeometry(r, low ? 20 : 32, low ? 14 : 22), std({ map: load(file), roughness: 0.6, color: new THREE.Color(k, k, k) }), 0, r), x, y, z, r, { rolls: true, e: 0.55, mass: (r / 0.12) ** 3, ball: true });
@@ -207,6 +205,21 @@ export async function createRoom({ renderer, level, hdr, bodies }) {
   for (let i = 0; i < (low ? 8 : 14); i++) small(MOONS[i % 5], 0.09 + 0.14 * R(), -1.2 - 2.6 * R() + (i % 2 ? 6.2 : 0), 0.02 + 0.3 * (i % 3), -4.6 - 1.9 * R());
   for (let i = 0; i < 4; i++) small(MOONS[(i + 1) % 5], 0.1 + 0.02 * i, -12.6, 0.97, -8.0 - 0.32 * i);
   { const n = note(['spare moons', 'do not kick'], { width: 0.34, aspect: 1.7 }); n.position.set(-13.93, 1.6, -7); n.rotation.y = PI / 2; add(n); const m = note(['STARS, small', '60 W'], { width: 0.34, aspect: 1.7 }); m.position.set(-13.93, 1.6, -5); m.rotation.y = PI / 2; add(m); }
+  // the two racks are full: their boards are found by looking down through them
+  { const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), S = rng(77), box3 = new THREE.Box3();
+    for (const rack of racks) {
+      rack.updateWorldMatrix(true, true); box3.setFromObject(rack); const x = (box3.min.x + box3.max.x) / 2, z0 = box3.min.z + 0.16, z1 = box3.max.z - 0.16; ray.set(new THREE.Vector3(x + 0.013, box3.max.y + 0.5, (z0 + z1) / 2 + 0.017), down);
+      const boards = ray.intersectObject(rack, true).filter((h) => h.face.normal.clone().transformDirection(h.object.matrixWorld).y > 0.5).map((h) => h.point.y);
+      for (const y of boards) {
+        for (let z = z0; z < z1 - 0.05;) {
+          const pick = Math.floor(S() * 6), g = new THREE.Group();
+          if (pick < 2) { const r = 0.09 + 0.07 * S(); g.add(mesh(new THREE.SphereGeometry(r, low ? 18 : 28, low ? 12 : 20), std({ map: load(MOONS[Math.floor(S() * 5)]), roughness: 0.6 }), 0, r, 0)); g.children[0].rotation.set(S() * 6, S() * 6, 0); }
+          else g.add(prop(['box', 'spray', 'bucket', 'box'][pick - 2], 0, 0, 0, S() * 0.5 - 0.25 + PI / 2, pick === 4 ? 0.7 : pick === 3 ? 1 : 0.7).clone());
+          const b = new THREE.Box3().setFromObject(g), w = b.max.z - b.min.z; if (z + w > z1 + 0.06) break;
+          g.position.set(x - (b.min.x + b.max.x) / 2, y - b.min.y, z - b.min.z); add(g); z += w + 0.04 + 0.08 * S();
+        }
+      }
+    } }
   const physics = createLoose({ items, solids, room: HALL });
   for (let i = 0; i < 90; i++) physics.update(1 / 30);
   const q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), ax = new THREE.Vector3(), upV = new THREE.Vector3(), wantV = new THREE.Vector3(), seat = new THREE.Vector3();

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import './workshop.css';
 import { CANVAS, TEAR, NOTCHES, notchOf, nextNotch, clampG, through, inTear, touch, G0 } from './rules.js';
-import { paintSky } from './paint.js';
+import { paintSky, hem } from './paint.js';
 
 const S = CANVAS.kpcPerM, EYE = CANVAS.eye, FAR = 60, NEAR = 26;      // m: from FAR to NEAR the canvas fades in
 export const TEAR_NAME = 'The Tear in the Sky';
@@ -62,13 +62,12 @@ export function createBackstage({ renderer, scene, camera, level, picture, HDR, 
         vec3 glow = vec3(1.0, 0.72, 0.42) * (0.75 + 0.35 * exp(-vAt.y * 0.7)); gl_FragColor = vec4(mix(glow, texture2D(tRoom, gl_FragCoord.xy / uSize).rgb, uReady), uFade);
       }` })); hole.renderOrder = 61;
     // rags of canvas curling out at its rim: painted outside, bare linen where they turn over
-    const V = []; for (let i = 0; i < edge.length; i++) { const a = edge[i], b = edge[(i + 1) % edge.length]; if (a[1] < 0.02 && b[1] < 0.02) continue; const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, s = Math.sign(mx || 1), l = 0.22 + 0.3 * Math.abs(Math.sin(i * 12.9)); V.push(a[0], a[1], 0.006, b[0], b[1], 0.006, mx + s * l * 0.35, my - 0.08, 0.1 + l * 0.7, a[0], a[1], 0.006, mx + s * l * 0.35, my - 0.08, 0.1 + l * 0.7, mx + s * l * 0.95, my - 0.22, 0.12 + 0.3 * l, b[0], b[1], 0.006, mx + s * l * 0.95, my - 0.22, 0.12 + 0.3 * l, mx + s * l * 0.35, my - 0.08, 0.1 + l * 0.7); }
-    const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); rg.computeVertexNormals();
+    const rg = hem(edge, 1);
     const rags = new THREE.Mesh(rg, new THREE.ShaderMaterial({ uniforms: { uFade: U.uFade, uGlow: U.uGlow }, transparent: true, side: THREE.DoubleSide, vertexShader: vs, fragmentShader: `#include <logdepthbuf_pars_fragment>
       uniform float uFade, uGlow; varying vec2 vAt; varying vec3 vN, vE;
       void main() {
         #include <logdepthbuf_fragment>
-        float weave = 0.8 + 0.2 * sin(vAt.x * 330.0) * sin(vAt.y * 330.0), lit = 0.25 + 0.75 * abs(normalize(vN).x); gl_FragColor = vec4(vec3(0.62, 0.45, 0.28) * weave * lit * (0.55 + 0.3 * uGlow), uFade);
+        float weave = 0.8 + 0.2 * sin(vAt.x * 330.0) * sin(vAt.y * 330.0), lit = 0.22 + 0.78 * abs(dot(normalize(vN), vec3(0.42, 0.56, 0.71))); if (!gl_FrontFacing) lit *= 0.7; gl_FragColor = vec4(vec3(0.62, 0.45, 0.28) * weave * lit * (0.55 + 0.3 * uGlow), uFade);
       }` })); rags.renderOrder = 62;
     for (const m of [cloth, hole, rags]) { m.frustumCulled = false; group.add(m); }
     made = { cloth, hole, U, P };
