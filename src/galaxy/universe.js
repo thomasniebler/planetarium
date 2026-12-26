@@ -64,10 +64,11 @@ import { SUN_SCENE, PC_LY, LY_KPC, sceneToEq, eqToScene, aberrateView, eqDir, so
 import { createSolarSystem, U as SOLAR_U } from '../solar/system.js';
 import { entryOf, isOutdated, walkAddress, watchParts } from '../outdated.js';
 import { daylightAt, solarSpec } from '../solar/landing.js';
+import { roundTo, roundToDay } from '../solar/approach.js';
 import { siteLatLon } from '../solar/site.js';
 import { from as readyFrom, waitAt } from '../surface/descent-limits.js';
 import { invertRows, heightAbove } from '../surface/frame.js';
-import { loadPlace, placeAt, placeNear, placeInReach, placeStart, offsetFrom, pointAt, loadHouses, loadShapes, loadGardens } from '../earth/data.js';
+import { loadPlace, placeAt, placeNear, placeInReach, placeStart, offsetFrom, pointAt, loadHouses, loadShapes, loadGardens, PLACES } from '../earth/data.js';
 import { createExoLayer } from '../solar/exolayer.js';
 import { cityWorlds, worldOf } from './exoworlds.js';
 import { inventSystem } from './starsystems.js';
@@ -755,7 +756,7 @@ function landHere(layer, name) {
     return true;
   }
   seat(name); const i = exoLayer.sim.index.get(name);
-  if (i === undefined) return false;
+  if (i === undefined) return false; daySide = i;
   endTrip(true); course = null;
   exoLayer.pilot.aimAt(i); exoLayer.pilot.state.throttle = 1;
   toast(`Down to ${name}.`, 5);
@@ -1984,10 +1985,10 @@ function planetFor(layer, i) {
         const { lat, lon } = siteLatLon(frame.u0), near = earth && placeNear(lat, lon - 180);
         if (near && measured?.dir === near.dir) {
           const o = offsetFrom(near, lat, lon - 180), s = placeStart(measured, lat, lon - 180); more.place = placeAt(measured, o.x, o.z);
-          const q = offsetFrom(near, s.lat, s.lon); if (Math.hypot(q.x - o.x, q.z - o.z) < 20) more.view = s.view;
+          const q = offsetFrom(near, s.lat, s.lon); if (Math.hypot(q.x - o.x, q.z - o.z) < 20) { more.view = s.view; more.home = s.name === placeStart(measured).name && near.dir === PLACES[0].dir; }      // (home: src/game/trophies.js)
         }
       }
-      const spec = solarSpec(sim, i, up, more);
+      const spec = solarSpec(sim, i, up, more); spec.home = !!more.home;
       if (!exo && solar.sunGone) { spec.sun.dir = [0, -1, 0]; for (const b of spec.sky.bodies) b.lit = 0; } // no Sun: night, everywhere
       return spec;
     },
@@ -1995,12 +1996,28 @@ function planetFor(layer, i) {
 }
 const measure = (dir) => (measuring = true, loadPlace(dir)).then((p) => (measured = p)).catch((e) => { console.warn('Measured ground not available:', e); return null; }).finally(() => { measuring = false; });
 
+// Which side the autopilot comes down on (approach.js): home from an expedition to where the finds are on show, above
+// Würzburg and by day; on an expedition, and on a visit to another star, on the side with daylight. Whoever steers decides.
+let daySide = -1, homeTold = false;
+const HOME = { lat: 49.79, lon: 9.93 }, homing = (L, st) => L === solar && st.aim === solar.EARTH && expedition.homing && !histories.away && solar.sim.alive[solar.EARTH];
+function wayRound(i, P, B) {
+  const L = LL(), st = L.pilot.state; if (!(i > 0) || i >= L.sim.n || L.sim.defs[i].guest) return; const R = L.radiusAU(i), rel = P.map((v, k) => v - B[k]); let to = null;
+  if (homing(L, st)) { const u = onMap(HOME.lat, HOME.lon); to = roundTo(rel, planetFor('sun', i).globe.map((r) => r[0] * u[0] + r[1] * u[1] + r[2] * u[2]), R); }
+  else if (expedition.on || (L !== solar && i === daySide)) { const S0 = L.bodyAU(0, tmpA); to = roundToDay(rel, [S0.x - B[0], S0.y - B[1], S0.z - B[2]], R); }
+  if (to) for (let k = 0; k < 3; k++) B[k] += to[k];
+}
+// close to home the clock goes on to the next daylight, unless the planets are somebody's own work by now: a new date would undo it
+function homeward(L, st) {
+  if (!homing(L, st)) { homeTold = false; return; } const i = solar.EARTH; if (homeTold || st.ref !== i || st.alt > 30 * L.radiusAU(i)) return; homeTold = true;
+  const e = 3 * i, q = solar.sim.pos, now = solar.dateMs(), t = asEverybodySees('sun') ? daylightAt(now, HOME.lat, HOME.lon, [q[0] - q[e], q[2] - q[e + 2], q[e + 1] - q[1]]) : now; if (t !== now) solar.setDate(t);
+  toast(`Homeward, to Würzburg${t !== now ? '. The ship waited for daylight there' : ''}. Steer to land somewhere else.`, 6);
+}
 // Close over a planet the picture passes from its globe to its ground (surface.descent), and the ship flies by the height
 // of the real hills. fade: how much of the picture the ground has
 let ground = { fade: 0, alt: Infinity };
 function descend(dt) {
   ground = { fade: 0, alt: Infinity };
-  const L = craft.local && !vr.state.presenting ? LL() : null, pl = L?.pilot, st = pl?.state, i = st?.nearest;
+  const L = craft.local && !vr.state.presenting ? LL() : null, pl = L?.pilot, st = pl?.state, i = st?.nearest; if (L) { pl.bend = wayRound; homeward(L, st); }
   if (L === solar && i === solar.EARTH && histories.away) { // nobody has worked out the ground of the other histories: the ship stays above their clouds
     const R = L.radiusAU(i); if (surface?.descent.planet) endDescent();
     pl.surf = { body: i, floor: 0.12 * R, least: 3 / AU_M, height: (rel) => Math.hypot(...rel) - R, guide: () => null };

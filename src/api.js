@@ -25,7 +25,7 @@ import { research } from './solar/research-client.js';
 //                                    throttle(1) and steer({ x, y, turn, seconds }) fly: x right, y up (-1..1), turn 1 or -1 a roll. land('Mars') goes down. Events: lowflight { on, body }
 //   planetarium.expedition(true)   → sets out into the unknown from an orbit round the Earth (or goes on with a trip that was put aside); then fly and land as always,
 //                                    act('scan') looks for finds, which are in where().nearby from then on ('find', 'ruin'): walkTo('find'), act('use'). Near the ship they are
-//                                    stowed and the air is refilled; land on the Earth to cash in. expedition(false) gives up, expedition('tank' | 'fuel' | 'bag' | 'scanner') buys equipment at home
+//                                    stowed and the air is refilled; land on the Earth to cash in: land('Earth') then goes to Würzburg, where the finds are on show ('exhibit' in where().nearby, act('use') reads the plate). expedition(false) gives up, expedition('tank' | 'fuel' | 'bag' | 'scanner') buys equipment at home
 //   planetarium.expedition()       → { on, paused, points, total, rank, trips, tasks, gear }, on a trip also { fuel, fuelMax, homeCost, aboard, worlds }, on foot { oxygenS, bag, world }
 //   planetarium.gravity()          → { ms2, g, sources: [{ name, ms2, share }], tidalMs2 }: the gravity acting here
 //   planetarium.stop()             → engines off

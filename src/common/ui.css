@@ -735,3 +735,4 @@ body.glass :is(#top, #dock, #help, #touch, #touch-menu, #flight-controls, #minim
 body.glass:not(.glass-far) #labels { visibility: hidden; }
 @media (max-width: 600px) { .glass-card { grid-template-columns: 1fr; } .glass-card p { min-height: 2.9em; } .glass-scale { display: block; } .glass-buttons { margin: 4px 0 2px; } .glass-buttons button { flex: 1; } }
 @media (max-height: 500px) { .glass-card { left: max(12px, env(safe-area-inset-left)); transform: none; width: 330px; grid-template-columns: 1fr; } .glass-card .glass-help { display: none; } }
+@media (min-width: 1000px) { body.ship #facts { max-width: calc(50vw - 316px); } }      /* beside the ship's buttons */

@@ -38,6 +38,7 @@ const SECTIONS = [
       <tr><td>Fuel</td><td>every lift-off and every way costs some; the white line in the gauge is what the way home takes. Calling the ship to you costs a little. If you run dry, you are towed, and the towing service keeps your finds</td></tr>
       <tr><td>Home</td><td>only what you bring to the Earth counts. Land by hand (<b>G</b>): like a feather it is worth ten per cent more, after a crash half of it is broken</td></tr>
     </table>
+    <p>On the way home the autopilot makes for the vineyards above <b>Würzburg</b>, by day. There your finds are on show next to the landing spot, the twelve best of them, each with a plate (E). Steer, and you land wherever you like. The finds count there too.</p>
     <p>Points buy a bigger tank, bag and scanner in the expedition office (tap the gauge). Three assignments are always open, and finds are worth more on hard and distant worlds, less on worlds you have been to.
     Temperature, pressure, gravity and distances are those of the page's worlds. The finds, the ruins and all the numbers of the game are invented. Your progress is kept in this browser only. Starting something else puts a trip aside, and you can go on with it later.</p>`],
   ['space', 'Flying through space', `

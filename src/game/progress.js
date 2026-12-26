@@ -1,7 +1,7 @@
 // What one has achieved, kept in this browser only: the landings by hand, one entry for every world. Whatever game comes on
 // top of it (goals, rewards) keeps its things here too, so that there is one place to save, to read and to forget.
 // storage: () => localStorage, or anything like it. Where that is blocked or full, it lasts until the page is closed.
-import { GEAR } from './expedition.js';
+import { GEAR, SHELF } from './expedition.js';
 
 const KEY = 'planetarium.game';
 const RANK = { crash: 0, rough: 1, good: 2, feather: 3 };
@@ -12,9 +12,10 @@ const place = (p) => (typeof p?.star === 'string' && typeof p.body === 'string' 
 const find = (f) => f && ['id', 'what', 'name', 'world', 'place', 'star'].every((k) => typeof f[k] === 'string') && ['points', 'tempK', 'g', 'ly'].every((k) => Number.isFinite(f[k]));
 // expedition.js: the account, and the trip one is on. After the page has been closed that trip waits (rest)
 function account(a) {
-  const out = { points: whole(a?.points), total: whole(a?.total), trips: whole(a?.trips), gear: {}, tasks: names(a?.tasks, 50), species: names(a?.species, 2000), worlds: {}, trip: null }, t = a?.trip;
+  const out = { points: whole(a?.points), total: whole(a?.total), trips: whole(a?.trips), gear: {}, tasks: names(a?.tasks, 50), species: names(a?.species, 2000), worlds: {}, shelf: [], trip: null }, t = a?.trip;
   for (const g of GEAR) out.gear[g.id] = whole(a?.gear?.[g.id], g.levels.length - 1);
   for (const [w, n] of Object.entries(a?.worlds ?? {}).slice(0, 2000)) out.worlds[w.slice(0, 120)] = whole(n);
+  for (const f of Array.isArray(a?.shelf) ? a.shelf.slice(0, SHELF) : []) if (f && ['what', 'name', 'place'].every((k) => typeof f[k] === 'string')) out.shelf.push({ what: f.what.slice(0, 20), name: f.name.slice(0, 80), place: f.place.slice(0, 80), points: whole(f.points, 1e6), n: Math.max(1, whole(f.n, 1e6)) });
   if (t && Number.isFinite(t.fuel) && place(t.home) && place(t.from) && Array.isArray(t.hold)) out.trip = { fuel: Math.max(0, Math.min(1000, t.fuel)), home: place(t.home), from: place(t.from), hold: t.hold.filter(find).slice(0, 400), worlds: names(t.worlds, 200), rest: true };
   return out;
 }
