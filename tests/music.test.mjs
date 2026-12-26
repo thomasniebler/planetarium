@@ -37,6 +37,15 @@ test('one after the other, each named once; paused when it has faded away', () =
   assert.deepEqual(said, [['a', null], ['b', null], ['c', 'one']]);
   m.set(false); m.update({ rover }, 9100); m.update({ rover }, 20000); assert.equal(radio.el.paused, true); assert.equal(m.state.playing, null);
 });
+test('refused before the first tap: not said to be playing, and the next tap starts it', async () => {
+  const on = {}, page = { hidden: false, addEventListener: (t, f) => { on[t] = f; } }; let allowed = false;
+  const strict = () => Object.assign(audio(), { async play() { if (!allowed) throw Object.assign(new Error('no'), { name: 'NotAllowedError' }); this.paused = false; } });
+  const m = createMusic({ base: '', audio: strict, context, page, space: [T('a')], stations: [] }), settle = () => new Promise((r) => setTimeout(r, 0));
+  m.set(true); m.update({ space: true }, 0); await settle(); m.update({ space: true }, 16);
+  assert.equal(m.state.playing, null);
+  allowed = true; on.pointerup(); await settle(); m.update({ space: true }, 32);
+  assert.equal(m.state.playing.title, 'a'); assert.equal(m._debug.players.space.el.paused, false);
+});
 test('the radio: a station goes on where it was left, an unknown one changes nothing, a missing file does not turn in circles', () => {
   const { m } = make(), rover = { driving: true, dist: 0, air: 1 }; m.set(true); m.update({ rover }, 0);
   const { radio } = m._debug.players; m.skip(); radio.el.currentTime = 42;

@@ -50,7 +50,9 @@ export function createMusic({ say = () => {}, base = `${import.meta.env?.BASE_UR
   }
   function start(p) {
     if (!p.track) load(p); if (!p.track) return;
-    p.playing = true; p.el.play()?.catch?.(() => {});
+    p.playing = true;
+    // (refused, because nobody has tapped yet: the next tap or key tries again. An AbortError only means that another file came in between)
+    p.el.play()?.catch?.((e) => { if (e?.name === 'NotAllowedError') { p.playing = false; p.refused = true; } });
     if (p.told !== p.track && p.level > 0.3) tell(p);
   }
   function tell(p) { p.told = p.track; say(p.track, p.kind === 'radio' ? stations[station] : null); }
@@ -63,9 +65,15 @@ export function createMusic({ say = () => {}, base = `${import.meta.env?.BASE_UR
   }
   page?.addEventListener?.('visibilitychange', () => { if (page.hidden) for (const p of Object.values(players)) { p.el.pause(); p.playing = false; } });
 
+  function wake() {
+    if (!on || !ctx) return; if (ctx.state !== 'running') ctx.resume()?.catch?.(() => {});
+    for (const p of Object.values(players)) if (p.refused) { p.refused = false; if (p.level > 0) start(p); }
+  }
+  for (const t of ['pointerup', 'keydown']) page?.addEventListener?.(t, wake, true);
+
   const music = {
     // on: the page's switches together. The first call with true has to come from a tap or a key
-    set(want) { on = !!want; if (on && !ctx && !failed) try { build(); } catch { failed = true; } if (on) ctx?.resume?.()?.catch?.(() => {}); },
+    set(want) { on = !!want; if (on && !ctx && !failed) try { build(); } catch { failed = true; } if (on) wake(); },
     // once per picture, with what mix() wants to know; now: ms
     update(scene, now) {
       if (!ctx || page?.hidden) return;
@@ -75,7 +83,7 @@ export function createMusic({ say = () => {}, base = `${import.meta.env?.BASE_UR
         const want = m[p.kind];
         if (want !== p.level || p.vol !== volume) { p.gain.gain.setTargetAtTime(want * LOUD[p.kind] * volume, ctx.currentTime, p.kind === 'space' ? 1.2 : 0.15); p.level = want; p.vol = volume; }
         if (p.kind === 'radio' && p.hz !== m.cut) { p.hz = m.cut; p.cut.frequency.setTargetAtTime(m.cut, ctx.currentTime, 0.1); }
-        if (want > 0) { p.still = 0; if (!p.playing) start(p); else if (p.track && p.told !== p.track && want > 0.3) tell(p); }
+        if (want > 0) { p.still = 0; if (!p.playing) { if (!p.refused) start(p); } else if (p.track && p.told !== p.track && want > 0.3) tell(p); }
         else if (p.playing) { p.still ||= now; if (now - p.still > 5000) { p.el.pause(); p.playing = false; } }      // (faded out by then)
       }
     },
