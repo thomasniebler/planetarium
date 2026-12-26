@@ -9,6 +9,7 @@ export const IDEAS = [
   { id: 'wuerzburg', title: 'Stroll through Würzburg', text: 'Vineyards, river, old town. Nobody checks tickets on the tram.', kind: 'real map, invented people' },
   { id: 'slowlight', title: 'Slow light down', text: 'In Würzburg it now does 30 km/h. Run, and the houses bend. Even the speed camera has to chase you.', kind: 'invented limit, real relativity' },
   { id: 'billiards', title: 'Play planet billiards', text: 'Fling Venus at the Earth. For science.', kind: 'invented rules' },
+  { id: 'cat', title: 'Let the cat in', text: 'She will look you in the eye and push Mars off the table.', kind: 'invented cat, real gravity' },
   { id: 'pizza', title: 'Pizza to the black hole', text: '30 minutes or it is free. By whose clock?', kind: 'invented, real relativity' },
   { id: 'mars', title: 'Drive on Mars', text: 'Where a real probe landed. No traffic, but mind the speed camera.', kind: 'measured ground' },
   { id: 'eclipse', title: 'Chase a solar eclipse', text: 'Luxor, 2 August 2027. You are early, so you get a good seat.', kind: 'real date and path' },

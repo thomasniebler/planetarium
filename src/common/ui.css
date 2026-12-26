@@ -606,6 +606,8 @@ body.encounter #ideas-pill, body.startup-failed :is(#ideas, #ideas-pill) { displ
 #dock .nb-card button { font: inherit; font-size: 12px; color: var(--ink); background: #101725; border: 1px solid #354153; border-radius: 6px; padding: 5px 8px; min-height: 30px; cursor: pointer; touch-action: manipulation; }
 #dock .nb-card button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); background: #19344a; }
 #dock .nb-card .nb-x { font-size: 18px; line-height: 1; min-width: 34px; }
+#dock .nb-card .cat-next { display: block; color: var(--ink-2); } #dock .nb-card select { font: inherit; font-size: 12px; color: var(--ink); background: #101725; border: 1px solid #354153; border-radius: 6px; padding: 5px 6px; min-height: 30px; }
+#dock .nb-card button:disabled { opacity: .45; cursor: default; }
 #dock .nb-card .nb-when b { color: var(--ink-strong); font-size: 17px; font-weight: 600; }
 #dock .nb-card .nb-when span { display: block; color: var(--ink-2); min-height: 1.4em; }
 #dock .nb-card .nb-row { display: flex; flex-wrap: wrap; gap: 5px; margin: 7px 0; }
@@ -614,15 +616,17 @@ body.encounter #ideas-pill, body.startup-failed :is(#ideas, #ideas-pill) { displ
 #dock .nb-card dt { color: var(--ink-2); font-size: 11px; }
 #dock .nb-card dd { margin: 0; color: var(--ink); }
 #dock .nb-card summary { color: var(--accent); cursor: pointer; padding: 5px 0; }
-body:is(.collision, .phobos) #help { display: none; }
-body:is(.collision, .phobos) #dock :is(#gravity, .facts, #credits, #curve, #oops, #table-buttons) { display: none; }
+body:is(.collision, .phobos, .cat) #help { display: none; }
+body.cat #terraform { display: none !important; }
+body.cat-near :is(#labels, #sky-labels) { visibility: hidden; }     /* (no names of stars across her face) */
+body:is(.collision, .phobos, .cat) #dock :is(#gravity, .facts, #credits, #curve, #oops, #table-buttons) { display: none; }
 @media (max-width: 700px) {
   #dock .nb-card { width: auto; max-height: 46dvh; }
   #dock .nb-card header { float: right; }
   #dock .nb-card :is(h3, .nb-when + dl) { display: none; }
   #dock .nb-card details dl { display: grid; }
 }
-body.touch:is(.collision, .phobos)[data-touch=space] #touch { display: none; }     /* the panel has what is needed */
+body.touch:is(.collision, .phobos, .cat)[data-touch=space] #touch { display: none; }     /* the panel has what is needed */
 body.touch #dock .nb-card button { min-height: 40px; padding: 6px 10px; }
 
 /* landing by hand (src/game) */
