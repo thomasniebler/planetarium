@@ -44,7 +44,7 @@ export function createBar({ fill = 1 } = {}) {
   const gold = rim(new THREE.MeshStandardMaterial({ ...clear, color: 0xd8b52c, emissive: 0x6a5208, opacity: 0.55 }), 0.3), face = rim(new THREE.MeshStandardMaterial({ ...clear, color: 0xe2c440, emissive: 0x73590a, opacity: 0.72, side: THREE.DoubleSide }), 0.2);
   const wine = new THREE.Mesh(lathe(drop), gold), skin = new THREE.Mesh(new THREE.CircleGeometry(bowl(top) - 0.0002, 64).rotateX(-Math.PI / 2), face); wine.renderOrder = 4; skin.position.y = BOWL + top; skin.renderOrder = 5;
   // the Bocksbeutel: a flat, round bottle, so that it does not roll off a hill
-  const green = new THREE.MeshStandardMaterial({ color: 0x16240c, roughness: 0.12, envMapIntensity: 1.2 }), foil = new THREE.MeshStandardMaterial({ color: 0x6d1522, roughness: 0.35, metalness: 0.5 }), bottle = new THREE.Group();
+  const green = new THREE.MeshStandardMaterial({ color: 0x16240c, emissive: 0x0b1a06, roughness: 0.12, envMapIntensity: 1.2 }), foil = new THREE.MeshStandardMaterial({ color: 0x6d1522, roughness: 0.35, metalness: 0.5 }), bottle = new THREE.Group();
   const side = new THREE.SplineCurve([[0.05, 0], [0.0625, 0.0045], [0.0755, 0.026], [0.082, 0.06], [0.0775, 0.093], [0.06, 0.122], [0.036, 0.143], [0.0195, 0.158], [0.0148, 0.175], [0.0142, 0.192]].map(([r, y]) => new THREE.Vector2(r, y))).getPoints(64);
   const belly = new THREE.Mesh(flat(new THREE.LatheGeometry([new THREE.Vector2(1e-4, 0.003), new THREE.Vector2(0.044, 0.002), ...side], 96, Math.PI)), green);
   const cap = new THREE.Mesh(lathe([[0.0148, 0.183], [0.015, 0.222], [0.0165, 0.223], [0.0168, 0.2245], [0.0168, 0.2295], [0.0162, 0.231], [1e-4, 0.232]], 48), foil);
