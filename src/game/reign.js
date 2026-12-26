@@ -95,10 +95,10 @@ export function createReign({ empire, host }) {
   }
 
   const api = {
-    view, _empire: empire, conquer, court, solids: view.solids, get busy() { return !!tryst; }, get siege() { return siege; }, get gods() { return [...gods.values()]; }, mine, leap: () => (godNear(12) && [...gods.values()].some((c) => c.god.gift === 'wings' && dist(c) < 25) ? Math.SQRT2 : 1),
+    view, conquer, court, solids: view.solids, get busy() { return !!tryst; }, get siege() { return siege; }, get gods() { return [...gods.values()]; }, mine, leap: () => (godNear(12) && [...gods.values()].some((c) => c.god.gift === 'wings' && dist(c) < 25) ? Math.SQRT2 : 1),
     // out of the ship: the standard stands beside it (nobody admits to having moved it), and the family is there
     arrive() {
-      api.clear(); if (empire.raiding && !mine()) news.push([WORDS.hint, 6]); if (!mine()) return; standard(true); if (empire.world(key()).statue) statue(true); const n = empire.tribute(key()), id = empire.world(key()).folk;
+      api.clear(); if (!mine()) return; standard(true); if (empire.world(key()).statue) statue(true); const n = empire.tribute(key()), id = empire.world(key()).folk;
       if (n) news.push([fill(WORDS.tribute, { t: id ? fill(words(id).tribute, { n }) : `${n} pebbles, unasked and unwrapped` }), 7]);
     },
     clear() { siege = tryst = suit = null; news = []; gods = new Map(); nth = 0; landed = false; refused.clear(); host.gauge(null); host.curtain(false); view.clear(); },

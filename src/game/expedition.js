@@ -85,6 +85,14 @@ export const tasksNow = (done) => TASKS.filter((t) => !done.includes(t.id)).slic
 export const RANKS = [[0, 'Intern'], [100, 'Collector'], [300, 'Field scientist'], [700, 'Explorer'], [1500, 'Expedition leader'], [3000, 'Legend with sand in the boots']];
 export const rankOf = (total) => RANKS.findLast(([from]) => total >= from)[1];
 
+// ---- what is on show at home (trophies.js): one entry for every kind of find from every world, the best of each -----------------
+export const SHELF = 60;
+export function shelve(shelf, { what, name, place, points }) {
+  const old = shelf.find((s) => s.what === what && s.name === name && s.place === place);
+  if (old) { old.n++; old.points = Math.max(old.points, points); } else shelf.push({ what, name, place, points, n: 1 });
+  if (shelf.length > SHELF) shelf.sort((a, b) => b.points - a.points).length = SHELF; return shelf;
+}
+
 // ---- one trip ------------------------------------------------------------------------------------------------------------------
 export const TOW = 40;           // what is in the tank after somebody had to come
 // kept: the account (progress.js): { points, total, gear, tasks, worlds, trips, trip }; save(): it has changed
@@ -98,7 +106,7 @@ export function createExpedition({ kept, save = () => {} }) {
     const lost = t.hold.length; t.hold = []; t.fuel = Math.min(TOW, cap('fuel')); note('tow', { lost }); return false;
   }
   const api = {
-    get on() { return !!trip() && !trip().rest; }, get open() { return !!trip(); }, get outside() { return api.on && !!site; }, cap, gearList: GEAR,
+    get on() { return !!trip() && !trip().rest; }, get open() { return !!trip(); }, get outside() { return api.on && !!site; }, get homing() { return api.on && trip().worlds.length > 0; }, kept, cap, gearList: GEAR,
     get rest() { return !!trip()?.rest; }, get site() { return site; }, get bag() { return bag; }, get room() { return cap('bag') - bag.filter((f) => f.what === 'sample').length; },
     // home: the place to come back to; from: where one is
     start(home, from = home) {
@@ -149,6 +157,7 @@ export function createExpedition({ kept, save = () => {} }) {
       const points = Math.round(kept_.reduce((s, f) => s + f.points, 0) * bonus), e = { finds: kept_, grade, fuel: t.fuel / cap('fuel'), points }, done = tasksNow(kept.tasks).filter((k) => k.done(e)), pay = done.reduce((s, k) => s + k.pay, 0), was = rankOf(kept.total);
       kept.tasks.push(...done.map((k) => k.id)); kept.points += points + pay; kept.total += points + pay; kept.trips++;
       for (const f of kept_) if (f.what === 'species' && !kept.species.includes(f.id)) kept.species.push(f.id);
+      for (const f of kept_) shelve(kept.shelf ??= [], f);
       kept.trip = null; site = null; bag = []; const rank = rankOf(kept.total); save();
       const out = { points, pay, finds: kept_, broken: all.length - kept_.length, tasks: done.map((k) => k.text), grade, rank, promoted: rank !== was }; note('home', out); return out;
     },

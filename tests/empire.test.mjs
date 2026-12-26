@@ -71,10 +71,11 @@ test('a city: they object, are talked round, one of them says yes, and somebody 
   next(folk[0]); run(s, 0.3); s.act('conquer'); assert.ok(R.siege?.people); const called = folk.filter((c) => c.cause); assert.ok(called.length >= 1 && called.length <= 5);
   const far = Math.max(...called.map((c) => Math.hypot(c.obj.position.x - c.cause.x, c.obj.position.z - c.cause.z))); const flag = R.view.flag.clone(); S.pos.set(flag.x, S.pos.y, flag.z + 1.5);
   assert.ok(run(s, 150, () => { const o = called.find((c) => !c.won && Math.hypot(c.obj.position.x - flag.x, c.obj.position.z - flag.z) < 8); S.pos.x = o ? (o.obj.position.x + flag.x) / 2 : flag.x; S.pos.z = o ? (o.obj.position.z + flag.z) / 2 : flag.z + 1.5; if (o) s.act('use'); return e.count === 1; }), `won in the end (from ${far.toFixed(0)} m)`);
+  if (s._debug.car.driving) { s._debug.car.getOut(); run(s, 3); }      // (E gets in, too)
   assert.ok(e.own(key)); assert.ok(folk.every((c) => !c.cause));
   // courtship: not without a greeting; a no is final
   const c = folk.find((q) => q.alive); S.folk.met.delete(`greeted ${c.name}`); if (S.mind) S.mind = { ...S.mind, stance: 'keep' }; next(c); run(s, 1.4); next(c); s.act('court'); assert.equal(e.expecting, null); assert.ok(!R.busy);
-  S.folk.met.add(`greeted ${c.name}`); const dice = Math.random; let k = 0; Math.random = () => 0.9; t.after(() => { Math.random = dice; });
+  for (const q of folk) S.folk.met.add(`greeted ${q.name}`); const dice = Math.random; let k = 0; Math.random = () => 0.9; t.after(() => { Math.random = dice; });
   run(s, 1.4); next(c); s.act('court'); assert.ok(!R.busy, 'first the disguise'); run(s, 1.4); next(c); s.act('court'); assert.ok(R.busy, 'yes'); Math.random = dice;
   run(s, 12); assert.ok(!R.busy && e.expecting); assert.ok(run(s, 90, () => e.along().length === 1), 'born'); const g = R.gods[0]; assert.ok(g.obj.visible && !g.young && g.obj.position.toArray().every(Number.isFinite));
   // it takes over here, and comes along again; and is there on another world

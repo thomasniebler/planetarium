@@ -509,3 +509,34 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: a test that skips drawing skips the painters.** Replacing `renderer.render` by nothing while running time forward also stops the pictures of planets that are painted on the graphics card. Mars was a dark ball, in this test only. Draw the first seconds for real.
 - **Checked against the neighbours:** the cat after and before 18 other things (galaxies, landing, ship, billiards, oops, Phobos, the frontier, R), in both screen sizes.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates. She has no sound.
+
+## 2026-12-26 · LL-66: The universe in a glass (Claude)
+
+- **What:** one zoom over 46 powers of ten, from the bridge in Würzburg into a glass of wine, out among the galaxies and back (`src/glass`). It uses the page's own bridge and the page's own universe; only what lies between them is new.
+- **Decision: no scene in metres.** 32-bit numbers cannot hold a bridge and a quark. Every kind of thing has its own unit, and the camera is always one unit away from the middle: the things are scaled, not the camera. Balls are drawn as flat squares with a computed surface, so they stay round at any size.
+- **Trap: the ship levels the ground it stands on.** Landed on the coordinates of the bridge, it raised a green island in the Main with the bridge buried in it. The ship now waits on a meadow 360 m away, and only the visitor is moved.
+- **Trap: one frame of running clock is enough.** Taking over the Solar system resumes the planets' clock. At 5 days per second one frame is hours, and the zoom came down on America instead of Franconia. Whoever needs a certain time of day has to hold the clock through every handover.
+- **Trap: a test that skips drawing skips the baking too.** To save time the test replaced `renderer.render` for the frames nobody looks at. The Earth's map is baked with the same function, so the Earth stayed plain blue. It looked like a bug of the page and was one of the test.
+- **Rule: walk round every model in daylight, at arm's length.** The first pictures only showed the way of the camera. From the side the bottle had corners, nothing had a shadow under it, and the parapet was a blur. Nine pictures from all sides showed it at once.
+- *Not covered:* a real phone, a real graphics card, frame rates, a headset (it refuses there).
+
+## 2026-12-26 · LL-67: Light at 30 km/h (Claude)
+
+- **What:** on foot in Würzburg light can now keep to 30 km/h. Houses bend, colours shift, one's watch falls behind, a flash crawls over the walls, and a speed camera's light has to catch the runner.
+- **Decision: bend the picture, not the town.** For things at rest, what a runner sees is exactly what somebody standing at the same place sees, with the directions shifted (aberration) and the colours changed (Doppler). So the town is drawn as always and one more pass moves the pixels. No vertex of 162,500 houses is touched, and shadows, water and fog need nothing new.
+- **Price: the runner sees further round than one camera can.** At 0.87 of the speed of light a screen shows more than half the globe. The picture is therefore put together from one to six, and `views()` in `slowlight.js` chooses them; a test checks that no pixel is left without a picture.
+- **Decision: walking speed is counted by one's own watch** (metres of town per own second). That number has no upper limit, so walking and collisions stay as they were, and the town still never measures 30 km/h.
+- **Colours need what a photograph does not have.** Running moves infrared into sight. Sunlight there is known (a 5800 K spectrum), the walls are guessed, leaves are bright beyond 700 nm as real ones are. A rule for leaves that was too generous painted green plaster pink.
+- **The computed glare is unusable:** ahead it is 43 times as bright at 0.9. It is damped to its 0.14th power, and the tint is raised to its 1.5th. Both are said in the manual.
+- **Trap: a clock put forward too early.** The visit begins by day, but the sky's time runs while houses load, days in a second, and some visits began at night. The clock is now set last, just before it is held.
+- **Trap: a photo taken from inside the camera's box is black.** Fast-forwarding tests without drawing hid it, because then every photo is empty.
+- *Not covered:* a real graphics card, a real phone, frame rates (up to six pictures of the town for one), a headset (it stays off there). People and cars are drawn where they are, not where their light set out, and walls do not stop the flash.
+
+## 2026-12-26 · LL-68: Playing it like a visitor, then leading one (Claude)
+
+- **What:** first steps for every idea (`src/guide.js`), a tidier display, and a way home from an expedition that ends by day above Würzburg, where the finds are on show (`src/solar/approach.js`, `src/game/trophies.js`).
+- **Why:** every feature had been checked on its own and worked. Played from the front door, the gaps were between them: an idea started something and nobody said what to do with it, and a trip to Mars ended at night on an island in the Pacific.
+- **Decision: the hints watch, they do not drive.** Each step is a sentence and a test on `planetarium.where()` or an event. So a step counts however somebody got it done, and whoever goes elsewhere loses the card after four seconds. A test asks for steps for every new entry in `src/ideas.js`.
+- **Decision: bend the aim, not the flight.** The pilot flies straight at a body's centre and lands where it arrives. Now it is given another point to steer at while it is between 30 and 1.2 radii away. That needs no new flight mode, and any touch on the stick ends it as before.
+- **Trap: a state that can vanish between two steps.** Giving up an expedition makes `where().expedition` null; a hint that read the bag then threw in every frame, ahead of the ground's own update. Codex found it, the play-through had not. A step's test must survive every state, not only the one it is meant for.
+- *Not covered:* a real graphics card, a real phone, and whether new visitors read the card at all.

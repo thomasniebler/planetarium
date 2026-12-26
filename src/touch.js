@@ -27,7 +27,7 @@ export function buttonsFor(s) {
   switch (s.mode) {
     case 'walk': return [
       ['Space', 'Jump'], ['KeyF', 'Laser', { look: true }], s.scan && ['KeyX', 'Scan'],
-      s.use && ['KeyE', s.use, { now: true }], s.court && ['KeyL', s.court], s.takeoff && ['KeyT', 'Take off', { now: true }], s.conquer && ['KeyU', s.conquer, { more: !s.eager }],
+      s.use && ['KeyE', s.use, { now: true }], s.flash && ['KeyL', 'Flash', { now: true }], s.court && ['KeyL', s.court], s.takeoff && ['KeyT', 'Take off', { now: true }], s.conquer && ['KeyU', s.conquer, { more: !s.eager }],
       s.call && ['KeyV', 'Call rover', { more: true }], s.callship && ['KeyB', 'Call ship', { more: true }], s.carrying && ['KeyG', 'Drop', { more: true }],
       ['KeyN', 'Mountains', { more: true }], ['KeyH', 'Drink', { more: true }], ['KeyP', 'You know', { more: true }], ['KeyM', 'Sound', { more: true }]].filter(Boolean);
     case 'drive': return [

@@ -30,7 +30,7 @@ export function soundEmpire(a) {
 export function createEmpire({ kept = soundEmpire(null), save = () => {}, now = Date.now, dice = Math.random, away = () => false } = {}) {
   const e = kept, own = (key) => Object.hasOwn(e.worlds, key), along = () => e.gods.filter((g) => !g.rules), ruler = (key) => e.gods.filter((g) => g.rules === key);
   return {
-    raiding: false,         // on the way to conquer something: whoever comes from the sheet gets a hint on the ground
+    raiding: false,         // on the way to conquer something: whoever comes from the sheet has the button in front
     get away() { return !!away(); }, set away(f) { away = f; }, own: (key) => !away() && own(key), world: (key) => (own(key) ? e.worlds[key] : null), along, ruler,
     get expecting() { return e.expecting; }, get count() { return Object.keys(e.worlds).length; }, get rank() { return rankOf(Object.keys(e.worlds).length); },
     take(key, folk = null) { if (away() || own(key)) return false; const t = now(); e.worlds[key] = { since: t, paid: t, got: 0, statue: false, shots: 0, folk }; save(); return true; },
@@ -75,7 +75,6 @@ export function createSiege(people) {
 export const WORDS = {
   begin: ['You plant the flag. Stay with it until nobody objects any more.', 'The flag stands. Technically this is an invasion. Emotionally it is a picnic.'],
   empty: ['Nobody lives here. The rocks have been given 13 seconds to object.', 'You plant the flag and wait for resistance. A pebble looks at you in a certain way.'],
-  hint: 'This is the place. U plants your flag (on a phone: Conquer).',
   leaving: 'An emperor who walks away from the flag is called a hiker. Back!',
   lost: ['The flag falls over. History will call it “the short one”.', 'You left. The locals fold your flag neatly and keep it as a tablecloth.'],
   wonEmpty: ['{w} is yours. The population of zero cheers.', '{w} is yours. Everything on it now belongs to you, including the maintenance.', 'Conquered! {w} surrenders without a word. It has no words.'],
