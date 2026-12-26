@@ -1,7 +1,7 @@
 // Conquering planets, and founding a dynasty the way Zeus did. All of it is invented. Here are the rules and what there is to say
 // about them, without graphics: what one owns, how a siege goes, who rules where, and who has whose eyes. On the ground: reign.js.
 const HOUR = 36e5;
-export const COURT_MOST = 3, WORLDS_MOST = 500, GODS_MOST = 40, HOLD_R = 14;
+export const COURT_MOST = 3, WORLDS_MOST = 500, GODS_MOST = 40, REFUSED_MOST = 300, HOLD_R = 14;
 export const RANKS = [[0, 'Tourist'], [1, 'Owner of one world'], [2, 'Regional manager'], [3, 'Emperor on probation'], [5, 'Emperor'], [8, 'Galactic Emperor (self-employed)'], [12, 'Zeus, acting']];
 export const rankOf = (n) => RANKS.findLast(([least]) => n >= least)[1];
 export const GIFTS = {
@@ -18,7 +18,7 @@ export function godFrom(seed, folk) { const r = roll(seed), of = (a) => a[Math.f
 // ---- what comes out of the storage may be anything
 const text = (v, most = 120) => (typeof v === 'string' && v ? v.slice(0, most) : null), whole = (v, most = 1e9) => (Number.isFinite(v) && v >= 0 ? Math.min(most, Math.floor(v)) : 0);
 export function soundEmpire(a) {
-  const out = { worlds: {}, gods: [], expecting: null };
+  const out = { worlds: {}, gods: [], expecting: null, refused: Array.isArray(a?.refused) ? a.refused.filter((r) => text(r, 300)).map((r) => r.slice(0, 300)).slice(-REFUSED_MOST) : [] };
   for (const [k, w] of Object.entries(a?.worlds ?? {}).slice(0, WORLDS_MOST)) if (w && k.includes('/')) out.worlds[k.slice(0, 160)] = { since: whole(w.since, 1e14), paid: whole(w.paid, 1e14), got: whole(w.got), statue: w.statue === true, shots: whole(w.shots, 99), folk: text(w.folk, 20) };
   for (const g of Array.isArray(a?.gods) ? a.gods.slice(0, GODS_MOST) : []) if (text(g?.name) && Object.hasOwn(ENDS, g.folk) && Object.hasOwn(GIFTS, g.gift) && Number.isFinite(g.seed)) out.gods.push({ name: text(g.name), folk: g.folk, parent: text(g.parent) ?? 'somebody', world: text(g.world) ?? '', gift: g.gift, seed: whole(g.seed, 2 ** 32), rules: Object.hasOwn(out.worlds, g.rules) ? g.rules : null });
   let along = 0; out.gods = out.gods.filter((g) => g.rules || ++along <= COURT_MOST);
@@ -43,7 +43,9 @@ export function createEmpire({ kept = soundEmpire(null), save = () => {}, now = 
     },
     // whoever shoots at the people there: the third time they leave, unless a demigod keeps the place together
     shot(key) { const w = this.own(key) ? e.worlds[key] : null; if (!w) return null; w.shots++; if (w.shots >= 3 && !ruler(key).length) { this.lose(key); return 'revolt'; } save(); return w.shots >= 3 ? 'held' : 'anger'; },
-    // ---- the dynasty
+    // ---- the dynasty. A no is final, on the next visit too
+    refused: (key, name) => e.refused.includes(`${key}: ${name}`.slice(0, 300)),
+    refuse(key, name) { if (this.refused(key, name)) return; e.refused.push(`${key}: ${name}`.slice(0, 300)); if (e.refused.length > REFUSED_MOST) e.refused.shift(); save(); },
     room: () => along().length + (e.expecting ? 1 : 0) < COURT_MOST && e.gods.length < GODS_MOST,
     expect(folk, parent, world) { if (!this.room() || e.expecting) return false; e.expecting = { left: 26, folk, parent, world, seed: Math.floor(dice() * 2 ** 32) }; save(); return true; },
     // the time runs only while one is on foot somewhere. Returns the newborn (who is anything but small) once it is due
@@ -76,6 +78,7 @@ export const WORDS = {
   begin: ['You plant the flag. Stay with it until nobody objects any more.', 'The flag stands. Technically this is an invasion. Emotionally it is a picnic.'],
   empty: ['Nobody lives here. The rocks have been given 13 seconds to object.', 'You plant the flag and wait for resistance. A pebble looks at you in a certain way.'],
   leaving: 'An emperor who walks away from the flag is called a hiker. Back!',
+  caught: 'An emperor who is carried off cannot hold a flag. It falls over, embarrassed for you.',
   lost: ['The flag falls over. History will call it “the short one”.', 'You left. The locals fold your flag neatly and keep it as a tablecloth.'],
   wonEmpty: ['{w} is yours. The population of zero cheers.', '{w} is yours. Everything on it now belongs to you, including the maintenance.', 'Conquered! {w} surrenders without a word. It has no words.'],
   martyr: 'Now there is a martyr, with a song and a small parade. That sets you back.',

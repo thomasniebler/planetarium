@@ -18,7 +18,7 @@ export function godGenome(g) {
 // empire: empire.js. host: S, scene, low, shadows, H(x, z), free(x, z), ship, say(text, s), quiet(): has the last text been read, puff, bolted(p), event, changed(),
 // driving(), met(name): have they been talked to, people(), curtain(on, text), gauge(what or null), sfx
 export function createReign({ empire, host }) {
-  const { S, say } = host, view = createReignView(host); let siege = null, tryst = null, suit = null, gods = new Map(), nth = 0, landed = false, news = [], decree = 0, wait = 0; const refused = new Set();
+  const { S, say } = host, view = createReignView(host); let siege = null, tryst = null, suit = null, gods = new Map(), nth = 0, landed = false, news = [], decree = 0, wait = 0;
   const key = () => `${S.spec.host || 'Sun'}/${S.spec.name}`, name = () => S.spec.name, list = () => S.world?.creatures?.list ?? [], mine = () => empire.own(key()), wise = () => list().filter((c) => c.kind === 'wise' && c.alive);
   const dist = (c, p = S.pos) => Math.hypot(c.obj.position.x - p.x, c.obj.position.z - p.z), nearest = (l, r) => l.filter((c) => dist(c) < r).sort((a, b) => dist(a) - dist(b))[0] ?? null;
   const godNear = (r = NEAR) => nearest([...gods.values()].filter((c) => c.obj.visible), r), words = (id) => FOLK[id] ?? FOLK.lantern, folk = () => host.people(), event = (type, o) => host.event({ type, ...o });
@@ -65,10 +65,10 @@ export function createReign({ empire, host }) {
   const suitor = () => (suit && S.t - suit.at < 60 && suit.c.alive && dist(suit.c) < NEAR + 1.5 ? suit.c : nearest(wise(), NEAR));      // (in a crowd one goes on with the same person)
   function court() {
     if (!S.active || tryst || siege || S.woken || S.glide || S.lift || host.driving()) return false; const c = suitor(); if (!c) { say('Nobody is near enough for that. Olympus was built on short distances.', 4); return false; } if (wait > 0) return false; wait = 1.2;
-    const t = (l) => fill(any(l), { n: c.name }); c.speak = 5; if (refused.has(c.name)) { say(t(COURT.again), 5); return false; } if (S.mind?.stance === 'apart' || S.world.creatures.wild) { say(t(COURT.afraid), 5); return false; }
+    const t = (l) => fill(any(l), { n: c.name }); c.speak = 5; if (empire.refused(key(), c.name)) { say(t(COURT.again), 5); return false; } if (S.mind?.stance === 'apart' || S.world.creatures.wild) { say(t(COURT.afraid), 5); return false; }
     if (!host.met(c.name)) { say(t(COURT.early), 6); return false; } if (empire.expecting) { say(COURT.expecting, 4); return false; } if (!empire.room()) { say(COURT.full, 6); return false; }
     if (suit?.c !== c || S.t - suit.at > 60) { const s = any(SHAPES); suit = { c, at: S.t }; host.puff(S.pos.clone().setY(S.pos.y + 2.4), s.colours, host.low ? 50 : 160, 2.6, 4, 0.7); say(`${s.line} ${t(COURT.react)}`, 9); event('court', { what: s.as, name: c.name }); return true; }
-    suit = null; if (Math.random() < 0.28) { refused.add(c.name); say(t(COURT.no), 8); event('court', { what: 'no', name: c.name }); return true; }
+    suit = null; if (Math.random() < 0.28) { empire.refuse(key(), c.name); say(t(COURT.no), 8); event('court', { what: 'no', name: c.name }); return true; }
     say(t(COURT.yes) + (mine() ? COURT.ruler : ''), 4); event('court', { what: 'yes', name: c.name }); tryst = { c, t: -2.6 }; S.keys.clear(); S.goal = S.ctrl = null; return true;
   }
   function weather(dt) {
@@ -101,7 +101,9 @@ export function createReign({ empire, host }) {
       api.clear(); if (!mine()) return; standard(true); if (empire.world(key()).statue) statue(true); const n = empire.tribute(key()), id = empire.world(key()).folk;
       if (n) news.push([fill(WORDS.tribute, { t: id ? fill(words(id).tribute, { n }) : `${n} pebbles, unasked and unwrapped` }), 7]);
     },
-    clear() { siege = tryst = suit = null; news = []; gods = new Map(); nth = 0; landed = false; refused.clear(); host.gauge(null); host.curtain(false); view.clear(); },
+    clear() { siege = tryst = suit = null; news = []; gods = new Map(); nth = 0; landed = false; host.gauge(null); host.curtain(false); view.clear(); },
+    // carried back to the ship, by whoever hunts here or for want of air: that was it, however near the flag stands
+    caught() { if (!siege) return; lose(null); news.push([WORDS.caught, 6]); },
     // up and away: an unfinished conquest is none
     leave() { if (siege) lose(null); api.clear(); },
     get pleading() { return !!siege && !S.world.creatures.wild && !host.driving() && !!objector(); }, plead: () => api.pleading && sway(objector()),

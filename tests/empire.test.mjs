@@ -35,9 +35,9 @@ test('a demigod takes a while, three come along, one rules a world', () => {
 
 test('what is kept survives the storage, and nonsense in there does no harm', () => {
   const box = new Map(), storage = () => ({ getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v) });
-  const p = createProgress({ storage }), e = createEmpire({ kept: p.empire, save: p.save }); e.take('Sun/Mars'); const g = child(e); e.appoint(g, 'Sun/Mars'); e.expect('pip', 'Pi', 'Sun/Mars');
-  const q = createEmpire({ kept: createProgress({ storage }).empire }); assert.deepEqual(q.state, e.state); assert.equal(q.ruler('Sun/Mars')[0].name, g.name);
-  for (const bad of [null, 3, [], { worlds: 4, gods: 'x', expecting: 7 }, { worlds: { x: 1, 'a/b': null, 'c/d': { since: 'x', got: -4, shots: 1e9 } }, gods: [null, {}, { name: 'x', folk: 'toString', gift: 'gold', seed: 1 }, { name: 'x', folk: 'pip', gift: 'constructor', seed: 1 }], expecting: { folk: 'nobody', seed: 1 } }]) {
+  const p = createProgress({ storage }), e = createEmpire({ kept: p.empire, save: p.save }); e.take('Sun/Mars'); const g = child(e); e.appoint(g, 'Sun/Mars'); e.expect('pip', 'Pi', 'Sun/Mars'); e.refuse('a/b', 'Ada');
+  const q = createEmpire({ kept: createProgress({ storage }).empire }); assert.deepEqual(q.state, e.state); assert.ok(q.refused('a/b', 'Ada') && !q.refused('a/c', 'Ada')); assert.equal(q.ruler('Sun/Mars')[0].name, g.name);
+  for (const bad of [null, 3, [], { worlds: 4, gods: 'x', expecting: 7, refused: [4, null] }, { worlds: { x: 1, 'a/b': null, 'c/d': { since: 'x', got: -4, shots: 1e9 } }, gods: [null, {}, { name: 'x', folk: 'toString', gift: 'gold', seed: 1 }, { name: 'x', folk: 'pip', gift: 'constructor', seed: 1 }], expecting: { folk: 'nobody', seed: 1 } }]) {
     const s = soundEmpire(bad), r = createEmpire({ kept: s }); assert.equal(s.gods.length, 0); assert.equal(s.expecting, null); JSON.stringify(r.state); for (const w of Object.values(s.worlds)) assert.ok(Number.isFinite(w.since) && w.got === 0);
   }
   assert.equal(soundEmpire({ gods: Array.from({ length: 9 }, (_, i) => ({ name: `g${i}`, folk: 'pip', gift: 'gold', seed: i })) }).gods.length, COURT_MOST);
@@ -61,6 +61,8 @@ test('Mars is taken with a flag; leaving in the middle of it is a hike; the flag
   s.enter(mars()); run(s, 1); assert.ok(!R.view.flag, 'not ours yet'); s.act('conquer'); const said = []; assert.ok(run(s, 20, () => { const x = s.update(0); if (x) said.push(x); return e.count === 1; })); assert.ok(!R.siege); assert.ok(e.own('Sun/Mars')); assert.equal(s.can.conquer, 'Decree');
   run(s, 2); s.act('decree'); assert.ok(R.view.statue); assert.ok(e.world('Sun/Mars').statue); run(s, 5); s.leave(); s.enter(mars()); run(s, 1); assert.ok(R.view.flag && R.view.statue, 'flag and statue are back');
   for (const o of [R.view.flag, R.view.statue]) assert.ok(o.toArray().every(Number.isFinite)); s.leave();
+  // carried off in the middle of it: lost at once, even with the flag right beside the ship
+  s.enter({ ...mars(), name: 'Phobos' }); run(s, 1); s.act('conquer'); run(s, 2); assert.ok(R.siege); R.caught(); assert.ok(!R.siege && !R.view.flag); run(s, 20); assert.equal(e.count, 1); s.leave();
   s.enter(structuredClone({ ...SPECS.earth, name: 'Earth' })); run(s, 1); assert.equal(s.can.conquer, null); s.act('conquer'); assert.ok(!R.siege); s.leave();
 });
 
@@ -78,6 +80,8 @@ test('a city: they object, are talked round, one of them says yes, and somebody 
   for (const q of folk) S.folk.met.add(`greeted ${q.name}`); const dice = Math.random; let k = 0; Math.random = () => 0.9; t.after(() => { Math.random = dice; });
   run(s, 1.4); next(c); s.act('court'); assert.ok(!R.busy, 'first the disguise'); run(s, 1.4); next(c); s.act('court'); assert.ok(R.busy, 'yes'); Math.random = dice;
   run(s, 12); assert.ok(!R.busy && e.expecting); assert.ok(run(s, 90, () => e.along().length === 1), 'born'); const g = R.gods[0]; assert.ok(g.obj.visible && !g.young && g.obj.position.toArray().every(Number.isFinite));
+  // whoever has said no is not asked again, on the next visit either
+  const d = folk.find((q) => q.alive && q.name !== c.name); Math.random = () => 0.1; const ask = (q) => { next(q); run(s, 1.4); next(q); s.act('court'); }; ask(d); ask(d); Math.random = dice; assert.ok(e.refused(key, d.name) && !R.busy);
   // it takes over here, and comes along again; and is there on another world
   const alone = (q) => { for (let a = 0; a < 6.3; a += 0.4) { const x = flag.x + 30 * Math.sin(a), z = flag.z + 30 * Math.cos(a); if (folk.every((o) => Math.hypot(o.obj.position.x - x, o.obj.position.z - z) > 8)) { q.obj.position.set(x, S.hf.H(x, z), z); break; } } next(q); };
   alone(g); s.update(DT); assert.match(s.can.use, /Appoint/); s.act('use'); assert.equal(e.ruler(key).length, 1); assert.ok(g.post); run(s, 3); s.leave(); s.enter(spec()); run(s, 1.5); assert.equal(R.gods.length, 1); assert.ok(R.gods[0].post, 'still rules'); next(R.gods[0]); const near = S.world.creatures.list.filter((q) => q.kind === 'wise' && q.alive); for (const o of near) if (Math.hypot(o.obj.position.x - S.pos.x, o.obj.position.z - S.pos.z) < 5) o.obj.position.x += 20; s.act('use'); assert.equal(e.along().length, 1); s.leave();

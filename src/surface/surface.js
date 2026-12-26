@@ -900,14 +900,14 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   // no health bar and no game over: it goes dark, and one wakes up at the ship with something to think about
   function caught(c) {
     if (S.woken) return; const kind = c.kind === 'wise' ? 'wise' : c.mother ? 'mother' : c.sp.genome.plan;
-    S.woken = { t: 0, text: pick(kind === 'wise' ? people().caught : CAUGHT[kind] ?? CAUGHT.stalker), by: c }; S.keys.clear(); S.goal = S.ctrl = null; S.vel.set(0, 0, 0);
+    reign.caught(); S.woken = { t: 0, text: pick(kind === 'wise' ? people().caught : CAUGHT[kind] ?? CAUGHT.stalker), by: c }; S.keys.clear(); S.goal = S.ctrl = null; S.vel.set(0, 0, 0);
     S.events.push({ type: 'caught', by: c.name ?? c.sp.name });
   }
   // out of air on an expedition: the same way back, from wherever one is
   function faint() {
     if (S.woken) return; if (car.driving) { car.getOut(); }
     if (S.spec.kind !== 'gas' && !S.incoming && shipWay().m >= 1500) { const to = parking(); if (to) { ship.position.copy(to); ship.visible = true; car.again(); } }
-    S.woken = { t: 0.65, text: S.gasped ?? '', by: null, faint: true }; S.keys.clear(); S.goal = S.ctrl = null; S.vel.set(0, 0, 0);
+    reign.caught(); S.woken = { t: 0.65, text: S.gasped ?? '', by: null, faint: true }; S.keys.clear(); S.goal = S.ctrl = null; S.vel.set(0, 0, 0);
   }
   function wake(dt) {
     const w = S.woken; if (!w) return; const was = w.t; w.t += dt; S.keys.clear(); S.vel.x = S.vel.z = 0;
