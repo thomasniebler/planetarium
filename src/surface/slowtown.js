@@ -10,6 +10,9 @@ const FLASH = [0.55, 0.85, 1.15], RED = [1.7, 0.45, 0.28];
 const s1 = (v) => v.toFixed(1), clock = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 
 // hooks: H(x, z), free(x, z): is there room for a post, say(text, s), event(e), photo(eye, target) → canvas or null, buttons: { flash(), stop() }
+// three flashes can be under way at once; the oldest makes room, but never the one that is after somebody
+export function makeRoom(echoes, keep = null) { if (echoes.length > 2) echoes.splice(echoes.findIndex((e) => e !== keep), 1); return echoes; }
+
 export function createSlowTown({ scene, low, hooks }) {
   let on = false, own = 0, town = 0, pace = 0, box = null, sign = null, up = false, wait = 0, chase = null, due = null, el = null, letter = null, parts = null, said = 0, tick = 0, gone = 0;
   const b = new THREE.Vector3(), v = new THREE.Vector3(), dir = new THREE.Vector3(), echoes = [], hits = [], best = { kmh: 0, caught: 0 };
@@ -34,7 +37,7 @@ export function createSlowTown({ scene, low, hooks }) {
     if (!on) return false; on = false; takeDown(); echoes.length = hits.length = 0; chase = due = null; el?.remove(); el = parts = null; closeLetter(); b.set(0, 0, 0);
     if (text) hooks.say(text, 6); hooks.event({ type: 'slowlight', on: false, youngerS: +(town - own).toFixed(1) }); return true;
   }
-  const spare = () => { if (echoes.length > 2) echoes.shift(); return echoes; };
+  const spare = () => makeRoom(echoes, chase?.e);
   // the visitor's own flash: light leaves in all directions and comes back from the walls one after another
   let me = new THREE.Vector3();
   function flash() {
