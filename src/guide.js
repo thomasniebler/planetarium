@@ -32,6 +32,11 @@ export const GUIDES = {
     { say: () => 'Run on, past the speed camera. When it flashes, its light comes after you.', done: (s) => s.slowLight?.flashBehindM != null || s.slowLight?.caught > 0 || s.had('slowlight-camera') },
     { say: (t) => `Now stand still and ${t ? 'tap Flash' : 'press L'}. Watch your own light crawl over the houses.`, done: (s) => s.had('slowflash') }],
   end: 'You are now younger than Würzburg would like. Look back while running, it is worth it.' },
+  empire: { title: 'Conquest', here: (s) => (s.onSurface ? s.onSurface !== 'Earth' : !!s.course || s.system !== 'Sun' || s.t < 25), steps: [
+    { say: () => 'Sit back until you stand on the ground of your future empire.', done: away },
+    { say: (t) => (t ? 'Tap Conquer to plant your flag, and stay inside the ring until it is gold. Persuade whoever objects.' : 'Press U to plant your flag, and stay inside the ring until it is gold. Persuade whoever objects with E.'), done: (s) => s.had('conquest', (e) => e.what === 'won') },
+    { say: (t) => (t ? 'It is yours. Your first decree: More, then Decree.' : 'It is yours. Press U again for your first decree.'), done: (s) => s.had('decree') }],
+  end: 'Long live you. Seen from space, your world now wears a crown.' },
   mars: { title: 'Mars', here: (s) => s.onSurface === 'Mars', steps: [
     intoRover,
     { say: (t) => (t ? 'Drive with the stick. Get 300 m away from the ship.' : 'W A S D drives. Get 300 m away from the ship.'), done: (s) => drives(s) && s.rover.distM > 300 },

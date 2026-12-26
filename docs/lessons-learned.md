@@ -563,7 +563,17 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap of the test:** pictures looked wrong (black sky) only because the test left out some of the render passes to save time.
 - *Not covered:* a real graphics card, a real phone, frame rates. Not available in a headset.
 
-## 2026-12-26 · LL-71: A workshop behind the sky (Claude)
+## 2026-12-26 · LL-71: Conquering planets, with a family (Claude)
+
+- **What:** a flag can be planted on every world but the Earth, the people there object and are talked round, and somebody of a city world may be courted in the manner of Zeus; the children are demigods. All invented. Rules and words: `src/game/empire.js`; the ground: `reign.js`; the look: `reign-view.js`; the crowns seen from space: `src/solar/crown.js`.
+- **Decision: a siege is an argument.** One wins by persuading, and shooting sets one back. What happens behind the clouds stays there, a no is final, and nobody is asked who has not been greeted before.
+- **Decision: sculpt with the tool that is already there.** The first statue was put together from capsules and boxes and looked like a shop dummy whose feet hung in the air. The mesher of the creatures (`creature-mesh.js`) melts the same capsules into one skin; 60 of them make an astronaut cast in one piece, in about 0.4 s without a graphics card, once.
+- **Trap: fitting a wreath by measuring the mesh.** "The highest part of the head" was an ear, a frill or a horn for four of six peoples. The thickest muscle on the head bone is the skull for all of them.
+- **Trap: E means the nearest thing.** Next to the ship the rover came before the objector, and a demigod who always walks beside one came before everybody else. Whoever adds something to E has to ask what else stands within reach, all the time.
+- **Checking:** pictures from the front, the back, the side and up close, in daylight, found what five rounds of tests had not: floating feet, beads beside the points of the crown, a wreath over the head.
+- *Not covered:* a real graphics card, a real phone, a headset, the sounds, and a flight all the way to a city world (its ground was entered directly).
+
+## 2026-12-26 · LL-72: A workshop behind the sky (Claude)
 
 - **What:** at the edge of the universe the sky is a painted canvas with a tear, and behind it lies the workshop of the planets, with a crew on its coffee break and a gravity lever that sets the real `gMult`.
 - **Decision: the room is drawn into the tear,** with the camera turned into the room's own metres (a metre in there is 200,000 kpc out here), only in the rectangle of the screen the tear covers. So one looks in before one flies in, and there is no cut. From inside, the universe is one still picture looked up by direction: drawing it live would cost a second scene per frame for something that does not visibly move.
