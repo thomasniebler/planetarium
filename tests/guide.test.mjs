@@ -36,3 +36,10 @@ test('no guide trips over an empty state', () => {
   assert.equal(arrowAt(0), '↑'); assert.equal(arrowAt(90), '→'); assert.equal(arrowAt(-90), '←'); assert.equal(arrowAt(180), '↓');
   assert.equal(farText(7.4), '7 m'); assert.equal(farText(347), '350 m'); assert.equal(farText(1551), '1.6 km');
 });
+test('an expedition given up in the middle takes its guide along', () => {
+  const on = (more) => ({ onSurface: 'Mars', expedition: { on: true, bag: { n: 0 }, aboard: { n: 0 } }, nearby: [{ what: 'find', distM: 30 }], ...more });
+  for (const bag of [0, 1]) {
+    const g = createSteps(); g.start('expedition'); let n; for (let i = 0; i < 6; i++) n = g.step(on({ expedition: { on: true, bag: { n: bag }, aboard: { n: 0 } } }), 0.3); assert.equal(n.step, bag ? 5 : 4);
+    for (let i = 0; i < 6; i++) n = g.step(on({ expedition: null }), 1); assert.equal(n, null); assert.equal(g.id, null);
+  }
+});

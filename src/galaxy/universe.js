@@ -731,7 +731,7 @@ async function visit(name, wish = null) {      // wish: which of its worlds
   let star = it?.kind === 'star' || it?.kind === 'exo' ? it : null;
   if (!star) { const s = deep.gate(it ?? { island: isle }); star = s && hostOfStar(s); }
   if (star) ensureSystem(star);
-  const world = !star ? null : small ? { name: `${star.name} rock ${small.id + 1}` } : (wish && star.system?.planets?.some((p) => p.name === wish) ? { name: wish } : null) ?? bestWorld(star.system, visitCities());
+  const world = !star ? null : small ? { name: `${star.name} rock ${small.id + 1}` } : (wish && star.system?.planets?.some((p) => `${star.system.name} ${p[0]}` === wish) ? { name: wish } : null) ?? bestWorld(star.system, visitCities());
   if (!world) { visiting = null; toast(`${name} has no planet that anybody could find.`); return false; }
   Object.assign(token, { star, world: world.name, title: it?.name ?? isle.name });
   if (craft.local === 'exo' && exoHost === star) return landHere('exo', world.name);

@@ -72,9 +72,9 @@ export const GUIDES = {
   expedition: { title: 'First expedition', here: (s) => !!s.expedition?.on, steps: [
     { say: (t) => (t ? 'Pick a world: tap the name Mars, then Fly there.' : 'Pick a world: click the name Mars, then press J.'), done: (s) => away(s) || (s.near !== 'Earth' && s.near !== 'Moon' && s.altKm < 40000) },
     { say: (t) => (t ? 'Tap Land. The ship does the rest.' : 'Press L to land. The ship does the rest.'), done: away },
-    { say: (t) => (t ? 'Tap Scan. It shows what lies around here.' : 'Press X to scan. It shows what lies around here.'), done: (s) => away(s) && (!!nearest(s, 'find', 'ruin') || s.expedition.bag?.n > 0 || s.had('expedition', (e) => e.what === 'find')) },
-    { say: (t) => (t ? 'Follow the light to a find and tap Pick up.' : 'Follow the light to a find and press E.'), way: (s) => nearest(s, 'find', 'ruin'), done: (s) => s.expedition.bag?.n > 0 || s.expedition.aboard?.n > 0 },
-    { say: () => 'Take more, or go back. The ship refills your air and keeps the finds.', way: (s) => s.at?.ship ?? null, done: (s) => s.expedition.aboard?.n > 0 },
+    { say: (t) => (t ? 'Tap Scan. It shows what lies around here.' : 'Press X to scan. It shows what lies around here.'), done: (s) => away(s) && (!!nearest(s, 'find', 'ruin') || s.expedition?.bag?.n > 0 || s.had('expedition', (e) => e.what === 'find')) },
+    { say: (t) => (t ? 'Follow the light to a find and tap Pick up.' : 'Follow the light to a find and press E.'), way: (s) => nearest(s, 'find', 'ruin'), done: (s) => s.expedition?.bag?.n > 0 || s.expedition?.aboard?.n > 0 },
+    { say: () => 'Take more, or go back. The ship refills your air and keeps the finds.', way: (s) => s.at?.ship ?? null, done: (s) => s.expedition?.aboard?.n > 0 },
     { say: (t) => (t ? 'Now home: Take off, tap the name Earth, then Land.' : 'Now home: T takes off, click the name Earth, then press L.'), done: (s) => s.had('expedition', (e) => e.what === 'home') }],
   end: null },
 };
