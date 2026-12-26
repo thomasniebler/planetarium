@@ -2160,6 +2160,11 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     },
     place(object) { S.world.group.add(object); },
     stand({ x, y, z }, yaw, pitch = 0) { S.pos.set(x, y, z); S.vel.set(0, 0, 0); S.grounded = true; S.yaw = yaw; S.pitch = pitch; S.goal = null; },
+    // a person on the old bridge in Würzburg who looks at the Sun, and the visitor beside them (earth/life.js): { eye, sun } or null
+    tourist(late) {
+      const d = sky.sunDir, w = S.active ? S.world?.life?.tourist?.([d.x, d.y, d.z], late) : null; if (!w) return null; const l = Math.hypot(d.x, d.z) || 1, [x, y, z] = w.feet;
+      S.pos.set(x - 1.6 * d.x / l - 1.1 * d.z / l, y, z - 1.6 * d.z / l + 1.1 * d.x / l); S.vel.set(0, 0, 0); S.grounded = true; S.yaw = Math.atan2(-d.x, -d.z) - 0.5; S.pitch = 0.02; return { eye: w.eye, dark: w.dark, sun: [d.x, d.y, d.z] };
+    },
     descent, breathe, sprout, update, render, resize, takeoff, camera, skyBodyGone, control, act, nearby, walkTo, drive, stick, look,
     // what can be done right here: use = what E would do, in a word or two (null: nothing)
     get detail() { return S.detail; }, get placeName() { return S.spec?.name; },
