@@ -3,7 +3,7 @@
 // fainter, and not at all without air.
 import { SPACE, STATIONS } from './tracks.js';
 
-const LOUD = { space: 0.5, radio: 0.42 };
+const LOUD = { space: 0.8, radio: 0.42 };
 const SILENCE = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQgAAACAgICAgICAgA==';
 
 // How loud each of the two is, 0..1, and how high the sound still gets through (Hz).

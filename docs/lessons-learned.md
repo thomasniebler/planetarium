@@ -530,3 +530,11 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: a clock put forward too early.** The visit begins by day, but the sky's time runs while houses load, days in a second, and some visits began at night. The clock is now set last, just before it is held.
 - **Trap: a photo taken from inside the camera's box is black.** Fast-forwarding tests without drawing hid it, because then every photo is empty.
 - *Not covered:* a real graphics card, a real phone, frame rates (up to six pictures of the town for one), a headset (it stays off there). People and cars are drawn where they are, not where their light set out, and walls do not stop the flash.
+
+## 2026-12-26 · LL-68: Music and a radio (Claude)
+
+- **What:** a soprano between the stars, a radio with three stations in the rover, all from files on our own server, nothing loaded before the sound is on.
+- **Trap: a licence field is a claim, not a licence.** On archive.org, albums of well-known thrash bands (Slayer, Megadeth, Meshuggah) are marked CC0 or public domain by whoever uploaded them. Only recordings whose uploader is the band, the orchestra or its publisher, or that Wikimedia Commons traces to such a source, were taken. Look at who says it, not only at what it says.
+- **Decision: the name appears when a piece begins**, besides the credits and `public/music/LICENSE.txt`. A test compares the list, the files and the licence text, so a recording cannot come in unnamed.
+- **Phones let a player speak only after a tap has started it once,** and the volume of an audio element cannot be set on an iPhone. So both players get a moment of silence at the tap that switches the sound on, and fading is done with gain nodes. The first is taken from documentation, not tried on a phone.
+- *Not covered:* nobody has listened to it here. Measured were the levels at the output (voice, radio, and silence with the music off). A real phone and the taste are for a person to judge.
