@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-**New here?** *What can I do here?* on the page (or `?ideas` in the address) shows twelve things to try, one tap each: billiards with planets,
+**New here?** *Ideas*, the yellow button on the page (or `?ideas` in the address), shows fourteen things to try, one tap each: billiards with planets,
 pizza to the black hole, a walk through Würzburg. It opens by itself on the first visit; its list is in [src/ideas.js](src/ideas.js).
 
 **Manual:** the *Manual* button on the page (or the ? key, or `?manual` in the address) explains every mode, key and panel,
@@ -50,7 +50,7 @@ Scripts: `await planetarium.parallel(3)`, `planetarium.goHome()`.
 
 ## The Milky Way meets Andromeda, particle by particle
 
-**Search → Milky Way × Andromeda**, `?collision`, Physics → *Collide*, or the big picture under *What can I do here?* `src/nbody/` calculates
+**Search → Milky Way × Andromeda**, `?collision`, Physics → *Collide*, or the second picture under *Ideas*. `src/nbody/` calculates
 the collision with a self-consistent N-body model, in place of the page's rigid haloes (see [The simulation](#the-simulation-the-future)).
 
 - **What pulls:** 36,000 particles (100,000 with a graphics card of its own, 8,000 without any graphics chip): dark halo, bulge and disc of both

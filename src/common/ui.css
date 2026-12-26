@@ -548,9 +548,11 @@ body.encounter :is(#touch, #pizza, #dock, #help, #gravity, #speed, #event, #labe
 @media (max-height: 500px) and (orientation: landscape) { #encounter { bottom: 8px; left: max(8px, env(safe-area-inset-left)); width: 330px; max-height: calc(100vh - 16px); } body.encounter #top { display: none; } }
 
 /* "What can I do here?" (src/ideas.js): a sheet at the bottom, the planets stay in view above it */
-nav.scenes button.ideas-button, #ideas-pill { font: inherit; font-size: 12px; font-weight: 600; color: #1b1204; background: #ffd46a; border: 1px solid #ffe9b0; border-radius: 16px; cursor: pointer; touch-action: manipulation; }
+/* The button has one name and one look, on the phone (beside Menu) as on the computer (first in the row) */
+nav.scenes button.ideas-button, body.touch nav.scenes button.ideas-button, #ideas-pill { padding: 9px 14px; font: inherit; font-size: 13px; font-weight: 600; color: #1b1204; background: #ffd46a; border: 1px solid #ffe9b0; border-radius: 16px; cursor: pointer; touch-action: manipulation; }
+nav.scenes { align-items: center; }
 nav.scenes button.ideas-button:hover { color: #000; background: #ffe39a; }
-#ideas-pill { display: none; position: fixed; z-index: 3; top: max(10px, env(safe-area-inset-top)); right: calc(max(12px, env(safe-area-inset-right)) + 78px); padding: 9px 14px; font-size: 13px; }
+#ideas-pill { display: none; position: fixed; z-index: 3; top: max(10px, env(safe-area-inset-top)); right: calc(max(12px, env(safe-area-inset-right)) + 78px); }
 #ideas { position: fixed; z-index: 30; left: 50%; bottom: 0; transform: translateX(-50%); box-sizing: border-box; width: min(1000px, 100vw); max-height: min(68vh, 640px); max-height: min(68dvh, 640px); display: flex; flex-direction: column;
   color: var(--ink); background: rgba(10,13,24,.95); border: 1px solid #ffd46a66; border-bottom: 0; border-radius: 16px 16px 0 0; box-shadow: 0 -10px 50px #000a; }
 #ideas[hidden] { display: none; }
@@ -561,8 +563,6 @@ nav.scenes button.ideas-button:hover { color: #000; background: #ffe39a; }
 #ideas .ideas-body { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 2px max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
 #ideas .ideas-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(140px, 23%), 1fr)); gap: 10px; }
 #ideas .idea { display: flex; flex-direction: column; gap: 2px; padding: 0 0 8px; overflow: hidden; text-align: left; font: inherit; color: var(--ink); background: #151b2b; border: 1px solid #33405a; border-radius: 10px; cursor: pointer; touch-action: manipulation; }
-#ideas .idea.big { grid-column: 1 / -1; }
-@media (min-width: 701px) { #ideas .idea.big { grid-column: span 2; grid-row: span 2; } #ideas .idea.big img { flex: 1; min-height: 0; } #ideas .idea.big b { font-size: 18px; } }
 #ideas .idea:is(:hover, :focus-visible) { border-color: #ffd46a; }
 #ideas .idea:active { background: #26304a; }
 #ideas .idea img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; margin-bottom: 4px; background: #0a0e18; }
@@ -572,7 +572,6 @@ nav.scenes button.ideas-button:hover { color: #000; background: #ffe39a; }
 #ideas .idea small { margin-top: auto; padding-top: 3px; font-size: 11px; color: #ffd46a; }
 #ideas .ideas-foot { margin: 10px 4px 0; font-size: 12px; }
 body:not(.touch) #ideas { left: calc((100vw - 262px) / 2); width: min(960px, 100vw - 286px); }   /* beside the control panel */
-@media (max-width: 700px) { #ideas .idea img { aspect-ratio: 2; } }
 @media (max-height: 500px) { #ideas { max-height: 88vh; max-height: 88dvh; } }
 @media (max-width: 700px), (max-height: 500px) { body.touch:is([data-touch=space], [data-touch=earth]):not(.menu) #ideas-pill { display: block; }
   body.touch:is([data-touch=space], [data-touch=earth]) #top :is(.date, #speed) { margin-right: 74px; } }   /* beside the button; the messages below keep their width */
@@ -651,7 +650,9 @@ body.expedition :is(#terraform, #oops, #table-buttons) { display: none !importan
 #expedition .xp-gear { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; } #expedition .xp-gear > div { display: flex; flex-direction: column; gap: 2px; padding: 10px; background: #131d30; border-radius: 10px; } #expedition .xp-gear button { margin-top: 8px; padding: 0 6px; } #expedition .xp-gear small, #expedition .xp-foot { font-size: 12px; color: var(--ink-2); } #expedition .xp-foot { margin-top: 14px; }
 #expedition .xp-result { margin-bottom: 12px; padding: 12px 14px; background: #14283a; border-radius: 10px; } #expedition .xp-result > b:first-child { font-size: 20px; color: #ffd46a; }
 body:not(.touch) #expedition { left: calc((100vw - 262px) / 2); width: min(620px, 100vw - 286px); }   /* beside the control panel */
-#ideas .idea.wide { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(130px, 32%) 1fr; grid-template-rows: auto auto 1fr; padding: 0; border-color: #ffd46a; } #ideas .idea.wide img { grid-row: 1 / -1; height: 100%; max-height: 130px; margin: 0; } #ideas .idea.wide b { padding-top: 12px; font-size: 17px; } #ideas .idea.wide small { margin: 0; padding-bottom: 10px; }
+#ideas .idea.wide { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(130px, 36%) 1fr; grid-template-rows: auto auto 1fr; padding: 0; border-color: #ffd46a; } #ideas .idea.wide img { grid-row: 1 / -1; height: 100%; min-height: 130px; aspect-ratio: auto; margin: 0; } #ideas .idea.wide b { padding-top: 12px; font-size: 17px; } #ideas .idea.wide small { margin: 0; padding-bottom: 10px; }
+@media (min-width: 701px) { #ideas .idea.wide { grid-column: span 2; } }      /* side by side, where there is room */
+#ideas .idea[data-idea=collision] img { object-fit: contain; background: #000; }      /* two galaxies, not one and a half */
 body.touch #trip-gauge { left: max(10px, env(safe-area-inset-left)); right: auto; top: calc(max(10px, env(safe-area-inset-top)) + 96px); width: min(250px, calc(100vw - 156px)); padding: 6px 10px; }
 @media (max-height: 500px) { body.touch #trip-gauge { top: max(8px, env(safe-area-inset-top)); left: 34vw; width: 240px; } }
 

@@ -1,11 +1,11 @@
 // "What can I do here?": a sheet of pictures, each starts something with one tap. It opens by itself on the first visit,
 // after that from its button (and planetarium.ideas()). How each thing is started: universe.js.
 
-// kind: what one can expect of it, for the page says what is invented. big: takes four places (two by two), so that
-// one big and twelve small ones fill two, three and four columns. The pictures: public/ideas/<id>.webp
+// kind: what one can expect of it, for the page says what is invented. wide: comes first, as a row of its own or two side
+// by side. The two of them and twelve small ones fill two, three and four columns, so phone and computer show the same. The pictures: public/ideas/<id>.webp
 export const IDEAS = [
   { id: 'expedition', title: 'Expedition into the unknown', text: 'Five minutes of air, one tank of fuel, and ruins nobody has read. Only what you bring home counts.', kind: 'a game: real worlds, invented finds', wide: true },
-  { id: 'collision', title: 'Crash two galaxies', text: 'The Milky Way meets Andromeda. Do not panic, you have about four billion years to pack.', kind: 'measured start, computed star by star', big: true },
+  { id: 'collision', title: 'Crash two galaxies', text: 'The Milky Way meets Andromeda. Do not panic, you have about four billion years to pack.', kind: 'measured start, computed star by star', wide: true },
   { id: 'wuerzburg', title: 'Stroll through Würzburg', text: 'Vineyards, river, old town. Nobody checks tickets on the tram.', kind: 'real map, invented people' },
   { id: 'billiards', title: 'Play planet billiards', text: 'Fling Venus at the Earth. For science.', kind: 'invented rules' },
   { id: 'pizza', title: 'Pizza to the black hole', text: '30 minutes or it is free. By whose clock?', kind: 'invented, real relativity' },
@@ -41,9 +41,9 @@ export function createIdeas({ root, buttons, storage, start, fingers }) {
     const head = document.createElement('header'), grid = document.createElement('div'), foot = document.createElement('p');
     head.innerHTML = '<div><h2 id="ideas-title">What can I do here?</h2><p></p></div>'; head.append(close);
     grid.className = 'ideas-grid'; foot.className = 'ideas-foot';
-    for (const { id, title, text, kind, big, wide } of IDEAS) {
-      const b = button('idea', `<img src="/ideas/${id}.webp" alt="" width="${big ? 640 : 320}" height="${big ? 400 : 200}" decoding="async"><b>${title}</b><span>${text}</span><small>${kind}</small>`);
-      b.dataset.idea = id; b.classList.toggle('big', !!big); b.classList.toggle('wide', !!wide);
+    for (const { id, title, text, kind, wide } of IDEAS) {
+      const b = button('idea', `<img src="/ideas/${id}.webp" alt="" width="320" height="200" decoding="async"><b>${title}</b><span>${text}</span><small>${kind}</small>`);
+      b.dataset.idea = id; b.classList.toggle('wide', !!wide);
       b.onclick = () => { hide(); start(id); };
       grid.append(b);
     }
@@ -54,7 +54,7 @@ export function createIdeas({ root, buttons, storage, start, fingers }) {
     if (!made) make();
     const touch = fingers();
     root.querySelector('header p').textContent = touch ? 'Pick one. Or drag to look around, pinch to zoom, tap a name to fly there.' : 'Pick one. Or drag to look around, scroll to zoom, click a name to fly there.';
-    root.querySelector('.ideas-foot').textContent = `The expedition is a game with goals. Every other one starts from a fresh universe, so nothing you break stays broken. ${touch ? 'You find them again under “Ideas”; on foot and on board, behind “Menu”.' : 'The rest is under “Search”.'}`;
+    root.querySelector('.ideas-foot').textContent = `The expedition is a game with goals. Every other one starts from a fresh universe, so nothing you break stays broken. You find all of them again under “Ideas”${touch ? '; on foot and on board, that is behind “Menu”' : ''}.`;
     opener = by; root.hidden = false; root.querySelector('.ideas-body').scrollTop = 0;
     for (const b of buttons) b.setAttribute('aria-expanded', 'true');
     if (by) root.querySelector('.idea').focus({ preventScroll: true });   // (by itself it takes nobody's keys away)

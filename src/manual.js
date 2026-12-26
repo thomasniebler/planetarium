@@ -2,7 +2,7 @@
 // Plain HTML in one place, so it is easy to keep in step with the page (keys are listed as the page handles them).
 const SECTIONS = [
   ['start', 'Getting started', `
-    <p><b>What can I do here?</b> (top left; on a phone <b>Ideas</b> at the top right, or behind Menu) shows fourteen things to try, each one tap away. It opens by itself on your first visit. Whatever was going on ends, and the Solar system is put back as it stands today.</p>
+    <p><b>Ideas</b> (the yellow button at the top; on foot and on board, a phone has it behind Menu) shows fourteen things to try, each one tap away. It opens by itself on your first visit. Whatever was going on ends, and the Solar system is put back as it stands today.</p>
     <p>Use <b>Search</b> (Ctrl or Cmd + K) to find a destination, view or experiment. Try Saturn, Proxima Centauri b, Kepler-22b or #12345 (internal star index). Distances are from your camera when you search. Exoplanets follow modelled orbits. If the orbit is unknown you will visit the host star. Tap a result or use ↑ and ↓ then Enter. Escape returns to the previous control. Choosing a destination leaves the current flight.</p>
     <p>Open <b>Worlds</b> to browse Earth-like candidates, planets in the habitable zone, or fictional inhabited and city worlds. Results are ordered by distance to their host, with pages and a name filter. Switch scope to include generated nearby planets or all HYG stars. Earth is the only confirmed inhabited world in the list.</p>
     <p>In the ship, <b>V</b> toggles the external ship view, <b>Y</b> switches between the laser and Galaxy pulse, and <b>Space</b> fires. You can also use the controls at the bottom of the view. Aim at a galaxy from outside it: it disperses and gradually reappears over 12 seconds. This is a fictional visual effect; the gravity model continues unchanged. Use <b>Beacon</b> (U, or More → Beacon on touch devices) while flying or search for Launch Earth light beacon. The cyan sphere expands at light speed in a local inertial model. With the relativistic drives the beacon uses coordinate time; cruise, warp and free camera use the separate playback speed. Clear the beacon with the same button.</p>
@@ -30,7 +30,7 @@ const SECTIONS = [
       <tr><td>View from Earth</td><td>drag to look around, two fingers to zoom</td></tr>
     </table>`],
   ['expedition', 'Expedition into the unknown (a game)', `
-    <p>Everything on this page can be explored freely, for as long as you like. If you want goals and some risk, open <b>What can I do here? → Expedition into the unknown</b> and press <b>Set out</b>. Then fly and land as always. What is different:</p>
+    <p>Everything on this page can be explored freely, for as long as you like. If you want goals and some risk, open <b>Ideas → Expedition into the unknown</b> and press <b>Set out</b>. Then fly and land as always. What is different:</p>
     <table>
       <tr><td>Air</td><td>about five minutes on foot. Heat, cold, pressure and weight use it up faster, running too, the rover saves some. Next to the ship it is refilled. If it runs out, you wake up at the ship, and your bag stays out there</td></tr>
       <tr><td>X, or Scan</td><td>sends a pulse over the ground. What it finds gets a shaft of light and a mark on the map</td></tr>
@@ -233,7 +233,7 @@ const SECTIONS = [
     <p><b>Computed:</b> Phobos as a heap of boulders that attract each other, touch, rub and stick together, and the pull of Mars, which is stronger on the near side than on the far side. When and how it breaks follows from that. Every piece then keeps its own orbit until they have closed a ring.</p>
     <p><b>A guess:</b> how firmly the boulders stick. <b>Made up:</b> how the ring flattens and spreads over the next fifty million years, its bands and its colour. <b>×</b> or <b>R</b> puts Phobos back.</p>`],
   ['collision', 'Two galaxies collide', `
-    <p>Search for <i>Collision</i> (or <i>Physics</i> in the panel, or the big picture under <b>What can I do here?</b>): Andromeda and the Milky Way fall towards each other, pass, tear out long arms, fall back and become one.
+    <p>Search for <i>Collision</i> (or <i>Physics</i> in the panel, or the second picture under <b>Ideas</b>): Andromeda and the Milky Way fall towards each other, pass, tear out long arms, fall back and become one.
     Nothing of that is scripted. Tens of thousands of particles of dark matter, stars and gas pull on one another, and that brakes the galaxies by itself. Turn and zoom as you like: from then on the camera is yours.</p>
     <table>
       <tr><td>Who is who</td><td>orange came from the Milky Way, blue from Andromeda</td></tr>
@@ -278,7 +278,7 @@ const SECTIONS = [
       <tr><td><code>?hole</code></td><td>at the black hole in the centre of the Milky Way</td></tr>
       <tr><td><code>?web</code></td><td>out at the cosmic web</td></tr>
       <tr><td><code>?quality=low|high</code></td><td>force the quality (low is chosen by itself on slow machines)</td></tr>
-      <tr><td><code>?ideas</code></td><td>with <i>What can I do here?</i> open, also on a later visit</td></tr>
+      <tr><td><code>?ideas</code></td><td>with <i>Ideas</i> open, also on a later visit</td></tr>
       <tr><td><code>?manual</code></td><td>open this manual</td></tr>
     </table>
     <p>More options are listed in the <a href="https://github.com/thomasniebler/planetarium#readme" target="_blank" rel="noopener">README</a>.</p>`],
