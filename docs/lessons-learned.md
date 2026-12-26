@@ -572,3 +572,12 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: E means the nearest thing.** Next to the ship the rover came before the objector, and a demigod who always walks beside one came before everybody else. Whoever adds something to E has to ask what else stands within reach, all the time.
 - **Checking:** pictures from the front, the back, the side and up close, in daylight, found what five rounds of tests had not: floating feet, beads beside the points of the crown, a wreath over the head.
 - *Not covered:* a real graphics card, a real phone, a headset, the sounds, and a flight all the way to a city world (its ground was entered directly).
+
+## 2026-12-26 · LL-72: The bench was in pieces, and a square that is not a number (Claude)
+
+- **What:** Thomas called the bench of LL-64 broken. It was: put together from a kit by reading its coordinates, with arm rests and a bar floating in the air. The new one is our own design, cast iron and weathered slats, from a script (`tools/bench/bench.py`, Blender as a Python module).
+- **Trap: a model checked only where it stands was not checked.** All our pictures showed it small, dark and from behind, and nobody looked twice. Every new model now gets four views in plain daylight, near and from all sides, before it goes into a scene.
+- **Trap: `pow(x, 2.0)` is undefined for a negative x.** The software renderer gives the square, other chips may give "not a number", which spreads through reflections and glow until whole objects are black. With a strict `pow` put in its place, the bench, the switch and the nebula went black here too. Whether a real iPhone does it is not known. Five places squared that way, two of them in the city. `tests/shader-powers.test.mjs` finds new ones.
+- **Reuse:** the strict test needs no phone: wrap `WebGL2RenderingContext.prototype.shaderSource`, replace `pow(` by a function that returns `uintBitsToFloat(0x7fc00000u)` for a negative base, and look.
+- **Trap: baking hidden corners with the full material** took eleven minutes, with plain grey a tenth of it.
+- *Not covered:* a real graphics card, a real phone, frame rates.
