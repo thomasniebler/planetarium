@@ -7,6 +7,7 @@ export const IDEAS = [
   { id: 'expedition', title: 'Expedition into the unknown', text: 'Five minutes of air, one tank of fuel, and ruins nobody has read. Only what you bring home counts.', kind: 'a game: real worlds, invented finds', wide: true },
   { id: 'collision', title: 'Crash two galaxies', text: 'The Milky Way meets Andromeda. Do not panic, you have about four billion years to pack.', kind: 'measured start, computed star by star', wide: true },
   { id: 'glass', title: 'The universe in a glass', text: 'Zoom into a glass of Silvaner until the galaxies come out at the bottom. Then keep going.', kind: 'true sizes, one invented shortcut' },
+  { id: 'empire', title: 'Conquer a planet', text: 'Bring a flag. Win over the locals, or marry in: Zeus did it as a swan.', kind: 'a game: real worlds, invented peoples' },
   { id: 'wuerzburg', title: 'Stroll through Würzburg', text: 'Vineyards, river, old town. Nobody checks tickets on the tram.', kind: 'real map, invented people' },
   { id: 'tube', title: 'Roll up Würzburg', text: 'The town becomes a tube with you inside. Mind the fortress, it hangs overhead.', kind: 'real map, invented geometry' },
   { id: 'slowlight', title: 'Slow light down', text: 'In Würzburg it now does 30 km/h. Run, and the houses bend. Even the speed camera has to chase you.', kind: 'invented limit, real relativity' },
@@ -60,7 +61,7 @@ export function createIdeas({ root, buttons, storage, start, fingers }) {
     if (!made) make();
     const touch = fingers();
     root.querySelector('header p').textContent = touch ? 'Pick one. Or drag to look around, pinch to zoom, tap a name to fly there.' : 'Pick one. Or drag to look around, scroll to zoom, click a name to fly there.';
-    root.querySelector('.ideas-foot').textContent = `The expedition is a game with goals. Every other one starts from a fresh universe, so nothing you break stays broken. You find all of them again under “Ideas”${touch ? '; on foot and on board, that is behind “Menu”' : ''}.`;
+    root.querySelector('.ideas-foot').textContent = `The expedition and the empire are games and go on where you left them. Every other one starts from a fresh universe, so nothing you break stays broken. You find all of them again under “Ideas”${touch ? '; on foot and on board, that is behind “Menu”' : ''}.`;
     opener = by; root.hidden = false; root.querySelector('.ideas-body').scrollTop = 0;
     for (const b of buttons) b.setAttribute('aria-expanded', 'true');
     if (by) root.querySelector('.idea').focus({ preventScroll: true });   // (by itself it takes nobody's keys away)
