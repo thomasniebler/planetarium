@@ -3,6 +3,7 @@
 // seamless globe can use the same maps later.
 import { COVER_KINDS } from '../surface/zones.js';
 import { createLand, kindOf, LAND } from './land.js';
+import { readShapes } from './survey.js';
 const BASE = `${import.meta.env?.BASE_URL ?? '/'}earth/`;
 const get = async (file, base = BASE) => { const r = await fetch(base + file); if (!r.ok) throw new Error(`${file}: ${r.status}`); return r; };
 
@@ -112,7 +113,7 @@ export function makePlace(info, { near, far, cover, buildings = null, roads = nu
   const place = { ...info, water: info.waterM, near: grid(info.near, near), far: grid(info.far, far), cover, photoNear, photoFar, houses: buildings ? readHouses(buildings) : [] };
   place.land = land && info.land ? createLand(info, land) : null;
   place.roads = roads ? readRoads(info.roads, roads, place) : null;
-  place.level = level; const N = info.coverN; place.wide = null; place.tiles = new Map();
+  place.level = level; const N = info.coverN; place.wide = null; place.tiles = new Map(); place.surveyed = info.shapes ?? null; place.shapes = new Map();
   // which squares of the cover map have a building on them
   place.built = { x0: -info.near.halfM, z0: -info.near.halfM, cell: 2 * info.near.halfM / N, nx: N, a: new Uint8Array(N * N) };
   mark(place.built, place.houses);
@@ -146,18 +147,30 @@ export function loadHouses(place, x, z, reach) {
   }
   return Promise.all(wait);
 }
+// The same for the surveyed walls and roofs (survey.js): place.shapes
+export function loadShapes(place, x, z, reach) {
+  const w = place.surveyed, wait = []; if (!w) return Promise.resolve(); const cell = (v) => Math.floor(v / w.tileM); place.askedShapes ??= new Map();
+  for (let i = cell(x - reach); i <= cell(x + reach); i++) for (let j = cell(z - reach); j <= cell(z + reach); j++) {
+    const k = `${i},${j}`, T = w.tileM, asked = place.askedShapes; if (!w.tiles[k] || place.shapes.has(k)) continue;
+    if (!asked.has(k)) asked.set(k, get(`${place.dir}/shapes/${i}_${j}.bin`).then((r) => r.arrayBuffer()).then(inflate).then((b) => place.shapes.set(k, readShapes(b, (i + 0.5) * T, (j + 0.5) * T))).catch((e) => { console.warn('Shapes of the houses not available:', e); setTimeout(() => asked.delete(k), 15000); }));
+    wait.push(asked.get(k));
+  }
+  return Promise.all(wait);
+}
 export function addHouses(place, k, bytes) {
   const [i, j] = k.split(',').map(Number), T = place.wide.tileM, list = readHouses(bytes, (i + 0.5) * T, (j + 0.5) * T);
   mark(place.wide.built, list); place.tiles.set(k, list); return list;
 }
 
 // Oriented boxes: l, w, h in metres (h to the ridge), a: angle of the long side, from east towards south
-// kind: 0 pitched roof, 1 flat roof, 2 church
+// kind: 0 pitched roof, 1 flat roof, 2 church. From the official survey also use (USE in survey.js), eaves (m above the ground) and
+// hip: does the roof slope on all four sides?; alone: there is no surveyed shape of it (tools/earth/build-houses.py)
 function readHouses(bytes, x0 = 0, z0 = 0) {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), out = [];
   for (let o = 0; o + 10 <= bytes.byteLength; o += 10) {
     out.push({ x: x0 + v.getInt16(o, true) / 4, z: z0 - v.getInt16(o + 2, true) / 4, l: v.getUint8(o + 4) / 2, w: v.getUint8(o + 5) / 2, h: v.getUint8(o + 6) / 2,
-      a: -v.getUint8(o + 7) / 256 * Math.PI, kind: v.getUint8(o + 8) });
+      a: -v.getUint8(o + 7) / 256 * Math.PI, kind: v.getUint8(o + 8) & 3 });
+    const k = v.getUint8(o + 8), e = v.getUint8(o + 9); if (k & 4) out.at(-1).alone = true; else if (e) Object.assign(out.at(-1), { eaves: Math.min(e / 4, out.at(-1).h), use: k >> 3 & 15, hip: k > 127 });
   }
   return out;
 }

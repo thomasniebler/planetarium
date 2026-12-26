@@ -25,7 +25,11 @@ wuerzburg/photo-near.jpg, photo-far.jpg
 wuerzburg/cover.bin
              (c) ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA
              WorldCover consortium. CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Changed: resampled, classes merged.
+wuerzburg/shapes/*.bin
+             3D-Gebaeudemodell LoD2: Bayerische Vermessungsverwaltung - www.geodaten.bayern.de. CC BY 4.0,
+             https://creativecommons.org/licenses/by/4.0/. Changed: other coordinates, rounded, uses merged into a few, corners on straight lines left out.
 wuerzburg/buildings.bin
+             Bayerische Vermessungsverwaltung - www.geodaten.bayern.de (LoD2, CC BY 4.0, changed: turned into boxes). Buildings missing there:
              (c) OpenStreetMap contributors, Overture Maps Foundation; parts: Microsoft ML Buildings. A derived database
              under the Open Database License (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/
 wuerzburg/ways.bin, grades.bin
@@ -42,7 +46,8 @@ wuerzburg/wide/photo.jpg
 wuerzburg/wide/cover.bin
              As cover.bin above (ESA WorldCover, CC BY 4.0).
 wuerzburg/wide/ways.bin, routes.bin, the squares (-3_2.bin and so on), and the names of towns in place.json
-             (c) OpenStreetMap contributors, Overture Maps Foundation; parts of the buildings: Microsoft ML Buildings. Derived
+             (c) OpenStreetMap contributors, Overture Maps Foundation; parts of the buildings: Microsoft ML Buildings, and in Bavaria
+             Bayerische Vermessungsverwaltung - www.geodaten.bayern.de (LoD2, CC BY 4.0, changed: turned into boxes). Derived
              databases under the Open Database License (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/
 glockner/height-near.bin, height-far.bin
              Terrain Tiles on AWS (Mapzen, Tilezen Joerd). Austria: (c) offene Daten Oesterreichs - Digitales Gelaendemodell (DGM)

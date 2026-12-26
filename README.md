@@ -243,10 +243,10 @@ or dwarf planet – and on to other stars and land on their planets too.
   simulated date and time (faster than about one turn in 12 seconds it only keeps turning). Made up are the clouds and the edge of the Arctic sea ice.
   Wherever you land, continents, coasts and the height of the land are true down to about 20 km; everything smaller is invented, as on the other planets.
   A ship that comes down within 60 km of Würzburg steers to the vineyards above the town. There you land on measured ground: heights every 25 m (150 m further out, to 42 km), the Main, woods, fields and
-  75,000 pieces of buildings with their true footprint. Heights of buildings are measured or tagged for a third of them and estimated for the rest; walls,
-  windows and roof shapes are invented. Vineyards, orchards, meadows, hedges, rows of trees and some 18,000 single trees stand where OpenStreetMap has them (`src/earth/land.js`, `vines.js`). In the fields stand wheat, barley and beet (`crops.js`): which strip has which is guessed from its colour in the satellite's picture of June; which way the
+  the houses as surveyed: outlines, eaves, ridges and roof shapes of 162,500 of them, from here to Lohr and Marktheidenfeld, come from Bavaria's official 3D buildings (`src/earth/survey.js`; far away, and on low quality, boxes
+  with the same heights stand for them). Around Wertheim, which is not in Bavaria, footprints are OpenStreetMap's, and most heights and roofs are estimated. Windows, doors, colours, chimneys and small dormers are invented everywhere. Vineyards, orchards, meadows, hedges, rows of trees and some 18,000 single trees stand where OpenStreetMap has them (`src/earth/land.js`, `vines.js`). In the fields stand wheat, barley and beet (`crops.js`): which strip has which is guessed from its colour in the satellite's picture of June; which way the
   rows of vines run is worked out from the slope, and trees in woods and gardens are made up. What sort of house stands there (`src/earth/facade.js`) follows from
-  its size, its height and how densely the ground around is built on, and so does what lies between the houses (`src/earth/yards.js`): paving in the old centres, asphalt round halls, gardens elsewhere. The page draws water at one level, so the landscape is shifted smoothly, by up to 44 m
+  its use in the official register, its size, its height and how densely the ground around is built on, and so does what lies between the houses (`src/earth/yards.js`): paving in the old centres, asphalt round halls, gardens elsewhere. The page draws water at one level, so the landscape is shifted smoothly, by up to 44 m
   far away and 2 m near the town, to make up for the fall of the river. More places: `tools/earth/build-place.py` and `PLACES` in `src/earth/data.js`.
   From there the real roads lead to **Karlstadt, Lohr, Marktheidenfeld and Wertheim** (25, 43, 30 and 42 km), through 31 × 34 km of country with heights every 25 m, 87,000 more pieces of buildings, streets, railways,
   river and bridges; the buildings load on the way. The corner of the screen says which town you are in and which way the others lie. A ship coming down near one of them lands there; or search for the town, or
@@ -255,7 +255,7 @@ or dwarf planet – and on to other stars and land on their planets too.
   edge lines and white posts, town streets with kerb and pavement, cobbles, field tracks, paths and railway tracks. Course, kind, number, surface and which way passes above which come from the map. **Estimated or invented:**
   how many lanes there are, where a line, a post or a sign stands, how a bridge is built, and every height of a road: the map has none. Bridges, ramps, embankments and cuttings are worked out so that everything below has
   headroom and everything above can be reached (`tools/earth/build-grades.mjs`). Short underpasses lie in open cuttings; longer tunnels are missing (the road goes over the top).
-  Built by `tools/earth/build-place.py`, `build-west.py`, `build-ways.py`, `build-grades.mjs`, `build-land.py`, in this order.
+  Built by `tools/earth/build-place.py`, `build-west.py`, `build-houses.py`, `build-ways.py`, `build-grades.mjs`, `build-land.py`, in this order.
   The second measured place is the **Grossglockner** (3,798 m; `?alps`, N on foot, or fly there: one lands where one likes): heights every 12.5 m in a square of 16 km and every 131 m to 42 km,
   the Pasterze glacier and the snow of 10 September 2023 from a satellite's picture, and the course of the Grossglockner High Alpine Road and its neighbours. How the asphalt looks, crags smaller than the
   measured grid and single trees are invented; tunnels are missing (the road goes over the top), and so are the houses. One starts on the Kaiser-Franz-Josefs-Höhe. `tools/earth/build-mountains.py`, `src/earth/road.js`.
@@ -599,7 +599,8 @@ Data and image credits:
   three-globe) and the relief map from the same source; heights from the [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS (Mapzen; ETOPO1 and GMTED: NOAA, USGS;
   SRTM: NASA; EU-DEM: produced using Copernicus data and information funded by the European Union); coastlines: Natural Earth (`world-atlas`).
   Würzburg: contains modified Copernicus Sentinel data 2025 (Sentinel-2, 12 June 2025); land cover © ESA WorldCover project 2021 / contains modified Copernicus Sentinel
-  data (2021) processed by ESA WorldCover consortium, CC BY 4.0; buildings © OpenStreetMap contributors, [Overture Maps Foundation](https://overturemaps.org), ODbL
+  data (2021) processed by ESA WorldCover consortium, CC BY 4.0; buildings © OpenStreetMap contributors, [Overture Maps Foundation](https://overturemaps.org), ODbL,
+  and their measured shapes: Bayerische Vermessungsverwaltung – [www.geodaten.bayern.de](https://www.geodaten.bayern.de), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed
   (`buildings.bin`, `ways.bin`, `grades.bin`, `land.bin`, `plants.bin` and most of `wide/` in `public/earth/wuerzburg/` are derived databases under the ODbL).
   Grossglockner: heights from the Terrain Tiles on AWS (Austria: © offene Daten Österreichs, Digitales Geländemodell, CC BY 3.0 AT; around it EU-DEM); contains modified Copernicus Sentinel data 2023
   (Sentinel-2, 10 September 2023); land cover as above; roads © OpenStreetMap contributors, Overture Maps Foundation, ODbL (`public/earth/glockner/roads.bin` is a derived database under the ODbL). Made by `tools/earth/`; licences: `public/earth/LICENSE.txt`.
