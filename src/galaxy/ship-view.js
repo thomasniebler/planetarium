@@ -26,13 +26,13 @@ export function createShipView(renderer, low = false) {
       uniform float uK, uT; varying vec3 p, n, e;
       void main() {
         #include <logdepthbuf_fragment>
-        float rim = pow(1.0 - abs(dot(normalize(n), normalize(e))), 1.6), front = smoothstep(0.75, -0.9, p.z), low = 0.65 - 0.35 * p.y, a = atan(p.y, p.x);
+        float face = abs(dot(normalize(n), normalize(e))), rim = pow(smoothstep(0.0, 0.95, face), 1.7), front = smoothstep(0.75, -0.9, p.z), low = 0.65 - 0.35 * p.y, a = atan(p.y, p.x);
         float streak = 0.75 + 0.25 * sin(a * 23.0 + 5.0 * sin(a * 7.0 + uT * 3.0)) * sin(p.z * 6.0 + uT * 31.0);
         vec3 c = mix(vec3(1.5, 0.28, 0.05), vec3(1.7, 1.05, 0.6), front * uK);
-        gl_FragColor = vec4(c * (0.12 + rim) * front * low * streak * uK * 1.3, 1.0);
+        gl_FragColor = vec4(c * rim * front * low * streak * uK * 0.8, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-      }` })); glow.scale.set(9.5, 4.2, 10.5); glow.visible = false; glow.renderOrder = 8; scene.add(glow); let hot = 0;
+      }` })); glow.scale.set(9.8, 4.4, 10.5); glow.visible = false; glow.renderOrder = 8; scene.add(glow); let hot = 0;
   const a = new THREE.Vector3(), b = new THREE.Vector3(0, 0, -120), axis = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   let burn = 0, t = 0, pulse = 0, mode = false, load = null;
   return {
@@ -42,7 +42,7 @@ export function createShipView(renderer, low = false) {
       if (load?.userData.turn) load.userData.turn.rotation.z += 0.25 * dt;
       if (camera.aspect !== aspect) { camera.aspect = aspect; camera.updateProjectionMatrix(); }
       model.visible = show && away < 1;
-      model.position.set(0, -u.spec.above - 16 * away - (u.spec.turn ? 0 : u.spec.middle[1]), -u.spec.away(aspect));      // (as src/game/lowflight.js has it)
+      model.position.set(0, -u.spec.above + (u.spec.turn ? 0 : 0.7) - 16 * away - (u.spec.turn ? 0 : u.spec.middle[1]), -u.spec.away(aspect));      // (as src/game/lowflight.js has it)
       t += dt; burn += ((thrust ? 1 : 0.1) - burn) * (1 - Math.exp(-4 * dt)); u.jet(burn, t);
       if (expedition) model.position.set(0, aspect < .75 ? -11 : -13, -48);
       u.flame.material.color.setHex(thrust ? 0xffd17a : 0xff8050).multiplyScalar(HDR.used ? (thrust ? (u.spec.turn ? 9 : 4) : 1.8) : 1);

@@ -117,7 +117,7 @@ const SECTIONS = [
       <tr><td>G</td><td>hold the height above the ground, over hill and dale; up and down then change that height</td></tr>
       <tr><td>Q / E</td><td>a roll to the left or right</td></tr>
       <tr><td>L</td><td>land</td></tr>
-      <tr><td>N</td><td>a race: ten gates down the Main through Würzburg, or fourteen through a canyon on Mars. Five seconds for every gate you miss. One of the two has a speed camera</td></tr>
+      <tr><td>N</td><td>a race: nine gates down the Main through Würzburg, or fourteen through a canyon on Mars. Five seconds for every gate you miss. One of the two has a speed camera</td></tr>
       <tr><td>O</td><td>change the ship, in flight or beside it: Kestrel (has seen things), Halcyon (has seen them politely) or the old rocket</td></tr>
     </table>
     <p>Dust, spray and wind come with the height: below about 40 metres you leave a trail. On worlds without air there is no wind to hear, only the ship.</p>

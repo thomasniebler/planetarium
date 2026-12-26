@@ -9,8 +9,8 @@ export const PENALTY = 5;            // s for a gate one has missed
 export const COURSES = [
   { id: 'canyon', name: 'Canyon run', body: 'Mars', lat: -13.55, lon: -65.35, headingDeg: 97, follow: 'valley', gates: 14, step: 1300, clear: 52, heightM: 160, box: 6,
     hello: 'Canyon run: Coprates Chasma, Mars. Walls of up to six kilometres, fourteen gates, no oncoming traffic since the planet formed.' },
-  { id: 'main', name: 'Main slalom', body: 'Earth', lat: 49.7640, lon: 9.9586, headingDeg: 297, follow: 'water', gates: 10, step: 560, clear: 30, heightM: 90, box: null,
-    hello: 'Main slalom, Würzburg. Ten gates along the river. The barges have right of way and do not know it.' },
+  { id: 'main', name: 'Main slalom', body: 'Earth', lat: 49.7640, lon: 9.9586, headingDeg: 297, follow: 'water', gates: 9, step: 560, clear: 30, heightM: 90, box: null,
+    hello: 'Main slalom, Würzburg. Nine gates along the river. The barges have right of way and do not know it.' },
 ];
 export const courseOf = (id) => COURSES.find((c) => c.id === String(id).toLowerCase()) ?? null;
 

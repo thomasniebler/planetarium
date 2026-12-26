@@ -4,12 +4,12 @@ import { createDust } from './hand.js';
 
 export const TRAIL = 45;             // m above the ground, from where the ship stirs it up
 // 0..1: how much of the ground comes up behind a ship at this height and speed
-export const stir = (heightM, speedMs) => { const k = Math.max(0, 1 - Math.max(0, heightM) / TRAIL); return k * k * Math.min(1, speedMs / 90); };
+export const stir = (heightM, speedMs) => { const k = Math.max(0, 1 - Math.max(0, heightM) / TRAIL); return k ** 1.4 * Math.min(1, speedMs / 90); };
 
 // host: as for createHand (ground, day, pixels, floor, sfx, low, scene), and wet(x, z): is there water?
 export function createWake(host) {
   let dust = null, spray = null; const last = new THREE.Vector3(NaN), at = new THREE.Vector3(), side = new THREE.Vector3(), step = new THREE.Vector3(), pull = new THREE.Vector3();
-  function make() { const n = host.low ? 160 : 620; dust = createDust(host.low, n); spray = createDust(host.low, n, true); spray.obj.renderOrder = 6; host.scene.add(dust.obj, spray.obj); }
+  function make() { const n = host.low ? 200 : 900; dust = createDust(host.low, n); spray = createDust(host.low, n, true); spray.obj.renderOrder = 6; host.scene.add(dust.obj, spray.obj); }
   const paint = (o, c, l) => o.mat.uniforms.uC.value.setRGB(c[0] * l, c[1] * l, c[2] * l);
   return {
     get alive() { return !!(dust?.obj.visible || spray?.obj.visible); }, get parts() { return [dust, spray]; },
@@ -24,7 +24,7 @@ export function createWake(host) {
         }
       }
       last.copy(p); host.sfx.flight(engine, speed, w.air);
-      if (w.colour) { const c = w.colour, pale = 0.09 * (c[0] + c[1] + c[2]); paint(dust, c.map((v) => 0.85 * v + pale), day); } paint(spray, [0.62, 0.68, 0.72], day);
+      if (w.colour) { const c = w.colour, pale = (c[0] + c[1] + c[2]) / 3; paint(dust, c.map((v, i) => 0.5 * v + 0.65 * pale * [1.12, 1, 0.86][i]), day); } paint(spray, [0.62, 0.68, 0.72], day);
       dust.update(dt, w.g, w.air, host.pixels()); spray.update(dt, w.g, w.air, host.pixels());
     },
     clear() { dust?.clear(); spray?.clear(); last.set(NaN, NaN, NaN); host.sfx.quiet(); },

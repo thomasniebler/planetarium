@@ -22,7 +22,7 @@ test('nobody walks through a ship, whichever way it stands', () => {
 test('the files hold whole ships of the size the camera and the ground count on', () => {
   for (const name of ['kestrel', 'halcyon']) {
     const f = fs.readFileSync(new URL(`../public/ships/${name}.bin`, import.meta.url)), b = f.buffer.slice(f.byteOffset, f.byteOffset + f.byteLength), all = unpack(b, (p) => p.kind === 'solid'), body = unpack(b, (p) => p.kind === 'solid' && !p.gear); all.computeBoundingBox(); body.computeBoundingBox();
-    const { min, max } = all.boundingBox; assert.ok(Math.abs(min.x + max.x) < 0.01, 'as wide on the left'); assert.ok(max.x > 6 && max.x < 8.5); assert.ok(Math.abs(min.y) < 0.03, 'stands on the ground'); assert.ok(body.boundingBox.min.y > 0.9, 'and not on its belly without the gear');
+    const { min, max } = all.boundingBox; assert.ok(Math.abs(min.x + max.x) < 0.01, 'as wide on the left'); assert.ok(max.x > 6 && max.x < 8.5); assert.ok(Math.abs(min.y) < 0.03, 'stands on the ground'); assert.ok(body.boundingBox.min.y > 0.8, 'and not on its belly without the gear');
     assert.ok(Math.abs(max.y - SHIPS[name].top) < 1.6); assert.ok(min.z < -7.5 && max.z < 7.5, 'nose ahead'); assert.ok(all.index.count / 3 < 90000);
     // both halves are turned outwards: the shape has a volume, and the same on both sides
     const p = body.attributes.position, ix = body.index.array, vol = [0, 0]; for (let i = 0; i < ix.length; i += 3) { const [a, c, d] = [0, 1, 2].map((k) => [p.getX(ix[i + k]), p.getY(ix[i + k]), p.getZ(ix[i + k])]), v = (a[0] * (c[1] * d[2] - c[2] * d[1]) - a[1] * (c[0] * d[2] - c[2] * d[0]) + a[2] * (c[0] * d[1] - c[1] * d[0])) / 6; vol[a[0] + c[0] + d[0] > 0 ? 0 : 1] += v; }

@@ -18,20 +18,23 @@ export function createDust(low, count = low ? 110 : PUFFS, drops = false) {
   const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uC: { value: new THREE.Color() }, uH: { value: 600 } },
     vertexShader: `#include <common>
       #include <logdepthbuf_pars_vertex>
-      attribute vec2 look; uniform float uH; varying float a; void main() { a = look.y; vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_PointSize = min(0.6 * uH, uH * look.x * projectionMatrix[1][1] * 0.5 / max(0.5, -p.z));
+      attribute vec2 look; uniform float uH; varying float a, s; void main() { a = look.y; s = float(gl_VertexID) * 1.618; vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_PointSize = min(0.6 * uH, uH * look.x * projectionMatrix[1][1] * 0.5 / max(0.5, -p.z));
       #include <logdepthbuf_vertex>
       }`,
     fragmentShader: `#include <logdepthbuf_pars_fragment>
-      uniform vec3 uC; varying float a; void main() {
+      uniform vec3 uC; varying float a, s;
+      float hash(vec2 v) { return fract(sin(dot(v, vec2(12.99, 78.23)) + s) * 4375.5); }
+      float rag(vec2 v) { vec2 i = floor(v), f = v - i; f *= f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y); }
+      void main() {
       #include <logdepthbuf_fragment>
-      vec2 q = 2.0 * gl_PointCoord - 1.0; float r = dot(q, q); if (r > 1.0) discard; gl_FragColor = vec4(uC * (0.86 - 0.2 * q.y), a * (1.0 - r) * (1.0 - r));
+      vec2 q = 2.0 * gl_PointCoord - 1.0; float n = 0.6 * rag(q * 2.2 + 9.0) + 0.4 * rag(q * ${drops ? '9.0' : '5.0'} + 40.0), r = dot(q, q) + ${drops ? '1.5' : '1.1'} * (n - 0.42); if (r > 1.0 || dot(q, q) > 1.0) discard; r = max(r, 0.0); gl_FragColor = vec4(uC * (0.7 + 0.35 * n - 0.2 * q.y), min(1.0, 1.3 * a) * (1.0 - r) * (1.0 - r) * smoothstep(1.0, 0.6, dot(q, q)));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` });
   const obj = new THREE.Points(g, mat); obj.frustumCulled = false; obj.layers.set(AFTER); obj.renderOrder = 5; obj.visible = false;
   return { obj, mat,
     blow(at, k, dt, air, along = null) {        // at: the ground below the engine; along: m/s, what drags it with it
-      towed = !!along; owed = Math.min(owed + k * (low ? 45 : 110) * dt, N / 3);
+      towed = !!along; owed = Math.min(owed + k * (low ? 45 : 110) * (along ? 1.8 : 1) * dt, N / 3);
       for (; owed >= 1; owed--) {
         const i = next; next = (next + 1) % N; const a = Math.random() * 6.283, r = 0.6 + 1.6 * Math.random(), v = (air > 0.01 ? 9 : 24) * k * (0.5 + Math.random()), up = drops ? 5 + 7 * Math.random() : along && air > 0.001 ? 2.5 + 5 * Math.random() : air > 0.01 ? 0.7 + 1.6 * Math.random() : 0.6 + 3 * Math.random();
         pos.set([at.x + Math.cos(a) * r, at.y + (along ? 1.6 : 0.3), at.z + Math.sin(a) * r], 3 * i); const c = along ? 0.8 + 0.22 * Math.random() : 0; vel.set([Math.cos(a) * v + c * (along?.x ?? 0), up * k, Math.sin(a) * v + c * (along?.z ?? 0)], 3 * i); age[i] = along ? 0.1 : 0; life[i] = drops ? 1 + 0.9 * Math.random() : air > 0.01 ? 2.2 + 2 * Math.random() : 1.6 + Math.random();

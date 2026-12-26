@@ -758,14 +758,14 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     const F = new THREE.Vector3(-Math.sin(S.yaw), 0, -Math.cos(S.yaw)), Rt = new THREE.Vector3(Math.cos(S.yaw), 0, -Math.sin(S.yaw));
     // Ship at the origin, player 15 to 18 m away with the ship ~35 deg to the right of the view.
     // (where there is a view, ship and rover stand aside)
-    const aside = spec.place && spec.view ? 1.35 : 0.6;
+    const aside = spec.place && spec.view ? 1.35 : 0.45;
     const D = F.clone().multiplyScalar(Math.cos(aside)).addScaledVector(Rt, Math.sin(aside));
     // On a gas giant the player starts in the middle of the platform (so the cloud sea is visible past the rail)
     const gas = spec.kind === 'gas';
     const shipXZ = gas ? D.clone().multiplyScalar(15) : new THREE.Vector3();
     if (gas) { S.pos.set(0, 0, 0); S.pitch = Math.min(S.pitch, -0.2); } else S.pos.copy(D).multiplyScalar(ship.userData.spec.turn ? -15 : -18);
     const at = (f, r) => [S.pos.x + F.x * f + Rt.x * r, S.pos.z + F.z * f + Rt.z * r];
-    const carAt = aside > 1 ? at(8, -8) : at(9, -3.5), anchors = [[shipXZ.x, shipXZ.z], [S.pos.x, S.pos.z], at(3.5, 1.2), carAt];
+    const carAt = aside > 1 ? at(8, -8) : at(8.5, -4), anchors = [[shipXZ.x, shipXZ.z], [S.pos.x, S.pos.z], at(3.5, 1.2), carAt];
 
     // ground / platform
     if (spec.kind === 'gas') {

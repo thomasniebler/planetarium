@@ -11,10 +11,10 @@ import { AFTER } from './waves.js';
 // jets: the same for those that push it, length in m; idle: how bright they stay when it is parked
 const slim = (aspect) => Math.max(0, 1 - aspect);
 export const SHIPS = {
-  kestrel: { name: 'Kestrel', says: 'old, fast, and mostly repaired', middle: [0, 2.3, 0], above: 4.4, away: (a) => 23 + 26 * slim(a), high: 4.4, top: 3.6, idle: 0.02, reach: 9,
+  kestrel: { name: 'Kestrel', says: 'old, fast, and mostly repaired', middle: [0, 2.3, 0], above: 4.4, away: (a) => 23 + 26 * slim(a), high: 4.4, top: 3.6, idle: 0.02, reach: 11,
     solid: [[0, -6.4, 0.9], [0, -4.6, 1.2], [0, -2.6, 1.4], [0, -0.6, 1.6], [0, 1.4, 1.6], [0, 3.4, 1.6], [0, 4.7, 1.3], ...[-1, 1].flatMap((s) => [-1.2, 0.4, 2, 3.6].map((z) => [s * 2.32, z, 1.1]))],
     bells: [[-1.1, 1.15, -2.6, 0.3], [1.1, 1.15, -2.6, 0.3], [-2.32, 1.2, 1.6, 0.42], [2.32, 1.2, 1.6, 0.42]], jets: [[-2.32, 2.28, 4.0, 0.66, 9], [2.32, 2.28, 4.0, 0.66, 9]], hot: [1.7, 0.95, 0.5], tail: [1.3, 0.32, 0.08], sticker: [[0, 2.62, 5.215, 0, 0.86]] },
-  halcyon: { name: 'Halcyon', says: 'one single line, and it glows', middle: [0, 2.7, 0], above: 4.4, away: (a) => 24 + 26 * slim(a), high: 4.4, top: 5.8, idle: 0.35, reach: 9,
+  halcyon: { name: 'Halcyon', says: 'one single line, and it glows', middle: [0, 2.7, 0], above: 4.4, away: (a) => 24 + 26 * slim(a), high: 4.4, top: 5.8, idle: 0.35, reach: 11,
     solid: [[0, -7.4, 0.7], [0, -5.8, 1.1], [0, -4, 1.5], [0, -2, 1.8], [0, 0, 1.9], [0, 2, 1.8], [0, 4.2, 1.2], ...[-1, 1].flatMap((s) => [-1.6, -0.4, 0.8, 2, 3.2].map((z) => [s * 2.62, z, 0.55]))],
     bells: [[0, 1.5, -1.2, 0.5], [-2.62, 1.75, 0, 0.3], [2.62, 1.75, 0, 0.3]], jets: [[0, 2.38, 5.4, 0.42, 7], [-2.62, 2.2, 4.3, 0.2, 7], [2.62, 2.2, 4.3, 0.2, 7]], hot: [0.8, 1.2, 1.7], tail: [0.12, 0.45, 1.5], sticker: [[0.125, 3.75, 3.35, Math.PI / 2, 0.8], [-0.125, 3.75, 3.35, -Math.PI / 2, 0.8]] },
   rocket: { name: 'Rocket', says: 'the one you came with', middle: [0, 5.6, 0], above: 6.1, away: (a) => 22 + 5 * slim(a), high: 8.2, top: 11, idle: 0.02, reach: 6, turn: -Math.PI / 2, solid: [[0, 0, 1.9]],
@@ -121,17 +121,17 @@ export function createCraft({ renderer, low = false, layer = null, shadows = fal
     }
     return { o, hull: base };
   }
-  function put(made) { if (body) g.remove(body); body = made.o; shade(body); g.add(body); u.hull = made.hull; }
+  function put(made) { if (body) g.remove(body); body = made.o; shade(body); g.add(body); u.hull = made.hull; for (const c of g.children) if (c.name === 'sticker') c.visible = true; }
   u.dress = (name = kind) => {
     const mine = ++turn, spec = SHIPS[name]; u.spec = spec; u.flight = flight(spec); u.flame = glow; if (body) g.remove(body); body = legs = null; u.hull = { color: new THREE.Color(1, 1, 1) }; fire.place(spec, true); u.hold.rotation.x = spec.turn ? 0 : -Math.PI / 2; u.hold.position.set(0, spec.turn ? 0 : spec.middle[1], spec.turn ? 0 : 4);
     decal ??= new THREE.MeshStandardMaterial({ map: sticker(), roughness: 0.6, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 }); for (const m of g.children.filter((c) => c.name === 'sticker')) g.remove(m);
-    for (const [x, y, z, a, w] of spec.sticker) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), decal); m.name = 'sticker'; m.position.set(x, y, z); m.rotation.y = a; m.receiveShadow = shadows; g.add(m); }
+    for (const [x, y, z, a, w] of spec.sticker) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), decal); m.name = 'sticker'; m.position.set(x, y, z); m.rotation.y = a; m.receiveShadow = shadows; m.visible = false; g.add(m); }
     const old = () => { rocket ??= createShip(low); put({ o: rocket, hull: rocket.userData.hull }); rocket.userData.flame.material = Object.assign(rocket.userData.flame.material, { color: glow.material.color }); };
     u.ready = name === 'rocket' ? Promise.resolve(old()) : load(name, renderer, low).then((f) => { if (mine === turn) put(build(f, spec)); }, (e) => { console.warn('ship:', e); if (mine === turn) u.dress('rocket'); });      // (no net: better the old one than none)
     u.changed?.(spec);
   };
   u.gear = (down) => { gearDown = down; if (legs) legs.visible = down; };
-  u.jet = (k, t) => fire.set(k, t);
+  u.jet = (k, t) => fire.set(body ? k : 0, t);       // (no fire without a ship: it may still be on its way through the net)
   g.rotation.order = 'YXZ';       // (rotation.y is then the way it stands, whichever way that is)
   u.hold = new THREE.Group(); g.add(fire.group, u.hold); fire.group.visible = false; crafts.add(g); u.dress(); return g;
 }
