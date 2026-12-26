@@ -6,6 +6,7 @@
 export const IDEAS = [
   { id: 'expedition', title: 'Expedition into the unknown', text: 'Five minutes of air, one tank of fuel, and ruins nobody has read. Only what you bring home counts.', kind: 'a game: real worlds, invented finds', wide: true },
   { id: 'collision', title: 'Crash two galaxies', text: 'The Milky Way meets Andromeda. Do not panic, you have about four billion years to pack.', kind: 'measured start, computed star by star', wide: true },
+  { id: 'empire', title: 'Conquer a planet', text: 'Bring a flag. Win over the locals, or marry in: Zeus did it as a swan.', kind: 'a game: real worlds, invented peoples' },
   { id: 'wuerzburg', title: 'Stroll through Würzburg', text: 'Vineyards, river, old town. Nobody checks tickets on the tram.', kind: 'real map, invented people' },
   { id: 'billiards', title: 'Play planet billiards', text: 'Fling Venus at the Earth. For science.', kind: 'invented rules' },
   { id: 'pizza', title: 'Pizza to the black hole', text: '30 minutes or it is free. By whose clock?', kind: 'invented, real relativity' },
@@ -54,7 +55,7 @@ export function createIdeas({ root, buttons, storage, start, fingers }) {
     if (!made) make();
     const touch = fingers();
     root.querySelector('header p').textContent = touch ? 'Pick one. Or drag to look around, pinch to zoom, tap a name to fly there.' : 'Pick one. Or drag to look around, scroll to zoom, click a name to fly there.';
-    root.querySelector('.ideas-foot').textContent = `The expedition is a game with goals. Every other one starts from a fresh universe, so nothing you break stays broken. You find all of them again under “Ideas”${touch ? '; on foot and on board, that is behind “Menu”' : ''}.`;
+    root.querySelector('.ideas-foot').textContent = `The expedition and the empire are games and go on where you left them. Every other one starts from a fresh universe, so nothing you break stays broken. You find all of them again under “Ideas”${touch ? '; on foot and on board, that is behind “Menu”' : ''}.`;
     opener = by; root.hidden = false; root.querySelector('.ideas-body').scrollTop = 0;
     for (const b of buttons) b.setAttribute('aria-expanded', 'true');
     if (by) root.querySelector('.idea').focus({ preventScroll: true });   // (by itself it takes nobody's keys away)

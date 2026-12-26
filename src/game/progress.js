@@ -2,6 +2,7 @@
 // top of it (goals, rewards) keeps its things here too, so that there is one place to save, to read and to forget.
 // storage: () => localStorage, or anything like it. Where that is blocked or full, it lasts until the page is closed.
 import { GEAR } from './expedition.js';
+import { soundEmpire } from './empire.js';
 
 const KEY = 'planetarium.game';
 const RANK = { crash: 0, rough: 1, good: 2, feather: 3 };
@@ -20,10 +21,10 @@ function account(a) {
 }
 
 function read(text) {          // (whatever is in there, nobody may crash the page with it)
-  const out = { v: 1, landings: {}, races: {}, expedition: account(null) };
+  const out = { v: 1, landings: {}, races: {}, expedition: account(null), empire: soundEmpire(null) };
   try {
     const got = JSON.parse(text);
-    if (got?.v !== 1) return out; out.expedition = account(got.expedition);
+    if (got?.v !== 1) return out; out.expedition = account(got.expedition); out.empire = soundEmpire(got.empire);
     for (const [world, l] of Object.entries(got.landings ?? {}).slice(0, 2000)) if (l && Object.hasOwn(RANK, l.grade)) out.landings[world.slice(0, 80)] = { n: whole(l.n), crashes: whole(l.crashes), best: whole(l.best, 100), grade: l.grade };
     for (const [id, s] of Object.entries(got.races ?? {}).slice(0, 50)) if (Number.isFinite(s) && s > 0) out.races[id.slice(0, 40)] = Math.min(s, 1e5);
   } catch { /* begin anew */ }
@@ -33,7 +34,7 @@ export function createProgress({ storage = () => null } = {}) {
   let data; try { data = read(storage()?.getItem(KEY)); } catch { data = read(null); }
   const save = () => { try { storage()?.setItem(KEY, JSON.stringify(data)); } catch { /* then only until the page closes */ } };
   return {
-    get expedition() { return data.expedition; }, save,
+    get expedition() { return data.expedition; }, get empire() { return data.empire; }, save,
     // world: 'Sun/Mars'. Returns { best, record: better than ever before here, first: the first time this world has been landed on by hand }
     landed(world, { grade, points }) {
       const l = Object.hasOwn(data.landings, world) ? data.landings[world] : (data.landings[world] = { n: 0, crashes: 0, best: 0, grade: 'crash' }), stood = l.n - l.crashes;

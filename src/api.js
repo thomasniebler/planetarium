@@ -27,6 +27,12 @@ import { research } from './solar/research-client.js';
 //                                    act('scan') looks for finds, which are in where().nearby from then on ('find', 'ruin'): walkTo('find'), act('use'). Near the ship they are
 //                                    stowed and the air is refilled; land on the Earth to cash in. expedition(false) gives up, expedition('tank' | 'fuel' | 'bag' | 'scanner') buys equipment at home
 //   planetarium.expedition()       → { on, paused, points, total, rank, trips, tasks, gear }, on a trip also { fuel, fuelMax, homeCost, aboard, worlds }, on foot { oxygenS, bag, world }
+//   planetarium.act('conquer')     → on foot, on any world but the Earth: plants a flag (invented). Stay within 14 m of it until the ring is full; where somebody lives they
+//                                    come and object: walkTo('sage'), act('use') twice each. On a world of one's own: a decree, the same as act('decree')
+//   planetarium.act('court')       → next to somebody of a city world one has greeted: flirts, once more asks. A yes may lead to a demigod (where().nearby: 'demigod'),
+//                                    who comes along, or rules a world of one's own after act('use') there
+//   planetarium.empire()           → { rank, worlds: [{ key, star, name, since, tribute, statue, ruler }], demigods: [{ name, parent, gift, does, rules }], expecting } (also in where().empire);
+//                                    empire(true) opens its sheet, false closes it. Events: conquest (what: start, won, lost, revolt), decree, court (what: a disguise, yes, no), demigod (what: born, rule, follow)
 //   planetarium.gravity()          → { ms2, g, sources: [{ name, ms2, share }], tidalMs2 }: the gravity acting here
 //   planetarium.stop()             → engines off
 //   planetarium.fire()             → the laser, straight ahead
@@ -150,6 +156,7 @@ export function createApi(adapter) {
     steer: (how = {}) => adapter.steer({ ...(how?.auto && { auto: true }), ...Object.fromEntries(['x', 'y', 'thrust', 'turn', 'seconds'].filter((k) => Number.isFinite(how?.[k])).map((k) => [k, how[k]])) }),
     lowFlight: (on, how = {}) => adapter.lowFlight(on === undefined ? undefined : !!on, { holdM: how?.holdM > 0 ? Number(how.holdM) : null, day: !!how?.day, ...(how?.body && { body: String(how.body) }),
       ...Object.fromEntries(['lat', 'lon', 'headingDeg', 'heightM', 'throttle'].filter((k) => Number.isFinite(how?.[k])).map((k) => [k, how[k]])) }),
+    empire: (show) => adapter.empire(typeof show === 'boolean' ? show : undefined),
     expedition: (what) => adapter.expedition(typeof what === 'boolean' ? what : what === undefined ? undefined : String(what)),
     gravity: () => adapter.gravity(),
     throttle: (v) => adapter.throttle(Number(v)),

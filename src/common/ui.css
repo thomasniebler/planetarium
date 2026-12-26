@@ -640,24 +640,34 @@ body.low :is(#flight-controls, #gravity, #facts, #help, #terraform, #crosshair, 
 body:not(.touch):has(#trip-gauge:not([hidden])) :is(#speed, #event) { max-width: calc(100vw - 620px); }        /* (long sentences wrap beside the gauge) */
 #xp-dark { position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 18%, rgba(2,4,10,.96) 82%); transition: opacity .3s; }
 body.expedition :is(#terraform, #oops, #table-buttons) { display: none !important; }
-#expedition { position: fixed; z-index: 31; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(620px, calc(100vw - 24px)); max-height: min(88vh, 760px); max-height: min(88dvh, 760px); overflow-y: auto; overscroll-behavior: contain; background: #0d1422; border: 1px solid #3b5a7c; border-radius: 14px; color: var(--ink); }
-#expedition[hidden] { display: none; }
-#expedition header { position: sticky; top: 0; display: flex; justify-content: space-between; gap: 8px; padding: 14px 8px 8px 18px; background: #0d1422; }
-#expedition h2 { margin: 0; font-size: 19px; color: var(--ink-strong); } #expedition h3 { margin: 16px 0 6px; font-size: 14px; color: var(--ink-strong); } #expedition p { margin: 4px 0; } #expedition header p { color: var(--ink-2); }
-#expedition .xp-body { padding: 0 18px 16px; }
-#expedition button { font: inherit; min-height: 44px; padding: 0 18px; color: var(--ink); background: #1a2a42; border: 1px solid #4a6d96; border-radius: 8px; cursor: pointer; touch-action: manipulation; }
-#expedition button:disabled { opacity: .45; cursor: default; }
-#expedition .xp-close { flex: none; width: 44px; padding: 0; font-size: 26px; line-height: 1; background: none; border: 0; }
-#expedition .xp-go { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; } #expedition .xp-go button:first-child { min-width: 150px; font-weight: 600; color: #1b1204; background: #ffd46a; border-color: #ffe9b0; } #expedition .xp-go .quiet { background: none; }
-#expedition ul { list-style: none; margin: 0; padding: 0; } #expedition li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #22304a; } #expedition li b { color: #ffd46a; }
-#expedition .xp-gear { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; } #expedition .xp-gear > div { display: flex; flex-direction: column; gap: 2px; padding: 10px; background: #131d30; border-radius: 10px; } #expedition .xp-gear button { margin-top: 8px; padding: 0 6px; } #expedition .xp-gear small, #expedition .xp-foot { font-size: 12px; color: var(--ink-2); } #expedition .xp-foot { margin-top: 14px; }
-#expedition .xp-result { margin-bottom: 12px; padding: 12px 14px; background: #14283a; border-radius: 10px; } #expedition .xp-result > b:first-child { font-size: 20px; color: #ffd46a; }
-body:not(.touch) #expedition { left: calc((100vw - 262px) / 2); width: min(620px, 100vw - 286px); }   /* beside the control panel */
+:is(#expedition, #empire) { position: fixed; z-index: 31; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(620px, calc(100vw - 24px)); max-height: min(88vh, 760px); max-height: min(88dvh, 760px); overflow-y: auto; overscroll-behavior: contain; background: #0d1422; border: 1px solid #3b5a7c; border-radius: 14px; color: var(--ink); }
+:is(#expedition, #empire)[hidden] { display: none; }
+:is(#expedition, #empire) header { position: sticky; top: 0; display: flex; justify-content: space-between; gap: 8px; padding: 14px 8px 8px 18px; background: #0d1422; }
+:is(#expedition, #empire) h2 { margin: 0; font-size: 19px; color: var(--ink-strong); } :is(#expedition, #empire) h3 { margin: 16px 0 6px; font-size: 14px; color: var(--ink-strong); } :is(#expedition, #empire) p { margin: 4px 0; } :is(#expedition, #empire) header p { color: var(--ink-2); }
+:is(#expedition, #empire) .xp-body { padding: 0 18px 16px; }
+:is(#expedition, #empire) button { font: inherit; min-height: 44px; padding: 0 18px; color: var(--ink); background: #1a2a42; border: 1px solid #4a6d96; border-radius: 8px; cursor: pointer; touch-action: manipulation; }
+:is(#expedition, #empire) button:disabled { opacity: .45; cursor: default; }
+:is(#expedition, #empire) .xp-close { flex: none; width: 44px; padding: 0; font-size: 26px; line-height: 1; background: none; border: 0; }
+:is(#expedition, #empire) .xp-go { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; } :is(#expedition, #empire) .xp-go button:first-child { min-width: 150px; font-weight: 600; color: #1b1204; background: #ffd46a; border-color: #ffe9b0; } :is(#expedition, #empire) .xp-go .quiet { background: none; }
+:is(#expedition, #empire) ul { list-style: none; margin: 0; padding: 0; } :is(#expedition, #empire) li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #22304a; } :is(#expedition, #empire) li b { color: #ffd46a; }
+:is(#expedition, #empire) .xp-gear { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; } :is(#expedition, #empire) .xp-gear > div { display: flex; flex-direction: column; gap: 2px; padding: 10px; background: #131d30; border-radius: 10px; } :is(#expedition, #empire) .xp-gear button { margin-top: 8px; padding: 0 6px; } :is(#expedition, #empire) .xp-gear small, :is(#expedition, #empire) .xp-foot { font-size: 12px; color: var(--ink-2); } :is(#expedition, #empire) .xp-foot { margin-top: 14px; }
+:is(#expedition, #empire) .xp-result { margin-bottom: 12px; padding: 12px 14px; background: #14283a; border-radius: 10px; } :is(#expedition, #empire) .xp-result > b:first-child { font-size: 20px; color: #ffd46a; }
+body:not(.touch) :is(#expedition, #empire) { left: calc((100vw - 262px) / 2); width: min(620px, 100vw - 286px); }   /* beside the control panel */
 #ideas .idea.wide { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(130px, 36%) 1fr; grid-template-rows: auto auto 1fr; padding: 0; border-color: #ffd46a; } #ideas .idea.wide img { grid-row: 1 / -1; height: 100%; min-height: 130px; aspect-ratio: auto; margin: 0; } #ideas .idea.wide b { padding-top: 12px; font-size: 17px; } #ideas .idea.wide small { margin: 0; padding-bottom: 10px; }
 @media (min-width: 701px) { #ideas .idea.wide { grid-column: span 2; } }      /* side by side, where there is room */
 #ideas .idea[data-idea=collision] img { object-fit: contain; background: #000; }      /* two galaxies, not one and a half */
 body.touch #trip-gauge { left: max(10px, env(safe-area-inset-left)); right: auto; top: calc(max(10px, env(safe-area-inset-top)) + 96px); width: min(250px, calc(100vw - 156px)); padding: 6px 10px; }
 @media (max-height: 500px) { body.touch #trip-gauge { top: max(8px, env(safe-area-inset-top)); left: 34vw; width: 240px; } }
+
+/* conquering worlds (src/game/empire-panel.js): the gauge while a flag is up, the clouds, and the crown behind a name */
+#empire li { align-items: center; } #empire li small { color: var(--ink-2); font-size: 12px; } #empire li > span small { display: block; } #empire li > small { flex: none; }
+#siege { position: fixed; z-index: 5; left: 50%; bottom: 128px; transform: translateX(-50%); width: min(340px, calc(100vw - 32px)); box-sizing: border-box; padding: 10px 14px 8px; border-radius: 12px; border: 1px solid #ffd46a88; background: rgba(24,8,34,.82); color: #fff3d6; text-align: center; pointer-events: none; }
+#siege[hidden], body:has(#siege:not([hidden])) #gravity { display: none; } #siege u { display: block; height: 10px; border-radius: 5px; background: #ff3b5c66; overflow: hidden; } #siege i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff9d3c, #ffd95a); } #siege p { margin: 6px 0 0; font-size: 14px; }
+body.touch #siege { bottom: auto; top: calc(max(10px, env(safe-area-inset-top)) + 96px); width: min(270px, calc(100vw - 156px)); left: max(10px, env(safe-area-inset-left)); transform: none; }
+body.touch.expedition #siege { top: calc(max(10px, env(safe-area-inset-top)) + 196px); }
+#curtain { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 1s, visibility 0s 1s; background: radial-gradient(circle at 18% 30%, #fff 0 14%, transparent 34%), radial-gradient(circle at 78% 22%, #ffd9ef 0 16%, transparent 38%), radial-gradient(circle at 60% 82%, #ffe7b3 0 18%, transparent 42%), radial-gradient(circle at 25% 85%, #cfe4ff 0 16%, transparent 40%), linear-gradient(160deg, #f3b6dc, #b9a5f5 55%, #8fc8ff); }
+#curtain.drawn { opacity: 1; visibility: visible; transition: opacity 1s; } #curtain p { max-width: 30ch; margin: 0; padding: 0 24px; text-align: center; font-size: clamp(20px, 3.4vw, 34px); line-height: 1.35; color: #3b1250; }
+.label.mine::after { content: ' ♛'; color: #ffd23f; }
 
 /* A dot that was pointed at (src/galaxy/pick-card.js) */
 #pick-ring { position: fixed; z-index: 3; left: 0; top: 0; pointer-events: none; }
