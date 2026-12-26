@@ -3328,12 +3328,8 @@ function afresh() {
   params.paused = false; pause.manual();    // whatever was held: what one picks shall move
 }
 const IDEA = {
-<<<<<<< HEAD
-  expedition: () => { ideas.hide(); court.hide(); office.show(); },
-  empire: () => { ideas.hide(); office.hide(); court.show(); },
-=======
-  expedition: () => { ideas.hide(); photon.end(); office.show(); },
->>>>>>> origin/main
+  expedition: () => { ideas.hide(); photon.end(); court.hide(); office.show(); },
+  empire: () => { ideas.hide(); photon.end(); office.hide(); court.show(); },
   collision: () => collide(),
   wuerzburg: () => startOnEarth(null, { day: true }),
   slowlight: () => slowLight(),
