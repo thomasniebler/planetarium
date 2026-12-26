@@ -489,6 +489,16 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Trap: dust behind the ship is behind the camera too.** At 600 km/h everything stirred up under the ship is out of the picture within one frame. It is now stirred up ahead and towed along for a moment.
 - *Not covered:* a real graphics card, a real phone, a headset, the sounds by ear, and other visitors, who are still seen in the old rocket.
 
+## 2026-12-26 · LL-64: The bench at the end of time (Claude)
+
+- **What:** a bench, a lamp and a light switch under the catalogue's own sky, while a hundred trillion years go by in under two minutes. Every star goes out at its own time.
+- **Decision: nothing is simulated, everything hangs on one number.** The logarithm of the years from today decides about each star in the vertex shader (magnitude, end, kind of end as attributes). So the slider runs both ways and 176,000 stars cost no work per picture on the processor.
+- **Decision: the eyes adapt.** At a fixed limit of sixth magnitude the sky is black after some ten billion years, although most stars, the red dwarfs, still shine. The limit now rises to magnitude 12.8 on the way.
+- **Trap: a star without a measured distance is not a supergiant.** The catalogue puts such stars at a stand-in distance; taken seriously that made ten thousand of them explode within the first second. Their kind is now guessed from the colour alone.
+- **Trap: "the end" needs a tolerance.** The switch only started the next universe once the clock had run out completely, seconds after the last star. Whoever pressed at once got the old sky back. A test script pressing real buttons found it, the pictures had not.
+- **Reuse:** `drawnStars()` in `realsky.js` hands out all drawn stars as arrays. `snapshot()` in `startBench` lets a scene of its own begin out of the page's last picture instead of with a cut.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates, the click by ear.
+
 ## 2026-12-26 · LL-65: A planet-sized cat (Claude)
 
 - **What:** a cat sits down beside a planet, looks at the visitor and pushes it off a table. The model, the coat and the acts are our own; the fall is the page's ordinary gravity.
