@@ -1,0 +1,16 @@
+# Planetarium agent instructions
+
+## Documentation belongs with the change
+
+- Before opening or updating a PR, check the affected documentation. Update user instructions, controls, examples and API contracts in the same PR when behavior changes.
+- For changes to system boundaries, components, data flows, deployment or mode lifecycles, update the affected chapters under `docs/architecture/`. Keep the C4 structure, short linked chapters and diagram-first style. Prefer focused Mermaid diagrams with short labels. Update the index when chapters change. Distinguish shipped behavior from proposals.
+- Record reusable engineering lessons in `docs/lessons-learned.md` when a change reveals one. Include evidence, what to do differently and what remains unverified.
+- Keep interactive features on the existing application page. Documentation may span multiple chapters.
+
+## Changelog and visual timeline
+
+1. In the PR description, supply a short goal, delivered result, verification limits and one primary track. Use N (space and navigation), S (science and realities), R (worlds and rendering), G (gameplay and life) or E (engineering and multiplayer).
+2. Before handing off, reconcile merged PRs against `CHANGELOG.md` and `docs/images/changelog-timeline.svg`. After merging, include your own merge in the next history update. If you cannot observe the merge yet, leave the details in the PR for the next agent. Never invent merge times or count open PRs as shipped.
+3. Use GitHub's actual merge timestamps in Europe/Berlin time. Keep one chronological sequence across all five lanes. Include each merged PR once with its link, goal and result. Exclude closed unmerged PRs and individual commits already covered by a PR.
+4. Update both files together. Check dates, order, track totals, SVG dimensions and labels against the table. Validate the SVG as XML and inspect the rendered timeline. Use real screenshots where useful, with revision and test conditions.
+5. Batch history-only merges into the next update to avoid an endless chain of documentation PRs. Distinguish merged, deployed and visually verified changes. Report measurements with units and test conditions.
