@@ -1,3 +1,4 @@
+import { createModeExits } from './mode-exits.js';
 // The one page: from the moons of Jupiter out to the edge of the observable universe in one zoom.
 //  - the Solar system (real gravity, orbits, meteor streams, satellites) is a layer drawn in its own precise units:
 //    near the Sun it drives the camera, further out it follows (see "Solar system" below)
@@ -1476,8 +1477,7 @@ function searchDetail({ name, item, planet }) {
 }
 const TOWNS = ['Lohr am Main', 'Marktheidenfeld', 'Wertheim'];      // one can start above them (toTown)
 // Whatever the search starts leads out of the workshop, the glass and the particle of light first, but for what changes nothing out there (stay)
-function comeOut() { if (backstage.inside) backstage.leave(); photon.end(); glass.stop(); }
-const outFirst = (f) => (...a) => { comeOut(); return f(...a); };
+const { comeOut, outFirst, leavingFirst } = createModeExits(() => ({ backstage, photon, glass }));
 const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => b.name), ...GOTO.slice(1), ...FOCI.slice(1)], {
   extra: [
     { label: 'Beyond the Frontier · lost ring (fiction)', aliases: ['Frontier', 'Cosmic archaeology', 'Ruins', 'Archäologie'], run: startFrontier },
@@ -3270,11 +3270,7 @@ function updateGravity(today, z) {
 
 // window.planetarium: see src/api.js
 // Whatever leads somewhere else leads out of the workshop, the glass and the particle of light first. Without an argument most of them only ask.
-function leavingFirst(adapter) {
-  const always = ['aim', 'revenge', 'goHome', 'findLife', 'mountains', 'fling'], given = ['goTo', 'ship', 'travel', 'visit', 'byHand', 'lowFlight', 'expedition', 'oops', 'terraform', 'pizza', 'sunLife', 'billiards', 'phobos', 'collision', 'parallel', 'history', 'encounter', 'follow', 'standAt', 'eclipse', 'race', 'bench', 'cat', 'glass', 'slowLight', 'photon', 'rollUp', 'empire', 'ideas'];
-  for (const k of [...always, ...given]) { const f = adapter[k]; adapter[k] = (...a) => { if (a[0] !== undefined || always.includes(k)) { if (a[0] === false || k === 'glass' || k === 'photon') { if (backstage.inside) backstage.leave(); } else comeOut(); } return f(...a); }; }
-  return adapter;
-}
+
 function apiBody(name) { if (!craft.local) return -1; const L = LL(), i = name === 'star' || name === 'Sun' ? 0 : localIndex(name); return i !== undefined && localAlive(i) ? i : -1; }
 const { api, emit: emitApi } = createApi(leavingFirst({
   resolve: (name) => name,
