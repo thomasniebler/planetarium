@@ -27,7 +27,13 @@ jobs:
 
       - run: node --test "tests/*.test.mjs"
 
-      - run: npm run build
+      # Name, address and e-mail for the Impressum (src/legal.js) are a secret, so that they stand on the page but not in this public repository
+      - name: Build, only with a complete Impressum
+        env:
+          VITE_IMPRINT: ${{ secrets.IMPRINT }}
+        run: |
+          node --input-type=module -e "import { readImprint } from './src/legal.js'; if (!readImprint(process.env.VITE_IMPRINT)) { console.error('::error::The secret IMPRINT is missing or incomplete: name, street, town and e-mail, one line each'); process.exit(1); }"
+          npm run build
 
       - name: Configure SSH
         env:
