@@ -197,7 +197,8 @@ or dwarf planet – and on to other stars and land on their planets too.
 - **From orbit to the stars, without a cut.** Click a name (a moon, a star, the black hole, a galaxy) and hold W, or press J and the ship flies there
   by itself: Earth to Proxima Centauri in about 40 seconds, to Sagittarius A* in about a minute. The *cruise drive* (not physics) has one
   rule at every scale: each second it can cover the distance to the nearest thing, or on course to whichever is closer, where it set
-  out or its target (`src/galaxy/journey.js`). Around a star things appear as they get large enough in the sky: comet cloud, outer belt, orbits and
+  out or its target (`src/galaxy/journey.js`). Steered by hand between the stars, the pace is set by how close together they stand there, not by
+  the nearest one, and only a star the nose points at slows the ship down; with Shift it has to be dead ahead (`src/galaxy/pace.js`). Around a star things appear as they get large enough in the sky: comet cloud, outer belt, orbits and
   planets, and near a planet its moons. Speed, throttle, course and view are handed over at the edge of a system. G still switches to the drives below that keep to the speed of light.
 - **Every star and galaxy shown as a dot is a place.** Click or tap one: a card says what it is and what about it is measured, and offers *Fly there* and *Land there*.
   Stars inside other galaxies, single galaxies of the Sloan survey, the Fornax and Shapley clusters and stars without a measured distance get invented stars and planets, always the same ones

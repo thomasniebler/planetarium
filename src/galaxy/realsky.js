@@ -600,6 +600,8 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
       const i = best.deep, P = deepStars.pos;
       return { key: `gaia${i}`, deep: i, local: [P[3 * i], P[3 * i + 1], P[3 * i + 2]], absMag: deepStars.mag[i], T: deepStars.temp[i], dPc: Math.sqrt(bd) };
     },
+    // where they all stand, for pace.js: [[positions, how many], …]
+    starPlaces: () => [[sPos, Math.min(NK, near.geometry.attributes.aMag.count - 1)], ...(deepStars ? [[deepStars.pos, deepStars.n]] : [])],
     // the k stars nearest to `at` among all drawn, nearest first (same fields as nearestStar)
     starsNear(at, k) {
       const best = [], n = near.geometry.attributes.aMag.count - 1;

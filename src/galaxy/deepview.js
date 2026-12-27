@@ -8,11 +8,13 @@ import { particleMaterial } from './points.js';
 import { GALAXIES, spinOf } from './lgmodel.js';
 import { LANDMARKS } from './cosmos.js';
 import { starCost } from './picking.js';
+import { aheadDistance } from './pace.js';
 import { LEVELS, cellStars, createIsland, densityAt, findStar, galaxyCloud, gateStar, inventCluster, inventGalaxy, spacingAt, starAt } from './deepfield.js';
 
 const PC = 1e-3, RAD = Math.PI / 180, E = EQ2SCENE;
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const BRISK = 6; // times the space between two stars: with Shift still slow enough to see the stars go by
 const STYLE = /* glsl */ `
   void style(float type, float seed, float val, out vec3 col, out float inten, out float size, out float cap){
     cap = 3.0;
@@ -160,14 +162,20 @@ export function createDeepView({ scene, sky, cosmos, rel, low = false, high = tr
     // a star drawn by its own system steps aside here
     hide(name, on) { const h = on ? name : hidden === name ? null : hidden; if (h !== hidden) { hidden = h; for (const s of sets) s.stale = true; } },
     within(at, r) { const out = []; if (active) for (const s of sets) for (const x of s.stars) { const d = apart(x.local, at); if (d < r) out.push({ ...x, local: x.local, dPc: d }); } return out.sort((a, b) => a.dPc - b.dPc); },
-    // how far one may fly in a second without a target (pc): next to a star carefully, between them briskly, outside by the next galaxy
-    pace() {
+    // how far one may fly in a second without a target (pc): by how close together the stars stand, towards a star
+    // carefully, outside by the next galaxy. dir: where the nose points (as in cam)
+    pace(dir, boost) {
       let far = survey ? Math.max(survey.d - 3e4, 0) : Infinity;
       for (const o of fixed) { const d = apart(o.centre, cam) - o.reach; if (d > 0 && d < far) far = d; }
       if (active) for (let k = 0; k < 3; k++) p[k] = cam[k] - active.centre[k];
       const s = active ? spacingAt(active, p) : Infinity;
       if (s === Infinity) return Math.max(far, 200);
-      const d = near?.dPc ?? s; return Math.min(d * (1 + 60 * smooth(0.2, 0.8, d / s)), Math.max(far, 200));
+      let d = BRISK * s;
+      if (near) for (const set of sets) if (set.points.visible) for (const { at } of set.stars) {
+        const dx = at[0] - p[0], dy = at[1] - p[1], dz = at[2] - p[2], d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 < d * d) d = Math.min(d, aheadDistance(Math.sqrt(d2), dx, dy, dz, dir, boost));
+      }
+      return Math.min(d, Math.max(far, 200));
     },
     // the drawn stars and the invented galaxies, for picking.js
     sources(limit) {
