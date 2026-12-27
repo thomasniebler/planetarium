@@ -41,7 +41,7 @@ import { createLowFlight } from '../game/lowflight.js';
 import { createSpeedTrap } from './speedtrap.js';
 import { createSlowTown } from './slowtown.js';
 import { createSlowView } from './slowview.js';
-import { C as SLOW_C, townwards } from './slowlight.js';
+import { C as SLOW_C, townwards, supportsWarp } from './slowlight.js';
 import { createDescent } from './descent.js';
 import { createHand } from '../game/hand.js';
 import { createWake } from '../game/wake.js';
@@ -1387,7 +1387,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     }
     camera.updateMatrixWorld();
     const dir = camera.getWorldDirection(new THREE.Vector3());
-    if (slow.on) dir.fromArray(townwards(dir.toArray(), slow.beta.toArray()));       // what is seen there is elsewhere: the pistol knows (invented)
+    if (warped()) dir.fromArray(townwards(dir.toArray(), slow.beta.toArray()));       // what is seen there is elsewhere: the pistol knows (invented)
     ray.set(camera.position.clone(), dir);
     const muzzle = car.driving ? car.muzzle(new THREE.Vector3()) : new THREE.Vector3(0.12, -0.1, -0.52).applyMatrix4(camera.matrixWorld);
     let best = { t: tube.closed ? 60 : 6000, kind: null };       // (further off the flat map is not what one sees)
@@ -2031,8 +2031,12 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   }
 
   // does one move fast enough for the picture to change?
+  function warped() {
+    return slow.on && !still && slow.beta.length() >= 0.02 && !renderer.xr.isPresenting && supportsWarp(ext);
+  }
+
   function slowly() {
-    if (!slow.on || still || slow.beta.length() < 0.02 || renderer.xr.isPresenting || !(ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float'))) return false;
+    if (!warped()) return false;
     slowView ??= createSlowView(renderer, { hdr: POST }); return true;
   }
 
