@@ -14,7 +14,7 @@ import { research } from './solar/research-client.js';
 //   planetarium.travel('Proxima Centauri') → from anywhere to anywhere, without a cut; resolves on arrival ({ name })
 //   planetarium.visit('Sloan Great Wall') → all the way down: to a planet of that star, or of a star in that nebula, cluster or galaxy (invented where none is known),
 //                                    or to one of the small bodies: 'Belt rock 5', 'Kuiper object 77', 'Comet 12', 'AU Mic rock 7000';
-//                                    resolves on landing ({ body, system }). Stars inside other galaxies have names that are addresses: 'M31 C3.0.1f.2'
+//                                    resolves on its own landing ({ body, system }), fails when somebody steers away or lands elsewhere. Stars inside other galaxies have names that are addresses: 'M31 C3.0.1f.2'
 //   planetarium.pick(x, y)         → what the dot at that place of the window is (CSS pixels): { name, kind, distLy, about } or null; the name works in travel and visit
 //   planetarium.byHand(true)       → land the ship yourself: possible once the ship heads for a landing site (some kilometres up); from about 130 m on it is yours. false: back to the autopilot
 //   planetarium.steer({ x, y, thrust, turn, seconds }) → then: lean right / forwards (-1..1), engine (0..1); { auto: true, seconds: 60 } lets a few lines of code do it.
@@ -175,7 +175,13 @@ export function createApi(adapter) {
     async visit(name, timeoutMs = 600000) {
       const going = await adapter.visit(String(name));
       if (!going) throw new Error(going === null ? `no journey to ${name}: something else came first, or one still stands on the ground` : `${name}: nothing to land on`);
-      return once('land', () => true, timeoutMs);
+      // answered by its own landing only: another one, or whatever ends the journey, is a failure (as in travel)
+      let off; const done = new AbortController(), ours = (ev) => (going.body ? ev.type === 'land' && ev.body === going.body && ev.system === going.system : ev.type === 'arrive' && ev.trip === going.trip);
+      const lost = new Promise((_, reject) => { off = api.on('*', (ev) => {
+        if (ev.type === 'interrupted' && ev.visit === going.id) reject(new Error(`the journey to ${name} was interrupted`));
+        else if (ev.type === 'land' && !ours(ev)) reject(new Error(`the journey to ${name} ended on ${ev.body}`));
+      }); });
+      try { return await Promise.race([once(going.body ? 'land' : 'arrive', ours, timeoutMs, done.signal), lost]); } finally { off(); done.abort(); }
     },
     pick: (x, y) => adapter.pick(Number(x), Number(y)),
     byHand: (on = true) => adapter.byHand(!!on),

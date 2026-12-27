@@ -32,3 +32,9 @@ test('it stands still on a slope, sinks in the river, and there are never too ma
   const heard = [], w = car('estate', 0, 0), R = createWrecks({ ground: (x) => (x > 5 ? -4 : 0), water: -0.8, event: (e) => heard.push(e.what) }); R.hit(w, [1, 0, 0], [-1, 0.6, 0], 14); let top = 0; settle(R, 4, () => { if (w.x > 8) top = Math.max(top, w.y); }); assert.ok(heard.includes('splash')); assert.ok(w.y > -2.5, `floats at first: ${w.y}`); settle(R, 14); assert.ok(w.y < -2.5, `then no longer: ${w.y}`); settle(R, 20); assert.equal(R.list.length, 0);
   const M = createWrecks({ ground: () => 0, most: 4 }); for (let i = 0; i < 9; i++) M.hit(car('hatch', i * 20, 0), [0, 0, 1], [i * 20, 0.6, -2], 5); M.update(0.1, eye); assert.equal(M.list.length, 4);
 });
+
+test('a train wakes and pushes what lies on its tracks, and leaves alone what lies beside them', () => {
+  const train = { x: 0, y: 0, z: -40, yaw: 0, L: 12, W: 2.6, firm: true, vx: 0, vz: 0 }, on = car('hatch', 0, 0), off = car('hatch', 6, 0), W = createWrecks({ ground: () => 0, others: () => [train] });
+  for (const o of [on, off]) W.hit(o, [0, 0, 1], [o.x, 0.6, -2], 0.5); settle(W, 6); assert.ok(on.body.asleep && off.body.asleep); const z = on.z, was = off.z;
+  train.vz = 10; settle(W, 7, () => { train.z += 10 / 60; assert.ok(off.body.asleep); }); assert.ok(on.z > z + 3 || Math.abs(on.x) > 1.5, `${on.x} ${on.z}`); assert.equal(off.z, was); assert.ok(finite(on));
+});

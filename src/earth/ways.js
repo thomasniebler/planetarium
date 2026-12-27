@@ -120,7 +120,8 @@ export function heights(ways, e, H, water, clear = 7.5) {
 // they are off by d(x, z); without d they are forgotten.
 export function lift(ways, d = null) {
   for (const n of ways.nodes) if (n.y !== undefined) { if (!d) n.y = undefined; else { const e = n.out[0], q = ways.nodes[e.a] === n ? 0 : e.at.length - 1; n.y += d(e.p[2 * q], e.p[2 * q + 1]); } }
-  for (const e of ways.edges) if (e.y) { if (!d) e.y = null; else for (let i = 0; i < e.y.length; i++) e.y[i] += d(e.p[2 * i], e.p[2 * i + 1]); }
+  for (const e of ways.edges) if (e.y) { e.rows = null;      // (bridges.js)
+    if (!d) e.y = null; else for (let i = 0; i < e.y.length; i++) e.y[i] += d(e.p[2 * i], e.p[2 * i + 1]); }
 }
 // a junction in the middle of a bridge or tunnel hangs between the ends: by distance along the way
 function deckAt(ways, k, H, water, clear) {

@@ -120,7 +120,7 @@ export function createDeepView({ scene, sky, cosmos, rel, low = false, high = tr
       for (const [k, v] of [['aType', c.type], ['aSeed', c.seed], ['aVal', c.val]]) g.setAttribute(k, new THREE.BufferAttribute(v.subarray(a, b), 1));
       const p = new THREE.Points(g, mat); p.frustumCulled = false; p.matrixAutoUpdate = false; p.renderOrder = order; scene.add(p); return p;
     };
-    cloud = { o, gain: 1.7 * Math.sqrt(60000 / c.n) * Math.max(0.5, Math.min(1.5, o.scale / 3000)) * (o.shape === 'ball' ? 0.3 : o.kind === 'irregular' ? 0.55 : 1), parts: [part(0, c.dust, light, 1), ...(c.dust < c.n ? [part(c.dust, c.n, dust, 2)] : [])] };
+    cloud = { o, c, f: 0, gain: 1.7 * Math.sqrt(60000 / c.n) * Math.max(0.5, Math.min(1.5, o.scale / 3000)) * (o.shape === 'ball' ? 0.3 : o.kind === 'irregular' ? 0.55 : 1), parts: [part(0, c.dust, light, 1), ...(c.dust < c.n ? [part(c.dust, c.n, dust, 2)] : [])] };
   }
 
   // --- every picture ------------------------------------------------------------------------------------------------
@@ -172,6 +172,8 @@ export function createDeepView({ scene, sky, cosmos, rel, low = false, high = tr
     // the drawn stars and the invented galaxies, for picking.js
     sources(limit) {
       const out = api.state.fade > 0.3 && active ? sets.filter((s) => s.points.visible).map((s) => ({ n: s.stars.length, origin: active.centre, at: (i, q) => { const a = s.stars[i].at; q[0] = a[0]; q[1] = a[1]; q[2] = a[2]; }, star: (i) => s.stars[i], cost: (i, d) => starCost(apparentMag(s.stars[i].absMag, d), limit) })) : [];
+      // the dots of a galaxy of the survey, close up: a star at that place. Not the haze and the dust, which are no dots
+      if (cloud?.f > 0.3) { const { o, c } = cloud, at = (i, q) => { for (let k = 0; k < 3; k++) q[k] = 1000 * c.pos[3 * i + k]; return q; }; out.push({ n: c.dust, origin: o.centre, at, star: (i) => starAt(o, at(i, [0, 0, 0])), cost: (i) => (c.val[i] > 0 ? 3 : null) }); }
       if (dotPts.visible) out.push({ n: dots.length, at: (i, q) => { const c = dots[i].centre; q[0] = c[0]; q[1] = c[1]; q[2] = c[2]; }, cost: () => 1, galaxy: (i) => dots[i] });
       return out;
     },
@@ -219,7 +221,7 @@ export function createDeepView({ scene, sky, cosmos, rel, low = false, high = tr
       }
       if (cloud) {
         const d = apart(cloud.o.centre, cam), f = fade * smooth(4, 14, (cloud.o.scale * PC * pxScale) / (d * PC) / pixelRatio);     // from a dot to a galaxy
-        for (const part of cloud.parts) { hang(part, sunWorld, cloud.o.centre, 1); part.visible = f > 0.002; }
+        cloud.f = f; for (const part of cloud.parts) { hang(part, sunWorld, cloud.o.centre, 1); part.visible = f > 0.002; }
         for (const m of [light, dust]) { m.uniforms.uScale.value = pxScale; m.uniforms.uMinPx.value = minPx; m.uniforms.uBright.value = (m === light ? brightness * cloud.gain * (cloud.o.quasar ? 1.4 : 1) : 1) * f; }
         if (f > 0.5 && !unDot && cloud.o.dot) unDot = cosmos.hide(...cloud.o.dot); else if (f < 0.3 && unDot) { unDot(); unDot = null; }
       }

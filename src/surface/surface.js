@@ -579,6 +579,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     };
     world.planted = [createVines({ ...o, leaf: world.trees.leaf.clone().multiply(new THREE.Color(1.25, 1.2, 0.8)) }), createCrops({ ...o, colour: (X, Z) => pictureAt(p.place, X, Z) })];
     if (p.place.plots) world.planted.push(world.fences = createGardens({ ...o, high: HIGH, leaf: world.trees.leaf, free: (x, z) => Math.hypot(x - tx, z - tz) > 19 && Math.hypot(x - ship.position.x, z - ship.position.z) > 9 && !world.life?.paved(x, z, 0.1, false) && H0(x, z) > p.water + 0.5 }));
+    // the picture of the wider country may come after the first fields: then those without a colour are planted, too
+    const late = p.place.wide?.photo, crops = world.planted[1]; late?.then((img) => { if (img && S.world === world) { crops.again(); world.near?.refresh(); } });
     for (const r of world.planted) { world.group.add(r.group); r.setDensity(DETAIL_STEPS[S.detail].cover); }
   }
   const gardenMapped = (x, z) => { if (LOW) return false; const p = S.world.place, q = atHome(x, z); return gardened(p.place, q[0] + p.ox, q[1] + p.oz); };

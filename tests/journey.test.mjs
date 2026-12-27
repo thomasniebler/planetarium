@@ -99,3 +99,11 @@ test('a journey is answered by its own arrival only, and fails when another take
   emit('arrive', { name: 'Vega', trip: 1 }); await new Promise((r) => setImmediate(r)); assert.equal(done, false);
   emit('arrive', { name: 'Sun', trip: 2 }); assert.equal((await sun).name, 'Sun');
 });
+
+test('a visit is answered by its own landing: not by another one, and not after it was given up', async () => {
+  let n = 0; const { api, emit } = createApi({ visit: async (name) => (name === 'tear' ? { id: ++n, trip: 9 } : { id: ++n, system: name, body: `${name} b` }) }), soon = () => new Promise((r) => setImmediate(r));
+  const vega = api.visit('Vega'); await soon(); emit('interrupted', { name: 'Vega', visit: 1 }); await assert.rejects(vega, /interrupted/);
+  const sirius = api.visit('Sirius'); await soon(); emit('interrupted', { name: 'x', trip: 2 }); emit('arrive', { name: 'Sirius', trip: 3 }); emit('land', { body: 'Sirius b', system: 'Sirius' }); assert.equal((await sirius).body, 'Sirius b');
+  const lost = api.visit('Altair'); await soon(); emit('land', { body: 'Mars', system: 'Sun' }); await assert.rejects(lost, /ended on Mars/);
+  const tear = api.visit('tear'); await soon(); emit('arrive', { name: 'tear', trip: 9 }); assert.equal((await tear).trip, 9);
+});

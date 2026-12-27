@@ -106,6 +106,7 @@ void main(){
 // ---- every one of them as a place ----------------------------------------------------------------------------------------
 // The rows are the same on every device (the lower level of graphics only draws fewer of them), so that a name means the same
 // for everybody. name, first row, count, how large (km), ground, temperature at 1 AU
+export const BESIDE = 200;       // AU: who is closer than this to a small body far out is with it, and its system goes along
 export const SWARMS = [
   { name: 'Belt rock', type: 'Asteroid of the main belt', from: 0, n: 16000, km: [6, 90], ice: false },
   { name: 'Trojan rock', type: 'Trojan on the orbit of Jupiter', from: 16000, n: 3000, km: [6, 70], ice: false },
