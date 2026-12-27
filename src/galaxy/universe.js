@@ -697,9 +697,11 @@ function galaxyPoint(name, v) {
   const k = GALAXIES.findIndex((g) => g.name === name);
   return k >= 0 ? v.copy(gal[k].pos) : v.addVectors(gal[iMW].pos, gal[iM31].pos).multiplyScalar(0.5);
 }
+// bound: where visit() leads to, from the first word to the ground; that is more than one trip (to the star, and down from there)
+let bound = null, bounds = 0;
 function endTrip(arrived = false) {
-  const ended = trip; trip = null;
-  if (ended && !arrived) emitApi('interrupted', { name: ended.name, trip: ended.id });
+  const ended = trip, left = arrived ? null : bound; trip = null; if (left) bound = null;
+  if (!arrived && (ended || left)) emitApi('interrupted', { name: (left ?? ended).name, ...(ended && { trip: ended.id }), ...(left && { visit: left.id }) });
   if (craft.local && LL()?.pilot) LL().pilot.state.hold = 0;
 }
 function setThrottle(v) { if (craft.local) LL().pilot.state.throttle = v; else ship.ship.throttle = v; }
@@ -736,12 +738,17 @@ function travel(name) {
 // the ground. Whoever steers, or picks something else, ends it.
 let visiting = null;
 const visitCities = () => (exo ? (knownCities ??= cityWorlds(exo.hosts.map((h) => h.system))) : NO_CITIES);
+// → { id, name, system, body }, for whoever waits for the landing (api.js); without a body: { id, trip }, nobody lands there
+const bind = (name, system, body) => (bound = { id: ++bounds, name, ...(body ? { system, body } : { trip: trip?.id }) });
 async function visit(name, wish = null) {      // wish: which of its worlds
-  if (name === TEAR_NAME) { const going = !!travel(name); if (going) toast('To the edge of the universe. Nobody lands there, but the sky has a tear one can fly through.', 9); return going; }
+  if (name === TEAR_NAME) { const going = !!travel(name); if (going) toast('To the edge of the universe. Nobody lands there, but the sky has a tear one can fly through.', 9); return going && bind(name); }
   if (onSurface) { toast('Take off first: only the ship can go there.'); return null; }
   if (vr.state.presenting || !sky || !exo || !deep) return false;
   seat(name);
-  if (SOLAR_NAMES.has(name) || name === 'Sun') return landHere('sun', name === 'Sun' ? 'Earth' : name);
+  if (SOLAR_NAMES.has(name) || name === 'Sun') {
+    const body = name === 'Sun' ? 'Earth' : name, i = solar.indexOf(body);
+    return landHere('sun', body) && bind(name, 'Sun', i > 0 && i < solar.sim.n ? body : null);
+  }
   const token = visiting = { name }, small = sky.find(name) ? null : starRock(name);      // (a small body of another star: to the star first)
   let it = sky.find(small ? small.star : name) ?? null;
   if ((!it && /^SDSS /i.test(name)) || it?.kind === 'web') {
@@ -759,27 +766,28 @@ async function visit(name, wish = null) {      // wish: which of its worlds
   const world = !star ? null : small ? { name: `${star.name} rock ${small.id + 1}` } : (wish && star.system?.planets?.some((p) => `${star.system.name} ${p[0]}` === wish) ? { name: wish } : null) ?? bestWorld(star.system, visitCities());
   if (!world) { visiting = null; toast(`${name} has no planet that anybody could find.`); return false; }
   Object.assign(token, { star, world: world.name, title: it?.name ?? isle.name });
-  if (craft.local === 'exo' && exoHost === star) return landHere('exo', world.name);
+  if (craft.local === 'exo' && exoHost === star) return landHere('exo', world.name) && bind(name, star.name, world.name);
   if (!travel(star.name)) { visiting = null; return false; }
-  token.trip = trip.id; visiting = token;
+  token.trip = trip.id; visiting = token; const to = bind(name, star.name, world.name);
   toast(star.name === token.title ? `To ${star.name}, and down to ${world.name}. Steer or press X to take over.`
     : `To ${token.title}: a star in it is ${star.name}, with ${world.name} to land on${star.island ? ' (both invented)' : ''}. Steer or press X to take over.`, 10);
-  return true;
+  return to;
 }
 // down to a planet of the system one is in (the Sun's: fly there first if need be)
-function landHere(layer, name) {
+// onward: as the second half of a visit, which is no interruption
+function landHere(layer, name, onward = false) {
   visiting = null;
   if (layer === 'sun') {
     const i = solar.indexOf(name);
     if (!(i > 0) || i >= solar.sim.n) return !!travel(name);
-    if (craft.local === 'sun') { endTrip(); course = null; solar.pilot.aimAt(i); solar.pilot.state.throttle = 1; return true; }
+    if (craft.local === 'sun') { endTrip(onward); course = null; solar.pilot.aimAt(i); solar.pilot.state.throttle = 1; return true; }
     if (!travel(name)) return false;
     visiting = { solar: name, trip: trip.id };
     return true;
   }
   seat(name); const i = exoLayer.sim.index.get(name);
   if (i === undefined) return false; daySide = i;
-  endTrip(true); course = null;
+  endTrip(onward); course = null;
   exoLayer.pilot.aimAt(i); exoLayer.pilot.state.throttle = 1;
   toast(`Down to ${name}.`, 5);
   return true;
@@ -787,7 +795,7 @@ function landHere(layer, name) {
 function visitFrame() {
   const v = visiting;
   if (!v?.trip) return;
-  if (v.star ? craft.local === 'exo' && exoHost === v.star : craft.local === 'sun') { landHere(v.star ? 'exo' : 'sun', v.world ?? v.solar); return; }
+  if (v.star ? craft.local === 'exo' && exoHost === v.star : craft.local === 'sun') { landHere(v.star ? 'exo' : 'sun', v.world ?? v.solar, true); return; }
   if (trip?.id !== v.trip) visiting = null;
 }
 // --- pointing at a dot --------------------------------------------------------------------------------------
@@ -882,13 +890,17 @@ function pickFrame() {
 }
 function arrive() {
   const { name, id } = trip; if (chasing?.trip === id) chasing.there = performance.now();
-  endTrip(true); setThrottle(0);
+  endTrip(true); setThrottle(0); if (bound?.trip === id) bound = null;
   if (!craft.local) { ship.stop(); toast(name === SGR_NAME ? 'Hovering 30 Schwarzschild radii from Sagittarius A*. Watch the gravity as you go closer: W, slowly.' : `Arrived at ${name}.`, 9); }
   emitApi('arrive', { name, trip: id });
 }
 function tripFrame() {
   if (course && craft.on && !(craft.local ? LL().pilot.state.far : ship.aiming)) course = null; // steered away by hand
-  if (!trip) return;
+  if (!trip) {      // a visit goes on without one, down to the ground: until somebody steers, or leaves
+    const st = bound?.body && !visiting && !surface?.descent.landing ? LL()?.pilot.state : null;
+    if (st && (!craft.local || (st.aim < 0 && !st.far && st.hands < 0.3))) endTrip();
+    return;
+  }
   if (!craft.on) { endTrip(); return; }
   if (craft.local) {
     const st = LL().pilot.state;
@@ -1998,7 +2010,7 @@ function handlePilot(ev) {
     const layer = craft.local === 'exo' ? 'exo' : 'sun', d = surface.descent, body = bodyName(ev.body), marks = d.hand.take();
     let text = null, game = null;
     if (marks) { const kept = progress.landed(`${layer === 'exo' ? exoHost.name : 'Sun'}/${body}`, marks); text = verdict(marks, kept, body, progress.summary.worlds); game = { grade: marks.grade, points: marks.points, sinkMs: +marks.sink.toFixed(2), driftMs: +marks.drift.toFixed(2), offM: +marks.off.toFixed(1), fuel: +marks.fuel.toFixed(2), bumps: marks.bumps, record: kept.record, first: kept.first }; }
-    emitApi('land', { body, system: exoHost?.name ?? 'Sun', ...(game && { byHand: game }) });
+    bound = null; emitApi('land', { body, system: exoHost?.name ?? 'Sun', ...(game && { byHand: game }) });
     onSurface = { layer, body: ev.body, up: ev.up, u: d.spec.ground.frame.u0, spec: null };
     touchedDown(layer, ev.body, d.spec, marks?.grade ?? null);
     pack(); onSurface.spec = d.touchdown(text); onFoot();

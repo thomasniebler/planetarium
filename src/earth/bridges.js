@@ -47,7 +47,9 @@ export function createBridges({ ways, H, water, low, cloudU = {}, shadows, x: x0
   const box = (x, z, dx, dz, l, w, y0, y1, col, flare = 1) => { const q = (a, b, y) => { const k = y === y1 ? flare : 1; return [x + dx * a * k - dz * b * k, y, z + dz * a * k + dx * b * k]; }; for (const [a, b, A, B, N] of [[l, -w, l, w, [dx, 0, dz]], [-l, w, -l, -w, [-dx, 0, -dz]], [l, w, -l, w, [-dz, 0, dx]], [-l, -w, l, -w, [dz, 0, -dx]]]) quad(q(a, b, y0), q(a, b, y1), q(A, B, y1), q(A, B, y0), N, col); quad(q(-l, -w, y1), q(-l, w, y1), q(l, w, y1), q(l, -w, y1), [0, 1, 0], col); };
   const own = ways.edges.filter((e) => e.flags & BRIDGE && Math.hypot(e.p[0] - x0, e.p[1] - z0) < (low ? 2500 : 5500)), street = { v: [], index: [] }, lit = (r) => { r.y += 0.03; return r; };
   const firm = (k) => ways.nodes[k].out.some((f) => !(f.flags & BRIDGE));      // does a bridge end there on the ground
-  for (const e of own) { heights(ways, e, H, water); rowsOf(ways, e, H); }
+  // first all heights, then the sides: those depend on the bridges next to them. Always anew, as the ground's frame may be another one
+  for (const e of own) { heights(ways, e, H, water); e.rows = null; }
+  for (const e of own) rowsOf(ways, e, H);
   for (const e of own) if (isOld(e)) old(e); else modern(e);
 
   // tracks in the middle of a street's bridge have no deck of their own

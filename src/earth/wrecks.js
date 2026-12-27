@@ -51,12 +51,15 @@ export function createWrecks({ ground, water = -1e9, walls = () => {}, posts = (
     }
   }
 
-  // two cars, as rows of discs seen from above
-  function meet(a, o) {
+  // two cars, as rows of discs seen from above: where they are deepest in each other, or nothing
+  function overlap(a, o) {
     const b = o.firm ? null : bodyOf(o), W = o.firm ? o.W / 2 : b.r, L = o.firm ? o.L : b.B.L; if (Math.hypot(a.p[0] - o.x, a.p[2] - o.z) > (a.B.L + L) / 2 + 1 || Math.abs(a.p[1] - a.h - o.y) > 1.7) return;
     const mine = a.balls.map((l) => a.out(l)), its = b ? b.balls.map((l) => b.out(l)) : Array.from({ length: Math.ceil(L / 2) }, (_, k, n = Math.ceil(L / 2)) => { const s = (L / 2 - W) * (2 * k / (n - 1) - 1); return [Math.sin(o.yaw) * s, 0, Math.cos(o.yaw) * s]; }), c = b ? b.p : [o.x, o.y + 0.6, o.z]; let best = null;
     for (const r of mine) for (const q of its) { const dx = a.p[0] + r[0] - c[0] - q[0], dz = a.p[2] + r[2] - c[2] - q[2], d = Math.hypot(dx, dz), deep = a.r + W - d; if (deep > 0 && deep > (best?.deep ?? 0)) best = { deep, n: d > 1e-4 ? [dx / d, 0, dz / d] : [1, 0, 0], r, q }; }
-    if (!best) return; const { n, deep } = best, r = best.r.map((x, k) => x - n[k] * a.r), q = best.q.map((x, k) => x + n[k] * W); if (b) { r[1] = q[1] = 0; } const u = b ? b.at(q) : [o.vx, 0, o.vz], v = a.at(r), close = -dot(n, [v[0] - u[0], 0, v[2] - u[2]]);
+    return best && { ...best, b, W };
+  }
+  function meet(a, o) {
+    const best = overlap(a, o); if (!best) return; const { n, deep, b, W } = best, r = best.r.map((x, k) => x - n[k] * a.r), q = best.q.map((x, k) => x + n[k] * W); if (b) { r[1] = q[1] = 0; } const u = b ? b.at(q) : [o.vx, 0, o.vz], v = a.at(r), close = -dot(n, [v[0] - u[0], 0, v[2] - u[2]]);
     const loose = b && (o.body || close > 0.4), share = loose ? b.m / (a.m + b.m) : 1; for (const k of [0, 2]) { a.p[k] += n[k] * deep * share; if (loose) b.p[k] -= n[k] * deep * (1 - share); }
     if (close <= 0) return; const j = 1.2 * close / (a.give(n, r) + (loose ? b.give(n, q) : 0)); a.knock(n, r, j); if (loose) { free(o, 'car').wake(); b.knock([-n[0], 0, -n[2]], q, j); b.dent(q, close); } if (o.firm && close > 3) a.knock([0, 1, 0], r, j * 0.15); a.dent(r, close); if (close > 2) event({ what: 'pile', speed: close, x: a.p[0] + r[0], y: a.p[1], z: a.p[2] + r[2], o: a.o });
   }
@@ -85,8 +88,11 @@ export function createWrecks({ ground, water = -1e9, walls = () => {}, posts = (
         knock(n, at, j, fast) { const b = free(o, by), r = rel(b, at); b.wake(); b.knock(n, r, j); if (fast > 7) b.knock([0, 1, 0], r, j * Math.min(0.34, (fast - 7) * 0.02)); b.dent(r, fast); } };
     },
     update(dt, eye) {
-      left = Math.min(0.1, left + dt); const n = Math.floor(left / STEP); left -= n * STEP; const awake = list.filter((o) => !o.body.asleep); if (n && awake.length) {
-        const about = others(), planes = awake.map(({ body: b }) => { const e = 1.1, y = b.p[1], [x, , z] = b.p, h = ground(x, z, y), nx = ground(x - e, z, y) - ground(x + e, z, y), nz = ground(x, z - e, y) - ground(x, z + e, y), l = Math.hypot(nx, 2 * e, nz); return { x, z, y: h, n: [nx / l, 2 * e / l, nz / l] }; }), rails = awake.map(({ body: b }) => posts(b.p[0], b.p[2], b.p[1] - b.h));
+      left = Math.min(0.1, left + dt); const n = Math.floor(left / STEP); left -= n * STEP;
+      // a train does not stop for what lies on its tracks: that wakes even who has come to rest
+      const about = n && list.length ? others() : []; for (const p of about) if (p.firm && Math.hypot(p.vx, p.vz) > 0.3) for (const { body: b } of list) if (b.asleep && overlap(b, p)) b.wake();
+      const awake = list.filter((o) => !o.body.asleep); if (n && awake.length) {
+        const planes = awake.map(({ body: b }) => { const e = 1.1, y = b.p[1], [x, , z] = b.p, h = ground(x, z, y), nx = ground(x - e, z, y) - ground(x + e, z, y), nz = ground(x, z - e, y) - ground(x, z + e, y), l = Math.hypot(nx, 2 * e, nz); return { x, z, y: h, n: [nx / l, 2 * e / l, nz / l] }; }), rails = awake.map(({ body: b }) => posts(b.p[0], b.p[2], b.p[1] - b.h));
         for (let i = 0; i < n; i++) awake.forEach((o, k) => { step(o.body, STEP, planes[k], rails[k]); if (i % 3 === 0) { for (const p of about) if (p !== o && !p.body) meet(o.body, p); for (const p of list) if (p !== o) meet(o.body, p); } });
       }
       for (const o of list) { const b = o.body, was = [o.x, o.z]; if (!b.asleep) { b.pose(); const dx = o.x - was[0], dz = o.z - was[1]; if (b.M[4] > 0.6) o.rolled = (o.rolled ?? 0) + dx * b.M[2] + dz * b.M[8]; const s = Math.hypot(...b.v) + Math.hypot(...b.w); b.still = s < 0.35 && (!b.wet || b.wet > 14) ? b.still + dt : 0; if (b.still > 0.5) { b.asleep = true; b.v = [0, 0, 0]; b.w = [0, 0, 0]; if (!o.rests) { o.rests = true; event({ what: 'rest', o, over: b.M[4] < 0.5, wet: b.wet > 0 }); } } } if (b.wet && b.asleep) b.wet += dt; if (b.wet > 30 || Math.hypot(o.x - eye.x, o.z - eye.z) > 420 || o.y < -1e4 || !Number.isFinite(o.x)) o.gone = true; }

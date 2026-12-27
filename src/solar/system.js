@@ -16,7 +16,7 @@ import { elementsToState, orbitOf, Sim } from '../physics.js';
 import { createBaker, NOISE_GLSL, TEX } from '../textures.js';
 import { createEffects } from './effects.js';
 import { createMeteorLayer } from './meteors.js';
-import { createBelts, rockAt, rockIndex, rowPlace, solarRows } from './belts.js';
+import { BESIDE, createBelts, rockAt, rockIndex, rowPlace, solarRows } from './belts.js';
 import { createPilot } from './pilot.js';
 import { createDots } from './dots.js';
 import { trueDistance } from '../galaxy/gravity.js';
@@ -307,7 +307,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     b.world.full = e; b.world.version = e?.version ?? 0; bake.setWorld(b.def.name, e && { map: e.map, km: e.km }); worlds.settled(e);
   }
   const mapsOf = (i) => { const def = BODIES[i]; if (!def || !(def.name in WORLDS)) return null; return worlds.near(def.name, def.radiusKm * 1000); };
-  const waiting = (i) => { const g = bodies[i]?.giant; if (g) return !!giants.peek(BODIES[i].name) && !g.full; const e = hasMap(BODIES[i]) ? worlds.peek(BODIES[i].name) : null; return !!e && !e.failed && (!e.ready || bodies[i].world?.full !== e); };
+  const waiting = (i) => { const g = bodies[i]?.giant; if (g) { const e = giants.peek(BODIES[i].name); return !!e && !e.failed && !g.full; } const e = hasMap(BODIES[i]) ? worlds.peek(BODIES[i].name) : null; return !!e && !e.failed && (!e.ready || bodies[i].world?.full !== e); };
   // resolves once the large maps of a body are there and the ground can be made of them
   async function mapped(i) {
     const e = mapsOf(i), b = bodies[i]; if (!e) return; await e.done; if (!e.ready || e.gone) return;
@@ -481,7 +481,8 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     return def.name;
   }
   // far outside, the layer keeps the ship (and the camera) as long as it is with that body: comets are 100,000 AU away
-  const withRock = () => !!sim.alive[ROCK] && (pilot.state.on ? pilot.state.aim === ROCK || pilot.state.nearest === ROCK : focus === ROCK && odd < 0);
+  // (BESIDE: something is always the nearest, so whoever flies on is let go)
+  const withRock = () => !!sim.alive[ROCK] && (pilot.state.on ? pilot.state.aim === ROCK || (pilot.state.nearest === ROCK && pilot.state.alt < BESIDE) : focus === ROCK && odd < 0);
   // one of the satellites of the swarm: the place in ODDITIES kept for it follows it
   const SAT = ODDITIES.findIndex((o) => o.sat), satRel = new THREE.Vector3(); let satK = -1;
   function seatSat(k) {

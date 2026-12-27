@@ -175,7 +175,12 @@ export function createTown({ at, H, low, cloudU = {}, seed = 1, walls = null, x 
     }
   }
   function bare(c) { if (!c.extra) return; c.extra.removeFromParent(); clear(c.extra); c.extra = null; }
-  const clear = (g) => g.traverse((m) => { if (m.userData.own) m.geometry.dispose(); if (m.isInstancedMesh) { m.dispose(); if (walls) m.geometry.dispose(); } });
+  // The squares share the places and normals of the unit shapes (adder). three.js would delete those buffers with the first square
+  // that goes, under the houses that still stand: so they are taken off it before. all: nothing stays, so they go, too
+  const clear = (g, all = false) => g.traverse((m) => {
+    if (m.userData.own) m.geometry.dispose(); if (!m.isInstancedMesh) return; m.dispose(); if (!walls) return;
+    if (!all) for (const k of ['position', 'normal']) m.geometry.deleteAttribute(k); m.geometry.dispose();
+  });
   function eachCell(o, f) {
     const r = o.r ?? Math.hypot(o.l, o.w) / 2;
     for (let i = Math.floor((o.x - r) / CELL); i <= Math.floor((o.x + r) / CELL); i++) for (let j = Math.floor((o.z - r) / CELL); j <= Math.floor((o.z + r) / CELL); j++) f(key(i, j));
@@ -267,7 +272,7 @@ export function createTown({ at, H, low, cloudU = {}, seed = 1, walls = null, x 
       }
       return out;
     },
-    dispose() { for (const c of chunks.values()) if (c.up) clear(c.up); for (const g of Object.values(geo)) g.dispose(); for (const m of [wallM, roofM, realWall, realRoof]) m?.dispose(); },
+    dispose() { for (const c of chunks.values()) for (const g of [c.up, c.extra]) if (g) clear(g, true); for (const g of Object.values(geo)) g.dispose(); for (const m of [wallM, roofM, realWall, realRoof]) m?.dispose(); },
   };
 }
 // v out of the outline of a surveyed house, and r away from its walls

@@ -12,7 +12,7 @@
 import { dayLength, facing, towards, turnAt } from './spin.js';
 import * as THREE from 'three';
 import { createPilot } from './pilot.js';
-import { createBelts, rockRound, rocksOf, rowPlace } from './belts.js';
+import { BESIDE, createBelts, rockRound, rocksOf, rowPlace } from './belts.js';
 import { createDots, smooth } from './dots.js';
 import { beltsOf, moonsOf } from '../galaxy/debris.js';
 import { createBaker, TEX } from '../textures.js';
@@ -229,7 +229,7 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
     get t() { return t; },
     get painting() { return bakeQueue.length; },
     build, clear, seatRock,
-    get withRock() { const i = sim ? sim.n - 1 : 0, st = pilot?.state; return !!(i && sim.alive[i] && st?.on && (st.aim === i || st.nearest === i)); },      // as in system.js: a comet may be far out
+    get withRock() { const i = sim ? sim.n - 1 : 0, st = pilot?.state; return !!(i && sim.alive[i] && st?.on && (st.aim === i || (st.nearest === i && st.alt < BESIDE))); },      // as in system.js: a comet may be far out
     // the dots of the belts, for a finger that points at one: as in system.js
     rocks() { const s = belts.source(), v = new THREE.Vector3(), dist = Math.hypot(...origin) / U; return { n: s.n, id: s.id, light: (k) => s.light(k, dist), at(k, out) { rockPlace(rows[s.id(k)], v); out[0] = v.x; out[1] = v.y; out[2] = v.z; } }; },
     rock: (id) => rockRound(it, beltList, rows, id), rockPlace: (id, out) => rockPlace(rows[id], out),
@@ -292,7 +292,7 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
       if (!it) return;
       const w = innerWidth, h = innerHeight, dist = Math.hypot(origin[0], origin[1], origin[2]) / U; // from the star, AU
       const pxPerRad = h / 2 / Math.tan((camera.fov * Math.PI) / 360);
-      if (bakeQueue.length && dist < 3000) paintNext();
+      if (bakeQueue.length && (dist < 3000 || api.withRock)) paintNext();
       // the catalogue keeps positions in 32 bits: the further the star from the Sun, the earlier this layer's own must take over
       const near = Math.max(150, Math.hypot(...it.local) * 206265 * 1.2e-7 * 100);
       glow = (1 - smooth(Math.log(near), Math.log(4 * near), Math.log(dist))) * fade;
@@ -302,8 +302,9 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
         layerPos(i, tmp);
         b.group.position.set(tmp.x * U - origin[0], tmp.y * U - origin[1], tmp.z * U - origin[2]);
         b.group.scale.setScalar(sim.radius[i] * U);
-        b.group.visible = !!sim.alive[i] && !(i === 0 && starGone) && glow > 0.003;
         const away = b.group.position.length() / U;
+        // (a comet may be so far out that its star has faded to a point of light: whoever is with it sees it all the same)
+        b.group.visible = !!sim.alive[i] && !(i === 0 && starGone) && (glow > 0.003 || (!!b.def.rock && away < BESIDE));
         // The free camera sees the globes turn for show (once in five minutes). On board they turn the way they are at this
         // date; what the show was ahead by is made up for in the first seconds.
         if (!api.hold) {

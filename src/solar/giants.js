@@ -90,8 +90,8 @@ export function createGiants({ renderer, LOW = false }) {
   function near(name) {
     let e = full.get(name);
     if (!e) {
-      e = { name, map: null }; full.set(name, e); const cut = LOW && name === 'Jupiter' ? { resizeWidth: 2048, resizeHeight: 1024, resizeQuality: 'high' } : {};
-      e.done = blob(`${name.toLowerCase()}.avif`).then((b) => createImageBitmap(b, { ...how, ...cut })).then((i) => { e.map = texture(i); }).catch((err) => console.warn(`Map of ${name} not available:`, err)).then(() => e);
+      e = { name, map: null, failed: false }; full.set(name, e); const cut = LOW && name === 'Jupiter' ? { resizeWidth: 2048, resizeHeight: 1024, resizeQuality: 'high' } : {};
+      e.done = blob(`${name.toLowerCase()}.avif`).then((b) => createImageBitmap(b, { ...how, ...cut })).then((i) => { e.map = texture(i); }).catch((err) => { e.failed = true; console.warn(`Map of ${name} not available:`, err); }).then(() => e);
     }
     return e;
   }
