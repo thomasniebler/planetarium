@@ -2,7 +2,7 @@
 
 **From a Solar System simulator to a continuous, explorable cosmos.**
 
-> History through PR #115 (merged 2026-12-23, 09:11 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 79 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
+> History through the merge of PR #139 (2026-12-27, 09:27 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 144 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
 
 ![Multi-layer chronological Planetarium development timeline](docs/images/changelog-timeline.svg)
 
@@ -10,11 +10,11 @@ The image uses one chronological row per merge (event spacing, not proportional 
 
 | Track | Entries | Scope |
 | --- | ---: | --- |
-| N — Space & navigation | 14 | Astronomy, catalogues, search, one-page navigation, flight |
-| S — Science & realities | 14 | Simulations, measurements, experiment tools, Genesis, multiverse |
-| R — Worlds & rendering | 15 | Surface materials, geometry, atmosphere, water and visual fidelity |
-| G — Gameplay & life | 18 | Rover, interaction, creatures, cities, Earth life |
-| E — Engineering & multiplayer | 19 | CI/CD, safety, reliability, multiplayer, retrospective and performance |
+| N — Space & navigation | 20 | Astronomy, catalogues, search, one-page navigation, flight |
+| S — Science & realities | 27 | Simulations, measurements, experiment tools, Genesis, multiverse |
+| R — Worlds & rendering | 34 | Surface materials, geometry, atmosphere, water and visual fidelity |
+| G — Gameplay & life | 33 | Rover, interaction, creatures, cities, Earth life |
+| E — Engineering & multiplayer | 31 | CI/CD, safety, reliability, multiplayer, retrospective and performance |
 
 ## Chronological history (oldest first)
 
@@ -144,12 +144,95 @@ For readability each entry has one **primary** track; many affect other tracks. 
 | 09:05 | [#113](https://github.com/thomasniebler/planetarium/pull/113) | S | Implement the bounded multiverse foundation | Immutable versioned reality IDs, Solar forks, logical replay boundaries and local navigation transactions; 12 focused tests and CI passed. Headless only. |
 | 09:06 | [#114](https://github.com/thomasniebler/planetarium/pull/114) | E | Record first rover driving feedback | Retrospective records improved control, remaining bounce and intentional steep-wall grip; headless slope measurements, not real-device validation. |
 | 09:11 | [#115](https://github.com/thomasniebler/planetarium/pull/115) | G | Expand real-world regional driving | Measured terrain and roads to Karlstadt, Lohr, Marktheidenfeld and Wertheim; streamed mapped buildings, rover bridges and unified projection. Scripted software-rendered drive segments checked, not the full route or real phone GPU. |
+| 09:13 | [#116](https://github.com/thomasniebler/planetarium/pull/116) | E | Trace releases | Document Planetarium's chronological five-track development timeline |
+| 09:14 | [#117](https://github.com/thomasniebler/planetarium/pull/117) | E | Map system boundaries | Architecture documentation: diagram-first C4 system, containers, components and deployment |
+| 09:16 | [#119](https://github.com/thomasniebler/planetarium/pull/119) | E | Test frame changes | Test whole worlds without a browser: leaving them, and changing the frame |
+| 09:17 | [#118](https://github.com/thomasniebler/planetarium/pull/118) | G | Stabilise driving | Rover: less bouncing, same climbing |
+| 09:40 | [#125](https://github.com/thomasniebler/planetarium/pull/125) | N | Orient on landing | A map on the ground, on every world |
+| 09:53 | [#126](https://github.com/thomasniebler/planetarium/pull/126) | G | Recognise visitors | Show the ships of other visitors in flight |
+| 10:00 | [#127](https://github.com/thomasniebler/planetarium/pull/127) | S | Cross realities | Fly sideways into a neighbouring Solar system and back (F1) |
+| 10:09 | [#128](https://github.com/thomasniebler/planetarium/pull/128) | S | Age the Sun | Follow the Sun through stellar evolution |
+| 10:14 | [#129](https://github.com/thomasniebler/planetarium/pull/129) | G | Navigate under pressure | Deliver a pizza to the black hole |
+| 10:19 | [#130](https://github.com/thomasniebler/planetarium/pull/130) | S | Reunite probes | The Universe That Forgot Itself: two probe families meet |
+| 10:20 | [#131](https://github.com/thomasniebler/planetarium/pull/131) | S | Explore impacts | Planet billiards: fling planets, and let them merge or break |
+| 10:23 | [#132](https://github.com/thomasniebler/planetarium/pull/132) | S | Model flooding | Terraform Mars: measured relief, a sea in the real lowlands, plants |
+| 10:35 | [#133](https://github.com/thomasniebler/planetarium/pull/133) | S | Compare branches | Other histories of the Earth: fork, compare, cross over (F3) |
+| 10:39 | [#134](https://github.com/thomasniebler/planetarium/pull/134) | S | Follow totality | Chase the Moon's shadow in a solar eclipse |
+| 10:46 | [#135](https://github.com/thomasniebler/planetarium/pull/135) | R | Reduce aliasing | Grounds by climate zone, and no more weave from the air |
+| 11:14 | [#136](https://github.com/thomasniebler/planetarium/pull/136) | E | Preserve transitions | Features entered after one another no longer undo or cover each other |
+| 11:34 | [#137](https://github.com/thomasniebler/planetarium/pull/137) | E | Shorten startup | The maps of Mars load after the start, or at once for whoever goes there |
+| 11:42 | [#138](https://github.com/thomasniebler/planetarium/pull/138) | N | Explore beyond surveys | Beyond the Frontier · fly to a lost ring and scan three archaeological sites |
+| 12:13 | [#141](https://github.com/thomasniebler/planetarium/pull/141) | E | Prevent invalid shading | Ground materials: a number for the shader, not the text of the mask |
+| 12:51 | [#142](https://github.com/thomasniebler/planetarium/pull/142) | G | Introduce activities | What can I do here? Twelve things to try, one tap each |
+| 13:00 | [#151](https://github.com/thomasniebler/planetarium/pull/151) | E | Restore return paths | Fix eight review findings before 1.0 |
+| 13:22 | [#152](https://github.com/thomasniebler/planetarium/pull/152) | E | Support stale tabs | "On foot" also from a page that is older than the server |
 
-## Where we are going — not yet shipped
+### 2026-12-24
 
-- [F1 #109](https://github.com/thomasniebler/planetarium/issues/109): playable lateral drive in the **existing** cockpit, bounded preview, scene preparation/cancel/return.
-- [F2 #110](https://github.com/thomasniebler/planetarium/issues/110): stream speculative sectors beyond catalogue coverage, with provenance and bounded resources.
-- [F3 #111](https://github.com/thomasniebler/planetarium/issues/111): branch histories and extend time via appropriate models.
+| Time | Change | Track | Goal | Result |
+| --- | --- | --- | --- | --- |
+| 06:56 | [#154](https://github.com/thomasniebler/planetarium/pull/154) | R | Expose stellar contrast | Space in HDR: glow, a blinding Sun with a corona, shining stars |
+| 07:02 | [#153](https://github.com/thomasniebler/planetarium/pull/153) | G | Practise touchdown | Land the ship by hand: the last 130 metres, from outside, with marks |
+| 07:13 | [#155](https://github.com/thomasniebler/planetarium/pull/155) | R | Measure frame cost | Two levels of graphics, High and Standard, and a frame rate panel |
+| 07:17 | [#157](https://github.com/thomasniebler/planetarium/pull/157) | R | Reveal relief | The solid worlds as space probes mapped them, with real relief and shadows |
+| 07:22 | [#158](https://github.com/thomasniebler/planetarium/pull/158) | R | Improve ground lighting | Ground: real sunlight, shadows in two steps, bloom and beams of light |
+| 07:36 | [#159](https://github.com/thomasniebler/planetarium/pull/159) | S | Simulate mutual gravity | The Milky Way meets Andromeda, particle by particle |
+| 07:39 | [#156](https://github.com/thomasniebler/planetarium/pull/156) | G | Reward exploration | Expedition into the unknown: a game with goals, risk and progress |
+| 07:41 | [#160](https://github.com/thomasniebler/planetarium/pull/160) | R | Model atmospheric depth | The Earth as satellites see it, and computed air round every world |
+| 07:51 | [#161](https://github.com/thomasniebler/planetarium/pull/161) | R | Bound shader inputs | Ground: no black spots from light below zero |
+| 08:02 | [#162](https://github.com/thomasniebler/planetarium/pull/162) | S | Explore tidal disruption | Phobos comes too close to Mars and becomes a ring |
+| 08:27 | [#163](https://github.com/thomasniebler/planetarium/pull/163) | R | Resolve giant planets | The giants as Hubble saw them, with real rings and shadows |
+| 08:31 | [#164](https://github.com/thomasniebler/planetarium/pull/164) | N | Reach faint targets | Every dot is a place: click it, fly there, land there |
+| 08:42 | [#165](https://github.com/thomasniebler/planetarium/pull/165) | R | Vary distant climates | Worlds of other stars: computed air, cloud shadows, rings, new gas planets |
+| 08:58 | [#166](https://github.com/thomasniebler/planetarium/pull/166) | N | Reach minor bodies | The small dots are places, too: asteroids, comets, satellites |
+| 09:43 | [#167](https://github.com/thomasniebler/planetarium/pull/167) | E | Release GPU resources | Fix nine faults between features, and free graphics memory |
+
+### 2026-12-25
+
+| Time | Change | Track | Goal | Result |
+| --- | --- | --- | --- | --- |
+| 21:57 | [#168](https://github.com/thomasniebler/planetarium/pull/168) | R | Distinguish neighbourhoods | Würzburg looks lived in: real sorts of houses, paved old towns, green gardens |
+| 22:06 | [#169](https://github.com/thomasniebler/planetarium/pull/169) | G | Interact with traffic | Few cars on the Earth, better looking, and you can knock them away |
+| 22:20 | [#170](https://github.com/thomasniebler/planetarium/pull/170) | R | Improve human silhouettes | People on the Earth who look like people |
+| 22:43 | [#171](https://github.com/thomasniebler/planetarium/pull/171) | N | Connect river crossings | Roads and bridges near Würzburg as the map has them |
+| 22:51 | [#172](https://github.com/thomasniebler/planetarium/pull/172) | R | Match land use | Vineyards, orchards, hedges and trees where the map has them |
+| 22:57 | [#173](https://github.com/thomasniebler/planetarium/pull/173) | R | Reduce descent shimmer | A steady picture on the way down to the ground |
+
+### 2026-12-26
+
+| Time | Change | Track | Goal | Result |
+| --- | --- | --- | --- | --- |
+| 07:32 | [#174](https://github.com/thomasniebler/planetarium/pull/174) | R | Distinguish crops | Wheat, barley and beet in the fields |
+| 08:06 | [#175](https://github.com/thomasniebler/planetarium/pull/175) | R | Match surveyed outlines | The houses round Würzburg as surveyed |
+| 08:51 | [#176](https://github.com/thomasniebler/planetarium/pull/176) | R | Populate gardens | Gardens round the houses: hedges, fences, drives, trees and lawns |
+| 10:13 | [#177](https://github.com/thomasniebler/planetarium/pull/177) | G | Unify discovery | Ideas: the same button and sheet on phone and computer |
+| 16:12 | [#178](https://github.com/thomasniebler/planetarium/pull/178) | G | Control altitude | Low flight: close above the ground the ship flies like an aeroplane |
+| 17:46 | [#179](https://github.com/thomasniebler/planetarium/pull/179) | G | Race near terrain | Two gliders, wind and spray, and races in low flight |
+| 19:44 | [#182](https://github.com/thomasniebler/planetarium/pull/182) | S | Explore stellar lifetimes | The bench at the end of time: every star goes out, and there is a light switch |
+| 19:53 | [#183](https://github.com/thomasniebler/planetarium/pull/183) | G | Disturb orbits | The cat: she looks at you and pushes planets off the table |
+| 19:56 | [#184](https://github.com/thomasniebler/planetarium/pull/184) | N | Connect scales | The universe in a glass: a zoom without an end |
+| 20:00 | [#185](https://github.com/thomasniebler/planetarium/pull/185) | S | Experience relativity | Light at 30 km/h in Würzburg |
+| 20:04 | [#188](https://github.com/thomasniebler/planetarium/pull/188) | E | Align aim and clocks | Light at 30 km/h: three fixes from the review |
+| 20:08 | [#187](https://github.com/thomasniebler/planetarium/pull/187) | R | Improve close views | The glass from close by: a round bottle, soft shadows, sandstone with grain |
+| 20:08 | [#181](https://github.com/thomasniebler/planetarium/pull/181) | G | Guide first visits | First steps for every idea, a tidier display, and home by day with one's finds on show |
+| 20:11 | [#190](https://github.com/thomasniebler/planetarium/pull/190) | R | Repair animation | The cat, from every side: no torn elbow, real stripes, lids with fur |
+| 20:14 | [#189](https://github.com/thomasniebler/planetarium/pull/189) | S | Trace radiation | You are light: out of the Sun and into an eye in Würzburg |
+| 20:18 | [#186](https://github.com/thomasniebler/planetarium/pull/186) | S | Bend local space | Würzburg rolls up into a tube round you |
+| 20:27 | [#192](https://github.com/thomasniebler/planetarium/pull/192) | G | Establish rule | Conquer planets, and found a dynasty like Zeus |
+| 20:32 | [#194](https://github.com/thomasniebler/planetarium/pull/194) | R | Repair bench geometry | A real bench for the end of time |
+| 20:39 | [#193](https://github.com/thomasniebler/planetarium/pull/193) | G | Explore the scenery | Behind the scenery: a tear in the sky, a workshop and a gravity lever |
+| 20:54 | [#191](https://github.com/thomasniebler/planetarium/pull/191) | G | Score the journey | Music: a soprano between the stars, thrash metal in the rover |
+| 21:41 | [#195](https://github.com/thomasniebler/planetarium/pull/195) | E | Protect mode changes | Seams between today's ideas, and better models |
+
+### 2026-12-27
+
+| Time | Change | Track | Goal | Result |
+| --- | --- | --- | --- | --- |
+| 09:27 | [#139](https://github.com/thomasniebler/planetarium/pull/139) | E | Disclose data use | Published the legal, privacy and sources dialog with local data deletion. |
+
+## Continuing work
+
+- [F2 #110](https://github.com/thomasniebler/planetarium/issues/110) has a playable ring expedition. Continuous sector streaming remains open.
 - [#91](https://github.com/thomasniebler/planetarium/issues/91) / [#105](https://github.com/thomasniebler/planetarium/issues/105): ongoing multiplayer efficiency and trade-offs; the P1a measured network improvements are merged, not evidence that the whole effort is finished.
 - [Lessons learned](docs/lessons-learned.md) and [Fifth Axis design](docs/fifth-axis.md) are living documents. [F0 contract](docs/reality-contract.md) is shipped headless.
 
