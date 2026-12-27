@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { BODIES } from '../src/bodies.js';
 import { Sim } from '../src/physics.js';
 import { invariants } from '../src/solar/diagnostics.js';
-import { MAX_SHARDS, collide, largestLeft } from '../src/solar/shards.js';
+import { MAX_SHARDS, collide, largestLeft, speedAtContact } from '../src/solar/shards.js';
 import { KM_S, assist, fly, layTable, shotAt, speedOf, throwBody } from '../src/solar/cue.js';
 
 const make = (grown = true) => {
@@ -112,4 +112,9 @@ test('the moons come along, and a short pull is no throw', () => {
   const sim = make(), E = sim.index.get('Earth'), M = sim.index.get('Moon'), rel = () => [0, 1, 2].map((k) => sim.vel[3 * M + k] - sim.vel[3 * E + k]), was = rel();
   throwBody(sim, E, [0.02, 0, 0]); rel().forEach((x, k) => close(x, was[k], 1e-15, 'moon')); close(sim.vel[3 * E] - sim.vel[0], 0.02, 1e-15, 'speed');
   assert.equal(speedOf(5), 0); assert.ok(speedOf(60) < speedOf(200)); assert.equal(speedOf(5000), 250);
+});
+
+test('an impact has a speed even when gravity pushes (the lever in the workshop goes below zero)', () => {
+  for (const mu of [-1e-3, -1, 0, 1e-3]) { const v = speedAtContact(0.001, mu, 0.02, 0.001); assert.ok(Number.isFinite(v) && v >= 0, `mu ${mu}: ${v}`); }
+  assert.ok(speedAtContact(0.001, 1e-6, 0.02, 0.001) > speedAtContact(0.001, 0, 0.02, 0.001));
 });

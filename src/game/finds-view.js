@@ -19,7 +19,7 @@ export function crystals(r) {
   }
   const out = mergeGeometries(parts); parts.forEach((g) => g.dispose()); out.computeVertexNormals(); return out;       // (not indexed: every face stays flat)
 }
-function lump(r) {
+export function lump(r) {
   const g = new THREE.IcosahedronGeometry(0.42, 1), p = g.attributes.position; const at = new Map();
   for (let i = 0; i < p.count; i++) { const k = `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`, f = at.get(k) ?? at.set(k, 0.75 + 0.5 * r()).get(k); p.setXYZ(i, p.getX(i) * f * 1.2, p.getY(i) * f * 0.55, p.getZ(i) * f); }
   g.computeVertexNormals(); return g;
@@ -27,7 +27,7 @@ function lump(r) {
 
 // stone with cracks, and the same sheet for its glowing signs
 let sheets = null;
-function stoneSheets() {
+export function stoneSheets() {
   if (sheets) return sheets; const N = 512, r = rng(77), make = () => { const c = document.createElement('canvas'); c.width = c.height = N; return [c, c.getContext('2d')]; }, [a, x] = make(), [b, y] = make();
   x.fillStyle = '#77787a'; x.fillRect(0, 0, N, N); for (let i = 0; i < 5200; i++) { const v = 90 + 90 * r(); x.fillStyle = `rgba(${v},${v * 0.98},${v * 0.93},${0.1 + 0.25 * r()})`; const s = 1 + 14 * r() ** 3; x.fillRect(r() * N, r() * N, s, s * (0.4 + r())); }
   x.strokeStyle = 'rgba(38,36,34,.6)'; for (let i = 0; i < 16; i++) { x.lineWidth = 0.4 + 0.9 * r(); x.beginPath(); let u = r() * N, v = r() * N; x.moveTo(u, v); for (let k = 0; k < 9; k++) x.lineTo(u += (r() - 0.5) * 60, v += (r() - 0.35) * 60); x.stroke(); }

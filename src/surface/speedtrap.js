@@ -37,8 +37,13 @@ export function createBox(low, office = 'Außenstelle Mars', colour = [1.6, 0.4,
   const add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = !low; g.add(m); return m; };
   const grey = new Mat({ color: 0x7d8580, ...pbr({ roughness: 0.6, metalness: 0.35 }) }), dark = new Mat({ color: 0x0b0d10, ...pbr({ roughness: 0.12, metalness: 0.2 }) });
   const B = THREE.BoxGeometry, C = THREE.CylinderGeometry;
-  add(mergeGeometries([at(new C(0.075, 0.075, 2.3, 16), 0, 0.75, 0), at(new C(0.2, 0.2, 0.05, 16), 0, 0.02, 0), at(new B(0.56, 0.86, 0.46), 0, 2.3, 0), at(new B(0.66, 0.05, 0.6), 0, 2.76, 0.03), at(new B(0.6, 0.03, 0.06), 0, 2.31, 0.24)]), grey);
-  add(mergeGeometries([at(new B(0.42, 0.26, 0.03), 0, 2.52, 0.232), at(new C(0.1, 0.1, 0.05, 24).rotateX(Math.PI / 2), 0, 2.1, 0.235)]), dark);
+  add(mergeGeometries([at(new C(0.075, 0.075, 2.3, 16), 0, 0.75, 0), at(new C(0.2, 0.2, 0.05, 16), 0, 0.02, 0), at(new B(0.56, 0.86, 0.46), 0, 2.3, 0), at(new B(0.66, 0.05, 0.6), 0, 2.76, 0.03), at(new B(0.6, 0.03, 0.06), 0, 2.31, 0.24), at(new C(0.1, 0.075, 0.14, 16), 0, 1.83, 0),
+    ...[[0, 2.66, 0.46, 0.02], [0, 2.38, 0.46, 0.02], [-0.22, 2.52, 0.02, 0.3], [0.22, 2.52, 0.02, 0.3]].map(([x, y, w, h]) => at(new B(w, h, 0.05), x, y, 0.24)), at(new THREE.TorusGeometry(0.112, 0.018, 12, 40), 0, 2.135, 0.245)]), grey);
+  add(mergeGeometries([at(new B(0.42, 0.26, 0.03), 0, 2.52, 0.232), at(new C(0.1, 0.1, 0.05, 32).rotateX(Math.PI / 2), 0, 2.135, 0.225),
+    // the door at the side, with its lock and hinges
+    ...[[2.67, 0.38, 0.006], [1.95, 0.38, 0.006]].map(([y, d, h]) => at(new B(0.004, h, d), 0.281, y, 0)), ...[-0.19, 0.19].map((z) => at(new B(0.004, 0.726, 0.006), 0.281, 2.31, z)), at(new C(0.016, 0.016, 0.012, 16).rotateZ(Math.PI / 2), 0.283, 2.31, 0.14)]), dark);
+  // the front lens, coated
+  add(at(new THREE.SphereGeometry(0.16, 32, 10, 0, Math.PI * 2, 0, 0.6).rotateX(Math.PI / 2), 0, 2.135, 0.116), new Mat({ color: 0x1c1430, ...pbr({ roughness: 0.05, metalness: 0.6 }) }));
   add(at(new THREE.PlaneGeometry(0.44, 0.11), 0, 1.93, 0.2335), new Mat({ map: canvasTexture(512, 128, (x) => {
     x.fillStyle = '#e9e6da'; x.fillRect(0, 0, 512, 128); x.fillStyle = '#1b1d20'; x.textAlign = 'center'; x.font = '700 50px system-ui, sans-serif'; x.fillText('ORDNUNGSAMT', 256, 60); x.font = '500 34px system-ui, sans-serif'; x.fillText(office, 256, 104);
   }) }));
