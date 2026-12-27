@@ -627,3 +627,11 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **A promise needs its own end, not any end.** `visit()` took the next landing for its own and heard nothing when somebody steered away. It now waits for the landing it was bound to, and `interrupted` names the visit.
 - **What may fail or come late needs a third state.** "Not there yet" was also the answer for a map that never comes (Saturn could not be landed on) and for a picture that arrives after the fields were sown (no crops). Failed is a state, and a late arrival plants again.
 - *Not covered:* a real graphics card, a real phone, frame rates; a train pushing a wreck and the sides of the bridges only in tests, not looked at in the page.
+
+## 2026-12-27 · LL-77: The nearest star is a bad speedometer (Claude)
+
+- **What:** flying by hand between the stars with Shift, the speed jumped up and down. The limit was the distance to the nearest star, looked up every tenth picture. Measured in the page (headless Chromium, 45,000 stars, 60 steps a second, three directions, 12 s each): 24 to 33 pictures per flight in which the ship lost more than a tenth of its speed, at worst nine tenths in one. Now 0 to 2, at worst a seventh.
+- **Looking the star up in every picture would have cured the jumps, not the swinging:** the distance to the nearest star is a sawtooth by nature. The pace now follows the distance to the eighth nearest, which says how crowded it is here (`src/galaxy/pace.js`), and a star brakes only when the nose points at it.
+- **What sets a speed should change as slowly as the speed is meant to.** A minimum over many things changes hands all the time; a rank further back, or a density, does not.
+- **Going through every star in every picture is not needed.** A list of those within four times that distance is exact until the ship has left its middle, and is made anew only then.
+- *Not covered:* a real graphics card, a phone, frame rates, how it feels in the hand.

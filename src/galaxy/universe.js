@@ -40,6 +40,7 @@ import { particleMaterial, pointScale } from './points.js';
 import { createRealSky } from './realsky.js';
 import { createEarthView } from './earthview.js';
 import { createShip } from './spaceship.js';
+import { createPace } from './pace.js';
 import { relUniforms } from './relativity.js';
 import { createSupernova } from './supernova.js';
 import { createExoplanets } from './exoplanets.js';
@@ -459,7 +460,7 @@ function setShip(on, near = false) {
     craft.on = true; course = null; cruiseFrom.copy(camera.position); controls.enabled = false; flyTo = null; flyDir = null;
     // among the planets the Solar system flies the ship (true sizes, cruise drive); further out the interstellar one
     if (near || (fadeNow > 0.5 && camera.position.distanceTo(sunWorld) / AU_KPC < TAKE)) enterLocalShip();
-    else { releaseSolar(); ensureToday(); ship.enter(camera.position, camera.quaternion); }
+    else { leftSystem = false; releaseSolar(); ensureToday(); ship.enter(camera.position, camera.quaternion); }
   } else if (craft.local === 'exo') {
     endTrip(); course = null; leaveExoShip(false); craft.on = false; ship.leave(); controls.enabled = true;
     const ahead = 1e-6; controls.target.copy(camera.position).add(ship.forward(tmpA).multiplyScalar(ahead)); camera.up.set(0, 1, 0);
@@ -637,7 +638,7 @@ function nearestHost() {
 function intoTheOpen(pos, carry, onCourse, keys) {
   ship.enter(pos, camera.quaternion, craft.drive === 'cruise' ? carry : undefined);
   for (const k of keys) ship.keys.add(k);
-  cruiseFrom.copy(pos); starCheck = 0;
+  cruiseFrom.copy(pos); starCheck = 0; leftSystem = true;
   if (onCourse && course) ship.aimAt(course.at); else course = null;
 }
 // the drive's state on arrival, for the planets' pilot: whatever the drive was, the cruise drive slows down from there
@@ -653,12 +654,30 @@ function carryIn() {
 let course = null, trip = null, trips = 0, starCheck = 0, starNear = null, viewFov = 45;
 const cruiseFrom = new THREE.Vector3(), prevPos = new THREE.Vector3();
 const starWorld = new THREE.Vector3(), courseV = new THREE.Vector3();
+let leftSystem = false;          // set out from a system at cruiseFrom: by hand, too, the ship gathers speed as it gets away
+// steered by hand, the stars round the ship set the pace: see pace.js (the Sun is not among the sky's own)
+let hostPlaces = null;
+const SUN_PLACE = [new Float32Array(3), 1];
+const pace = createPace(() => {
+  if (exo && !hostPlaces) hostPlaces = Float32Array.from(exo.hosts.filter((h) => !h.isSun).flatMap((h) => h.local));
+  return [...sky.starPlaces(), SUN_PLACE, ...(hostPlaces ? [[hostPlaces, hostPlaces.length / 3]] : [])];
+});
+let around = null, deepPace = Infinity; // what pace.js and deepview.js say, from this picture
+function lookAround(dt) {
+  if (!sky) { around = null; return; }
+  const dir = sceneToEq(ship.forward(starWorld).multiplyScalar(ship.ship.speed < 0 ? -1 : 1).toArray()); // (backwards, too)
+  const boost = ship.keys.has('ShiftLeft') || ship.keys.has('ShiftRight');
+  around = pace.look(camPc(), dir, boost);
+  // a star that only now appears, dead ahead, does not stop the ship at once (flying up to one, the drive slows by 8 per second at most)
+  const now = deep ? deep.pace(dir, boost) : Infinity;
+  deepPace = deepPace < Infinity ? Math.max(now, deepPace * Math.exp(-10 * dt)) : now;
+}
 // the speed limit between the systems (kpc/s): see journey.js
 function cruiseKpc(pos, target, boost) {
   if (pizza.flying) return pizza.limit(boost);
-  let near = pos.distanceTo(sunWorld), floor = 0;
-  if (starNear && sky) near = Math.min(near, pos.distanceTo(sky.world(starNear, starWorld)));
-  if (deep) near = Math.min(near, deep.pace() / 1000);      // (inside other galaxies, and between them)
+  let near = around ? (target ? around.nearest : Math.min(around.spacing, around.ahead)) / 1000 : pos.distanceTo(sunWorld), floor = 0;
+  if (leftSystem && !target) near = Math.min(near, pos.distanceTo(cruiseFrom) + TAKE * AU_KPC);
+  near = Math.min(near, deepPace / 1000);      // (inside other galaxies, and between them)
   if (sgr) {
     const d = pos.distanceTo(sky.world(sgr, starWorld)) - RS;
     if (d < near) { near = Math.max(d, 0); floor = 0.02 * RS; } // the last bit to the horizon can be crossed
@@ -2987,20 +3006,24 @@ function frame(now, xrFrame) {
   if (sight.on) earthInfo = earth.update(dtReal, sight.home ? sky.world(sight.home, tmpC) : sunWorld, !!sight.home);
   else if (craft.local === 'exo') { followExo(); orbit = 0; }
   else if (craft.on && !craft.local) {
-    if (sky && starCheck-- <= 0) { // the nearest star sets the pace between the systems
+    if (sky && starCheck-- <= 0) { // flying past a star with planets?
       starCheck = 10;
-      starNear = sky.nearestStar(sky.state.camLocal);
+      const close = PASSING / 206264.806, any = around?.nearest < close;
+      starNear = any ? sky.nearestStar(sky.state.camLocal, close) : null;
       // stars with planets are not always among the drawn ones, or stand at another measured distance there
-      const known = exo && nearestKnown(starNear?.dPc);
+      const known = any && exo && nearestKnown(starNear?.dPc ?? close);
       if (known) starNear = known;
       if (deep?.nearest && deep.nearest.dPc < (starNear?.dPc ?? Infinity)) starNear = { ...deep.nearest.star, local: deep.nearest.star.local, dPc: deep.nearest.dPc };
       passing = !course && starNear && starNear.dPc * 206265 < PASSING ? starNear.host ?? hostOfStar(starNear) : null;
     }
     prevPos.copy(camera.position);
+    lookAround(dtReal);
     shipInfo = ship.update(dtReal);
-    if (course?.it?.system || course?.it?.isSun) { // do not jump over the target between two frames
-      const c = course.at(tmpC).toArray(), hit = sweep(prevPos.toArray(), camera.position.toArray(), c, 0.98 * TAKE * AU_KPC);
-      if (hit !== null && hit > 0) { camera.position.lerpVectors(prevPos, camera.position, hit); ship.pos.copy(camera.position); }
+    // do not jump over the target between two frames, nor, by hand, over the star one flies at
+    const goalAt = course?.it?.system || course?.it?.isSun ? course.at(tmpC) : !course && around && craft.drive === 'cruise' ? sky.world({ local: around.star }, tmpC) : null;
+    if (goalAt) {
+      const c = goalAt.toArray(), hit = sweep(prevPos.toArray(), camera.position.toArray(), c, 0.98 * TAKE * AU_KPC);
+      if (hit !== null && hit > 0) { camera.position.lerpVectors(prevPos, camera.position, hit); ship.pos.copy(camera.position); if (!course) exoCheck = 14; }
     }
     rel.uBeta.value = pizza.step(dtReal) ?? shipInfo.viewBeta; // the ship flies along its nose, which is -z in view space (the uniform's default)
     orbit = 0;

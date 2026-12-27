@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { cruiseLimit, cruiseSpeed, glideStep, sweep } from '../src/galaxy/journey.js';
+import { ASIDE, CROWD, aheadDistance, createPace } from '../src/galaxy/pace.js';
 import * as g from '../src/galaxy/gravity.js';
 import { SGR_A } from '../src/galaxy/blackhole.js';
 import { beltsOf, moonsOf, MEASURED } from '../src/galaxy/debris.js';
@@ -106,4 +107,44 @@ test('a visit is answered by its own landing: not by another one, and not after 
   const sirius = api.visit('Sirius'); await soon(); emit('interrupted', { name: 'x', trip: 2 }); emit('arrive', { name: 'Sirius', trip: 3 }); emit('land', { body: 'Sirius b', system: 'Sirius' }); assert.equal((await sirius).body, 'Sirius b');
   const lost = api.visit('Altair'); await soon(); emit('land', { body: 'Mars', system: 'Sun' }); await assert.rejects(lost, /ended on Mars/);
   const tear = api.visit('tear'); await soon(); emit('arrive', { name: 'tear', trip: 9 }); assert.equal((await tear).trip, 9);
+});
+
+// a cloud of stars, always the same one: 0.14 per cubic parsec, as round the Sun
+function starCloud(half = 40) {
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), n = Math.round(0.14 * (2 * half) ** 3);
+  return Float32Array.from({ length: 3 * n }, () => (2 * rnd() - 1) * half);
+}
+test('steered by hand between the stars with Shift, the speed does not jump', () => {
+  const pos = starCloud(), n = pos.length / 3, pace = createPace(() => [[pos, n]]), dt = 1 / 60;
+  for (const dir of [[1, 0, 0], [0.6, 0.8, 0], [0, -0.6, 0.8]]) {
+    const at = dir.map((x) => -25 * x); let v = 0, before = 0, worst = 1, lo = Infinity, hi = 0;
+    for (let i = 0; i < 180; i++) {
+      const p = pace.look(at, dir, true);
+      v = cruiseSpeed(v, 1, cruiseLimit({ near: Math.min(p.spacing, p.ahead), boost: true }), dt);
+      for (let k = 0; k < 3; k++) at[k] += v * dt * dir[k];
+      if (i > 60) { worst = Math.min(worst, v / before); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+      before = v;
+    }
+    assert.ok(worst > 0.85, `a frame at ${worst} of the speed before`); assert.ok(hi / lo < 4, `${lo} to ${hi} pc/s`);
+  }
+});
+test('the pace: the short list says the same as going through every star, and is rarely made anew', () => {
+  const pos = starCloud(20), n = pos.length / 3, pace = createPace(() => [[pos, n]]), dir = [0.6, 0, 0.8];
+  for (let i = 0; i < 300; i++) {
+    const at = [-9 + 0.036 * i, 1, -12 + 0.048 * i], p = pace.look(at, dir), all = [];
+    let ahead = Infinity;
+    for (let j = 0; j < n; j++) { const d = [0, 1, 2].map((k) => pos[3 * j + k] - at[k]), r = Math.hypot(...d); all.push(r); ahead = Math.min(ahead, aheadDistance(r, ...d, dir)); }
+    all.sort((a, b) => a - b);
+    near(p.nearest, all[0], 1e-9); near(p.spacing, all[CROWD - 1], 1e-9);
+    if (ahead <= p.spacing) near(p.ahead, ahead, 1e-9); else assert.ok(p.ahead > p.spacing);
+  }
+  assert.ok(pace.scans < 12, `${pace.scans} scans`);
+});
+test('a star the nose points at counts with its real distance, one beside or behind does not', () => {
+  assert.equal(aheadDistance(2, 2, 0, 0, [1, 0, 0]), 2);
+  near(aheadDistance(2, 0, 2, 0, [1, 0, 0]), 2 * (1 + ASIDE), 1e-12);
+  assert.ok(aheadDistance(2, -2, 0, 0, [1, 0, 0]) > aheadDistance(2, 0, 2, 0, [1, 0, 0]));
+  assert.equal(aheadDistance(0, 0, 0, 0, [1, 0, 0]), 0);
+  const p = createPace(() => [[Float32Array.of(5, 0, 0), 1]]).look([0, 0, 0], [1, 0, 0]);  // fewer stars than CROWD
+  assert.equal(p.spacing, Infinity); assert.equal(p.ahead, 5); assert.deepEqual(p.star, [5, 0, 0]);
 });
