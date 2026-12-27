@@ -158,7 +158,7 @@ const WALL = /* glsl */`
     }
   }
   // what is behind the opening: glass that shows the sky or the house opposite, curtains, blinds; frames in front of it
-  float rise = 0.5 + 0.5 * reflect(-V, faceN).y, fres = pow(1.0 - max(dot(V, faceN), 0.0), 4.0), lit = step(sort == 4.0 ? 0.9 : 0.72, dice); vec3 R = reflect(-V, faceN), sky = mix(vec3(0.05, 0.05, 0.045), vec3(0.34, 0.41, 0.5), smoothstep(0.42, 0.62, rise + 0.05 * svn(vWP.xz * 0.3 + vWP.y * 0.4)));
+  float rise = 0.5 + 0.5 * reflect(-V, faceN).y, fres = pow(1.0 - clamp(dot(V, faceN), 0.0, 1.0), 4.0), lit = step(sort == 4.0 ? 0.9 : 0.72, dice); vec3 R = reflect(-V, faceN), sky = mix(vec3(0.05, 0.05, 0.045), vec3(0.34, 0.41, 0.5), smoothstep(0.42, 0.62, rise + 0.05 * svn(vWP.xz * 0.3 + vWP.y * 0.4)));
   vec3 glass = mix(vec3(0.022, 0.024, 0.026) * (0.6 + 0.8 * dice2), sky, 0.16 + 0.75 * fres); float dim = 1.0;
   if (sort < 3.5 && shop + door < 0.5) {
     float cloth = step(0.4, dice2) * smoothstep(0.32, 0.4, abs(q.x) / hw + 0.05 * sin(q.x * 45.0)); glass = mix(glass, vec3(0.36, 0.35, 0.33) * (0.75 + 0.25 * sin(q.x * 60.0) * close), cloth * 0.75 * (1.0 - fres));
