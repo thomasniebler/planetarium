@@ -81,3 +81,7 @@ export function views({ right, up, back, tx, ty }, b) {
   const sides = [around(f, Y), around(s, Y), around(neg(s), Y), around(Y, neg(f)), around([0, -1, 0], f), around(neg(f), Y)];
   return sides.filter((o) => seen.some((d) => { const z = dot(d, o.f); return z > 0 && Math.abs(dot(d, o.r)) < z * 1.12 && Math.abs(dot(d, o.u)) < z * 1.12; })).map((o) => ({ ...o, tx: EDGE, ty: EDGE }));
 }
+
+export function supportsWarp(extensions) {
+  return extensions.has('EXT_color_buffer_float') || extensions.has('EXT_color_buffer_half_float');
+}
