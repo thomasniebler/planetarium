@@ -31,6 +31,10 @@ export function field(x, low) {
   const halo = neighbourhood(x), core = halo[13], count = low ? 9000 : 28000;
   const positions = new Float32Array(count*3), colors = new Float32Array(count*3);
   const rand = randomStream(core.seed);
+  // One stream per absolute cell. Emit complete rounds so every cell owns
+  // the same number of stars, including at the LOW prefix boundary.
+  const streams = halo.map(cell => randomStream(cell.seed ^ 0x51af29d3));
+  const size = 368;
   for (let i=0; i<count; i++) {
     const r = Math.pow(rand(), 1.45), a = (i%core.arms)*2*Math.PI/core.arms + 5*r + rand()**3*1.6 + core.hue*5;
     const u = r*Math.cos(a), v = r*Math.sin(a), t = (rand()-.5)*(.12 + .25*(1-r)**8);
@@ -38,9 +42,20 @@ export function field(x, low) {
     const b = .3 + rand()*.7;
     colors.set([b*(1-r*.82),b*(.74-r*.23),b*(.36+r*1.1)],i*3);
     if (i%5 === 0) {
-      const cell = halo[(i/5)%27], j = i*3;
-      for(let d=0;d<3;d++) positions[j+d] = (rand()-.5)*1100 + cell.centre[d]*120;
-      colors.set([.65*b,.82*b,b],j);
+      // Keep the spiral stream aligned with the original v1 field.
+      rand(); rand(); rand();
+      const slot = i/5;
+      // The first 1800 slots hold 66 full rounds. Leave the remainder
+      // as spiral points before starting the extra high-detail rounds.
+      const start = slot < 1800 ? 0 : 1800;
+      const available = start === 0 ? 1800 : count/5-start;
+      const local = slot-start;
+      if (local >= available-available%27) continue;
+      const k = local%27, next = streams[k];
+      const dx = Math.floor(k/9)-1, dy = Math.floor(k/3)%3-1, dz = k%3-1;
+      positions.set([(dx+next()-.5)*size, (dy+next()-.5)*size, (dz+next()-.5)*size], i*3);
+      const light = .3 + next()*.7;
+      colors.set([.65*light,.82*light,light],i*3);
     }
   }
   return { x, core, positions, colors };

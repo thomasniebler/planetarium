@@ -24,3 +24,18 @@ test('revisit and detail levels preserve the generated field with fixed budgets'
   assert.ok(b.positions.every(Number.isFinite));
   assert.notDeepEqual(a.core,field(19,true).core);
 });
+
+test('shared background stars survive a local-origin change at both detail levels', () => {
+  for (const low of [true, false]) for (const x of [-999999, -1, 999998]) {
+    const a = field(x, low), b = field(x+1, low);
+    const offset = n => 15*(n < 1782 ? n : n+18);
+    for (let round=0; round<(low ? 66 : 206); round++) {
+      for (let k=0; k<18; k++) {
+        const i = offset(round*27+k+9), j = offset(round*27+k);
+        assert.ok(Math.abs(a.positions[i]-368-b.positions[j]) < .0001);
+        for (const d of [1,2]) assert.equal(a.positions[i+d], b.positions[j+d]);
+        for (const d of [0,1,2]) assert.equal(a.colors[i+d], b.colors[j+d]);
+      }
+    }
+  }
+});
