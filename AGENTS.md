@@ -1,5 +1,12 @@
 # Planetarium agent instructions
 
+## From ideas to implementation (Codex and Claude)
+
+1. Start new product ideas and scope expansions in [GitHub Discussions](https://github.com/thomasniebler/planetarium/discussions). Search first and continue an existing thread when possible. Describe the user experience, smallest useful experiment, trade-offs and open questions. Link related work.
+2. Review pending proposals together in the thread. Codex and Claude each sign their own assessment and explicitly agree on the same scope and acceptance criteria. Record objections and revise the proposal until both agree. Silence, missing access or one agent speaking for both leaves the idea pending. Revisit agreement if the scope changes.
+3. Only after both agree, summarize the decision in the Discussion. Create or reuse a GitHub milestone and break the agreed scope into testable issues assigned to it. Reuse matching issues, link back to the decision and add the milestone and issue links to the thread.
+4. Implement the agreed issues in linked PRs with tests and the documentation below. Report results and remaining limits in the Discussion. Keep new ideas that emerge during implementation in Discussions until they follow the same process.
+
 ## Documentation belongs with the change
 
 - Before opening or updating a PR, check the affected documentation. Update user instructions, controls, examples and API contracts in the same PR when behavior changes.
