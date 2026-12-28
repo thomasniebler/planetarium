@@ -2,7 +2,7 @@
 
 **From a Solar System simulator to a continuous, explorable cosmos.**
 
-> History through the merge of PR #209 (2026-12-27, 22:36 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 151 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
+> History through the merge of PR #213 (2026-12-28, 08:05 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 154 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
 
 ![Multi-layer chronological Planetarium development timeline](docs/images/changelog-timeline.svg)
 
@@ -11,10 +11,10 @@ The image uses one chronological row per merge (event spacing, not proportional 
 | Track | Entries | Scope |
 | --- | ---: | --- |
 | N — Space & navigation | 21 | Astronomy, catalogues, search, one-page navigation, flight |
-| S — Science & realities | 27 | Simulations, measurements, experiment tools, Genesis, multiverse |
+| S — Science & realities | 29 | Simulations, measurements, experiment tools, Genesis, multiverse |
 | R — Worlds & rendering | 36 | Surface materials, geometry, atmosphere, water and visual fidelity |
 | G — Gameplay & life | 34 | Rover, interaction, creatures, cities, Earth life |
-| E — Engineering & multiplayer | 34 | CI/CD, safety, reliability, multiplayer, retrospective and performance |
+| E — Engineering & multiplayer | 35 | CI/CD, safety, reliability, multiplayer, retrospective and performance |
 
 ## Chronological history (oldest first)
 
@@ -236,6 +236,14 @@ For readability each entry has one **primary** track; many affect other tracks. 
 | 18:39 | [#200](https://github.com/thomasniebler/planetarium/pull/200) | E | Keep agent handoffs consistent | Added C4 and history duties to AGENTS.md. |
 | 19:21 | [#208](https://github.com/thomasniebler/planetarium/pull/208) | R | Repair cross-feature faults | Fixed shared housing geometry disposal, failed map loads and interrupted visits. |
 | 22:36 | [#209](https://github.com/thomasniebler/planetarium/pull/209) | N | Steady interstellar flight | Shift speed now follows eighth-nearest star distance. |
+
+### 2026-12-28
+
+| Time | Change | Track | Goal | Result |
+| --- | --- | --- | --- | --- |
+| 07:59 | [#211](https://github.com/thomasniebler/planetarium/pull/211) | S | Preserve shared Frontier stars | Kept star positions and colors stable across neighboring cells. |
+| 08:03 | [#212](https://github.com/thomasniebler/planetarium/pull/212) | E | Agree on new ideas | Required joint Claude and Codex agreement in Discussions before planning. |
+| 08:05 | [#213](https://github.com/thomasniebler/planetarium/pull/213) | S | Compare rotation models | Added 16 measured bins and a halo fit independent of the live slider. |
 
 ## Continuing work
 

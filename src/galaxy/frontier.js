@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { randomStream } from './frontier-sector.js';
+import { sectorLoader } from './frontier-loader.js';
 import './frontier.css';
 
 const records = [
@@ -106,7 +107,8 @@ export function expedition({ renderer, low, exit, ship }) {
     map,vertexColors:true,size:3.5,depthWrite:false,transparent:true,blending:T.AdditiveBlending }));
   scene.add(stars);
   let reviewing=false;
-  let current, worker, flight, active = -1, found, clock = 0, scan = -10, busy = true;
+  const loader = sectorLoader();
+  let current, flight, active = -1, found, clock = 0, scan = -10, busy = true;
   const origin = V(0,0,0), temp = new T.Object3D();
   function frameRing(core) {
     const rand = randomStream(core.seed);
@@ -171,19 +173,8 @@ export function expedition({ renderer, low, exit, ship }) {
   function load(x) {
     busy=true; orbit.enabled=false; flight=null; action.disabled=true;
     title.textContent='Charting sector '+x+'…';
-    worker?.terminate();
-    let job;
-    try {
-      job=worker=new Worker(new URL('./frontier-worker.js',import.meta.url),{type:'module'});
-    } catch {
-      msg.textContent='Sector unavailable. Return and try again.';
-      return;
-    }
-    job.onerror=()=>{ if(job===worker) msg.textContent='Sector unavailable. Return and try again.'; };
-    job.onmessage=({data})=>{
-      if(job!==worker)return;
-      job.terminate(); worker=null;
-      current=data; busy=false; found=new Set(); scan=-10;
+    loader.load({x,low}, data=>{
+      current={x:data.x,core:data.core}; busy=false; found=new Set(); scan=-10;
       stars.geometry.dispose(); stars.geometry=new T.BufferGeometry();
       stars.geometry.setAttribute('position',new T.BufferAttribute(data.positions,3));
       stars.geometry.setAttribute('color',new T.BufferAttribute(data.colors,3));
@@ -192,8 +183,12 @@ export function expedition({ renderer, low, exit, ship }) {
       for(const [i,m] of markers.entries()){m.beacon.material.color.setHex(0xffbd63);m.button.textContent=sites[i];}
       camera.position.copy(overview()).multiplyScalar(1.8);orbit.target.copy(origin);fly(-1);
       $('[data-act=prev]').disabled=x<=-999999; $('[data-act=next]').disabled=x>=999999;
-    };
-    job.postMessage({x,low});
+    }, ()=>{
+      title.textContent='Sector unavailable';
+      msg.textContent='Return and try again.';
+      $('[data-act=prev]').disabled=$('[data-act=next]').disabled=true;
+      $('[data-act=exit]').focus();
+    });
   }
   function act(key) {
     if(key==='exit') {exit();return;}
@@ -261,7 +256,7 @@ export function expedition({ renderer, low, exit, ship }) {
       }
     },
     close(){
-      worker?.terminate(); worker=null; orbit.dispose();
+      loader.cancel(); orbit.dispose();
       window.removeEventListener('keydown',keys,true);
       document.body.classList.remove('expedition-active');
       renderer.domElement.classList.remove('expedition-canvas'); root.close(); root.remove();

@@ -1,6 +1,6 @@
 # Planetarium — architecture
 
-C4 views of the **as-built** system, checked against main at `7bb1aaf1e4d3`. No new application pages. This is a navigable documentation set; diagrams are the primary artifact. Dashed edges mean optional, deferred or not wired, as labelled.
+C4 views of the **as-built** system, originally checked at `7bb1aaf1e4d3`. Frontier and rotation comparison reviewed against `ebee756a85e5` and this change. No new application pages. This is a navigable documentation set; diagrams are the primary artifact. Dashed edges mean optional, deferred or not wired, as labelled.
 
 | Level | View | Question |
 | --- | --- | --- |
@@ -13,6 +13,8 @@ C4 views of the **as-built** system, checked against main at `7bb1aaf1e4d3`. No 
 | C4 | [07 · Reality code zoom](07-reality-code.md) | How do identities, forks and navigation transactions work? |
 | Runtime | [08 · Deployment](08-deployment.md) | How do main, browser and host run together? |
 | Evolution | [09 · Boundaries and target](09-evolution.md) | What exists versus what is still proposed? |
+
+[Release checks and device runs](../release-checks.md) · [Frontier lifecycle](03-browser.md#frontier-lifecycle) · [Rotation comparison](05-research.md#rotation-comparison)
 
 Related: [Changelog](../../CHANGELOG.md) · [Lessons learned](../lessons-learned.md) · [Fifth Axis](../fifth-axis.md) · [Performance](../live-performance.md).
 

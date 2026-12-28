@@ -2,12 +2,13 @@
 
 Open **Search → Frontier** or [start the expedition](https://planetarium.thomas-niebler.de/?frontier). This fictional expedition uses the existing renderer and ship. The main frame loop resumes on Return or Escape.
 
-Pick Dock, Relay or Archive to approach. Drag to orbit and pinch, scroll or use W/S to move closer or farther. Scan each site to recover a record. The three scans light the missing arc. Use the arrows to visit another sector. A new visit resets the scans.
+Pick Dock, Relay or Archive to approach. Drag to orbit and pinch, scroll or use W/S to move closer or farther. Scan each site to recover a record. The three scans light the missing arc. Use the arrows to visit another sector. A new visit resets the scans. If a sector fails to load, choose Return or press Escape and reopen Frontier.
 
 ```mermaid
 flowchart LR
   UI[Search or deep link] --> F[Expedition]
-  F --> W[One worker per sector change]
+  F --> L[Sector loader]
+  L --> W[One worker per sector change]
   W --> H[27 seeded cell descriptors]
   H --> P[9k or 28k points]
   P --> F
