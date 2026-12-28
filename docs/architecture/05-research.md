@@ -53,6 +53,19 @@ sequenceDiagram
   P->>W: Cancel / supersede
 ```
 
-Research runs in bounded model domains. The window API and CLI reuse model functions; a worker is an execution context, not a separate service. Genesis and synthetic transits are distinct from the real catalogue. The Life of the Sun is the exception: it changes the live scene on purpose, from a reset to today and back to one ([details](../sun-life.md)). F0 is merged but does not yet create a playable alternate world.
+Research runs in bounded model domains. The window API and CLI reuse model functions; a worker is an execution context, not a separate service. Genesis and synthetic transits are distinct from the real catalogue. The Life of the Sun is the exception: it changes the live scene on purpose, from a reset to today and back to one ([details](../sun-life.md)). F0 stores the graph. [F1 and F3](09-evolution.md) use it for playable destinations.
 
 Sources: [scenarios](../scenarios.md), [ensemble](../ensemble.md), [Genesis](../genesis.md), [civilizations](../civilizations.md), [reality contract](../reality-contract.md), [experiment panel](../../src/solar/experiment-panel.js).
+
+## Rotation comparison
+
+```mermaid
+flowchart TD
+  Model[Current mass parameters] --> Ref[Copy with halo multiplier 1]
+  Ref --> Fit[Fit one nonnegative halo scale]
+  Data[16 measured bins] --> Fit
+  Fit --> Chart[Plot and residuals]
+  Fit --> API[Numeric API result]
+```
+
+[Fit](../../src/galaxy/rotation-fit.js) minimizes unweighted squared errors in velocity squared. [Plot](../../src/galaxy/rotcurve.js) and `planetarium.rotationCurve('compare')` report residuals in km/s. The fitted scale stays local to the comparison.

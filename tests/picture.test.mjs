@@ -36,3 +36,11 @@ test('the guard lowers the resolution of a slow device, not of one held at 30, a
   const g = createGuard(); assert.equal(g.tick(5000), false);
   for (let k = 0; k < 40; k++) g.tick(50); let hits = 0; for (let k = 0; k < 600; k++) hits += g.tick(16); assert.equal(hits, 0);
 });
+
+test('unwatched views reset consecutive slow windows and the partial window', () => {
+  const guard = createGuard();
+  for (let i=0; i<119; i++) assert.equal(guard.tick(50), false);
+  guard.rest();
+  for (let i=0; i<119; i++) assert.equal(guard.tick(50), false);
+  assert.equal(guard.tick(50), true);
+});

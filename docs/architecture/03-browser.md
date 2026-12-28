@@ -52,3 +52,19 @@ stateDiagram-v2
 The state chart is a conceptual view of mode/transition ownership, not a literal state-machine API. The Solar layer uses its own precise coordinates/camera; the orchestrator shares the renderer and reconciles ownership. Ground preparation is asynchronous and mode transitions cancel pending landings.
 
 Sources: [orchestrator](../../src/galaxy/universe.js), [Solar](../../src/solar/system.js), [clocks](../../src/galaxy/clocks.js), [startup](../../src/galaxy/startup.js), [API](../../src/api.js), [graphics](../../src/common/gfx.js).
+
+## Frontier lifecycle
+
+```mermaid
+stateDiagram-v2
+  [*] --> Main
+  Main --> Loading: enter expedition
+  Loading --> Ring: current worker returns buffers
+  Ring --> Loading: change sector
+  Loading --> Failed: spawn, send or receive fails
+  Failed --> Main: Return or Escape
+  Loading --> Main: cancel and exit
+  Ring --> Main: exit
+```
+
+[Universe](../../src/galaxy/universe.js) keeps the renderer and ship. The [loader](../../src/galaxy/frontier-loader.js) detaches handlers and terminates the worker before delivering its result. Only the active job may commit. [Frontier](../../src/galaxy/frontier.js) replaces and disposes the previous star geometry on success. Exit cancels pending work, releases local scene resources and controls, then restores focus and frame timing.

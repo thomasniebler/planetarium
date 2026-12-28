@@ -642,3 +642,7 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **Rule: what is compared with measurements gets a model of its own,** built from the defaults (`reference` in `src/galaxy/rotation-fit.js`), not the live object a visitor can turn. The test with invented data passed all the same, because it never touched the real potential: test the fit once with the production model at the ends of every slider.
 - **Trap: `hidden` loses against `display: flex`** in our own style sheet. The old legend stayed and named colours that now meant something else.
 - *Not covered:* a real graphics card. On phones the chart is hidden, as before.
+
+## 2026-12-28 · LL-79 · A worker can fail before its first reply
+
+Frontier caught constructor failures but sent the request outside the try block. A synchronous send exception could leave a mounted modal without a returned controller. The error handler also retained the failed worker until exit. Keep cancellation, handler removal and termination in one place. Test a throwing send, both receive errors and callbacks queued before exit ([tests](../tests/frontier-loader.test.mjs)). These fake workers verify ownership only. Browser GPU reclamation still needs a device run.
