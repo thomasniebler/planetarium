@@ -692,7 +692,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     for (let o = 0; o < NO; o++) { oddDisp[3 * o] = T[3 * o] * U; oddDisp[3 * o + 1] = T[3 * o + 2] * U; oddDisp[3 * o + 2] = -T[3 * o + 1] * U; }
     for (let i = 0; i < N; i++) {
       if (sim.isMoon[i]) continue;
-      const q = twin?.has[i] ? twin.pos : p;
+      const q = twin?.has?.[i] ? twin.pos : p;
       disp[3 * i] = q[3 * i] * U; disp[3 * i + 1] = q[3 * i + 2] * U; disp[3 * i + 2] = -q[3 * i + 1] * U;
     }
     // a planet's whole moon system is magnified about the planet, together with the planet itself
