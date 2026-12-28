@@ -1,4 +1,4 @@
-import { bins, compare } from './rotation-fit.js';
+import { bins, compare, reference } from './rotation-fit.js';
 // Rotation curve chart: circular speed vs radius, total and per component (bulge, disks, dark-matter halo).
 // Canvas 2D, legend above, hover crosshair with a tooltip, dashed marker at the Sun's radius.
 import { KMS } from './units.js';
@@ -53,8 +53,9 @@ export function rotationCurve(root, P, sunR) {
     };
     report.hidden=!toggle.checked;
     if (toggle.checked) {
-      const {scale,baseline,fitted}=compare(speed);
-      const fit=r=>Math.hypot(speed(r,3),Math.sqrt(scale)*speed(r,4));
+      const base=reference(P);      // not the live halo: the simulation's own dark matter control must not change the fit
+      const {scale,baseline,fitted}=compare(base);
+      const fit=r=>Math.hypot(base(r,3),Math.sqrt(scale)*base(r,4));
       line(3,'#ffa557',2); line(7,'#60eaca',2,fit);
       bins.forEach(([r,v],i)=>{
         ctx.strokeStyle='#bbb'; ctx.beginPath(); ctx.moveTo(X(r),Y(v-fitted.delta[i])); ctx.lineTo(X(r),Y(v)); ctx.stroke();
@@ -88,5 +89,15 @@ export function rotationCurve(root, P, sunR) {
   canvas.addEventListener('pointerleave', () => { hoverR = null; draw(); });
   draw();
   let lastR = -1;
-  return { draw, tick() { const r = sunR(); if (Math.abs(r - lastR) > 0.05) { lastR = r; draw(); } } };
+  return {
+    draw,
+    compare(on) { if (toggle.checked !== on) { toggle.checked = on; toggle.onchange(); } },
+    // what the comparison says, as plain numbers, for window.planetarium; null while it is off
+    get fit() {
+      if (!toggle.checked) return null;
+      const { scale, baseline, fitted } = compare(reference(P));
+      return { bins: bins.length, haloMass: scale, rmsKmS: { visible: baseline.rms, withHalo: fitted.rms }, residualsKmS: bins.map(([kpc], i) => ({ kpc, visible: baseline.delta[i], withHalo: fitted.delta[i] })) };
+    },
+    tick() { const r = sunR(); if (Math.abs(r - lastR) > 0.05) { lastR = r; draw(); } },
+  };
 }

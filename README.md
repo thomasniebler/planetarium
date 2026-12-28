@@ -485,6 +485,11 @@ URL options: `?walk` (start on foot in Würzburg; `?walk=28,86.9`: anywhere on t
 - The Sun is integrated alongside, starting from its real position and velocity, so you can follow its ~240-million-year orbit.
 - Tweak dark matter, bar and spiral strength live (*Milky Way* panel). The rotation curve shows how much of the orbital
   speed comes from stars and how much from dark matter. Set dark matter to 0 and watch the outer disk fly apart.
+- **Compare the curve with measurements:** tick *Compare with Eilers et al., Table 1* below the rotation curve. White squares are
+  16 of the 38 measured speeds ([Eilers et al. 2019](https://arxiv.org/abs/1810.09466): every second one from 5.3 to 20.3 kpc), orange is the visible matter
+  alone, mint is visible matter plus a halo whose mass is fitted. The one free number is the halo's mass, as a multiple of the model's own; its shape and the visible
+  matter are kept as they are, and the errors of the measurements are not weighted. The fit belongs to the chart: it changes nothing in the simulation, and
+  *Dark matter ×* does not change the fit.
 - The simulation runs in Web Workers. It settles for 250 Myr before "today" so the bar and arms are already in place.
   It runs on the galaxy clock, together with the Local Group simulation.
 

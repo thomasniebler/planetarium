@@ -101,6 +101,7 @@ body.startup-failed #top { z-index: 6; }
 #curve { width: 300px; }
 .rc-title { color: #f0efec; font-size: 12px; margin-bottom: 4px; }
 .rc-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; color: #c3c2b7; font-size: 11px; margin-bottom: 4px; }
+.rc-legend[hidden] { display: none; }
 .rc-legend i, .rc-tip i { display: inline-block; width: 10px; height: 2px; margin-right: 4px; vertical-align: middle; border-radius: 1px; }
 .rc-plot { position: relative; }
 .rc-tip { position: absolute; top: 4px; display: none; width: 140px; padding: 5px 7px; font-size: 11px; color: #c3c2b7;

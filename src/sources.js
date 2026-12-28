@@ -77,6 +77,7 @@ export const SOURCES = [
     { name: 'Meteor showers: Meteor Shower Calendar 2026', by: 'International Meteor Organization', url: 'https://www.imo.net/' },
     { name: 'Satellite swarm: scenarios and clustering algorithms', by: 'T. Niebler, Clusteralgorithmen für Multisatellitensysteme, Würzburg 2011' },
     { name: 'The Moon’s path and eclipses', by: 'Jean Meeus, Astronomical Algorithms, 2nd edition' },
+    { name: 'Measured rotation curve of the Milky Way', by: 'Eilers et al. 2019, ApJ 871, 120', url: 'https://arxiv.org/abs/1810.09466' },
     { name: 'Stars round the black hole', by: 'Gillessen et al. 2017, ApJ 837, 30', url: 'https://doi.org/10.3847/1538-4357/aa5c41' },
     { name: 'Colliding planets', by: 'Leinhardt & Stewart 2012, ApJ 745, 79', url: 'https://doi.org/10.1088/0004-637X/745/1/79' },
     { name: 'Terraforming Mars: how much carbon dioxide there is', by: 'Jakosky & Edwards 2018, Nature Astronomy 2, 634', url: 'https://doi.org/10.1038/s41550-018-0529-6' },
