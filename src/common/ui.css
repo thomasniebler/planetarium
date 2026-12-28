@@ -442,6 +442,32 @@ body.sun-life #dock :is(#gravity, .facts, #credits, #curve) { display: none; }
   body.touch.sun-life #touch { display: none; }
 }
 
+/* two realities in one sky (src/solar/realities-panel.js) */
+#realities { width: min(360px, 100%); box-sizing: border-box; max-height: calc(100dvh - 190px); overflow: auto; font-variant-numeric: tabular-nums; border-color: rgba(199,155,255,.45); }
+#realities[hidden], #realities [hidden] { display: none; }
+#realities header { display: flex; justify-content: space-between; align-items: center; }
+#realities p { margin: 4px 0; }
+#realities i, #realities summary { color: #c79bff; font-style: normal; }
+#realities button { font: inherit; color: var(--ink); background: #2a1f40; border: 1px solid #7d5fb0; border-radius: 6px; padding: 4px 8px; min-height: 32px; cursor: pointer; touch-action: manipulation; }
+#realities .tr-x { font-size: 18px; line-height: 1; min-width: 34px; }
+#realities .tr-row { display: flex; gap: 10px; align-items: center; margin: 6px 0; }
+#realities input { flex: 1; min-width: 0; height: 32px; margin: 0; accent-color: #c79bff; touch-action: pan-x; }
+#realities .tr-gain { flex: none; color: #ffcf8a; }
+#realities .tr-when b, #realities .tr-apart b { color: var(--ink-strong); font-size: 17px; font-weight: 600; }
+#realities .tr-apart b { display: block; }
+#realities .tr-gains { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 8px; color: var(--ink-2); }
+#realities .tr-gains [aria-pressed=true] { background: #7d5fb0; color: #fff; }
+#realities summary { cursor: pointer; padding: 6px 0; }
+#realities dl { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; margin: 0; }
+#realities dt { color: var(--ink-2); font-size: 11px; }
+#realities dd { margin: 0; }
+body.realities :is(#help, #guide) { display: none; }
+body.realities #dock :is(#gravity, .facts, #credits, #curve, #oops, #table-buttons) { display: none; }
+@media (max-width: 700px) {
+  #realities { width: auto; max-height: 48dvh; }
+  body.touch.realities #touch { display: none; }
+}
+
 /* the lateral drive (src/galaxy/lateral.js) and the neighbouring universe it shows */
 :is(#lateral, #histories) { position: fixed; z-index: 21; top: 138px; left: 16px; width: min(360px, calc(100vw - 32px)); max-height: calc(100vh - 156px); overflow: auto; box-sizing: border-box; padding: 10px 14px 12px;
   color: var(--ink); background: #150f22ec; border: 1px solid #7d5fb0; border-radius: 10px; }

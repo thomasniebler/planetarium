@@ -1,11 +1,13 @@
 // The neighbouring Solar system, faintly drawn over this one while the lateral drive is on: orbits, and a ring where each
 // body would be. Only lines and names; no second set of globes. Half way there it is half way moved, which is a picture,
 // not physics: nothing lies between two neighbours.
+// The same rings also stand for the other one of two realities (realities.js): then with a trail of the last days.
 import * as THREE from 'three';
 import { BODIES, G0 } from '../bodies.js';
 import { orbitOf } from '../physics.js';
+import { TRACKED, placeOn } from './realities.js';
 
-const SEG = 128, COLOR = 0xc79bff;
+const SEG = 128, COLOR = 0xc79bff, TRAIL = 60; // days
 const JUPITER = BODIES.findIndex((b) => b.name === 'Jupiter');
 const shown = BODIES.map((b, i) => i).filter((i) => i > 0 && !BODIES[i].guest && (!BODIES[i].parent || BODIES[i].parent === 'Jupiter'));
 
@@ -49,6 +51,7 @@ export function createGhost({ scene, labelRoot, U }) {
       it.line.geometry.attributes.position.needsUpdate = true;
     }
   }
+  const span = (it, n) => it.line.geometry.setDrawRange(0, n);
   const hide = () => { group.visible = false; pair = null; items.forEach((it) => { it.label.style.display = 'none'; }); };
   return {
     // home, there: states from parallel.js; a: how far the cursor is on its way (0 to 1)
@@ -58,12 +61,24 @@ export function createGhost({ scene, labelRoot, U }) {
         pair = there;
         for (const it of items) {
           const place = (s) => (s.alive[it.i] ? [0, 1, 2].map((k) => s.pos[3 * it.i + k] - s.pos[k]) : null);
-          it.p = place(home); it.q = place(there);
+          span(it, SEG + 1); it.p = place(home); it.q = place(there);
           it.label.textContent = it.q ? `${BODIES[it.i].name} there` : 'gone there'; it.label.classList.toggle('gone', !it.q);
           it.a = it.p && orbitPoints(home, it.i); it.b = it.q && orbitPoints(there, it.i);
         }
       } else if (a === alpha && group.visible) return;
       alpha = a; group.visible = true; draw();
+    },
+    // the other reality on that day, its distance from this one drawn `gain` times as long
+    track(tracks, day, gain) {
+      pair = null; alpha = 1; group.visible = true; lineMat.opacity = 0.75;
+      for (const it of items) {
+        const b = TRACKED.indexOf(BODIES[it.i].name); it.line.visible = false; it.at = it.p = it.q = null; if (b < 0) continue;
+        it.at = it.q = placeOn(tracks, 'there', b, day, gain); if (!it.at) continue;
+        const arr = it.line.geometry.attributes.position.array, from = Math.max(0, day - TRAIL); let n = 0;
+        for (let d = from; d <= day; d++, n++) { const p = placeOn(tracks, 'there', b, d, gain); arr[3 * n] = p[0] * U; arr[3 * n + 1] = p[2] * U; arr[3 * n + 2] = -p[1] * U; }
+        it.line.geometry.attributes.position.needsUpdate = true; span(it, n); it.line.visible = n > 1;
+        it.label.textContent = `${BODIES[it.i].name} there`; it.label.classList.remove('gone');
+      }
     },
     hide,
     // each frame. sun: where the Sun is drawn; here(i): where body i is drawn

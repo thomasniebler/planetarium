@@ -32,6 +32,16 @@ The epoch is a whole number of days relative to J2000 within ±36525. Duration i
 
 The browser compares each result against an unchanged system at the same epoch. For the default recipe, compare with the final sample of `node tools/jupiter.mjs 30 1.01` (within 0.00001 km for matching runtimes). The CLI Jupiter experiment also checks sensitivity to timestep. Long or extreme perturbations may require finer integration.
 
+## Two realities in one sky
+
+**Experiments → Two realities** plays one recipe in the scene itself: Jupiter at 3 times its mass for 365 days, from the whole day on which it is opened. A single worker ([realities-worker.js](../src/solar/realities-worker.js)) replays the recipe and an unchanged copy with 256 steps per day and returns where the Sun, the planets and the dwarf planets are on each day ([realities.js](../src/solar/realities.js)). Moons take part in the gravity but not in the picture.
+
+- Distances are three-dimensional, relative to the Sun and never magnified. They are the ones `tools/scenario.mjs recipe.json --day N` gives; `(await planetarium.realities(true)).recipe` is the recipe to feed it. The far planets all shift by nearly the same distance, because it is mostly the Sun that has moved.
+- Only the way from a planet to its ghost can be drawn larger: ×1, ×10, ×100 or ×1,000. `planetarium.realities({ factor: 1 })` is the null experiment, with no difference at all.
+- Both tracks together have a fixed size of 246 KB. A second request or leaving ends the worker.
+- The running simulation is held and never written to. Leaving gives back camera and ship.
+- It opens among the planets, from the free view or on board, with the Solar system as it is. It does not open on foot, in a headset, or while something else has changed the system.
+
 ## Checkpoints
 
 The CLI emits a checkpoint. To resume, restore the parsed JSON as an independent Sim. A checkpoint records the live Solar physics state at a step boundary, including pending collisions and active guests. It excludes rendering, controls and future commands. Use the same catalogue and physics revision for repeatability.

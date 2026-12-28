@@ -646,3 +646,12 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 ## 2026-12-28 · LL-79 · A worker can fail before its first reply
 
 Frontier caught constructor failures but sent the request outside the try block. A synchronous send exception could leave a mounted modal without a returned controller. The error handler also retained the failed worker until exit. Keep cancellation, handler removal and termination in one place. Test a throwing send, both receive errors and callbacks queued before exit ([tests](../tests/frontier-loader.test.mjs)). These fake workers verify ownership only. Browser GPU reclamation still needs a device run.
+
+## 2026-12-28 · LL-80: Draw another state, do not install it (Claude)
+
+- **What:** Two realities (#218, #219) moves the planets through 365 days while the running Solar system has to come back exactly. The lateral drive installs a checkpoint and later puts the old one back. Here the simulation is only held, and `computeDisplay()` in `src/solar/system.js` takes the places from the tracks. There is nothing to restore but camera and ship: positions, velocities, accelerations, masses and date were bit for bit the same after leaving, compared in the page.
+- **Rule: for a view that only looks, override what is drawn and leave the state alone.** Install a state only when one goes on living in it.
+- **Look at what a number means before explaining it.** After a year with a heavier Jupiter the planets from Jupiter outwards are 170,000 to 195,000 km off, nearly all by the same: relative to the Sun, and it is the Sun that was pulled away. The panel says so.
+- **Measured:** both histories, 29 bodies, 365 days at 256 steps, took 0.8 s in Node in the cloud container. 512 steps change the largest separation (Jupiter, 193,000 km) by 15 km, those of the other seven planets by less than 1 m, Pluto's by 6 m.
+- **Trap in the check: a stopped draw loop hides what happens while one waits.** The page was checked with its loop halted and single frames on demand, and none of them fell between opening and the worker's answer. There every frame threw, and the picture stood still. The Codex review found it. With the loop running and the answer held back for 2.5 s: 0 pictures before the fix, 124 after it. Look at the waiting state with the real loop as well.
+- *Not covered:* a real graphics card, a real phone (only an emulated iPhone 15), frame rates, sound, a headset.

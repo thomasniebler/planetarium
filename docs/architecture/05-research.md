@@ -16,6 +16,7 @@ flowchart TB
     TRANS["Component · Transit data<br/>transits.js"]
     REAL["Component · F0 Reality registry<br/>reality.js"]
     LAT["Component · F1 Lateral drive<br/>lateral.js · parallel.js + worker · ghost.js"]
+    TWO["Component · Two realities<br/>realities.js + worker · realities-panel.js · ghost.js"]
     HIS["Component · F3 Histories of the Earth<br/>histories.js · history-panel.js · history-view.js"]
     MODELS["Component · Shared physics<br/>physics.js · bodies.js"]
     WRK["Execution contexts · Worker jobs<br/>experiment / ensemble / research"]
@@ -34,6 +35,9 @@ flowchart TB
   LAT -->|addresses, tokens| REAL
   LAT -->|checkpoint, install, restore| LIVE
   LAT --> MODELS
+  D -->|opens| TWO
+  TWO -->|one recipe, twice| E
+  TWO -->|"holds it, draws from the tracks"| LIVE
   CLI["Node CLI tools / tests"] --> E & FW & SIGNAL
 ```
 
@@ -52,6 +56,26 @@ sequenceDiagram
   Note over S: Original active scene is not changed
   P->>W: Cancel / supersede
 ```
+
+## Two realities in the live scene
+
+```mermaid
+sequenceDiagram
+  participant P as Two realities panel
+  participant W as One worker
+  participant S as Live scene
+  P->>S: Hold the Sim, keep camera and ship
+  P->>W: Recipe
+  W->>W: Replay unchanged, then changed
+  W-->>P: Tracks, one place per body and day
+  loop Day slider
+    P->>S: Draw planets and ghosts of that day
+  end
+  P->>S: Leave: camera and ship back, Sim goes on
+  Note over S: The Sim is never written to
+```
+
+Whatever else starts (search, API, ship, date) ends the view first, through `comeOut()` or the function that takes over ([mode exits](../../src/galaxy/mode-exits.js)). A guard ends it as well if the held system has been changed.
 
 Research runs in bounded model domains. The window API and CLI reuse model functions; a worker is an execution context, not a separate service. Genesis and synthetic transits are distinct from the real catalogue. The Life of the Sun is the exception: it changes the live scene on purpose, from a reset to today and back to one ([details](../sun-life.md)). F0 stores the graph. [F1 and F3](09-evolution.md) use it for playable destinations.
 

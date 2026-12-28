@@ -23,6 +23,8 @@ Choose **Experiments → Earth orbits** on the main toolbar. Compare two histori
 
 **Experiments → [Life of the Sun](docs/sun-life.md)** (`/#sun`) ages the Sun in the scene, after a published stellar model, until it is a red giant and the Earth is molten.
 
+**Experiments → [Two realities](docs/scenarios.md#two-realities-in-one-sky)** asks what if Jupiter had 3 times its mass (invented). Your Solar system waits while you drag a slider through 365 days: the planets as they are, and purple ghosts where gravity would have put them. Only the displacement is drawn larger (×1 to ×1,000, always shown), the distance in km is the true one. Arrow keys go day by day, Escape puts everything back as it was. Scripts: `await planetarium.realities({ day: 30, magnify: 100 })`, `planetarium.realities(false)`.
+
 The same dialog runs [stellar flybys](docs/ensemble.md) and [civilization signals](docs/civilizations.md). **Civilizations → Watch them meet** plays [The Universe That Forgot Itself](docs/lineages.md), also at `/?encounter`. Open the panels directly with `/#scenario`, `/#flybys` or `/#signals`.
 
 Run `npm run --silent experiment -- 30 1.01` to print daily JSON samples for 30 days from J2000.
