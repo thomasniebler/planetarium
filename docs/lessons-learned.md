@@ -635,3 +635,10 @@ Review cadence: after a notable bug, a performance milestone, an architectural d
 - **What sets a speed should change as slowly as the speed is meant to.** A minimum over many things changes hands all the time; a rank further back, or a density, does not.
 - **Going through every star in every picture is not needed.** A list of those within four times that distance is exact until the ship has left its middle, and is made anew only then.
 - *Not covered:* a real graphics card, a phone, frame rates, how it feels in the hand.
+
+## 2026-12-28 · LL-78: A fit must not hang on a slider (Codex, Claude)
+
+- **What:** the rotation curve can be compared with 16 measured speeds, with a halo fitted to them. The first version scaled the halo of the running simulation. With *Dark matter ×* at 0 there was nothing left to scale: the fit said "halo mass × 0" and missed by 69 km/s instead of 3.7, although neither the measurements nor the visible matter had changed.
+- **Rule: what is compared with measurements gets a model of its own,** built from the defaults (`reference` in `src/galaxy/rotation-fit.js`), not the live object a visitor can turn. The test with invented data passed all the same, because it never touched the real potential: test the fit once with the production model at the ends of every slider.
+- **Trap: `hidden` loses against `display: flex`** in our own style sheet. The old legend stayed and named colours that now meant something else.
+- *Not covered:* a real graphics card. On phones the chart is hidden, as before.
