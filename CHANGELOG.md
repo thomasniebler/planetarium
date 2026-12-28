@@ -2,7 +2,7 @@
 
 **From a Solar System simulator to a continuous, explorable cosmos.**
 
-> History through the merge of PR #139 (2026-12-27, 09:27 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 144 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
+> History through the merge of PR #209 (2026-12-27, 22:36 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 151 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
 
 ![Multi-layer chronological Planetarium development timeline](docs/images/changelog-timeline.svg)
 
@@ -10,11 +10,11 @@ The image uses one chronological row per merge (event spacing, not proportional 
 
 | Track | Entries | Scope |
 | --- | ---: | --- |
-| N — Space & navigation | 20 | Astronomy, catalogues, search, one-page navigation, flight |
+| N — Space & navigation | 21 | Astronomy, catalogues, search, one-page navigation, flight |
 | S — Science & realities | 27 | Simulations, measurements, experiment tools, Genesis, multiverse |
-| R — Worlds & rendering | 34 | Surface materials, geometry, atmosphere, water and visual fidelity |
-| G — Gameplay & life | 33 | Rover, interaction, creatures, cities, Earth life |
-| E — Engineering & multiplayer | 31 | CI/CD, safety, reliability, multiplayer, retrospective and performance |
+| R — Worlds & rendering | 36 | Surface materials, geometry, atmosphere, water and visual fidelity |
+| G — Gameplay & life | 34 | Rover, interaction, creatures, cities, Earth life |
+| E — Engineering & multiplayer | 34 | CI/CD, safety, reliability, multiplayer, retrospective and performance |
 
 ## Chronological history (oldest first)
 
@@ -229,6 +229,13 @@ For readability each entry has one **primary** track; many affect other tracks. 
 | Time | Change | Track | Goal | Result |
 | --- | --- | --- | --- | --- |
 | 09:27 | [#139](https://github.com/thomasniebler/planetarium/pull/139) | E | Disclose data use | Published the legal, privacy and sources dialog with local data deletion. |
+| 18:29 | [#196](https://github.com/thomasniebler/planetarium/pull/196) | G | Align slow-light aim | Shots and rendering now use the same eligibility rules. |
+| 18:30 | [#197](https://github.com/thomasniebler/planetarium/pull/197) | E | Trace mode transitions | Updated the timeline through #139 and mapped mode transitions. |
+| 18:31 | [#198](https://github.com/thomasniebler/planetarium/pull/198) | E | Test mode exits | Isolated search and API exit rules with regression tests. |
+| 18:32 | [#199](https://github.com/thomasniebler/planetarium/pull/199) | R | Bound façade reflections | Clamped the Fresnel base at normal incidence. |
+| 18:39 | [#200](https://github.com/thomasniebler/planetarium/pull/200) | E | Keep agent handoffs consistent | Added C4 and history duties to AGENTS.md. |
+| 19:21 | [#208](https://github.com/thomasniebler/planetarium/pull/208) | R | Repair cross-feature faults | Fixed shared housing geometry disposal, failed map loads and interrupted visits. |
+| 22:36 | [#209](https://github.com/thomasniebler/planetarium/pull/209) | N | Steady interstellar flight | Shift speed now follows eighth-nearest star distance. |
 
 ## Continuing work
 
