@@ -95,6 +95,7 @@ import * as gravity from './gravity.js';
 import { createMilkyWayDetail } from './mwdetail.js';
 import { createApi } from '../api.js';
 import { createLateral } from './lateral.js';
+import { createRealities } from '../solar/realities-panel.js';
 import { createHistoryPanel } from './history-panel.js';
 import { createTerraformPanel } from './terraform-panel.js';
 import { marsIn, newsBetween, kindIn } from '../solar/terraform.js';
@@ -384,6 +385,7 @@ const unitOf = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x /
 
 // home: a star to stand at instead of the Sun ("the sky from Vega"); only its place matters
 function setEarth(on, home = null) {
+  realities.close();
   landing = visiting = null;
   if (on === sight.on && home === sight.home) return;
   if (on) {
@@ -452,6 +454,7 @@ const setMode = (mode) => {
 // The spaceship takes over the camera where it is. The world stays at today while flying.
 // near: it has just been put among the planets, however far out the last picture was
 function setShip(on, near = false) {
+  realities.close();
   landing = visiting = null;   // whoever goes elsewhere while the maps are still loading does not want to land any more
   if (on === craft.on) return;
   if (on) {
@@ -1372,6 +1375,13 @@ addEventListener('keydown', (e) => {
     if (e.code === 'KeyG' && (byHand.flying || byHand.offered)) { if (!e.repeat) landByHand(!byHand.flying && !byHand.armed); return; }
     if (byHand.flying && e.key !== '?' && e.code !== 'KeyM') { if (e.key === 'Escape') landByHand(false); if (e.code === 'Space') e.preventDefault(); return; }
   }
+  if (realities.on && !e.ctrlKey && !e.metaKey && !e.altKey) {       // anything else leads out of it, and does what it always does
+    const by = { ArrowLeft: -1, ArrowRight: 1 }[e.code];
+    if (by) { e.preventDefault(); realities.step(by * (e.shiftKey ? 10 : 1)); return; }
+    if (e.key === 'Escape') { realities.close(); return; }
+    if (e.code === 'Space') { e.preventDefault(); return; }
+    if (e.key === ',' || e.key === '.') return;
+  }
   if (craft.on && e.code === 'KeyU' && !e.ctrlKey && !e.metaKey && !e.altKey) { if (!e.repeat) toggleBeacon(); return; }
   if (!e.ctrlKey && !e.metaKey && !e.altKey) { // sideways into another universe (lateral.js)
     if (e.code === 'KeyK' && (craft.on || lateral.away)) { if (!e.repeat) { if (histories.on) histories.close(); if (!histories.away) lateral.toggle(); else histories.toggle(); } return; }
@@ -1508,7 +1518,7 @@ function searchDetail({ name, item, planet }) {
 }
 const TOWNS = ['Lohr am Main', 'Marktheidenfeld', 'Wertheim'];      // one can start above them (toTown)
 // Whatever the search starts leads out of the workshop, the glass and the particle of light first, but for what changes nothing out there (stay)
-const { comeOut, outFirst, leavingFirst } = createModeExits(() => ({ backstage, photon, glass }));
+const { comeOut, outFirst, leavingFirst } = createModeExits(() => ({ backstage, photon, glass, realities }));
 const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => b.name), ...GOTO.slice(1), ...FOCI.slice(1)], {
   extra: [
     { label: 'Beyond the Frontier · lost ring (fiction)', aliases: ['Frontier', 'Cosmic archaeology', 'Ruins', 'Archäologie'], run: startFrontier },
@@ -1520,6 +1530,7 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
     ...TOWNS.map((name) => ({ label: `${name} · on foot, by the road to Würzburg`, aliases: [name], run: () => toTown(name) })),
     ...ECLIPSES.map((e) => ({ label: `Solar eclipse · ${e.name}`, aliases: ['Solar eclipse', 'Eclipse', 'Moon shadow', 'Sonnenfinsternis', 'Mondschatten', e.name], run: () => moonChase.start(e.name) })),
     { label: 'Other universes · lateral drive (invented)', aliases: ['Paralleluniversum', 'Parallel universe', 'Fifth axis'], run: () => { if (!craft.on && !onSurface && !lateral.away) setShip(true); lateral.toggle(); } },
+    { label: 'Two realities in one sky · what if Jupiter were heavier? (invented mass, real gravity)', aliases: ['Two realities', 'Ghost planets', 'Zwei Realitäten', 'Geisterplaneten', 'Heavy Jupiter', 'What if'], run: () => realities.open().catch(() => {}) },
     { label: 'Other histories of the Earth (invented)', aliases: ['Histories', 'Alternate history', 'Dinosaurs', 'Purple Earth', 'Snowball Earth', 'Zeitverlauf', 'Alternative Geschichte'], run: () => { if (!craft.on && !onSurface) setShip(true); if (lateral.on) lateral.close(); if (!histories.on) histories.toggle(); } },
     { label: 'The Universe That Forgot Itself · two probe families meet (invented)', aliases: ['Encounter', 'Probe families', 'Sonden', 'Ember and Tide'], run: () => startEncounter().catch(() => {}) },
     { label: 'Milky Way × Andromeda · the collision, particle by particle', aliases: ['Galaxy collision', 'Collision', 'Andromeda collision', 'Milkomeda', 'N-body', 'Galaxienkollision', 'Kollision'], run: () => collide() },
@@ -1834,7 +1845,7 @@ function shootOddity(o) {
 let prank = null;
 // one: whoever starts something else there gives up the eclipse first, for its end would undo what was just started
 function atHome(run, chase = false) {
-  photon.end(); glass.stop();
+  realities.close(); photon.end(); glass.stop();
   if (!chase && !onSurface) moonChase.end();
   if (onSurface) { toast('Not while you are standing on something. Take off first.'); return false; }
   visiting = null; pickCard.hide();
@@ -2188,7 +2199,7 @@ function endDescent() {
 }
 // On foot at once, without a flight. u: the place on the body's map; token: whoever goes elsewhere in the meantime wins
 async function landOn(i, u, layer = craft.local === 'exo' ? 'exo' : 'sun', { token = {}, top = null, view = null, clock = null } = {}) {
-  landing = token; visiting = null; solar.stopAging();
+  realities.close(); landing = token; visiting = null; solar.stopAging();
   const { lat, lon } = siteLatLon(u), near = layer === 'sun' && i === solar.EARTH ? placeNear(lat, lon - 180) : null;
   const [place] = await Promise.all([near && measure(near.dir).then(async (p) => { if (p) { const o = offsetFrom(p, lat, lon - 180); await Promise.all([loadHouses(p, o.x, o.z, 1500), LOW ? null : loadShapes(p, o.x, o.z, 1200), LOW ? null : loadGardens(p, o.x, o.z, 1700)]); } return p; }), layer === 'sun' && (i === solar.EARTH ? solar.earthMaps : i === solar.MARS ? solar.marsMaps : solar.mapped(i)), readySurface()]);
   if (token !== landing || onSurface) return;
@@ -2478,7 +2489,33 @@ const lateral = createLateral({ root: document.getElementById('lateral'), host: 
   say: toast, changed: () => { hudTick = 0; showMode(); touch?.update(); },
   jumped: (s) => emitApi('universe', { w: s?.w ?? 0, name: s?.name ?? 'Home' }), histories: () => histories.toggle(),
 } });
-solar.onDate = () => { if (histories.forget()) toast('Back in our own history, at the date you asked for.', 6); if (lateral.forget()) toast('Back in your own universe, at the date you asked for.', 6); };
+solar.onDate = () => { realities.close(); if (histories.forget()) toast('Back in our own history, at the date you asked for.', 6); if (lateral.forget()) toast('Back in your own universe, at the date you asked for.', 6); };
+// ---- two realities in one sky (src/solar/realities.js, realities-panel.js): the planets wait, and are drawn from the tracks
+const held = () => { const { sim } = solar; return JSON.stringify([sim.t, sim.gMult, [...sim.massMult], [...sim.alive]]); };
+const realities = createRealities({ root: document.getElementById('realities'), host: {
+  prepare() { comeOut(); endEclipse(); lateral.close(); histories.close(); },
+  why: () => (vr.state.presenting ? 'Two realities do not open in a headset yet.' : onSurface ? 'Take off first: this is seen from space.' : expedition.on ? 'One thing at a time: finish the expedition first, or put it aside.' : pizza.state ? PIZZA_FIRST
+    : lateral.away || histories.away ? 'One thing at a time: back home first.' : !solar.owns || sight.on ? 'This is seen among the planets. Search for the Sun, or fly there, then open it again.' : solar.hold ? 'Too close to the ground. Climb a little first.'
+      : solar.swarmActive ? 'Switch off the satellite swarm first.' : !solar.pristine() ? 'Two realities need the Solar system as it is. Press R to put everything back.' : null),
+  date: () => solar.sim.t, focus: () => solar.focusName,
+  enter() {
+    const ship = craft.on ? shipNow() : null; pickCard.hide(); if (ship) setShip(false);
+    const kept = { ship, view: solar.view(), far: solar.controls.maxDistance, held: held() };
+    solar.twins(true); solar.controls.maxDistance = 200 * SOLAR_U; solar.table(innerWidth <= 700 ? 0.21 : 0); showBilliards(); hudTick = 0; touch?.update();      // (on a phone the panel covers the lower half)
+    return kept;
+  },
+  show: (tracks, day, gain) => { solar.twins(tracks, day, gain); hudTick = 0; },
+  here: () => solar.owns && !craft.on && !sight.on && !onSurface && !vr.state.presenting,
+  changed: (kept) => kept.held !== held(),
+  leave({ ship, view, far }, whole) {
+    solar.twins(null); solar.controls.maxDistance = far; hudTick = 0;
+    if (!whole) { solar.params.magnification = view.magnification; refreshGui(); return; }
+    solar.setView(view); if (ship) { followSolar(); setShip(true, true); shipAsIt(ship); }
+    touch?.update();
+  },
+  say: toast, told: (s) => emitApi('realities', s ? { on: true, day: s.day, magnify: s.magnify, body: s.body, separationKm: s.separationKm } : { on: false }),
+} });
+document.getElementById('open-realities').onclick = () => { document.getElementById('experiment').close(); realities.open().catch(() => {}); };
 // five radii off, on the sunny side, looking at it
 // ---- two probe families meet (encounter.js)
 let figures = true;
@@ -2872,6 +2909,7 @@ function leverBack() { if (!backstage.pulled) return; params.gravity = 1; push()
 function goBackstage(through = false) {
   if (!sky || vr.state.presenting || frontier || bench) return false;
   if (backstage.inside) return true;
+  realities.close();
   if (onSurface || expedition.on || collision.on || encounter.on || pizza.flying || lateral.away || histories.away) afresh();      // (the canvas hangs in today's quiet sky only)
   photon.end(); glass.stop(); pizza.cancel(); solar.billiards.turn(false);
   if (craft.on) setShip(false); if (sight.on) setEarth(false); ensureToday(); releaseSolar();
@@ -3078,7 +3116,7 @@ function frame(now, xrFrame) {
   if (!photon.flying) descend(dtReal); else ground = { fade: 0, alt: Infinity };
   handFrame(); questFrame(dtReal); guide.update(dtReal);
   chase(); tripFrame();
-  lateral.update(); minding(dtReal);
+  lateral.update(); minding(dtReal); realities.update();
   lateral.update();
   encounter.update(dtReal);
   updateBeacon(dtReal);
@@ -3296,7 +3334,7 @@ function gravityHere(today) {
 }
 let gravityNow = null;
 function updateGravity(today, z) {
-  if (!halo || sight.on || z > 0.005) { gravityNow = null; gravityPanel.hide(); return; }
+  if (!halo || sight.on || z > 0.005 || realities.on) { gravityNow = null; gravityPanel.hide(); return; }
   gravityNow = gravityHere(today);
   gV.fromArray(gravityNow.a).normalize().applyQuaternion(tmpQ.copy(camera.quaternion).invert());
   const big = solar.owns && !craft.on && solar.focus >= 0 && solar.params.magnification > 1;
@@ -3320,7 +3358,7 @@ const { api, emit: emitApi } = createApi(leavingFirst({
       onSurface: onSurface ? (onSurface.spec.name ?? bodyName(onSurface.body)) : null,
       // (on the Earth and on Mars degrees east of the prime meridian, elsewhere from the left edge of the globe's map)
       site: onSurface?.spec.site ? { what: onSurface.spec.site.what, ...(onSurface.spec.site.zone && { zone: onSurface.spec.site.zone }), name: onSurface.spec.site.name ?? null, lat: +onSurface.spec.site.lat.toFixed(2), lon: +(onSurface.spec.site.lon - (onSurface.spec.site.east ? 180 : 0)).toFixed(2) } : null,
-      backstage: backstage.state, collision: collision.tell(), phobos: phobosPanel.tell(solar.phobosShow), cat: solar.cat.state, universe: lateral.away, history: histories.away, encounter: encounter.state, pizza: pizza.state, bench: bench?.state ?? null, photon: photon.state, mars: solar.terra && { ...solar.terra, sky: undefined, haze: undefined, glow: undefined },
+      backstage: backstage.state, collision: collision.tell(), phobos: phobosPanel.tell(solar.phobosShow), cat: solar.cat.state, universe: lateral.away, realities: realities.state, history: histories.away, encounter: encounter.state, pizza: pizza.state, bench: bench?.state ?? null, photon: photon.state, mars: solar.terra && { ...solar.terra, sky: undefined, haze: undefined, glow: undefined },
       sunGone: solar.sunGone, plutoAngry: solar.angry, glass: glass.state,
       focus: solar.owns && !craft.on ? solar.focusName : realFocus?.name ?? params.focus, carrying: [...(onSurface && surface ? surface.inventory : carrying)], tally: { ...tally, ...(onSurface && surface?.tally) },
       missions: MISSIONS.map((m) => ({ id: m.id, text: m.text, done: !!m.done })),
@@ -3405,6 +3443,7 @@ const { api, emit: emitApi } = createApi(leavingFirst({
   },
   fling: (name, how) => fling(name, how),
   parallel: (w, how) => lateral.to(w, how),
+  realities: (what) => realities.ask(what),
   goHome: () => histories.home() || lateral.home(),
   history: (id, myr) => histories.to(id, myr),
   encounter: async (rule, seconds) => { if (rule === false) return encounter.close(); await startEncounter(rule); if (Number.isFinite(seconds)) encounter.seek(seconds); return encounter.state; },
@@ -3437,7 +3476,7 @@ for (const type of ['conquest', 'decree', 'talk', 'jump', 'summit', 'fling', 'im
 // "What can I do here?" (src/ideas.js). Whoever picks something there gets it, whatever they are in the middle of: all of
 // it ends first, and the Solar system is as it stands today
 function afresh() {
-  glass.stop(); guide.stop(); expedition.pause(); office.hide(); court.hide(); empire.raiding = false; pickCard.hide(); visiting = null; toastUntil = 0;
+  realities.close(); glass.stop(); guide.stop(); expedition.pause(); office.hide(); court.hide(); empire.raiding = false; pickCard.hide(); visiting = null; toastUntil = 0;
   backstage.leave(); backstage.wantIn = false; leverBack();
   if (collision.on) endCollision();
   encounter.close(); greening++; growing = null; wantFrontier = wantBench = false;      // also what is still loading

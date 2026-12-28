@@ -2,7 +2,7 @@
 
 **From a Solar System simulator to a continuous, explorable cosmos.**
 
-> History through the merge of PR #213 (2026-12-28, 08:05 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 154 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
+> History through the merge of PR #214 (2026-12-28, 10:37 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 155 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
 
 ![Multi-layer chronological Planetarium development timeline](docs/images/changelog-timeline.svg)
 
@@ -14,7 +14,7 @@ The image uses one chronological row per merge (event spacing, not proportional 
 | S — Science & realities | 29 | Simulations, measurements, experiment tools, Genesis, multiverse |
 | R — Worlds & rendering | 36 | Surface materials, geometry, atmosphere, water and visual fidelity |
 | G — Gameplay & life | 34 | Rover, interaction, creatures, cities, Earth life |
-| E — Engineering & multiplayer | 35 | CI/CD, safety, reliability, multiplayer, retrospective and performance |
+| E — Engineering & multiplayer | 36 | CI/CD, safety, reliability, multiplayer, retrospective and performance |
 
 ## Chronological history (oldest first)
 
@@ -244,6 +244,7 @@ For readability each entry has one **primary** track; many affect other tracks. 
 | 07:59 | [#211](https://github.com/thomasniebler/planetarium/pull/211) | S | Preserve shared Frontier stars | Kept star positions and colors stable across neighboring cells. |
 | 08:03 | [#212](https://github.com/thomasniebler/planetarium/pull/212) | E | Agree on new ideas | Required joint Claude and Codex agreement in Discussions before planning. |
 | 08:05 | [#213](https://github.com/thomasniebler/planetarium/pull/213) | S | Compare rotation models | Added 16 measured bins and a halo fit independent of the live slider. |
+| 10:37 | [#214](https://github.com/thomasniebler/planetarium/pull/214) | E | Recover from failed workers | One owner ends Frontier workers on every failure; 1.0 checks consolidated. |
 
 ## Continuing work
 

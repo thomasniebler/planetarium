@@ -39,6 +39,7 @@ import { blackBodyRGB } from '../galaxy/cosmology.js';
 import { earthAt, planetsAt, sunAt, TODAY_GYR } from './evolution.js';
 import { capture, put } from './parallel.js';
 import { createGhost } from './ghost.js';
+import { TRACKED, placeOn } from './realities.js';
 import { createHistoryView } from './history-view.js';
 import { createBilliards } from './billiards.js';
 import { createCatShow } from './cat-show.js';
@@ -648,13 +649,13 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
 
   // --- planet billiards ---------------------------------------------------------------------------------------------
   const billiards = createBilliards({ scene, camera, dom: renderer.domElement, labelRoot, sim, bodies, U, LOG_V, LOG_F, LOW, host: {
-    params, shared, refresh: () => refreshGui(), magOf: (i) => magOf(i), radiusOf: (i) => radiusOf(i), playing: () => owning && !aging && !pilot.state.on && !swarm?.active,
+    params, shared, refresh: () => refreshGui(), magOf: (i) => magOf(i), radiusOf: (i) => radiusOf(i), playing: () => owning && !aging && !pilot.state.on && !swarm?.active && !twin,
     focusOn(i, dist) { setFocus(i); if (dist) flyDist = dist; }, flung(i) { if (i === PLUTO) grudge.stop(); diagnostics?.reset(sim); clearTrails(); }, threw: (shot) => api.onThrow?.(shot),
   } });
   // --- the cat (cat.js) ----------------------------------------------------------------------------------------------
   const cat = createCatShow({ scene, camera, renderer, sim, bodies, U, LOG_V, LOG_F, LOW, HIGH, host: {
     params, shared, refresh: () => refreshGui(), radiusOf: (i) => radiusOf(i), pxPerRad: () => innerHeight / 2 / Math.tan((camera.fov * Math.PI) / 360),
-    playing: () => owning && !aging && !pilot.state.on && !swarm?.active && !tearing(),
+    playing: () => owning && !aging && !pilot.state.on && !swarm?.active && !tearing() && !twin,
     focusOn(i, dist, dir) { setFocus(i); flyDist = dist; flyDir = dir; flying = recentering = true; },
     shove: (i, v) => billiards.shove(i, v), tell: (what, more) => api?.onCat?.({ what, ...more }),
     prepare() {
@@ -662,11 +663,12 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       billiards.turn(false); if (sunGone || effects.exploded || sim.gMult !== 1 || sim.massMult[0] !== 1) resetParams();
       if (params.magnification < 50 || params.magnification > 150) params.magnification = 100; shared.paused = false; params.speedExp = Math.min(params.speedExp, 0.7); params.reverse = false; refreshGui();
     } } });
-  // the inner planets from above, filling the picture
-  function table() {
+  // the inner planets from above, filling the picture. raise: this share of the picture's height above its middle
+  function table(raise = 0) {
     stopAging(); endTear();
     if (params.magnification < 50) { params.magnification = 100; refreshGui(); }
     setFocus(0); flyDist = (1.9 * U) / (Math.tan((camera.fov * Math.PI) / 360) * Math.min(1, camera.aspect)); flyDir = new THREE.Vector3(0, 0.82, 0.57);
+    if (raise) { const up = 2 * flyDist * Math.tan((camera.fov * Math.PI) / 360) * raise; pan[0] = 0; pan[1] = -0.57 * up; pan[2] = 0.82 * up; recentering = false; }
   }
 
   // --- display state ---------------------------------------------------------------------------
@@ -690,7 +692,8 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     for (let o = 0; o < NO; o++) { oddDisp[3 * o] = T[3 * o] * U; oddDisp[3 * o + 1] = T[3 * o + 2] * U; oddDisp[3 * o + 2] = -T[3 * o + 1] * U; }
     for (let i = 0; i < N; i++) {
       if (sim.isMoon[i]) continue;
-      disp[3 * i] = p[3 * i] * U; disp[3 * i + 1] = p[3 * i + 2] * U; disp[3 * i + 2] = -p[3 * i + 1] * U;
+      const q = twin?.has[i] ? twin.pos : p;
+      disp[3 * i] = q[3 * i] * U; disp[3 * i + 1] = q[3 * i + 2] * U; disp[3 * i + 2] = -q[3 * i + 1] * U;
     }
     // a planet's whole moon system is magnified about the planet, together with the planet itself
     for (let i = 0; i < N; i++) {
@@ -714,6 +717,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       say(ODDITIES[i - N].sat ? 'Switch on the satellite swarm first, then click one of its dots.' : oddOn[i - N] ? 'Not launched yet: on this date the Roadster is still a car.' : 'It is gone. You shot it. Press R to put everything back.');
       return;
     }
+    if (twin?.has && !seen(i)) { say('The moons and the small things are left out while two realities are compared.', 5); if (i >= N || !sim.isMoon[i]) return; i = sim.parent[i]; }
     if (pilot.state.on) { if (alive(i)) { pilot.aimAt(i, i >= N ? 5 * ODDITIES[i - N].radiusKm / AU_KM : 0); if (i < N) params.focus = BODIES[i].name; refreshGui(); } return; }
     if (i < N) while (!sim.alive[i]) { i = sim.mergedInto[i]; if (i < 0) return; }   // a guest that has not been called yet
     if (i !== target()) {
@@ -774,6 +778,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
 
   let frameAdvance = 0;
   function updateTrail(b) {
+    if (twin) { b.trail.line.visible = false; return; }
     const i = b.i, tr = b.trail, p = sim.pos, moon = sim.isMoon[i], j = sim.parent[i];
     const rel = (k) => (moon ? p[3 * i + k] - p[3 * j + k] : p[3 * i + k]);
     const interval = i === 0 ? 4 : sim.period0[i] / (moon ? 80 : 130);
@@ -882,6 +887,31 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     if (diagnostics) diagnostics = new Diagnostics(sim);
   }
 
+  // --- two realities in one sky (realities.js) ---------------------------------------------------------------------------
+  // The simulation is held and never written to. Only where the planets are drawn comes from the tracks.
+  let twin = null;          // { pos: AU from the Sun, has: which bodies are in the tracks (null: still being worked out), t }
+  const seen = (i) => !twin?.has || (i < N && !!twin.has[i]);
+  function twins(tracks, day = 0, gain = 1) {      // null: the simulation again; true: hold it
+    if (!tracks) { twin = null; ghost.hide(); computeDisplay(); infoTick = 0; return; }
+    if (tracks === true) { twin = { pos: null, has: null, t: sim.t }; return; }
+    twin = { pos: new Float64Array(3 * N), has: new Uint8Array(N), t: tracks.recipe.epochDays + day };
+    TRACKED.forEach((name, b) => { const i = BODIES.findIndex((d) => d.name === name), p = placeOn(tracks, 'here', b, day); if (p) { twin.has[i] = 1; twin.pos.set(p, 3 * i); } });
+    if (!seen(target())) setFocus(odd >= 0 || !sim.isMoon[focus] ? 0 : sim.parent[focus]);
+    ghost.track(tracks, day, gain); computeDisplay(); infoTick = 0;
+  }
+  // the camera, to put it back later just so
+  const view = () => ({ focus, odd, pan: [...pan], at: camera.position.clone(), quat: camera.quaternion.clone(), flying, recentering, flyDist, flyDir: flyDir?.clone() ?? null, overShoulder,
+    magnification: params.magnification, massExp: params.focusMassExp, name: params.focus });
+  function setView(v) {
+    [...bodies, ...odds].forEach((b) => b.label.classList.remove('focus'));
+    ({ focus, odd, flying, recentering, flyDist, overShoulder } = v); flyDir = v.flyDir?.clone() ?? null; v.pan.forEach((x, k) => { pan[k] = x; });
+    (odd >= 0 ? odds[odd] : bodies[focus]).label.classList.add('focus');
+    Object.assign(params, { magnification: v.magnification, focusMassExp: v.massExp, focus: v.name });
+    camera.position.copy(v.at); camera.quaternion.copy(v.quat); controls.target.set(0, 0, 0);
+    controls._sphericalDelta?.set(0, 0, 0); controls._panOffset?.set(0, 0, 0);      // what is left of the last drag
+    refreshGui(); computeDisplay(); infoTick = 0;
+  }
+
   // --- layers: meteor showers and the satellite swarm ----------------------------------------------
   const before = new Set(scene.children);
   const meteors = createMeteorLayer({ scene, gui: fSolar, labelRoot, U, LOW, query, getDateMs: dateMs, setDateMs: setDate, refreshGui });
@@ -951,10 +981,11 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     hud.dateEl.textContent = Math.abs(ms) < 8e15 ? (slow ? `${new Date(ms).toISOString().slice(0, 16).replace('T', ' ')} UTC` : new Date(ms).toISOString().slice(0, 10))
       : `year ${fmt(2000 + sim.t / 365.25, 0)}`;
     if (aging) hud.dateEl.textContent = whenText(later);
+    if (twin) hud.dateEl.textContent = new Date(J2000_MS + twin.t * 86400000).toISOString().slice(0, 10);
     const sp = Math.pow(10, params.speedExp);
     const lag = !shared.paused && lagging ? `  (running at ${fmtDays(Math.abs(effSpeed))}/s – integrator limit)` : '';
     const paint = toPaint() ? ` · painting textures ${bakeTotal - bakeQueue.length}/${bakeTotal}` : '';
-    hud.speedEl.textContent = (shared.paused ? 'paused' : `${params.reverse ? '−' : ''}${fmtDays(sp)} per second${lag}`) + ` · ${hud.fps().toFixed(0)} fps` + paint
+    hud.speedEl.textContent = (twin ? 'your Solar system waits' : shared.paused ? 'paused' : `${params.reverse ? '−' : ''}${fmtDays(sp)} per second${lag}`) + ` · ${hud.fps().toFixed(0)} fps` + paint
       + meteors.hud() + (swarm ? swarm.hud() : '') + (busyText ? ` · ${busyText}` : '');
     if (odd >= 0) { oddHud(); return; }
     const d = BODIES[focus], rows = [];
@@ -1066,11 +1097,11 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   settle();
   function step(dtReal, run, fov = camera.fov) {
     if (owning && camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
-    terraTick(dtReal); timeUniform.value += dtReal; if (!hold) cloudTime += dtReal;
+    terraTick(twin ? 0 : dtReal); timeUniform.value += dtReal; if (!hold) cloudTime += dtReal;
     let advanced = 0;
     // on board the planets move in real time: at the usual time-lapse they would not be there when the ship arrives
     billiards.before(pilot.state.on);
-    if (hold || billiards.aiming) run = false;   // while aiming, too; close over a planet: everything stands still, or the ground would slide away below
+    if (hold || billiards.aiming || twin) run = false;   // while aiming, too; close over a planet: everything stands still, or the ground would slide away below
     if (tearStep(run ? dtReal : 0)) run = false;
     if (cat.step(run ? dtReal : 0, target())) run = false;
     const days = pilot.state.on ? dtReal / 86400 : dtReal * Math.pow(10, params.speedExp) * (params.reverse ? -1 : 1);
@@ -1168,10 +1199,11 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     const sunLeft = effects.sunLeft * sunShown, swarmOn = !!swarm?.active;
     bodies.forEach((b) => {
       const i = b.i, R = radiusOf(i);
-      b.group.visible = !!sim.alive[i];
+      const there = !!sim.alive[i] && seen(i);
+      b.group.visible = there;
       if (i === GUEST) { guestLight.visible = !!sim.alive[i]; guestLight.position.set(disp[3 * i] - origin[0], disp[3 * i + 1] - origin[1], disp[3 * i + 2] - origin[2]); }
-      if (!sim.alive[i]) b.group.position.set(disp[3 * i] - origin[0], disp[3 * i + 1] - origin[1], disp[3 * i + 2] - origin[2]); // its flash stays put
-      if (!sim.alive[i]) { if (b.orbit) b.orbit.visible = false; b.trail.line.visible = false; if (b.glow) b.glow.visible = false; if (b.corona) b.corona.visible = false; return; }
+      if (!there) b.group.position.set(disp[3 * i] - origin[0], disp[3 * i + 1] - origin[1], disp[3 * i + 2] - origin[2]); // its flash stays put
+      if (!there) { if (b.orbit) b.orbit.visible = false; b.trail.line.visible = false; if (b.glow) b.glow.visible = false; if (b.corona) b.corona.visible = false; return; }
       if (i === 0) b.mesh.visible = sunLeft > 0;
       if (i === EARTH) { b.mesh.visible = !swarmOn; if (b.clouds) b.clouds.visible = !swarmOn; }
       b.group.position.set(disp[3 * i] - origin[0], disp[3 * i + 1] - origin[1], disp[3 * i + 2] - origin[2]);
@@ -1199,7 +1231,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       updateTrail(b);
     });
 
-    shade.set(sim.alive[EARTH] ? eclipseSky() : null);
+    shade.set(sim.alive[EARTH] && !twin ? eclipseSky() : null);
     // layers and effects, placed relative to the same origin
     const e3 = 3 * EARTH;
     const sunLon = Math.atan2(sim.pos[1] - sim.pos[e3 + 1], sim.pos[0] - sim.pos[e3]) * 180 / Math.PI; // Sun seen from Earth
@@ -1219,7 +1251,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     bodies.forEach((b) => {
       const i = b.i, j = sim.parent[i], moon = sim.isMoon[i];
       const orbit = i === 0 ? 0 : b.group.position.distanceTo(moon ? bodies[j].group.position : sunPos);
-      dots.set(i, b.group.position, { orbit, radius: radiusOf(i), dist: camera.position.distanceTo(b.group.position), pxPerRad, on: i > 0 && !!sim.alive[i] && !(i === EARTH && swarmOn) && !(i === PHOBOS && tear?.state.act === 'heap') });
+      dots.set(i, b.group.position, { orbit, radius: radiusOf(i), dist: camera.position.distanceTo(b.group.position), pxPerRad, on: i > 0 && !!sim.alive[i] && seen(i) && !(i === EARTH && swarmOn) && !(i === PHOBOS && tear?.state.act === 'heap') });
     });
     zone.visible = !!aging && fade > 0.02;
     tear?.place(bodies[MARS].group.position, ...axes, kmU(), sunPos, pxPerRad * renderer.getPixelRatio(), fade);
@@ -1240,7 +1272,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   const DRAWN_AT = 10;
   function placeOdds(pxPerRad) {
     odds.forEach((o, k) => {
-      const R = radiusOf(N + k), here = oddHere(k);
+      const R = radiusOf(N + k), here = oddHere(k) && seen(N + k);
       o.at.set(oddDisp[3 * k] - origin[0], oddDisp[3 * k + 1] - origin[1], oddDisp[3 * k + 2] - origin[2]);
       const dist = camera.position.distanceTo(o.at), px = (R / dist) * pxPerRad;
       dots.set(N + k, o.at, { orbit: o.at.distanceTo(sunPos), radius: R, dist, pxPerRad, on: here && o.def.dot && fadeNow > 0.5 });
@@ -1273,7 +1305,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     });
     const near = discs([]);
     bodies.forEach((b) => {
-      let ok = show && b.onScreen && !!sim.alive[b.i];
+      let ok = show && b.onScreen && !!sim.alive[b.i] && seen(b.i);
       // a moon or planet behind a nearer body's disc keeps its name hidden too
       if (ok && near.some((d) => d[3] !== b.i && d[4] < b.depth && Math.hypot(b.sx - d[0], b.sy - d[1]) < d[2])) ok = false;
       const j = sim.parent[b.i];
@@ -1291,7 +1323,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       const front = tmp.z < 0, depth = -tmp.z; tmp.applyMatrix4(camera.projectionMatrix);
       const x = (tmp.x * 0.5 + 0.5) * w, y = (-tmp.y * 0.5 + 0.5) * h;
       o.sx = x; o.sy = y; o.depth = depth;
-      const ok = show && front && !(o.px > 20) && oddHere(k) && (odd === k || (o.def.listed && Math.hypot(x - bodies[0].sx, y - bodies[0].sy) > 26))
+      const ok = show && front && !(o.px > 20) && oddHere(k) && seen(N + k) && (odd === k || (o.def.listed && Math.hypot(x - bodies[0].sx, y - bodies[0].sy) > 26))
         && x > -50 && x < w + 50 && y > -20 && y < h + 20 && !near.some((d) => d[4] < depth && Math.hypot(x - d[0], y - d[1]) < d[2]);
       o.label.style.display = ok ? '' : 'none';
       if (ok) o.label.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
@@ -1302,7 +1334,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   function discs(out) {
     const w = innerWidth, h = innerHeight, k = h / 2 / Math.tan((camera.fov * Math.PI) / 360);
     bodies.forEach((b) => {
-      if (!sim.alive[b.i]) return;
+      if (!sim.alive[b.i] || !seen(b.i)) return;
       tmp.copy(b.group.position).applyMatrix4(camera.matrixWorldInverse);
       const dist = tmp.length();
       if (tmp.z >= 0 && dist > radiusOf(b.i)) return;
@@ -1365,6 +1397,7 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     get painting() { return toPaint(); },
     setG, dateMs, setDate, setFocus, resetSim, resetParams, updateHud,
     get histories() { return (past ??= createHistoryView({ earth: bodies[EARTH], camera, LOW })); },
+    twins, view, setView, get twin() { return !!twin; },      // see realities.js
     pristine, checkpoint, install, ghost, onDate: null,   // onDate: set by the page: another date has been set, which also ends a parallel universe
     // Take the camera, standing `rel` (layer units, from the Sun) away from the Sun, looking at the Sun
     take(rel) {

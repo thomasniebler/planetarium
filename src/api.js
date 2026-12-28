@@ -99,6 +99,10 @@ import { research } from './solar/research-client.js';
 //   planetarium.rotationCurve('compare') → the chart of the Milky Way's orbital speeds with 16 measured ones (Eilers et al. 2019) and a halo fitted to them; true: the chart alone, false: hidden.
 //                                    Always tells { shown, fit }; fit (null without the comparison): { bins, haloMass (times the model's own), rmsKmS: { visible, withHalo }, residualsKmS }. Changes nothing in the simulation
 //   planetarium.performance()      → how smoothly it runs here: { fps, medianMs, p95Ms, worstMs, pixels, graphics, … }; performance(true) shows it, (false) hides it
+//   await planetarium.realities(true) → two realities in one sky: the planets as they are and, as ghosts, where they would be if Jupiter had 3 times its mass (invented).
+//                                    Resolves when both years are worked out, on day 365: { day, days, date, magnify, body, separationKm, separationsKm, recipe, fell }. The running Solar system waits, untouched
+//   await planetarium.realities({ day: 30, magnify: 100 }) → that day; only the displacement is drawn larger (1, 10, 100 or 1000), the km are always true. { factor: 1 } is the check: no difference.
+//                                    realities() tells the same (also in where().realities), or null; realities(false) leaves, everything is as it was. Events: realities { on, day, magnify, body, separationKm }
 //   planetarium.goHome()           → back, ship and planets exactly as they were; where().universe is null at home
 //   planetarium.act('kidnap')      → next to a young animal: it is yours (where().pets), comes along to other worlds, and its herd is furious; 'putdown' sets it on its feet.
 //                                    Whoever may attack has dangerous: true in where().nearby; 'interact' within 20 m of the Ikkar is a greeting and saves your skin
@@ -229,6 +233,7 @@ export function createApi(adapter) {
     billiards: (on) => adapter.billiards(on === undefined ? undefined : !!on),
     fling: (name, how) => adapter.fling(String(name), { ...(how?.at !== undefined && { at: String(how.at) }), ...(how?.speed !== undefined && { speed: Number(how.speed) }), ...(how?.velocity && { velocity: Array.from(how.velocity, Number) }) }),
     parallel: (w, how = {}) => adapter.parallel(Number(w), { elsewhere: !!how?.elsewhere }),
+    realities: (what) => adapter.realities(what === undefined || typeof what === 'boolean' ? what : Object.fromEntries(['factor', 'days', 'day', 'magnify'].filter((k) => what?.[k] !== undefined).map((k) => [k, Number(what[k])]))),
     goHome: () => adapter.goHome(),
     history: (id, myr) => adapter.history(String(id), myr === undefined ? undefined : Number(myr)),
     encounter: (rule, how = {}) => adapter.encounter(rule, how?.seconds === undefined ? undefined : Number(how.seconds)),
