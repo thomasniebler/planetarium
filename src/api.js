@@ -96,6 +96,8 @@ import { research } from './solar/research-client.js';
 //   await planetarium.bench()      → what it is like on the bench at the end of time, or null if nobody sits there: { years, T (their logarithm), phase: run, over, dark or bang, lit, playing, seated, shining, stars, says }
 //                                    (also in where().bench). bench(true) goes there from anywhere, bench(4.3e12) to that many years from now, bench('switch') presses the light switch,
 //                                    'sit' / 'stand', 'hold' / 'go' (time), bench(false) goes home; where one was, everything has waited. Events: bench (what: sit, star with name, off, on, last, bang, again, leave)
+//   planetarium.rotationCurve('compare') → the chart of the Milky Way's orbital speeds with 16 measured ones (Eilers et al. 2019) and a halo fitted to them; true: the chart alone, false: hidden.
+//                                    Always tells { shown, fit }; fit (null without the comparison): { bins, haloMass (times the model's own), rmsKmS: { visible, withHalo }, residualsKmS }. Changes nothing in the simulation
 //   planetarium.performance()      → how smoothly it runs here: { fps, medianMs, p95Ms, worstMs, pixels, graphics, … }; performance(true) shows it, (false) hides it
 //   planetarium.goHome()           → back, ship and planets exactly as they were; where().universe is null at home
 //   planetarium.act('kidnap')      → next to a young animal: it is yours (where().pets), comes along to other worlds, and its herd is furious; 'putdown' sets it on its feet.
@@ -217,6 +219,7 @@ export function createApi(adapter) {
     pizza: (on = true) => adapter.pizza(!!on),
     photon: (what) => adapter.photon(['boolean', 'number', 'undefined'].includes(typeof what) ? what : String(what)),
     sunLife: (age) => adapter.sunLife(age),
+    rotationCurve: (how) => adapter.rotationCurve(how === undefined || how === 'compare' ? how : !!how),
     backstage: (on) => adapter.backstage(on === undefined ? undefined : !!on),
     lever: (g) => adapter.lever(Number(g)),
     glass: (how) => adapter.glass(how),

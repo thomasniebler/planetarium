@@ -3393,6 +3393,7 @@ const { api, emit: emitApi } = createApi(leavingFirst({
   pizza: (on) => (on ? pizza.start() : pizza.cancel()),
   photon: (what) => (what === undefined ? photon.state : what === false ? photon.end() : what === true || typeof what === 'number' ? photon.start(what === true ? undefined : what) : photon.act(what)),
   sunLife: (age) => sunLife(age),
+  rotationCurve: (how) => mw.rotationCurve(how),
   glass(how) { if (how === true) return startIdea('glass'); if (how === false) return glass.stop(true); if (how === 'hold' || how === 'go') return glass.hold(how === 'hold'); if (typeof how === 'number') return glass.seek(how); return glass.state; },
   billiards: (on) => billiards(on),
   cat: (what) => (what === undefined ? solar.cat.state : cat(what)),

@@ -166,7 +166,7 @@ export function createMilkyWayDetail({ scene, gui, rel, quality, workers, curveE
   f.add(params, 'gas').name('Glowing gas (HII)').onChange(showUpdate);
   f.add(params, 'dust').name('Dust').onChange(showUpdate);
   f.add(params, 'sunOrbit').name("The Sun's path");
-  f.add(params, 'curve').name('Rotation curve').onChange((v) => { curveEl.hidden = !v; if (v) curve.draw(); });
+  const curveSwitch = f.add(params, 'curve').name('Rotation curve').onChange((v) => { curveEl.hidden = !v; if (v) curve.draw(); });
   showUpdate();
 
   return {
@@ -180,6 +180,11 @@ export function createMilkyWayDetail({ scene, gui, rel, quality, workers, curveE
     ensure() { if (!starting) starting = start(); return starting; },
     restart() { if (starting) starting = start(); return starting; },
     step(myr) { if (ready && !pool.busy && myr > 0) pool.step(myr, onSlice, onAll); },
+    // the chart: true or false shows or hides it, 'compare' shows it with the measurements
+    rotationCurve(how) {
+      if (how !== undefined) { curve.compare(how === 'compare'); curveSwitch.setValue(!!how); }
+      return { shown: params.curve, fit: curve.fit };
+    },
     // how much it is shown (0..1), and where the Milky Way is in the page
     update({ center, weight, brightness, pxScale, minPx, cameraDistKpc }) {
       group.visible = ready && weight > 0.002;
