@@ -103,6 +103,10 @@ import { research } from './solar/research-client.js';
 //                                    Resolves when both years are worked out, on day 365: { day, days, date, magnify, body, separationKm, separationsKm, recipe, fell }. The running Solar system waits, untouched
 //   await planetarium.realities({ day: 30, magnify: 100 }) → that day; only the displacement is drawn larger (1, 10, 100 or 1000), the km are always true. { factor: 1 } is the check: no difference.
 //                                    realities() tells the same (also in where().realities), or null; realities(false) leaves, everything is as it was. Events: realities { on, day, magnify, body, separationKm }
+//   await planetarium.silence(true) → a civilization falls silent (invented history, seed 2026, on the real stars within 12 light-years): opens paused at year 12 of its own clock.
+//                                    { seed, year, view, playing, text, events, settlements, probes, hearing }, also in where().silence. The world waits; silence(false) leaves, date, camera and ship are as they were
+//   await planetarium.silence({ year: 15.2, view: 'earth' }) → year 0 to 60; view 'source': what has happened, 'earth': only what Earth has received by then, in the answer as well; playing: true lets it run.
+//                                    Same events as tools/civilizations.mjs 2026. Events: silence { on, year, view, playing, heard: the latest event of that view }
 //   planetarium.goHome()           → back, ship and planets exactly as they were; where().universe is null at home
 //   planetarium.act('kidnap')      → next to a young animal: it is yours (where().pets), comes along to other worlds, and its herd is furious; 'putdown' sets it on its feet.
 //                                    Whoever may attack has dangerous: true in where().nearby; 'interact' within 20 m of the Ikkar is a greeting and saves your skin
@@ -234,6 +238,7 @@ export function createApi(adapter) {
     fling: (name, how) => adapter.fling(String(name), { ...(how?.at !== undefined && { at: String(how.at) }), ...(how?.speed !== undefined && { speed: Number(how.speed) }), ...(how?.velocity && { velocity: Array.from(how.velocity, Number) }) }),
     parallel: (w, how = {}) => adapter.parallel(Number(w), { elsewhere: !!how?.elsewhere }),
     realities: (what) => adapter.realities(what === undefined || typeof what === 'boolean' ? what : Object.fromEntries(['factor', 'days', 'day', 'magnify'].filter((k) => what?.[k] !== undefined).map((k) => [k, Number(what[k])]))),
+    silence: (what) => adapter.silence(what === undefined || typeof what === 'boolean' ? what : { ...(what?.year !== undefined && { year: Number(what.year) }), ...(what?.view !== undefined && { view: String(what.view) }), ...(what?.playing !== undefined && { playing: !!what.playing }) }),
     goHome: () => adapter.goHome(),
     history: (id, myr) => adapter.history(String(id), myr === undefined ? undefined : Number(myr)),
     encounter: (rule, how = {}) => adapter.encounter(rule, how?.seconds === undefined ? undefined : Number(how.seconds)),

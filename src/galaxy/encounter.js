@@ -33,6 +33,17 @@ export function captionAt(s, story, merged, score) {
   return { step: 'result', title: RULES[merged.rule].name, text: merged.rule === 'newest' ? `${merged.winner} overwrites the other. New policy: ${merged.policy}. The universe forgets half of itself.` : `What was lost in each is whole in both. New policy: ${merged.policy}`, score: `${score.right} of 4 as it was, ${score.wrong} wrong, ${score.open} left open` };
 }
 
+// the part of the window a panel leaves free (on a phone it takes the lower part): its size, and how far its middle is off
+export const portrait = () => innerWidth < innerHeight;
+export function roomBeside(root) { const box = root.getBoundingClientRect(); return portrait() ? { w: innerWidth, h: Math.max(160, box.top), x: 0, y: (innerHeight - box.top) / 2 } : { w: Math.max(200, innerWidth - box.right), h: innerHeight, x: -box.right / 2, y: 0 }; }
+// a name at a place in the scene
+const pinned = new THREE.Vector3();
+export function pin(camera, el, at, shown) {
+  pinned.copy(at).applyMatrix4(camera.matrixWorldInverse); const front = pinned.z < 0; pinned.applyMatrix4(camera.projectionMatrix);
+  const ok = shown && front && Math.abs(pinned.x) < 1 && Math.abs(pinned.y) < 1; el.hidden = !ok;
+  if (ok) el.style.transform = `translate(${((pinned.x + 1) * innerWidth / 2).toFixed(1)}px,${((1 - pinned.y) * innerHeight / 2).toFixed(1)}px)`;
+}
+
 export function createEncounter({ scene, camera, glow, root, low, host }) {
   root.innerHTML = `<div class="enc-head"><b>The Universe That Forgot Itself</b><button type="button" class="enc-close" aria-label="Close the encounter">×</button></div>
     <p class="enc-sub">Invented story · real stars and distances</p>
@@ -76,8 +87,7 @@ export function createEncounter({ scene, camera, glow, root, low, host }) {
     memories: on.merged.results.map((r) => ({ subject: r.subject, ember: on.story.carried.ember.memories.find((m) => m.subject === r.subject).claim, tide: on.story.carried.tide.memories.find((m) => m.subject === r.subject).claim, after: r.claim, open: r.open })), fromOutside: { right: on.score.right, wrong: on.score.wrong, open: on.score.open } };
 
   // How far away the camera has to be: the whole journey, or the two swarms. On a phone the panel takes the lower part.
-  const portrait = () => innerWidth < innerHeight;
-  function room() { const box = root.getBoundingClientRect(); return portrait() ? { w: innerWidth, h: Math.max(160, box.top), x: 0, y: (innerHeight - box.top) / 2 } : { w: Math.max(200, innerWidth - box.right), h: innerHeight, x: -box.right / 2, y: 0 }; }
+  const room = () => roomBeside(root);
   function distances() {
     const { w, h } = room(), tan = Math.tan(22.5 * Math.PI / 180), px = innerHeight / 2 / tan; // pixels per unit at distance 1
     return { far: 11.5 * LY_KPC * px / (Math.min(w, h) / 2), near: R * px * Math.max(1.75 / (Math.max(w, h) / 2), 1.0 / (Math.min(w, h) / 2)) };
@@ -131,11 +141,6 @@ export function createEncounter({ scene, camera, glow, root, low, host }) {
     else if (e.code === 'Space' && !root.contains(e.target) && !/^(BUTTON|INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) { e.preventDefault(); e.stopImmediatePropagation(); toggle(); }
   }, true);
 
-  function put(el, at, shown) {
-    v.copy(at).applyMatrix4(camera.matrixWorldInverse); const front = v.z < 0; v.applyMatrix4(camera.projectionMatrix);
-    const ok = shown && front && Math.abs(v.x) < 1 && Math.abs(v.y) < 1; el.hidden = !ok;
-    if (ok) el.style.transform = `translate(${((v.x + 1) * innerWidth / 2).toFixed(1)}px,${((1 - v.y) * innerHeight / 2).toFixed(1)}px)`;
-  }
   const at = new THREE.Vector3(), sun = new THREE.Vector3();
   return {
     get on() { return !!on; }, get state() { return state(); },
@@ -160,8 +165,8 @@ export function createEncounter({ scene, camera, glow, root, low, host }) {
       camera.setViewOffset(innerWidth, innerHeight, at.x * k + x, -at.y * k + y, innerWidth, innerHeight);
       on.view.update({ s, t: on.t, newest: on.mix, evidence: 1 - on.mix, calm, height: innerHeight, width: innerWidth, distance, fov: camera.fov, span: portrait() ? 1.55 : 1.4 });
       names.hidden = false;
-      for (const e of on.ends) put(e.el, at.copy(e.at).add(sun), far > 0.5);
-      on.swarms.forEach((el, i) => put(el, at.set(i ? 1.0 : -1.0, portrait() ? 0 : 0.95, 0).applyQuaternion(view.stage.quaternion).multiplyScalar(R).add(view.stage.position), s > T.arrive + 5 && s < T.merge + 1));
+      for (const e of on.ends) pin(camera, e.el, at.copy(e.at).add(sun), far > 0.5);
+      on.swarms.forEach((el, i) => pin(camera, el, at.set(i ? 1.0 : -1.0, portrait() ? 0 : 0.95, 0).applyQuaternion(view.stage.quaternion).multiplyScalar(R).add(view.stage.position), s > T.arrive + 5 && s < T.merge + 1));
     },
   };
 }

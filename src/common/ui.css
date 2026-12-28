@@ -583,30 +583,41 @@ body:has(#pizza:not([hidden])) #dock :is(#gravity, .facts) { display: none; }   
 @media (max-height: 500px) { body.touch #pizza { left: auto; right: max(12px, env(safe-area-inset-right)); top: 58px; width: min(340px, 44vw); max-height: calc(100vh - 146px); } }   /* the left edge has the throttle */
 
 /* the meeting of the two probe families (src/galaxy/encounter.js) */
-#encounter { position: fixed; z-index: 21; left: 16px; bottom: 34px; width: min(370px, calc(100vw - 32px)); max-height: calc(100vh - 170px); overflow: auto; box-sizing: border-box; padding: 10px 14px 12px;
+:is(#encounter, #silence) { position: fixed; z-index: 21; left: 16px; bottom: 34px; width: min(370px, calc(100vw - 32px)); max-height: calc(100vh - 170px); overflow: auto; box-sizing: border-box; padding: 10px 14px 12px;
   color: var(--ink); background: #0a0d18e8; border: 1px solid #ffffff30; border-image: linear-gradient(100deg, #ff7a2a, #ffd46a, #28d4ff) 1; }
-#encounter[hidden], #encounter-names[hidden], #encounter-names [hidden] { display: none; }
-#encounter .enc-head { display: flex; align-items: center; justify-content: space-between; color: var(--ink-strong); }
-#encounter :is(p, h2, ul) { margin: 4px 0; } #encounter ul { padding-left: 16px; }
+:is(#encounter, #silence)[hidden], :is(#encounter-names, #silence-names)[hidden], :is(#encounter-names, #silence-names) [hidden] { display: none; }
+:is(#encounter, #silence) .enc-head { display: flex; align-items: center; justify-content: space-between; color: var(--ink-strong); }
+:is(#encounter, #silence) :is(p, h2, ul) { margin: 4px 0; } :is(#encounter, #silence) ul { padding-left: 16px; }
 #encounter h2 { font-size: 17px; color: var(--ink-strong); font-variant-numeric: tabular-nums; }
-#encounter .enc-sub, #encounter small { color: var(--ink-2); font-size: 12px; } #encounter small { display: block; }
+:is(#encounter, #silence) .enc-sub, :is(#encounter, #silence) small { color: var(--ink-2); font-size: 12px; } :is(#encounter, #silence) small { display: block; }
 #encounter .enc-now { min-height: 84px; }
 #encounter .ember, #encounter-names .ember { color: #ff9a5c; } #encounter .tide, #encounter-names .tide { color: #5fdcff; }
 #encounter .enc-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } #encounter .enc-pair b { display: block; }
 #encounter .enc-score, #encounter .after, #encounter .truth.right { color: #ffd46a; } #encounter .truth.wrong { color: #ff8f8f; }
-#encounter .enc-play { display: flex; gap: 10px; align-items: center; } #encounter .enc-play input { flex: 1; min-width: 0; height: 28px; accent-color: #ffd46a; }
+:is(#encounter, #silence) .enc-play { display: flex; gap: 10px; align-items: center; } :is(#encounter, #silence) .enc-play input { flex: 1; min-width: 0; height: 28px; accent-color: #ffd46a; }
 #encounter .enc-rules { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0; }
-#encounter button { min-height: 40px; min-width: 40px; padding: 0 10px; font: inherit; color: var(--ink); background: #182034; border: 1px solid #4a5a7c; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
-#encounter button[aria-pressed=true] { color: #1b1204; background: #ffd46a; border-color: #ffd46a; font-weight: 600; }
-#encounter .enc-close { background: none; border: 0; font-size: 22px; }
-#encounter summary { cursor: pointer; padding: 6px 0; color: #ffd46a; }
+:is(#encounter, #silence) button { min-height: 40px; min-width: 40px; padding: 0 10px; font: inherit; color: var(--ink); background: #182034; border: 1px solid #4a5a7c; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
+:is(#encounter, #silence) button[aria-pressed=true] { color: #1b1204; background: #ffd46a; border-color: #ffd46a; font-weight: 600; }
+:is(#encounter, #silence) .enc-close { background: none; border: 0; font-size: 22px; }
+:is(#encounter, #silence) summary { cursor: pointer; padding: 6px 0; color: #ffd46a; }
 #encounter table { width: 100%; border-collapse: collapse; table-layout: fixed; } #encounter :is(td, th) { text-align: left; vertical-align: top; padding: 4px 6px 4px 0; overflow-wrap: anywhere; } #encounter tbody th { padding-top: 10px; border-top: 1px solid var(--line); color: var(--ink-strong); }
-#encounter-names { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
-#encounter-names div { position: absolute; left: 8px; top: -8px; font-size: 12px; color: var(--ink); text-shadow: 0 0 4px #000, 0 0 8px #000; white-space: nowrap; }
-#encounter-names :is(.ember, .tide) { left: -20px; font-size: 14px; font-weight: 600; letter-spacing: .08em; } #encounter-names .above { top: -26px; } #encounter-names .home { color: #ffd46a; font-weight: 600; }
-body.encounter :is(#touch, #pizza, #dock, #help, #gravity, #speed, #event, #labels, .lil-gui.root), body.surface :is(#encounter, #encounter-names) { display: none; }
-@media (orientation: portrait) { #encounter { left: 0; right: 0; bottom: 0; width: auto; max-height: 46vh; padding: 8px 14px max(10px, env(safe-area-inset-bottom)); } #encounter .enc-sub { margin: 0; } #encounter .enc-now { min-height: 96px; } }
-@media (max-height: 500px) and (orientation: landscape) { #encounter { bottom: 8px; left: max(8px, env(safe-area-inset-left)); width: 330px; max-height: calc(100vh - 16px); } body.encounter #top { display: none; } }
+:is(#encounter-names, #silence-names) { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+:is(#encounter-names, #silence-names) div { position: absolute; left: 8px; top: -8px; font-size: 12px; color: var(--ink); text-shadow: 0 0 4px #000, 0 0 8px #000; white-space: nowrap; }
+#encounter-names :is(.ember, .tide) { left: -20px; font-size: 14px; font-weight: 600; letter-spacing: .08em; } #encounter-names .above { top: -26px; } :is(#encounter-names, #silence-names) .home { color: #ffd46a; font-weight: 600; }
+body:is(.encounter, .silence) :is(#touch, #pizza, #dock, #help, #gravity, #speed, #event, #labels, .lil-gui.root), body.surface :is(#encounter, #encounter-names, #silence, #silence-names) { display: none; }
+@media (orientation: portrait) { :is(#encounter, #silence) { left: 0; right: 0; bottom: 0; width: auto; max-height: 46vh; padding: 8px 14px max(10px, env(safe-area-inset-bottom)); } :is(#encounter, #silence) .enc-sub { margin: 0; } #encounter .enc-now { min-height: 96px; } }
+@media (max-height: 500px) and (orientation: landscape) { :is(#encounter, #silence) { bottom: 8px; left: max(8px, env(safe-area-inset-left)); width: 330px; max-height: calc(100vh - 16px); } body:is(.encounter, .silence) #top { display: none; } }
+
+/* a civilization falls silent (src/galaxy/silence-panel.js): the same panel, with a switch between two views */
+#silence .sl-views { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; border-radius: 8px; }
+#silence .sl-views.fresh { outline: 2px solid #ffd46a; outline-offset: 4px; animation: sl-look 1.6s ease-in-out infinite alternate; }
+@keyframes sl-look { from { outline-color: #ffd46a; box-shadow: 0 0 22px #ffd46a88; } to { outline-color: #ffd46a77; box-shadow: none; } }
+@media (prefers-reduced-motion: reduce) { #silence .sl-views.fresh { animation: none; } }
+body.silence #date { display: none; }      /* (the page's date is not this story's year) */
+#silence .sl-year { font-size: 17px; color: var(--ink-strong); font-variant-numeric: tabular-nums; }
+#silence .sl-text { min-height: 5.2em; }
+#silence ol { margin: 4px 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+#silence-names div { color: var(--ink-2); } #silence-names .live { color: #fff; font-weight: 600; } #silence-names .gone { color: #ffb3a0; } #silence-names small { display: block; font-size: 11px; font-weight: 400; }
 
 /* "What can I do here?" (src/ideas.js): a sheet at the bottom, the planets stay in view above it */
 /* The button has one name and one look, on the phone (beside Menu) as on the computer (first in the row) */
@@ -636,7 +647,7 @@ body:not(.touch) #ideas { left: calc((100vw - var(--side)) / 2); width: min(960p
 @media (max-height: 500px) { #ideas { max-height: 88vh; max-height: 88dvh; } }
 @media (max-width: 700px), (max-height: 500px) { body.touch:is([data-touch=space], [data-touch=earth]):not(.menu) #ideas-pill { display: block; }
   body.touch:is([data-touch=space], [data-touch=earth]) #top :is(.date, #speed) { margin-right: 74px; } }   /* beside the button; the messages below keep their width */
-body.encounter #ideas-pill, body.startup-failed :is(#ideas, #ideas-pill) { display: none !important; }
+body:is(.encounter, .silence) #ideas-pill, body.startup-failed :is(#ideas, #ideas-pill) { display: none !important; }
 #performance { position: fixed; z-index: 8; right: 12px; top: 64px; width: 260px; font-size: 12px; }
 @media (min-width: 900px) { #performance { right: calc(14px + var(--side)); } }      /* (beside the settings panel) */
 #performance canvas { width: 240px; height: 60px; display: block; }
@@ -694,7 +705,7 @@ body.low :is(#flight-controls, #gravity, #facts, #help, #terraform, #crosshair, 
 
 /* expedition into the unknown (src/game): the gauge while one is out, the office, and the dark when the air runs out */
 #trip-gauge { position: fixed; z-index: 5; top: 72px; right: calc(16px + var(--side)); width: 300px; box-sizing: border-box; padding: 8px 14px; border-radius: 12px; border: 1px solid rgba(140,190,230,.35); background: rgba(8,14,24,.78); color: #eef4fb; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
-#trip-gauge[hidden], #trip-gauge [hidden], body.landing #trip-gauge, body.office #trip-gauge, body.touch.menu #trip-gauge, body.encounter #trip-gauge { display: none; }
+#trip-gauge[hidden], #trip-gauge [hidden], body.landing #trip-gauge, body.office #trip-gauge, body.touch.menu #trip-gauge, body:is(.encounter, .silence) #trip-gauge { display: none; }
 #trip-gauge div { display: grid; grid-template-columns: 34px 1fr 40px; align-items: center; gap: 8px; height: 20px; }
 #trip-gauge span { font-size: 12px; color: #b7c4d6; } #trip-gauge b { font-size: 15px; text-align: right; font-variant-numeric: tabular-nums; }
 #trip-gauge u { position: relative; height: 8px; border-radius: 4px; background: rgba(255,255,255,.16); text-decoration: none; }
@@ -785,7 +796,7 @@ body.surface nav.scenes button:not([aria-pressed=true], .ideas-button) { color: 
 
 /* what to do next (src/guide.js) */
 #guide { position: relative; box-sizing: border-box; width: min(340px, 100%); margin-top: 8px; padding: 8px 34px 10px 12px; border-radius: 10px; border: 1px solid rgba(255,212,106,.55); border-left: 4px solid #ffd46a; background: rgba(8,12,20,.86); color: #fff; text-shadow: none; }
-#guide[hidden], #guide [hidden], body:is(.landing, .encounter, .office) #guide, body.touch.menu #guide { display: none; }
+#guide[hidden], #guide [hidden], body:is(.landing, .encounter, .silence, .office) #guide, body.touch.menu #guide { display: none; }
 #guide p { margin: 0; } #guide .gd-head { display: flex; gap: 8px; font-size: 12px; color: #ffd46a; } #guide .gd-head span { color: var(--ink-2); font-variant-numeric: tabular-nums; }
 #guide .gd-text { font-size: 14px; line-height: 1.35; } #guide .gd-way { margin-top: 3px; font-size: 15px; font-weight: 600; color: #ffd46a; font-variant-numeric: tabular-nums; }
 #guide button { pointer-events: auto; font: inherit; cursor: pointer; touch-action: manipulation; }
