@@ -1,6 +1,6 @@
 import { runEnsemble } from './ensemble-pool.js';
 import { civilizations, observe } from '../galaxy/civilizations.js';
-import { localSites, relayDemo } from '../galaxy/local-signals.js';
+import { loadSites, relayDemo } from '../galaxy/local-signals.js';
 
 function table(container, headings, rows) {
   const grid = document.createElement('table');
@@ -103,14 +103,9 @@ export function setupSignals(panel) {
     try {
       if (!sites) {
         out.textContent = 'Loading nearby stars…';
-        const read = async (file, type) => {
-          const r = await fetch('./sky/' + file, { signal: job.signal });
-          if (!r.ok) throw new Error('Could not load ' + file);
-          return r[type]();
-        };
-        const [meta, bytes] = await Promise.all([read('sky.json', 'json'), read('stars.bin', 'arrayBuffer')]);
+        const loaded = await loadSites(job.signal);
         if (job !== active) return;
-        sites = localSites(meta, new Float32Array(bytes, 0, 3 * meta.stars.n));
+        sites = loaded;
       }
       history = civilizations(sites, { seed: seed.valueAsNumber });
       render();

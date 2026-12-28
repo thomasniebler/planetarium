@@ -24,6 +24,26 @@ The CLI's `earth` log ends at year 50. For seed 2026, Wolf 359 goes silent in ye
 Earth first hears it in year 15.10, and its probe reaches Lalande 21185 in year 47.92.
 The model assumes perfect detection with no noise, attenuation or pointing constraints.
 
+## Watching it among the stars
+
+**Experiments → Civilizations → Watch it among the stars**, `/?silence`, or search for *silence*. The history of seed 2026
+is drawn on the real stars: a glow per settlement, a line per probe, a sphere per signal (full rim: the first signal, dashed
+rim: the last). The panel always says that the history is invented. It has its own clock, from year 0 to 60, and opens paused
+at year 12: Wolf 359 is already silent, and here nobody has heard of it. That is what the switch is for:
+
+| View | What is drawn, named and told |
+|---|---|
+| What has happened | The history up to this year. Where a probe is bound for stays untold until it arrives |
+| What Earth has received | Only what `observe()` returns for this year. Never a probe, because a probe sends nothing |
+
+Both come from `pictureAt()` in `src/galaxy/silence.js`; figures, names, sentences, the list and the script answer have no
+other source. ← → move by half a year (Shift: five), Space plays, Escape leaves with date, camera and ship as they were.
+It opens from space or on board, not from the ground, the view from Earth or among the planets of another star.
+
+`await planetarium.silence({ year: 15.2, view: 'earth' })` answers with the same events as the CLI; `silence(false)` leaves.
+Glows and lines have a size on the screen, not in space. Places and radii are to scale; the stars stand still.
+Run `node --test tests/silence.test.mjs`.
+
 ## When does a relay help?
 
 The second experiment runs the same hand-written contact plan twice. Stationary autonomous

@@ -655,3 +655,12 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Measured:** both histories, 29 bodies, 365 days at 256 steps, took 0.8 s in Node in the cloud container. 512 steps change the largest separation (Jupiter, 193,000 km) by 15 km, those of the other seven planets by less than 1 m, Pluto's by 6 m.
 - **Trap in the check: a stopped draw loop hides what happens while one waits.** The page was checked with its loop halted and single frames on demand, and none of them fell between opening and the worker's answer. There every frame threw, and the picture stood still. The Codex review found it. With the loop running and the answer held back for 2.5 s: 0 pictures before the fix, 124 after it. Look at the waiting state with the real loop as well.
 - *Not covered:* a real graphics card, a real phone (only an emulated iPhone 15), frame rates, sound, a headset.
+
+## 2026-12-28 · LL-81: Keep the secret where the picture is made (Claude)
+
+- **What:** the history of a silent civilization among the real stars (#220, #221), as it happened and as Earth has received it.
+- **Decision: one function makes the year's picture, and everything else only shows it.** Figures, names, the sentence, the list and the script answer all take `pictureAt()` (`src/galaxy/silence.js`), which filters through `observe()` first. A test can then search everything a view may say for the names of stars not heard yet, in every quarter of a year. Hiding things in each drawing routine would have needed a test for each.
+- **Small leaks to think of:** which of two overlapping names wins, the colour of a daughter settlement, and where a probe is bound for.
+- **Trap: a limit of the camera outlives the view that set it.** Leaving next to Sirius, the camera was right, and one frame later 0.6 light-years off: the orbit controls still had this view's smallest distance. Compare after the next frame too, not only at once.
+- **Trap in the check: a screenshot with the draw loop halted shows the picture before.** Earth's view seemed to give everything away. Drawing again after a `requestAnimationFrame` cured it; what is visible was then also counted in the scene itself.
+- *Not covered:* a real graphics card, a real phone (only an emulated iPhone 15), frame rates, a headset.

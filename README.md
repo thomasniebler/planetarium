@@ -25,6 +25,8 @@ Choose **Experiments → Earth orbits** on the main toolbar. Compare two histori
 
 **Experiments → [Two realities](docs/scenarios.md#two-realities-in-one-sky)** asks what if Jupiter had 3 times its mass (invented). Your Solar system waits while you drag a slider through 365 days: the planets as they are, and purple ghosts where gravity would have put them. Only the displacement is drawn larger (×1 to ×1,000, always shown), the distance in km is the true one. Arrow keys go day by day, Escape puts everything back as it was. Scripts: `await planetarium.realities({ day: 30, magnify: 100 })`, `planetarium.realities(false)`.
 
+**Experiments → Civilizations → [Watch it among the stars](docs/civilizations.md#watching-it-among-the-stars)** (`/?silence`): an invented civilization at Wolf 359 falls silent before Earth has heard its first signal. Turn the years, and switch between what has happened and what Earth has received. Scripts: `await planetarium.silence({ year: 15.2, view: 'earth' })`, `planetarium.silence(false)`.
+
 The same dialog runs [stellar flybys](docs/ensemble.md) and [civilization signals](docs/civilizations.md). **Civilizations → Watch them meet** plays [The Universe That Forgot Itself](docs/lineages.md), also at `/?encounter`. Open the panels directly with `/#scenario`, `/#flybys` or `/#signals`.
 
 Run `npm run --silent experiment -- 30 1.01` to print daily JSON samples for 30 days from J2000.

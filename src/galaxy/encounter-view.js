@@ -140,11 +140,11 @@ const WAY_F = /* glsl */ `
     else { float ago = uYear - vW.x; on = ago < 0.0 ? 0.0 : uShow * (0.75 + 1.8 * exp(-ago / 9.0)); }
     gl_FragColor = vec4(mix(vT, vec3(1.0), 0.5 * pow(across, 14.0)) * line * on, 1.0);
   }`;
-const SHELL_V = 'varying vec3 vN, vV; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }';
+export const SHELL_V = 'varying vec3 vN, vV; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }';
 const SHELL_F = 'varying vec3 vN, vV; uniform float uShow; void main(){ float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 5.0); gl_FragColor = vec4(vec3(0.75, 0.55, 1.0) * rim * uShow, 1.0); }';
 
-const material = (vertexShader, fragmentShader, uniforms, side = THREE.DoubleSide) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms, side, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending });
-const uniforms = (o) => Object.fromEntries(Object.entries(o).map(([k, value]) => [k, { value }]));
+export const material = (vertexShader, fragmentShader, uniforms, side = THREE.DoubleSide) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms, side, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending });
+export const uniforms = (o) => Object.fromEntries(Object.entries(o).map(([k, value]) => [k, { value }]));
 
 export function createEncounterView({ scene, glow, story, low = false }) {
   const stage = new THREE.Group(), map = new THREE.Group(), things = [], own = (x) => { things.push(x); return x; };
