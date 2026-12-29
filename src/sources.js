@@ -71,6 +71,7 @@ export const SOURCES = [
     { files: ['bench/lamp.glb', 'bench/*.webp'], name: 'Street lamp, paving and rock at the end of time', by: 'Poly Haven (lamp: Josh Dean)', licence: ['CC0 1.0'], url: 'https://polyhaven.com', more: 'bench/LICENSE.txt' },
     { files: ['cat/table.webp'], name: 'The cat’s table: wood_table_worn', by: 'Poly Haven', licence: ['CC0 1.0'], url: 'https://polyhaven.com/a/wood_table_worn' },
     { files: ['bench/bench.glb', 'cat/cat.bin', 'cat/coat.webp', 'ships/*', 'ideas/*'], name: 'The bench, the cat, the ships, and the small pictures under Ideas', by: 'made for this page (the pictures show the page itself)', licence: ['our own work'] },
+    { files: ['scenario.html'], name: 'Forwarding page for old recipe links', by: 'made for this page', licence: ['our own work'] },
   ] },
   { title: 'Numbers in the program', items: [
     { name: 'Orbits of planets, dwarf planets and Starman’s car', by: 'NASA/JPL Solar System Dynamics, Horizons', url: 'https://ssd.jpl.nasa.gov/' },

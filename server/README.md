@@ -51,7 +51,7 @@ The key belongs to the machine only, never into the repository or the page:
 (umask 077; read -rsp 'Key: ' K; echo "ANTHROPIC_API_KEY=$K" > ~/.planetarium-live.env)
 cd ~/planetarium-live/server
 npm run --silent try > ~/remarks.md     # fifty situations to read through first, about one cent
-supervisorctl restart planetarium-live  # {"remarks":true} in /live/health
+systemctl --user restart planetarium-live  # {"remarks":true} in /live/health
 ```
 
 Set a monthly limit in the Claude Console as well. To switch it off: delete the file and restart.
@@ -64,18 +64,18 @@ DOOR=open ORIGINS=http://localhost:5173 npm start --prefix server   # port 8765,
 curl localhost:8765/live/health
 ```
 
-## On an Uberspace 7
+## On an Uberspace 8
 
 The deployment (`.github/workflows/deploy.yml`) copies this folder to `~/planetarium-live/server` after every push to `main` and runs `install.sh`
-there. That installs the packages, writes the supervisord service, leads `/live` to it and restarts it when its files have changed. It stops
+there. That installs the packages, writes the systemd user service, leads `/live` to it and restarts it when its files have changed. It stops
 without touching anything if the port or the address belongs to something else. It lives outside the web folder, because the deployment deletes
 everything there that is not part of the page.
 
 `curl https://planetarium.thomas-niebler.de/live/health` answers `{"ok":true,…}`; `addresses` says whether the proxy names the visitors' addresses
-(only then does the limit per address work). Logs: `supervisorctl tail planetarium-live stderr`.
+(only then does the limit per address work). Logs: `journalctl --user -u planetarium-live`.
 
 Remove: delete the two last steps of the workflow, then `uberspace web backend del planetarium.thomas-niebler.de/live`,
-`supervisorctl stop planetarium-live`, `rm ~/etc/services.d/planetarium-live.ini`, `supervisorctl reread && supervisorctl update`, `rm -r ~/planetarium-live`.
+`systemctl --user disable --now planetarium-live`, `rm ~/.config/systemd/user/planetarium-live.service`, `systemctl --user daemon-reload`, `rm -r ~/planetarium-live`.
 
 ## Local performance measurement
 
