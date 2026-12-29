@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { crossmatch, separation, LIMITS } from '../tools/sky/match.mjs';
 import { encode, isGalaxy, parse, rejection, select } from '../tools/sky/build-south.mjs';
-import { C, comoving, readSouth, spell } from '../src/galaxy/south.js';
+import { C, comoving, factsOf, readSouth, spell } from '../src/galaxy/south.js';
 
 const sky = (f) => readFileSync(new URL(`../public/sky/${f}`, import.meta.url)), buffer = (f) => { const b = sky(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
 const meta = JSON.parse(sky('south.json')), south = readSouth(buffer('south.bin'), meta);
@@ -70,6 +70,12 @@ test('a line of sight at two cutoffs is the filtered catalogue, no more and no l
   const near = south.cone(beam, 0.04).map(south.name), deep = south.cone(beam, 0.06).map(south.name);
   assert.deepEqual(near, by(0.04)); assert.deepEqual(deep, by(0.06)); assert.ok(near.length > 5 && deep.length > 3 * near.length, `${near.length}, ${deep.length}`);
   assert.equal(south.upTo(0.25), south.n); assert.equal(south.upTo(0.002), 0); const k = south.upTo(0.05); assert.ok(south.cz[k - 1] / C <= 0.05 && south.cz[k] / C > 0.05);
+});
+
+test('a card names source, number, redshift, quality and the distance worked out from it', () => {
+  const e = south.entry(south.find('6dFGS 57653')), facts = Object.fromEntries(factsOf(e));
+  assert.deepEqual(facts, { Source: '6dF Galaxy Survey, final release', 'Catalogue number': '57653', 'Measured redshift': '0.03303 ± 0.00015', Quality: '4 of 4, reliable (about 99 % sure)', 'Distance, worked out': '473 million light-years today' });
+  assert.equal(Object.fromEntries(factsOf({ ...e, redshiftBy: '2dFGRS, as listed by 6dFGS' }))['Redshift from'], '2dFGRS, as listed by 6dFGS');
 });
 
 test('the Sloan file, whose order is an address, has not been touched', () => {

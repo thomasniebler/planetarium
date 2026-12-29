@@ -1,3 +1,4 @@
+// survey: which surveys' galaxies are in view ('Sloan survey', 'Sloan and 6dF surveys'), or false
 // Classify individual properties. A catalogue entry can mix observations and model choices.
 export function evidence(item, survey = false) {
   const rows = [];
@@ -13,7 +14,7 @@ export function evidence(item, survey = false) {
     if (system.planets.some(p => p[2] == null)) rows.push(['Unknown', 'Some orbital periods are missing']);
   }
   if (survey || item?.kind === 'web') {
-    rows.push(['Measured', 'Sloan survey redshifts'], ['Unknown', 'Galaxy counts outside survey coverage']);
+    rows.push(['Measured', `${typeof survey === 'string' ? survey : 'Sloan survey'} redshifts`], ['Unknown', 'Galaxy counts outside survey coverage']);
   }
   return rows;
 }

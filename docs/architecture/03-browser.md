@@ -77,8 +77,9 @@ flowchart LR
   M["Offline tool<br/>tools/sky/match.mjs"] --> B
   B --> P["Static assets<br/>south.bin · south-ids.bin · south.json"]
   P --> R["Component · Reader<br/>galaxy/south.js"]
-  R -. "proposed, #228" .-> C["Component<br/>galaxy/cosmos.js"]
+  R --> C["Component<br/>galaxy/cosmos.js"]
+  C --> V["Components<br/>deepview · pick-card · api"]
   S["External · SDSS DR17"] -->|"build-cosmos.py"| A["Static asset<br/>cosmos.bin"] --> C
 ```
 
-Shipped: the southern dataset and its reader. The page does not load them yet. The archive is only read when somebody rebuilds the files. The two surveys stay separate files, because a Sloan galaxy is addressed by its place in `cosmos.bin`. How entries are chosen and checked: [southern galaxies](../southern-galaxies.md).
+`cosmos.js` loads the southern places once the camera has left the Local Group, and the names and quality flags after them. If either fails, the Sloan sky stays as it was. The archive is only read when somebody rebuilds the files. The two surveys stay separate files, because a Sloan galaxy is addressed by its place in `cosmos.bin`. How entries are chosen and checked: [southern galaxies](../southern-galaxies.md).

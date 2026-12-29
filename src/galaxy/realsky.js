@@ -507,6 +507,7 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
     } else if (it.kind === 'con') { out.kind = 'Constellation'; } else {
       out.kind = it.type;
       out.rows.push(['Distance from the Sun', ly >= 1e9 ? `${(ly / 1e9).toFixed(2)} billion light-years` : ly >= 1e6 ? `${(ly / 1e6).toFixed(ly >= 1e8 ? 0 : 2)} million light-years` : `${Math.round(ly).toLocaleString('en')} light-years`]);
+      if (it.facts) out.rows.splice(-1, 1, ...it.facts);      // (they name the distance too, and where it is from)
       if (it.angular) out.rows.push(['Size', `${fmtSize(it.sizePc * PC_LY)} light-years across`]);
       if (it.mv !== null && it.mv !== undefined) out.rows.push(['Luminosity', `${fmtLum(Math.pow(10, (4.83 - it.mv) / 2.5))} × the Sun`]);
       if (it.note) out.note = it.note;

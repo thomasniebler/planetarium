@@ -138,7 +138,7 @@ const params = {
   paused: query.has('paused') || (FAR_START && !(query.has('run') || query.has('t') || query.has('speed'))),
   focus: 'Local Group', goto: '–', constellation: '–',
   brightness: 0.7, paths: true, labels: true, map: true, sound: false, music: true, musicVolume: 1,
-  constellations: true, photos: true, milkyway: true, exo: true, web: true,
+  constellations: true, photos: true, milkyway: true, exo: true, web: true, south: true, surveyZ: 0.25,
   rewind: 0, // 0 = today … 1 = the Big Bang (log scale in redshift)
   lightTime: query.get('light') !== '0', novaExp: -1.6, disk: query.get('disk') !== '0',
   restart: () => { params.thrown = null; start(); },
@@ -362,7 +362,7 @@ const skyReady = createRealSky({ scene, camera, labelRoot, low: LOW, rel, onPick
   .then((s) => { sky = s; boom = createSupernova({ group: s.group, rel }); sgr = s.find(SGR_NAME); fillCredits();
     if (sgr) sStars = createSStars({ scene, sgr });
     starViews = createStarViews({ scene, sky: s, low: LOW });
-    cosmos = createCosmos({ scene, sky: s, rel, low: LOW });
+    cosmos = createCosmos({ scene, sky: s, rel, low: LOW }); cosmos.choose({ south: params.south, maxZ: params.surveyZ });
     s.addItems([backstage.item(sceneToEq)], ' (invented)');
     s.lookFurther = deepItem; s.hideField = (name, on) => deep?.hide(name, on);
     pulsars = PULSARS.map(([name, ra, dec, pc, period, note], k) => ({ kind: 'dso', name, local: eqDir(ra, dec).map((x) => x * pc), distPc: pc, prio: 30 + k, type: 'Pulsar (a spinning neutron star)',
@@ -533,7 +533,7 @@ function deepItem(name) {
   const rock = rockIndex(name); if (rock >= 0) return rockItem(rock);
   const n = /^star\s*#?\s*(\d+)$/i.exec(name.trim());
   if (n) return sky && Number(n[1]) >= sky.counts.withDistance && Number(n[1]) < sky.counts.stars ? hostOfFar(Number(n[1])) : undefined;
-  const found = deep?.find(name);
+  const found = deep?.find(name); if (!found && /^6dFGS/i.test(name.trim())) cosmos?.whenNamed(() => { const box = document.querySelector('#commands[open] input'); if (box) box.dispatchEvent(new Event('input', { bubbles: true })); });      // (not loaded yet: the search asks again)
   if (found?.star) return hostOfStar(found.star);
   if (found?.item) { if (!sky.items.includes(found.item)) sky.addItems([found.item], ' (galaxy)'); return found.item; }
 }
@@ -775,9 +775,9 @@ async function visit(name, wish = null) {      // wish: which of its worlds
   }
   const token = visiting = { name }, small = sky.find(name) ? null : starRock(name);      // (a small body of another star: to the star first)
   let it = sky.find(small ? small.star : name) ?? null;
-  if ((!it && /^SDSS /i.test(name)) || it?.kind === 'web') {
+  if ((!it && /^(SDSS |6dFGS)/i.test(name)) || it?.kind === 'web') {
     toast('Looking it up in the galaxy survey…', 8);
-    await cosmos.ensure();
+    await (/^SDSS /i.test(name) || !params.south && !/^6dFGS/i.test(name) ? cosmos.ensure() : cosmos.all());
     if (visiting !== token || onSurface) return null;      // (somebody has gone elsewhere meanwhile)
     it ??= sky.find(name) ?? null;
   }
@@ -1278,6 +1278,9 @@ fHole.add({ go: () => { if (!travel(SGR_NAME)) toast('The catalogue is still loa
 fHole.add(params, 'disk').name('Glowing disc of gas');
 const fUni = gui.addFolder('The universe');
 fUni.add(params, 'web').name('Galaxy surveys');
+const chooseSurvey = () => cosmos?.choose({ south: params.south, maxZ: params.surveyZ });
+fUni.add(params, 'south').name('Southern galaxies (6dF survey)').onChange(chooseSurvey);
+fUni.add(params, 'surveyZ', 0.005, 0.25, 0.005).name('Galaxies up to redshift').onChange(chooseSurvey);
 fUni.add({ go: () => zoomOut(4e5) }, 'go').name('Zoom out: the cosmic web');
 fUni.add({ go: () => zoomOut(3.6e7) }, 'go').name('Zoom out: all we can see');
 fUni.add(params, 'rewind', 0, 1, 0.001).name('Turn back time').onChange((v) => setRewind(v));
@@ -1621,7 +1624,7 @@ function fillCredits() {
     <p>${c.globulars} globular clusters and ${c.galaxies} galaxies: <a href="https://github.com/apace7/local_volume_database" target="_blank" rel="noopener">Local Volume Database</a> (Pace 2025), CC0.</p>
     ${exo ? `<p>${exo.counts.planets.toLocaleString('en')} planets of ${exo.counts.systems.toLocaleString('en')} other stars: <a href="https://exoplanetarchive.ipac.caltech.edu/" target="_blank" rel="noopener">NASA Exoplanet Archive</a> (Caltech/IPAC, under contract with NASA).</p>` : ''}
     <p>Faint stars within 163 light-years and the members of 17 star clusters: ESA <a href="https://www.cosmos.esa.int/gaia" target="_blank" rel="noopener">Gaia</a> Data Release 3 (via NASA/IPAC IRSA). Across a distant cluster no single star's depth can be measured; there it is drawn at random to match the cluster's width.</p>
-    <p>Galaxies and quasars beyond the neighbourhood: <a href="https://www.sdss.org/" target="_blank" rel="noopener">Sloan Digital Sky Survey</a>, Data Release 17. Microwave background: NASA / WMAP Science Team (nine-year map).</p>
+    <p>Galaxies and quasars beyond the neighbourhood: <a href="https://www.sdss.org/" target="_blank" rel="noopener">Sloan Digital Sky Survey</a>, Data Release 17; in the far south <a href="https://heasarc.gsfc.nasa.gov/W3Browse/all/sixdfgs.html" target="_blank" rel="noopener">6dF Galaxy Survey</a>, final release (Jones et al. 2009, 2004). Microwave background: NASA / WMAP Science Team (nine-year map).</p>
     <p>Milky Way band: NASA/Goddard Space Flight Center Scientific Visualization Studio, <a href="https://svs.gsfc.nasa.gov/4851" target="_blank" rel="noopener">Deep Star Maps 2020</a>.</p>
     <p>Photographs (CC BY 4.0): ${sky.photoCredits.map((p) => `<a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.name)}</a> – ${esc(p.credit)}`).join('; ')}.</p>
     <p>The Earth: NASA <a href="https://visibleearth.nasa.gov/collection/1484/blue-marble" target="_blank" rel="noopener">Blue Marble</a>; heights from <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (NASA, NOAA, USGS; EU-DEM, produced using Copernicus data and information funded by the European Union); coastlines: Natural Earth. Würzburg: buildings © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, Overture Maps Foundation (ODbL), and their measured shapes: Bayerische Vermessungsverwaltung – <a href="https://www.geodaten.bayern.de" target="_blank" rel="noopener">www.geodaten.bayern.de</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, changed); land cover © ESA WorldCover 2021 (CC BY 4.0); contains modified Copernicus Sentinel data 2025. Grossglockner: heights © offene Daten Österreichs, Digitales Geländemodell (CC BY 3.0 AT); roads and land cover as in Würzburg; contains modified Copernicus Sentinel data 2023.</p>
@@ -1632,6 +1635,7 @@ function fillCredits() {
     <p class="note">The five large galaxies are a simulation. Everything else here is measured, and shown for today only.</p>`;
   creditsEl.querySelector('.all-sources').addEventListener('click', (e) => { e.preventDefault(); window.planetariumLegal?.open('sources'); });
 }
+const southNow = () => params.south && cosmos?.state.southern === 'ready';
 function updateHud() {
   if (!halo) return;
   const today = halo.t < 0.02;
@@ -1642,7 +1646,7 @@ function updateHud() {
     timeEl.textContent = `${age >= 1 ? `${age.toFixed(2)} billion years` : age >= 0.001 ? `${(age * 1000).toFixed(age < 0.01 ? 1 : 0)} million years` : `${Math.round(age * 1e6).toLocaleString('en')} thousand years`} after the Big Bang`;
     speedEl.textContent = `redshift ${z < 10 ? z.toFixed(2) : Math.round(z).toLocaleString('en')} · everything ${z < 9 ? (1 + z).toFixed(2) : Math.round(1 + z).toLocaleString('en')} × closer together · afterglow ${temperatureK(z) < 100 ? temperatureK(z).toFixed(1) : Math.round(temperatureK(z)).toLocaleString('en')} K · ${meter.fps.toFixed(0)} fps`;
     eventEl.textContent = epoch(z);
-    infoEl.innerHTML = cosmos?.state.loaded ? `<div class="note">The dots are galaxies whose distances were measured by the Sloan survey. Going back they crowd together; before about half a billion years there were none. The picture rides along with the expansion, so the frame stays the same while everything in it grows denser.</div>` : '';
+    infoEl.innerHTML = cosmos?.state.loaded ? `<div class="note">The dots are galaxies whose distances were measured by the Sloan${southNow() ? ' and 6dF surveys' : ' survey'}. Going back they crowd together; before about half a billion years there were none. The picture rides along with the expansion, so the frame stays the same while everything in it grows denser.</div>` : '';
     return;
   }
   timeEl.textContent = sight.on ? (sight.home ? `The sky from ${sight.home.name}` : sight.horizon ? `${fmtUTC(sight.ms)} UTC` : 'The sky from Earth') : today ? 'Today' : `Today + ${fmtT(halo.t)}`;
@@ -1692,12 +1696,12 @@ function updateHud() {
   }
   const survey = !sight.on && cosmos?.state.loaded && camera.position.distanceTo(sunWorld) > 8000 && params.web;
   if (params.evidence) {
-    const facts = evidence(realFocus, survey);
+    const facts = evidence(realFocus, survey && (southNow() ? 'Sloan and 6dF survey' : 'Sloan survey'));
     if (facts.length) html += rows(facts);
   }
   if (survey) {
-    const c = cosmos.state.counts, d = camera.position.distanceTo(sunWorld);
-    html += `<div class="note">${c.galaxies.toLocaleString('en')} galaxies (yellowish) and ${c.quasars.toLocaleString('en')} quasars (blue) of the ${(c.inSurvey.galaxies + c.inSurvey.quasars).toLocaleString('en')} with distances measured by the Sloan Digital Sky Survey. It covers a third of the sky: the dark wedges are unsurveyed, not empty.${d > 2e6 ? ' The patterned shell is the microwave background, 46 billion light-years away: the edge of what can be seen.' : ''}</div>`;
+    const c = cosmos.state.counts, south = southNow() ? cosmos.tell().sixdf : null, d = camera.position.distanceTo(sunWorld);
+    html += `<div class="note">${c.galaxies.toLocaleString('en')} galaxies (yellowish) and ${c.quasars.toLocaleString('en')} quasars (blue) of the ${(c.inSurvey.galaxies + c.inSurvey.quasars).toLocaleString('en')} with distances measured by the Sloan Digital Sky Survey${south ? `, and ${south.shown.toLocaleString('en')} of the 6dF Galaxy Survey in the far south` : ''}. The dark wedges are unsurveyed, not empty.${params.surveyZ < 0.25 ? ` Shown up to redshift ${params.surveyZ.toFixed(3)}, without the quasars, which are all further out.` : ''}${d > 2e6 ? ' The patterned shell is the microwave background, 46 billion light-years away: the edge of what can be seen.' : ''}</div>`;
   }
   if (!sight.on && sky && today) {
     const dl = camera.position.distanceTo(sunWorld) * 1000 * PC_LY;
@@ -3426,7 +3430,7 @@ const { api, emit: emitApi } = createApi(leavingFirst({
   throttle(v) { if (!craft.on || (!craft.local && craft.drive !== 'cruise')) return false; setThrottle(Math.max(-0.3, Math.min(1, v || 0))); return true; },
   travel: (name) => travel(sky?.find(name)?.name ?? name),
   visit: (name) => visit(sky?.find(name)?.name ?? name),
-  pick(x, y) { const it = pickAt(x, y); if (it) showPick(it); return it && { name: it.name, kind: it.kind, distLy: (it.distPc ?? 0) * PC_LY, about: originOf(it).text }; },
+  pick(x, y) { const it = pickAt(x, y); if (it) showPick(it); return it && { name: it.name, kind: it.kind, distLy: (it.distPc ?? 0) * PC_LY, about: originOf(it).text, ...(it.entry && { entry: it.entry }) }; },
   gravity() {
     if (onSurface) return { ms2: onSurface.spec.g, g: onSurface.spec.g / gravity.G_EARTH, sources: [{ name: onSurface.spec.name, ms2: onSurface.spec.g, share: 1 }], tidalMs2: null };
     const n = gravityNow; // plain JSON knows no Infinity: null is "no engine can hold you here"
@@ -3478,6 +3482,11 @@ const { api, emit: emitApi } = createApi(leavingFirst({
   photon: (what) => (what === undefined ? photon.state : what === false ? photon.end() : what === true || typeof what === 'number' ? photon.start(what === true ? undefined : what) : photon.act(what)),
   sunLife: (age) => sunLife(age),
   rotationCurve: (how) => mw.rotationCurve(how),
+  async survey({ south, maxZ, cone } = {}) {
+    await skyReady; if (!cosmos) return null;
+    if (south !== undefined) params.south = south; if (maxZ !== undefined) params.surveyZ = Math.max(0, Math.min(0.25, maxZ)); chooseSurvey(); refreshGui();
+    await (params.south ? cosmos.all() : cosmos.ensure()); return cosmos.tell(cone);
+  },
   glass(how) { if (how === true) return startIdea('glass'); if (how === false) return glass.stop(true); if (how === 'hold' || how === 'go') return glass.hold(how === 'hold'); if (typeof how === 'number') return glass.seek(how); return glass.state; },
   billiards: (on) => billiards(on),
   cat: (what) => (what === undefined ? solar.cat.state : cat(what)),

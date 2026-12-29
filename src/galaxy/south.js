@@ -24,6 +24,13 @@ export function spell(t, d, up) {
 }
 
 const REDSHIFT_BY = { 126: '6dFGS', 392: '2dFGRS, as listed by 6dFGS' }, IMAGE = { 1: 'extended', 2: 'star-like', 3: 'unclassifiable', 4: 'noise' };
+const QUALITY = { 3: '3 of 4, probable (about 90 % sure)', 4: '4 of 4, reliable (about 99 % sure)' }, MLY = 3.2615638;
+// the same for a card: [what, value]
+export function factsOf(e) {
+  const mly = e.comovingMpc * MLY;
+  return [['Source', '6dF Galaxy Survey, final release'], ['Catalogue number', String(e.targetId)], ['Measured redshift', `${e.redshift.toFixed(5)} ± ${(e.errKmS / C).toFixed(5)}`], ['Quality', QUALITY[e.quality] ?? String(e.quality)],
+    ...(e.redshiftBy === '6dFGS' ? [] : [['Redshift from', e.redshiftBy]]), ['Distance, worked out', `${mly >= 1000 ? `${(mly / 1000).toFixed(2)} billion` : `${mly.toFixed(0)} million`} light-years today`]];
+}
 const apart = (a, b, c, d) => { const R = Math.PI / 180, x = Math.sin((d - b) * R / 2), y = Math.sin((c - a) * R / 2); return 2 * Math.asin(Math.min(1, Math.sqrt(x * x + Math.cos(b * R) * Math.cos(d * R) * y * y))) / R; };
 
 // raw: ArrayBuffer of south.bin; meta: south.json
@@ -40,7 +47,7 @@ export function readSouth(raw, meta) {
       id = { t: new Uint32Array(buf, 0, n), d: new Int32Array(buf, 4 * n, n), id: new Uint32Array(buf, 8 * n, n), err: new Uint16Array(buf, 12 * n, n), ref: new Uint16Array(buf, 14 * n, n), bits: new Uint16Array(buf, 16 * n, n) };
     },
     name: (i) => (id && i >= 0 && i < n ? spell(id.t[i], id.d[i], id.bits[i] >> 14) : null),
-    // its place in the list by its name in the catalogue ('6dFGS gJ…', the g may be missing) or by its number ('6dFGS 9940'); -1: none
+    // its place in the list by its name in the catalogue ('6dFGS gJ…', the g may be missing) or by its number ('6dFGS 57653'); -1: none
     find(name) {
       const m = /^6dFGS\s*(?:g?J?(\d{6}\.\d[+-]\d{6})|(\d{1,6}))$/i.exec(String(name).trim().replace(/−/g, '-')); if (!m || !id) return -1;
       if (!byName) { byName = new Map(); for (let i = 0; i < n; i++) { byName.set(south.name(i).slice(8), i); byName.set(String(id.id[i]), i); } }

@@ -98,6 +98,10 @@ import { research } from './solar/research-client.js';
 //                                    'sit' / 'stand', 'hold' / 'go' (time), bench(false) goes home; where one was, everything has waited. Events: bench (what: sit, star with name, off, on, last, bang, again, leave)
 //   planetarium.rotationCurve('compare') → the chart of the Milky Way's orbital speeds with 16 measured ones (Eilers et al. 2019) and a halo fitted to them; true: the chart alone, false: hidden.
 //                                    Always tells { shown, fit }; fit (null without the comparison): { bins, haloMass (times the model's own), rmsKmS: { visible, withHalo }, residualsKmS }. Changes nothing in the simulation
+//   await planetarium.survey()     → the galaxies with measured redshifts: { south, maxZ, loaded, southern: waiting, ready or failed, sdss, sixdf: { all, shown } }.
+//                                    survey({ south: false }): the Sloan survey alone, true: with the 6dF Galaxy Survey south of −25°; survey({ maxZ: 0.05 }): only up to that redshift (0.25: everything, with the quasars).
+//                                    survey({ cone: { ra: 202, dec: -31, deg: 2 } }) adds galaxies: the southern ones shown within deg of that direction, nearest first, each with name, targetId, ra, dec, czKmS,
+//                                    errKmS, redshift, quality, redshiftBy, image, template, frame, comovingMpc. Measured entries only. visit('6dFGS gJ033646.2-355957') or its number, '6dFGS 57653', goes there (its stars are invented)
 //   planetarium.performance()      → how smoothly it runs here: { fps, medianMs, p95Ms, worstMs, pixels, graphics, … }; performance(true) shows it, (false) hides it
 //   await planetarium.realities(true) → two realities in one sky: the planets as they are and, as ghosts, where they would be if Jupiter had 3 times its mass (invented).
 //                                    Resolves when both years are worked out, on day 365: { day, days, date, magnify, body, separationKm, separationsKm, recipe, fell }. The running Solar system waits, untouched
@@ -237,6 +241,8 @@ export function createApi(adapter) {
     billiards: (on) => adapter.billiards(on === undefined ? undefined : !!on),
     fling: (name, how) => adapter.fling(String(name), { ...(how?.at !== undefined && { at: String(how.at) }), ...(how?.speed !== undefined && { speed: Number(how.speed) }), ...(how?.velocity && { velocity: Array.from(how.velocity, Number) }) }),
     parallel: (w, how = {}) => adapter.parallel(Number(w), { elsewhere: !!how?.elsewhere }),
+    survey: (how = {}) => adapter.survey({ ...(typeof how?.south === 'boolean' && { south: how.south }), ...(Number.isFinite(how?.maxZ) && { maxZ: how.maxZ }),
+      ...(how?.cone && ['ra', 'dec', 'deg'].every((k) => Number.isFinite(how.cone[k])) && { cone: { ra: how.cone.ra, dec: how.cone.dec, deg: how.cone.deg } }) }),
     realities: (what) => adapter.realities(what === undefined || typeof what === 'boolean' ? what : Object.fromEntries(['factor', 'days', 'day', 'magnify'].filter((k) => what?.[k] !== undefined).map((k) => [k, Number(what[k])]))),
     silence: (what) => adapter.silence(what === undefined || typeof what === 'boolean' ? what : { ...(what?.year !== undefined && { year: Number(what.year) }), ...(what?.view !== undefined && { view: String(what.view) }), ...(what?.playing !== undefined && { playing: !!what.playing }) }),
     goHome: () => adapter.goHome(),

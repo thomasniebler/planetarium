@@ -94,7 +94,7 @@ const SECTIONS = [
       <tr><td>W / S, wheel</td><td>faster / slower</td></tr>
       <tr><td>drag, arrows</td><td>steer; Q / E roll</td></tr>
       <tr><td>click a name</td><td>turn the nose towards it</td></tr>
-      <tr><td>click a dot</td><td>any star, nebula or galaxy, any asteroid or comet of the belts: fly there, or land there (also in galaxies of the Sloan survey, where stars and planets are invented)</td></tr>
+      <tr><td>click a dot</td><td>any star, nebula or galaxy, any asteroid or comet of the belts: fly there, or land there (also in galaxies of the Sloan and 6dF surveys, where stars and planets are invented)</td></tr>
       <tr><td>G</td><td>next drive: cruise → sublight (up to 0.9999 c, real relativity) → engine with constant thrust → warp (fiction, labelled so)</td></tr>
       <tr><td>, &nbsp;.</td><td>time-lapse slower / faster (not for the cruise drive, which runs in real time)</td></tr>
       <tr><td>R</td><td>relativistic view on / off (aberration and Doppler colours)</td></tr>
@@ -299,7 +299,7 @@ const SECTIONS = [
       <tr><td>Spaceship</td><td>drive, thrust, time-lapse, relativistic view</td></tr>
       <tr><td>Light and time</td><td>light travel time, supernovae</td></tr>
       <tr><td>Black hole</td><td>Sagittarius A* and its disc</td></tr>
-      <tr><td>The universe</td><td>galaxy surveys, the cosmic web, all we can see, back to the Big Bang</td></tr>
+      <tr><td>The universe</td><td>galaxy surveys (the measured southern galaxies can be switched off, a slider shows them only up to a redshift), the cosmic web, all we can see, back to the Big Bang</td></tr>
       <tr><td>Physics, Starting conditions, Time</td><td>the galaxy simulation of the Local Group</td></tr>
       <tr><td>View</td><td>brightness, labels, music and its volume, VR</td></tr>
     </table>

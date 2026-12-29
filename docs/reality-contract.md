@@ -62,9 +62,9 @@ nav.back();
 
 `src/galaxy/deepfield.js` (model, no three.js), `src/galaxy/deepview.js` (drawing, register of galaxies), `src/galaxy/picking.js` (what is under the pointer), `src/galaxy/pick-card.js`; the page's part is `pickAt` and `visit` in `universe.js`.
 
-- **Measured:** places of the galaxies and quasars of the Sloan survey, of nearby galaxies, clusters, nebulae and catalogue stars; the known exoplanets.
+- **Measured:** places of the galaxies and quasars of the Sloan survey, of the southern galaxies of the 6dF Galaxy Survey, of nearby galaxies, clusters, nebulae and catalogue stars; the known exoplanets.
 - **Assumed:** the distance of the 10,225 catalogue stars whose parallax is too small to measure (400 to 6000 pc, from colour and brightness), and the orbits of the planets of seven stars for which nobody has measured any.
-- **Invented:** every single star in another galaxy, the shape of each survey galaxy, all galaxies drawn in the Fornax and Shapley clusters, and all planets except the known ones. The card, the info panel and the evidence rows say so.
+- **Invented:** every single star in another galaxy, the shape of each survey galaxy, all galaxies drawn in the Fornax and Shapley clusters while the southern survey is off (with it on, only measured ones are drawn there; old links such as `Shapley G5` still work and say invented), and all planets except the known ones. The card, the info panel and the evidence rows say so.
 - **Same for everybody:** stars are dealt out per cell from a hash of galaxy, class and cell. The name is the address (`M31 C3.0.1f.2`), nothing is stored. Changing `LEVELS`, the hash or the order of random draws moves every star and breaks links.
 - **Order of the survey file is an address too:** `SDSS G5` is the sixth galaxy in the list. Rebuilding the file renames galaxies.
 - **The southern galaxies** (`public/sky/south*.bin`, read by `src/galaxy/south.js`) are 63,709 entries of the 6dF Galaxy Survey south of −25°, where the Sloan survey never looked. Their address is the name in the catalogue (`6dFGS gJ033646.2-355957`), not the place in the file, so rebuilding renames none. How they were chosen: [southern galaxies](southern-galaxies.md).
