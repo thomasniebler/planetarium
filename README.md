@@ -569,7 +569,8 @@ are named (`public/music/LICENSE.txt`, a test keeps list, files and licences tog
   named. In the far south, where that survey never looked, 63,709 galaxies of the 6dF Galaxy Survey join in; under
   *The universe* they can be switched off, and a slider shows galaxies only up to a redshift. A click on one shows its
   catalogue number, redshift and quality ([how they were chosen](docs/southern-galaxies.md)). The dark wedges are unsurveyed, not empty, and the spikes pointing at
-  us are an artefact of measuring distance by speed.
+  us are an artefact of measuring distance by speed. How bright the dots are drawn is a
+  choice for the eye, most where the web fills the view.
 - **All we can see** (*Zoom out: all we can see*): the cosmic microwave background (WMAP) as the wall around the
   observable universe, 46 billion light-years away.
 - **Rewind to the Big Bang** (*Turn back time*): the galaxies crowd together, the first of them have not formed

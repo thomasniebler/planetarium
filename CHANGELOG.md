@@ -2,7 +2,7 @@
 
 **From a Solar System simulator to a continuous, explorable cosmos.**
 
-> History through the merge of PR #229 (2026-12-29, 06:11 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 159 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
+> History through the merge of PR #230 (2026-12-29, 06:17 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 160 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
 
 ![Multi-layer chronological Planetarium development timeline](docs/images/changelog-timeline.svg)
 
@@ -11,7 +11,7 @@ The image uses one chronological row per merge (event spacing, not proportional 
 | Track | Entries | Scope |
 | --- | ---: | --- |
 | N — Space & navigation | 21 | Astronomy, catalogues, search, one-page navigation, flight |
-| S — Science & realities | 32 | Simulations, measurements, experiment tools, Genesis, multiverse |
+| S — Science & realities | 33 | Simulations, measurements, experiment tools, Genesis, multiverse |
 | R — Worlds & rendering | 36 | Surface materials, geometry, atmosphere, water and visual fidelity |
 | G — Gameplay & life | 34 | Rover, interaction, creatures, cities, Earth life |
 | E — Engineering & multiplayer | 37 | CI/CD, safety, reliability, multiplayer, retrospective and performance |
@@ -254,6 +254,7 @@ For readability each entry has one **primary** track; many affect other tracks. 
 | Time | Change | Track | Goal | Result |
 | --- | --- | --- | --- | --- |
 | 06:11 | [#229](https://github.com/thomasniebler/planetarium/pull/229) | S | Measure the southern sky | Checked file of 63,709 galaxies of the 6dF survey south of −25°; not yet on the page. |
+| 06:17 | [#230](https://github.com/thomasniebler/planetarium/pull/230) | S | Show the southern sky | Measured southern galaxies on the page, with a switch, an exact redshift cutoff, names and catalogue details. |
 
 ## Continuing work
 

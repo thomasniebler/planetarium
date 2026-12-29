@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { REL_GLSL } from './relativity.js';
 import { EQ2SCENE, eqDir } from './skymath.js';
-import { OFF, comoving, readSouth } from './south.js';
+import { OFF, comoving, lift, readSouth } from './south.js';
 
 const ASSETS = `${import.meta.env.BASE_URL}sky/`;
 const additive = { transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
@@ -178,12 +178,12 @@ export function createCosmos({ scene, sky, rel, low = false }) {
           const u = p.material.uniforms;
           u.uScale.value = pxScale; u.uMin.value = 1.3 * pixelRatio; u.uGrow.value = 1 + z;
         }
-        // from further out more galaxies share a pixel and each is dimmer: lift the exposure, as a camera would
-        const expo = Math.min(4000, Math.max(1, Math.pow(d / 2.5e5, 1.7))) * fade * far * (0.5 + brightness);
+        // from further out more galaxies share a pixel and each is dimmer: raise the exposure, as a camera would
+        const up = fade * far * (0.5 + brightness) * lift(d), expo = Math.min(4000, Math.max(1, Math.pow(d / 2.5e5, 1.7))) * up;
         const born = (zz, a, b) => 1 - Math.min(1, Math.max(0, (zz - a) / (b - a)));   // going back, galaxies have not formed yet
         gal.material.uniforms.uGain.value = 1.6 * expo * born(z, 5, 14) / Math.pow(1 + z, 1.2);
         if (southPts) southPts.material.uniforms.uGain.value = 4 * gal.material.uniforms.uGain.value;      // (a survey of bright galaxies only, a tenth as many: each has to carry more)
-        qso.material.uniforms.uGain.value = 0.05 * Math.min(40000, Math.max(1, Math.pow(d / 2.5e5, 2.2))) * fade * far * (0.5 + brightness) * born(z, 5, 10) / Math.pow(1 + z, 1.2);
+        qso.material.uniforms.uGain.value = 0.05 * Math.min(40000, Math.max(1, Math.pow(d / 2.5e5, 2.2))) * up * born(z, 5, 10) / Math.pow(1 + z, 1.2);
       }
       const R = state.wallKpc;
       wall.visible = show && fade > 0.002 && d > 2e4 && !!wall.material.uniforms.map.value && z < 0.5;

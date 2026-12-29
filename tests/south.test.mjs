@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { crossmatch, separation, LIMITS } from '../tools/sky/match.mjs';
 import { encode, isGalaxy, parse, rejection, select } from '../tools/sky/build-south.mjs';
-import { C, comoving, factsOf, readSouth, spell } from '../src/galaxy/south.js';
+import { C, comoving, factsOf, lift, readSouth, spell } from '../src/galaxy/south.js';
 
 const sky = (f) => readFileSync(new URL(`../public/sky/${f}`, import.meta.url)), buffer = (f) => { const b = sky(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
 const meta = JSON.parse(sky('south.json')), south = readSouth(buffer('south.bin'), meta);
@@ -80,4 +80,10 @@ test('a card names source, number, redshift, quality and the distance worked out
 
 test('the Sloan file, whose order is an address, has not been touched', () => {
   assert.equal(createHash('sha256').update(sky('cosmos.bin')).digest('hex'), 'b3af07e4b02101d041b9c3a4773a7b0740eeb978b4d3ae247e4117b114852c59');
+});
+
+test('the galaxy map is lit most where the web of galaxies is seen best, and no more than before close in and from outside', () => {
+  for (const d of [0, 2500, 6e4, 5e6, 3.6e7]) assert.equal(lift(d), 1, `${d} kpc`);
+  assert.ok(lift(4.2e5) === 7 && lift(4e5) > 6.5); assert.ok(lift(1.2e6) > 2.5 && lift(1.2e6) < 3.5);
+  for (let d = 1e3; d < 5e7; d *= 1.05) assert.ok(Math.abs(Math.log(lift(d * 1.05) / lift(d))) < 0.05, `no jump on the way out, at ${d} kpc`);
 });
