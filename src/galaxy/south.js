@@ -64,3 +64,8 @@ export function readSouth(raw, meta) {
   };
   return south;
 }
+
+// How much brighter than the bare exposure the survey map (Sloan and south alike) is drawn, d kpc from the Sun. A choice for
+// the eye, not a measurement: the web of galaxies is seen best from about 420 Mpc, and there it was nearly black. Close in
+// the dots are bright enough, and from outside everything they lie so dense that more light would only burn them white.
+export const lift = (d) => Math.max(1, Math.min(d / 6e4, 7 * Math.pow(4.2e5 / d, 0.8)));
