@@ -68,3 +68,17 @@ stateDiagram-v2
 ```
 
 [Universe](../../src/galaxy/universe.js) keeps the renderer and ship. The [loader](../../src/galaxy/frontier-loader.js) detaches handlers and terminates the worker before delivering its result. Only the active job may commit. [Frontier](../../src/galaxy/frontier.js) replaces and disposes the previous star geometry on success. Exit cancels pending work, releases local scene resources and controls, then restores focus and frame timing.
+
+## Catalogue data: from the archive to the page
+
+```mermaid
+flowchart LR
+  H["External · HEASARC<br/>6dFGS table"] -->|"checksum pinned"| B["Offline tool<br/>tools/sky/build-south.mjs"]
+  M["Offline tool<br/>tools/sky/match.mjs"] --> B
+  B --> P["Static assets<br/>south.bin · south-ids.bin · south.json"]
+  P --> R["Component · Reader<br/>galaxy/south.js"]
+  R -. "proposed, #228" .-> C["Component<br/>galaxy/cosmos.js"]
+  S["External · SDSS DR17"] -->|"build-cosmos.py"| A["Static asset<br/>cosmos.bin"] --> C
+```
+
+Shipped: the southern dataset and its reader. The page does not load them yet. The archive is only read when somebody rebuilds the files. The two surveys stay separate files, because a Sloan galaxy is addressed by its place in `cosmos.bin`. How entries are chosen and checked: [southern galaxies](../southern-galaxies.md).
