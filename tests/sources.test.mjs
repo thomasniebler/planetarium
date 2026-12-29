@@ -7,7 +7,7 @@ import { LICENCES, SOURCES, licenceLink, sourcesHtml } from '../src/sources.js';
 const root = new URL('../', import.meta.url), items = SOURCES.flatMap((s) => s.items);
 const pattern = (p) => new RegExp(`^${p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\0').replace(/\*/g, '[^/]*').replace(/\0/g, '.*')}$`);
 const files = readdirSync(new URL('public/', root), { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && e.name !== 'LICENSE.txt' && !e.name.startsWith('.'))
-  .map((e) => `${e.parentPath}/${e.name}`.replaceAll('\\', '/').split('/public/').at(-1));
+  .map((e) => `${e.parentPath}/${e.name}`.replaceAll('\\', '/').split('/public/').at(-1).replace(/^\//, ''));
 
 test('every file in public/ has a source, and every source has a file', () => {
   const all = items.flatMap((i) => i.files ?? []).map((p) => [p, pattern(p)]);

@@ -18,11 +18,11 @@ flowchart TB
   end
   REPO -->|pull_request| CHECK
   REPO -->|push main| DEPLOY
-  subgraph HOST["Uberspace 7"]
+  subgraph HOST["Uberspace 8"]
     HTTP["HTTPS frontend<br/>planetarium.thomas-niebler.de"]
     STATIC["Static site directory"]
     PROXY["/live backend mapping"]
-    SUP["supervisord<br/>Node server"]
+    SUP["systemd user service<br/>Node server"]
     FILE["Optional spend ledger & machine-only config"]
     HTTP --> STATIC & PROXY
     PROXY --> SUP
