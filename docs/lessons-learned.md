@@ -664,3 +664,13 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Trap: a limit of the camera outlives the view that set it.** Leaving next to Sirius, the camera was right, and one frame later 0.6 light-years off: the orbit controls still had this view's smallest distance. Compare after the next frame too, not only at once.
 - **Trap in the check: a screenshot with the draw loop halted shows the picture before.** Earth's view seemed to give everything away. Drawing again after a `requestAnimationFrame` cured it; what is visible was then also counted in the scene itself.
 - *Not covered:* a real graphics card, a real phone (only an emulated iPhone 15), frame rates, a headset.
+
+## 2026-12-29 · LL-82: Two witnesses for a galaxy, and a file sorted by its slider (Claude)
+
+- **What:** 63,709 measured galaxies of the 6dF Galaxy Survey south of −25° (#227, #228). The table's own star/galaxy flag would have thrown out 9,425 of 64,805, most of them real galaxies.
+- **Check a rule where somebody else has looked.** Of the entries that only the spectrum calls a galaxy, 0.59 are among our SDSS galaxies; of those the plates call extended, 0.66; of those with neither, 1 of 12. The test costs seconds and settled what reading the flags could not.
+- **A blocked server is not the end of a source.** The original SDSS positions also lie in STScI's public archive. Of 91 GB only two columns are read, 26 MB, in 74 s.
+- **Sort by what the slider cuts.** A cutoff in redshift is then the front part of the list: exact, no test per dot, and the same for drawing, pointing and lists.
+- **Name things by their catalogue name,** not by their place in our file. The Sloan galaxies cannot be sorted any more, because `SDSS G5` is an address.
+- **Trap: a new `far` in the module, an old `far` in a function.** The quasars were gone, and no error said so. Counting what is drawn before and after found it, the picture did not.
+- *Not covered:* a real graphics card, a real phone, frame rates there. In software (headless Chromium), median / 95th percentile per picture, with the south against without: phone size on low 29 / 32 ms against 24 / 25, desktop size on high 184 / 190 ms against 168 / 177.

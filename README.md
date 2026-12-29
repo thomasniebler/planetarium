@@ -566,7 +566,9 @@ are named (`public/music/LICENSE.txt`, a test keeps list, files and licences tog
 
 - **The cosmic web** (*Zoom out: the cosmic web*): 600,000 galaxies and 80,000 quasars of the 1.6 million with a
   redshift from the Sloan Digital Sky Survey, at the distances where they are today. Clusters, walls and voids are
-  named. The survey covers a third of the sky: the dark wedges are unsurveyed, not empty, and the spikes pointing at
+  named. In the far south, where that survey never looked, 63,709 galaxies of the 6dF Galaxy Survey join in; under
+  *The universe* they can be switched off, and a slider shows galaxies only up to a redshift. A click on one shows its
+  catalogue number, redshift and quality ([how they were chosen](docs/southern-galaxies.md)). The dark wedges are unsurveyed, not empty, and the spikes pointing at
   us are an artefact of measuring distance by speed.
 - **All we can see** (*Zoom out: all we can see*): the cosmic microwave background (WMAP) as the wall around the
   observable universe, 46 billion light-years away.
@@ -622,7 +624,8 @@ A. Simon, public domain), turned into maps by `tools/worlds/build-giants.py`. Ho
 
 The assets in `public/sky/` are built by `node tools/sky/build.mjs` (needs curl, ImageMagick and ffmpeg),
 `node tools/sky/build-exo.mjs` (planets), `python3 tools/sky/build-gaia.py` (Gaia stars; needs numpy) and
-`python3 tools/sky/build-cosmos.py` (galaxy survey and microwave background; needs numpy, Pillow, healpy).
+`python3 tools/sky/build-cosmos.py` (galaxy survey and microwave background; needs numpy, Pillow, healpy) and
+`node tools/sky/build-south.mjs` (galaxies of the southern sky).
 `tools/sky/register.py` checks every photograph's position against the Digitized Sky Survey; the archive's own
 coordinates were right to 4 arcseconds for the Hubble frames, but off by 22 to 581 arcseconds for all eight ESO frames, which now carry measured centres.
 
@@ -639,7 +642,8 @@ Data and image credits:
   Science Team (Westerlund 2). Sources and distances are listed in `tools/sky/objects.mjs`.
 - Faint stars and cluster members: ESA [Gaia](https://www.cosmos.esa.int/gaia) Data Release 3, via NASA/IPAC IRSA.
 - Planets: [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/) (Caltech/IPAC).
-- Galaxies and quasars: [Sloan Digital Sky Survey](https://www.sdss.org/) Data Release 17. Microwave background:
+- Galaxies and quasars: [Sloan Digital Sky Survey](https://www.sdss.org/) Data Release 17; south of −25°: 6dF Galaxy
+  Survey, final release (Jones et al. 2009 and 2004), via [HEASARC](https://heasarc.gsfc.nasa.gov/W3Browse/all/sixdfgs.html). Microwave background:
   NASA / WMAP Science Team, nine-year map. Pulsar periods: ATNF Pulsar Catalogue.
 - Galaxy photographs: Digitized Sky Survey 2 (STScI/NASA), Pan-STARRS1 and the DESI Legacy Imaging Surveys, via
   CDS hips2fits; built by `python3 tools/sky/build-galaxies.py` (needs numpy, scipy, Pillow). Sources per galaxy in

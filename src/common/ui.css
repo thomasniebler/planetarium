@@ -754,6 +754,7 @@ body.touch #siege { bottom: calc(max(20px, env(safe-area-inset-bottom)) + 160px)
 #pick header { display: flex; align-items: center; gap: 8px; }
 #pick strong { font-size: 16px; overflow-wrap: anywhere; }
 #pick p { margin: 3px 0; color: var(--ink-2); font-size: 13px; }
+#pick .pick-facts { margin: 4px 0; font-size: 12.5px; border-spacing: 0; } #pick .pick-facts td { padding: 1px 10px 1px 0; vertical-align: top; } #pick .pick-facts td:first-child { color: var(--ink-2); white-space: nowrap; }
 #pick .pick-tag::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: #8fe0a8; }
 #pick .pick-tag[data-kind=mixed]::before { background: #ffd27a; }
 #pick .pick-tag[data-kind=invented]::before { background: #ff8fc7; }

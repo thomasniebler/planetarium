@@ -26,4 +26,17 @@ Rebuild with `node tools/sky/build-south.mjs`. It stops if the checksum of the i
 
 **Velocity frame.** Heliocentric, not corrected for the Sun's motion against the microwave background, like SDSS. The [survey's paper](https://www.mso.anu.edu.au/6dfgs/Publications/REFEREED/6dFGS_DR3_fullres.pdf) (Table 6) calls its corrected redshift heliocentric. Measured: the median difference to SDSS is 13 km/s, and it does not follow the Sun's motion (slope −0.01, where 1 would mean different frames). Distances use the same cosmology as the SDSS points.
 
+## On the page
+
+![The same view with the Sloan survey alone, with the southern galaxies, and cut at redshift 0.05](images/southern-galaxies.jpg)
+
+*Same camera, headless Chromium, brightness raised from 1 to 5, labels hidden. The bright clumps on the left are the invented clusters.*
+
+*Settings → The universe*: a switch for the southern galaxies and a slider for the redshift. `await planetarium.survey({ south, maxZ, cone })` does the same and lists the southern galaxies of a direction.
+
+- **The cutoff is exact in the south:** the file is sorted by redshift, and the front part is drawn. The Sloan file holds only places, rounded to 0.04 Mpc, so there the distance that belongs to the redshift decides. The quasars all lie beyond redshift 0.3 and go with any cutoff.
+- **Brightness is a choice, not a measurement.** 6dFGS took only bright galaxies, a tenth as many, so each dot is drawn 4 times as bright as a Sloan one. As in the Sloan sky, a share of the faintest dots is left out of the picture; pointing, lists and counts always use all.
+- **No invented galaxies among them:** the ones made up for the Fornax and Shapley clusters disappear while the southern survey is on.
+- **Cost:** 63,709 dots on every device. South adds 0.37 MB (places) and 0.69 MB (names) compressed; about 0.5 MB of graphics memory and 1.7 MB of ordinary memory, calculated.
+
 **Limits.** A redshift also contains the galaxy's own motion, so clusters are stretched along the line of sight. The survey skips the band of the Milky Way (10° to either side) and sees only bright galaxies: few dots far out means few were measured. An empty direction is unknown, not empty.

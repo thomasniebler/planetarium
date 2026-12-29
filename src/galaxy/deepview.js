@@ -7,6 +7,7 @@ import { starMaterial, markerMaterial, markerPoints } from './realsky.js';
 import { particleMaterial } from './points.js';
 import { GALAXIES, spinOf } from './lgmodel.js';
 import { LANDMARKS } from './cosmos.js';
+import { factsOf } from './south.js';
 import { starCost } from './picking.js';
 import { aheadDistance } from './pace.js';
 import { LEVELS, cellStars, createIsland, densityAt, findStar, galaxyCloud, gateStar, inventCluster, inventGalaxy, spacingAt, starAt } from './deepfield.js';
@@ -52,9 +53,14 @@ export function createDeepView({ scene, sky, cosmos, rel, low = false, high = tr
     clusters[name] = inventCluster({ key, name, centre: eqDir(ra, dec).map((x) => x * mpc * 1e6), ...(key === 'Shapley' && { n: 90, radius: 5e6 }) }); dots.push(...clusters[name].map(put));
   }
   const dotPts = markerPoints(dots.map((o) => ({ local: o.centre, sizePc: 7 * o.scale, minPx: 4, alpha: 0.9, col: o.kind === 'elliptical' ? [1, 0.82, 0.62] : [0.86, 0.9, 1] })), markerMaterial(rel));
+  const madeUp = () => !(cosmos.state.south && cosmos.state.southern === 'ready');      // (where measured galaxies stand, no invented ones among them)
   dotPts.renderOrder = 1; dotPts.visible = false; sky.group.add(dotPts);
 
   function surveyIsland(key) {
+    if (/^6dFGS/i.test(key)) { // by its name or number in the catalogue; the island goes by the name
+      const i = cosmos.southIndex(key), entry = cosmos.southEntry(i); if (!entry) return null;
+      return places.get(entry.name.toLowerCase()) ?? put(Object.assign(inventGalaxy({ key: entry.name, name: entry.name, centre: cosmos.place('S', i) }), { dot: ['S', i], entry }));
+    }
     const m = /^SDSS ([GQ])(\d{1,6})$/i.exec(key), centre = m && cosmos.place(m[1].toUpperCase(), Number(m[2]));
     return centre ? put(Object.assign(inventGalaxy({ key: key.toUpperCase(), name: key.toUpperCase(), centre, quasar: /Q/i.test(m[1]) }), { dot: [m[1].toUpperCase(), Number(m[2])] })) : null;
   }
@@ -72,7 +78,8 @@ export function createDeepView({ scene, sky, cosmos, rel, low = false, high = tr
     if (o.item) return o.item;
     const d = Math.hypot(...o.centre), survey = !!o.dot;
     return (o.item = { kind: 'gal', name: o.key, local: o.centre, distPc: d, host: 'beyond', island: o, mv: null, sizePc: 9 * o.scale, flightPc: 11 * o.scale, prio: 600, col: o.quasar ? [0.62, 0.7, 1] : [1, 0.9, 0.78],
-      type: survey ? (o.quasar ? 'Quasar of the Sloan survey' : 'Galaxy of the Sloan survey') : 'Invented galaxy', invented: !survey,
+      ...(o.entry && { entry: o.entry, facts: factsOf(o.entry) }),
+      type: o.entry ? 'Galaxy of the 6dF Galaxy Survey' : survey ? (o.quasar ? 'Quasar of the Sloan survey' : 'Galaxy of the Sloan survey') : 'Invented galaxy', invented: !survey,
       note: survey ? `Its place is measured. Its shape (here ${o.kind === 'elliptical' ? 'an elliptical' : o.kind === 'irregular' ? 'an irregular' : 'a spiral'} galaxy), its stars and its planets are invented.` : 'This cluster of galaxies is real, but the survey did not look there. Its single galaxies, their stars and planets are invented.' });
   }
 
@@ -135,7 +142,7 @@ export function createDeepView({ scene, sky, cosmos, rel, low = false, high = tr
     if (in1) return in1;
     if (goal && apart(goal.centre, cam) < 3e6) return goal;
     let best = null, bd = 0;
-    for (const o of dots) { const d = apart(o.centre, cam); if (d < 40 * o.reach && (!best || d < bd)) { best = o; bd = d; } }
+    if (madeUp()) for (const o of dots) { const d = apart(o.centre, cam); if (d < 40 * o.reach && (!best || d < bd)) { best = o; bd = d; } }
     if (survey && survey.d < 1.5e6 && (!best || survey.d < bd)) best = islandOf(survey.key);
     return best;
   }
@@ -145,15 +152,15 @@ export function createDeepView({ scene, sky, cosmos, rel, low = false, high = tr
     get cloud() { return cloud?.o ?? null; },
     state: { shown: 0, fade: 0, limit: 6.5 },
     // a dot or a star by its name: the star's record, or the galaxy's item; null: no such name
-    find(name) { const s = findStar(name, islandOf); if (s) return { star: s }; const o = /^(SDSS|Fornax|Shapley) [GQ]\d+$/i.test(String(name).trim()) ? islandOf(String(name).trim()) : null; return o ? { item: itemOf(o) } : null; },
+    find(name) { const s = findStar(name, islandOf); if (s) return { star: s }; const o = /^((SDSS|Fornax|Shapley) [GQ]\d+|6dFGS\s*\S+)$/i.test(String(name).trim()) ? islandOf(String(name).trim()) : null; return o ? { item: itemOf(o) } : null; },
     // the galaxy, cluster or part of the sky an item of the catalogue stands for
     home: (it) => it?.island ?? byItem.get(it?.name) ?? null,
     // (also 'Andromeda' for 'Andromeda (M31)', and 'M31')
     galaxyNamed(name) { const n = String(name).trim().toLowerCase(); for (const [full, o] of byItem) { const f = full.toLowerCase(); if (f === n || f.startsWith(`${n} (`) || o.key.toLowerCase() === n) return o; } return null; },
-    // a star to land at, for something that is no star itself (landmarks first need the survey: await cosmos.ensure())
+    // a star to land at, for something that is no star itself (landmarks first need the surveys: await cosmos.all())
     gate(it) {
       const o = api.home(it); if (o) return gateStar(o);
-      if (it.kind === 'web') { const c = clusters[it.name]; if (c) return gateStar(c[0]); const g = cosmos.nearest(it.local); return g ? gateStar(islandOf(g.key)) : null; }
+      if (it.kind === 'web') { const c = madeUp() && clusters[it.name]; if (c) return gateStar(c[0]); const g = cosmos.nearest(it.local); return g ? gateStar(islandOf(g.key)) : clusters[it.name] ? gateStar(clusters[it.name][0]) : null; }
       if (it.kind === 'con') return null;
       const isle = islandAt(it.local); return starAt(isle, it.local.map((x, k) => x - isle.centre[k]));
     },
@@ -205,7 +212,7 @@ export function createDeepView({ scene, sky, cosmos, rel, low = false, high = tr
           names = names.sort((a, b) => a[0] - b[0]).slice(0, 8).map(([m, x]) => ({ kind: 'star', name: x.name, local: x.local, prio: 160 + 10 * m }));
         }
       }
-      const px = dotPts.material.uniforms; dotPts.visible = web && home > 2.5e6 && fade > 0.01; px.uScale.value = pxScale; px.uPx.value = pixelRatio; px.uFade.value = fade;
+      const px = dotPts.material.uniforms; dotPts.visible = madeUp() && web && home > 2.5e6 && fade > 0.01; px.uScale.value = pxScale; px.uPx.value = pixelRatio; px.uFade.value = fade;
       // stars: each class while it can be seen in the time one needs to cross one of its cells
       api.state.shown = 0;
       sets.forEach((s) => {
