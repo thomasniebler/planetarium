@@ -65,7 +65,7 @@ export function createCosmos({ scene, sky, rel, low = false }) {
   }));
   wall.matrixAutoUpdate = false; wall.frustumCulled = false; wall.renderOrder = -20; wall.visible = false; scene.add(wall);
 
-  let gal = null, qso = null, south = null, southPts = null, southLoading = null, namesLoading = null, end2 = null;
+  let gal = null, qso = null, south = null, southPts = null, southLoading = null, namesLoading = null, asking = null, end2 = null;      // end2: the square of the cutoff's distance in the file's units, null: no cutoff (0 is one)
   const get = (file, as) => fetch(`${ASSETS}${file}`).then((r) => { if (!r.ok) throw new Error(`${file}: ${r.status}`); return r[as](); });
   // The southern galaxies on their own: if they do not come, the Sloan sky is as it was. They are few and stand in the order
   // of their redshift, so all of them are drawn on every device, and a cutoff takes the front part of the list
@@ -120,8 +120,8 @@ export function createCosmos({ scene, sky, rel, low = false }) {
     state,
     place(kind, i) { const p = set(kind), a = p?.geometry.attributes.position; if (!a || !(i >= 0 && i < a.count)) return null; if (p.away?.i === i) return p.away.at.map((x) => x * p.unit * 1000); return [0, 1, 2].map((k) => a.array[3 * i + k] * p.unit * 1000); },
     // everything that is drawn now, for picking.js
-    sources: () => (group.visible ? [['G', gal, 1.5], ...(end2 ? [] : [['Q', qso, 3]]), ...(inSouth() && south.named ? [['S', southPts, 1.5]] : [])].map(([kind, p, more]) => { const a = p.geometry.attributes.position.array, u = p.unit * 1000;
-      return { n: p.geometry.drawRange.count, at: (i, q) => { q[0] = a[3 * i] * u; q[1] = a[3 * i + 1] * u; q[2] = a[3 * i + 2] * u; }, cost: (i, d) => (kind === 'G' && end2 && a[3 * i] ** 2 + a[3 * i + 1] ** 2 + a[3 * i + 2] ** 2 > end2 ? null : more + 1.5 * Math.log10(1 + d / 1e7)), key: (i) => (kind === 'S' ? south.name(i) : `SDSS ${kind}${i}`) }; }) : []),
+    sources: () => (group.visible ? [['G', gal, 1.5], ...(end2 !== null ? [] : [['Q', qso, 3]]), ...(inSouth() && south.named ? [['S', southPts, 1.5]] : [])].map(([kind, p, more]) => { const a = p.geometry.attributes.position.array, u = p.unit * 1000;
+      return { n: p.geometry.drawRange.count, at: (i, q) => { q[0] = a[3 * i] * u; q[1] = a[3 * i + 1] * u; q[2] = a[3 * i + 2] * u; }, cost: (i, d) => (kind === 'G' && end2 !== null && a[3 * i] ** 2 + a[3 * i + 1] ** 2 + a[3 * i + 2] ** 2 > end2 ? null : more + 1.5 * Math.log10(1 + d / 1e7)), key: (i) => (kind === 'S' ? south.name(i) : `SDSS ${kind}${i}`) }; }) : []),
     // the galaxy of the surveys nearest to a place, no further off than `most`: at once, or a slice of the lists per picture (scan)
     nearest(at, most = 15e6) {
       let best = null, bd = most; if (!gal) return null;
@@ -132,7 +132,7 @@ export function createCosmos({ scene, sky, rel, low = false }) {
     scan(at) {
       if (!gal || !group.visible) return null;
       const s = sweepNow, lists = met(); if (s.list >= lists.length) { s.list = 0; s.i = 0; }
-      const [p, n, key] = lists[s.list], a = p.geometry.attributes.position.array, u = p.unit * 1000, x = at[0] / u, y = at[1] / u, z = at[2] / u, end = Math.min(n, s.i + 40000), lim = p === gal && end2 ? end2 : Infinity;
+      const [p, n, key] = lists[s.list], a = p.geometry.attributes.position.array, u = p.unit * 1000, x = at[0] / u, y = at[1] / u, z = at[2] / u, end = Math.min(n, s.i + 40000), lim = p === gal && end2 !== null ? end2 : Infinity;
       for (; s.i < end; s.i++) { const i = 3 * s.i, d = (a[i] - x) ** 2 + (a[i + 1] - y) ** 2 + (a[i + 2] - z) ** 2; if (d * u * u < s.d && (lim === Infinity || a[i] ** 2 + a[i + 1] ** 2 + a[i + 2] ** 2 <= lim)) { s.d = d * u * u; s.best = key(s.i); } }
       if (s.i < n) return null;
       s.i = 0; if (++s.list < lists.length) return null;
@@ -152,7 +152,7 @@ export function createCosmos({ scene, sky, rel, low = false }) {
     // both surveys with all names, for whoever has to have them now
     async all() { await this.ensure(); await loadNames(); },
     // starts loading the names; `then` is called once they are there, but not if they were already
-    whenNamed(then) { if (!south?.named && !namesLoading) loadNames().then(() => { if (south?.named) then(); }); },
+    whenNamed(then) { if (south?.named) return; if (!asking) loadNames().then(() => { const ask = asking; asking = null; if (south?.named) ask?.(); }); asking = then; },
     // choose what is shown: { south: true or false, maxZ: redshift up to which (0.25: everything) }
     choose({ south: on, maxZ } = {}) { if (typeof on === 'boolean') state.south = on; if (Number.isFinite(maxZ)) state.maxZ = Math.max(0, Math.min(OFF, maxZ)); cutoff(); },
     // plain data for scripts. cone: { ra, dec, deg }: the southern galaxies shown in that direction, straight from the catalogue
@@ -170,7 +170,7 @@ export function createCosmos({ scene, sky, rel, low = false }) {
       const on = show && fade > 0.002 && far > 0 && z < 1150;
       group.visible = on;
       if (on) {
-        qso.visible = !end2; if (state.south) { wantSouth(); if (south && !south.named) loadNames(); } if (southPts) southPts.visible = state.south;
+        qso.visible = end2 === null; if (state.south) { wantSouth(); if (south && !south.named) loadNames(); } if (southPts) southPts.visible = state.south;
         for (const p of southPts ? [gal, qso, southPts] : [gal, qso]) {
           const s = p.unit;
           p.matrix.set(E[0][0] * s, E[0][1] * s, E[0][2] * s, sunWorld.x, E[1][0] * s, E[1][1] * s, E[1][2] * s, sunWorld.y, E[2][0] * s, E[2][1] * s, E[2][2] * s, sunWorld.z, 0, 0, 0, 1);
