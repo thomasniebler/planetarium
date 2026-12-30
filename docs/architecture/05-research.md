@@ -18,6 +18,7 @@ flowchart TB
     LAT["Component · F1 Lateral drive<br/>lateral.js · parallel.js + worker · ghost.js"]
     TWO["Component · Two realities<br/>realities.js + worker · realities-panel.js · ghost.js"]
     SIL["Component · A civilization falls silent<br/>silence.js · silence-view.js · silence-panel.js"]
+    ANTI["Component · Antisolar point<br/>antisolar.js · antisolar-view.js · antisolar-panel.js"]
     HIS["Component · F3 Histories of the Earth<br/>histories.js · history-panel.js · history-view.js"]
     MODELS["Component · Shared physics<br/>physics.js · bodies.js"]
     WRK["Execution contexts · Worker jobs<br/>experiment / ensemble / research"]
@@ -90,7 +91,7 @@ flowchart LR
   P --> F[Figures] & N[Names] & T[Sentence and list] & A["planetarium.silence()"]
 ```
 
-In the Earth's view only the output of `observe()` gets into the picture, so nothing downstream can show a signal early. While it is open the world is paused; leaving gives back date, camera and ship.
+In the Earth's view only the output of `observe()` gets into the picture, so nothing downstream can show a signal early. While it is open the world is paused; leaving gives back date, camera and ship. The [antisolar point](../antisolar-point.md) looks out from the same place and uses the same host (`lookout` in `universe.js`), with measured stars only.
 
 Research runs in bounded model domains. The window API and CLI reuse model functions; a worker is an execution context, not a separate service. Genesis and synthetic transits are distinct from the real catalogue. The Life of the Sun is the exception: it changes the live scene on purpose, from a reset to today and back to one ([details](../sun-life.md)). F0 stores the graph. [F1 and F3](09-evolution.md) use it for playable destinations.
 
