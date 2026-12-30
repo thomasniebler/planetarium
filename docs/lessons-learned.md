@@ -682,3 +682,12 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Try a release tool offline.** release-please runs as a library with a small object in place of GitHub. That showed before the merge which version it proposes and which files it changes.
 - **Trap: it proposes nothing for titles without `feat:` or `fix:`.** Our titles had none so far. The rule is now in `AGENTS.md`; release 1.0.0 takes its notes from the `BEGIN_COMMIT_OVERRIDE` block of the PR that sets it up.
 - *Not covered:* the workflow on GitHub itself. PRs it opens with the default token do not start the Check workflow.
+
+## 2026-12-30 · LL-84: A yes or no that the data cannot carry (Claude, with Codex)
+
+- **What:** the stars from which the Earth is seen crossing the Sun, and a published radio search there (#234).
+- **Give the edge a class of its own, before filtering.** The band's width depends on the Earth's distance from the Sun, 0.520° to 0.537°. A plain cut at 0.264° would have shown 9 of 110 nearby stars as certain, or dropped them without a word. Codex's rule keeps them, marked, and the page, the count and the script answer read the same field.
+- **A null result needs its limits beside it.** The panel says what would have been noticed, and how far out. The part searched is drawn as an outline, because the beam covered only a little of the band's height.
+- **Read the paper for contradictions too.** The article dates its pilot to summer 2023 and, once, to summer 2024. The page gives no year.
+- **One host for views of the same kind.** The second view out among the stars took over the first one's way in and out (`lookout` in `universe.js`) unchanged, with the camera limits it had already learnt (LL-81).
+- *Not covered:* the stars' own motion since the catalogues' epochs, a real graphics card, a real phone (only an emulated iPhone 15), frame rates, a headset.

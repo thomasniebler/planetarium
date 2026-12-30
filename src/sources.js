@@ -2,6 +2,7 @@
 // of src/legal.js. Whoever adds a file to public/ or a package adds a line here; tests/sources.test.mjs finds what is missing.
 //   files: which files of public/ it is in ('*' stands for anything but '/', '**' for anything) · by: who has to be named
 //   licence: one or more names from LICENCES · changed: what was done to it · more: the file with the details, part by part
+import { PILOT } from './galaxy/antisolar.js';
 import { MUSIC, licenceUrl } from './music/tracks.js';
 
 const cc = (path) => `https://creativecommons.org/${path}/`;
@@ -80,6 +81,8 @@ export const SOURCES = [
     { name: 'Satellite swarm: scenarios and clustering algorithms', by: 'T. Niebler, Clusteralgorithmen für Multisatellitensysteme, Würzburg 2011' },
     { name: 'The Moon’s path and eclipses', by: 'Jean Meeus, Astronomical Algorithms, 2nd edition' },
     { name: 'Measured rotation curve of the Milky Way', by: 'Eilers et al. 2019, ApJ 871, 120', url: 'https://arxiv.org/abs/1810.09466' },
+    { name: 'Radio search at the antisolar point, pilot results', by: PILOT.source, url: PILOT.url },
+    { name: 'Width of the band from which the Earth crosses the Sun', by: 'Heller & Pudritz 2016, Astrobiology 16, 259', url: 'https://arxiv.org/abs/1603.00776' },
     { name: 'Stars round the black hole', by: 'Gillessen et al. 2017, ApJ 837, 30', url: 'https://doi.org/10.3847/1538-4357/aa5c41' },
     { name: 'Colliding planets', by: 'Leinhardt & Stewart 2012, ApJ 745, 79', url: 'https://doi.org/10.1088/0004-637X/745/1/79' },
     { name: 'Terraforming Mars: how much carbon dioxide there is', by: 'Jakosky & Edwards 2018, Nature Astronomy 2, 634', url: 'https://doi.org/10.1038/s41550-018-0529-6' },

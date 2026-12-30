@@ -111,6 +111,10 @@ import { research } from './solar/research-client.js';
 //                                    { seed, year, view, playing, text, events, settlements, probes, hearing }, also in where().silence. The world waits; silence(false) leaves, date, camera and ship are as they were
 //   await planetarium.silence({ year: 15.2, view: 'earth' }) → year 0 to 60; view 'source': what has happened, 'earth': only what Earth has received by then, in the answer as well; playing: true lets it run.
 //                                    Same events as tools/civilizations.mjs 2026. Events: silence { on, year, view, playing, heard: the latest event of that view }
+//   await planetarium.antisolar(true) → who can see the Earth cross the Sun: the measured stars in the band the point opposite the Sun runs through. Opens paused on the page's date.
+//                                    { date, playing, antisolar: { ra, dec }, passing: stars near the point, star, counts: { all, shown }, pilot }, also in where().antisolar. A star: { id, name, ly, lon, lat, class: 'inside' or 'edge'
+//                                    (uncertain), marginDeg, positions: the catalogue's epoch, closest: day of the closest passage in that year }. pilot: a real radio search, its limits, and here: is the point in its range
+//   await planetarium.antisolar({ star: 'Wolf 359' }) → that star and its day; { date: '2026-07-30' }: that day, 1950 to 2100; { playing: true } lets the year run. antisolar(false) leaves. Events: antisolar { on, date, playing, star, passing }
 //   planetarium.goHome()           → back, ship and planets exactly as they were; where().universe is null at home
 //   planetarium.act('kidnap')      → next to a young animal: it is yours (where().pets), comes along to other worlds, and its herd is furious; 'putdown' sets it on its feet.
 //                                    Whoever may attack has dangerous: true in where().nearby; 'interact' within 20 m of the Ikkar is a greeting and saves your skin
@@ -245,6 +249,7 @@ export function createApi(adapter) {
       ...(how?.cone && ['ra', 'dec', 'deg'].every((k) => Number.isFinite(how.cone[k])) && { cone: { ra: how.cone.ra, dec: how.cone.dec, deg: how.cone.deg } }) }),
     realities: (what) => adapter.realities(what === undefined || typeof what === 'boolean' ? what : Object.fromEntries(['factor', 'days', 'day', 'magnify'].filter((k) => what?.[k] !== undefined).map((k) => [k, Number(what[k])]))),
     silence: (what) => adapter.silence(what === undefined || typeof what === 'boolean' ? what : { ...(what?.year !== undefined && { year: Number(what.year) }), ...(what?.view !== undefined && { view: String(what.view) }), ...(what?.playing !== undefined && { playing: !!what.playing }) }),
+    antisolar: (what) => adapter.antisolar(what === undefined || typeof what === 'boolean' ? what : { ...(what?.date !== undefined && { date: what.date instanceof Date ? what.date : String(what.date) }), ...(what?.star !== undefined && { star: what.star === null ? null : String(what.star) }), ...(what?.playing !== undefined && { playing: !!what.playing }) }),
     goHome: () => adapter.goHome(),
     history: (id, myr) => adapter.history(String(id), myr === undefined ? undefined : Number(myr)),
     encounter: (rule, how = {}) => adapter.encounter(rule, how?.seconds === undefined ? undefined : Number(how.seconds)),

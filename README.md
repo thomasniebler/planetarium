@@ -27,6 +27,8 @@ Choose **Experiments → Earth orbits** on the main toolbar. Compare two histori
 
 **Experiments → Civilizations → [Watch it among the stars](docs/civilizations.md#watching-it-among-the-stars)** (`/?silence`): an invented civilization at Wolf 359 falls silent before Earth has heard its first signal. Turn the years, and switch between what has happened and what Earth has received. Scripts: `await planetarium.silence({ year: 15.2, view: 'earth' })`, `planetarium.silence(false)`.
 
+**Experiments → Civilizations → [Show the band and its stars](docs/antisolar-point.md)** (`/?antisolar`): the measured stars from which the Earth can be seen crossing the Sun, the day on which the point opposite the Sun passes each, and a real radio search there that found nothing. Click a star, or let the year run. Scripts: `await planetarium.antisolar({ star: 'Wolf 359' })`, `planetarium.antisolar(false)`.
+
 The same dialog runs [stellar flybys](docs/ensemble.md) and [civilization signals](docs/civilizations.md). **Civilizations → Watch them meet** plays [The Universe That Forgot Itself](docs/lineages.md), also at `/?encounter`. Open the panels directly with `/#scenario`, `/#flybys` or `/#signals`.
 
 Run `npm run --silent experiment -- 30 1.01` to print daily JSON samples for 30 days from J2000.

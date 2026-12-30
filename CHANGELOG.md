@@ -2,11 +2,11 @@
 
 **From a Solar System simulator to a continuous, explorable cosmos.**
 
-> History through the merge of PR #233 (2026-12-30, 14:58 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 163 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
+> History through the merge of PR #238 (2026-12-31, 00:29 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 164 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
 
 ## Version 1.0.0 (2026-12-30)
 
-The first release: everything in the history below, through #232. **One page from the ground to the cosmic web,** with the measured sky, planets to land on, a car to drive, a game, experiments with recorded inputs, and a number of jokes.
+The first release: everything in the history below, through #238. **One page from the ground to the cosmic web,** with the measured sky, planets to land on, a car to drive, a game, experiments with recorded inputs, and a number of jokes.
 
 - **Checked:** the tests, the production build, and the automatic review of the merged pull requests.
 - **Tried by hand:** part of the list for real devices, on an iPhone and a computer, without an error reported ([release checks](docs/release-checks.md)). The rest of the list is open; errors are fixed in 1.0.x.
@@ -20,7 +20,7 @@ The image uses one chronological row per merge (event spacing, not proportional 
 | Track | Entries | Scope |
 | --- | ---: | --- |
 | N — Space & navigation | 21 | Astronomy, catalogues, search, one-page navigation, flight |
-| S — Science & realities | 33 | Simulations, measurements, experiment tools, Genesis, multiverse |
+| S — Science & realities | 34 | Simulations, measurements, experiment tools, Genesis, multiverse |
 | R — Worlds & rendering | 37 | Surface materials, geometry, atmosphere, water and visual fidelity |
 | G — Gameplay & life | 34 | Rover, interaction, creatures, cities, Earth life |
 | E — Engineering & multiplayer | 39 | CI/CD, safety, reliability, multiplayer, retrospective and performance |
@@ -272,6 +272,12 @@ For readability each entry has one **primary** track; many affect other tracks. 
 | Time | Change | Track | Goal | Result |
 | --- | --- | --- | --- | --- |
 | 14:58 | [#233](https://github.com/thomasniebler/planetarium/pull/233) | E | Release 1.0.0 | Version numbers, history and release checks; the first version on the live page to be called 1.0.0. |
+
+### 2026-12-31
+
+| Time | Change | Track | Goal | Result |
+| --- | --- | --- | --- | --- |
+| 00:29 | [#238](https://github.com/thomasniebler/planetarium/pull/238) | S | Who can see the Earth cross the Sun | The stars in the band round the antisolar point, uncertain ones marked, and the part covered by the first radio search with its limits. |
 
 ## Continuing work
 
