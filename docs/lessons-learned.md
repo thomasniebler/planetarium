@@ -674,3 +674,12 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Name things by their catalogue name,** not by their place in our file. The Sloan galaxies cannot be sorted any more, because `SDSS G5` is an address.
 - **Trap: a new `far` in the module, an old `far` in a function.** The quasars were gone, and no error said so. Counting what is drawn before and after found it, the picture did not.
 - *Not covered:* a real graphics card, a real phone, frame rates there. In software (headless Chromium), median / 95th percentile per picture, with the south against without: phone size on low 29 / 32 ms against 24 / 25, desktop size on high 184 / 190 ms against 168 / 177.
+
+## 2026-12-30 · LL-84: A yes or no that the data cannot carry (Claude, with Codex)
+
+- **What:** the stars from which the Earth is seen crossing the Sun, and a published radio search there (#234).
+- **Give the edge a class of its own, before filtering.** The band's width depends on the Earth's distance from the Sun, 0.520° to 0.537°. A plain cut at 0.264° would have shown 9 of 110 nearby stars as certain, or dropped them without a word. Codex's rule keeps them, marked, and the page, the count and the script answer read the same field.
+- **A null result needs its limits beside it.** The panel says what would have been noticed, and how far out. The part searched is drawn as an outline, because the beam covered only a little of the band's height.
+- **Read the paper for contradictions too.** The article dates its pilot to summer 2023 and, once, to summer 2024. The page gives no year.
+- **One host for views of the same kind.** The second view out among the stars took over the first one's way in and out (`lookout` in `universe.js`) unchanged, with the camera limits it had already learnt (LL-81).
+- *Not covered:* the stars' own motion since the catalogues' epochs, a real graphics card, a real phone (only an emulated iPhone 15), frame rates, a headset.

@@ -6,11 +6,12 @@ export function createModeExits(resolve) {
   }
   function comeOut() {
     leaveWorkshop();
-    const { photon, glass, realities, silence } = resolve();
+    const { photon, glass, realities, silence, antisolar } = resolve();
     photon.end();
     glass.stop();
     realities?.close();
     silence?.close();
+    antisolar?.close();
   }
   const outFirst = (run) => (...args) => {
     comeOut();

@@ -44,6 +44,21 @@ export function pin(camera, el, at, shown) {
   if (ok) el.style.transform = `translate(${((pinned.x + 1) * innerWidth / 2).toFixed(1)}px,${((1 - pinned.y) * innerHeight / 2).toFixed(1)}px)`;
 }
 
+// names beside their places (each { el, at }, the more important first): on another side where one is already, or left out
+const nameAt = new THREE.Vector3();
+export function layNames(camera, names, origin) {
+  const taken = [];
+  for (const n of names) {
+    pin(camera, n.el, nameAt.copy(n.at).add(origin), true); if (n.el.hidden) continue;
+    n.box ??= {}; if (n.box.key !== n.el.innerHTML) n.box = { key: n.el.innerHTML, w: n.el.offsetWidth, h: n.el.offsetHeight };
+    const [x0, y0] = n.el.style.transform.match(/-?[\d.]+/g).map(Number), { w, h } = n.box;
+    const free = ([dx, dy]) => { const x = x0 + dx, y = y0 + dy; return x > -8 && !taken.some((b) => x < b.x + b.w + 6 && x + w + 6 > b.x && y < b.y + b.h && y + h > b.y); };
+    const spot = [[0, 0], [-w - 18, 0], [0, 12 - h], [0, 12]].find(free);      // beside the star, on its other side, above, below
+    if (!spot) { n.el.hidden = true; continue; }
+    const x = x0 + spot[0], y = y0 + spot[1]; n.el.style.transform = `translate(${x}px,${y}px)`; taken.push({ x, y, w, h });
+  }
+}
+
 export function createEncounter({ scene, camera, glow, root, low, host }) {
   root.innerHTML = `<div class="enc-head"><b>The Universe That Forgot Itself</b><button type="button" class="enc-close" aria-label="Close the encounter">×</button></div>
     <p class="enc-sub">Invented story · real stars and distances</p>

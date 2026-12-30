@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { LAST_YEAR, OPENS_AT, SEED, VIEWS, eventText, pictureAt, sentence, silenceStory } from './silence.js';
 import { createSilenceView } from './silence-view.js';
-import { pin, portrait, roomBeside } from './encounter.js';
+import { layNames, portrait, roomBeside } from './encounter.js';
 import { LY_KPC, eqToScene } from './skymath.js';
 
 const YEARS_PER_SECOND = 1.5, SIDE = [0.27, 0.96, 0.05];      // from there (equatorial axes) none of the five senders of seed 2026 and the Earth hides another
@@ -100,19 +100,7 @@ export function createSilence({ scene, camera, glow, root, host }) {
     e.preventDefault(); e.stopImmediatePropagation();
   }, true);
 
-  const at = new THREE.Vector3(), sun = new THREE.Vector3();
-  function label() {
-    const taken = [];
-    for (const n of on.names) {
-      pin(camera, n.el, at.copy(n.at).add(sun), true); if (n.el.hidden) continue;
-      n.box ??= {}; if (n.box.key !== n.el.innerHTML) n.box = { key: n.el.innerHTML, w: n.el.offsetWidth, h: n.el.offsetHeight };
-      const [x0, y0] = n.el.style.transform.match(/-?[\d.]+/g).map(Number), { w, h } = n.box;
-      const free = ([dx, dy]) => { const x = x0 + dx, y = y0 + dy; return x > -8 && !taken.some((b) => x < b.x + b.w + 6 && x + w + 6 > b.x && y < b.y + b.h && y + h > b.y); };
-      const spot = [[0, 0], [-w - 18, 0], [0, 12 - h], [0, 12]].find(free);      // beside the star, on its other side, above, below
-      if (!spot) { n.el.hidden = true; continue; }
-      const x = x0 + spot[0], y = y0 + spot[1]; n.el.style.transform = `translate(${x}px,${y}px)`; taken.push({ x, y, w, h });
-    }
-  }
+  const sun = new THREE.Vector3();
   return {
     get on() { return !!on; }, get state() { return state(); }, open, close, move,
     // for scripts: undefined tells, true opens, false leaves, { year, view, playing } opens if need be and goes there
@@ -129,7 +117,7 @@ export function createSilence({ scene, camera, glow, root, host }) {
       aim(); host.sun(sun); on.view3d.map.position.copy(sun);
       const { x, y } = roomBeside(root); camera.setViewOffset(innerWidth, innerHeight, x, y, innerWidth, innerHeight);
       on.view3d.update(on.picture, { t: on.t, calm, width: innerWidth, height: innerHeight });
-      label();
+      layNames(camera, on.names, sun);
     },
   };
 }
