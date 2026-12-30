@@ -43,8 +43,12 @@ flowchart LR
   B --> S["Upload static site"]
   S --> I["Install/update service"]
   I --> H["Health check"]
+  M --> RP["release-please<br/>updates the release PR"]
+  RP -->|merged when wanted| TAG["Tag + GitHub release"]
 ```
+
+Every merge into `main` goes live; a release only names a state. The version numbers come from the types in the PR titles ([rules](../../AGENTS.md#releases)).
 
 Source-defined deployment topology; not a live operational inspection. Static upload is first: a later live-service deployment failure does not undo the already-uploaded static files. The browser and service exchange version fields and refuse incompatible live sessions. Solo remains available.
 
-Sources: [check workflow](../../.github/workflows/check.yml), [deploy workflow](../../.github/workflows/deploy.yml), [installer](../../server/install.sh), [server README](../../server/README.md), [Vite local proxy](../../vite.config.js).
+Sources: [check workflow](../../.github/workflows/check.yml), [deploy workflow](../../.github/workflows/deploy.yml), [release workflow](../../.github/workflows/release.yml), [installer](../../server/install.sh), [server README](../../server/README.md), [Vite local proxy](../../vite.config.js).
