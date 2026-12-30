@@ -790,6 +790,12 @@ URL options (together with `?swarm`): `?scenario=1..4`, `?period=long`, `?range=
 
 See [IDEAS.md](IDEAS.md) for what might come next.
 
+## Licence
+
+The code and the documentation are under the [MIT licence](LICENSE). **Data, pictures, music and models are not:** each keeps the licence of its authors, listed in
+[src/sources.js](src/sources.js) (on the page under *Sources*) and in the `LICENSE.txt` files in `public/`. Some allow no commercial use, among them the Gaia stars and 46 pictures of galaxies.
+Whoever wants to sell something built on this has to replace those first.
+
 Dev pages (not part of the build): `surface-test.html?kind=mars|moon|pluto|jupiter|city|…` shows one surface on its own, `&low=0|1` picks the quality
 (`&tex=earth&tseed=4.1&lat=20&lon=50`: as it is at that spot of a painted globe),
 `textures-test.html?items=type:seed:r,g,b` the generated planet maps.

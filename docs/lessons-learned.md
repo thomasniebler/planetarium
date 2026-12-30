@@ -674,3 +674,11 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Name things by their catalogue name,** not by their place in our file. The Sloan galaxies cannot be sorted any more, because `SDSS G5` is an address.
 - **Trap: a new `far` in the module, an old `far` in a function.** The quasars were gone, and no error said so. Counting what is drawn before and after found it, the picture did not.
 - *Not covered:* a real graphics card, a real phone, frame rates there. In software (headless Chromium), median / 95th percentile per picture, with the south against without: phone size on low 29 / 32 ms against 24 / 25, desktop size on high 184 / 190 ms against 168 / 177.
+
+## 2026-12-30 · LL-83: A release that nobody could make (Claude)
+
+- **What:** version 1.0.0 was merged and live, but had no tag and no GitHub release: agents may not create releases here, and the mobile app did not manage it. release-please now does it from a merged PR.
+- **Report a step as done after it is done.** The closing notes in #12 and #140 were written in the same script as the release. The release was refused, the notes went out all the same and had to be corrected.
+- **Try a release tool offline.** release-please runs as a library with a small object in place of GitHub. That showed before the merge which version it proposes and which files it changes.
+- **Trap: it proposes nothing for titles without `feat:` or `fix:`.** Our titles had none so far. The rule is now in `AGENTS.md`; release 1.0.0 takes its notes from the `BEGIN_COMMIT_OVERRIDE` block of the PR that sets it up.
+- *Not covered:* the workflow on GitHub itself. PRs it opens with the default token do not start the Check workflow.

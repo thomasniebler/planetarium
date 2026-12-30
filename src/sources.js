@@ -89,6 +89,7 @@ export const SOURCES = [
     { name: 'The end of the stars', by: 'Adams & Laughlin 1997', url: 'https://arxiv.org/abs/astro-ph/9701131' },
   ] },
   { title: 'Programs', items: [
+    { name: 'The code of this page', by: '© 2026 Thomas Niebler', licence: ['MIT'], url: 'https://github.com/thomasniebler/planetarium' },
     { packages: ['three'], name: 'three.js', by: '© 2010–2026 three.js authors', licence: ['MIT'], url: 'https://threejs.org/' },
     { name: 'lil-gui', by: '© George Michael Brower', licence: ['MIT'], url: 'https://lil-gui.georgealways.com' },
     { packages: ['satellite.js'], name: 'satellite.js', by: '© 2013 Shashwat Kandadai, UCSC Jack Baskin School of Engineering', licence: ['MIT'], url: 'https://github.com/shashwatak/satellite-js' },

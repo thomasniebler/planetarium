@@ -14,6 +14,12 @@
 - Record reusable engineering lessons in `docs/lessons-learned.md` when a change reveals one. Include evidence, what to do differently and what remains unverified.
 - Keep interactive features on the existing application page. Documentation may span multiple chapters.
 
+## Releases
+
+- [release-please](https://github.com/googleapis/release-please) makes the releases ([workflow](.github/workflows/release.yml)). It reads the titles of merged PRs, so begin each title with a type: `feat:` for something new (1.1.0), `fix:` for a repair (1.0.1), `feat!:` when old links, saved games or `window.planetarium` calls stop working (2.0.0). `docs:`, `chore:`, `test:` and `refactor:` alone make no release.
+- It keeps one PR titled `chore(main): release …` open. Only merge it when the owner wants a release: merging makes the tag and the GitHub release. Do not change version numbers by hand.
+- Its notes appear in the GitHub release. `CHANGELOG.md` and the timeline stay as below; release PRs are left out of them.
+
 ## Changelog and visual timeline
 
 1. In the PR description, supply a short goal, delivered result, verification limits and one primary track. Use N (space and navigation), S (science and realities), R (worlds and rendering), G (gameplay and life) or E (engineering and multiplayer).
