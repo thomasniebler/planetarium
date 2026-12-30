@@ -2,7 +2,15 @@
 
 **From a Solar System simulator to a continuous, explorable cosmos.**
 
-> History through the merge of PR #230 (2026-12-29, 06:17 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 160 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
+> History through the merge of PR #232 (2026-12-29, 15:57 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 162 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
+
+## Version 1.0.0 (2026-12-30)
+
+The first release: everything in the history below, through #232. **One page from the ground to the cosmic web,** with the measured sky, planets to land on, a car to drive, a game, experiments with recorded inputs, and a number of jokes.
+
+- **Checked:** the tests, the production build, and the automatic review of the merged pull requests.
+- **Not checked:** a full run on a real phone and on a computer with a graphics card ([release checks](docs/release-checks.md)). Errors found there are fixed in 1.0.x.
+- **Private or later:** meeting other visitors works only with a private link ([#91](https://github.com/thomasniebler/planetarium/issues/91)). What else waits is listed in [#140](https://github.com/thomasniebler/planetarium/issues/140).
 
 ![Multi-layer chronological Planetarium development timeline](docs/images/changelog-timeline.svg)
 
@@ -12,9 +20,9 @@ The image uses one chronological row per merge (event spacing, not proportional 
 | --- | ---: | --- |
 | N — Space & navigation | 21 | Astronomy, catalogues, search, one-page navigation, flight |
 | S — Science & realities | 33 | Simulations, measurements, experiment tools, Genesis, multiverse |
-| R — Worlds & rendering | 36 | Surface materials, geometry, atmosphere, water and visual fidelity |
+| R — Worlds & rendering | 37 | Surface materials, geometry, atmosphere, water and visual fidelity |
 | G — Gameplay & life | 34 | Rover, interaction, creatures, cities, Earth life |
-| E — Engineering & multiplayer | 37 | CI/CD, safety, reliability, multiplayer, retrospective and performance |
+| E — Engineering & multiplayer | 38 | CI/CD, safety, reliability, multiplayer, retrospective and performance |
 
 ## Chronological history (oldest first)
 
@@ -255,6 +263,8 @@ For readability each entry has one **primary** track; many affect other tracks. 
 | --- | --- | --- | --- | --- |
 | 06:11 | [#229](https://github.com/thomasniebler/planetarium/pull/229) | S | Measure the southern sky | Checked file of 63,709 galaxies of the 6dF survey south of −25°; not yet on the page. |
 | 06:17 | [#230](https://github.com/thomasniebler/planetarium/pull/230) | S | Show the southern sky | Measured southern galaxies on the page, with a switch, an exact redshift cutoff, names and catalogue details. |
+| 07:56 | [#231](https://github.com/thomasniebler/planetarium/pull/231) | R | Brighten the galaxy map | Up to 7 times the light in the middle distance; the view from near and the microwave background unchanged. |
+| 15:57 | [#232](https://github.com/thomasniebler/planetarium/pull/232) | E | Move to the new host | Deployment to Uberspace 8, the live service under systemd, old recipe links through a page of their own. |
 
 ## Continuing work
 
