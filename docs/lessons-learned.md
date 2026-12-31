@@ -743,6 +743,24 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Short grass is a height, not another plant.** The height map's mask holds 0.5 where grass is kept short, and the same blades come out 3 to 9 cm tall. Where the picture from above is green, grass grows also inside the town.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates. In software one picture took 3.55 s instead of 3.43 s (one run each).
 
+## 2026-12-31 · LL-90: Say where one is only to those who can see it (Claude)
+
+- **What:** places and gestures on a world go only to visitors in view (#105), no longer to the whole room.
+- **Measure from the receiver, with the receiver's radius.** A shared radius per room would let whoever comes first make everybody else blind. This way a wrong value spoils only one's own view.
+- **Whoever arrives must hear of those who stand still.** Sending only those who move is not enough: a pair is looked at when either of the two has moved.
+- **Out of view is not gone.** The name stays in the room, the place goes. The page has to forget the old place too, or a figure freezes where it was last seen, and glides across the planet when it comes back.
+- **Benchmark the case that does not gain, too.** Distributed visitors went from 0.43 MB/s to none, a crowd in one place stayed at 3.2 MB/s. The second number decides the limits.
+- *Not covered:* two real devices, WAN and proxy.
+
+## 2026-12-31 · LL-91: Following a ship that nobody may see (Claude)
+
+- **What:** *Follow* for visitors between the stars (#91).
+- **Ask instead of broadcast.** The service still tells nobody where such a ship is. Only whoever follows it asks, every 2.5 s, and the page fills the gaps by letting it fly on as before, never further than to the next answer. In the test the guess was at most 0.25 pc off for a ship that covers 2.5 pc between two answers.
+- **A target that moves has no arrival.** The ordinary trip ends in front of its target. Here the course stays, the drive's own rule (speed by distance) keeps the ship 500 AU behind, and the trip ends only when the other arrives somewhere, goes, or one steers.
+- **A new use of old data is a new question.** The consent said one may be asked for a place once. Asking again and again is more, so the text says it and an earlier yes no longer counts.
+- *Checked* with two pages and the real service on one machine: from the Sun after a ship to Vega and up to its side; a stop between the stars; a turn back to the Sun.
+- *Not covered:* two real devices, the real proxy, several followers at once.
+
 ## 2026-12-31 · LL-91: Playing 1.0 to the end (Claude)
 
 - **What:** all 23 ideas were started on the live version's code as a visitor would, on a computer (1280 × 720) and as an emulated iPhone held upright; twelve of them also held sideways. Nine were played on past their first hint. No error in the console, but a dozen things in the way.

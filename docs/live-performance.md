@@ -50,3 +50,14 @@ Same host and commands, 200 clients, 15 seconds each. Only protocol/discovery ch
 Server CPU percent of one core: distributed 12.19 → 8.90; hotspot 21.47 → 10.82. Room delivery p95 was 63.93/109.41 ms after P1a versus 43.72/104.14 ms before; independent short runs have different tick phases, so this is not evidence that local latency improved. Neither run disconnected clients. These are homogeneous moving-ground workloads, not a bound for travel across systems, reconnect bursts or local ship replication. They exclude the initial snapshot and do not test WAN/proxy or real devices. Repeat longer runs for capacity decisions.
 
 P1a's design keeps the names and **Go there** action, sends an on-demand exact position once when requested, and versions connection/coordinate compatibility. Stale browser versions must reload; old protocol clients can no longer join. P1b (#105) will reduce the remaining room fan-out for players beyond visual range and must account for body radius, re-entry and hysteresis. No cap increase yet.
+
+## P1b · Places only for those in view (#105)
+
+2026-12-31, 200 clients, 15 seconds, one run each, before and after on the same 4-core cloud machine (Node 22.24.0). The clients now name a radius of 6,371 km.
+
+| Scenario | Before out MB/s | After | Before pose records | After | Before room tick p95 ms | After | Before CPU % | After |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Distributed | 0.427 | 0 | 90,000 | 0 | 2.17 | 0.12 | 5.3 | 3.3 |
+| Hotspot | 3.207 | 3.207 | 670,800 | 670,800 | 4.42 | 5.63 | 7.2 | 8.2 |
+
+Distributed visitors stand thousands of kilometres apart, so nobody needs to hear of anybody and nothing is sent. The hotspot is the opposite case: all 24 of a room stand within about 400 m, everybody sees everybody, and scoping saves nothing by design; comparing the pairs costs a little time. Real use lies between the two. The hotspot is therefore still the figure that limits capacity, and the caps (200 connections, 24 per world) stay. Differences of a few percent in CPU and of some ms in delivery time are within the noise of single runs. Not tested: WAN, proxy, real devices.

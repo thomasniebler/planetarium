@@ -1,8 +1,8 @@
 // The others on the sky map: a mark with a name where they are, and a list of everybody with a way to follow them.
-import { describe, wayTo, groups, canLocate, resolveWay } from './whereabouts.js';
+import { describe, wayTo, groups, canLocate, canPursue, resolveWay } from './whereabouts.js';
 
-// know: see whereabouts.js; toScreen(player) → { x, y, au } or null (not in view); here() → the star whose system one is in; go(way, player)
-export function createMap({ root, live, know, toScreen, here, distance, go }) {
+// extra(): somebody else to mark, or null: the ship one is following between the stars; know: see whereabouts.js; toScreen(player) → { x, y, au } or null (not in view); here() → the star whose system one is in; go(way, player)
+export function createMap({ root, live, know, toScreen, here, distance, go, extra = () => null }) {
   const marks = new Map(), text = (tag, s, cls) => { const e = document.createElement(tag); e.textContent = s; if (cls) e.className = cls; return e; };
   const dlg = document.createElement('dialog'); dlg.id = 'players'; dlg.setAttribute('aria-labelledby', 'players-title'); document.body.appendChild(dlg);
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
@@ -25,7 +25,7 @@ export function createMap({ root, live, know, toScreen, here, distance, go }) {
     const list = document.createElement('ul');
     for (const [p, d, way] of rows) {
       const li = document.createElement('li'), who = document.createElement('div'); who.append(text('b', p.name), text('span', d)); li.append(who);
-      if (way) { const b = text('button', way.look ? 'Look' : 'Go there'); b.type = 'button'; b.dataset.id = p.id; b.setAttribute('aria-label', `${b.textContent}: ${p.name}`); b.onclick = () => { const q = live.everyone.get(p.id); follow(q); };       // (where they are now, not when the list was drawn)
+      if (way) { const b = text('button', way.look ? 'Look' : canPursue(p) ? 'Follow' : 'Go there'); b.type = 'button'; b.dataset.id = p.id; b.setAttribute('aria-label', `${b.textContent}: ${p.name}`); b.onclick = () => { const q = live.everyone.get(p.id); follow(q); };       // (where they are now, not when the list was drawn)
         li.append(b); }
       list.append(li);
     }
@@ -37,8 +37,8 @@ export function createMap({ root, live, know, toScreen, here, distance, go }) {
     // every picture; show: false where names have no place
     update(show) {
       if (dlg.open) fill();
-      const star = show && live.on ? here() : null, now = `${show && live.on}|${live.news}|${star}`, changed = now !== of;
-      if (changed) { of = now; all = show && live.on ? groups(live.everyone.values(), star) : new Map(); }       // (only on news, not in every picture)
+      const more = show && live.on ? extra() : null, star = show && live.on ? here() : null, now = `${show && live.on}|${live.news}|${star}|${more?.id}`, changed = now !== of;
+      if (changed) { of = now; all = show && live.on ? groups([...live.everyone.values()].map((p) => (p.id === more?.id ? more : p)), star) : new Map(); }       // (only on news, not in every picture)
       if (changed) for (const [key, el] of marks) if (!all.has(key)) { el.remove(); marks.delete(key); }
       for (const [key, people] of all) {
         const p = people[0], at = toScreen(p); let el = marks.get(key);

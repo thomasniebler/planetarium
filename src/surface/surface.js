@@ -2253,6 +2253,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   const api = {
     enter, leave, forgotten, set raced(f) { raced = f; }, get others() { return others?.list() ?? []; }, alone() { others?.clear(); },
     // the place where one stands, as a direction on the globe
+    get globeR() { return S.active ? S.hf.frame.R : null; },       // m
     get spot() { return S.active ? placeUnder(S.hf.frame, S.pos.x, S.pos.z) : null; },
     // an eclipse: see setEclipse; clearSky: no clouds from the next landing on; glass: the Sun through a telescope
     setEclipse, get eclipse() { return S.ecl ?? null; }, set clearSky(v) { S.clear = !!v; }, get glass() { return !!S.glass; }, set glass(v) { S.glass = !!v; },
