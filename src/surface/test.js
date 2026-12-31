@@ -22,6 +22,7 @@ let toastT = 0;
 const hud = {
   say(text, s = 4) { toast.textContent = text; toast.style.opacity = 1; toastT = s; console.log('[say]', text); },
   setPanel(html) { panel.innerHTML = html; },
+  departures: () => [['Groombridge 1618', 6.4], ['Lalande 21185', 11.2], ['Sun', 42.4], ['Tau Ceti', 44.1], ['Wolf 1069', 58.7], ['TRAPPIST-1', 77], ['Fomalhaut', 81.3], ['55 Cancri', 99.8]].map(([name, ly]) => ({ name, ly })),      // (examples; the page has the real ones)
 };
 const surface = createSurface({ renderer, hud, low: q.has('low') ? q.get('low') === '1' : undefined,
   ...(q.has('tx') && { texSize: +q.get('tx') }), ...(q.has('cl') && { cloudSize: { width: 4 * q.get('cl'), height: +q.get('cl') } }) });

@@ -57,12 +57,12 @@ const eyesOf = (n) => (n === 1 ? 'its one eye' : n === 2 ? 'both eyes' : `all ${
 export const greeting = (c, pick) => pick(c.sp.genome?.hunts ? HUNTER_HELLO : c.sp.genome?.defends ? TITAN_HELLO : c.sp.genome ? ALIEN_HELLO : FLOATER_HELLO).replace('{eyes}', eyesOf(c.sp.genome?.eyes)).replace('{teeth}', c.sp.genome?.plan === 'spider' ? 'fangs' : 'teeth');
 
 // Bones are worked out in creature-motion.js; three.js only has to hand the finished matrices to the graphics card.
-const NOBONE = new THREE.Bone();
-class Pose extends THREE.Skeleton {
+export const NOBONE = new THREE.Bone();
+export class Pose extends THREE.Skeleton {
   constructor(matrices) { const n = matrices.length / 16; super(Array(n).fill(NOBONE), Array.from({ length: n }, () => new THREE.Matrix4())); this.src = matrices; this.fresh = true; }
   update() { if (!this.fresh) return; this.boneMatrices.set(this.src); if (this.boneTexture) this.boneTexture.needsUpdate = true; this.fresh = false; }
 }
-function skinned(geo, mat, pose, r) {
+export function skinned(geo, mat, pose, r) {
   const m = new THREE.SkinnedMesh(geo, mat); m.bindMode = THREE.DetachedBindMode; m.bind(pose, new THREE.Matrix4()); m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, r * 0.4, 0), r); return m;
 }
 
@@ -88,7 +88,7 @@ const lane = () => ({ worker: null, queue: [], now: null }), lanes = { body: lan
 function nextJob(L) {
   while (!L.now && L.queue.length) { const j = L.queue.shift(); if (j.wanted()) { L.now = j; L.worker.postMessage({ genome: j.genome, options: j.options }); } }
 }
-function sculptLater(genome, options, wanted, done) {
+export function sculptLater(genome, options, wanted, done) {
   const here = () => { if (!options.close && wanted()) done(sculpt(genome, options)); };      // (the finest skin is not worth a pause)
   const L = lanes[options.close ? 'close' : 'body'];
   if (typeof Worker === 'undefined' || L.worker === false) { here(); return; }
