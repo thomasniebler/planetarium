@@ -42,6 +42,20 @@ test('the travelling height map holds the right height everywhere around the wal
   }
 });
 
+test('mown ground is marked in the height map, and the coarse one further out goes along with it', () => {
+  const H = (x, z) => 0.1 * x + z, map = createNearMap(H, (x) => (x > 20 ? null : 1), undefined, undefined, (x) => x < 0), wide = map.wide(), d = wide.tex.image.data, n = wide.tex.image.width;
+  assert.equal(map.wide(), wide, 'made once');
+  const mod = (a) => ((a % n) + n) % n;
+  let x = 0, z = 0;
+  for (const [dx, dz] of [[0, 0], [31, -8], [-500, 40]]) {
+    x += dx; z += dz; map.update(x, z);
+    for (let i = -60; i <= 60; i += 6) for (let j = -60; j <= 60; j += 6) {
+      const ti = Math.round(x / 3) + i, tj = Math.round(z / 3) + j, k = 4 * (mod(tj) * n + mod(ti)), wx = (ti + 0.5) * 3, wz = (tj + 0.5) * 3;
+      assert.ok(Math.abs(d[k] - H(wx, wz)) < 1e-3); assert.equal(d[k + 1], wx > 20 ? 0 : wx < 0 ? 0.5 : 1);
+    }
+  }
+});
+
 test('plant green is toned down, other ground colours are left alone', async () => {
   const { natural } = await import('../src/surface/terrain.js');
   const g = [0.22, 0.42, 0.14], n = natural(g);

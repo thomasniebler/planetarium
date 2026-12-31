@@ -722,3 +722,12 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Found by Codex in review:** the city's bus overwrote the bus of the Earth in a shared table, so that one had the wrong length and mass there; and a car measured its braking distance from the last sample of its way, not from itself, and could drive past somebody without stopping. Tests now cover both.
 - *Measured* (headless Chromium, 4 cores, median not taken, mean of 200 steps): 0.35 ms a picture for 195 cars on low, 1.2 to 1.3 ms for 1,190 on high; drawing not included.
 - *Not covered:* a real graphics card, a real phone, a headset, two real visitors side by side.
+
+## 2026-12-31 · LL-88: Meadows that ended after forty paces (Claude)
+
+- **What:** second look at the same pictures as in LL-86. Grass stopped at about 40 m with a visible edge, thin clouds looked like curdled milk, and mown lawns in Würzburg were a flat photograph.
+- **A third belt, not more blades.** 140,000 wide, few-sided blades (70,000 at standard quality) reach out to 160 m and fade in from 26 to 48 m, where the dense belt thins out. They read a second, coarser height map (3 m per texel, 384 m across) that is made only when asked for and travels along with the fine one.
+- **Far blades need the ground's tone, not their own.** With the shades of the near belt the hills were spotty. The further away, the closer together the tones have to be.
+- **Threads need a weak warp along themselves.** Bending the pattern of the veil clouds equally in all directions rolled the threads up into curds. Bent mostly along their own direction, they stay threads.
+- **Short grass is a height, not another plant.** The height map's mask holds 0.5 where grass is kept short, and the same blades come out 3 to 9 cm tall. Where the picture from above is green, grass grows also inside the town.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates. In software one picture took 3.55 s instead of 3.43 s (one run each).

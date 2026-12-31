@@ -614,18 +614,21 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   // Wind sway scales with air density (none in vacuum, a gentle breeze on Earth, more on thick worlds).
   function windStrength(spec) { return Math.min(1.6, Math.sqrt(Math.max(0, spec.pressureBar)) * 0.9); }
 
+  // green in the satellite's picture: banks, verges and parks inside a town that no map calls a garden
+  const looksGreen = (x, z) => { const p = S.world.place, q = atHome(x, z), c = p.place.houses.length ? pictureAt(p.place, q[0] + p.ox, q[1] + p.oz) : null; return !!c && c[1] > c[0] && c[1] > c[2]; };
+  // most lawns are mown, and so is the green between the houses
+  const mownAt = (x, z) => { const y = yard(x, z); return y === 'garden' ? gardenMapped(x, z) && noise(x / 11, z / 11, 23) < 0.72 : coverAt(x, z) === COVER.town; };
   // what lies or grows on one kind of ground close by. n: 0 the kind one landed on, 1 the one it passes into
   const LIVING = ['terran', 'place', 'ocean'], BARREN = ['rock', 'desert', 'ice', 'lava'];
   function buildNear(world) {
     if (LOW) return;
     const one = (n) => (x, z) => {
-      const k = world.skins.find((s) => s.slot === n), spec = k?.spec; if (!k || (coverAt(x, z) === COVER.town ? yard(x, z) !== 'garden' : yard(x, z) === 'paved') || Math.hypot(x - ship.position.x, z - ship.position.z) < 2.6) return null;
-      if (yard(x, z) === 'garden' && gardenMapped(x, z) && noise(x / 11, z / 11, 23) < 0.72) return null;      // (most lawns are mown)
+      const k = world.skins.find((s) => s.slot === n), spec = k?.spec; if (!k || yard(x, z) === 'paved' || (coverAt(x, z) === COVER.town && yard(x, z) !== 'garden' && !looksGreen(x, z)) || Math.hypot(x - ship.position.x, z - ship.position.z) < 2.6) return null;
       if (world.planted && coverAt(x, z) === COVER.field && cropAt(x, z) !== null) return null;            // (no grass in the corn)
       const share = shareOf(k, x, z); if (share < 1 && share < 0.15 + 0.7 * (0.5 + 0.5 * noise(x / 9, z / 9, 5))) return null;
       return LIVING.includes(k.id) ? fertile(x, z, spec.kind === 'ocean' ? 2.8 : 0.9) : S.hf.H(x, z) < waterAt(x, z) - 0.5 ? null : S.hf.H(x, z);
     };
-    world.near = createNearMap(S.hf.H, one(0), world.terrain.shadeAt, one(1));
+    world.near = createNearMap(S.hf.H, one(0), world.terrain.shadeAt, one(1), world.place ? mownAt : undefined);
   }
   function buildGroundCover(world, skin) {
     const living = LIVING.includes(skin.id), spec = skin.spec; if (LOW || !(living || BARREN.includes(skin.id))) return;
