@@ -25,3 +25,18 @@ export function createPursuit({ live, id, now = () => performance.now() }) {
     get place() { return place; }, get lost() { return missed >= PATIENCE; },
   };
 }
+
+// A flight that has to ask first where to go. ask() returns a question: does the pilot still want it? Not after drop()
+// (X, or another plan), nor once somebody has steered: `hands`, the seconds since then, grows from frame to frame until a hand sets it back.
+export function createAsking() {
+  let open = null;
+  return {
+    ask() { const mine = open = { by: null, hands: 0 }; return () => open === mine; },
+    drop() { open = null; },
+    steered(by) {
+      if (!open) return;
+      if (open.by === by && (by.hands < open.hands || by.hands === 0)) { open = null; return; }
+      open.by = by; open.hands = by.hands;
+    },
+  };
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPursuit } from '../src/net/pursuit.js';
+import { createAsking, createPursuit } from '../src/net/pursuit.js';
 import { canLocate, canPursue, resolveWay, wayTo } from '../src/net/whereabouts.js';
 
 // somebody out there, asked by a page whose clock is `clock`; where(t): what the service would answer
@@ -29,4 +29,13 @@ test('no answer: one is forgiven, several are not; a place at a star is no place
 test('who can be followed', async () => {
   const know = { star: () => true, body: () => true, thing: () => true }, out = { id: 7, mode: 'ship', interstellar: true }; assert.equal(canPursue(out), true); assert.equal(canLocate(out, know), true); assert.equal(wayTo(out, know), null); assert.deepEqual(await resolveWay(out, know, null), { pursue: true });
   for (const p of [null, { mode: 'away', interstellar: true }, { mode: 'ship', star: 'Sun' }, { mode: 'look' }]) assert.equal(canPursue(p), false);
+});
+
+test('X or a hand on the stick calls off a flight that still waits for an answer', () => {
+  const asking = createAsking(), local = { hands: 0.2 }, stars = { hands: 0 };
+  let wanted = asking.ask(); asking.steered(local); local.hands += 0.1; asking.steered(local); assert.ok(wanted(), 'steered before asking: that was another matter');
+  asking.steered(stars); stars.hands = 0.1; asking.steered(stars); assert.ok(wanted(), 'out of the system meanwhile, nobody steered');
+  stars.hands = 0; asking.steered(stars); assert.ok(!wanted(), 'steered');
+  wanted = asking.ask(); asking.drop(); assert.ok(!wanted(), 'X');
+  wanted = asking.ask(); const again = asking.ask(); assert.ok(!wanted() && again(), 'only the last question counts');
 });

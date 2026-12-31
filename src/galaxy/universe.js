@@ -110,7 +110,7 @@ import { createVisitors } from '../net/visitors.js';
 import { EMOTES } from '../net/emotes.js';
 import { readInvitation, beside, roomOf, liveKey } from '../net/place.js';
 import { describe, wayTo, canLocate, canPursue, resolveWay } from '../net/whereabouts.js';
-import { createPursuit } from '../net/pursuit.js';
+import { createAsking, createPursuit } from '../net/pursuit.js';
 import { createMap } from '../net/map.js';
 import { createMates, SEEN as MATE_SEEN } from './mates.js';
 import { createVoice, CONSENT } from '../surface/voice.js';
@@ -726,8 +726,9 @@ function galaxyPoint(name, v) {
 }
 // bound: where visit() leads to, from the first word to the ground; that is more than one trip (to the star, and down from there)
 let bound = null, bounds = 0;
+const asking = createAsking();      // a flight that waits for an answer from the meeting point: X or a hand on the stick calls it off
 function endTrip(arrived = false) {
-  const ended = trip, left = arrived ? null : bound; trip = null; if (left) bound = null;
+  const ended = trip, left = arrived ? null : bound; trip = null; if (!arrived) asking.drop(); if (left) bound = null;
   if (!arrived && (ended || left)) emitApi('interrupted', { name: (left ?? ended).name, ...(ended && { trip: ended.id }), ...(left && { visit: left.id }) });
   if (craft.local && LL()?.pilot) LL().pilot.state.hold = 0;
 }
@@ -923,6 +924,7 @@ function arrive() {
   emitApi('arrive', { name, trip: id });
 }
 function tripFrame() {
+  if (craft.on) asking.steered(craft.local ? LL().pilot.state : ship.ship);
   if (course && craft.on && !(craft.local ? LL().pilot.state.far : ship.aiming)) course = null; // steered away by hand
   if (!trip) {      // a visit goes on without one, down to the ground: until somebody steers, or leaves
     const st = bound?.body && !visiting && !surface?.descent.landing ? LL()?.pilot.state : null;
@@ -2370,8 +2372,8 @@ let chasing = null;      // { id, trip, name }: on the way to somebody's ship; h
 const BEHIND = 500 / 206264.8 / 1000;      // kpc (500 AU): this far behind a ship between the stars. Its place is only heard of every few seconds
 // after somebody between the stars: the course leads to where they should be by now
 async function pursue(p) {
-  if (vr.state.presenting || !sky) return; const hunt = createPursuit({ live: visitors.live, id: p.id }), n = trips, was = onSurface, at = await hunt.start(), there = () => visitors.live.everyone.get(p.id);
-  if (trips !== n || onSurface !== was || !visitors.on) return;      // (meanwhile there were other plans)
+  if (vr.state.presenting || !sky) return; const hunt = createPursuit({ live: visitors.live, id: p.id }), n = trips, was = onSurface, wanted = asking.ask(), at = await hunt.start(), there = () => visitors.live.everyone.get(p.id);
+  if (!wanted() || trips !== n || onSurface !== was || !visitors.on) return;      // (meanwhile there were other plans)
   if (!at) { toast(`${p.name} could not be located. Try again.`, 5); return; }
   if (!at.pc) { const to = wayTo(at, knowPlaces); if (to && there()) followPlayer(to, p); return; }      // they have just arrived somewhere
   const w = leaveSurface(); if (w) resumeShipAt(w); landing = null; visiting = null;
@@ -2385,8 +2387,8 @@ function hunting(p) {
   const { hunt, name } = chasing, stop = (text) => { toast(text, 6); endTrip(); setThrottle(0); course = null; if (craft.local) LL().pilot.aimFar(null); chasing = null; };
   if (!p) return stop(`${name} is gone.`); if (p.mode === 'away' || p.mode === 'look') return stop(`${name} is no longer flying.`);
   if (!canPursue(p)) {      // arrived: the rest of the way is a flight like any other
-    chasing = null; endTrip(true); course = null; const n = trips;
-    resolveWay(p, knowPlaces, visitors.live).then((way) => { if (trips !== n || onSurface) return; if (way) followPlayer(way, p); else { setThrottle(0); toast(`${name} has arrived, but nobody here knows where.`, 6); } }); return;
+    chasing = null; endTrip(true); if (craft.local) LL().pilot.aimFar(null); course = null; const n = trips, wanted = asking.ask();      // (the pilot's far aim reads the course)
+    resolveWay(p, knowPlaces, visitors.live).then((way) => { if (!wanted() || trips !== n || onSurface) return; if (way) followPlayer(way, p); else { setThrottle(0); toast(`${name} has arrived, but nobody here knows where.`, 6); } }); return;
   }
   hunt.tick(); if (hunt.lost) return stop(`${name} is out of sight, and the meeting point does not know either.`);
   if (!chasing.told && !craft.local && course?.hunt && course.at(tmpA).distanceTo(camera.position) < 3 * BEHIND) { chasing.told = true; toast(`You are right behind ${name}, and that is where you stay. Steer or press X to leave.`, 7); }
