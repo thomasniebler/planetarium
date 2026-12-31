@@ -1,0 +1,66 @@
+body.aquarium-active > :not(.aquarium-canvas):not(#aquarium) { visibility: hidden !important; }
+#aquarium::backdrop { background: transparent; }
+#aquarium { --line: #338ced; --ink: #eaf4f5; --dim: #a5bcc2; position: fixed; inset: 0; z-index: 99999; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: transparent; color: var(--ink); font: 14px/1.45 system-ui, sans-serif; }
+#aquarium .look { position: absolute; inset: 0; touch-action: none; outline: none; cursor: grab; }
+#aquarium .look:active { cursor: grabbing; }
+#aquarium [hidden] { display: none !important; }
+#aquarium header { position: absolute; top: 0; left: 0; right: 350px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: max(16px, env(safe-area-inset-top)) 20px 26px max(22px, env(safe-area-inset-left)); pointer-events: none; text-shadow: 0 1px 6px #000; }
+#aquarium header small { display: block; font-size: 13px; color: #9fe0d6; }
+#aquarium header strong { display: block; font-size: clamp(24px, 3vw, 38px); font-weight: 300; line-height: 1.15; font-variant-numeric: tabular-nums; }
+#aquarium .count { font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
+#aquarium button, #aquarium select { pointer-events: auto; min-width: 44px; min-height: 42px; padding: 6px 14px; border: 1px solid #ffffff38; border-radius: 10px; background: #0b1a20cc; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
+#aquarium button:hover, #aquarium select:hover { border-color: #ffffff90; }
+#aquarium button:focus-visible, #aquarium select:focus-visible { outline: 2px solid #7fe3d4; outline-offset: 2px; }
+#aquarium button[aria-pressed=true] { background: #1b5a5e; border-color: #7fe3d4; }
+#aquarium button:disabled { opacity: 0.6; cursor: default; }
+#aquarium aside { position: absolute; top: 0; right: 0; bottom: 0; width: 350px; box-sizing: border-box; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 16px 16px; background: #071318d9; border-left: 1px solid #ffffff1c; overflow-y: auto; overscroll-behavior: contain; }
+#aquarium .aq-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+#aquarium .aq-tabs button { flex: 1; padding: 6px 4px; }
+#aquarium aside p { margin: 0 0 10px; color: var(--dim); text-wrap: pretty; }
+#aquarium .aq-who { position: relative; margin-bottom: 12px; padding: 12px 14px 4px; border-radius: 12px; background: #12303699; }
+#aquarium .aq-who b::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: var(--c); }
+#aquarium .aq-who p { margin: 4px 0 8px; color: var(--ink); font-size: 13px; }
+#aquarium .aq-x { position: absolute; top: 0; right: 0; border: 0; background: none; }
+#aquarium .aq-feed { list-style: none; margin: 0; padding: 0; }
+#aquarium .aq-feed li { display: grid; grid-template-columns: 42px 1fr; padding: 7px 0; border-top: 1px solid #ffffff14; }
+#aquarium .aq-feed li[data-who] { cursor: pointer; }
+#aquarium .aq-feed li:first-child { border-top: 0; }
+#aquarium .aq-feed span { color: var(--dim); font-variant-numeric: tabular-nums; }
+#aquarium .aq-feed li[data-what=common], #aquarium .aq-feed li[data-what=glass] { font-weight: 600; color: #9ff0e2; }
+#aquarium .aq-charts > div { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; margin-bottom: 12px; }
+#aquarium .aq-charts b { font-variant-numeric: tabular-nums; }
+#aquarium .aq-charts svg { grid-column: 1 / -1; width: 100%; height: 34px; }
+#aquarium .aq-charts small { grid-column: 1 / -1; font-size: 12px; line-height: 1.35; color: var(--dim); }
+#aquarium .aq-charts polyline { fill: none; stroke: var(--line); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+#aquarium .aq-charts line { stroke: #ffffff30; vector-effect: non-scaling-stroke; }
+#aquarium .aq-charts .at { stroke: #ffffffb0; }
+#aquarium .aq-axis { display: flex; justify-content: space-between; font-size: 12px; font-variant-numeric: tabular-nums; }
+#aquarium table { width: 100%; margin: 14px 0; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+#aquarium caption { text-align: left; font-weight: 600; padding-bottom: 6px; }
+#aquarium th { text-align: left; font-weight: 400; color: var(--dim); padding: 5px 4px 5px 0; }
+#aquarium td { text-align: right; padding: 5px 0 5px 4px; vertical-align: top; }
+#aquarium thead th:not(:first-child) { text-align: right; }
+#aquarium td small { display: block; font-size: 11px; color: var(--dim); }
+#aquarium tbody tr { border-top: 1px solid #ffffff14; }
+#aquarium footer { position: absolute; bottom: 0; left: 0; right: 350px; padding: 30px 20px max(12px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); pointer-events: none; text-shadow: 0 1px 5px #000; }
+#aquarium footer p { margin: 0 auto 10px; max-width: 60ch; text-align: center; font-size: 16px; text-wrap: balance; }
+#aquarium .row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
+#aquarium .row label { font-size: 0; }
+#aquarium .row select { font-size: 14px; }
+#aquarium .aq-panel { display: none; }
+#aquarium .note { display: block; margin-top: 9px; text-align: center; font-size: 12px; color: var(--dim); }
+#aquarium .aq-says { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+#aquarium .aq-says div { position: absolute; left: 0; top: 0; padding: 2px 9px; border-radius: 10px; background: #eafcfae8; color: #0a2a30; font-size: 13px; white-space: nowrap; }
+#aquarium .aq-says .secret { background: #37215ce8; color: #ecdcff; }
+@media (max-width: 760px) {
+  #aquarium header, #aquarium footer { right: 0; }
+  #aquarium aside { display: none; top: auto; bottom: 0; width: 100%; height: 56%; border-left: 0; border-top: 1px solid #ffffff2a; border-radius: 16px 16px 0 0; padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
+  #aquarium.open aside { display: block; }
+  #aquarium .aq-panel { display: inline-block; }
+  #aquarium.open footer { z-index: 1; padding-top: 0; }
+  #aquarium.open footer p, #aquarium.open footer .note, #aquarium.open .row > :not(.aq-panel):not([data-act=play]):not([data-act=speed]) { display: none; }
+  #aquarium footer { padding-inline: 12px; }
+  #aquarium .row { gap: 6px; }
+  #aquarium .row button { padding-inline: 11px; }
+}
+@media (max-height: 480px) { #aquarium .note { display: none; } #aquarium footer p { display: none; } #aquarium footer { padding-top: 4px; } }

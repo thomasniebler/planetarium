@@ -93,6 +93,19 @@ flowchart LR
 
 In the Earth's view only the output of `observe()` gets into the picture, so nothing downstream can show a signal early. While it is open the world is paused; leaving gives back date, camera and ship. The [antisolar point](../antisolar-point.md) looks out from the same place and uses the same host (`lookout` in `universe.js`), with measured stars only.
 
+## The aquarium: players behind a list of moves
+
+```mermaid
+flowchart LR
+  R["rules.js<br/>world, clock, protocol"] -->|"viewOf(): copies"| P["players.js<br/>talk · mute · dice"]
+  R -->|"legal(): allowed moves"| P
+  P -->|one move| R
+  R --> V["tank-view.js"] & T["aquarium.js<br/>panel, feed, API"]
+  R --> C["compare-worker.js<br/>24 runs"] --> T
+```
+
+A move that is not on the list becomes *wait*. Rules and players import nothing from the page, and a [test](../../tests/aquarium.test.mjs) keeps it so. A language model would later be one more player at the same place; that is not built. Like the bench, the open aquarium has the frame to itself and the page's world waits. [Rules, results, limits](../aquarium.md).
+
 Research runs in bounded model domains. The window API and CLI reuse model functions; a worker is an execution context, not a separate service. Genesis and synthetic transits are distinct from the real catalogue. The Life of the Sun is the exception: it changes the live scene on purpose, from a reset to today and back to one ([details](../sun-life.md)). F0 stores the graph. [F1 and F3](09-evolution.md) use it for playable destinations.
 
 Sources: [scenarios](../scenarios.md), [ensemble](../ensemble.md), [Genesis](../genesis.md), [civilizations](../civilizations.md), [reality contract](../reality-contract.md), [experiment panel](../../src/solar/experiment-panel.js).

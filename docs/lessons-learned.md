@@ -692,7 +692,16 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **One host for views of the same kind.** The second view out among the stars took over the first one's way in and out (`lookout` in `universe.js`) unchanged, with the camera limits it had already learnt (LL-81).
 - *Not covered:* the stars' own motion since the catalogues' epochs, a real graphics card, a real phone (only an emulated iPhone 15), frame rates, a headset.
 
-## 2026-12-31 · LL-85: A yes is a yes to what was asked (Claude)
+## 2026-12-31 · LL-85: An order that was in the ruler (Claude)
+
+- **What:** the aquarium for agents, stage 1 of #180: an invented world with fixed rules, three kinds of players and seven measures of order.
+- **Run the measure on dice first.** "Signs minded" compared how often somebody takes something at a place with a foreign sign and without. Dice came out at 39 %, although they cannot read. The reason: at their own place one move fewer was on the list, so dice took more often there. The measure now counts against what dice would do with the same list. Dice are at 3 %, and the 26 % that the others seemed to keep to the end turned into 0 %.
+- **What survives is not what one hopes for.** Between rounds 30 and 70 signs are minded (31 %), between 900 and 1,200 no longer (0 %). In 16 of 16 runs those who mind signs became rarer, and so did the hot-headed: robberies fell from 11 % to 1 % of all turns. Nobody set that as a goal, but the rules that make it so are ours.
+- **Give the player a list, not a rule book.** Whatever it answers, only an entry of the list can happen. That keeps a player from reaching anything else, and it is the place where a language model could sit later.
+- **Seeds pay off in the view, too.** A run can be shown at any round by computing it again, in well under a second, without keeping its states.
+- *Not covered:* language models, more than 8 seeds, other settings of the rules, a real graphics card, a real phone, a headset.
+
+## 2026-12-31 · LL-86: A yes is a yes to what was asked (Claude)
 
 - **What:** meeting other visitors opens to everybody (#91). Until now it needed the key from a private link.
 - **When the circle of people grows, ask again.** Browsers had remembered a yes to being seen by invited friends. With the same storage key they would have connected by themselves to a service open to the whole internet. The new version uses a new key and deletes the old two; a test holds it to that.
