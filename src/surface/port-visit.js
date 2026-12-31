@@ -5,25 +5,26 @@ import { WORDS, HINTS, seen, lightYears } from './port-words.js';
 
 // host: { S: the state of the surface, say, sayOnce, departures(): [{ name, ly }], board(): opens the list of departures, turn(dx, dz): how far to the left that is }
 export function createPortVisit({ S, say, sayOnce, departures, board, changed, turn }) {
-  const said = {}, door = new THREE.Vector3(), X = new THREE.Vector3(0, 0, 1), roll = new THREE.Quaternion(); let room = null, drunk = 0, wobble = 0;
+  const calm = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches, said = {}, door = new THREE.Vector3(), X = new THREE.Vector3(0, 0, 1), roll = new THREE.Quaternion(); let room = null, drunk = 0, wobble = 0;
   // the visitor in the port's axes, or null
   function inside() { const city = S.world?.towers, o = city?.port.here(S.pos.x, S.pos.z); return o && { port: o.port, x: o.x, z: o.z, y: S.pos.y - o.port.y }; }
   const next = (id, list) => { const k = said[id] = (said[id] ?? -1) + 1; return list[k % list.length]; }, name = () => S.world.port.name;
+  const body = (g) => S.world.port.guests.find((q) => q.x === g.x && q.z === g.z), named = (id) => S.world.port.guests.find((q) => q.id === id);
   // what is within reach: a thing or somebody who waits
   function spot() {
     const p = inside(); if (!p || S.ride) return null; let best = null, near = Infinity;
-    for (const o of [...SPOTS, ...GUESTS.filter((g) => !WORDS.guests[g.id] ? false : true).map((g) => ({ ...g, r: g.id === 'keeper' ? 0 : 2.4, y: 0, guest: true }))]) { const d = Math.hypot(p.x - o.x, p.z - o.z); if (Math.abs(p.y - o.y) < 1.5 && d < o.r && d / o.r < near) { near = d / o.r; best = o; } }
+    for (const o of [...SPOTS, ...GUESTS.filter((g) => g.id !== 'keeper' && WORDS.guests[g.id] && body(g)?.sp.ready).map((g) => ({ ...g, r: 2.4, y: 0, guest: true }))]) { const d = Math.hypot(p.x - o.x, p.z - o.z); if (Math.abs(p.y - o.y) < 1.5 && d < o.r && d / o.r < near) { near = d / o.r; best = o; } }
     return best;
   }
   const self = {
     hint() { const o = spot(); return o ? HINTS[o.guest ? 'guest' : o.id] : null; },
     use() {
       const o = spot(); if (!o) return false; S.events.push({ type: 'spaceport', what: o.guest ? 'talk' : o.id, name: name() });
-      const who = o.guest ? S.world.port.guests.find((g) => g.id === o.id) : o.id === 'passport' ? S.world.port.guests.find((g) => g.id === 'officer') : o.id === 'drink' ? S.world.port.guests.find((g) => g.id === 'keeper') : null; if (who) who.speak = 5;
+      const who = o.guest ? body(o) : o.id === 'passport' ? named('officer') : o.id === 'drink' ? named('keeper') : null; if (who) who.speak = 5;
       if (o.guest) say(next(o.id, WORDS.guests[o.id]), 7);
       else if (o.id === 'board') { const f = departures(); if (board() === undefined) say(f.length ? `Next: ${f.slice(0, 3).map((q) => `${q.name}, ${lightYears(q.ly)} light-years`).join('; ')}.` : 'The board says: nothing leaves today. The board has said that since it was built.', 7); }
       else if (o.id === 'telescope') say(seen(next('telescope', departures().length ? departures() : [null]), new Date().getFullYear()), 8);
-      else if (o.id === 'drink') { const k = said.drink ?? 0, [drink, text, lean] = next('drink', WORDS.drinks); said.drink = k + 1; drunk = Math.min(1.4, drunk + lean); say(`${drink}. ${text}${k % 3 === 2 ? ` ${next('keeper', WORDS.guests.keeper)}` : ''}`, 8); }
+      else if (o.id === 'drink') { const k = said.drink ?? 0, [drink, text, lean] = next('drink', WORDS.drinks); said.drink = k + 1; if (!calm()) drunk = Math.min(1.4, drunk + lean); say(`${drink}. ${text}${k % 3 === 2 ? ` ${next('keeper', WORDS.guests.keeper)}` : ''}`, 8); }
       else say(next(o.id, WORDS[o.id]), 8);
       changed(); return true;
     },

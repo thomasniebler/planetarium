@@ -234,7 +234,7 @@ function drawBoard(p, name, flights, turn) {
   }
   t.needsUpdate = true;
 }
-function drawSign(p, name, [a, b]) { const { g, w, h, t } = p; g.clearRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle'; const k = g.createLinearGradient(0, 0, w, 0); k.addColorStop(0, ink(a)); k.addColorStop(0.5, '#fff6d8'); k.addColorStop(1, ink(b)); g.fillStyle = k; fit(g, name.toUpperCase(), w / 2, h * 0.4, w - 40, 150, 900); g.fillStyle = '#ffffff'; fit(g, 'SPACEPORT · EVERY GALAXY, MOST DAYS', w / 2, h * 0.83, w - 200, 42, 600); t.needsUpdate = true; }
+function drawSign(p, name) { const { g, w, h, t } = p; g.clearRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle'; const k = g.createLinearGradient(0, 0, w, 0); k.addColorStop(0, '#ffffff'); k.addColorStop(0.5, '#fff1c4'); k.addColorStop(1, '#ffffff'); g.shadowColor = 'rgba(10, 14, 30, 0.95)'; g.shadowBlur = 26; g.fillStyle = k; for (let i = 0; i < 3; i++) fit(g, name.toUpperCase(), w / 2, h * 0.4, w - 60, 150, 900); g.shadowBlur = 8; g.fillStyle = '#ffffff'; fit(g, 'SPACEPORT · EVERY GALAXY, MOST DAYS', w / 2, h * 0.83, w - 200, 42, 600); g.shadowBlur = 0; t.needsUpdate = true; }
 // posters and the bar's menu, on one sheet of 4 x 2
 const POSTERS = [['VISIT JUPITER', 'No solid ground. No solid plans.', '#ff9a3c', '#5b1d0c'], ['MARS', 'Now with 100 % more robots', '#e8512f', '#fff1de'], ['PLUTO', 'We still think of you.', '#2b3a67', '#f7e7ce'], ['LIQUIDS', 'over 100 ml, incl. oceans, must be declared', '#ffe14d', '#20201e'], ['BLACK HOLES', 'Outbound only.', '#0a0a0d', '#ffb15c'], ['TOILETS', '♂ ♀ ☿ ⚷ ⚸ ☄ and other', '#14b8a6', '#04211d'], ['STAFF ONLY', 'or very confident', '#d9dde2', '#22262b']];
 function drawPosters(p) {
@@ -297,7 +297,7 @@ export function createPort({ low, shadows, spec, hf, atmoU, cloudU, flights }) {
     update(ports) {
       const p = ports[0] ?? null, moved = !p || !at || p.b !== at.b; at = p; here.visible = !!p; if (!p) { for (const o of shells) o.count = 0; return; }
       here.position.set(p.x, p.y, p.z); here.rotation.y = -Math.atan2(p.s, p.c); here.updateMatrixWorld(true);
-      if (moved) { const [a, b] = shades(p.b); u.uA.value.copy(a); u.uB.value.copy(b); name = portName(p.b); drawSign(sign, name, [a, b]); since = 99; }
+      if (moved) { const [a, b] = shades(p.b); u.uA.value.copy(a); u.uB.value.copy(b); name = portName(p.b); drawSign(sign, name); since = 99; }
       settle(); let n = 0; for (const q of ports.slice(1, MOST + 1)) { m4.set(q.c, 0, -q.s, q.x, 0, 1, 0, q.y, q.s, 0, q.c, q.z, 0, 0, 0, 1); shells[0].setMatrixAt(n, m4); shells[1].setMatrixAt(n, m4); const [a, b] = shades(q.b); a.toArray(iA, 3 * n); b.toArray(iB, 3 * n); n++; }
       for (const o of shells) { o.count = n; o.instanceMatrix.needsUpdate = true; o.geometry.attributes.iA.needsUpdate = o.geometry.attributes.iB.needsUpdate = true; }
     },
@@ -310,7 +310,7 @@ export function createPort({ low, shadows, spec, hf, atmoU, cloudU, flights }) {
       cases.forEach((o, k) => { const L = 2 * (6.4 + 1.5), s = (t * 0.45 + k * L / 7) % L, X0 = 1.55, X1 = 7.95, Z0 = -10.85, Z1 = -9.35; let x, z, a; if (s < 6.4) { x = X0 + s; z = Z1; a = 0; } else if (s < 7.9) { x = X1; z = Z1 - (s - 6.4); a = 1.57; } else if (s < 14.3) { x = X1 - (s - 7.9); z = Z0; a = 0; } else { x = X0; z = Z0 + (s - 14.3); a = 1.57; } o.position.set(x + (a ? (x > 5 ? 0.45 : -0.45) : 0), 0.46, z + (a ? 0 : z > -10 ? 0.25 : -0.25)); o.rotation.y = a + 0.25 * Math.sin(k * 5); });
       if (!folk && d < 130) invite(); if (!folk) return;
       const q = Math.atan2(at.s, at.c); for (const f of folk) {
-        f.obj.visible = f.sp.ready && d < 110; if (!f.obj.visible) continue; const p = f.obj.position, r = Math.hypot(p.x - who.x, p.z - who.z); f.speak = Math.max(0, f.speak - dt); f.m.geometry = r < 6 && f.sp.geos.close || (f.sp.geos.near ?? f.sp.geos.far); if (f.cloth) f.cloth.geometry = f.sp.cloth.near ?? f.sp.cloth.far;
+        f.obj.visible = f.sp.ready && d < (low ? 45 : 110); if (!f.obj.visible) continue; const p = f.obj.position, r = Math.hypot(p.x - who.x, p.z - who.z); f.speak = Math.max(0, f.speak - dt); f.m.geometry = r < 6 && f.sp.geos.close || (f.sp.geos.near ?? f.sp.geos.far); if (f.cloth) f.cloth.geometry = f.sp.cloth.near ?? f.sp.cloth.far;
         want.yaw = f.yaw - q; want.look = r < 6 && Math.abs(who.y - at.y) < 2 ? look.set(who.x, who.y + 1.6, who.z) : null; want.greet = f.speak > 0 ? 1 : 0; want.speak = f.speak > 0; f.body.update(Math.min(0.05, dt), want); f.obj.rotation.y = f.body.yaw; f.pose.fresh = true;
       }
     },

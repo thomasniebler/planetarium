@@ -224,6 +224,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     for (const r of rocksOf(world)) if (r.s > 0.35 && near(r)) out.push({ x: r.x, z: r.z, r: r.s });
     for (const t of world.trees?.list ?? []) if (near(t)) out.push({ x: t.x, z: t.z, r: 0.5 });
     for (const t of world.towers?.parks?.list ?? []) if (near(t)) out.push({ x:t.x,z:t.z,r:t.r+0.2 });
+    const port = world.port?.at; if (port) for (const [x, z, r] of [[-12, 1, 19], [12, 1, 19], [-14, -32, 8], [3, -34, 8], [17, -31, 8]]) { const p = world.towers.port.out(port, x, z), o = { x: p[0], z: p[1], r }; if (near(o)) out.push(o); }
     for (const b of world.towers?.list ?? []) if (b.alive && near(b)) out.push({ x: b.x, z: b.z, r: Math.hypot(b.w, b.d) / 2 });
     return out;
   }

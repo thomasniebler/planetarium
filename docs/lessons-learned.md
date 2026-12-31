@@ -700,3 +700,14 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Give the player a list, not a rule book.** Whatever it answers, only an entry of the list can happen. That keeps a player from reaching anything else, and it is the place where a language model could sit later.
 - **Seeds pay off in the view, too.** A run can be shown at any round by computing it again, in well under a second, without keeping its states.
 - *Not covered:* language models, more than 8 seeds, other settings of the rules, a real graphics card, a real phone, a headset.
+
+## 2026-12-31 · LL-86: A house one can walk into (Claude)
+
+- **What:** a spaceport with four rooms on every borough of the city worlds (#68). The first building here with an inside, two storeys and a ramp.
+- **One plan, many readers.** Walls, floors and furniture are boxes in one file without graphics. The model, the collision, the rover, the laser and the tests read the same boxes, so a test can walk through the house in Node. It did so before anything had been drawn.
+- **Test the walls with strides, not with steps.** At 10 pictures a second somebody who runs covers more than a wall's thickness between two pictures. The collision therefore goes along the way in pieces of 12 cm. The test throws 4,000 random strides of up to 6 m at the walls.
+- **A test that walks like a visitor finds the furniture.** The route from the front door to the bar was blocked by a bench. No single check of floors or walls would have said so.
+- **Bake lamps into corners.** 60 lamps as real lights would be out of reach on a phone. Summed up per corner, once, they cost a multiplication, and the rooms look the same on both graphics levels. Divide by the exposure, or the lamps glow at night like suns.
+- **Borrowed models need the light of the room.** The people in there are the ones from the plaza, whose skin only knows sun and sky. At night they were black in a bright bar until their material got a term for indoors.
+- **Cost,** software renderer, 480 × 300, with the port against without: low graphics in the hall 92 / 68 draw calls, 686,000 / 555,000 triangles, 140 / 111 ms per picture; normal graphics, shadows and reflections included, 254 / 200 calls, 6.2 / 5.3 million triangles, 1,420 / 1,089 ms. A real graphics card will differ.
+- *Not covered:* a real graphics card, a real phone (only an emulated iPhone 13), frame rates there, a headset, and visitors meeting inside the port.
