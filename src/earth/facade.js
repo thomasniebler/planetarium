@@ -38,17 +38,17 @@ export const hipped = (b, sort, seed) => b.eaves !== undefined ? b.hip && b.l > 
 // foot of the wall), what sort of house (+ 10: the triangle under the roof, which begins at the eaves)
 // real: for the surveyed houses of survey.js, whose corners know themselves where they are on their wall or roof
 export function fineMaterial(kind, cloudU, walls, real = false) {
-  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff }), roof = kind === 'roof', u = { uDay: { value: 1 }, ...cloudU, ...walls };
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff }), roof = kind === 'roof', u = { uDay: { value: 1 }, uMirror: { value: 1 }, ...cloudU, ...walls };
   mat.userData.u = u;
   const tail = {
     fragNormal: 'normal = normalize((viewMatrix * vec4(normalize(faceN - faceT * slopeT.x - faceB * slopeT.y), 0.0)).xyz);',
-    fragEmissive: 'totalEmissiveRadiance += glowT;', sunVis: 'cloudSun(vWP)',
+    fragEmissive: `totalEmissiveRadiance += glowT;${roof ? '' : MIRROR}`, sunVis: 'cloudSun(vWP)',
   };
-  const pars = (vary) => `${GLSL_NOISE}${CLOUD_GLSL}${wallGlsl('town')} uniform float uDay; ${vary}
-      vec3 glowT, faceN, faceT, faceB; vec2 slopeT;
+  const pars = (vary) => `${GLSL_NOISE}${CLOUD_GLSL}${wallGlsl('town')} uniform float uDay, uMirror; ${vary}
+      vec3 glowT, faceN, faceT, faceB; vec2 slopeT; vec4 paneT;
       float pickT(float k) { return fract(HOUSE * 97.31 + k * 0.618034); }                       // another number of the same house
-      float inBox(vec2 p, vec2 lo, vec2 hi, vec2 w) { return wallBox(p, lo, hi, w); }`;
-  const start = 'glowT = vec3(0.0); slopeT = vec2(0.0); faceN = normalize(vNw); bool behind = dot(faceN, cameraPosition - vWP) < 0.0; if (behind) faceN = -faceN;';
+      float inBox(vec2 p, vec2 lo, vec2 hi, vec2 w) { return wallBox(p, lo, hi, w); }${roof ? '' : ROOM}`;
+  const start = 'glowT = vec3(0.0); paneT = vec4(0.0); slopeT = vec2(0.0); faceN = normalize(vNw); bool behind = dot(faceN, cameraPosition - vWP) < 0.0; if (behind) faceN = -faceN;';
   if (real) {
     const vary = `varying vec3 vWP, vNw; ${roof ? 'varying vec4 vR;' : 'varying vec2 vA; flat varying vec4 vH; flat varying vec3 vG;'}\n#define HOUSE ${roof ? 'houseR' : 'vH.x'}\n`;
     return patchMaterial(mat, `town-${kind}-real`, {
@@ -69,6 +69,49 @@ export function fineMaterial(kind, cloudU, walls, real = false) {
       ${roof ? `${ROOF_BOX}${ROOF}` : `${WALL_BOX}${WALL}`}`, ...tail,
   });
 }
+
+// What a pane mirrors (paneT: how much of the point is glass, height of the houses opposite as a slope, how wavy the glass is, its
+// number): the picture of the sky that also lights the walls, with the clouds that are there now, and the row of houses
+// opposite as a plain edge. Those houses are guessed, not looked up. uMirror undoes the dimming that the sky has as a light (surface.js)
+const MIRROR = /* glsl */`
+  #ifdef ENVMAP_TYPE_PMREM
+  if (paneT.x > 0.004) {
+    vec3 Vp = normalize(cameraPosition - vWP); vec2 lean = (vec2(sh21(vec2(paneT.w, 3.1)), sh21(vec2(paneT.w, 7.7))) - 0.5) * 0.035;      // no two panes hang quite alike, and old glass is wavy
+    lean += (vec2(svn(vWP.xy * 5.0 + vWP.z * 5.0), svn(vWP.zy * 5.0 + vWP.x * 3.0 + 9.0)) - 0.5) * paneT.z;
+    vec3 np = normalize(faceN + faceT * lean.x + faceB * lean.y), Rp = reflect(-Vp, np); float cosp = clamp(dot(Vp, np), 0.0, 1.0), F = 0.14 + 0.86 * pow(1.0 - cosp, 5.0);
+    float along = atan(Rp.z, Rp.x) * 9.0 + (vWP.x + vWP.z) * 0.11, line = paneT.y * (0.72 + 0.4 * sh21(vec2(floor(along), 5.0)) + 0.22 * abs(fract(along) - 0.5)), above = smoothstep(line - 0.02, line + 0.02, Rp.y);
+    vec3 up = textureLod(envMap, envMapRotation * normalize(vec3(Rp.x, max(Rp.y, 0.02), Rp.z)), 0.0).rgb * envMapIntensity * uMirror, town = getIBLIrradiance(normalize((viewMatrix * vec4(-faceN.x, 0.25, -faceN.z, 0.0)).xyz)) * uMirror * 0.075 * vec3(1.05, 0.97, 0.86);
+    totalEmissiveRadiance += mix(town, up, above) * F * paneT.x;
+  }
+  #endif`;
+// The room behind a window, without any geometry: a box as wide as the wall's axis, looked into along the line of sight (interior
+// mapping). ro: where that line passes the glass (metres from the axis, from the floor), rd: its direction, z into the house.
+// byDay: light from the window, which falls off with the depth; byLamp: from the lamp on the ceiling, in the evening
+const ROOM = /* glsl */`
+      vec3 roomAt(vec2 at, vec3 rd, float wide, float tall, float dice, float dice2, float shop, out float byDay, out float byLamp) {
+        float D = shop > 0.5 ? 6.5 : 3.0 + 2.6 * fract(dice * 7.3), W = 0.5 * wide - 0.06; vec3 ro = vec3(clamp(at.x, -W + 0.01, W - 0.01), at.y, 0.0), d = rd + vec3(1e-4, 1e-4, 0.0);
+        vec3 t3 = vec3(((d.x > 0.0 ? W : -W) - ro.x) / d.x, ((d.y > 0.0 ? tall - 0.2 : 0.0) - ro.y) / d.y, D / d.z); float t = min(t3.x, min(t3.y, t3.z)); vec3 h = ro + d * t;
+        float tone = fract(dice * 13.7); vec3 paint = tone < 0.45 ? vec3(0.7, 0.67, 0.6) : tone < 0.62 ? vec3(0.62, 0.52, 0.34) : tone < 0.76 ? vec3(0.4, 0.5, 0.52) : tone < 0.88 ? vec3(0.52, 0.58, 0.42) : vec3(0.56, 0.32, 0.25), c;
+        if (t == t3.y) c = d.y > 0.0 ? vec3(0.74) : mix(vec3(0.24, 0.14, 0.075), vec3(0.34, 0.31, 0.27), step(0.6, dice2)) * (0.85 + 0.3 * step(0.5, fract(h.x * 3.5)));
+        else {
+          c = paint; float run = t == t3.x ? h.z : h.x + W, long_ = t == t3.x ? D : 2.0 * W, k = floor(run / 1.25), u = fract(run / 1.25), pick = sh21(vec2(k + (t == t3.x ? sign(d.x) * 9.0 : 0.0), dice * 77.0));
+          float y = h.y;
+          if (shop > 0.5) {      // shelves of goods, a gap above each, mostly quiet colours; the shop keeps to one family of them
+            float row = floor(y / 0.4), v = fract(y / 0.4), n = floor(run * 6.5), ware = sh21(vec2(n + dice * 60.0, row)), wide_ = abs(fract(run * 6.5) - 0.5), tall_ = 0.35 + 0.5 * sh21(vec2(n, row + 31.0));
+            if (y < 2.0) { vec3 own = 0.5 + 0.5 * cos(6.28 * (dice2 + vec3(0.0, 0.33, 0.67))); c = v < 0.07 ? vec3(0.42, 0.36, 0.28) : v < tall_ && wide_ < 0.44 ? mix(mix(vec3(0.16, 0.12, 0.09), vec3(0.62, 0.57, 0.48), ware), own * 0.5, step(0.72, fract(ware * 7.0)) * 0.7) * (0.75 + 0.35 * smoothstep(0.44, 0.2, wide_)) : paint * 0.35; }
+          }
+          else if (pick < 0.3) { if (y < 1.95 && u > 0.08 && u < 0.92) { float row = floor(y / 0.32), book = sh21(vec2(floor(run * 22.0), row + dice * 40.0)); c = fract(y / 0.32) < 0.12 || u < 0.12 || u > 0.88 ? vec3(0.2, 0.12, 0.07) : book < 0.2 ? vec3(0.05) : 0.08 + 0.4 * vec3(book, fract(book * 7.0), fract(book * 13.0)); } }          // books
+          else if (pick < 0.55) { vec2 f = abs(vec2(u - 0.5, y - 1.6)) - vec2(0.3, 0.24); float m = max(f.x, f.y); if (m < 0.0) c = m > -0.03 ? vec3(0.08, 0.06, 0.05) : mix(vec3(0.2, 0.3, 0.34), vec3(0.6, 0.45, 0.25), svn(vec2(u, y) * 5.0 + pick * 90.0)); }    // a picture
+          else if (pick < 0.72) { if (y < 2.02 && abs(u - 0.5) < 0.38) c = abs(u - 0.5) > 0.33 || y > 1.96 ? vec3(0.6) : vec3(0.5, 0.48, 0.44) * (0.9 + 0.1 * step(0.03, abs(y - 1.0))); }       // a door
+          else if (pick < 0.88 && y < 0.85) c = vec3(0.17, 0.12, 0.08) * (0.7 + 0.6 * step(0.04, abs(u - 0.5)));      // a sideboard
+          if (y < 0.09) c = vec3(0.6);
+        }
+        // furniture stands in the room as flat cut-outs: a table or sofa in the middle, now and then a plant on the sill
+        float t1 = 0.45 * D / d.z; vec3 f = ro + d * t1; if (t1 < t && shop < 0.5) { float x = f.x - (dice2 - 0.5) * W; bool sofa = dice2 < 0.55;
+          if (sofa ? (abs(x) < 0.85 && f.y < 0.78 - 0.16 * smoothstep(0.7, 0.66, abs(x))) : (abs(x) < 0.7 && (abs(f.y - 0.74) < 0.025 || (f.y < 0.74 && abs(abs(x) - 0.62) < 0.03)))) { c = sofa ? mix(vec3(0.08, 0.1, 0.14), vec3(0.34, 0.27, 0.2), step(0.3, dice2)) * (0.75 + 0.35 * f.y) : vec3(0.26, 0.16, 0.09); h = f; } }
+        float open = 1.0 / (1.0 + 0.55 * h.z * h.z), nook = 0.55 + 0.45 * smoothstep(0.0, 0.5, min(min(W - abs(h.x), D - h.z + 0.12), min(h.y, tall - 0.2 - h.y) + 0.1));
+        vec3 lamp = vec3(0.0, tall - 0.55, 0.5 * D) - h; byDay = 0.07 + 0.42 * open; byLamp = 1.6 / (0.7 + dot(lamp, lamp) * 0.55); return c * nook;
+      }`;
 
 const ROOF_BOX = /* glsl */`
   float flatR = step(0.999, abs(vN.y)), crest = smoothstep(0.965, 0.985, vP.y / vSize.y), wide_ = max(fwidth(vP.x), 1e-4), sheet = 0.0; vec2 at = flatR > 0.5 ? vP.xz : vec2(abs(vN.x) > 0.5 ? vP.z : vP.x, vUp);`;
@@ -159,13 +202,15 @@ const WALL = /* glsl */`
   }
   // what is behind the opening: glass that shows the sky or the house opposite, curtains, blinds; frames in front of it
   float rise = 0.5 + 0.5 * reflect(-V, faceN).y, fres = pow(1.0 - clamp(dot(V, faceN), 0.0, 1.0), 4.0), lit = step(sort == 4.0 ? 0.9 : 0.72, dice); vec3 R = reflect(-V, faceN), sky = mix(vec3(0.05, 0.05, 0.045), vec3(0.34, 0.41, 0.5), smoothstep(0.42, 0.62, rise + 0.05 * svn(vWP.xz * 0.3 + vWP.y * 0.4)));
-  vec3 glass = mix(vec3(0.022, 0.024, 0.026) * (0.6 + 0.8 * dice2), sky, 0.16 + 0.75 * fres); float dim = 1.0;
+  // near by one looks into a room, further away only its mean darkness is left; what the pane mirrors comes on top (MIRROR)
+  vec3 glass = vec3(0.05, 0.047, 0.042) * (0.6 + 0.8 * dice2); float dim = 1.0, room = open * (1.0 - smoothstep(0.05, 0.16, px)) * step(door + arch, 0.5); vec3 lamp = vec3(1.0);
+  if (room > 0.003) { float byDay, byLamp; vec3 in_ = roomAt(q, vec3(dot(-V, faceT), -V.y, max(dot(V, faceN), 0.06)), bw, sh, dice, dice2, shop, byDay, byLamp); glass = mix(glass, in_ * byDay, room); lamp = mix(lamp, in_ * byLamp * 1.3, room); }
   if (sort < 3.5 && shop + door < 0.5) {
-    float cloth = step(0.4, dice2) * smoothstep(0.32, 0.4, abs(q.x) / hw + 0.05 * sin(q.x * 45.0)); glass = mix(glass, vec3(0.36, 0.35, 0.33) * (0.75 + 0.25 * sin(q.x * 60.0) * close), cloth * 0.75 * (1.0 - fres));
+    float cloth = step(0.4, dice2) * smoothstep(0.32, 0.4, abs(q.x) / hw + 0.05 * sin(q.x * 45.0)); glass = mix(glass, vec3(0.36, 0.35, 0.33) * (0.75 + 0.25 * sin(q.x * 60.0) * close), cloth * 0.8); lamp = mix(lamp, vec3(0.5), cloth * room);
     if (sort > 1.5 && dice2 < 0.34) { float down = hi - (hi - lo) * (0.12 + 2.4 * dice2), slat = smoothstep(down - fw.y, down + fw.y, q.y); glass = mix(glass, vec3(0.42) * mix(0.92, 0.75 + 0.4 * smoothstep(0.1, 0.35, fract(q.y * 19.0)), close), slat); dim = 1.0 - slat; }       // roller blinds, half down
   }
-  if (shop > 0.5) { glass = mix(vec3(0.05, 0.045, 0.04) * (0.5 + svn(vec2(q.x * 2.3 + dice * 30.0, q.y * 1.6)) * 1.6), sky, 0.14 + 0.7 * fres); lit = 1.0; }
-  if (arch > 0.5) glass = mix(vec3(0.03, 0.032, 0.036) * (0.7 + 0.9 * sh21(floor(q * 5.0))), sky, 0.1 + 0.4 * fres);
+  if (shop > 0.5) { glass = mix(vec3(0.07, 0.063, 0.055) * (0.5 + svn(vec2(q.x * 2.3 + dice * 30.0, q.y * 1.6)) * 1.6), glass, room); lit = 1.0; }
+  if (arch > 0.5) glass = vec3(0.03, 0.032, 0.036) * (0.7 + 0.9 * sh21(floor(q * 5.0)));
   vec2 rimq = min(q - A, B - q); float e = min(rimq.x, rimq.y), wide = arch > 0.5 ? 0.0 : 0.065, bar = wide > 0.0 ? 1.0 - smoothstep(wide, wide + px, e) : 0.0, thin = min(1.0, 0.1 / px);
   if (door < 0.5 && arch < 0.5) { float mid = shop > 0.5 ? step(1.2, hw) : hw > 0.42 ? 1.0 : 0.0; bar = max(bar, mid * (1.0 - smoothstep(0.04, 0.04 + px, abs(q.x)))); if (sort == 1.0 && shop < 0.5) bar = max(bar, 1.0 - smoothstep(0.03, 0.03 + px, abs(q.y - mix(lo, hi, 0.68)))); }
   if (arch > 0.5) bar = close * 0.7 * max(1.0 - smoothstep(0.015, 0.015 + px, abs(fract(q.x * 2.5) - 0.5) / 2.5), 1.0 - smoothstep(0.015, 0.015 + px, abs(fract(q.y * 1.3) - 0.5) / 1.3));
@@ -184,4 +229,5 @@ const WALL = /* glsl */`
   // far away only the share of the glass is left
   float far = smoothstep(0.35, 1.1, px), part = has > 0.0 ? 1.0 : 0.0; float w = mix(open, clamp(2.0 * hw * (hi - lo) / (bw * sh), 0.0, 0.5) * part, far);
   diffuseColor.rgb = mix(wall, glass, w);
-  glowT = mix(vec3(1.0, 0.62, 0.28), vec3(1.0, 0.8, 0.55), step(0.6, dice2)) * w * mix(lit, 0.28, far) * dim * (1.0 - bar * thin) * (0.35 + 0.35 * dice2) * (1.0 - uDay);`;
+  paneT = vec4(door > 0.5 ? 0.0 : w * (1.0 - bar * thin) * (arch > 0.5 ? 0.6 : dim), sort == 1.0 ? 0.62 : sort == 5.0 ? 0.35 : 0.24, (sort == 1.0 ? 0.05 : 0.012) * close, dice * 91.0 + vH.x * 13.0);
+  glowT = mix(vec3(1.0, 0.62, 0.28), vec3(1.0, 0.8, 0.55), step(0.6, dice2)) * w * mix(lit, 0.28, far) * dim * lamp * (1.0 - bar * thin) * (0.35 + 0.35 * dice2) * (1.0 - uDay * (1.0 - 0.45 * shop * room));`;

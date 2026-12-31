@@ -9,6 +9,7 @@ import { landmarkOf, LIFT } from '../src/surface/city-landmarks.js';
 import { atmosphereUniforms } from '../src/surface/atmosphere.js';
 import { portOf, awayFrom, intoPort, outOfPort, floorOf, ceilingOf, stepIn, rayIn, roomAt, slope, SITE, SOLID, SPOTS, GUESTS, UP, CEIL, TOP, RAMP, PARKED } from '../src/surface/port-plan.js';
 import { portName, delay, seen, WORDS, HINTS } from '../src/surface/port-words.js';
+import { createWays } from '../src/surface/street-ways.js';
 import { listOf } from '../src/game/departures.js';
 
 const R = 7e6, SEED = 40307, unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); }, B = createBoroughs(SEED, R), HOME = B.where(unit([1, 0.3, 0.2])).b;
@@ -75,6 +76,7 @@ test('in the city: no house and no lawn on the port, floors and walls where the 
     const [ox, oz] = out(6, 15), [px, pz] = out(6, 11), p = { x: px, y: q.y, z: pz }; city.keep(p, ox, oz); const [, z] = intoPort(q, p.x, p.z); assert.ok(z > 13.4, 'through the glass');
     return portName(q.b);
   };
+  let cars = 0; const roads = createWays(B, FIELD, 0.85, (b, x, z) => city.blocked(b, x, z, 3)), q = portOf(B, HOME); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const w of roads.hood(HOME, i, j)) { cars++; for (let k = 0; k < w.n; k++) assert.ok(awayFrom(q, w.x[k], w.z[k]) > 1.5, 'a street through the port'); } assert.ok(cars > 0);
   const name = check(); assert.ok(city.blocked(HOME, portOf(B, HOME).x, portOf(B, HOME).z) && !city.blocked(HOME, 0, 0)); hf.frame = createFrame(globe, B.spot(HOME, 900, 300)); city.carry(0, 0); assert.equal(name, check()); city.dispose();
 });
 

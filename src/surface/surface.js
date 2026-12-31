@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { along } from '../earth/ways.js';
 import { rng, hash, noise, smooth } from './noise.js';
 import { paceAt, pedalsAt } from '../touch.js';
-import { heightField, createTerrain, createWater, terrainMaterial, zoneTo, natural, planOf } from './terrain.js';
+import { heightField, createTerrain, createWater, terrainMaterial, zoneTo, natural, planOf, ALBEDO } from './terrain.js';
 import { siteLatLon } from '../solar/site.js';
 import { createSky } from './sky.js';
 import { createPistol, createItem } from './ship.js';
@@ -27,6 +27,8 @@ import { createSigns } from './city-signs.js';
 import { createPort } from './port.js';
 import { createPortVisit } from './port-visit.js';
 import { PARKED, rayIn, intoPort } from './port-plan.js';
+import { createStreets } from './city-streets.js';
+import { HOLD_UP, DENTED } from './street-words.js';
 import { frameStep, nextFrame, placeUnder, carry, way } from './travel.js';
 import { createFrame } from './frame.js';
 import { inPlace } from './localground.js';
@@ -160,7 +162,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   overlay.add(fader);
   const car = createCar({ scene, low: LOW, camera, hooks: {
     say, sayOnce: (...a) => sayOnce(...a), puff: (...a) => puff(...a), soundOn: () => !!hud?.soundOn?.(), event: (e) => S.events.push(e), pushed: (c) => pushed(c),
-    fell(t) { t.alive = false; S.world.trees.kill(t); }, crush: (r) => crush(r), houses: (x, z, r, y) => [...town.solids(x, z, r), ...fences(x, z, r), ...(S.world.life?.solids(x, z, r, y) ?? []), ...(outing?.solids(x, z, r) ?? []), ...reign.solids(x, z, r)], flat: (o) => flatten(o), rammed(e) { S.world.life?.rammed(e.solid.ref); S.events.push({ type: 'rammed', car: e.solid.ref.kind, speedKmh: Math.round(e.speed * 3.6) }); }, trap: () => trap.at, ranOver() { trap.destroy(); say(TRAP_DOWN, 6); },
+    fell(t) { t.alive = false; S.world.trees.kill(t); }, crush: (r) => crush(r), houses: (x, z, r, y) => [...town.solids(x, z, r), ...fences(x, z, r), ...(S.world.life?.solids(x, z, r, y) ?? []), ...(S.world.streets?.solids(x, z, r) ?? []), ...(outing?.solids(x, z, r) ?? []), ...reign.solids(x, z, r)], flat: (o) => flatten(o), rammed(e) { S.world.life?.rammed(e.solid.ref); if (S.world.streets) sayOnce('streetram', pick(DENTED), 6, 20); S.events.push({ type: 'rammed', car: e.solid.ref.kind, speedKmh: Math.round(e.speed * 3.6) }); }, trap: () => trap.at, ranOver() { trap.destroy(); say(TRAP_DOWN, 6); },
     deck: (x, z, y) => (S.back ? null : S.world.life?.deck(x, z, y) ?? null),
   } });
   const trap = createSpeedTrap({ scene, low: LOW, hooks: { say, puff: (...a) => puff(...a), H: (x, z) => S.world.terrain.meshAt(x, z), photo, event: (e) => S.events.push(e) } });
@@ -347,7 +349,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     collide(p) { if (!S.back) { S.world.town.collide(p); return; } p.applyMatrix4(S.back); S.world.town.collide(p); p.applyMatrix4(S.there); },
     raycast(o, d, max) { return S.back ? S.world.town.raycast(o.clone().applyMatrix4(S.back), d.clone().transformDirection(S.back), max) : S.world.town.raycast(o, d, max); },
     solids(x, z, reach) {
-      if (!S.back) return S.world.town.solids(x, z, reach); const q = atHome(x, z), v = new THREE.Vector3();
+      if (!S.world.town) return []; if (!S.back) return S.world.town.solids(x, z, reach); const q = atHome(x, z), v = new THREE.Vector3();
       return S.world.town.solids(q[0], q[1], reach).map((o) => { v.set(o.x, o.top, o.z).applyMatrix4(S.there); return { ...o, x: v.x, z: v.z, top: v.y }; });
     },
   };
@@ -382,7 +384,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     w.planted?.forEach((r) => r.carry(M, Q, !!was)); w.town?.carry(M, Q, was && carry(was, to)); tube.carry(M, Q); if (was) { const b = carry(was, to); w.life?.level((x, z) => { const y = was.sag(x, z); return b[1][0] * x + b[1][1] * y + b[1][2] * z + b[1][3] - y; }); }
     if (S.incoming) S.incoming.to.applyMatrix4(M);
     sky.turn(Q); S.spec.sun = { ...S.spec.sun, dir: sky.sunDir.toArray() };
-    w.terrain.carry(m); w.terrain.setSun(S.spec.sun.dir); w.water?.carry(m); w.trees?.carry(m); w.near?.carry(m, far); w.towers?.carry(S.pos.x, S.pos.z);
+    w.terrain.carry(m); w.terrain.setSun(S.spec.sun.dir); w.water?.carry(m); w.trees?.carry(m); w.near?.carry(m, far); w.towers?.carry(S.pos.x, S.pos.z); w.streets?.carry(m, turned);
     if (w.rocks) { const p = new THREE.Vector3(), x = new THREE.Matrix4(); for (const r of w.rocks.list) { p.set(r.x, r.y, r.z).applyMatrix4(M); r.x = p.x; r.y = p.y; r.z = p.z; if (r.alive) { r.mesh.getMatrixAt(r.i, x); r.mesh.setMatrixAt(r.i, x.setPosition(p)); } } for (const o of w.rocks.meshes) { o.instanceMatrix.needsUpdate = true; o.computeBoundingSphere(); } }
     for (const b of w.boulders) b.carry(m);
     w.creatures.carry(m, turned); w.life?.carry(m, turned); particles.carry(go); scorches.carry(M); beam.hide(); car.carry(m, Q); trap.carry(M, Q); slow.carry(M, Q);
@@ -641,12 +643,18 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     skin.cover = gc;
   }
 
+  // a round thing of radius r, pushed out of a building
+  function outOf(b, p, r) {
+    const dx = p.x - b.x, dz = p.z - b.z, x = b.c * dx + b.s * dz, z = -b.s * dx + b.c * dz, X = b.w / 2 + r - Math.abs(x), Z = b.d / 2 + r - Math.abs(z); if (X <= 0 || Z <= 0) return;
+    if (X < Z) { const m = X * Math.sign(x || 1); p.x += b.c * m; p.z += b.s * m; } else { const m = Z * Math.sign(z || 1); p.x -= b.s * m; p.z += b.c * m; }
+  }
   function* buildCity(world, spec, now) {
     const city = createCity({ spec, hf: S.hf, low: LOW, atmoU, shadows: SHADOWS, walls: LOW ? null : wallTextures(renderer, 'city') }), { map } = city, more = { map, hf: S.hf, low: LOW, shadows: SHADOWS }; world.towers = city; world.group.add(city.group);
     planOf(S.hf.field).update(S.hf.frame, S.pos.x, S.pos.z);
     for (const _ of city.build(S.pos.x, S.pos.z)) if (!now) yield;
     world.air = createAirTraffic({ ...more, seed: spec.seed }); world.signs = createSigns({ ...more, city }); world.group.add(world.air.group, world.signs.group); yield;
     world.port = createPort({ spec, hf: S.hf, low: LOW, shadows: SHADOWS, atmoU, cloudU, flights: () => hud?.departures?.() ?? [] }); world.group.add(world.port.group); yield;
+    world.streets = createStreets({ ...more, dens: spec.life?.cityDensity ?? 0.8, blocked: (b, x, z) => city.blocked(b, x, z, 3), deck: city.deck, walls: (p, r) => { for (const b of city.list) if (b.alive && Math.abs(b.x - p.x) + Math.abs(b.z - p.z) < 130) outOf(b, p, r); } }); world.streets.lay(S.pos.x, S.pos.z); world.group.add(world.streets.group); yield;
     furnish(world); yield;
   }
   // What goes with the borough one is in: the plaza's lamps, planters and benches (the paving is in the terrain shader),
@@ -704,7 +712,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     });
     if (car.here) car.leave();
     tube.forget(); clearTops(); outing?.leave(); trophies?.clear(); others?.clear(); trap.stop(); slow.stop(null); slowView?.free(); ship.visible = false; S.items = [];
-    w.terrain?.dispose(); w.water?.dispose(); w.creatures?.dispose(); w.trees?.dispose(); w.planted?.forEach((r) => r.dispose()); w.near?.dispose(); w.town?.dispose(); w.life?.dispose(); w.towers?.dispose(); w.air?.dispose(); w.signs?.dispose(); w.port?.dispose(); w.planting?.dispose(); S.ride = null;
+    w.terrain?.dispose(); w.water?.dispose(); w.creatures?.dispose(); w.trees?.dispose(); w.planted?.forEach((r) => r.dispose()); w.near?.dispose(); w.town?.dispose(); w.life?.dispose(); w.towers?.dispose(); w.air?.dispose(); w.streets?.dispose(); w.signs?.dispose(); w.port?.dispose(); w.planting?.dispose(); S.ride = null;
     S.world = S.mind = S.folk = null;
   }
 
@@ -736,7 +744,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       if (spec.kind === 'gas') dens *= 0.8;
       scene.fog = new THREE.FogExp2(0x000000, dens); S.fogDensity = dens;
     } else scene.fog = null;
-    S.t = 0; sayEnd = 0; S.breath = S.grow = null;
+    S.t = 0; sayEnd = 0; S.breath = S.grow = S.soil = S.soilLit = null;
     resize();
     applyLight();
     clouds?.setup(spec, S.atm, 0, later);
@@ -1023,6 +1031,19 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     const a = Math.atan2(Math.sin(t.yaw - S.yaw), Math.cos(t.yaw - S.yaw)), b = t.pitch - S.pitch, k = Math.min(1, dt * 1.1); S.yaw += a * k; S.pitch += b * k; t.at = [S.yaw, S.pitch];
     if (Math.abs(a) + Math.abs(b) < 0.004) S.turning = null;
   }
+  // What the ground here throws back up at walls and undersides: the colour it is painted with, not the one of the globe's picture;
+  // between the houses of an old centre it is setts, half of them in the shade
+  const SETTS = [0.115, 0.108, 0.1];
+  function soilHere() {
+    const { colors, kind } = S.spec, c = colors.ground; if (LOW || kind === 'gas') return c.slice();
+    if (S.world?.place && yard(S.pos.x, S.pos.z) === 'paved') return SETTS.slice();
+    const k = natural(c) === c ? 1 : ALBEDO[kind] ?? 0.8; return natural(c).map((v) => v * k);
+  }
+  // once a second: into a town or out of it. The picture of the surroundings is only made anew when one could see the difference
+  function soilNow() {
+    if (LOW || !S.soil) return; const to = soilHere(); let off = 0; for (let c = 0; c < 3; c++) { S.soil[c] += (to[c] - S.soil[c]) * 0.35; off = Math.max(off, Math.abs(S.soil[c] - (S.soilLit?.[c] ?? S.soil[c]))); }
+    if (!S.soilLit) S.soilLit = S.soil.slice(); else if (off > 0.02) { S.soilLit = S.soil.slice(); buildEnvironment(); }
+  }
   function applyLight() {
     const ecl = S.ecl?.seen ?? 1, spec = S.spec, sd = sky.sunDir, full = sky.state.alive, alive = full * ecl, neb = sky.state.nebula, prm = S.dimAir ?? S.atm;
     const sc = spec.sun.color || [1, 1, 1];
@@ -1063,7 +1084,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     hemi.color.setRGB(amb[0] + night * 0.55 + floor, amb[1] + night * 0.6 + floor, amb[2] + night * 0.85 + floor);
     if (S.ecl) { const k = 0.05 * S.ecl.dark; hemi.color.r += 1.1 * k; hemi.color.g += 0.75 * k; hemi.color.b += k; }     // the sunset all the way round
     if (neb > 0) hemi.color.r += 0.03 * neb, hemi.color.b += 0.04 * neb;  // nebula glow after the star died
-    const g = spec.colors.ground, gl = (sunUp * SUN_I * Math.max(0, sd.y)) / Math.PI;
+    const g = S.soil ??= soilHere(), gl = (sunUp * SUN_I * Math.max(0, sd.y)) / Math.PI;
     hemi.groundColor.setRGB(g[0] * (sg[0] * gl + amb[0]), g[1] * (sg[1] * gl + amb[1]), g[2] * (sg[2] * gl + amb[2]));
     // Where there is a picture of the sky (scene.environment), three lights everything with it, the ground too: the hemisphere light
     // only fills in what the picture lacks, above all at night. Both in full lit every shadow twice.
@@ -1099,7 +1120,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     }
     const tu = S.world?.towers?.mat.userData.u;
     if (tu) tu.uDay.value = day;
-    S.world?.town?.setDay(day); S.world?.life?.setDay(day);
+    S.world?.town?.setDay(day, 1 / lit); S.world?.life?.setDay(day);
     if (S.world?.plaza) S.world.plaza.userData.setNight(1 - day);
   }
   // Image-based light for the shiny things (ship, pistol, deck): the current sky, pre-filtered (normal quality only).
@@ -1603,6 +1624,12 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     planOf(S.hf.field).update(S.hf.frame, S.pos.x, S.pos.z);
     if (w.fitted && (w.fitted.b !== tw.borough || w.fitted.frame !== S.hf.frame)) furnish(w); else if (w.fitted && w.fitted.version !== tw.version) { w.fitted.version = tw.version; w.signs.update(tw.map.near(S.pos.x, S.pos.z, 9000), S.pos.x, S.pos.z); }
     w.air?.move(S.t, camera.position, S.day, renderer.domElement.height / 2); w.signs?.move(S.t, S.day); w.port?.move(dt, S.t, S.pos, S.day, S.exposure);
+    w.air?.move(S.t, camera.position, S.day, renderer.domElement.height / 2); w.signs?.move(S.t, S.day);
+    if (w.streets) {
+      const p = S.pos, close = [ship.visible && ship.position, ...w.creatures.list.map((c) => c.alive && c.obj.position), ...(others?.list() ?? []).map((o) => o.p)].filter((q) => q && Math.abs(q.x - p.x) + Math.abs(q.z - p.z) < 250);
+      w.streets.update(dt, { x: p.x, y: p.y, z: p.z, driving: car.driving }, close.map((q) => ({ x: q.x, y: q.y, z: q.z, r: q === ship.position ? 4 : 0.5 })), camera.position, S.day, renderer.domElement.height / 2);
+      if (w.streets.patient) sayOnce('streets', pick(HOLD_UP), 6, 90);
+    }
     for (const b of tw.all) {
       if (b.anim < 0 || !b.alive) continue;
       b.anim += dt;
@@ -1755,7 +1782,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       trap.update(dt, car.driving ? car.motion() : null);
     }
     aroundTube(dt); landShip(dt); for (const k of wd.skins) drift(k, dt);
-    if ((S.look -= dt) < 0) { S.look = 1; explore(); if (S.world?.terrain && !S.glide && !S.lift) topsNear(); if (!S.glide && !S.lift) { const m = shipWay().m; ship.visible = m < 60000; milestones(m); } }
+    if ((S.look -= dt) < 0) { S.look = 1; explore(); soilNow(); if (S.world?.terrain && !S.glide && !S.lift) topsNear(); if (!S.glide && !S.lift) { const m = shipWay().m; ship.visible = m < 60000; milestones(m); } }
     if (!S.fresh || Math.hypot(S.pos.x - S.fresh.x, S.pos.z - S.fresh.z) > 60) { S.fresh = { x: S.pos.x, z: S.pos.z }; wd.creatures.setObstacles(obstaclesOf(wd)); }
     if (spec.kind !== 'gas') S.hf.h0 += (groundAt(S.pos.x, S.pos.z) - S.hf.h0) * Math.min(1, dt / 8);     // (heights of the air count from the ground around)
     moveView(dt); hand.after(dt, camera); meet(dt);
@@ -1943,7 +1970,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
           p.x=t.x+(d>1e-6?dx/d:1)*r; p.z=t.z+(d>1e-6?dz/d:0)*r;
         }
       }
-      w.towers.keep(p, ox, oz); { const top = w.towers.headroom(p.x, p.z, p.y); if (p.y > top) { p.y = top; if (S.vel.y > 0) S.vel.y = 0; } }
+      w.streets?.push(p); w.towers.keep(p, ox, oz); { const top = w.towers.headroom(p.x, p.z, p.y); if (p.y > top) { p.y = top; if (S.vel.y > 0) S.vel.y = 0; } }
       // nobody walks up the walls of the canals
       const step = Math.hypot(p.x - ox, p.z - oz); if (step > 1e-5 && S.hf.H(p.x, p.z) - Math.max(p.y, S.hf.H(ox, oz)) > 1.3 * step + 0.02 && w.towers.deck(p.x, p.z, p.y) < -1e8) { p.x = ox; p.z = oz; }
     }
@@ -2099,7 +2126,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (outing?.on) out.push(...outing.marks()); if (trophies) out.push(...trophies.marks());
     if (trap.at) out.push({ what: 'speed camera', id: 'speedcamera', p: trap.at });
     if (reign.view.flag) out.push({ what: 'flag', id: 'flag', name: 'Your flag', p: reign.view.flag });
-    out.push(...S.world.life?.around() ?? []);
+    out.push(...S.world.life?.around() ?? []); for (const o of S.world.streets?.cars ?? []) out.push({ what: 'car', id: `car-${o.id}`, name: o.kind, p: new THREE.Vector3(o.x, o.y, o.z) });
     S.world.creatures.list.forEach((c, k) => { if (c.alive) out.push({ what: c.kind === 'wise' ? 'sage' : c.kind === 'god' ? 'demigod' : 'alien', id: `${c.kind}-${k}`, name: c.name ?? c.sp.name, ...(c.young && { young: true }), ...(c.pet && { yours: true }), ...((c.hunter || c.sp.genome?.defends || c.kind === 'wise' && S.world.creatures.wild) && { dangerous: true }), p: c.obj ? c.obj.position : c.mesh.position }); });
     for (const o of others?.list() ?? []) out.push({ what: 'visitor', id: `visitor-${o.id}`, name: o.name, p: o.p });
     return out;
@@ -2144,7 +2171,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       case 'view': return car.driving && !!car.nextView();
       case 'lights': if (!car.driving) return false; car.toggleLights(S.day); return true;
       case 'upright': return car.driving && car.reset();
-      case 'ram': { const all = S.world.life?.cars ?? [], at = S.spec.place, [ox, oz] = [at?.ox ?? 0, at?.oz ?? 0], d = (o) => Math.hypot(o.x - ox - S.pos.x, o.z - oz - S.pos.z), o = all.filter((k) => !k.wreck).sort((a, b) => d(a) - d(b))[0]; return !!o && d(o) < 400 && car.ram({ get x() { return o.x - ox; }, get z() { return o.z - oz; } }); }
+      case 'ram': { const all = S.world.streets?.cars ?? S.world.life?.cars ?? [], at = S.spec.place, [ox, oz] = [at?.ox ?? 0, at?.oz ?? 0], d = (o) => Math.hypot(o.x - ox - S.pos.x, o.z - oz - S.pos.z), o = all.filter((k) => !k.wreck).sort((a, b) => d(a) - d(b)).find((k, i) => !S.world.streets || (i < 30 && S.world.streets.clear(S.pos, k))); return !!o && d(o) < 400 && car.ram({ get x() { return o.x - ox; }, get z() { return o.z - oz; } }); }
       case 'object': return trap.object();
       case 'flash': return slow.flash();
       case 'lift': return takeLift();

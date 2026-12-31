@@ -295,7 +295,7 @@ export function createPort({ low, shadows, spec, hf, atmoU, cloudU, flights }) {
     group, corners: made.corners, get at() { return at; }, get name() { return name; }, get flights() { return list; }, get guests() { return folk ?? []; },
     // ports: those near by, nearest first, as city.port.at gives them
     update(ports) {
-      const p = ports[0] ?? null, moved = !p || !at || p.b !== at.b; at = p; here.visible = !!p; if (!p) { for (const o of shells) o.count = 0; return; }
+      const p = ports[0] ?? null, moved = !p || !at || p.b.id !== at.b.id; at = p; here.visible = !!p; if (!p) { for (const o of shells) o.count = 0; return; }
       here.position.set(p.x, p.y, p.z); here.rotation.y = -Math.atan2(p.s, p.c); here.updateMatrixWorld(true);
       if (moved) { const [a, b] = shades(p.b); u.uA.value.copy(a); u.uB.value.copy(b); name = portName(p.b); drawSign(sign, name); since = 99; }
       settle(); let n = 0; for (const q of ports.slice(1, MOST + 1)) { m4.set(q.c, 0, -q.s, q.x, 0, 1, 0, q.y, q.s, 0, q.c, q.z, 0, 0, 0, 1); shells[0].setMatrixAt(n, m4); shells[1].setMatrixAt(n, m4); const [a, b] = shades(q.b); a.toArray(iA, 3 * n); b.toArray(iB, 3 * n); n++; }
