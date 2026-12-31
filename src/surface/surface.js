@@ -1053,11 +1053,11 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   // and a small lamp on the helmet, where no other light is near. All of it goes on and off by itself
   const flood = { at: new THREE.Vector3(), dir: new THREE.Vector3(), rim: 0.45, power: 0 }, own = { at: new THREE.Vector3(), dir: new THREE.Vector3(), rim: 0.8, power: 0 };
   function ownLights() {
-    flood.power = own.power = lampHere.own = 0; const dark = 1 - smooth(0.05, 0.35, S.day ?? 1); if (LOW || !dark || !S.hf || S.spec.kind === 'gas' || S.back || S.ecl) return [];
+    flood.power = own.power = lampHere.own = 0; const dark = 1 - smooth(0.05, 0.35, S.day ?? 1); if (LOW || !dark || !S.hf || S.spec.kind === 'gas' || S.ecl) return [];
     const c = camera.position, up = descent.flying ? descent.alt : c.y - Math.max(S.hf.H(c.x, c.z), S.hf.water === null ? -1e9 : waterAt(c.x, c.z)); own.at.copy(c); camera.getWorldDirection(own.dir);
     if (up > 4 && !car.driving) { own.dir.y -= 0.7; own.dir.normalize(); own.rim = 0.55; own.power = dark * 0.15 * (6 + 5 * own.dir.y) * (up * up + 90) * (1 - smooth(1200, 2500, up)); }
     else if (!car.driving && S.spec.kind !== 'city') { own.at.y += 0.15; own.dir.y -= 0.12; own.dir.normalize(); own.rim = 0.8; own.power = 3.2 * dark * (1 - Math.min(1, lampHere.v * 12)); lampHere.own = 0.04 * own.power; }
-    if (ship.visible && !descent.flying && !S.glide && !S.lift) { const s = Math.sin(ship.rotation.y), k = Math.cos(ship.rotation.y); flood.at.copy(ship.position); flood.at.y += 3.2; flood.at.x -= 4 * s; flood.at.z -= 4 * k; flood.dir.set(-s, -0.32, -k).normalize(); flood.power = 14 * dark; }
+    if (ship.visible && !descent.flying && !S.glide && !S.lift) { flood.at.set(0, 3.2, -4).applyQuaternion(ship.quaternion).add(ship.position); flood.dir.set(0, -0.3, -0.95).normalize().applyQuaternion(ship.quaternion); flood.power = 14 * dark; }
     return [own, flood];
   }
   function applyLight() {
