@@ -784,3 +784,11 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Look at the map's points on bridges.** Lamps beside a bridge were put on the river bed, their heads level with the deck. They now stand on the bridge, inside the parapet.
 - **A red sun turned leaves black.** What shines through a leaf was multiplied by the sun's colour, and red times green is almost nothing. It now takes 60 % of the light without its colour.
 - *Not covered:* lamps cast no shadows, so a little light passes behind a corner. A real graphics card, a real phone, a headset, frame rates.
+
+## 2026-12-31 · LL-93: Lava is mostly dark (Claude)
+
+- **What:** on molten worlds the cracks in the ground were smooth yellow ribbons of one width, like noodles, and rivers a bright flat band.
+- **Draw the skin, not the glow.** Melt carries a dark skin in pieces. Only where it is torn does one see the heat, so the shader first decides where the skin lies and derives the temperature from it. Colour and brightness both follow the temperature (dark red to yellow), instead of one bright colour everywhere.
+- **Vary what a pattern repeats.** All seams between the slabs had about the same width. Now most are nearly shut and a few gape, the edges are broken by two finer noises, and the rock beside a wide one is lit red.
+- **Average before it flickers.** Where a pixel covers more than the pieces of the skin, their mean takes over, varied over tens of metres so that a river far away is not one flat colour.
+- *Not covered:* the glow lights only the ground, not the ship or the visitor. A real graphics card, a real phone, a headset, frame rates.

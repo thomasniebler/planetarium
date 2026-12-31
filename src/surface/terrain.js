@@ -192,20 +192,33 @@ const KIND_FRAG = {
     // ropy pahoehoe wrinkles on the cooled crust
     float rope = sin(dot(wp.xz, vec2(0.8, 0.6)) * 9.0 + n2 * 9.0) * (1.0 - smoothstep(0.05, 0.2, fw)) * uHot;
     vec2 vo = svor(wp.xz * 0.11 + 3.0 + 0.55 * (vec2(svn(wp.xz * 0.16), svn(wp.zx * 0.16 + 9.0)) - 0.5) + 0.3 * (vec2(svn(wp.xz * 0.6), svn(wp.zx * 0.6 + 5.0)) - 0.5) + 0.07 * (vec2(n2, svn(wp.zx * 2.3)) - 0.5));
-    float cw = 0.012 + 0.04 * svn(wp.xz * 0.9) * n1 + fw * 0.11;
-    float crack = (1.0 - smoothstep(0.0, cw, vo.y - vo.x)) * (1.0 - smoothstep(0.3, 1.5, fw * 0.66));
+    float close = 1.0 - smoothstep(0.02, 0.12, fw), wideK = smoothstep(0.3, 0.75, 0.65 * svn(wp.xz * 0.075 + 40.0) + 0.35 * n2);
+    // how far to the next seam between two slabs, its edge broken; most are nearly shut, some gape
+    float seam = max(0.0, vo.y - vo.x + close * (0.034 * (svn(wp.xz * 3.7) - 0.5) + 0.016 * (svn(wp.xz * 11.0) - 0.5)));
+    float cw = 0.007 + 0.11 * wideK * wideK + fw * 0.11;
+    float shown = 1.0 - smoothstep(0.3, 1.5, fw * 0.66), crack = (1.0 - smoothstep(0.55 * cw, cw, seam)) * shown;
     crack *= 0.25 + 0.75 * uHot;          // cold volcanic moons (Io) only get faint fissures
     hd = (n2 - 0.5) * 0.4 + (n3 - 0.5) * 0.06 * fade + rope * 0.015 * fade + (n4 - 0.5) * 0.012 - crack * 0.08;
-    float flow = svn(wp.xz * 0.06 + vec2(uTime * 0.05, -uTime * 0.03));
     float lava = smoothstep(0.35, 0.8, vAux);
     float hotZone = smoothstep(0.5 - 0.35 * uHot, 0.7 - 0.3 * uHot, n1);
-    vec3 hot = mix(vec3(1.0, 0.18, 0.02), vec3(1.0, 0.6, 0.12), flow);
-    col = mix(col, col * 0.55, crack);
-    col = mix(col, vec3(0.05, 0.02, 0.01), lava);
+    // the melt: a dark skin in floating pieces, bright only where it is torn, hottest in the middle of a stream
+    float melt = max(crack, lava), temp = 0.0, skin = 0.0;
+    if (melt > 0.003) {
+      vec2 lp = wp.xz + uTime * vec2(0.05, -0.03) * lava; float swirl = svn(lp * 0.35);
+      vec2 vc = svor(lp * mix(2.6, 0.7, lava) + 1.6 * vec2(swirl, svn(lp.yx * 0.35 + 7.0)) + 0.25 * vec2(svn(lp * 4.0), svn(lp.yx * 4.0 + 3.0)));
+      float torn = 1.0 - smoothstep(0.01, 0.1 + 0.2 * swirl + 0.8 * fw, vc.y - vc.x + 0.05 * (svn(lp * 17.0) - 0.5) * close), deep_ = max(1.0 - seam / cw, lava * smoothstep(0.35, 1.0, vAux));
+      skin = (0.35 + 0.65 * smoothstep(0.25, 0.6, svn(lp * 0.9 + 21.0))) * (1.0 - torn);
+      temp = clamp((0.42 + 0.6 * deep_ + 0.3 * (swirl - 0.5)) * (1.0 - 0.68 * skin), 0.0, 1.0);
+      temp = mix(temp, 0.36 + 0.3 * svn(lp * 0.045 + 5.0), smoothstep(0.15, 0.9, fw));      // from afar its mean
+    }
+    vec3 hot = vec3(1.0, 0.05 + 0.5 * temp * temp, 0.005 + 0.16 * temp * temp * temp) * (0.05 + 3.6 * temp * temp * temp);
+    col = mix(col, vec3(0.045, 0.035, 0.03) * (0.7 + 0.6 * n2), melt);
     col = mix(col, uC2 * (0.6 + 0.3 * strata), smoothstep(0.3, 0.6, slope) * (1.0 - lava));
-    glow += hot * crack * hotZone * (0.9 + 1.4 * uHot) + hot * lava * (2.5 + 2.0 * flow);
-    glow += vec3(0.5, 0.1, 0.02) * uHot * 0.06 * (1.0 - lava);
-    hd += lava * (flow - 0.5) * 0.3;`,
+    glow += hot * max(crack * hotZone * (0.4 + 0.6 * uHot), lava);
+    // its shine on the rock beside it
+    glow += vec3(0.6, 0.07, 0.01) * (0.1 * exp(-9.0 * max(0.0, seam - cw)) * (0.15 + wideK) * hotZone * shown + 0.12 * smoothstep(0.0, 0.4, vAux)) * uHot * (1.0 - melt);
+    glow += vec3(0.5, 0.1, 0.02) * uHot * 0.02 * (1.0 - lava);
+    hd += lava * (0.12 * skin - 0.06);`,
   ocean: `
     float above = vAux;
     float wet = smoothstep(0.9, 0.15, above);
