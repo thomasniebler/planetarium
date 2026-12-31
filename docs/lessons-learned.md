@@ -733,3 +733,12 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Borrowed models need the light of the room.** The people in there are the ones from the plaza, whose skin only knows sun and sky. At night they were black in a bright bar until their material got a term for indoors.
 - **Cost,** software renderer, 480 × 300, with the port against without: low graphics in the hall 92 / 68 draw calls, 686,000 / 555,000 triangles, 140 / 111 ms per picture; normal graphics, shadows and reflections included, 254 / 200 calls, 6.2 / 5.3 million triangles, 1,420 / 1,089 ms. A real graphics card will differ.
 - *Not covered:* a real graphics card, a real phone (only an emulated iPhone 13), frame rates there, a headset, and visitors meeting inside the port.
+
+## 2026-12-31 · LL-89: Meadows that ended after forty paces (Claude)
+
+- **What:** second look at the same pictures as in LL-86. Grass stopped at about 40 m with a visible edge, thin clouds looked like curdled milk, and mown lawns in Würzburg were a flat photograph.
+- **A third belt, not more blades.** 140,000 wide, few-sided blades (70,000 at standard quality) reach out to 160 m and fade in from 26 to 48 m, where the dense belt thins out. They read a second, coarser height map (3 m per texel, 384 m across) that is made only when asked for and travels along with the fine one.
+- **Far blades need the ground's tone, not their own.** With the shades of the near belt the hills were spotty. The further away, the closer together the tones have to be.
+- **Threads need a weak warp along themselves.** Bending the pattern of the veil clouds equally in all directions rolled the threads up into curds. Bent mostly along their own direction, they stay threads.
+- **Short grass is a height, not another plant.** The height map's mask holds 0.5 where grass is kept short, and the same blades come out 3 to 9 cm tall. Where the picture from above is green, grass grows also inside the town.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates. In software one picture took 3.55 s instead of 3.43 s (one run each).
