@@ -20,7 +20,7 @@ import { groundTextures } from './groundtex.js';
 import { createCloudSky } from './clouds.js';
 import { coronaShown, DARK, viewFrom } from './eclipse-sky.js';
 import { createNearMap, createGrass, createStones } from './cover.js';
-import { lightLamps, lampHere } from './lamps.js';
+import { lightLamps, lightSpots, lampHere } from './lamps.js';
 import { createBoulders } from './boulders.js';
 import { createCity } from './city.js';
 import { createAirTraffic } from './city-traffic.js';
@@ -120,7 +120,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   camera.rotation.order = 'YXZ'; camera.layers.enable(AFTER);
   const hemi = new THREE.HemisphereLight(0x8899aa, 0x332211, 0.5);
   scene.add(hemi);
-  scene.onBeforeRender = (r, s, cam) => { const L = S.back ? null : S.world?.life; lightLamps(L?.lamps ?? [], L?.town, cam, 8 * (1 - smooth(0.1, 0.5, S.day ?? 1))); };
+  scene.onBeforeRender = (r, s, cam) => { const L = S.back ? null : S.world?.life; lightLamps(L?.lamps ?? [], L?.town, cam, 8 * (1 - smooth(0.1, 0.5, S.day ?? 1))); lightSpots(ownLights(), cam); };
   // Normal quality: HDR target + composite (aerial perspective, bloom, glare) and a sun shadow map around the player.
   // LOW: straight to the screen with exponential fog and no shadows.
   const ext = renderer.extensions;
@@ -1049,6 +1049,17 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (LOW || !S.soil) return; const to = soilHere(); let off = 0; for (let c = 0; c < 3; c++) { S.soil[c] += (to[c] - S.soil[c]) * 0.35; off = Math.max(off, Math.abs(S.soil[c] - (S.soilLit?.[c] ?? S.soil[c]))); }
     if (!S.soilLit) S.soilLit = S.soil.slice(); else if (off > 0.02) { S.soilLit = S.soil.slice(); buildEnvironment(); }
   }
+  // In the dark: the ship's landing light, bright enough for the height one is at, later its floodlight over the landing site;
+  // and a small lamp on the helmet, where no other light is near. All of it goes on and off by itself
+  const flood = { at: new THREE.Vector3(), dir: new THREE.Vector3(), rim: 0.45, power: 0 }, own = { at: new THREE.Vector3(), dir: new THREE.Vector3(), rim: 0.8, power: 0 };
+  function ownLights() {
+    flood.power = own.power = lampHere.own = 0; const dark = 1 - smooth(0.05, 0.35, S.day ?? 1); if (LOW || !dark || !S.hf || S.spec.kind === 'gas' || S.ecl) return [];
+    const c = camera.position, up = descent.flying ? descent.alt : c.y - Math.max(S.hf.H(c.x, c.z), S.hf.water === null ? -1e9 : waterAt(c.x, c.z)); own.at.copy(c); camera.getWorldDirection(own.dir);
+    if (up > 4 && !car.driving) { own.dir.y -= 0.7; own.dir.normalize(); own.rim = 0.55; own.power = dark * 0.15 * (6 + 5 * own.dir.y) * (up * up + 90) * (1 - smooth(1200, 2500, up)); }
+    else if (!car.driving && S.spec.kind !== 'city') { own.at.y += 0.15; own.dir.y -= 0.12; own.dir.normalize(); own.rim = 0.8; own.power = 3.2 * dark * (1 - Math.min(1, lampHere.v * 12)); lampHere.own = 0.04 * own.power; }
+    if (ship.visible && !descent.flying && !S.glide && !S.lift) { flood.at.set(0, 3.2, -4).applyQuaternion(ship.quaternion).add(ship.position); flood.dir.set(0, -0.3, -0.95).normalize().applyQuaternion(ship.quaternion); flood.power = 14 * dark; }
+    return [own, flood];
+  }
   function applyLight() {
     const ecl = S.ecl?.seen ?? 1, spec = S.spec, sd = sky.sunDir, full = sky.state.alive, alive = full * ecl, neb = sky.state.nebula, prm = S.dimAir ?? S.atm;
     const sc = spec.sun.color || [1, 1, 1];
@@ -1112,6 +1123,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     ohemi.color.copy(hemi.color); ohemi.groundColor.copy(hemi.groundColor);
     ohemi.intensity = DOME * 1.2 + 0.3;
     if (lampHere.v) { const k = Math.PI * lampHere.v / ohemi.intensity; for (const c of [ohemi.color, ohemi.groundColor]) { c.r += k; c.g += 0.7 * k; c.b += 0.4 * k; } }      // street lamps close by
+    if (lampHere.own) { const k = Math.PI * lampHere.own / ohemi.intensity; ohemi.color.r += k; ohemi.color.g += k; ohemi.color.b += k; }
     if (scene.fog) {     // LOW mode: fog fades into the tone-mapped horizon colour (fog is applied after tone mapping)
       const f = acesToSRGB(hor, S.exposure, CHEAP_TM);
       scene.fog.color.setRGB(f[0], f[1], f[2]);

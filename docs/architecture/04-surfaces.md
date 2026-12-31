@@ -48,7 +48,7 @@ sequenceDiagram
 
 ## Street lamps after dark
 
-Every material that goes through `patchMaterial` (`noise.js`) can be lit by up to 12 lamps. `life.js` picks the nearest ones, `lamps.js` turns their places into camera space once per picture, and the simple version (`?quality=low`) has none.
+Every material that goes through `patchMaterial` (`noise.js`) can be lit by up to 12 lamps. `life.js` picks the nearest ones, `lamps.js` turns their places into camera space once per picture, and the simple version (`?quality=low`) has none. Two beams for the visitor's own lights (`ownLights` in `surface.js`: ship and helmet) use the same shader part.
 
 ## Buildings with rooms: the spaceport
 

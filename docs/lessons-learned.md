@@ -792,3 +792,11 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Vary what a pattern repeats.** All seams between the slabs had about the same width. Now most are nearly shut and a few gape, the edges are broken by two finer noises, and the rock beside a wide one is lit red.
 - **Average before it flickers.** Where a pixel covers more than the pieces of the skin, their mean takes over, varied over tens of metres so that a river far away is not one flat colour.
 - *Not covered:* the glow lights only the ground, not the ship or the visitor. A real graphics card, a real phone, a headset, frame rates.
+
+## 2026-12-31 · LL-94: Landing in the dark (Claude)
+
+- **What:** whoever landed on the night side of the Moon saw nothing. The ship now has a landing light, a floodlight once it stands, and the suit a lamp on the helmet. They go on by themselves in the dark; the helmet's stays off beside street lamps, in cities and during an eclipse.
+- **One more light needs no new light.** The shader part for street lamps (LL-92) got two beams. They light everything that goes through `patchMaterial`, without a recompile and at no cost by day.
+- **Brightness follows the height.** A real lamp fades with the square of the distance, so one strength is either useless at 1,000 m or blinding at 20 m. The landing light grows with the height squared, up to 1,200 m, and with the slant at which it meets the ground. That is invented, not a lamp one could buy.
+- **Fly it, do not only stand there.** The test page shows a site that is ready. The way down has its own heights and no site yet: a condition that asked for one kept the light off exactly when it was needed.
+- *Not covered:* the beams throw no shadows and do not light the ship, the rover or water. A real graphics card, a real phone, a headset, frame rates.
