@@ -194,11 +194,12 @@ export function createCloudSky(renderer, atmoU, { width = 3840, height = 1152 } 
           float th = reach(d.y, uHigh);
           if (uVeil > 0.0 && th < 250000.0) {
             vec2 q = (d.xz * th - uOff * 1.6) / 26000.0 + uSeedV;
-            float wv = texture(tNoise, vec3(q * 0.7, 0.4)).r;
-            vec2 r = mat2(0.86, 0.5, -0.5, 0.86) * q + 0.35 * (wv - 0.5);
-            float f = texture(tNoise, vec3(r * vec2(0.6, 2.6), 0.15)).r * 0.5 + texture(tNoise, vec3(r * vec2(1.7, 9.0) + 0.3, 0.55)).r * 0.3
-              + texture(tNoise, vec3(r * vec2(5.0, 24.0), 0.85)).r * 0.2;
-            float den = smoothstep(0.42, 0.75, f) * smoothstep(0.62 - 0.35 * uVeil, 0.8, wv + 0.12) * uVeil;
+            // (bent only a little, and only across: a strong warp before the long stretch swirls like marble)
+            float wv = texture(tNoise, vec3(q * 0.55, 0.4)).r, fine = smoothstep(90000.0, 22000.0, th);
+            vec2 r = mat2(0.86, 0.5, -0.5, 0.86) * q; r.y += 0.11 * (wv - 0.5) + 0.035 * (texture(tNoise, vec3(q * 1.7, 0.7)).r - 0.5); r.x += 0.3 * (wv - 0.5);
+            float tuft = texture(tNoise, vec3(r * vec2(1.1, 2.3), 0.15)).r;                    // where strands hang together
+            float f = tuft * 0.44 + texture(tNoise, vec3(r * vec2(0.45, 5.0) + 0.3, 0.55)).r * 0.3 + mix(0.5, texture(tNoise, vec3(r * vec2(1.0, 14.0), 0.85)).r, fine) * 0.17 + mix(0.5, texture(tNoise, vec3(r * vec2(2.2, 37.0) + 0.6, 0.3)).r, fine) * 0.09;
+            float den = smoothstep(0.44, 0.82, f + 0.2 * (wv - 0.5)) * smoothstep(0.66 - 0.35 * uVeil, 0.95, wv + 0.16) * (0.4 + 0.6 * uVeil) * 1.25;
             float a = 1.0 - exp(-den * 0.75 / max(d.y, 0.12) * 0.6);
             vec3 T, A = atmoAerial(d, min(th, 60000.0), 0.35 * uHigh, T);
             a *= smoothstep(250000.0, 60000.0, th);

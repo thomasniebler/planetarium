@@ -734,7 +734,16 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Cost,** software renderer, 480 × 300, with the port against without: low graphics in the hall 92 / 68 draw calls, 686,000 / 555,000 triangles, 140 / 111 ms per picture; normal graphics, shadows and reflections included, 254 / 200 calls, 6.2 / 5.3 million triangles, 1,420 / 1,089 ms. A real graphics card will differ.
 - *Not covered:* a real graphics card, a real phone (only an emulated iPhone 13), frame rates there, a headset, and visitors meeting inside the port.
 
-## 2026-12-31 · LL-89: Say where one is only to those who can see it (Claude)
+## 2026-12-31 · LL-89: Meadows that ended after forty paces (Claude)
+
+- **What:** second look at the same pictures as in LL-86. Grass stopped at about 40 m with a visible edge, thin clouds looked like curdled milk, and mown lawns in Würzburg were a flat photograph.
+- **A third belt, not more blades.** 140,000 wide, few-sided blades (70,000 at standard quality) reach out to 160 m and fade in from 26 to 48 m, where the dense belt thins out. They read a second, coarser height map (3 m per texel, 384 m across) that is made only when asked for and travels along with the fine one.
+- **Far blades need the ground's tone, not their own.** With the shades of the near belt the hills were spotty. The further away, the closer together the tones have to be.
+- **Threads need a weak warp along themselves.** Bending the pattern of the veil clouds equally in all directions rolled the threads up into curds. Bent mostly along their own direction, they stay threads.
+- **Short grass is a height, not another plant.** The height map's mask holds 0.5 where grass is kept short, and the same blades come out 3 to 9 cm tall. Where the picture from above is green, grass grows also inside the town.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates. In software one picture took 3.55 s instead of 3.43 s (one run each).
+
+## 2026-12-31 · LL-90: Say where one is only to those who can see it (Claude)
 
 - **What:** places and gestures on a world go only to visitors in view (#105), no longer to the whole room.
 - **Measure from the receiver, with the receiver's radius.** A shared radius per room would let whoever comes first make everybody else blind. This way a wrong value spoils only one's own view.
@@ -743,7 +752,7 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Benchmark the case that does not gain, too.** Distributed visitors went from 0.43 MB/s to none, a crowd in one place stayed at 3.2 MB/s. The second number decides the limits.
 - *Not covered:* two real devices, WAN and proxy.
 
-## 2026-12-31 · LL-90: Following a ship that nobody may see (Claude)
+## 2026-12-31 · LL-91: Following a ship that nobody may see (Claude)
 
 - **What:** *Follow* for visitors between the stars (#91).
 - **Ask instead of broadcast.** The service still tells nobody where such a ship is. Only whoever follows it asks, every 2.5 s, and the page fills the gaps by letting it fly on as before, never further than to the next answer. In the test the guess was at most 0.25 pc off for a ship that covers 2.5 pc between two answers.
