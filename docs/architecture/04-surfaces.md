@@ -11,7 +11,7 @@ flowchart TB
     FRAME["Component · Local frame / travel<br/>frame · travel · descent"]
     TERRAIN["Component · Terrain/physics queries<br/>field · terrain · localground · clipmap"]
     GFX["Component · Surface render<br/>groundtex · walltex · KTX · atmosphere<br/>clouds · waves · post"]
-    CITY["Component · City/environment<br/>city · boroughs · city-parks<br/>bridges · traffic · Earth town/roads"]
+    CITY["Component · City/environment<br/>city · boroughs · city-parks<br/>bridges · air and street traffic · Earth town/roads"]
     LIFE["Component · Life and memory<br/>creatures · peoples · pets · minds<br/>Earth fauna / traffic"]
     PLAY["Component · Player, rover, water<br/>car · car-physics · dive · ship · glove · fx"]
     OTHER["Component · Remote avatars<br/>others.js · proximity culling"]

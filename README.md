@@ -235,6 +235,8 @@ or dwarf planet – and on to other stars and land on their planets too.
 - **City worlds** (invented, `src/surface/boroughs.js`, `city*.js`): the whole planet is one city, cut by canals into boroughs about 2.5 km across. Each lies at a
   height of its own, 80 to 200 m above the water, has its own street grid and a plaza with a landmark 400 m and more high. Boulevards lead from the plazas over
   cable-stayed bridges, on foot or with the rover; canal walls are rows of houses down to the quay. Air traffic keeps to lanes above the canals and boulevards.
+  On the streets hover pods, delivery vans and buses (`city-streets.js`, invented): they circle a few blocks turning only right, or run from plaza to plaza over the bridge, follow the clock, so that
+  everybody sees the same cars at the same time, and stop for whoever stands in the road. The rover can ram them (`planetarium.act('ram')`), as around Würzburg.
   **E** at the glass tube beside a landmark takes the lift to a platform at 300 m (`planetarium.act('lift')`), and whoever falls into a canal can call the rescue there.
   Everything follows from the planet's seed, so all visitors see the same city; ships come down on the plaza of the borough they fly to, invited visitors too.
   The facts panel shows how far and in which direction the ship is, and where you are; **B** calls the ship and it lands close by (invented, like its opinion of its parking).

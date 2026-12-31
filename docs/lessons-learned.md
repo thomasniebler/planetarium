@@ -711,3 +711,14 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Trap: a picture of the surroundings made while drawing is switched off is black.** Our check script skips drawing to save time. A rebuild of the environment in those moments turned all shade black, which looked like a fault of the change. Have it rebuilt once with drawing on before the shot.
 - **Try a wall alone.** A test page with four walls and a made-up sky takes 10 s per try, the real town 90 s.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates. In software a picture of the old town took as long as before (8.3 s and 8.6 s, one run each, both at once).
+
+## 2026-12-31 · LL-87: Street traffic without a server (Claude)
+
+- **What:** hovering cars on the streets of the city worlds (#68).
+- **A timetable instead of a simulation.** Every way is a closed loop, sampled once evenly in time; a car's place follows from the clock. Visitors see the same cars without a message being sent. Only what somebody disturbs (a car that waits, a wreck) is worked out, and it catches up with the timetable afterwards.
+- **Right turns only need no traffic lights.** Rings round a few blocks in their own lane never cross each other. A test compares all rings of a neighbourhood instead of trusting the drawing.
+- **Compare boroughs by `id`, not by object.** The planet's index hands out new objects; `!==` threw out good ways as soon as two indexes existed. The test "the same for everybody" found it.
+- **Trap: a hook behind an unrelated condition.** The rover drove through every car, although the collision boxes were right: `car.js` asked for such boxes only in measured country (`world.town`). The unit test had passed them in by hand. Only driving into a car in the page showed it.
+- **Found by Codex in review:** the city's bus overwrote the bus of the Earth in a shared table, so that one had the wrong length and mass there; and a car measured its braking distance from the last sample of its way, not from itself, and could drive past somebody without stopping. Tests now cover both.
+- *Measured* (headless Chromium, 4 cores, median not taken, mean of 200 steps): 0.35 ms a picture for 195 cars on low, 1.2 to 1.3 ms for 1,190 on high; drawing not included.
+- *Not covered:* a real graphics card, a real phone, a headset, two real visitors side by side.
