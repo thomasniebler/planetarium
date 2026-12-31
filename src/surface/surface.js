@@ -1623,7 +1623,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (!tw) return;
     planOf(S.hf.field).update(S.hf.frame, S.pos.x, S.pos.z);
     if (w.fitted && (w.fitted.b !== tw.borough || w.fitted.frame !== S.hf.frame)) furnish(w); else if (w.fitted && w.fitted.version !== tw.version) { w.fitted.version = tw.version; w.signs.update(tw.map.near(S.pos.x, S.pos.z, 9000), S.pos.x, S.pos.z); }
-    w.air?.move(S.t, camera.position, S.day, renderer.domElement.height / 2); w.signs?.move(S.t, S.day); w.port?.move(dt, S.t, S.pos, S.day, S.exposure);
+    w.port?.move(dt, S.t, S.pos, S.day, S.exposure);
     w.air?.move(S.t, camera.position, S.day, renderer.domElement.height / 2); w.signs?.move(S.t, S.day);
     if (w.streets) {
       const p = S.pos, close = [ship.visible && ship.position, ...w.creatures.list.map((c) => c.alive && c.obj.position), ...(others?.list() ?? []).map((o) => o.p)].filter((q) => q && Math.abs(q.x - p.x) + Math.abs(q.z - p.z) < 250);
