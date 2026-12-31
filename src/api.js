@@ -35,7 +35,7 @@ import { research } from './solar/research-client.js';
 //                                    empire(true) opens its sheet, false closes it. Events: conquest (what: start, won, lost, revolt), decree, court (what: a disguise, yes, no), demigod (what: born, rule, follow)
 //   planetarium.spaceport()        → on a city world: { name, room, distM, bearingDeg, departures: [{ name, ly }], can } of the spaceport of this borough (also in where().spaceport), else null.
 //                                    room: 'hall', 'bar', 'passports', 'gallery' or null; walkTo('spaceport') goes to its door, act('use') does what "can" says. The stars are real, the port is invented
-//   planetarium.spaceport(true)    → to its door; from elsewhere in space the ship flies to the nearest city world and lands there
+//   planetarium.spaceport(true)    → to its door; from elsewhere in space the ship flies to the nearest city world whose people do not hunt strangers, and lands there
 //   planetarium.spaceport('Sirius') → inside it, or on its paved ground: the ship takes off for that star and lands there. Events: spaceport { what: room, drink, board, passport, depart, …, name, room, to }
 //   planetarium.gravity()          → { ms2, g, sources: [{ name, ms2, share }], tidalMs2 }: the gravity acting here
 //   planetarium.stop()             → engines off

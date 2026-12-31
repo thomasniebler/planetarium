@@ -1997,10 +1997,10 @@ const court = createEmpirePanel({ sheet: document.getElementById('empire'), gaug
   go(star, world) { afresh(); empire.raiding = true; if (!empire.own(`${star}/${world}`)) guide.start('empire'); if (/ rock \d+$/.test(world)) { visit(world); return; } if (star === 'Sun' && world in WORLDS && solar.indexOf(world) > 0 && solar.indexOf(world) !== solar.EARTH) { const i = solar.indexOf(world); worldOnFoot(i, () => sunnyOn(i)); return; } visit(star === 'Sun' ? world : star, star === 'Sun' ? null : world); },
 } });
 // the city world of a known star that is nearest to the Sun: { star, world, distLy }
-let cityNear = null;
-function nearestCity() {
-  if (cityNear || !exo) return cityNear; const far = (h) => Math.hypot(...h.local);
-  for (const h of exo.hosts.filter((q) => !q.isSun && q.system && q.local).sort((a, b) => far(a) - far(b))) { const w = livingWorlds(h.system).find((q) => q.kind === 'city'); if (w) return (cityNear = { star: h.name, world: w.planet, distLy: far(h) * 3.26156 }); }
+const cityNear = {};
+function nearestCity(friendly = false) { // friendly: not a people that hunts whoever does not introduce themselves (peoples.js)
+  const key = friendly ? 'friendly' : 'any'; if (cityNear[key] || !exo) return cityNear[key] ?? null; const far = (h) => Math.hypot(...h.local);
+  for (const h of exo.hosts.filter((q) => !q.isSun && q.system && q.local).sort((a, b) => far(a) - far(b))) { const w = livingWorlds(h.system).find((q) => q.kind === 'city' && !(friendly && peopleOf({ name: q.planet }).hostile)); if (w) return (cityNear[key] = { star: h.name, world: w.planet, distLy: far(h) * 3.26156 }); }
   return null;
 }
 // The spaceport of a city world: its flights go to real stars with something to land on. One's own ship takes off, and once it
@@ -2022,7 +2022,7 @@ function depart(star) {
   return true;
 }
 function toSpaceport() {
-  if (onSurface && surface?.port) return surface.toPort(); const c = nearestCity(); if (!c) return false;
+  if (onSurface && surface?.port) return surface.toPort(); const c = nearestCity(true); if (!c) return false;
   if (onSurface) { toast('Take off first: only the ship can go there.'); return false; } visit(c.star, c.world); return true;
 }
 const inLy = (it) => (it?.isSun || !it?.local ? [0, 0, 0] : Array.from(it.local, (v) => v * 3.26156));
@@ -3283,6 +3283,7 @@ function frame(now, xrFrame) {
   const left = (b) => collision.ready && b.i > iM31;       // the small galaxies are not part of the collision
   const h = innerHeight, occupied = [], nearHole = (holeInfo?.r ?? Infinity) < 2000; // names would sit at their unbent places
 
+  const discs = craft.local === 'exo' || exoAhead ? exoLayer.discs([]) : solarWasShown && solar.discs ? solar.discs([]) : null;      // names behind a planet are not written on it
   gal.forEach((b) => {
     // a soft glow keeps distant galaxies findable; it fades once the galaxy itself is big on screen
     const dist = camera.position.distanceTo(b.pos), px = (25 * scale) / dist / pr;
@@ -3308,6 +3309,7 @@ function frame(now, xrFrame) {
     let show = params.labels && !left(b) && !nearHole && tmpB.z < 0 && Math.abs(tmpC.x) < 1.1 && Math.abs(tmpC.y) < 1.1;
     if (show && b.i === iMW && (sight.on || (fadeNear > 0.5 && dist < 4))) show = false;
     if (show && sight.on && sight.horizon && tmpA.subVectors(b.pos, sunWorld).dot(tmpC.fromArray(eqToScene(earth.frame.up))) < 0) show = false;
+    if (show && discs?.some((d) => Math.hypot(x - d[0], y - d[1]) < d[2])) show = false;
     if (show && occupied.some((s) => Math.hypot(s[0] - x, s[1] + 8 - y) < 16)) show = false;
     if (show) occupied.push([x - 4, y - 8, b.def.name.length * 6.6 + 16]);
     b.el.style.display = show ? '' : 'none';
@@ -3372,7 +3374,7 @@ function frame(now, xrFrame) {
   sky?.update({ away: sight.on ? sight.home : null, standIn: holeInfo?.near ?? 0, galaxyVisibility, sunWorld, fadeNear, fadeFar, earth: sight.on, fov: camera.fov, brightness: params.brightness, pxScale: scale, pixelRatio: pr,
     show: { constellations: params.constellations, photos: params.photos, milkyway: params.milkyway, labels: params.labels && !nearHole && !planetBelow(), exo: params.exo }, hideSun: sunHidden,
     beta: rel.uBeta.value, horizonUp: sight.on ? earthInfo.horizonUp : null, extra: params.labels ? [...(sight.on ? earthInfo.extra : []), ...planetLabels, ...sLabels, ...(craft.local ? [] : deep?.names ?? [])] : null, occupied, focusItem: realFocus,
-    discs: craft.local === 'exo' || exoAhead ? exoLayer.discs([]) : solarWasShown && solar.discs ? solar.discs([]) : null });
+    discs });
   // another star's system ahead (or around the free camera): drawn in its own pass, below
   const exoAt = followAhead(dtReal, fadeNear > 0.5 && !sight.on && !vr.state.presenting);
   if (boom?.nova.item && sky) {
@@ -3675,7 +3677,7 @@ const IDEA = {
   mars: () => marsOnFoot(sunnyMars),
   eclipse: () => moonChase.start('Luxor 2027'),
   aliens: () => { const f = findLife(); if (!f) { toast('The neighbours are not in the catalogue yet. Try again in a moment.'); return; } visit(f.it.name, f.worlds[0].planet); },
-  spaceport: () => { const c = nearestCity(); if (!c) { toast('The spaceport is not in the catalogue yet. Try again in a moment.'); return; } visit(c.star, c.world); },
+  spaceport: () => { const c = nearestCity(true); if (!c) { toast('The spaceport is not in the catalogue yet. Try again in a moment.'); return; } visit(c.star, c.world); },
   alps: () => toMountains(),
   terraform: () => { toMars(); solar.params.speedExp = -1.2; terraform(1000); },        // (at the usual five days a second Mars goes round the Sun meanwhile, and the camera is left with its night side)
   oops: () => oops(true),
