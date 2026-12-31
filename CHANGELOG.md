@@ -2,7 +2,7 @@
 
 **From a Solar System simulator to a continuous, explorable cosmos.**
 
-> History through the merge of PR #238 (2026-12-31, 00:29 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 164 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
+> History through the merge of PR #235 (2026-12-31, 00:35 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 165 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
 
 ## Version 1.0.0 (2026-12-30)
 
@@ -23,7 +23,7 @@ The image uses one chronological row per merge (event spacing, not proportional 
 | S — Science & realities | 34 | Simulations, measurements, experiment tools, Genesis, multiverse |
 | R — Worlds & rendering | 37 | Surface materials, geometry, atmosphere, water and visual fidelity |
 | G — Gameplay & life | 34 | Rover, interaction, creatures, cities, Earth life |
-| E — Engineering & multiplayer | 39 | CI/CD, safety, reliability, multiplayer, retrospective and performance |
+| E — Engineering & multiplayer | 40 | CI/CD, safety, reliability, multiplayer, retrospective and performance |
 
 ## Chronological history (oldest first)
 
@@ -278,6 +278,7 @@ For readability each entry has one **primary** track; many affect other tracks. 
 | Time | Change | Track | Goal | Result |
 | --- | --- | --- | --- | --- |
 | 00:29 | [#238](https://github.com/thomasniebler/planetarium/pull/238) | S | Who can see the Earth cross the Sun | The stars in the band round the antisolar point, uncertain ones marked, and the part covered by the first radio search with its limits. |
+| 00:35 | [#235](https://github.com/thomasniebler/planetarium/pull/235) | E | Make releases by machine, and say what may be reused | release-please proposes versions from PR titles; the code is under the MIT licence. |
 
 ## Continuing work
 

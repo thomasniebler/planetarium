@@ -29,6 +29,8 @@ Choose **Experiments → Earth orbits** on the main toolbar. Compare two histori
 
 **Experiments → Civilizations → [Show the band and its stars](docs/antisolar-point.md)** (`/?antisolar`): the measured stars from which the Earth can be seen crossing the Sun, the day on which the point opposite the Sun passes each, and a real radio search there that found nothing. Click a star, or let the year run. Scripts: `await planetarium.antisolar({ star: 'Wolf 359' })`, `planetarium.antisolar(false)`.
 
+**Ideas → [Watch an aquarium of agents](docs/aquarium.md)** (`/?aquarium`, `/?aquarium=7`): two dozen invented strangers in a glass tank, too little of everything, no goal and no winner. They swap, rob, promise, gossip and make up words. Watch, follow one, or run 24 tanks to compare those who talk, those who cannot, and dice. Every move is written down. No language model lives in it yet. Scripts: `await planetarium.aquarium({ seed: 7, kind: 'mute', round: 600 })`, `planetarium.aquarium('log')`, `planetarium.aquarium(false)`.
+
 The same dialog runs [stellar flybys](docs/ensemble.md) and [civilization signals](docs/civilizations.md). **Civilizations → Watch them meet** plays [The Universe That Forgot Itself](docs/lineages.md), also at `/?encounter`. Open the panels directly with `/#scenario`, `/#flybys` or `/#signals`.
 
 Run `npm run --silent experiment -- 30 1.01` to print daily JSON samples for 30 days from J2000.
