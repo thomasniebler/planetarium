@@ -699,5 +699,6 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Right turns only need no traffic lights.** Rings round a few blocks in their own lane never cross each other. A test compares all rings of a neighbourhood instead of trusting the drawing.
 - **Compare boroughs by `id`, not by object.** The planet's index hands out new objects; `!==` threw out good ways as soon as two indexes existed. The test "the same for everybody" found it.
 - **Trap: a hook behind an unrelated condition.** The rover drove through every car, although the collision boxes were right: `car.js` asked for such boxes only in measured country (`world.town`). The unit test had passed them in by hand. Only driving into a car in the page showed it.
+- **Found by Codex in review:** the city's bus overwrote the bus of the Earth in a shared table, so that one had the wrong length and mass there; and a car measured its braking distance from the last sample of its way, not from itself, and could drive past somebody without stopping. Tests now cover both.
 - *Measured* (headless Chromium, 4 cores, median not taken, mean of 200 steps): 0.35 ms a picture for 195 cars on low, 1.2 to 1.3 ms for 1,190 on high; drawing not included.
 - *Not covered:* a real graphics card, a real phone, a headset, two real visitors side by side.

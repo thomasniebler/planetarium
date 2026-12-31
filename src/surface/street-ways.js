@@ -97,7 +97,7 @@ export function createWays(B, field, dens = 0.8, blocked = () => false) {
       const reach = l.half + WALL + 12, b = { ya: A.level + 0.1, yb: l.b.level + 0.1, len: 2 * reach }, s0 = l.len / 2 - reach;
       const way = drive([P(a - OUT, OUT), P(e + OUT, OUT), P(e + OUT, -OUT), P(a - OUT, -OUT)], BOULEVARD); for (let i = 0; i < way.n; i += 6) if (blocked(A, way.x[i], way.z[i])) return null;
       rises(A, way, (x, z) => { const s = x * dx + z * dz - s0, g = field.height(B.spot(A, x, z), 0); return s >= 0 && s <= b.len ? Math.max(g, rise(b, s)) : g; });
-      return man(A, way, 90000000 + l.b.id % 9999991, 7, (u) => (u < 0.7 ? 'pod' : u < 0.85 ? 'cargo' : 'bus'));
+      return man(A, way, 90000000 + l.b.id % 9999991, 7, (u) => (u < 0.7 ? 'pod' : u < 0.85 ? 'cargo' : 'shuttle'));
     },
   };
 }
@@ -115,9 +115,9 @@ export function step(way, dt, clock, blocks, sizes) {
     if (n > 1) { const o = cars[(k + 1) % n]; free = ((at[(k + 1) % n] - at[k]) % way.len + way.len) % way.len - (B.L + sizes[o.kind].L) / 2 - 1.6; }
     for (const b of blocks) {
       const d = Math.hypot(b.x - x, b.z - z); if (d > 26 + b.r + B.L || Math.abs((b.y ?? way.y[i]) - way.y[i]) > 4) continue;
-      for (let j = 0, s = 0; j < 40 && s < 22; j++) {
+      for (let j = 0, s = way.s[i] - at[k]; j < 40 && s < 22; j++) {       // (s: from the car itself, which is already part of the way to the next sample)
         const p = (i + j) % way.n, q = (p + 1) % way.n, dx = way.x[q] - way.x[p], dz = way.z[q] - way.z[p], l = Math.hypot(dx, dz), ex = b.x - way.x[p], ez = b.z - way.z[p], on = (ex * dx + ez * dz) / l, off = Math.abs(ex * dz - ez * dx) / l;
-        if (off < b.r + B.W / 2 + 0.35 && on > 0 && on <= l + 0.01 && s + on > 0.3 * B.L) { const room = s + on - B.L / 2 - b.r - 0.9; if (room < free) { free = room; who = b; } break; } s += l;
+        if (off < b.r + B.W / 2 + 0.35 && on > 0 && on <= l + 0.01 && s + on > 0) { const room = s + on - B.L / 2 - b.r - 0.9; if (room < free) { free = room; who = b; } break; } s += l;
       }
     }
     const want = Math.min(c.late > 0 ? 1.35 * v0 : v0, free <= 0 ? 0 : Math.sqrt(9 * free)), v = c.v + Math.max(-11 * dt, Math.min(3.5 * dt, want - c.v)); c.v = free <= 0 ? 0 : v;

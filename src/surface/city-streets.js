@@ -8,7 +8,7 @@ import { createWays, along, step, HOOD } from './street-ways.js';
 import { createLamps } from './city-traffic.js';
 import { BLOCK } from './city.js';
 
-export const SIZES = { pod: { m: 1100, L: 4.5, W: 1.94, H: 1.62, axles: [-1.5, 1.5] }, cargo: { m: 2600, L: 6.6, W: 2.2, H: 2.7, axles: [-2.3, 2.3] }, bus: { m: 7500, L: 11.5, W: 2.5, H: 2.95, axles: [-4, 4] } };
+export const SIZES = { pod: { m: 1100, L: 4.5, W: 1.94, H: 1.62, axles: [-1.5, 1.5] }, cargo: { m: 2600, L: 6.6, W: 2.2, H: 2.7, axles: [-2.3, 2.3] }, shuttle: { m: 7500, L: 11.5, W: 2.5, H: 2.95, axles: [-4, 4] } };
 Object.assign(BUILT, SIZES);
 const HOVER = 0.26, KINDS = Object.keys(SIZES);
 const PAINT = [0xe4e6e6, 0xd5d8da, 0x23272c, 0x6f7a84, 0x9c2a1f, 0x1f4a6e, 0xc99a2e, 0x2f5d4a, 0xb8c4c8, 0x7a4a6a].map((c) => new THREE.Color(c));
@@ -19,7 +19,7 @@ const line = (k, t) => { if (t <= k[0][0]) return k[0][1]; for (let i = 1; i < k
 const FORM = {
   pod: { top: [[0, 1.02], [0.1, 1.2], [0.36, 1.6], [0.6, 1.62], [0.84, 1.06], [1, 0.74]], belt: [[0, 0.92], [0.5, 0.86], [1, 0.7]], narrow: 0.24, p: 3.4, round: 0.7, low: 0.1 },
   cargo: { top: [[0, 2.68], [0.68, 2.7], [0.8, 2.5], [0.95, 1.5], [1, 1.2]], belt: [[0, 1.2], [0.7, 1.15], [1, 1.0]], narrow: 0.07, p: 7, round: 0.4, low: 0.1 },
-  bus: { top: [[0, 2.8], [0.1, 2.94], [0.9, 2.95], [1, 2.7]], belt: [[0, 1.05], [1, 0.95]], narrow: 0.06, p: 7, round: 0.75, low: 0.1 },
+  shuttle: { top: [[0, 2.8], [0.1, 2.94], [0.9, 2.95], [1, 2.7]], belt: [[0, 1.05], [1, 0.95]], narrow: 0.06, p: 7, round: 0.75, low: 0.1 },
 };
 // rings along z (the nose at +z), closed at both ends
 export function hull(kind, low = false) {
@@ -48,7 +48,7 @@ const GLASS = {
   cargo: `pane = above(p.y - 1.25) * above(p.z - 1.75) * (1.0 - above(n.y - 0.9)); float post = 1.0 - above(abs(p.z - 1.95) - 0.05); pane *= 1.0 - post * side;
     second = 1.0 - above(p.z - 1.55); seam = rib(p.z - 1.55, 0.02); seam = max(seam, max(rib(p.z + 0.9, 0.008), rib(p.y - 0.42, 0.01) * side)); rib_ = second * side * within(p.y, 0.55, 2.45) * (0.5 + 0.5 * cos(p.z * 25.0));
     lampF = within(p.y, 0.72, 0.79) * above(p.z - 2.9); lampB = max(within(p.y, 0.62, 0.7), within(p.y, 2.36, 2.42)) * above(-p.z - 3.1);`,
-  bus: `pane = above(p.y - 1.05) * (1.0 - above(p.y - 2.5)); float q = p.z / 1.55, post = 1.0 - above(abs(fract(q) - 0.5) * 1.55 - 0.735 + 0.0); post = above(abs(fract(q) - 0.5) * 1.55 - 0.735); pane *= 1.0 - post * side * within(p.z, -4.9, 4.9);
+  shuttle: `pane = above(p.y - 1.05) * (1.0 - above(p.y - 2.5)); float q = p.z / 1.55, post = 1.0 - above(abs(fract(q) - 0.5) * 1.55 - 0.735 + 0.0); post = above(abs(fract(q) - 0.5) * 1.55 - 0.735); pane *= 1.0 - post * side * within(p.z, -4.9, 4.9);
     pane = max(pane, above(p.y - 0.75) * (1.0 - above(p.y - 2.62)) * above(p.z - 5.2)); seam = max(rib(p.z - 1.55, 0.008), rib(p.z - 0.02, 0.008)) * within(p.y, 0.32, 2.5) * side; second = within(p.y, 0.3, 0.52);
     lit = pane * side * mix(0.25, 0.8, smoothstep(1.0, 2.45, p.y)) * (0.8 + 0.2 * sin(floor(q) * 2.4)); lampF = within(p.y, 0.6, 0.66) * above(p.z - 5.3); lampB = within(p.y, 0.8, 0.88) * above(-p.z - 5.3); sign = within(p.y, 2.62, 2.78) * above(p.z - 5.3) * within(p.x, -0.75, 0.75);`,
 };

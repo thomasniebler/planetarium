@@ -7,8 +7,10 @@ import { carry, placeUnder } from '../src/surface/travel.js';
 import { createCityMap } from '../src/surface/city-map.js';
 import { building, landUse, BLOCK } from '../src/surface/city.js';
 import { landmarkOf } from '../src/surface/city-landmarks.js';
-import { tilesOf, ringOf, createWays, along, metres, step, LANE, HOOD } from '../src/surface/street-ways.js';
+import { tilesOf, ringOf, createWays, along, metres, step, drive, LANE, HOOD } from '../src/surface/street-ways.js';
 import { createStreets, SIZES, hull } from '../src/surface/city-streets.js';
+import { BUILT } from '../src/earth/wrecks.js';
+import { SHAPES as EARTH } from '../src/earth/shapes.js';
 
 const R = 7e6, SEED = 40307, DENS = 0.85, unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
 const B = createBoroughs(SEED, R), FIELD = createField({ kind: 'city', seed: SEED, R }), A = B.where(unit([1, 0.3, 0.2])).b, W = createWays(B, FIELD, DENS);
@@ -69,5 +71,16 @@ test('a car that is rammed leaves its way, comes along into another frame, and r
 
 test('one is pushed out of a car, not through it', () => {
   const w = world(B.spot(A, 300, 200)), me = { x: 0, y: w.hf.H(0, 0), z: 0, driving: false }; w.s.lay(0, 0); w.tick(0.02, me); const o = w.s.cars[0], p = { x: o.x + 0.2, y: o.y, z: o.z + 0.1 }; w.s.push(p); const d = Math.hypot(p.x - o.x, p.z - o.z); assert.ok(d > SIZES[o.kind].W / 2 + 0.2 && d < 4); w.s.dispose();
-  for (const k of ['pod', 'cargo', 'bus']) { const g = hull(k); g.computeBoundingBox(); const b = g.boundingBox, S = SIZES[k]; assert.ok(Math.abs(b.max.x - b.min.x - S.W) < 0.25 && Math.abs(b.max.z - b.min.z - S.L) < 0.05 && b.max.y < S.H + 0.05, k); }
+  for (const k of ['pod', 'cargo', 'shuttle']) { const g = hull(k); g.computeBoundingBox(); const b = g.boundingBox, S = SIZES[k]; assert.ok(Math.abs(b.max.x - b.min.x - S.W) < 0.25 && Math.abs(b.max.z - b.min.z - S.L) < 0.05 && b.max.y < S.H + 0.05, k); }
 });
+
+test('a car keeps its distance from somebody wherever on the road they stand, also between two samples', () => {
+  const side = 300, c = [[0, 0], [side, 0], [side, side], [0, side]].map(([x, z]) => ({ x, z, r: 6 })), r = 0.45;
+  for (const kind of Object.keys(SIZES)) for (let k = 0; k < 12; k++) {
+    const way = drive(c, 10); way.y = way.x.map(() => 0); way.cars = [{ kind, t0: 0, late: 0 }]; const i = 60, f = k / 12, at = { x: way.x[i] + (way.x[i + 1] - way.x[i]) * f, z: way.z[i] + (way.z[i + 1] - way.z[i]) * f, y: 0, r }, S = SIZES[kind]; let least = 1e9;
+    for (let t = 0; t < 40; t += 1 / 60) { step(way, 1 / 60, t, [at], SIZES); const [j, g] = along(way, t - way.cars[0].late); least = Math.min(least, Math.hypot(way.x[j] + (way.x[(j + 1) % way.n] - way.x[j]) * g - at.x, way.z[j] + (way.z[(j + 1) % way.n] - way.z[j]) * g - at.z)); }
+    assert.ok(least > S.L / 2 + r + 0.6, `${kind} ${k}: ${least}`); assert.ok(way.cars[0].held, 'it waits');
+  }
+});
+
+test('the cars of the city leave the measurements of those on the Earth alone', () => { assert.deepEqual([BUILT.bus.L, BUILT.bus.m], [12, 11000]); for (const k of Object.keys(SIZES)) { assert.equal(BUILT[k], SIZES[k]); assert.ok(!(k in EARTH)); } });
