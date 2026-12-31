@@ -73,7 +73,7 @@ if (process.argv[2] === '--worker') {
       ws.on('error',reject);ws.on('close',()=>{clearTimeout(timeout);if(measured)disconnects++;if(clients.get(i)===c)clients.delete(i);if(c.id!==null)sent.delete(c.id);reject(new Error('client closed during handshake'));});
       ws.on('message',raw=>{
         const m=JSON.parse(raw);
-        if(m.t==='hi'){c.id=m.id;sent.set(c.id,new Map());send(c,{t:'join',room:c.room,pose:{u:place(i,0),h:0,yaw:0,doing:'walk'}});}
+        if(m.t==='hi'){c.id=m.id;sent.set(c.id,new Map());send(c,{t:'join',room:c.room,R:6371000,pose:{u:place(i,0),h:0,yaw:0,doing:'walk'}});}
         else if(m.t==='here'){send(c,{t:'where',mode:'ground',star:'Sun',near:c.near,u:place(i,0)});clearTimeout(timeout);resolve();}
         else if(measured && m.t==='at'&&m.players.length){
           // Sample one record per received packet, not every player. The sender and receiver clocks are the same process.

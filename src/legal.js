@@ -51,6 +51,7 @@ export const legalHtml = (who) => `
     <h4>Andere Besucher (nur mit privatem Einladungslink)</h4>
     <p>Nur wenn du das einschaltest und zustimmst, verbindet sich die Seite mit einem Dienst auf demselben Server. Der Schlüssel aus dem Einladungslink geht dabei mit.
       Der Dienst gibt an andere, die ebenfalls zugestimmt haben, weiter, wo im Planetarium du bist, wohin du schaust, ob du gehst, fährst oder fliegst und welche Geste du machst.
+      Deinen genauen Ort und deine Gesten auf einer Welt erfahren nur Besucher in deiner Nähe. Wer zu dir will, kann deinen Ort abfragen, auch wiederholt, solange er deinem Schiff zwischen den Sternen folgt.
       Es geht um deinen Ort im Planetarium, nie um deinen wirklichen Standort. Die anderen sehen einen ausgewürfelten Namen.
       Der Dienst speichert davon nichts über die Verbindung hinaus. Deine IP-Adresse zählt er nur im Arbeitsspeicher und nur, solange du verbunden bist, gegen Überlastung.
       Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Du widerrufst sie, indem du die Funktion ausschaltest; was vorher geschah, bleibt rechtmäßig.</p>
@@ -77,7 +78,7 @@ export const legalHtml = (who) => `
     ${stored(2, 4)}${WIPE}
     <h4>Other visitors (only with a private invitation link)</h4>
     <p>Only if you switch this on and agree, the page connects to a service on the same server, using the key from the invitation link. It tells others who have agreed too where in the planetarium you are, which way you look,
-      whether you walk, drive or fly, and which gesture you make. This is your place in the planetarium, never your real location. Others see a rolled name.
+      whether you walk, drive or fly, and which gesture you make. On a world, only visitors near you learn your exact place and your gestures. Whoever wants to join you can ask for your place, also repeatedly while they follow your ship between the stars. This is your place in the planetarium, never your real location. Others see a rolled name.
       The service keeps none of it beyond the connection. It counts your IP address in memory while you are connected, to prevent overload.
       Legal basis: your consent (Art. 6(1)(a) GDPR). Switch it off to withdraw it; what happened before stays lawful.</p>
     <h4>Links and e-mail</h4>

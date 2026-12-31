@@ -4,7 +4,7 @@ import { createLive, CONSENT } from './live.js';
 import { EMOTES, emoteOf } from './emotes.js';
 import { invitation, roomOf } from './place.js';
 
-// here(): { host, name, u } while standing on a world that is the same for everybody, { why } if it is not, null if not on foot
+// here(): { host, name, u, R } (R: the radius, m) while standing on a world that is the same for everybody, { why } if it is not, null if not on foot
 export function createVisitors({ url, key = null, toast, emit, here, near = () => [], where = () => null, tellOf = () => '', ask = (text) => window.confirm(text), storage = () => window.localStorage, base = () => location.href, copy = (t) => navigator.clipboard.writeText(t), live = createLive({ url, key, storage }), every = setInterval }) {
   let full = false, told = null, changed = () => {};
   const count = (n) => (n === 1 ? 'one other visitor' : `${n} other visitors`);
@@ -17,7 +17,7 @@ export function createVisitors({ url, key = null, toast, emit, here, near = () =
   function look() {          // where am I, and is that a place to meet?
     if (!live.on) return; const place = where(); if (place) live.where(place);
     const at = here(), room = at?.name ? roomOf(at.host, at.name) : null;
-    if (room) { told = null; live.join(room); } else { live.leave(); full = false; if (at?.why && at.why !== told) { told = at.why; toast(at.why, 6); } if (!at) told = null; }
+    if (room) { told = null; live.join(room, at.R); } else { live.leave(); full = false; if (at?.why && at.why !== told) { told = at.why; toast(at.why, 6); } if (!at) told = null; }
   }
   every(look, 500); every(() => { if (live.on) live.ask(); }, 15000);
   const api = {
@@ -26,7 +26,7 @@ export function createVisitors({ url, key = null, toast, emit, here, near = () =
     turn(on) { if (on && !live.on && !ask(CONSENT)) return false; live.on = !!on; look(); changed(); return live.on; },
     emote(what) {
       const e = emoteOf(what); if (!e || !live.on || !live.emote(what)) return false;
-      toast(live.players.size ? `You: ${e.says}` : `You: ${e.says} Nobody is here to see it, but it was nicely done.`, 3); emit('emote', { name: live.me?.name ?? null, what, self: true }); return true;
+      toast([...live.players.values()].some((p) => p.track.length) ? `You: ${e.says}` : `You: ${e.says} Nobody is here to see it, but it was nicely done.`, 3); emit('emote', { name: live.me?.name ?? null, what, self: true }); return true;
     },
     key(code) { const n = /^(?:Digit|Numpad)([1-9])$/.exec(code); return !!n && api.emote(EMOTES[n[1] - 1].id); },
     invite() { const at = here(), room = at?.name ? roomOf(at.host, at.name) : null; return room && at.u ? invitation(base(), room, at.u, key) : null; },

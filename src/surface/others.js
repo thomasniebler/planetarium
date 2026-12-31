@@ -85,8 +85,7 @@ export function createOthers({ scene, low, net, H, deck = () => -Infinity }) {
       const now = performance.now();
       for (const [id, q] of people) if (!net.players.has(id)) { gone(q); people.delete(id); }
       for (const p of net.players.values()) {
-        const at = net.at(p); if (!at) continue;
-        let q = people.get(p.id);
+        let q = people.get(p.id); const at = net.at(p); if (!at) { if (q) { gone(q); people.delete(p.id); } continue; }      // (too far away: the service no longer says where)
         if (!q) { q = { group: new THREE.Group(), man: null, label: null, car: null, ship: null, x: null, v: 0 }; scene.add(q.group); people.set(p.id, q); }
         // (a frame reaches only so far: past that x and z mean nothing)
         q.here = mine.u; const far = (u) => Math.hypot(u[0] - q.here[0], u[1] - q.here[1], u[2] - q.here[2]) * frame.R;
