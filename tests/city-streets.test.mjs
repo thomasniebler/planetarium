@@ -60,7 +60,7 @@ test('somebody in the road: they stop, queue, wait, and are back on time afterwa
 });
 
 const globe = [[R, 0, 0], [0, R, 0], [0, 0, R]];
-function world(u) { const hf = { frame: createFrame(globe, u), field: FIELD, H: (x, z) => FIELD.height(placeUnder(hf.frame, x, z), 0) + hf.frame.sag(x, z) }; let t = 7e8; const map = createCityMap(hf), s = createStreets({ map, hf, dens: DENS, low: true, shadows: false, clock: () => t }); return { hf, map, s, tick(dt, me, eye = me) { t += dt; s.update(dt, me, [], eye, 1, 400); } }; }
+function world(u) { const hf = { frame: createFrame(globe, u), field: FIELD, H: (x, z) => FIELD.height(placeUnder(hf.frame, x, z), 0) + hf.frame.sag(x, z) }; let t = 7e8; const map = createCityMap(hf), s = createStreets({ map, hf, dens: DENS, low: true, shadows: false, clock: () => t }); return { hf, map, s, tick(dt, me, eye = me, pause = 0) { t += dt + pause; s.update(dt, me, [], eye, 1, 400); } }; }
 
 test('a car that is rammed leaves its way, comes along into another frame, and returns to its rounds', () => {
   const w = world(B.spot(A, 300, 200)), me = { x: 0, y: w.hf.H(0, 0), z: 0, driving: true }; w.s.lay(0, 0); w.tick(0.02, me); const o = w.s.cars[0]; assert.ok(o, 'cars close by');
@@ -84,3 +84,9 @@ test('a car keeps its distance from somebody wherever on the road they stand, al
 });
 
 test('the cars of the city leave the measurements of those on the Earth alone', () => { assert.deepEqual([BUILT.bus.L, BUILT.bus.m], [12, 11000]); for (const k of Object.keys(SIZES)) { assert.equal(BUILT[k], SIZES[k]); assert.ok(!(k in EARTH)); } });
+
+test('a pause of the page does not carry a waiting car through whoever it waits for', () => {
+  const w = world(B.spot(A, 300, 200)), away = { x: 0, y: w.hf.H(0, 0), z: 0, driving: false }; w.s.lay(0, 0); w.tick(0.02, away); w.tick(0.02, away);
+  const o = w.s.cars.find((c) => c.v > 4), me = { x: o.x + Math.sin(o.yaw) * 16, y: o.y, z: o.z + Math.cos(o.yaw) * 16, driving: false }; for (let k = 0; k < 180; k++) w.tick(1 / 30, me);
+  assert.ok(o.held && o.late > 0, 'it waits'); const at = [o.x, o.z], late = o.late; w.tick(0.1, me, me, 5); assert.ok(Math.hypot(o.x - at[0], o.z - at[1]) < 0.3, `leapt ${Math.hypot(o.x - at[0], o.z - at[1])} m`); assert.ok(Math.abs(o.late - late - 5.1) < 0.2); w.s.dispose();
+});

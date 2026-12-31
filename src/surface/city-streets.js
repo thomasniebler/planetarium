@@ -111,7 +111,9 @@ export function createStreets({ map, hf, dens, low, shadows, walls = () => {}, d
     lay(x, z) { plan(x, z); for (const [, id, f] of todo) hoods.set(id, f()); todo = []; live = [...hoods.values()].flat(); },
     // me: { x, y, z, driving }; others: whoever else may stand in the road, [{ x, y, z, r }]; scale: pixels of a radian
     update(dt, me, others, eye, light, scale) {
-      const t = clock(); day.value = light; now = t;
+      const t = clock(), gap = now === null ? 0 : t - now - dt; day.value = light; now = t;
+      // the page stood still longer than it admits (a hidden tab, a long picture): who was waiting has waited on, and does not leap through what is in front
+      if (gap > 0.01) for (const w of live) for (const c of w.cars) if (c.late > 0) c.late = (c.late + gap) % w.T;
       if (!at || at.frame !== hf.frame || Math.hypot(me.x - at.x, me.z - at.z) > 60) plan(me.x, me.z);
       if (todo.length) { const t0 = performance.now(); do { const [, id, f] = todo.shift(); hoods.set(id, f()); } while (todo.length && performance.now() - t0 < 1.2); live = [...hoods.values()].flat(); }
       wrecks.update(dt, me); for (const [id, o] of lost) if (!wrecks.list.includes(o) && Math.hypot(o.x - me.x, o.z - me.z) > 60) { lost.delete(id); Object.assign(o, { off: false, late: 0, v: null, body: null, wreck: false, roll: 0, gone: false, by: null, rests: undefined }); }       // (towed away, and back on its rounds)
