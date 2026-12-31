@@ -742,3 +742,13 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Threads need a weak warp along themselves.** Bending the pattern of the veil clouds equally in all directions rolled the threads up into curds. Bent mostly along their own direction, they stay threads.
 - **Short grass is a height, not another plant.** The height map's mask holds 0.5 where grass is kept short, and the same blades come out 3 to 9 cm tall. Where the picture from above is green, grass grows also inside the town.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates. In software one picture took 3.55 s instead of 3.43 s (one run each).
+
+## 2026-12-31 · LL-90: Lamps that lit nothing (Claude)
+
+- **What:** Würzburg after dark. Every lamp had a bright patch painted on the ground (a flat quad, added to the picture) and lit nothing else: walls, trees and people beside it stayed black. The patch ignored the colour of the paving, and where the ground was lower it hung over the river.
+- **Now:** the 12 nearest lamps (7 at standard quality) are lights in the shader of every surface that goes through `patchMaterial` (`src/surface/lamps.js`). Further away the patch remains, at a third of its strength.
+- **Camera space saves bookkeeping.** The positions are turned into camera space once per picture (`scene.onBeforeRender`), so a surface needs no place in the world of its own, and it stays right when the ground's frame changes or a second camera looks.
+- **Fade by rank, not by distance.** The strength of a lamp goes to zero as it nears the distance of the first lamp that is left out. Otherwise one would jump off whenever another takes its place. A test walks past 40 lamps and looks for jumps.
+- **Look at the map's points on bridges.** Lamps beside a bridge were put on the river bed, their heads level with the deck. They now stand on the bridge, inside the parapet.
+- **A red sun turned leaves black.** What shines through a leaf was multiplied by the sun's colour, and red times green is almost nothing. It now takes 60 % of the light without its colour.
+- *Not covered:* lamps cast no shadows, so a little light passes behind a corner. A real graphics card, a real phone, a headset, frame rates.

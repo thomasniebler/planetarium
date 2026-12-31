@@ -2,6 +2,7 @@
 // (terrain heights, collisions, placement) plus a GLSL twin used only for shading detail (it need not match exactly).
 
 import * as THREE from 'three';
+import { lampUniforms, LAMP_PARS, LAMP_ADD } from './lamps.js';
 
 export function rng(seed) {
   let a = (seed >>> 0) || 0x9e3779b9;
@@ -103,7 +104,7 @@ export const sunTimes = (by) => ['getSunLightInfo( sunLight, directLight );', 'g
 export function patchMaterial(mat, key, p) {
   mat.customProgramCacheKey = () => key;
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, p.uniforms || {});
+    Object.assign(sh.uniforms, p.uniforms || {}, lampUniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\n${p.vertexPars || ''}`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${p.vertexNormal || ''}`)
@@ -120,6 +121,7 @@ export function patchMaterial(mat, key, p) {
       .replace('#include <color_fragment>', `#include <color_fragment>\n${p.fragColor || ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${p.fragNormal || ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${p.fragEmissive || ''}`);
+    if (p.lamps !== false && sh.fragmentShader.includes('#include <lights_fragment_end>')) sh.fragmentShader = sh.fragmentShader.replace('void main() {', `${LAMP_PARS}\nvoid main() {`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${LAMP_ADD}`);
     if (p.fragSpecular) sh.fragmentShader = sh.fragmentShader.replace('#include <specularmap_fragment>', `#include <specularmap_fragment>\n${p.fragSpecular}`);
     if (p.fragShininess) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_phong_fragment>', `#include <lights_phong_fragment>\nmaterial.specularShininess = ${p.fragShininess};`);
     if (p.sunVis) {

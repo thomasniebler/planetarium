@@ -114,8 +114,8 @@ function material(low, cloudU) {
 // light on the ground, at night: round under a lamp, a cone in front of a car
 function lightMaterial(uDay) {
   const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uDay }, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
-    vertexShader: '#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec2 vQ; varying float vBeam; attribute vec3 iPaint; void main() { vQ = uv; vBeam = normal.x; gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0);\n#include <logdepthbuf_vertex>\n}',
-    fragmentShader: '#include <common>\n#include <logdepthbuf_pars_fragment>\nvarying vec2 vQ; varying float vBeam; uniform float uDay; void main() {\n#include <logdepthbuf_fragment>\n float k; if (vBeam > 0.5) { float w = 0.18 + 0.8 * vQ.y; k = smoothstep(1.0, 0.2, abs(vQ.x) / w) * smoothstep(0.0, 0.12, vQ.y) * pow(1.0 - vQ.y, 1.5) * 0.5; } else { float d = length(vQ); k = pow(max(0.0, 1.0 - d), 1.6) * 0.32; } gl_FragColor = vec4(vec3(1.0, 0.74, 0.44) * k * (1.0 - uDay) * (vBeam > 0.5 ? vec3(1.0, 1.15, 1.5) : vec3(1.0)), 1.0); }' });
+    vertexShader: '#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec2 vQ; varying float vBeam, vK; attribute vec3 iPaint; void main() { vQ = uv; vK = iPaint.x; vBeam = normal.x; gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0);\n#include <logdepthbuf_vertex>\n}',
+    fragmentShader: '#include <common>\n#include <logdepthbuf_pars_fragment>\nvarying vec2 vQ; varying float vBeam, vK; uniform float uDay; void main() {\n#include <logdepthbuf_fragment>\n float k; if (vBeam > 0.5) { float w = 0.18 + 0.8 * vQ.y; k = smoothstep(1.0, 0.2, abs(vQ.x) / w) * smoothstep(0.0, 0.12, vQ.y) * pow(1.0 - vQ.y, 1.5) * 0.5; } else { float d = length(vQ); k = pow(max(0.0, 1.0 - d), 1.6) * 0.1 * vK; } gl_FragColor = vec4(vec3(1.0, 0.74, 0.44) * k * (1.0 - uDay) * (vBeam > 0.5 ? vec3(1.0, 1.15, 1.5) : vec3(1.0)), 1.0); }' });
   return mat;
 }
 function lightShape(beam) {

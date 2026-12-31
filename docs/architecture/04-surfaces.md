@@ -46,6 +46,10 @@ sequenceDiagram
   U->>F: Leave world / cancel pending landing
 ```
 
+## Street lamps after dark
+
+Every material that goes through `patchMaterial` (`noise.js`) can be lit by up to 12 lamps. `life.js` picks the nearest ones, `lamps.js` turns their places into camera space once per picture, and the simple version (`?quality=low`) has none.
+
 ## Buildings with rooms: the spaceport
 
 One floor plan feeds the model, the walls, the floors, the laser and the tests. A room is ordinary geometry in the same scene, so there is no second scene and no loading door.

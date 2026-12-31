@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { eroded } from '../src/surface/noise.js';
 import { weather } from '../src/surface/clouds.js';
 import { atmosphereParams } from '../src/surface/atmosphere.js';
+import * as THREE from 'three';
 import { createNearMap } from '../src/surface/cover.js';
+import { nearestLamps, lightLamps, lampUniforms } from '../src/surface/lamps.js';
 
 test('eroded relief: repeatable, within 0..1, without jumps', () => {
   let lo = 1, hi = 0;
@@ -40,6 +42,21 @@ test('the travelling height map holds the right height everywhere around the wal
       assert.ok(Math.abs(d[k] - H(wx, wz)) < 1e-3); assert.equal(d[k + 1], wx > 5 ? 0 : 1);
     }
   }
+});
+
+test('the nearest street lamps light the scene, and none of them jumps on or off while one walks by', () => {
+  const lamps = Array.from({ length: 40 }, (_, i) => ({ x: i * 14 + 3 * Math.sin(i * 7), y: 5, z: i % 2 ? 6 : -6 })); let was = null;
+  for (let x = 0; x < 400; x += 0.25) {
+    const got = nearestLamps(lamps, { x, z: 0 }, 7); assert.equal(got.length, 7); assert.ok(got[0].k > 0.99);
+    const now = new Map(got.map((g) => [g.lamp, g.k]));
+    if (was) for (const l of lamps) assert.ok(Math.abs((now.get(l) ?? 0) - (was.get(l) ?? 0)) < 0.05, `jump at ${x}`);
+    was = now;
+  }
+  assert.deepEqual(nearestLamps(lamps, { x: 5000, z: 0 }, 7), []);
+  const space = new THREE.Object3D(), cam = new THREE.PerspectiveCamera(); space.position.set(100, 0, 0); space.updateMatrixWorld(); cam.position.set(90, 0, 0); cam.updateMatrixWorld();
+  lightLamps([{ lamp: { x: -10, y: 5, z: -8 }, k: 0.5 }], space, cam, 4);
+  assert.equal(lampUniforms.uLampN.value, 1); assert.deepEqual(lampUniforms.uLamps.value[0].toArray(), [0, 5, -8, 2]);
+  lightLamps([{ lamp: lamps[0], k: 1 }], space, cam, 0); assert.equal(lampUniforms.uLampN.value, 0, 'off by day');
 });
 
 test('mown ground is marked in the height map, and the coarse one further out goes along with it', () => {

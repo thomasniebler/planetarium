@@ -9,7 +9,7 @@ import { STREET_GLSL, strip, stripGeometry } from './roadpaint.js';
 
 const CONCRETE = [0.36, 0.35, 0.33], PALE = [0.42, 0.41, 0.385], STONE = [0.34, 0.25, 0.18], STEEL = [0.2, 0.215, 0.22], PAINTED = [0.055, 0.11, 0.09], KERB = [0.27, 0.265, 0.255], ASPHALT = [0.085, 0.083, 0.079], STEP = 6;
 export const isOld = (e) => !!(e.flags & BRIDGE) && e.cls === 9 && e.len > 150 && Math.hypot(e.p[0], e.p[1]) < 2000;
-const deckHalf = (e) => (e.cls >= 15 ? 2.6 : e.cls < 8 ? e.width / 2 + (e.cls < 2 ? 0.5 : 0.7) : Math.max(0.9, e.width / 2 + 0.25)), thick = (e) => (e.cls < 9 || e.cls > 14 ? 1.05 : 0.6);
+export const deckHalf = (e) => (e.cls >= 15 ? 2.6 : e.cls < 8 ? e.width / 2 + (e.cls < 2 ? 0.5 : 0.7) : Math.max(0.9, e.width / 2 + 0.25)), thick = (e) => (e.cls < 9 || e.cls > 14 ? 1.05 : 0.6);
 
 // Where a deck is open at its side: rows of { x, y, z, dx, dz, s, side: [left, right] }, side: how far the deck goes beyond its
 // own edge to meet the one beside it, or -1 where a parapet stands

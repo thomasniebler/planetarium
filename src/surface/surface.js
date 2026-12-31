@@ -20,6 +20,7 @@ import { groundTextures } from './groundtex.js';
 import { createCloudSky } from './clouds.js';
 import { coronaShown, DARK, viewFrom } from './eclipse-sky.js';
 import { createNearMap, createGrass, createStones } from './cover.js';
+import { lightLamps, lampHere } from './lamps.js';
 import { createBoulders } from './boulders.js';
 import { createCity } from './city.js';
 import { createAirTraffic } from './city-traffic.js';
@@ -119,6 +120,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   camera.rotation.order = 'YXZ'; camera.layers.enable(AFTER);
   const hemi = new THREE.HemisphereLight(0x8899aa, 0x332211, 0.5);
   scene.add(hemi);
+  scene.onBeforeRender = (r, s, cam) => { const L = S.back ? null : S.world?.life; lightLamps(L?.lamps ?? [], L?.town, cam, 8 * (1 - smooth(0.1, 0.5, S.day ?? 1))); };
   // Normal quality: HDR target + composite (aerial perspective, bloom, glare) and a sun shadow map around the player.
   // LOW: straight to the screen with exponential fog and no shadows.
   const ext = renderer.extensions;
@@ -1109,6 +1111,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     osun.intensity = sun.intensity * 0.9;
     ohemi.color.copy(hemi.color); ohemi.groundColor.copy(hemi.groundColor);
     ohemi.intensity = DOME * 1.2 + 0.3;
+    if (lampHere.v) { const k = Math.PI * lampHere.v / ohemi.intensity; for (const c of [ohemi.color, ohemi.groundColor]) { c.r += k; c.g += 0.7 * k; c.b += 0.4 * k; } }      // street lamps close by
     if (scene.fog) {     // LOW mode: fog fades into the tone-mapped horizon colour (fog is applied after tone mapping)
       const f = acesToSRGB(hor, S.exposure, CHEAP_TM);
       scene.fog.color.setRGB(f[0], f[1], f[2]);
