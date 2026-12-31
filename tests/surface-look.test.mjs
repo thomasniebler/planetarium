@@ -6,7 +6,7 @@ import { weather } from '../src/surface/clouds.js';
 import { atmosphereParams } from '../src/surface/atmosphere.js';
 import * as THREE from 'three';
 import { createNearMap } from '../src/surface/cover.js';
-import { nearestLamps, lightLamps, lampUniforms } from '../src/surface/lamps.js';
+import { nearestLamps, lightLamps, lightSpots, lampUniforms } from '../src/surface/lamps.js';
 
 test('eroded relief: repeatable, within 0..1, without jumps', () => {
   let lo = 1, hi = 0;
@@ -57,6 +57,15 @@ test('the nearest street lamps light the scene, and none of them jumps on or off
   lightLamps([{ lamp: { x: -10, y: 5, z: -8 }, k: 0.5 }], space, cam, 4);
   assert.equal(lampUniforms.uLampN.value, 1); assert.deepEqual(lampUniforms.uLamps.value[0].toArray(), [0, 5, -8, 2]);
   lightLamps([{ lamp: lamps[0], k: 1 }], space, cam, 0); assert.equal(lampUniforms.uLampN.value, 0, 'off by day');
+});
+
+test('ship and helmet shine where they point, whichever way the camera is turned', () => {
+  const cam = new THREE.PerspectiveCamera(), v = (...a) => new THREE.Vector3(...a); cam.position.set(5, 2, 0); cam.rotation.y = Math.PI / 2; cam.updateMatrixWorld();        // looks along -x
+  lightSpots([{ at: v(5, 2, 0), dir: v(-1, 0, 0), rim: 0.8, power: 0 }, { at: v(-5, 2, 0), dir: v(-1, 0, 0), rim: 0.45, power: 14 }], cam);
+  assert.equal(lampUniforms.uSpotN.value, 1, 'what is off takes no place');
+  const near = (a, b) => a.toArray().forEach((x, i) => assert.ok(Math.abs(x - b[i]) < 1e-9, `${a.toArray()}`));
+  near(lampUniforms.uSpot.value[0], [0, 0, -10, 14]); near(lampUniforms.uSpotDir.value[0], [0, 0, -1, 0.45]);
+  lightSpots([], cam); assert.equal(lampUniforms.uSpotN.value, 0);
 });
 
 test('mown ground is marked in the height map, and the coarse one further out goes along with it', () => {
