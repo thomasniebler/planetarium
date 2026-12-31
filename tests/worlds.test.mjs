@@ -99,3 +99,8 @@ test('on foot: the rover is something to walk round, not into, and walkTo() find
   assert.ok(near > 1.85, `${near.toFixed(2)} m from its middle: one's head would be between the bars`);
   assert.ok(Math.hypot(S.pos.x - ship.x, S.pos.z - ship.z) < 6, `still ${Math.hypot(S.pos.x - ship.x, S.pos.z - ship.z).toFixed(1)} m from the ship`);
 });
+test('walkTo() gives up where there is no way through', async (t) => {
+  const { surface: s } = await surfaceForTest(t), S = s._debug.state; s.enter(structuredClone(SPECS.mars)); run(s, 1);
+  assert.ok(s.walkTo('ship')); const { x, z } = S.pos; let took = 0; while (S.goal && took < 600) { S.pos.x = x; S.pos.z = z; run(s, 0.5); took += 0.5; }
+  assert.ok(!S.goal, 'still walking on the spot after ten minutes');
+});

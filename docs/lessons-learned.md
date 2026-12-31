@@ -723,6 +723,17 @@ Frontier caught constructor failures but sent the request outside the try block.
 - *Measured* (headless Chromium, 4 cores, median not taken, mean of 200 steps): 0.35 ms a picture for 195 cars on low, 1.2 to 1.3 ms for 1,190 on high; drawing not included.
 - *Not covered:* a real graphics card, a real phone, a headset, two real visitors side by side.
 
+## 2026-12-31 · LL-88: A house one can walk into (Claude)
+
+- **What:** a spaceport with four rooms on every borough of the city worlds (#68). The first building here with an inside, two storeys and a ramp.
+- **One plan, many readers.** Walls, floors and furniture are boxes in one file without graphics. The model, the collision, the rover, the laser and the tests read the same boxes, so a test can walk through the house in Node. It did so before anything had been drawn.
+- **Test the walls with strides, not with steps.** At 10 pictures a second somebody who runs covers more than a wall's thickness between two pictures. The collision therefore goes along the way in pieces of 12 cm. The test throws 4,000 random strides of up to 6 m at the walls.
+- **A test that walks like a visitor finds the furniture.** The route from the front door to the bar was blocked by a bench. No single check of floors or walls would have said so.
+- **Bake lamps into corners.** 60 lamps as real lights would be out of reach on a phone. Summed up per corner, once, they cost a multiplication, and the rooms look the same on both graphics levels. Divide by the exposure, or the lamps glow at night like suns.
+- **Borrowed models need the light of the room.** The people in there are the ones from the plaza, whose skin only knows sun and sky. At night they were black in a bright bar until their material got a term for indoors.
+- **Cost,** software renderer, 480 × 300, with the port against without: low graphics in the hall 92 / 68 draw calls, 686,000 / 555,000 triangles, 140 / 111 ms per picture; normal graphics, shadows and reflections included, 254 / 200 calls, 6.2 / 5.3 million triangles, 1,420 / 1,089 ms. A real graphics card will differ.
+- *Not covered:* a real graphics card, a real phone (only an emulated iPhone 13), frame rates there, a headset, and visitors meeting inside the port.
+
 ## 2026-12-31 · LL-91: Playing 1.0 to the end (Claude)
 
 - **What:** all 23 ideas were started on the live version's code as a visitor would, on a computer (1280 × 720) and as an emulated iPhone held upright; twelve of them also held sideways. Nine were played on past their first hint. No error in the console, but a dozen things in the way.
@@ -731,5 +742,6 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Panels are tried alone, hints come later.** The hint card lay under the panels of the old Sun and the other histories, at 720 pixels of height. A phone held sideways had "Tap No!" with the button below the edge.
 - **Light travel time is not distance.** At the edge of the universe the page said the Earth was seen "36.53 billion years ago", older than the universe. `travelYears()` in `src/galaxy/timetravel.js` turns the distance of today into the time the light took, and says so where none has arrived yet.
 - **Whoever leaves a mode says so.** Going from the ground straight to the planets left "On foot" lit and the line of keys empty, since only the ways back into the ship called `showMode()`.
+- **A retry must not buy its own time.** The first way round an obstacle for `walkTo()` added more seconds per try than a try took, so a walk that cannot arrive never ended. The Codex review found it, a test now holds the walker in place and waits for the end.
 - **Trick: play faster than real time.** Replace `renderer.render` by an empty function, call `__dbg.frame()` in steps of 50 ms, put it back for the picture. Ten seconds of play took about three on four cores without a graphics card. Beware: what the page paints once with the renderer (maps, surroundings) stays empty if it falls into that time.
 - *Not covered:* a real phone, a real graphics card, a headset, sound, frame rates, several visitors.

@@ -10,6 +10,7 @@ import { DECK, QUAY, WALL, SIZE, KERB } from './boroughs.js';
 import { placeUnder } from './travel.js';
 import { towerMaterial } from './props.js';
 import { createParkBatch } from './city-parks.js';
+import { portOf, awayFrom, intoPort, outOfPort, floorOf, ceilingOf, stepIn, FLOOR, HALF, DEEP, UP, TOP } from './port-plan.js';
 
 export const BLOCK = 52;
 const GIANT = 5;                                    // one giant at most in 5 x 5 blocks
@@ -120,6 +121,15 @@ export function createCity({ spec, hf, low, atmoU, shadows, walls = null }) {
   const m4 = new THREE.Matrix4(), col = new THREE.Color(), pm = new THREE.Matrix4(), q = new THREE.Quaternion(), lean = new THREE.Vector3(1, 0, 0.4).normalize(), look = { b: null, edge: 0 };
   const plots = new Map(), gone = new Set(); let bx = 1e9, bz = 1e9, work = null, home = null;
   const under = (x, z) => placeUnder(hf.frame, x, z);
+  // the spaceport (port-plan.js) of a borough in the frame: { b, x, y, z, c, s }, or null
+  const ports = { frame: null, got: new Map() };
+  function portAt(A) {
+    if (ports.frame !== hf.frame) { ports.frame = hf.frame; ports.got.clear(); } let q = ports.got.get(A.id); if (q !== undefined) return q; const o = portOf(B, A); if (!o) { ports.got.set(A.id, null); return null; }
+    const v = map.view(A), [x, z] = map.put(A, o.x, o.z); ports.got.set(A.id, q = { b: A, x, z, y: hf.H(x, z) + FLOOR, c: v.c * o.c - v.s * o.s, s: v.s * o.c + v.c * o.s }); return q;
+  }
+  // the port whose paved ground (x, z) is on or next to, and the place in its axes
+  const local = { q: null, x: 0, z: 0 };
+  function portHere(x, z) { const q = portAt(map.where(x, z).b); if (!q || Math.hypot(x - q.x, z - q.z) > 60) return null; const [a, b] = intoPort(q, x, z); local.q = q; local.x = a; local.z = b; return local; }
 
   // what stands on block (i, j) of a borough, or null. raw: height of its foot above the bare globe
   function get(A, i, j) {
@@ -133,6 +143,7 @@ export function createCity({ spec, hf, low, atmoU, shadows, walls = null }) {
   }
   // clear of the boulevards, the landmark and the canal; those over the wall go down to the quay
   function fits(A, b, i, j) {
+    const port = portOf(B, A); if (port && awayFrom(port, b.x, b.z) < Math.hypot(b.w, b.d) / 2 + 4) return false;
     const m = landmarkOf(B, A), hw = b.w / 2, hd = b.d / 2; if (Math.hypot(b.x - m.x, b.z - m.z) < CLEAR + Math.max(hw, hd) || Math.hypot(b.x - m.lift[0], b.z - m.lift[1]) < 26 + Math.max(hw, hd)) return false;
     for (const l of B.links(A)) { const [x, z] = l.dir; if (b.x * x + b.z * z > -20 && Math.abs(x * b.z - z * b.x) < DECK + 3 + hw * Math.abs(z) + hd * Math.abs(x)) return false; }
     const r = Math.hypot(b.x, b.z); let lo = 1e9, hi = -1e9;
@@ -208,14 +219,21 @@ export function createCity({ spec, hf, low, atmoU, shadows, walls = null }) {
       bx = x; bz = z; for (const P of plots.values()) for (const b of P.got.values()) if (b) lay(b);
       work = null; for (const _ of pack(bx, bz));
     },
+    // the spaceports: that of a borough, the one at a place, and whether a place in a borough's own axes belongs to one
+    port: { at: portAt, here(x, z) { const o = portHere(x, z); return o && { port: o.q, x: o.x, z: o.z }; }, near: (x, z, reach) => map.near(x, z, reach).map(portAt).filter(Boolean).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)), out: outOfPort },
+    blocked(b, x, z, room = 0) { const q = portOf(B, b); return !!q && awayFrom(q, x, z) <= room; },
+    // how high the feet of somebody there can get before the head meets a ceiling
+    headroom(x, z, y) { const o = portHere(x, z); return o ? o.q.y + ceilingOf(o.x, o.z, y - o.q.y) - 1.85 : Infinity; },
     // height of a bridge or a platform under someone at (x, z) whose feet are at y, or -1e9
     deck(x, z, y) {
+      const o = portHere(x, z); if (o) { const h = y - o.q.y; if (h > UP && Math.abs(o.x) < HALF && Math.abs(o.z) < DEEP) { if (o.x < -10) return o.q.y + UP + 0.12; if (h > TOP - 0.1) return o.q.y + TOP + 0.8; } const f = floorOf(o.x, o.z, h); if (f !== null) return o.q.y + f; }
       for (const m of marks.list) if (Math.abs(x - m.lift.x) < LIFT.r && y > m.lift.top - 2 && Math.hypot(x - m.lift.x, z - m.lift.z) < LIFT.r) return m.lift.top;
       const h = bridges.deck(x, z, y); if (h > -1e8) return h;
       const w = map.where(x, z); return w.edge > -1 && w.edge < WALL + 6 && y > w.b.level + hf.frame.sag(x, z) - 3 ? w.b.level + hf.frame.sag(x, z) + 0.06 : h;       // (the promenade)
     },
-    // the building one would walk into at p; out of it again. Also railings
-    keep(p) {
+    // the building one would walk into at p, coming from (ox, oz); out of it again. Also railings
+    keep(p, ox = p.x, oz = p.z) {
+      const o = portHere(p.x, p.z); if (o && Math.abs(o.x) < 32 && Math.abs(o.z) < 55) { const [a, b] = intoPort(o.q, ox, oz), m = { x: o.x, y: p.y - o.q.y, z: o.z }; if (stepIn(m, a, b)) [p.x, p.z] = outOfPort(o.q, m.x, m.z); }
       for (const m of marks.list) {
         const dx = p.x - m.lift.x, dz = p.z - m.lift.z, d = Math.hypot(dx, dz);
         if (d < 40 && p.y > m.lift.top - 1 && p.y < m.lift.top + 1.1) { const a = Math.atan2(dz, dx) - m.lift.gap, lim = LIFT.r - 0.55; if (d > lim && d < LIFT.r + 0.3 && Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > LIFT.gap - 0.03) { p.x = m.lift.x + dx / d * lim; p.z = m.lift.z + dz / d * lim; } }
@@ -231,7 +249,7 @@ export function createCity({ spec, hf, low, atmoU, shadows, walls = null }) {
         p.x = b.x + b.c * X - b.s * Z; p.z = b.z + b.s * X + b.c * Z;
       }
     },
-    free: (x, z, r) => !city.list.some((b) => { const dx = x - b.x, dz = z - b.z; return Math.abs(b.c * dx + b.s * dz) < b.w / 2 + r && Math.abs(-b.s * dx + b.c * dz) < b.d / 2 + r; }) && !marks.list.some((m) => m.feet.some((f) => Math.hypot(x - f.x, z - f.z) < f.r + r) || Math.hypot(x - m.lift.x, z - m.lift.z) < 3 + r),
+    free: (x, z, r) => !((o) => o && Math.abs(o.x) < 27 + r && o.z > -50 - r && o.z < 17 + r)(portHere(x, z)) && !city.list.some((b) => { const dx = x - b.x, dz = z - b.z; return Math.abs(b.c * dx + b.s * dz) < b.w / 2 + r && Math.abs(-b.s * dx + b.c * dz) < b.d / 2 + r; }) && !marks.list.some((m) => m.feet.some((f) => Math.hypot(x - f.x, z - f.z) < f.r + r) || Math.hypot(x - m.lift.x, z - m.lift.z) < 3 + r),
     // how far from the edge of the plateau, m
     edge: (x, z) => map.where(x, z).edge,
     // up again from the canal: a free spot near the rim, towards the plaza
