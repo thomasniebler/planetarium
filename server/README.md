@@ -9,11 +9,11 @@ keeps nothing about visitors: no database, no log. Addresses are only counted in
 
 JSON both ways, one room per body. Names are rolled by the service, and there is no free text.
 
-**Protocol 1 / world 1:** connect to `/live?v=1&world=1`; the existing private-link WebSocket subprotocol is unchanged. The service rejects missing or incompatible versions (HTTP 426). The `hi` message echoes both versions; the browser declines an incompatible server. Reload old tabs after deployment; solo play remains available. Bump `LIVE_WORLD` in `protocol.js` when stable body IDs, city placement or globe-coordinate semantics become incompatible.
+**Protocol 2 / world 1:** connect to `/live?v=2&world=1`; the existing private-link WebSocket subprotocol is unchanged. The service rejects missing or incompatible versions (HTTP 426). The `hi` message echoes both versions; the browser declines an incompatible server. Reload old tabs after deployment; solo play remains available. Bump `LIVE_WORLD` in `protocol.js` when stable body IDs, city placement or globe-coordinate semantics become incompatible.
 
 | From the page | |
 |---|---|
-| `{ t: 'join', room: 'Sun/Mars', pose? }` | enter a room (and leave the last one) |
+| `{ t: 'join', room: 'Sun/Mars', R, pose? }` | enter a room (and leave the last one); `R`: the world's radius in metres (100 to 1e9), by which the service measures who is near this visitor |
 | `{ t: 'at', u: [x, y, z], h, yaw, doing, ship? }` | the direction on the globe's map, metres above the ground there, heading (radians from the map's north), `walk`, `drive` or `fly`, the place of the ship |
 | `{ t: 'emote', what }` | one of a fixed list (`EMOTES`) |
 | `{ t: 'leave' }`, `{ t: 'who' }` | leave the room; how many are where |
@@ -24,13 +24,14 @@ JSON both ways, one room per body. Names are rolled by the service, and there is
 |---|---|
 | `{ t: 'hi', id, name, v, world }` | on connecting |
 | `{ t: 'here', room, players }`, `{ t: 'full', room }` | the answer to `join` |
-| `{ t: 'came', … }`, `{ t: 'left', id }`, `{ t: 'emote', id, what }` | others in the room |
-| `{ t: 'at', players }` | everyone who moved, at most ten times a second |
+| `{ t: 'came', id, name }`, `{ t: 'left', id }` | others in the room, wherever they are on that world: names only, as in `here` |
+| `{ t: 'emote', id, what }` | a gesture of somebody in view |
+| `{ t: 'at', players, out? }` | who in view has moved or has come into view, at most ten times a second; `out`: ids that have gone out of view (still in the room, but no longer told where) |
 | `{ t: 'who', online, rooms }` | |
 | `{ t: 'sky', all?, at, gone? }` | coarse mode/star/body/name changes, and precise ship offsets (with `q`, how the ship is turned, and `burn`) only within the same system; `all`: replace discovery snapshot on initial report or scope change; `gone`: who has left |
 | `{ t: 'located', id, request, at }` | one-shot response, latest claimed position or `null` if missing, separate universe, rate-limited or unavailable; never cached in the global list |
 
-Ground and interstellar movement do not send precise global updates. Ground pose traffic remains room-wide until P1b. Coarse interstellar presence is marked `interstellar: true`, with no position; the existing flight controls cannot yet follow a ship between stars. Local system flight offsets may still fan out within the same system. The service does not verify physical truth of client claims. Exact locate is available to other opted-in, connected visitors; consent should explain this clearly.
+Ground and interstellar movement do not send precise global updates. On the ground, places and gestures go only to those in view (`inView` in `rooms.js`): figures come into view at 3 km and go out of it at 3.6 km, ships at 8 and 9 km, measured straight through the globe from the receiver's place. The page draws them up to 2.5 and 7.5 km. Coarse interstellar presence is marked `interstellar: true`, with no position; whoever follows such a ship asks with `locate` every 2.5 s (`src/net/pursuit.js`). Local system flight offsets may still fan out within the same system. The service does not verify physical truth of client claims. Exact locate is available to other opted-in, connected visitors; consent should explain this clearly.
 
 Limits: pages from our own address only, 200 connections, 12 per visitor's address (if the proxy names it), 24 people per room, 512 bytes and
 15 messages a second. Whoever sends anything else is disconnected.

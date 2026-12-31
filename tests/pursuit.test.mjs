@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createPursuit } from '../src/net/pursuit.js';
+import { canLocate, canPursue, resolveWay, wayTo } from '../src/net/whereabouts.js';
+
+// somebody out there, asked by a page whose clock is `clock`; where(t): what the service would answer
+function chase(where) {
+  const o = { clock: 0, asked: [] }, live = { locate(id) { o.asked.push(o.clock); return Promise.resolve(where(o.clock)); } }; o.hunt = createPursuit({ live, id: 7, now: () => o.clock });
+  o.run = async (ms, look = () => {}) => { for (const end = o.clock + ms; o.clock < end;) { o.clock += 50; o.hunt.tick(); await null; await null; await null; look(o.hunt.at); } }; return o;
+}
+const far = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+
+test('a ship between the stars is asked for now and then, and guessed at in between', async () => {
+  const at = (t) => [10 + 0.001 * t, 0, 5], o = chase((t) => ({ mode: 'ship', pc: at(t) })); assert.equal(o.hunt.at, null); assert.ok((await o.hunt.start()).pc); assert.deepEqual(o.hunt.at, [10, 0, 5]);
+  await o.run(6000); let worst = 0, step = 0, last = o.hunt.at; await o.run(20000, (p) => { worst = Math.max(worst, far(p, at(o.clock))); step = Math.max(step, far(p, last)); last = p; });
+  assert.ok(worst < 0.3, `${worst} pc off, while it flies 2.5 pc between two answers`); assert.ok(step < 0.15, `no leaps: ${step}`);
+  assert.ok(o.asked.every((t, k) => !k || t - o.asked[k - 1] >= 2500), 'the service allows one a second');
+});
+
+test('it stops: the guess does not fly on for ever', async () => {
+  const o = chase((t) => ({ mode: 'ship', pc: [Math.min(t, 6000), 0, 0] })); await o.hunt.start(); await o.run(16000); assert.ok(far(o.hunt.at, [6000, 0, 0]) < 1e-6);
+});
+
+test('no answer: one is forgiven, several are not; a place at a star is no place in between', async () => {
+  let mute = false; const o = chase((t) => (mute ? null : { mode: 'ship', pc: [1, 2, 3] })); await o.hunt.start(); mute = true; await o.run(5000); assert.equal(o.hunt.lost, false); mute = false; await o.run(3000); mute = true; await o.run(6000); assert.equal(o.hunt.lost, false); await o.run(6000); assert.equal(o.hunt.lost, true);
+  assert.equal(await chase(() => null).hunt.start(), null); const h = chase(() => ({ mode: 'ship', star: 'Toliman' })); assert.equal((await h.hunt.start()).star, 'Toliman'); assert.equal(h.hunt.at, null);
+});
+
+test('who can be followed', async () => {
+  const know = { star: () => true, body: () => true, thing: () => true }, out = { id: 7, mode: 'ship', interstellar: true }; assert.equal(canPursue(out), true); assert.equal(canLocate(out, know), true); assert.equal(wayTo(out, know), null); assert.deepEqual(await resolveWay(out, know, null), { pursue: true });
+  for (const p of [null, { mode: 'away', interstellar: true }, { mode: 'ship', star: 'Sun' }, { mode: 'look' }]) assert.equal(canPursue(p), false);
+});

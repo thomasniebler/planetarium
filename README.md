@@ -372,7 +372,7 @@ the viewpoints and the settings wait behind *Menu*, and surfaces use smaller clo
 
 Only with a private link (`?live=` and a key, which the page then remembers), visitors on foot on the same world see each other: an astronaut or a rover, their ship, a rolled name, and gestures
 (keys 1 to 9). The page asks first; without a yes there is no connection. It then sends where one is in the universe, on a world also the heading, the
-ship's place and gestures, to a small service that keeps none of it ([server/README.md](server/README.md)). There is no free text.
+ship's place and gestures, to a small service that keeps none of it; places and gestures on a world reach only visitors within a few kilometres ([server/README.md](server/README.md)). There is no free text.
 
 - `src/net/place.js`: a place is a direction on the globe's map plus the height over the ground there, so it means the same in every visitor's own
   frame. `live.js` is the connection: ten places a second at most, others shown 0.2 s late so that they move evenly. `src/surface/others.js` draws them.
@@ -384,7 +384,9 @@ ship's place and gestures, to a small service that keeps none of it ([server/REA
 - **Their ships**: within 30 km another visitor's ship in flight is drawn at its true size, turned the way it flies, with its engines and in the right
   light (`src/galaxy/mates.js`). *Go there* flies up to it and stops 60 m away. Places in space count from the body a ship moves along with, so
   they fit on pages with different dates.
-- Not yet: following someone while they are between the stars (once they have arrived it works), bumping into each other, seeing each other's laser, gas giants (everyone has a platform). Whoever blows up a planet or changes gravity is in
+- **Following between the stars** (`src/net/pursuit.js`): *Follow* asks the service every 2.5 s where that ship is and flies after it, in between on as it was going, until it is
+  500 AU ahead. When it arrives at a star, the flight goes on to its side; if somebody leaves for the stars while one is still on the way to them, the flight turns after them. The service tells nobody else where a ship between the stars is.
+- Not yet: bumping into each other, seeing each other's laser, gas giants (everyone has a platform). Whoever blows up a planet or changes gravity is in
   a universe of their own. The date is each visitor's own, so the light can differ.
 
 ### Scripting API (for agents, and later multiplayer)
