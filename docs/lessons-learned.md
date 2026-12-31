@@ -691,3 +691,14 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Read the paper for contradictions too.** The article dates its pilot to summer 2023 and, once, to summer 2024. The page gives no year.
 - **One host for views of the same kind.** The second view out among the stars took over the first one's way in and out (`lookout` in `universe.js`) unchanged, with the camera limits it had already learnt (LL-81).
 - *Not covered:* the stars' own motion since the catalogues' epochs, a real graphics card, a real phone (only an emulated iPhone 15), frame rates, a headset.
+
+## 2026-12-31 · LL-85: Green walls, black panes and a laser that nobody held (Claude)
+
+- **What:** pictures from nine places were laid side by side to find what looks least real. Three things showed in nearly all of them: walls in the shade of Würzburg were green, windows were flat and dark, and the cutting laser floated in the air.
+- **Cause of the green:** the light thrown back by the ground used the raw colour from the globe's picture (0.22, 0.42, 0.14 on the test page), while the ground itself is painted with a corrected, much paler one (`natural()` in `terrain.js`). It also lay on the setts of the old town. `soilHere()` in `surface.js` now takes the painted colour, and paving where there is paving, checked once a second.
+- **Rooms without geometry:** the wall's shader looks through the pane into a box (interior mapping): walls, floor, ceiling, shelves, a door, pictures, a table or sofa. It runs only where a window is near enough to look in. In the evening the same room is lit by its own lamp.
+- **Panes mirror the picture of the sky that is there anyway** (`scene.environment`), with an edge of guessed houses in front of it. That picture is dimmed when it serves as light, so the mirror has to undo it (`uMirror`), or every pane stays black.
+- **The hand** is one skin from the creatures' modeller, made in a worker (`glove-skin.js`), since it took 0.4 s on the page.
+- **Trap: a picture of the surroundings made while drawing is switched off is black.** Our check script skips drawing to save time. A rebuild of the environment in those moments turned all shade black, which looked like a fault of the change. Have it rebuilt once with drawing on before the shot.
+- **Try a wall alone.** A test page with four walls and a made-up sky takes 10 s per try, the real town 90 s.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates. In software a picture of the old town took as long as before (8.3 s and 8.6 s, one run each, both at once).
