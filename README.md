@@ -238,6 +238,9 @@ or dwarf planet – and on to other stars and land on their planets too.
   On the streets hover pods, delivery vans and buses (`city-streets.js`, invented): they circle a few blocks turning only right, or run from plaza to plaza over the bridge, follow the clock, so that
   everybody sees the same cars at the same time, and stop for whoever stands in the road. The rover can ram them (`planetarium.act('ram')`), as around Würzburg.
   **E** at the glass tube beside a landmark takes the lift to a platform at 300 m (`planetarium.act('lift')`), and whoever falls into a canal can call the rescue there.
+  Every borough has a **spaceport** beside its plaza (`src/surface/port*.js`), a star on the map: walk in through the front door, no loading in between. A hall with a departure
+  board, passport control, a bar, and a gallery up the ramp with a view of the parked ships. **E** (or the button on a phone) orders, reads and talks. The stars on the board and their
+  distances are real, and picking one takes your ship there; the port and its flights are invented. `planetarium.spaceport()` tells what is there, `spaceport(true)` goes to one.
   Everything follows from the planet's seed, so all visitors see the same city; ships come down on the plaza of the borough they fly to, invited visitors too.
   The facts panel shows how far and in which direction the ship is, and where you are; **B** calls the ship and it lands close by (invented, like its opinion of its parking).
 - **On the ground**: real gravity (from mass and radius), temperature and air

@@ -46,6 +46,12 @@ export const GUIDES = {
     { say: () => 'Sit back. The ship flies there and lands by itself, which takes a minute or two.', done: (s) => !!s.onSurface },
     { say: (t) => (t ? 'Go and look for somebody. Tap Talk when you are close.' : 'Go and look for somebody. Press E when you are close.'), way: (s) => nearest(s, 'sage', 'alien'), done: (s) => s.had('talk') }],
   end: 'First contact. It went better than in most films.' },
+  spaceport: { title: 'The spaceport', here: (s) => s.course || s.system !== 'Sun' || s.t < 5, steps: [
+    { say: () => 'Sit back. The ship flies to a city world and lands by itself, which takes a minute or two.', done: (s) => !!s.onSurface },
+    { say: () => 'Walk to the building with the coloured roof and the tower, and go in through the front door.', way: (s) => nearest(s, 'spaceport'), done: (s) => !!s.spaceport?.room },
+    { say: (t) => `The bar is through the door on the left. Order something at the counter: ${t ? 'tap Order' : 'press E'}.`, done: (s) => s.had('spaceport', (e) => e.what === 'drink') },
+    { say: (t) => `Back in the hall, stand under the departure board. ${t ? 'Tap Read' : 'Press E'} and pick a star. Or stay for another one.`, done: (s) => s.had('spaceport', (e) => e.what === 'depart') }],
+  end: 'You have caught your flight. Your luggage has caught another one.' },
   alps: { title: 'Grossglockner', here: (s) => s.onSurface === 'Earth', steps: [
     intoRover,
     { say: () => 'Up to the cross on the summit. The rover climbs further than you would think.', way: (s) => s.at?.summit ?? null, done: (s) => s.had('summit') || s.at?.summit?.distM < 25 }],

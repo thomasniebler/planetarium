@@ -723,7 +723,18 @@ Frontier caught constructor failures but sent the request outside the try block.
 - *Measured* (headless Chromium, 4 cores, median not taken, mean of 200 steps): 0.35 ms a picture for 195 cars on low, 1.2 to 1.3 ms for 1,190 on high; drawing not included.
 - *Not covered:* a real graphics card, a real phone, a headset, two real visitors side by side.
 
-## 2026-12-31 · LL-88: Say where one is only to those who can see it (Claude)
+## 2026-12-31 · LL-88: A house one can walk into (Claude)
+
+- **What:** a spaceport with four rooms on every borough of the city worlds (#68). The first building here with an inside, two storeys and a ramp.
+- **One plan, many readers.** Walls, floors and furniture are boxes in one file without graphics. The model, the collision, the rover, the laser and the tests read the same boxes, so a test can walk through the house in Node. It did so before anything had been drawn.
+- **Test the walls with strides, not with steps.** At 10 pictures a second somebody who runs covers more than a wall's thickness between two pictures. The collision therefore goes along the way in pieces of 12 cm. The test throws 4,000 random strides of up to 6 m at the walls.
+- **A test that walks like a visitor finds the furniture.** The route from the front door to the bar was blocked by a bench. No single check of floors or walls would have said so.
+- **Bake lamps into corners.** 60 lamps as real lights would be out of reach on a phone. Summed up per corner, once, they cost a multiplication, and the rooms look the same on both graphics levels. Divide by the exposure, or the lamps glow at night like suns.
+- **Borrowed models need the light of the room.** The people in there are the ones from the plaza, whose skin only knows sun and sky. At night they were black in a bright bar until their material got a term for indoors.
+- **Cost,** software renderer, 480 × 300, with the port against without: low graphics in the hall 92 / 68 draw calls, 686,000 / 555,000 triangles, 140 / 111 ms per picture; normal graphics, shadows and reflections included, 254 / 200 calls, 6.2 / 5.3 million triangles, 1,420 / 1,089 ms. A real graphics card will differ.
+- *Not covered:* a real graphics card, a real phone (only an emulated iPhone 13), frame rates there, a headset, and visitors meeting inside the port.
+
+## 2026-12-31 · LL-89: Say where one is only to those who can see it (Claude)
 
 - **What:** places and gestures on a world go only to visitors in view (#105), no longer to the whole room.
 - **Measure from the receiver, with the receiver's radius.** A shared radius per room would let whoever comes first make everybody else blind. This way a wrong value spoils only one's own view.
@@ -732,7 +743,7 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Benchmark the case that does not gain, too.** Distributed visitors went from 0.43 MB/s to none, a crowd in one place stayed at 3.2 MB/s. The second number decides the limits.
 - *Not covered:* two real devices, WAN and proxy.
 
-## 2026-12-31 · LL-89: Following a ship that nobody may see (Claude)
+## 2026-12-31 · LL-90: Following a ship that nobody may see (Claude)
 
 - **What:** *Follow* for visitors between the stars (#91).
 - **Ask instead of broadcast.** The service still tells nobody where such a ship is. Only whoever follows it asks, every 2.5 s, and the page fills the gaps by letting it fly on as before, never further than to the next answer. In the test the guess was at most 0.25 pc off for a ship that covers 2.5 pc between two answers.
