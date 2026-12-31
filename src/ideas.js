@@ -27,6 +27,7 @@ export const IDEAS = [
   { id: 'sun', title: 'Watch the Sun grow old', text: 'Seven billion years in one slider. Bring sunscreen.', kind: 'computed, not measured' },
   { id: 'bench', title: 'See the last star go out', text: 'There is a bench at the end of time. And a light switch.', kind: 'real stars, invented bench' },
   { id: 'antisolar', title: 'Find out who is watching', text: 'From these stars, the Earth crosses the Sun. Somebody listened for a hello. So far: nothing.', kind: 'measured stars, a real search' },
+  { id: 'aquarium', title: 'Watch an aquarium of agents', text: 'Too little of everything, no goal, and nobody in charge. They gossip about each other. Do not knock on the glass.', kind: 'invented, every run is written down' },
   { id: 'frontier', title: 'Explore a lost ring', text: 'Three wrecks to scan. The warranty has expired.', kind: 'invented' },
 ];
 
