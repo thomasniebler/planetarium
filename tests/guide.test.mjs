@@ -43,3 +43,8 @@ test('an expedition given up in the middle takes its guide along', () => {
     for (let i = 0; i < 6; i++) n = g.step(on({ expedition: null }), 1); assert.equal(n, null); assert.equal(g.id, null);
   }
 });
+test('the expedition offers to turn to the world whose name it asks for, but only on board', () => {
+  const g = createSteps(); g.start('expedition'); const on = { expedition: { on: true, bag: { n: 0 }, aboard: { n: 0 } }, near: 'Earth' };
+  assert.deepEqual(g.step({ ...on, mode: 'ship-local', onSurface: null, altKm: 25000 }, 0.3).go, ['Turn to Mars', 'aim:Mars']);
+  assert.equal(g.step({ ...on, mode: 'ship-interstellar', onSurface: null, altKm: null }, 0.3).go, null);
+});

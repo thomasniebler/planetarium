@@ -89,3 +89,13 @@ test('the rover learns of another ship at once', async (t) => {
   const { surface: s } = await surfaceForTest(t), { car } = s._debug, again = car.again; let told = 0; car.again = () => { told++; again(); };
   s.enter(structuredClone(SPECS.mars)); run(s, 0.1); told = 0; const { chooseShip } = await import('../src/surface/gliders.js'); chooseShip('halcyon'); assert.equal(told, 1); chooseShip('rocket'); assert.equal(told, 2); s.leave();
 });
+test('on foot: the rover is something to walk round, not into, and walkTo() finds the way past it', async (t) => {
+  const { surface: s } = await surfaceForTest(t), S = s._debug.state, car = s._debug.car, spec = structuredClone(SPECS.mars); s.enter(spec); run(s, 1);
+  const phys = car._debug.W.phys, c = phys.state.p, f = phys.axes().fwd, side = [-f[2], f[0]], ship = sceneOf(s).children.filter((o) => o.isGroup)[1].position;
+  // side-on, between two of the circles it is kept clear by, with the ship straight behind it
+  const at = (off, along) => [c[0] + off * side[0] + along * f[0], c[2] + off * side[1] + along * f[2]]; [S.pos.x, S.pos.z] = at(6, 0.6); [ship.x, ship.z] = at(-22, 0.6);
+  S.pos.y = S.hf.H(S.pos.x, S.pos.z);
+  assert.ok(s.walkTo('ship')); let near = Infinity; run(s, 40, () => { near = Math.min(near, car.dist(S.pos)); });
+  assert.ok(near > 1.85, `${near.toFixed(2)} m from its middle: one's head would be between the bars`);
+  assert.ok(Math.hypot(S.pos.x - ship.x, S.pos.z - ship.z) < 6, `still ${Math.hypot(S.pos.x - ship.x, S.pos.z - ship.z).toFixed(1)} m from the ship`);
+});

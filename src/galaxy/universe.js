@@ -52,7 +52,7 @@ import { pickPoint, projector } from './picking.js';
 import { createPickCard, originOf } from './pick-card.js';
 import { ageGyr, temperatureK, epoch, blackBodyRGB } from './cosmology.js';
 import { createBlackHole, SGR_A, hoverDilation, shadowAngle } from './blackhole.js';
-import { lookback, brightnessWords } from './timetravel.js';
+import { lookback, travelYears, brightnessWords } from './timetravel.js';
 import { createSound, PULSARS } from './sound.js';
 import { createMusic } from '../music/player.js';
 import { MUSIC, licenceUrl } from '../music/tracks.js';
@@ -1609,7 +1609,7 @@ const HELP_LOCAL = 'W / S: faster / slower · drag: steer · click a name: turn 
 let shipInfo = null;
 const fmtYears = (y) => (y < 60 / 3.15576e7 ? `${(y * 3.15576e7).toPrecision(2)} seconds` : y < 3600 / 3.15576e7 ? `${(y * 525960).toFixed(1)} minutes` : y < 1 / 365.25 ? `${(y * 8766).toFixed(1)} hours` : y < 1 ? `${(y * 365.25).toFixed(1)} days` : y < 1e4 ? `${y.toFixed(y < 100 ? 2 : 0)} years`
   : y < 1e6 ? `${(y / 1e3).toFixed(1)} thousand years` : y < 1e9 ? `${(y / 1e6).toFixed(2)} million years` : `${(y / 1e9).toFixed(2)} billion years`);
-const fmtLy = (l) => (l < 1e-9 ? `${Math.round(l * 9.4607e12).toLocaleString('en')} km` : l < 1.58e-6 ? `${(l * 9.4607e6).toPrecision(3)} million km` : l < 0.1 ? `${l * 63241 < 100 ? (l * 63241).toPrecision(3) : (l * 63241).toFixed(0)} AU` : l < 1e3 ? `${l.toFixed(l < 100 ? 2 : 0)} light-years` : l < 1e6 ? `${(l / 1e3).toFixed(1)} thousand light-years` : `${(l / 1e6).toFixed(2)} million light-years`);
+const fmtLy = (l) => (l < 1e-9 ? `${Math.round(l * 9.4607e12).toLocaleString('en')} km` : l < 1.58e-6 ? `${(l * 9.4607e6).toPrecision(3)} million km` : l < 0.1 ? `${l * 63241 < 100 ? (l * 63241).toPrecision(3) : (l * 63241).toFixed(0)} AU` : l < 1e3 ? `${l.toFixed(l < 100 ? 2 : 0)} light-years` : l < 1e6 ? `${(l / 1e3).toFixed(1)} thousand light-years` : l < 1e9 ? `${(l / 1e6).toFixed(2)} million light-years` : `${(l / 1e9).toFixed(2)} billion light-years`);
 const nines = (b) => { const n = Math.floor(-Math.log10(1 - b)); return n > 14 ? '1 − 10⁻¹⁵' : b.toFixed(Math.max(3, n + 2)); };
 const fmtSpeed = (i) => (i.warp ? `${i.c < 100 ? i.c.toFixed(1) : i.c < 1e6 ? Math.round(i.c).toLocaleString('en') : i.c.toExponential(1)} c` : `${i.beta < 0.99 ? i.beta.toFixed(3) : i.gamma > 1e5 ? `(1 − ${(0.5 / (i.gamma * i.gamma)).toExponential(1)})` : nines(i.beta)} c`);
 const meter = fpsMeter();
@@ -1737,7 +1737,7 @@ function lightFacts() {
       const d = sky.world(realFocus, tmpA).distanceTo(sight.on ? sunWorld : camera.position) / LY_KPC;
       if (d > 0.5) list.push([`Light from ${realFocus.name}`, `left ${fmtYears(d)} ago: you see it as it was ${d < 12000 ? 'in ' : ''}${lookback(d).when}`]);
     }
-    if (camLy > 0.5) { const l = lookback(camLy); list.push(['Earth, seen from here', `${l.when}: ${l.what}`]); }
+    if (camLy > 0.5) { const l = lookback(travelYears(camLy)); list.push(['Earth, seen from here', `${l.when}: ${l.what}`]); }
   }
   let html = list.length ? rows(list) : '';
   if (holeInfo && holeInfo.r < 3e4 && !sight.on) {
@@ -2730,6 +2730,7 @@ function leaveSurface() {
   onSurface = null; endDescent();
   labelRoot.style.display = params.labels ? '' : 'none';
   document.body.classList.remove('surface');
+  showMode();                                       // (also for whoever goes straight to the planets: the buttons and the line of keys below)
   return where;
 }
 function unpack() { carrying = [...surface.inventory]; if (surface.tally) Object.assign(tally, surface.tally); }
@@ -3575,7 +3576,7 @@ const { api, emit: emitApi } = createApi(leavingFirst({
 window.planetarium = api;
 // Hints for the first steps of whatever one has picked (src/guide.js)
 const guide = createGuide({ root: document.getElementById('guide'), host: {
-  touch: () => !!touch?.on, ideas: () => ideas.show(), go: (what) => { if (what === 'mars') marsOnFoot(sunnyMars); },
+  touch: () => !!touch?.on, ideas: () => ideas.show(), go: (what) => { if (what === 'mars') marsOnFoot(sunnyMars); else if (what.startsWith('aim:')) api.aim(what.slice(4)); },
   where: () => ({ ...api.where(), nearby: onSurface && surface?.active ? surface.nearby(3000) : null, sun: sunLife(), eclipse: moonChase.info(), wayTo: (p) => (onSurface && surface?.active ? surface.wayTo(onMap(p.lat, p.lon)) : null) }),
 } });
 for (const type of ['conquest', 'decree', 'talk', 'jump', 'summit', 'fling', 'impact', 'collision', 'expedition', 'slowlight-camera', 'slowflash', 'tube', 'backstage']) api.on(type, (e) => guide.event(e));
@@ -3615,7 +3616,7 @@ const IDEA = {
   eclipse: () => moonChase.start('Luxor 2027'),
   aliens: () => { const f = findLife(); if (!f) { toast('The neighbours are not in the catalogue yet. Try again in a moment.'); return; } visit(f.it.name, f.worlds[0].planet); },
   alps: () => toMountains(),
-  terraform: () => { toMars(); terraform(1000); },
+  terraform: () => { toMars(); solar.params.speedExp = -1.2; terraform(1000); },        // (at the usual five days a second Mars goes round the Sun meanwhile, and the camera is left with its night side)
   oops: () => oops(true),
   histories: () => { setShip(true); besideBody(solar.EARTH, 1.45, 0.5); histories.toggle(); },
   sun: () => sunLife(true),

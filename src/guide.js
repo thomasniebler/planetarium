@@ -8,6 +8,8 @@ export const arrowAt = (deg) => '↑↗→↘↓↙←↖'[((Math.round(deg / 45
 export const farText = (m) => (m < 1000 ? `${Math.max(1, Math.round(m / (m < 100 ? 1 : 10)) * (m < 100 ? 1 : 10))} m` : `${(m / 1000).toFixed(1)} km`);
 
 const away = (s) => !!s.onSurface && s.onSurface !== 'Earth';
+// a name can only be picked while it is in the picture: this turns the ship to it
+const turnTo = (name) => (s) => (s.mode === 'ship-local' ? [`Turn to ${name}`, `aim:${name}`] : null);
 const nearest = (s, ...whats) => (s.nearby ?? []).filter((n) => whats.includes(n.what)).sort((a, b) => a.distM - b.distM)[0] ?? null;
 const drives = (s) => !!s.rover?.driving;
 const toRover = (s) => (s.rover && !drives(s) ? nearest(s, 'rover') : null);
@@ -16,7 +18,8 @@ const toBridge = (s) => s.wayTo?.(BRIDGE) ?? null, atBridge = (s) => (toBridge(s
 
 // s: planetarium.where() with everything near by, { wayTo(place), sun, eclipse } from the page, and { t: seconds into this step,
 // had(type, test): has that happened since the step began }
-// here(s): still at it? · say(t): what to do, t: by touch · way(s): { distM, bearingDeg } · done(s) · go: [label, what the page does]
+// here(s): still at it? · say(t): what to do, t: by touch · way(s): { distM, bearingDeg } · done(s) · go: [label, what the page does], or go(s) for one
+// that is not always offered
 export const GUIDES = {
   wuerzburg: { title: 'Würzburg', here: (s) => s.onSurface === 'Earth', steps: [
     { say: (t) => (t ? 'Drag on the left to walk. Go to somebody and tap Talk.' : 'Walk with W A S D, look with the mouse. Go to somebody and press E.'), way: (s) => nearest(s, 'person'), done: (s) => s.had('talk') || drives(s) || atBridge(s) },
@@ -94,12 +97,12 @@ export const GUIDES = {
   end: 'Now you know how it is made. The way out is the tear. Leave the lever as you like it.' },
   // the first time anybody sets out (src/game/expedition.js)
   expedition: { title: 'First expedition', here: (s) => !!s.expedition?.on, steps: [
-    { say: (t) => (t ? 'Pick a world: tap the name Mars, then Fly there.' : 'Pick a world: click the name Mars, then press J.'), done: (s) => away(s) || (s.near !== 'Earth' && s.near !== 'Moon' && s.altKm < 40000) },
+    { say: (t) => (t ? 'Pick a world: tap the name Mars, then Fly there.' : 'Pick a world: click the name Mars, then press J.'), go: turnTo('Mars'), done: (s) => away(s) || (s.near !== 'Earth' && s.near !== 'Moon' && s.altKm < 40000) },
     { say: (t) => (t ? 'Tap Land. The ship does the rest.' : 'Press L to land. The ship does the rest.'), done: away },
     { say: (t) => (t ? 'Tap Scan. It shows what lies around here.' : 'Press X to scan. It shows what lies around here.'), done: (s) => away(s) && (!!nearest(s, 'find', 'ruin') || s.expedition?.bag?.n > 0 || s.had('expedition', (e) => e.what === 'find')) },
     { say: (t) => (t ? 'Follow the light to a find and tap Pick up.' : 'Follow the light to a find and press E.'), way: (s) => nearest(s, 'find', 'ruin'), done: (s) => s.expedition?.bag?.n > 0 || s.expedition?.aboard?.n > 0 },
     { say: () => 'Take more, or go back. The ship refills your air and keeps the finds.', way: (s) => s.at?.ship ?? null, done: (s) => s.expedition?.aboard?.n > 0 },
-    { say: (t) => (t ? 'Now home: Take off, tap the name Earth, then Land.' : 'Now home: T takes off, click the name Earth, then press L.'), done: (s) => s.had('expedition', (e) => e.what === 'home') }],
+    { say: (t) => (t ? 'Now home: Take off, tap the name Earth, then Land.' : 'Now home: T takes off, click the name Earth, then press L.'), go: turnTo('Earth'), done: (s) => s.had('expedition', (e) => e.what === 'home') }],
   end: null },
 };
 
@@ -120,7 +123,7 @@ export function createSteps({ touch = () => false } = {}) {
       if (!finished) { if (g.here(s)) { seen = true; lost = 0; } else if (seen && (lost += dt) > LOST) { stop(); return null; } }
       if (!seen && !finished) { if (t > 90) stop(); return null; }                       // still loading
       if (finished) { k++; t = 0; log = []; if (k === g.steps.length) { if (!g.end) { stop(); return null; } over = FAREWELL; return this.step(where, 0); } }
-      const now = g.steps[k]; return { title: g.title, step: k + 1, of: g.steps.length, text: now.say(touch()), way: now.way?.(s) ?? null, go: now.go ?? null };
+      const now = g.steps[k]; return { title: g.title, step: k + 1, of: g.steps.length, text: now.say(touch()), way: now.way?.(s) ?? null, go: (typeof now.go === 'function' ? now.go(s) : now.go) ?? null };
     },
   };
 }

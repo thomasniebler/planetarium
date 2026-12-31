@@ -334,7 +334,7 @@ body.touch:is([data-touch=walk], [data-touch=drive], [data-touch=ship], [data-to
 body.touch:is([data-touch=walk], [data-touch=drive], [data-touch=ship], [data-touch=low], [data-touch=lander]):not(.menu) .lil-gui.root { display: none; }
 body.touch.menu .lil-gui.root { top: auto; bottom: 0; right: 0; left: auto; max-height: 55vh; z-index: 6; }
 body.touch.menu :is(#touch, #car-gauge) { visibility: hidden; }
-body.touch.menu nav.scenes button:not([aria-pressed=true]) { background: rgba(8,12,20,.66); color: #fff; }
+body.touch.menu nav.scenes button:not([aria-pressed=true], .ideas-button) { background: rgba(8,12,20,.66); color: #fff; }
 /* the speedometer makes room for the thumb */
 body.touch #car-gauge { right: max(8px, env(safe-area-inset-right)) !important; bottom: auto !important; top: 44px; transform: scale(.66); transform-origin: top right; }
 body.touch:is([data-touch=walk], [data-touch=drive], [data-touch=ship], [data-touch=low], [data-touch=lander]) #dock { bottom: 200px; max-height: calc(100vh - 350px); overflow: hidden; }
@@ -392,6 +392,7 @@ body.surface #beacon-status { display: none; }
 @media (max-width: 960px) { #eclipse-card { right: 12px; top: 112px; } }
 body.touch #eclipse-card { right: auto; left: max(12px, env(safe-area-inset-left)); top: calc(max(10px, env(safe-area-inset-top)) + 92px); width: min(232px, 58vw); }
 body.touch #eclipse-card button { padding: 8px 11px; }
+@media (max-width: 700px) { body.touch:has(#eclipse-card:not([hidden], .ground)) #event { display: none; } }      /* it would run behind the card, which says the same */
 body.touch.menu #eclipse-card { visibility: hidden; }
 /* on the ground of a phone the sky stays free: a flat bar above the stick and the buttons */
 body.touch #eclipse-card.ground { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 178px); width: auto; max-width: calc(100vw - 24px); padding: 6px 8px 8px; }
@@ -485,6 +486,7 @@ body.realities #dock :is(#gravity, .facts, #credits, #curve, #oops, #table-butto
 :is(#lateral, #histories) button:disabled { opacity: .45; cursor: default; }
 /* the tree of histories (src/galaxy/history-panel.js) */
 #histories { border-color: var(--c, #c79bff); }
+body:not(.touch).histories #event { display: none; }      /* (it would run behind the panel) */
 #histories .lat-text { min-height: 84px; }
 #histories .cause { color: var(--c); }
 #histories svg { display: block; width: 100%; margin-top: 4px; touch-action: manipulation; }
@@ -534,10 +536,13 @@ body.realities #dock :is(#gravity, .facts, #credits, #curve, #oops, #table-butto
 #terraform button:disabled { opacity: .45; cursor: default; }
 #terraform summary { cursor: pointer; margin-top: 8px; }
 #terraform p { margin: 4px 0; }
+/* the planet stands in the middle and is what one wants to see: beside it, or on a phone below it, where the other buttons are not needed meanwhile */
+body:not(.touch, .surface) #terraform { left: auto; right: calc(14px + var(--side)); top: 64px; bottom: auto; transform: none; }
+body.touch[data-touch=space]:has(#terraform:not([hidden])) :is(#touch, #oops, #table-buttons) { display: none; }
 body.surface #terraform { bottom: 72px; }
 body.touch.surface #terraform { top: calc(max(10px, env(safe-area-inset-top)) + 92px); bottom: auto; left: max(12px, env(safe-area-inset-left)); transform: none; }
-@media (max-width: 700px) { body.touch:not(.surface) #terraform { bottom: 168px; } body.touch.surface #terraform .tf-body { width: calc(100vw - 156px); } body.touch.surface #terraform details { display: none; } }
-@media (max-height: 500px) { #terraform details { display: none; } }
+@media (max-width: 700px) { body.touch:not(.surface) #terraform { bottom: 168px; } body.touch[data-touch=space]:not(.surface) #terraform { bottom: max(12px, env(safe-area-inset-bottom)); } body.touch.surface #terraform .tf-body { width: calc(100vw - 156px); } body.touch.surface #terraform details { display: none; } }
+@media (max-height: 500px) { #terraform details { display: none; } body.touch[data-touch=space] #terraform { left: auto; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); transform: none; } }
 /* white, while the ground is built anew */
 #steam { position: fixed; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(#fff, #dfeaf0); opacity: 0; transition: opacity .7s; }
 #steam.on { opacity: 1; }
@@ -719,7 +724,7 @@ body.low :is(#flight-controls, #gravity, #facts, #help, #terraform, #crosshair, 
 #trip-gauge s[data-is=mind] { background: #ffd166; } #trip-gauge s[data-is=bad] { background: #ff6a55; }
 #trip-gauge i { position: absolute; top: -3px; width: 2px; height: 14px; margin-left: -1px; background: #fff; }
 #trip-gauge p { margin: 3px 0 0; font-size: 12px; line-height: 1.3; color: #d3deec; } #trip-gauge p[data-is=bad] { color: #ff8674; }
-body:not(.touch):has(#trip-gauge:not([hidden])) :is(#speed, #event) { max-width: calc(100vw - 360px - var(--side)); }        /* (long sentences wrap beside the gauge) */
+body:not(.touch):is(:has(#trip-gauge:not([hidden])), :has(#eclipse-card:not([hidden])), :has(#terraform:not([hidden]))) :is(#speed, #event) { max-width: calc(100vw - 360px - var(--side)); }        /* (long sentences wrap beside the gauge) */
 #xp-dark { position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 18%, rgba(2,4,10,.96) 82%); transition: opacity .3s; }
 body.expedition :is(#terraform, #oops, #table-buttons) { display: none !important; }
 :is(#expedition, #empire) { position: fixed; z-index: 31; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(620px, calc(100vw - 24px)); max-height: min(88vh, 760px); max-height: min(88dvh, 760px); overflow-y: auto; overscroll-behavior: contain; background: #0d1422; border: 1px solid #3b5a7c; border-radius: 14px; color: var(--ink); }
@@ -815,10 +820,11 @@ body.touch #guide .gd-close { width: 44px; height: 44px; } body.touch #guide { p
   #guide .gd-text { font-size: 13px; }
 }
 /* some ideas have a card of their own in that corner */
-body:not(.touch):has(#pizza:not([hidden])):not(.surface) #guide { position: fixed; top: 58px; right: calc(16px + var(--side)); margin: 0; }
+body:not(.touch, .surface):is(:has(#pizza:not([hidden])), .sun-life, .histories) #guide { position: fixed; z-index: 5; width: 340px; top: 72px; right: calc(16px + var(--side)); margin: 0; }
 @media (max-width: 700px) { body.touch:has(#pizza:not([hidden])):not(.surface) #guide { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 258px); left: 12px; margin: 0; }
   body.touch:has(#eclipse-card:not([hidden], .ground)) #guide { position: fixed; bottom: 180px; left: 12px; width: min(300px, 74vw); margin: 0; }
   body.histories #guide { position: fixed; z-index: 6; top: calc(max(10px, env(safe-area-inset-top)) + 222px); left: 12px; margin: 0; }
+  body.touch.surface:has(#trip-gauge:not([hidden])) #top { z-index: 6; } body.touch.surface:has(#trip-gauge:not([hidden])) #event { background: #0a0f19; }      /* a long message lies over the gauge for its few seconds, not under it */
   body.touch:has(#trip-gauge:not([hidden])) #guide { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 176px); left: max(10px, env(safe-area-inset-left)); width: min(300px, calc(100vw - 156px)); margin: 0; } }
 @media (max-height: 500px) { #guide { width: min(270px, 100%); } body.touch:has(#pizza:not([hidden])):not(.surface) #guide { margin-left: 84px; } }
 @media (max-width: 700px) { body.touch.cat:has(#guide:not([hidden])) #top :is(#speed, #event) { display: none; } body.touch.cat #guide { margin-top: 22px; } }      /* her face stays free */
@@ -841,4 +847,16 @@ body.glass:not(.glass-far) #labels { visibility: hidden; }
 @media (max-height: 500px) { .glass-card { left: max(12px, env(safe-area-inset-left)); transform: none; width: 330px; grid-template-columns: 1fr; } .glass-card .glass-help { display: none; } }
 @media (min-width: 1000px) { body.ship #facts { max-width: calc(50vw - 316px); } }      /* beside the ship's buttons */
 /* on board as well: the ship comes down through bright skies */
-body.ship nav.scenes button:not([aria-pressed=true], .ideas-button) { color: var(--ink); background: rgba(8,12,20,.62); } body.ship :is(#top .sub, .facts td:first-child, #help) { color: var(--ink); text-shadow: 0 1px 3px #000, 0 0 5px rgba(0,0,0,.8); }
+body:not(.surface) nav.scenes button:not([aria-pressed=true], .ideas-button) { color: var(--ink); background: rgba(8,12,20,.8); }      /* (names of stars pass behind them) */
+body.ship :is(#top .sub, .facts td:first-child, #help) { color: var(--ink); text-shadow: 0 1px 3px #000, 0 0 5px rgba(0,0,0,.8); }
+
+/* a phone held sideways: little height, so what is in the way goes, and what one is asked to press is there without scrolling */
+@media (max-height: 500px) {
+  #dock .nb-card { max-height: calc(100dvh - 172px); } #dock .nb-card header { float: right; } #dock .nb-card :is(h3, .nb-when + dl) { display: none; } #dock .nb-card details dl { display: grid; } #dock .nb-card .nb-row { margin: 4px 0; }
+  body.touch.collision #guide { width: min(380px, 52vw); }
+  body.touch #terraform .tf-body { width: min(256px, 36vw); padding: 8px 12px; }
+  body.touch.histories #guide { position: fixed; top: 58px; right: max(12px, env(safe-area-inset-right)); margin: 0; } body.touch.histories #event { display: none; }
+  body.touch #eclipse-card:not(.ground) { top: 56px; left: auto; right: max(12px, env(safe-area-inset-right)); width: min(214px, 30vw); }
+  body.touch[data-touch=space]:has(#eclipse-card:not([hidden], .ground)) :is(#touch, #table-buttons, #event) { display: none; }
+  body.touch:has(#slowlight:not([hidden])) #top .sub { max-width: max(284px, 34vw - 20px); }
+}
