@@ -760,3 +760,15 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **A new use of old data is a new question.** The consent said one may be asked for a place once. Asking again and again is more, so the text says it and an earlier yes no longer counts.
 - *Checked* with two pages and the real service on one machine: from the Sun after a ship to Vega and up to its side; a stop between the stars; a turn back to the Sun.
 - *Not covered:* two real devices, the real proxy, several followers at once.
+
+## 2026-12-31 · LL-91: Playing 1.0 to the end (Claude)
+
+- **What:** all 23 ideas were started on the live version's code as a visitor would, on a computer (1280 × 720) and as an emulated iPhone held upright; twelve of them also held sideways. Nine were played on past their first hint. No error in the console, but a dozen things in the way.
+- **A hint may only name what is in the picture.** "Tap the name Mars" was the first step of the first expedition, and the ship looked at the Earth, with Mars behind it. The hint now has a button that turns the ship (`turnTo` in `src/guide.js`).
+- **What one is told to watch must be visible for as long as it takes.** "Watch the seas fill" had the panel in front of Mars. And at five days a second Mars goes a fifth of its way round the Sun in that half minute, while the camera stays: it ended on the night side. The clock now runs at an hour and a half a second there.
+- **Panels are tried alone, hints come later.** The hint card lay under the panels of the old Sun and the other histories, at 720 pixels of height. A phone held sideways had "Tap No!" with the button below the edge.
+- **Light travel time is not distance.** At the edge of the universe the page said the Earth was seen "36.53 billion years ago", older than the universe. `travelYears()` in `src/galaxy/timetravel.js` turns the distance of today into the time the light took, and says so where none has arrived yet.
+- **Whoever leaves a mode says so.** Going from the ground straight to the planets left "On foot" lit and the line of keys empty, since only the ways back into the ship called `showMode()`.
+- **A retry must not buy its own time.** The first way round an obstacle for `walkTo()` added more seconds per try than a try took, so a walk that cannot arrive never ended. The Codex review found it, a test now holds the walker in place and waits for the end.
+- **Trick: play faster than real time.** Replace `renderer.render` by an empty function, call `__dbg.frame()` in steps of 50 ms, put it back for the picture. Ten seconds of play took about three on four cores without a graphics card. Beware: what the page paints once with the renderer (maps, surroundings) stays empty if it falls into that time.
+- *Not covered:* a real phone, a real graphics card, a headset, sound, frame rates, several visitors.

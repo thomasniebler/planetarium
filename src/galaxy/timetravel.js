@@ -2,6 +2,9 @@
 //  - looking at something far away is looking into its past, and whoever looks back at Earth from there sees ours;
 //  - a supernova is seen at each place only when its light gets there.
 
+import { ageGyr, comovingMpc } from './cosmology.js';
+
+const MPC_LY = 3.26156e6;
 // What an observer `years` light-years away sees on Earth right now: [from this many years ago, what happens there].
 // Each entry holds until the next one begins.
 const EPOCHS = [
@@ -60,7 +63,17 @@ const EPOCHS = [
   [4.5e9, 'the Earth is forming'],
   [4.6e9, 'there is no Sun and no Earth yet'],
 ];
+// Across the universe the way light has come is shorter than the distance of today, because space has grown meanwhile:
+// distance today in light-years → years the light was on its way; Infinity where none has arrived yet.
+let far = null;
+export function travelYears(distance) {
+  if (distance < 1e8) return distance;                                                       // (less than half a percent apart)
+  far ??= Array.from({ length: 121 }, (_, k) => { const z = 10 ** (-2.5 + k * 0.055), a = 1 / (1 + z); return [comovingMpc(z) * MPC_LY, (ageGyr(1) - ageGyr(a)) * 1e9]; });
+  let k = far.findIndex(([d]) => d >= distance); if (k < 0) return Infinity; k = Math.max(1, k);
+  const [a, ta] = far[k - 1], [b, tb] = far[k]; return ta + (tb - ta) * (distance - a) / (b - a);
+}
 export function lookback(years, nowYear = new Date().getUTCFullYear()) {
+  if (years === Infinity) return { when: 'not at all', what: 'no light from there has had the time to get here' };
   let what = EPOCHS[0][1];
   for (const [y, text] of EPOCHS) if (years >= y) what = text;
   const yr = nowYear - years;
