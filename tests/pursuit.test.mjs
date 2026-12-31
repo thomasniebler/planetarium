@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAsking, createPursuit } from '../src/net/pursuit.js';
+import { findWay } from '../src/net/whereabouts.js';
 import { canLocate, canPursue, resolveWay, wayTo } from '../src/net/whereabouts.js';
 
 // somebody out there, asked by a page whose clock is `clock`; where(t): what the service would answer
@@ -38,4 +39,14 @@ test('X or a hand on the stick calls off a flight that still waits for an answer
   stars.hands = 0; asking.steered(stars); assert.ok(!wanted(), 'steered');
   wanted = asking.ask(); asking.drop(); assert.ok(!wanted(), 'X');
   wanted = asking.ask(); const again = asking.ask(); assert.ok(!wanted() && again(), 'only the last question counts');
+});
+
+test('whoever lands right after a question is still found: the next answer may take a second', async () => {
+  const know = { star: (n) => n === 'Sun', body: (s, n) => n === 'Mars' }, there = { id: 'a', mode: 'ground', star: 'Sun', near: 'Mars' };
+  const live = (nulls) => ({ asked: 0, async locate() { return this.asked++ < nulls ? null : { ...there, u: [1, 0, 0] }; } });
+  let waits = 0; const pause = async () => { waits++; }, slow = live(2);
+  assert.deepEqual(await findWay(() => there, know, slow, { pause }), { land: { host: 'Sun', name: 'Mars', u: [1, 0, 0] } }); assert.equal(waits, 2);
+  assert.equal(await findWay(() => there, know, live(99), { pause }), null, 'not for ever');
+  let wanted = true; const off = live(99); assert.equal(await findWay(() => there, know, off, { wanted: () => wanted, pause: async () => { wanted = false; } }), null); assert.equal(off.asked, 1, 'called off: no more questions');
+  const none = live(0); assert.equal(await findWay(() => undefined, know, none, { pause }), null); assert.equal(none.asked, 0, 'gone');
 });

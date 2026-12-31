@@ -44,6 +44,16 @@ export async function resolveWay(p, know, live) {
   const at=await live.locate(p.id);
   return at ? wayTo(at,know) : null;
 }
+// The same for somebody who has just been asked after: the service answers once a second at most, and never two questions at a time.
+// who(): what is known of them by now; wanted(): does anybody still want to know?
+export async function findWay(who, know, live, { wanted = () => true, tries = 4, pause = () => new Promise((r) => setTimeout(r, 1100)) } = {}) {
+  for (let i = 0; i < tries; i++) {
+    if (i) await pause();
+    const p = who(); if (!p || !wanted()) return null;
+    const way = await resolveWay(p, know, live); if (way) return way;
+  }
+  return null;
+}
 
 // Who shares one label: everybody on the same body, everybody at the same distant star; ships near by have their own
 export function groups(people, here) {

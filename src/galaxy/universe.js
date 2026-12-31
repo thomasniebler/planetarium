@@ -109,7 +109,7 @@ import { peopleOf } from '../surface/peoples.js';
 import { createVisitors } from '../net/visitors.js';
 import { EMOTES } from '../net/emotes.js';
 import { readInvitation, beside, roomOf, liveKey } from '../net/place.js';
-import { describe, wayTo, canLocate, canPursue, resolveWay } from '../net/whereabouts.js';
+import { describe, wayTo, canLocate, canPursue, findWay, resolveWay } from '../net/whereabouts.js';
 import { createAsking, createPursuit } from '../net/pursuit.js';
 import { createMap } from '../net/map.js';
 import { createMates, SEEN as MATE_SEEN } from './mates.js';
@@ -2388,7 +2388,8 @@ function hunting(p) {
   if (!p) return stop(`${name} is gone.`); if (p.mode === 'away' || p.mode === 'look') return stop(`${name} is no longer flying.`);
   if (!canPursue(p)) {      // arrived: the rest of the way is a flight like any other
     chasing = null; endTrip(true); if (craft.local) LL().pilot.aimFar(null); course = null; const n = trips, wanted = asking.ask();      // (the pilot's far aim reads the course)
-    resolveWay(p, knowPlaces, visitors.live).then((way) => { if (!wanted() || trips !== n || onSurface) return; if (way) followPlayer(way, p); else { setThrottle(0); toast(`${name} has arrived, but nobody here knows where.`, 6); } }); return;
+    const who = () => visitors.live.everyone.get(p.id), still = () => wanted() && trips === n && !onSurface;
+    findWay(who, knowPlaces, visitors.live, { wanted: still }).then((way) => { if (!still()) return; if (way && who()) followPlayer(way, who()); else { setThrottle(0); toast(`${name} has arrived, but nobody here knows where.`, 6); } }); return;
   }
   hunt.tick(); if (hunt.lost) return stop(`${name} is out of sight, and the meeting point does not know either.`);
   if (!chasing.told && !craft.local && course?.hunt && course.at(tmpA).distanceTo(camera.position) < 3 * BEHIND) { chasing.told = true; toast(`You are right behind ${name}, and that is where you stay. Steer or press X to leave.`, 7); }
