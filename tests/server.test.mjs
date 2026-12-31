@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
-import { createHash } from 'node:crypto';
 import { WebSocket } from 'ws';
 import { liveQuery } from '../server/protocol.js';
 import { createLive } from '../server/index.js';
@@ -9,7 +8,7 @@ import { createRooms, pose, roomName, rollName, ROOM_MAX } from '../server/rooms
 
 const ORIGIN = 'https://planetarium.test', AT = { u: [0, 0, 1], h: 12, yaw: 1, doing: 'walk' };
 async function house(t, options = {}) {
-  const live = createLive({ door: null, origins: [ORIGIN], tickMs: 20, ...options }), port = await live.listen(0, '127.0.0.1'), open = [];
+  const live = createLive({ origins: [ORIGIN], tickMs: 20, ...options }), port = await live.listen(0, '127.0.0.1'), open = [];
   t.after(async () => { for (const c of open) c.ws.terminate(); await live.close(); });
   // a visitor; next(t): the next message of that kind that has not been looked at yet
   const visit = (headers = {}, origin = ORIGIN, path = '/live') => new Promise((resolve, reject) => {
@@ -78,12 +77,10 @@ test('a room has room for so many', () => {
   assert.equal(got[ROOM_MAX].t, 'full'); assert.equal(got[ROOM_MAX - 1].players.length, ROOM_MAX - 1);
 });
 
-test('nobody gets in without the key from the private link, and that is how it is unless told otherwise', async (t) => {
-  const key = 'a-key_for-this-test', { port, visit } = await house(t, { door: createHash('sha256').update(key).digest('hex') });
-  for (const h of [{}, { 'sec-websocket-protocol': 'key.wrong-key' }, { 'sec-websocket-protocol': key }, { 'sec-websocket-protocol': 'key.' }]) await assert.rejects(visit(h), /401/);
-  const knock = (live, k) => new Promise((r) => { const ws = new WebSocket(liveQuery(`ws://127.0.0.1:${live}/live`), k ? [`key.${k}`] : [], { origin: ORIGIN }); ws.on('open', () => { ws.terminate(); r('in'); }); ws.on('error', () => r('out')); });
-  assert.equal(await knock(port, key), 'in'); assert.equal(await knock(port, null), 'out');
-  const live = createLive({ origins: [ORIGIN] }), other = await live.listen(0, '127.0.0.1'); t.after(() => live.close()); assert.equal(await knock(other, null), 'out'); assert.equal(await knock(other, key), 'out');
+test('everybody gets in without a key, a tab from the private days too, and 60 at most', async (t) => {
+  const { port, visit } = await house(t); for (let i = 0; i < 59; i++) await visit();
+  const old = new WebSocket(liveQuery(`ws://127.0.0.1:${port}/live`), ['key.an-old-key'], { origin: ORIGIN }); await new Promise((r, no) => { old.on('open', r); old.on('error', no); });
+  await assert.rejects(visit(), /503/); old.close(); await new Promise((r) => setTimeout(r, 50)); await visit();
 });
 
 test('optional capacity observer reports aggregate messages/bytes and tick times only', async t => {
@@ -99,7 +96,7 @@ test('optional capacity observer reports aggregate messages/bytes and tick times
   for (const key of ['connected','inBytes','outBytes','inMessages','outMessages','poseRecords','tickMs']) assert.ok(values.some(([k,v])=>k===key&&v>0),key);
 });
 
-test('protocol/world versions are required even with the open local door', async t => {
+test('protocol/world versions are required for everyone', async t => {
   const {port,visit}=await house(t);const good=await visit();assert.equal((await good.next('hi')).v,1);
   const knock=path=>new Promise((resolve,reject)=>{
     const ws=new WebSocket('ws://127.0.0.1:'+port+path,{origin:ORIGIN});

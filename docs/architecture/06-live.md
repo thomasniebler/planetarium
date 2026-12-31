@@ -14,7 +14,7 @@ flowchart LR
     CLIENT --> MAP & AV
   end
   subgraph N["Container · Node live service"]
-    GATE["Component · HTTP / WS ingress<br/>index.js<br/>Origin, private key, limits, version"]
+    GATE["Component · HTTP / WS ingress<br/>index.js<br/>Origin, limits, version"]
     PROTO["Component · Protocol contract<br/>protocol.js · shared"]
     ROOMS["Component · Presence and rooms<br/>rooms.js<br/>Validation, room poses, coarse discovery, locate"]
     STATE[("In-memory state<br/>No visitor database")]
@@ -37,7 +37,7 @@ sequenceDiagram
   participant A as Visitor A
   participant L as Live service
   participant B as Visitor B
-  A->>L: Private key + compatible protocol/world at upgrade
+  A->>L: Compatible protocol/world at upgrade
   L-->>A: hi + generated identity
   A->>L: where: coarse mode, star/body + claimed place
   L-->>B: sky: coarse change (precise offsets only same system)
@@ -48,6 +48,6 @@ sequenceDiagram
   Note over L: No cached global exact ground/interstellar positions sent to clients
 ```
 
-Current server bounds: 200 connections, 24 per room, 512-byte WS messages, 15 messages/s per connection, room batches at up to 10 Hz. P1b (spatially scoped room replication) remains open; current ground pose distribution is room-wide. The service validates message shapes, not physical truth of client claims. Optional remarks endpoint uses separate configuration and consent; it is not the multiplayer WebSocket key gate.
+Open to every visitor who agrees; there is no key. Current server bounds: 60 connections, 24 per room, 512-byte WS messages, 15 messages/s per connection, room batches at up to 10 Hz. P1b (spatially scoped room replication) remains open; current ground pose distribution is room-wide. The service validates message shapes, not physical truth of client claims. Optional remarks endpoint uses separate configuration and consent.
 
 Sources: [protocol](../../server/protocol.js), [server](../../server/index.js), [rooms](../../server/rooms.js), [client](../../src/net/live.js), [server README](../../server/README.md), [#91](https://github.com/thomasniebler/planetarium/issues/91), [#105](https://github.com/thomasniebler/planetarium/issues/105).

@@ -8,7 +8,7 @@ flowchart TB
   subgraph SYS["Planetarium system"]
     subgraph CLIENT["Visitor device"]
       WEB["Container · Browser client<br/>ES modules · Three.js · WebGL<br/>One main index.html"]
-      LS[("Browser storage<br/>Preferences, visitor memory,<br/>optional consent/private key")]
+      LS[("Browser storage<br/>Preferences, visitor memory,<br/>optional consent")]
       WEB <-->|Read / write, fallback| LS
     end
     subgraph HOST["Uberspace host · same public origin"]
@@ -20,7 +20,7 @@ flowchart TB
       LIVE <-->|Budget accounting| COST
     end
     WEB -->|"HTTPS · HTML, JS, JSON, binaries, textures"| STATIC
-    WEB <-->|"WSS · private opt-in presence"| LIVE
+    WEB <-->|"WSS · opt-in presence"| LIVE
     WEB -. "HTTPS POST /live/remark, separate opt-in" .-> LIVE
   end
   GPU["Device capability · GPU / WebGL"]
@@ -34,7 +34,7 @@ flowchart TB
 | --- | --- | --- |
 | Physics, render, route/ship, experiments | Browser memory | Tab/session |
 | Catalogue/media | Static artifacts + browser resource caches | Versioned build / cache |
-| Citizen memory, consent and invite key | Browser storage when available | Local; no visitor DB |
+| Citizen memory and consent | Browser storage when available | Local; no visitor DB |
 | Presence and room poses | Live process | Connection/room lifetime |
 | AI budget | Server-side file | Daily accounting |
 

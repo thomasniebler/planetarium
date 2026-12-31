@@ -364,10 +364,10 @@ or dwarf planet – and on to other stars and land on their planets too.
 Only buttons that do something at this place are shown. A mouse takes them away again; `?touch=1` or `?touch=0` settles it. On small screens
 the viewpoints and the settings wait behind *Menu*, and surfaces use smaller cloud and ground textures.
 
-### Meeting others (private for now)
+### Meeting others
 
-Only with a private link (`?live=` and a key, which the page then remembers), visitors on foot on the same world see each other: an astronaut or a rover, their ship, a rolled name, and gestures
-(keys 1 to 9). The page asks first; without a yes there is no connection. It then sends where one is in the universe, on a world also the heading, the
+With *Other visitors → See other visitors* switched on, visitors on foot on the same world see each other: an astronaut or a rover, their ship, a rolled name, and gestures
+(keys 1 to 9). The page asks first; without a yes there is no connection. At most 60 can be connected at once. It then sends where one is in the universe, on a world also the heading, the
 ship's place and gestures, to a small service that keeps none of it ([server/README.md](server/README.md)). There is no free text.
 
 - `src/net/place.js`: a place is a direction on the globe's map plus the height over the ground there, so it means the same in every visitor's own

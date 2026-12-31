@@ -691,3 +691,11 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Read the paper for contradictions too.** The article dates its pilot to summer 2023 and, once, to summer 2024. The page gives no year.
 - **One host for views of the same kind.** The second view out among the stars took over the first one's way in and out (`lookout` in `universe.js`) unchanged, with the camera limits it had already learnt (LL-81).
 - *Not covered:* the stars' own motion since the catalogues' epochs, a real graphics card, a real phone (only an emulated iPhone 15), frame rates, a headset.
+
+## 2026-12-31 · LL-85: A yes is a yes to what was asked (Claude)
+
+- **What:** meeting other visitors opens to everybody (#91). Until now it needed the key from a private link.
+- **When the circle of people grows, ask again.** Browsers had remembered a yes to being seen by invited friends. With the same storage key they would have connected by themselves to a service open to the whole internet. The new version uses a new key and deletes the old two; a test holds it to that.
+- **Read the consent text against what the code does.** The old text did not say that the browser connects again on the next visit, nor that others can ask for one's exact place at any time and from anywhere.
+- **The address of the health check is a cheap way to test the real proxy.** Two browser contexts opened on it have the right origin without loading the page. Through the live proxy they met, one heard the other move, and a quiet connection was still open after 65 s.
+- *Not covered:* two real devices, a phone, a full service in production. 60 connections is a careful limit, not a measured capacity.

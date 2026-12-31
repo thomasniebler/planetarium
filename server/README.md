@@ -1,6 +1,6 @@
 # The meeting point
 
-A small WebSocket service for several visitors in one universe. **Private for now**: the service lets in only pages that send the key from a private link (`?live=…`), and connects only after the visitor has agreed. The key is not in this repository, only its SHA-256 (`DOOR` in `index.js`, with the command for a new one; after a change all old links are dead). Whoever is invited gets the key with the link and can pass it on. It passes on who is where and
+A small WebSocket service for several visitors in one universe. Open to every visitor of the page since the end of 2026; the page connects only after the visitor has agreed. It passes on who is where and
 keeps nothing about visitors: no database, no log. Addresses are only counted in memory, while someone is connected.
 
 `rooms.js` holds the rules (no network), `index.js` the connections. Tests: `tests/server.test.mjs` in the main folder.
@@ -9,7 +9,7 @@ keeps nothing about visitors: no database, no log. Addresses are only counted in
 
 JSON both ways, one room per body. Names are rolled by the service, and there is no free text.
 
-**Protocol 1 / world 1:** connect to `/live?v=1&world=1`; the existing private-link WebSocket subprotocol is unchanged. The service rejects missing or incompatible versions (HTTP 426). The `hi` message echoes both versions; the browser declines an incompatible server. Reload old tabs after deployment; solo play remains available. Bump `LIVE_WORLD` in `protocol.js` when stable body IDs, city placement or globe-coordinate semantics become incompatible.
+**Protocol 1 / world 1:** connect to `/live?v=1&world=1`; The service rejects missing or incompatible versions (HTTP 426). The `hi` message echoes both versions; the browser declines an incompatible server. Reload old tabs after deployment; solo play remains available. Bump `LIVE_WORLD` in `protocol.js` when stable body IDs, city placement or globe-coordinate semantics become incompatible.
 
 | From the page | |
 |---|---|
@@ -30,9 +30,9 @@ JSON both ways, one room per body. Names are rolled by the service, and there is
 | `{ t: 'sky', all?, at, gone? }` | coarse mode/star/body/name changes, and precise ship offsets (with `q`, how the ship is turned, and `burn`) only within the same system; `all`: replace discovery snapshot on initial report or scope change; `gone`: who has left |
 | `{ t: 'located', id, request, at }` | one-shot response, latest claimed position or `null` if missing, separate universe, rate-limited or unavailable; never cached in the global list |
 
-Ground and interstellar movement do not send precise global updates. Ground pose traffic remains room-wide until P1b. Coarse interstellar presence is marked `interstellar: true`, with no position; the existing flight controls cannot yet follow a ship between stars. Local system flight offsets may still fan out within the same system. The service does not verify physical truth of client claims. Exact locate is available to other opted-in, connected visitors; consent should explain this clearly.
+Ground and interstellar movement do not send precise global updates. Ground pose traffic remains room-wide until P1b. Coarse interstellar presence is marked `interstellar: true`, with no position; the existing flight controls cannot yet follow a ship between stars. Local system flight offsets may still fan out within the same system. The service does not verify physical truth of client claims. Exact locate is available to other opted-in, connected visitors; the consent text says so.
 
-Limits: pages from our own address only, 200 connections, 12 per visitor's address (if the proxy names it), 24 people per room, 512 bytes and
+Limits: pages from our own address only, 60 connections (raise it only after measuring, see below), 12 per visitor's address (if the proxy names it), 24 people per room, 512 bytes and
 15 messages a second. Whoever sends anything else is disconnected.
 
 ## Remarks of the Lanternfolk
@@ -60,7 +60,7 @@ Set a monthly limit in the Claude Console as well. To switch it off: delete the 
 
 ```sh
 npm install --prefix server
-DOOR=open ORIGINS=http://localhost:5173 npm start --prefix server   # port 8765, or PORT=…; then open the page with ?live=anything
+ORIGINS=http://localhost:5173 npm start --prefix server   # port 8765, or PORT=…
 curl localhost:8765/live/health
 ```
 
