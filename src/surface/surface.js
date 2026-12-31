@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { along } from '../earth/ways.js';
 import { rng, hash, noise, smooth } from './noise.js';
 import { paceAt, pedalsAt } from '../touch.js';
-import { heightField, createTerrain, createWater, terrainMaterial, zoneTo, natural, planOf } from './terrain.js';
+import { heightField, createTerrain, createWater, terrainMaterial, zoneTo, natural, planOf, ALBEDO } from './terrain.js';
 import { siteLatLon } from '../solar/site.js';
 import { createSky } from './sky.js';
 import { createPistol, createItem } from './ship.js';
@@ -736,7 +736,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       if (spec.kind === 'gas') dens *= 0.8;
       scene.fog = new THREE.FogExp2(0x000000, dens); S.fogDensity = dens;
     } else scene.fog = null;
-    S.t = 0; sayEnd = 0; S.breath = S.grow = null;
+    S.t = 0; sayEnd = 0; S.breath = S.grow = S.soil = S.soilLit = null;
     resize();
     applyLight();
     clouds?.setup(spec, S.atm, 0, later);
@@ -1023,6 +1023,19 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     const a = Math.atan2(Math.sin(t.yaw - S.yaw), Math.cos(t.yaw - S.yaw)), b = t.pitch - S.pitch, k = Math.min(1, dt * 1.1); S.yaw += a * k; S.pitch += b * k; t.at = [S.yaw, S.pitch];
     if (Math.abs(a) + Math.abs(b) < 0.004) S.turning = null;
   }
+  // What the ground here throws back up at walls and undersides: the colour it is painted with, not the one of the globe's picture;
+  // between the houses of an old centre it is setts, half of them in the shade
+  const SETTS = [0.115, 0.108, 0.1];
+  function soilHere() {
+    const { colors, kind } = S.spec, c = colors.ground; if (LOW || kind === 'gas') return c.slice();
+    if (S.world?.place && yard(S.pos.x, S.pos.z) === 'paved') return SETTS.slice();
+    const k = natural(c) === c ? 1 : ALBEDO[kind] ?? 0.8; return natural(c).map((v) => v * k);
+  }
+  // once a second: into a town or out of it. The picture of the surroundings is only made anew when one could see the difference
+  function soilNow() {
+    if (LOW || !S.soil) return; const to = soilHere(); let off = 0; for (let c = 0; c < 3; c++) { S.soil[c] += (to[c] - S.soil[c]) * 0.35; off = Math.max(off, Math.abs(S.soil[c] - (S.soilLit?.[c] ?? S.soil[c]))); }
+    if (!S.soilLit) S.soilLit = S.soil.slice(); else if (off > 0.02) { S.soilLit = S.soil.slice(); buildEnvironment(); }
+  }
   function applyLight() {
     const ecl = S.ecl?.seen ?? 1, spec = S.spec, sd = sky.sunDir, full = sky.state.alive, alive = full * ecl, neb = sky.state.nebula, prm = S.dimAir ?? S.atm;
     const sc = spec.sun.color || [1, 1, 1];
@@ -1063,7 +1076,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     hemi.color.setRGB(amb[0] + night * 0.55 + floor, amb[1] + night * 0.6 + floor, amb[2] + night * 0.85 + floor);
     if (S.ecl) { const k = 0.05 * S.ecl.dark; hemi.color.r += 1.1 * k; hemi.color.g += 0.75 * k; hemi.color.b += k; }     // the sunset all the way round
     if (neb > 0) hemi.color.r += 0.03 * neb, hemi.color.b += 0.04 * neb;  // nebula glow after the star died
-    const g = spec.colors.ground, gl = (sunUp * SUN_I * Math.max(0, sd.y)) / Math.PI;
+    const g = S.soil ??= soilHere(), gl = (sunUp * SUN_I * Math.max(0, sd.y)) / Math.PI;
     hemi.groundColor.setRGB(g[0] * (sg[0] * gl + amb[0]), g[1] * (sg[1] * gl + amb[1]), g[2] * (sg[2] * gl + amb[2]));
     // Where there is a picture of the sky (scene.environment), three lights everything with it, the ground too: the hemisphere light
     // only fills in what the picture lacks, above all at night. Both in full lit every shadow twice.
@@ -1099,7 +1112,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     }
     const tu = S.world?.towers?.mat.userData.u;
     if (tu) tu.uDay.value = day;
-    S.world?.town?.setDay(day); S.world?.life?.setDay(day);
+    S.world?.town?.setDay(day, 1 / lit); S.world?.life?.setDay(day);
     if (S.world?.plaza) S.world.plaza.userData.setNight(1 - day);
   }
   // Image-based light for the shiny things (ship, pistol, deck): the current sky, pre-filtered (normal quality only).
@@ -1753,7 +1766,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       trap.update(dt, car.driving ? car.motion() : null);
     }
     aroundTube(dt); landShip(dt); for (const k of wd.skins) drift(k, dt);
-    if ((S.look -= dt) < 0) { S.look = 1; explore(); if (S.world?.terrain && !S.glide && !S.lift) topsNear(); if (!S.glide && !S.lift) { const m = shipWay().m; ship.visible = m < 60000; milestones(m); } }
+    if ((S.look -= dt) < 0) { S.look = 1; explore(); soilNow(); if (S.world?.terrain && !S.glide && !S.lift) topsNear(); if (!S.glide && !S.lift) { const m = shipWay().m; ship.visible = m < 60000; milestones(m); } }
     if (!S.fresh || Math.hypot(S.pos.x - S.fresh.x, S.pos.z - S.fresh.z) > 60) { S.fresh = { x: S.pos.x, z: S.pos.z }; wd.creatures.setObstacles(obstaclesOf(wd)); }
     if (spec.kind !== 'gas') S.hf.h0 += (groundAt(S.pos.x, S.pos.z) - S.hf.h0) * Math.min(1, dt / 8);     // (heights of the air count from the ground around)
     moveView(dt); hand.after(dt, camera); meet(dt);

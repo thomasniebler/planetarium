@@ -692,7 +692,27 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **One host for views of the same kind.** The second view out among the stars took over the first one's way in and out (`lookout` in `universe.js`) unchanged, with the camera limits it had already learnt (LL-81).
 - *Not covered:* the stars' own motion since the catalogues' epochs, a real graphics card, a real phone (only an emulated iPhone 15), frame rates, a headset.
 
-## 2026-12-31 · LL-85: Street traffic without a server (Claude)
+## 2026-12-31 · LL-85: An order that was in the ruler (Claude)
+
+- **What:** the aquarium for agents, stage 1 of #180: an invented world with fixed rules, three kinds of players and seven measures of order.
+- **Run the measure on dice first.** "Signs minded" compared how often somebody takes something at a place with a foreign sign and without. Dice came out at 39 %, although they cannot read. The reason: at their own place one move fewer was on the list, so dice took more often there. The measure now counts against what dice would do with the same list. Dice are at 3 %, and the 26 % that the others seemed to keep to the end turned into 0 %.
+- **What survives is not what one hopes for.** Between rounds 30 and 70 signs are minded (31 %), between 900 and 1,200 no longer (0 %). In 16 of 16 runs those who mind signs became rarer, and so did the hot-headed: robberies fell from 11 % to 1 % of all turns. Nobody set that as a goal, but the rules that make it so are ours.
+- **Give the player a list, not a rule book.** Whatever it answers, only an entry of the list can happen. That keeps a player from reaching anything else, and it is the place where a language model could sit later.
+- **Seeds pay off in the view, too.** A run can be shown at any round by computing it again, in well under a second, without keeping its states.
+- *Not covered:* language models, more than 8 seeds, other settings of the rules, a real graphics card, a real phone, a headset.
+
+## 2026-12-31 · LL-86: Green walls, black panes and a laser that nobody held (Claude)
+
+- **What:** pictures from nine places were laid side by side to find what looks least real. Three things showed in nearly all of them: walls in the shade of Würzburg were green, windows were flat and dark, and the cutting laser floated in the air.
+- **Cause of the green:** the light thrown back by the ground used the raw colour from the globe's picture (0.22, 0.42, 0.14 on the test page), while the ground itself is painted with a corrected, much paler one (`natural()` in `terrain.js`). It also lay on the setts of the old town. `soilHere()` in `surface.js` now takes the painted colour, and paving where there is paving, checked once a second.
+- **Rooms without geometry:** the wall's shader looks through the pane into a box (interior mapping): walls, floor, ceiling, shelves, a door, pictures, a table or sofa. It runs only where a window is near enough to look in. In the evening the same room is lit by its own lamp.
+- **Panes mirror the picture of the sky that is there anyway** (`scene.environment`), with an edge of guessed houses in front of it. That picture is dimmed when it serves as light, so the mirror has to undo it (`uMirror`), or every pane stays black.
+- **The hand** is one skin from the creatures' modeller, made in a worker (`glove-skin.js`), since it took 0.4 s on the page.
+- **Trap: a picture of the surroundings made while drawing is switched off is black.** Our check script skips drawing to save time. A rebuild of the environment in those moments turned all shade black, which looked like a fault of the change. Have it rebuilt once with drawing on before the shot.
+- **Try a wall alone.** A test page with four walls and a made-up sky takes 10 s per try, the real town 90 s.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates. In software a picture of the old town took as long as before (8.3 s and 8.6 s, one run each, both at once).
+
+## 2026-12-31 · LL-87: Street traffic without a server (Claude)
 
 - **What:** hovering cars on the streets of the city worlds (#68).
 - **A timetable instead of a simulation.** Every way is a closed loop, sampled once evenly in time; a car's place follows from the clock. Visitors see the same cars without a message being sent. Only what somebody disturbs (a car that waits, a wreck) is worked out, and it catches up with the timetable afterwards.

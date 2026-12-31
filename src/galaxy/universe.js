@@ -906,7 +906,7 @@ function pickFrame() {
   dom.addEventListener('pointerup', (e) => {
     const d = down; down = null;
     if (!d || !e.isPrimary || e.timeStamp - d.t > 400 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > (e.pointerType === 'mouse' ? 4 : 8)) return;
-    if (onSurface || frontier || bench || backstage.inside || vr.state.presenting || byHand.flying || solar.billiards?.on) return;
+    if (onSurface || frontier || bench || tank || backstage.inside || vr.state.presenting || byHand.flying || solar.billiards?.on) return;
     const finger = e.pointerType !== 'mouse';
     if (antisolar.on) { antisolar.pick(e.clientX, e.clientY, finger ? 26 : 14); return; }
     const nearLabel = (el) => { const r = el.getBoundingClientRect(); return r.width && Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom)) < 16; };
@@ -1551,6 +1551,7 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
     { label: 'Zoom into a glass of wine, until the universe comes out again (invented, with true sizes)', aliases: ['Universe in a glass', 'Wine', 'Silvaner', 'Weinglas', 'Universum im Weinglas', 'Atom', 'Molecules'], run: () => startIdea('glass') },
     { label: 'Deliver a pizza to the black hole (invented, with real clocks)', aliases: ['Pizza', 'Pizza delivery', 'Pizza liefern', 'Schwarzes Loch'], run: () => pizza.start() },
     { label: 'You are light · from the middle of the Sun into an eye in Würzburg', aliases: ['Photon', 'Light', 'Lichtteilchen', 'Licht', 'Inside the Sun'], run: () => photon.start() },
+    { label: 'The aquarium for agents · order out of chaos? (invented)', aliases: ['Aquarium', 'Agents', 'Tank', 'Jellyfish', 'Chaos and order', 'Aquarium für Agenten', 'Agenten', 'Chaos und Ordnung', 'Quallen'], run: () => startTank() },
     { label: 'The bench at the end of time · every star goes out (real stars, invented bench)', aliases: ['Bench', 'End of time', 'Last star', 'Light switch', 'Bank am Ende der Zeit', 'Ende der Zeit', 'Lichtschalter', 'Letzter Stern'], run: () => startBench() },
     { label: 'Life of the Sun · until it is a red giant', aliases: ['Life of the Sun', 'Red giant', 'Roter Riese', 'Sonne altern', 'Stellar evolution'], run: () => sunLife(true) },
     { label: 'Let the cat in · she pushes planets off the table', aliases: ['Cat', 'Katze', 'Kitty', 'Riesenkatze'], run: () => cat(true) },
@@ -1613,7 +1614,7 @@ const nines = (b) => { const n = Math.floor(-Math.log10(1 - b)); return n > 14 ?
 const fmtSpeed = (i) => (i.warp ? `${i.c < 100 ? i.c.toFixed(1) : i.c < 1e6 ? Math.round(i.c).toLocaleString('en') : i.c.toExponential(1)} c` : `${i.beta < 0.99 ? i.beta.toFixed(3) : i.gamma > 1e5 ? `(1 − ${(0.5 / (i.gamma * i.gamma)).toExponential(1)})` : nines(i.beta)} c`);
 const meter = fpsMeter();
 const smoothness = createPerformance({ renderer, name: glName, level: LEVEL, resized: () => dispatchEvent(new Event('resize')),
-  place: () => (frontier ? 'Beyond the Frontier' : backstage.inside ? 'in the workshop' : bench ? 'on the bench at the end of time' : onSurface ? `on foot, ${surface?.placeName ?? '?'}` : `${craft.on ? 'on board' : 'space'}, ${solar.owns ? solar.focusName : realFocus?.name ?? params.focus}`), more: () => (onSurface && surface ? { detail: surface.detail } : {}) });
+  place: () => (frontier ? 'Beyond the Frontier' : backstage.inside ? 'in the workshop' : bench ? 'on the bench at the end of time' : tank ? 'in front of the aquarium' : onSurface ? `on foot, ${surface?.placeName ?? '?'}` : `${craft.on ? 'on board' : 'space'}, ${solar.owns ? solar.focusName : realFocus?.name ?? params.focus}`), more: () => (onSurface && surface ? { detail: surface.detail } : {}) });
 if (query.has('fps')) setTimeout(() => smoothness.open(true), 0);
 let effSpeed = 0, lastPoolT = 0, hudTick = 0;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1906,7 +1907,7 @@ function cat(what = true) {
   if (what === 'stroke') return solar.cat.stroke();
   const name = typeof what === 'string' ? BODIES.find((b) => b.name.toLowerCase() === what.trim().toLowerCase())?.name : null; if (typeof what === 'string' && (!name || !solar.cat.fits(name))) return false;
   if (solar.cat.on) return solar.cat.start(name), true;
-  if (frontier || bench) return false;      // a scene of its own has the page
+  if (frontier || bench || tank) return false;      // a scene of its own has the page
   if (onSurface) { toast('Not while you are standing on something. Take off first.'); return false; }
   if (solar.swarmActive) { toast('Switch off the satellite swarm first: she would chase all of it.'); return false; }
   return atHome(() => { solar.stopAging(); if (solar.tearing) solar.resetSim(); params.paused = false; pause.manual(); solar.cat.start(name); });
@@ -2003,7 +2004,7 @@ function placeOf(layer, i) {
 const escapeKmS = (g, layer, i) => Math.sqrt(2 * g * (layer === 'exo' ? exoLayer : solar).radiusAU(i) * AU_M) / 1000;
 // from the edge of the page into the first orbit, or on with the trip that waits
 function setOut() {
-  if (expedition.on) return true; if (vr.state.presenting || frontier || bench) return false; afresh(); setShip(true); if (!craft.on) return false; besideBody(solar.EARTH, 1.45, 0.4);
+  if (expedition.on) return true; if (vr.state.presenting || frontier || bench || tank) return false; afresh(); setShip(true); if (!craft.on) return false; besideBody(solar.EARTH, 1.45, 0.4);
   if (!expedition.resume()) expedition.start(placeOf('sun', solar.EARTH)); if (!expedition.state.trips) guide.start('expedition'); refreshGui(); return true;
 }
 function touchedDown(layer, i, spec, grade = null) {
@@ -2624,7 +2625,7 @@ let lines = null;      // were the orbits drawn before? (seen edge-on they lie a
 const linesBack = () => { if (lines !== null) solar.params.orbits = lines; lines = null; };
 const photon = createPhoton({ root: document.getElementById('photon'), veil: document.getElementById('photon-veil'), host: {
   renderer, low: LOW, still: () => still(), emit: (d) => emitApi('photon', d),
-  start() { if (frontier || bench || vr.state.presenting) { toast('Not in here. Leave this first.'); return false; } afresh(); pickCard.hide(); return true; },
+  start() { if (frontier || bench || tank || vr.state.presenting) { toast('Not in here. Leave this first.'); return false; } afresh(); pickCard.hide(); return true; },
   space() { solar.setDate(noonThere() - 499000); solar.settle(); setShip(true); LL().pilot.stop(); lines ??= solar.params.orbits; solar.params.orbits = false; },
   sky() {
     const E = solar.EARTH, e = solar.bodyAU(E, new THREE.Vector3()), s = solar.bodyAU(0, new THREE.Vector3()), R = solar.radiusAU(E), S = AU_KM / 299792.458, u = onMap(BRIDGE.lat, BRIDGE.lon);
@@ -2931,7 +2932,7 @@ let last = performance.now(), wanted = 0, realAcc = 0, exoCheck = 0, flyFrom = n
 let frontier = null, openingFrontier = false, wantFrontier = false;
 async function startFrontier() {
   wantFrontier = true;
-  if (frontier || openingFrontier || bench) return;
+  if (frontier || openingFrontier || bench || tank) return;
   photon.end(); glass.stop();
   if (vr.state.presenting || document.fullscreenElement && document.fullscreenElement !== document.documentElement)
     return toast('Leave VR or fullscreen to explore the frontier.', 5);
@@ -2953,7 +2954,7 @@ async function startFrontier() {
 }
 // The painted canvas at the edge of what one can see, and the workshop behind its tear (src/workshop; invented)
 const backstage = createBackstage({ renderer, scene, camera, level: LOW ? 'low' : HIGH ? 'high' : 'standard', picture, HDR, pointPx: () => pointScale(renderer, camera), host: {
-  today: () => fadeNow > 0.5 && !sight.on && !vr.state.presenting && !lateral.away && !histories.away && !expedition.on && !collision.on && !encounter.on && !silence.on && !antisolar.on && !pizza.flying && !craft.local && !solar.owns && !glass.on && !bench && !photon.on,
+  today: () => fadeNow > 0.5 && !sight.on && !vr.state.presenting && !lateral.away && !histories.away && !expedition.on && !collision.on && !encounter.on && !silence.on && !antisolar.on && !pizza.flying && !craft.local && !solar.owns && !glass.on && !bench && !tank && !photon.on,
   aboard: () => craft.on, touch: () => !!touch?.on, hint, tell: toast, emit: (type, data) => emitApi(type, data),
   place(pos, quat, aboard) {
     endTrip(); course = null; ship.enter(pos, quat); cruiseFrom.copy(pos); ship.stop(); camera.position.copy(pos); camera.quaternion.copy(quat); camera.updateMatrixWorld();
@@ -2969,7 +2970,7 @@ const backstage = createBackstage({ renderer, scene, camera, level: LOW ? 'low' 
 function leverBack() { if (!backstage.pulled) return; params.gravity = 1; push(); backstage.pulled = false; refreshGui(); }
 // in front of it, on board; through: and in, as soon as the workshop is there
 function goBackstage(through = false) {
-  if (!sky || vr.state.presenting || frontier || bench) return false;
+  if (!sky || vr.state.presenting || frontier || bench || tank) return false;
   if (backstage.inside) return true;
   endViews();
   if (onSurface || expedition.on || collision.on || encounter.on || pizza.flying || lateral.away || histories.away) afresh();      // (the canvas hangs in today's quiet sky only)
@@ -2986,7 +2987,7 @@ let bench = null, openingBench = null, wantBench = false;
 function startBench() {
   wantBench = true;
   if (bench) return Promise.resolve(true); photon.end();
-  if (frontier || openingFrontier || vr.state.presenting) { toast('One thing at a time: come back first, then sit down.', 5); return Promise.resolve(false); }
+  if (frontier || openingFrontier || tank || openingTank || vr.state.presenting) { toast('One thing at a time: come back first, then sit down.', 5); return Promise.resolve(false); }
   glass.stop();
   return (openingBench ??= (async () => {
     toast('A bench is being put up at the end of time. One moment.', 6);
@@ -3008,9 +3009,33 @@ function endBench() {
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) renderer.domElement.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-out' });
   emitApi('bench', { what: 'leave', years: gone.years }); return true;
 }
+// ---- the aquarium for agents (src/aquarium; invented). It has the page to itself like the bench, and nothing in it reaches out of it
+let tank = null, openingTank = null, wantTank = false;
+function startTank() {
+  wantTank = true;
+  if (tank) return Promise.resolve(true); photon.end();
+  if (frontier || openingFrontier || bench || openingBench || vr.state.presenting) { toast('One thing at a time: come back first, then look at the fish.', 5); return Promise.resolve(false); }
+  glass.stop();
+  return (openingTank ??= (async () => {
+    toast('The aquarium is being filled. One moment.', 6);
+    try {
+      const { openAquarium } = await import('../aquarium/aquarium.js');
+      const made = await openAquarium({ renderer, base: import.meta.env.BASE_URL, low: LOW, high: HIGH, exit: endTank, emit: (what, d) => emitApi('aquarium', { what, ...d }), wanted: () => wantTank && !vr.state.presenting && !frontier && !bench && !document.querySelector('dialog[open]') });
+      if (!made) return false;
+      document.exitPointerLock?.(); sound.update({}); toastUntil = 0; tank = made; emitApi('aquarium', { what: 'open', seed: made.state.seed, kind: made.state.kind }); return true;
+    } catch (e) { console.error(e); toast('The aquarium could not be filled. Try again in a moment.', 5); return false; }
+    finally { openingTank = null; }
+  })());
+}
+function endTank() {
+  wantTank = false; if (!tank) return false;
+  const { round } = tank.state; tank.close(); tank = null; last = performance.now();
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) renderer.domElement.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-out' });
+  emitApi('aquarium', { what: 'leave', round }); return true;
+}
 function frame(now, xrFrame) {
   musicFrame(now);
-  if (backstage.inside && !frontier && !bench) {
+  if (backstage.inside && !frontier && !bench && !tank) {
     const r = now - last; last = now; meter.tick(r); smoothness.tick(r, false); HDR.used = !!picture; picture?.begin();
     const on = backstage.frame(Math.min(r / 1000, 0.1)); guide.update(Math.min(r / 1000, 0.1));
     if (on) { picture?.end({ glow: 0.5, time: now / 1000 }); return; }
@@ -3019,6 +3044,11 @@ function frame(now, xrFrame) {
   if (bench) {
     const r = now - last, dt = Math.min(0.1, Math.max(0, r / 1000)); last = now; meter.tick(r); smoothness.tick(r, false);
     HDR.used = !!picture; picture?.begin(); bench.render(dt); picture?.end({ time: now / 1000, glow: bench.glow, most: 14 });
+    return;
+  }
+  if (tank) {
+    const r = now - last, dt = Math.min(0.1, Math.max(0, r / 1000)); last = now; meter.tick(r); smoothness.tick(r, false);
+    HDR.used = !!picture; picture?.begin(); tank.render(dt); picture?.end({ time: now / 1000, glow: 0.45 });
     return;
   }
   if (frontier) {
@@ -3420,7 +3450,7 @@ const { api, emit: emitApi } = createApi(leavingFirst({
       onSurface: onSurface ? (onSurface.spec.name ?? bodyName(onSurface.body)) : null,
       // (on the Earth and on Mars degrees east of the prime meridian, elsewhere from the left edge of the globe's map)
       site: onSurface?.spec.site ? { what: onSurface.spec.site.what, ...(onSurface.spec.site.zone && { zone: onSurface.spec.site.zone }), name: onSurface.spec.site.name ?? null, lat: +onSurface.spec.site.lat.toFixed(2), lon: +(onSurface.spec.site.lon - (onSurface.spec.site.east ? 180 : 0)).toFixed(2) } : null,
-      backstage: backstage.state, collision: collision.tell(), phobos: phobosPanel.tell(solar.phobosShow), cat: solar.cat.state, universe: lateral.away, realities: realities.state, history: histories.away, encounter: encounter.state, silence: silence.state, antisolar: antisolar.state, pizza: pizza.state, bench: bench?.state ?? null, photon: photon.state, mars: solar.terra && { ...solar.terra, sky: undefined, haze: undefined, glow: undefined },
+      backstage: backstage.state, collision: collision.tell(), phobos: phobosPanel.tell(solar.phobosShow), cat: solar.cat.state, universe: lateral.away, realities: realities.state, history: histories.away, encounter: encounter.state, silence: silence.state, antisolar: antisolar.state, pizza: pizza.state, bench: bench?.state ?? null, aquarium: tank?.state ?? null, photon: photon.state, mars: solar.terra && { ...solar.terra, sky: undefined, haze: undefined, glow: undefined },
       sunGone: solar.sunGone, plutoAngry: solar.angry, glass: glass.state,
       focus: solar.owns && !craft.on ? solar.focusName : realFocus?.name ?? params.focus, carrying: [...(onSurface && surface ? surface.inventory : carrying)], tally: { ...tally, ...(onSurface && surface?.tally) },
       missions: MISSIONS.map((m) => ({ id: m.id, text: m.text, done: !!m.done })),
@@ -3490,6 +3520,14 @@ const { api, emit: emitApi } = createApi(leavingFirst({
     if (what === 'switch') bench.flip(); else if (what === 'sit' || what === 'stand') bench.sit(what === 'sit'); else if (what === 'hold' || what === 'go') bench.play(what === 'go'); else if (Number.isFinite(what)) bench.to(what);
     return bench.state;
   },
+  async aquarium(what) {
+    if (what === undefined) return tank?.state ?? null;
+    if (what === false) return endTank();
+    if (what === 'log') return tank?.log ?? null;
+    if (!await startTank()) return null;
+    if (what === 'compare') return tank.compare(); if (what === 'knock') tank.knock(); else if (what === 'hold' || what === 'go') tank.play(what === 'go'); else if (typeof what === 'object' && !tank.set(what)) return null;
+    return tank.state;
+  },
   pizza: (on) => (on ? pizza.start() : pizza.cancel()),
   photon: (what) => (what === undefined ? photon.state : what === false ? photon.end() : what === true || typeof what === 'number' ? photon.start(what === true ? undefined : what) : photon.act(what)),
   sunLife: (age) => sunLife(age),
@@ -3548,7 +3586,7 @@ function afresh() {
   endViews(); glass.stop(); guide.stop(); expedition.pause(); office.hide(); court.hide(); empire.raiding = false; pickCard.hide(); visiting = null; toastUntil = 0;
   backstage.leave(); backstage.wantIn = false; leverBack();
   if (collision.on) endCollision();
-  encounter.close(); greening++; growing = null; wantFrontier = wantBench = false;      // also what is still loading
+  encounter.close(); greening++; growing = null; wantFrontier = wantBench = wantTank = false;      // also what is still loading
   photon.end(); pizza.cancel(); lateral.close(); histories.close();
   leaveSurface(); endDescent(); landing = null; prank = null;
   if (craft.on) setShip(false);
@@ -3584,6 +3622,7 @@ const IDEA = {
   frontier: () => startFrontier(),
   backstage: () => goBackstage(),
   bench: () => startBench(),
+  aquarium: () => startTank(),
   antisolar: () => { antisolar.open().catch(() => {}); },
 };
 // where probes have landed on Mars, degrees north and east: Jezero, Gale, Meridiani, Gusev, Ares Vallis, Chryse, Utopia
@@ -3599,7 +3638,7 @@ function sunnyOn(i, places = ALL_ROUND, height = 0.55) {
   return { lat, lon };
 }
 function startIdea(id) {
-  if (!Object.hasOwn(IDEA, id) || frontier || bench || vr.state.presenting) return false;
+  if (!Object.hasOwn(IDEA, id) || frontier || bench || tank || vr.state.presenting) return false;
   if (id !== 'expedition' && id !== 'empire') afresh();        // (these two only open their sheet: whoever is out stays out)
   IDEA[id](); refreshGui(); if (id !== 'expedition' && id !== 'empire') guide.start(id);
   return true;
@@ -3659,3 +3698,4 @@ start().then(() => skyReady).then(() => {
 renderer.setAnimationLoop(frame);   // not requestAnimationFrame: a headset brings its own frame clock
 if (query.has('frontier')) startFrontier();
 else if (query.has('bench')) startBench();         // ?bench: sit down at the end of time
+else if (query.has('aquarium')) startTank().then((ok) => { const seed = Number(query.get('aquarium')); if (ok && Number.isInteger(seed) && seed > 0) tank?.set({ seed }); }); // ?aquarium, ?aquarium=7: always the same water

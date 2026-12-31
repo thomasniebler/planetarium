@@ -13,7 +13,7 @@ flowchart TB
     GFX["Component · Surface render<br/>groundtex · walltex · KTX · atmosphere<br/>clouds · waves · post"]
     CITY["Component · City/environment<br/>city · boroughs · city-parks<br/>bridges · air and street traffic · Earth town/roads"]
     LIFE["Component · Life and memory<br/>creatures · peoples · pets · minds<br/>Earth fauna / traffic"]
-    PLAY["Component · Player, rover, water<br/>car · car-physics · dive · ship · fx"]
+    PLAY["Component · Player, rover, water<br/>car · car-physics · dive · ship · glove · fx"]
     OTHER["Component · Remote avatars<br/>others.js · proximity culling"]
     WORK["Worker contexts<br/>ground-worker · creature-worker · body-worker"]
     ROOT --> SITE & FRAME & TERRAIN & GFX & CITY & LIFE & PLAY & OTHER

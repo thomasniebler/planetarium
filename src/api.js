@@ -96,6 +96,10 @@ import { research } from './solar/research-client.js';
 //   await planetarium.bench()      → what it is like on the bench at the end of time, or null if nobody sits there: { years, T (their logarithm), phase: run, over, dark or bang, lit, playing, seated, shining, stars, says }
 //                                    (also in where().bench). bench(true) goes there from anywhere, bench(4.3e12) to that many years from now, bench('switch') presses the light switch,
 //                                    'sit' / 'stand', 'hold' / 'go' (time), bench(false) goes home; where one was, everything has waited. Events: bench (what: sit, star with name, off, on, last, bang, again, leave)
+//   await planetarium.aquarium()   → the aquarium for agents (invented; its inhabitants follow fixed rules, no language model), or null if nobody stands in front of it: { seed, kind: talk, mute or dice, round, rounds, playing,
+//                                    speed, alive, everBorn, knocksAtTheShaft, touched, measures: { alive, words, respect, bond, gini, robs, habit }, words, following, says } (also in where().aquarium). aquarium(true) goes there,
+//                                    aquarium({ seed: 7, kind: 'mute', round: 600, speed: 1.5 | 6 | 30 }) shows that run at that round (same seed and kind: always the same), 'hold' / 'go' (time), 'knock' on the glass, 'log': the
+//                                    whole protocol, 'compare': three kinds with eight seeds each, worked out in a worker; aquarium(false) goes home. Events: aquarium (what: open, new, common with topic and word, glass, empty, end, compared, leave)
 //   planetarium.rotationCurve('compare') → the chart of the Milky Way's orbital speeds with 16 measured ones (Eilers et al. 2019) and a halo fitted to them; true: the chart alone, false: hidden.
 //                                    Always tells { shown, fit }; fit (null without the comparison): { bins, haloMass (times the model's own), rmsKmS: { visible, withHalo }, residualsKmS }. Changes nothing in the simulation
 //   await planetarium.survey()     → the galaxies with measured redshifts: { south, maxZ, loaded, southern: waiting, ready or failed, sdss, sixdf: { all, shown } }.
@@ -232,6 +236,7 @@ export function createApi(adapter) {
     slowLight: (on) => adapter.slowLight(on === undefined ? undefined : !!on),
     terraform: (year = 1000, how = {}) => adapter.terraform(Number(year), { seconds: how?.seconds >= 0 ? Number(how.seconds) : null }),
     bench: (what) => adapter.bench(what === undefined || typeof what === 'boolean' || typeof what === 'number' ? what : String(what)),
+    aquarium: (what) => adapter.aquarium(what === undefined || typeof what === 'boolean' ? what : what && typeof what === 'object' ? { ...(what.seed !== undefined && { seed: Number(what.seed) }), ...(what.round !== undefined && { round: Number(what.round) }), ...(what.kind !== undefined && { kind: String(what.kind) }), ...(what.speed !== undefined && { speed: Number(what.speed) }) } : String(what)),
     pizza: (on = true) => adapter.pizza(!!on),
     photon: (what) => adapter.photon(['boolean', 'number', 'undefined'].includes(typeof what) ? what : String(what)),
     sunLife: (age) => adapter.sunLife(age),
