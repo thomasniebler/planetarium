@@ -772,3 +772,13 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **A retry must not buy its own time.** The first way round an obstacle for `walkTo()` added more seconds per try than a try took, so a walk that cannot arrive never ended. The Codex review found it, a test now holds the walker in place and waits for the end.
 - **Trick: play faster than real time.** Replace `renderer.render` by an empty function, call `__dbg.frame()` in steps of 50 ms, put it back for the picture. Ten seconds of play took about three on four cores without a graphics card. Beware: what the page paints once with the renderer (maps, surroundings) stays empty if it falls into that time.
 - *Not covered:* a real phone, a real graphics card, a headset, sound, frame rates, several visitors.
+
+## 2026-12-31 · LL-92: Lamps that lit nothing (Claude)
+
+- **What:** Würzburg after dark. Every lamp had a bright patch painted on the ground (a flat quad, added to the picture) and lit nothing else: walls, trees and people beside it stayed black. The patch ignored the colour of the paving, and where the ground was lower it hung over the river.
+- **Now:** the 12 nearest lamps (7 at standard quality) are lights in the shader of every surface that goes through `patchMaterial` (`src/surface/lamps.js`). Further away the patch remains, at a third of its strength.
+- **Camera space saves bookkeeping.** The positions are turned into camera space once per picture (`scene.onBeforeRender`), so a surface needs no place in the world of its own, and it stays right when the ground's frame changes or a second camera looks.
+- **Fade by rank, not by distance.** The strength of a lamp goes to zero as it nears the distance of the first lamp that is left out. Otherwise one would jump off whenever another takes its place. A test walks past 40 lamps and looks for jumps.
+- **Look at the map's points on bridges.** Lamps beside a bridge were put on the river bed, their heads level with the deck. They now stand on the bridge, inside the parapet.
+- **A red sun turned leaves black.** What shines through a leaf was multiplied by the sun's colour, and red times green is almost nothing. It now takes 60 % of the light without its colour.
+- *Not covered:* lamps cast no shadows, so a little light passes behind a corner. A real graphics card, a real phone, a headset, frame rates.

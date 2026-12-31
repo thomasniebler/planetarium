@@ -204,8 +204,8 @@ export function forestMaterial(windK, ground, cloudU) {
     fragNormal: `if (isLeaf > 0.5) normal = normalize(vNormal);
       else normal = sbump(-vViewPosition, normal, dot(sampledDiffuseColor.rgb, vec3(0.03)));`,
     fragEmissive: `
-      vec3 toEye = normalize(cameraPosition - vWP);
-      totalEmissiveRadiance += diffuseColor.rgb * (vGlow * 2.5 + isLeaf * vec3(1.1, 1.0, 0.4) * uSunCol * sunVis * (0.05 + 0.3 * pow(max(dot(-toEye, uSunDirW), 0.0), 3.0)));`,
+      vec3 toEye = normalize(cameraPosition - vWP), through = mix(uSunCol, vec3(dot(uSunCol, vec3(0.2126, 0.7152, 0.0722))), 0.6);      // a leaf lets green through, also in red light
+      totalEmissiveRadiance += diffuseColor.rgb * (vGlow * 2.5 + isLeaf * vec3(1.1, 1.0, 0.4) * through * sunVis * (0.09 + 0.3 * pow(max(dot(-toEye, uSunDirW), 0.0), 3.0)));`,
     sunVis: 'sunVis',
   });
   return mat;

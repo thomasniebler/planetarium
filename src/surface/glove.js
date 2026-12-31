@@ -7,7 +7,7 @@ import { GLSL_NOISE, patchMaterial } from './noise.js';
 // weave: the cloth's grain, as relief and as a little unevenness of colour; rubber: fingertips and palm are coated
 function cloth(key, color, rubber) {
   const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.86, metalness: 0 });
-  patchMaterial(mat, `glove-${key}`, {
+  patchMaterial(mat, `glove-${key}`, { lamps: false,
     vertexPars: 'attribute vec2 aInfo; varying vec2 vInfo; varying vec3 vG, vGN;', vertexBegin: 'vInfo = aInfo; vG = position; vGN = normal;',
     fragPars: `${GLSL_NOISE} varying vec2 vInfo; varying vec3 vG, vGN; float gripT;
       float weave(vec3 p, vec3 w, float s) { return svn(p.yz * s) * w.x + svn(p.xz * s) * w.y + svn(p.xy * s) * w.z; }`,

@@ -107,7 +107,7 @@ export function createPeople({ name, max, cloudU = {}, shadows = false, nearM = 
   porter.onBeforeRender = (renderer) => { if (data && upload(renderer, data)) { group.remove(porter); porter.geometry.dispose(); porter.material.dispose(); looks = data.head.looks.filter((k) => k.male === (name === 'man' ? 1 : 0)).map(dress); } };
   load().then((d) => { if (!gone) data = d; }, (e) => { users = Math.max(0, users - 1); if (gone) return; if (typeof createImageBitmap !== 'undefined') console.warn('People not available:', e); group.remove(porter); stand = createCrowd({ name, max, cloudU, shadows, nearM }); stand.setDay(day); group.add(stand.group); });
   function dress(k) {
-    const M = material(data, k, cloudU), n = Math.ceil(max / 3); M.u.uNight.value = 0.06 * (1 - day);
+    const M = material(data, k, cloudU), n = Math.ceil(max / 3); M.u.uNight.value = 0.02 * (1 - day);
     const meshes = k.lods.map((l, i) => {
       const g = i < 2 ? withGlass(l, k) : l, geo = new THREE.BufferGeometry(), I = {}, set = (n2, a, s, norm = false) => geo.setAttribute(n2, new THREE.BufferAttribute(a, s, norm));
       set('position', g.position, 3); geo.setAttribute('normal', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(g.normal, 4), 3, 0, true)); set('uv', g.uv, 2, true); set('aBone', g.bone, 4); set('aWeight', g.weight, 4, true); set('aLook', g.look, 4); geo.setIndex(new THREE.BufferAttribute(g.index, 1));
@@ -135,7 +135,7 @@ export function createPeople({ name, max, cloudU = {}, shadows = false, nearM = 
       if (!L.eye) { let n = 0, head = 0; const at = [0, 0, 0]; for (let i = 0; i < g.look.length / 4; i++) if (g.look[4 * i] === 6 && g.position[3 * i] < 0) { for (let k = 0; k < 3; k++) at[k] += g.position[3 * i + k]; head = g.bone[4 * i]; n++; } L.eye = { at: n ? at.map((v, k) => v / n + (k === 2 ? 0.012 : 0)) : [-0.032, 1.6, 0.1], head }; }
       const { data, width } = L.moves, [x, y, z] = L.eye.at, i = 4 * (width * Math.round(row(o)) + 3 * L.eye.head); return { at: [0, 4, 8].map((k) => data[i + k] * x + data[i + k + 1] * y + data[i + k + 2] * z + data[i + k + 3]), dark: o.wear.who[0] === 6 };
     },
-    setDay(d) { day = d; stand?.setDay(d); for (const L of looks ?? []) L.u.uNight.value = 0.06 * (1 - d); },
+    setDay(d) { day = d; stand?.setDay(d); for (const L of looks ?? []) L.u.uNight.value = 0.02 * (1 - d); },
     play(o, clip, u = 0) { if (o.clip === clip) return; o.was = o.clip ? row(o) : null; o.clip = clip; o.u = u; o.fade = o.was === null ? 0 : 1; },
     draw(eye, reach = 1e9) {
       if (stand) { stand.list.length = 0; for (const o of list) stand.list.push(o); stand.draw(eye, reach); return; } if (!looks) return;

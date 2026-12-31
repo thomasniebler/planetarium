@@ -114,7 +114,7 @@ export function createCrowd({ name, max, low = false, cloudU = {}, shadows = fal
     name, group, list, clips, stride: b.stride, runStride: b.runStride, height: b.height_m, get ready() { return meshes.some((m) => m.ready); },
     seconds: (c) => clips[c].seconds,
     // at night the lamps of the town light them a little
-    setDay(d) { mat.userData.u.uNight.value = 0.16 * (1 - d); },
+    setDay(d) { mat.userData.u.uNight.value = 0.03 * (1 - d); },
     // another movement, blended over from the one before
     play(o, clip, u = 0) { if (o.clip === clip) return; o.was = o.clip ? clips[o.clip].row + o.u * clips[o.clip].n : null; o.clip = clip; o.u = u; o.fade = o.was === null ? 0 : 1; },
     // eye: where one looks from, in the same coordinates
