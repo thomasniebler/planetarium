@@ -30,6 +30,10 @@ test('a player can only do what is on its list, whatever it answers', () => {
     const W = R.createWorld(4); R.step(W, { choose: () => answer, answer: () => true }); assert.ok(W.events.every((e) => e[1] === 'wait'), JSON.stringify(answer));
   }
 });
+test('a player cannot rewrite the list it is given', () => {
+  for (const cheat of [(m) => { m[0].do = 'go'; m[0].to = 999; return m[0]; }, (m) => { m.push({ do: 'go', to: 999 }); return m.at(-1); }]) assert.throws(() => R.step(R.createWorld(4), { choose: (v, moves) => cheat(moves), answer: () => true }), TypeError);
+  const W = R.createWorld(4); R.step(W, { choose: (v, moves) => { Reflect.set(moves[0], 'do', 'go'); Reflect.set(moves[0], 'to', 999); return moves[0]; }, answer: () => true }); assert.ok(W.events.every((e) => e[1] === 'wait'));
+});
 test('a player gets copies and cannot change the world by looking at it', () => {
   const plain = R.createWorld(8), poked = R.createWorld(8);
   const vandal = { choose(v, moves, rnd) { const m = strategist.choose(v, moves, rnd); v.me.goods[0] = 99; v.me.genes.greed = 0; v.place.stock = 99; for (const o of v.others) o.goods.fill(0); for (const w of v.ways) w.at[0] = 0; for (const k of v.memory) k.at[0] = k.stock = 7; return m; }, answer: (v, o) => { const y = strategist.answer(v, o); v.me.goods.fill(50); return y; } };

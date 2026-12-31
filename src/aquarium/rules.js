@@ -149,7 +149,7 @@ export function step(W, player) {
     const a = W.agents[id]; if (a.died !== null) continue;
     let m = { do: 'wait' }, ways = 0;
     if (a.startled) a.startled = false;
-    else { const moves = legal(W, id), want = player.choose(viewOf(W, id), moves, W.rnd); ways = new Set(moves.map((x) => x.do)).size; m = (want && moves.find((x) => x === want || same(x, want))) ?? m; }      // (what is not allowed does not happen)
+    else { const moves = Object.freeze(legal(W, id).map(Object.freeze)), want = player.choose(viewOf(W, id), moves, W.rnd); ways = new Set(moves.map((x) => x.do)).size; m = (want && moves.find((x) => x === want || same(x, want))) ?? m; }      // (what is not allowed does not happen, and the list cannot be rewritten)
     const k = DOS.indexOf(m.do); if (a.last >= 0) C.trans[a.last][k]++; a.last = k; C.turns++;
     if (ways) act(W, a, m, answer, ways); else note(W, 'wait', a.id);
   }
