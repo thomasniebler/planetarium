@@ -30,12 +30,10 @@ function hull({ l, w, h }, kind) {
 }
 const PAINT = [0xe8e9ea, 0x1c1f24, 0x7d8791, 0x8c1d18, 0x23405e, 0xc9ccd0, 0xb58a2a, 0x2f4a3a].map((c) => new THREE.Color(c));
 
-export function createAirTraffic({ map, hf, seed, low, shadows }) {
-  const MOST = low ? 500 : 2600, NEAR = low ? 260 : 800, CAP = low ? 60 : 420, group = new THREE.Group();
-  const body = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, metalness: 0.55, roughness: 0.28 });
-  const meshes = KINDS.map((k, i) => { const m = new THREE.InstancedMesh(hull(k, i), body, CAP); m.count = 0; m.frustumCulled = false; m.castShadow = shadows; m.setColorAt(0, PAINT[0]); group.add(m); return m; });
-  const pos = new Float32Array(3 * MOST), col = new Float32Array(3 * MOST), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const lights = new THREE.Points(geo, new THREE.ShaderMaterial({
+// Vehicles far away, as points of light
+export function createLamps(most) {
+  const pos = new Float32Array(3 * most), col = new Float32Array(3 * most), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const points = new THREE.Points(geo, new THREE.ShaderMaterial({
     uniforms: { uScale: { value: 400 }, uK: { value: 1 } }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
     vertexShader: `#include <common>
       #include <logdepthbuf_pars_vertex>
@@ -51,7 +49,21 @@ export function createAirTraffic({ map, hf, seed, low, shadows }) {
         float r = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vCol * (exp(-r * r * 14.0) + 0.12 * exp(-r * r * 3.0) * (1.0 - r)), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-      }` })); lights.frustumCulled = false; group.add(lights);
+      }` })); points.frustumCulled = false;
+  return {
+    points,
+    put(i, x, y, z, r, g, b) { pos[3 * i] = x; pos[3 * i + 1] = y; pos[3 * i + 2] = z; col[3 * i] = r; col[3 * i + 1] = g; col[3 * i + 2] = b; },
+    // n: how many; day: 0..1; scale: pixels of a radian
+    done(n, day, scale) { points.material.uniforms.uK.value = 0.7 + 2.2 * (1 - day); points.material.uniforms.uScale.value = scale; geo.setDrawRange(0, n); geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = true; },
+    dispose() { geo.dispose(); points.material.dispose(); },
+  };
+}
+
+export function createAirTraffic({ map, hf, seed, low, shadows }) {
+  const MOST = low ? 500 : 2600, NEAR = low ? 260 : 800, CAP = low ? 60 : 420, group = new THREE.Group();
+  const body = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, metalness: 0.55, roughness: 0.28 });
+  const meshes = KINDS.map((k, i) => { const m = new THREE.InstancedMesh(hull(k, i), body, CAP); m.count = 0; m.frustumCulled = false; m.castShadow = shadows; m.setColorAt(0, PAINT[0]); group.add(m); return m; });
+  const lamps = createLamps(MOST), lights = lamps.points; group.add(lights);
 
   let ways = [], cars = [];
   // a closed way through points [x, z] of a borough, height(x, z in the frame, share of the way) -> m above the globe
@@ -85,12 +97,12 @@ export function createAirTraffic({ map, hf, seed, low, shadows }) {
     },
     // t: seconds; eye: where one looks from; day: 0..1
     move(t, eye, day, scale) {
-      const n = [0, 0, 0]; lights.material.uniforms.uK.value = 0.7 + 2.2 * (1 - day); lights.material.uniforms.uScale.value = scale;
+      const n = [0, 0, 0];
       cars.forEach((c, i) => {
         const { P, n: N, len, speed } = c.w, f = ((c.s + t * speed) % len) / len * N, a = Math.floor(f) % N, b = (a + 1) % N, u = f - Math.floor(f);
         let dx = P[3 * b] - P[3 * a], dy = P[3 * b + 1] - P[3 * a + 1], dz = P[3 * b + 2] - P[3 * a + 2]; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
         const x = P[3 * a] + dx * l * u - dz * c.side, y = P[3 * a + 1] + dy * l * u + c.up, z = P[3 * a + 2] + dz * l * u + dx * c.side, ex = eye.x - x, ey = eye.y - y, ez = eye.z - z, d = Math.hypot(ex, ey, ez), to = (ex * dx + ez * dz) / d, k = KINDS[c.kind];
-        const o = Math.sign(to) * k.l * 0.5; pos[3 * i] = x + dx * o; pos[3 * i + 1] = y; pos[3 * i + 2] = z + dz * o; const q = 0.25 + 0.75 * Math.abs(to); if (to > 0) { col[3 * i] = 1.1 * q; col[3 * i + 1] = 1.05 * q; col[3 * i + 2] = 0.95 * q; } else { col[3 * i] = 1.1 * q; col[3 * i + 1] = 0.07 * q; col[3 * i + 2] = 0.03 * q; }
+        const o = Math.sign(to) * k.l * 0.5; const q = 0.25 + 0.75 * Math.abs(to); lamps.put(i, x + dx * o, y, z + dz * o, 1.1 * q, (to > 0 ? 1.05 : 0.07) * q, (to > 0 ? 0.95 : 0.03) * q);
         if (d > NEAR || n[c.kind] >= CAP) return;
         // the next piece of the way tells how far to lean into the bend
         const e = (a + 3) % N, g = (a + 4) % N, tx = P[3 * g] - P[3 * e], tz = P[3 * g + 2] - P[3 * e + 2], bank = Math.max(-0.5, Math.min(0.5, (dx * tz - dz * tx) / STEP * 1.6)), h = Math.hypot(dx, dz) || 1, rx = -dz / h, rz = dx / h, cb = Math.cos(bank), sb = Math.sin(bank);
@@ -99,9 +111,9 @@ export function createAirTraffic({ map, hf, seed, low, shadows }) {
         const M = meshes[c.kind]; M.setMatrixAt(n[c.kind], m4); M.setColorAt(n[c.kind]++, c.paint);
       });
       meshes.forEach((M, i) => { M.count = n[i]; M.instanceMatrix.needsUpdate = M.instanceColor.needsUpdate = true; });
-      geo.setDrawRange(0, cars.length); geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = true;
+      lamps.done(cars.length, day, scale);
     },
-    dispose() { for (const m of meshes) { m.geometry.dispose(); m.dispose(); } body.dispose(); geo.dispose(); lights.material.dispose(); },
+    dispose() { for (const m of meshes) { m.geometry.dispose(); m.dispose(); } body.dispose(); lamps.dispose(); },
   };
   return self;
 }

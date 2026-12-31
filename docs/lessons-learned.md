@@ -691,3 +691,13 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Read the paper for contradictions too.** The article dates its pilot to summer 2023 and, once, to summer 2024. The page gives no year.
 - **One host for views of the same kind.** The second view out among the stars took over the first one's way in and out (`lookout` in `universe.js`) unchanged, with the camera limits it had already learnt (LL-81).
 - *Not covered:* the stars' own motion since the catalogues' epochs, a real graphics card, a real phone (only an emulated iPhone 15), frame rates, a headset.
+
+## 2026-12-31 · LL-85: Street traffic without a server (Claude)
+
+- **What:** hovering cars on the streets of the city worlds (#68).
+- **A timetable instead of a simulation.** Every way is a closed loop, sampled once evenly in time; a car's place follows from the clock. Visitors see the same cars without a message being sent. Only what somebody disturbs (a car that waits, a wreck) is worked out, and it catches up with the timetable afterwards.
+- **Right turns only need no traffic lights.** Rings round a few blocks in their own lane never cross each other. A test compares all rings of a neighbourhood instead of trusting the drawing.
+- **Compare boroughs by `id`, not by object.** The planet's index hands out new objects; `!==` threw out good ways as soon as two indexes existed. The test "the same for everybody" found it.
+- **Trap: a hook behind an unrelated condition.** The rover drove through every car, although the collision boxes were right: `car.js` asked for such boxes only in measured country (`world.town`). The unit test had passed them in by hand. Only driving into a car in the page showed it.
+- *Measured* (headless Chromium, 4 cores, median not taken, mean of 200 steps): 0.35 ms a picture for 195 cars on low, 1.2 to 1.3 ms for 1,190 on high; drawing not included.
+- *Not covered:* a real graphics card, a real phone, a headset, two real visitors side by side.
