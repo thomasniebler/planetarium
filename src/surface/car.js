@@ -2,6 +2,7 @@
 // the camera and the gauge. surface.js calls enter/leave/update and asks it to board or get out.
 import { DECK } from './boroughs.js';
 import { rise } from './city-bridges.js';
+import { SOLID } from './port-plan.js';
 import * as THREE from 'three';
 import { smooth, hash } from './noise.js';
 import { ALBEDO } from './terrain.js';
@@ -41,6 +42,9 @@ export function createCar({ scene, low, camera, hooks }) {
     for (const r of w.rocks?.list ?? []) if (r.s > 0.12) R(rockSolid(r));
     for (const b of w.towers?.list ?? []) if (Math.hypot(b.x - W.at[0], b.z - W.at[1]) < 1500) R({ x: b.x, z: b.z, hx: b.w / 2, hz: b.d / 2, c: b.c, s: b.s, top: b.y + b.h, ref: b, what: 'tower', alive: () => b.alive && b.anim < 0 });
     for (const m of w.towers?.marks.list ?? []) for (const o of [...m.feet, { x: m.lift.x, z: m.lift.z, r: 3 }]) if (Math.hypot(o.x - W.at[0], o.z - W.at[1]) < 1500) R({ ...o, top: m.y + (o.r > 3 ? m.h : 290), what: 'landmark', alive: () => true });
+    { // the spaceport: its walls, posts and parked ships
+      const q = w.towers?.port.at(w.towers.map.where(...W.at).b); if (q && Math.hypot(q.x - W.at[0], q.z - W.at[1]) < 1500) for (const o of SOLID) { if (o.y0 > 1.5) continue; const m = o.r ? [o.x, o.z] : [(o.x0 + o.x1) / 2, (o.z0 + o.z1) / 2], [x, z] = w.towers.port.out(q, ...m); R({ x, z, ...(o.r ? { r: o.r } : { hx: (o.x1 - o.x0) / 2, hz: (o.z1 - o.z0) / 2, c: q.c, s: q.s }), top: q.y + o.y1, what: 'port', alive: () => true }); }
+    }
     for (const b of w.towers?.bridges.list ?? []) if (Math.hypot(b.x + b.dx * b.len / 2 - W.at[0], b.z + b.dz * b.len / 2 - W.at[1]) < 1500) for (let k = 0, n = Math.ceil(b.len / 24); k < n; k++) for (const e of [-1, 1]) {     // parapets, piece by piece
       const t = (k + 0.5) / n, h0 = rise(b, b.len * k / n), h1 = rise(b, b.len * (k + 1) / n); R({ x: b.x + b.dx * b.len * t - b.dz * e * (DECK - 0.1), z: b.z + b.dz * b.len * t + b.dx * e * (DECK - 0.1), hx: b.len / n / 2, hz: 0.2, c: b.dx, s: b.dz, top: Math.max(h0, h1) + 1.6, low: Math.min(h0, h1) - 2, what: 'parapet', alive: () => true });
     }

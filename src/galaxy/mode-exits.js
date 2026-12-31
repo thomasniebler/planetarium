@@ -18,7 +18,7 @@ export function createModeExits(resolve) {
     return run(...args);
   };
   function leavingFirst(adapter) {
-    const always = ['aim', 'revenge', 'goHome', 'findLife', 'mountains', 'fling'], given = ['goTo', 'ship', 'travel', 'visit', 'byHand', 'lowFlight', 'expedition', 'oops', 'terraform', 'pizza', 'sunLife', 'billiards', 'phobos', 'collision', 'parallel', 'history', 'encounter', 'follow', 'standAt', 'eclipse', 'race', 'bench', 'cat', 'glass', 'slowLight', 'photon', 'rollUp', 'empire', 'ideas'];
+    const always = ['aim', 'revenge', 'goHome', 'findLife', 'mountains', 'fling'], given = ['goTo', 'ship', 'travel', 'visit', 'byHand', 'lowFlight', 'expedition', 'oops', 'terraform', 'pizza', 'sunLife', 'billiards', 'phobos', 'collision', 'parallel', 'history', 'encounter', 'follow', 'standAt', 'eclipse', 'race', 'bench', 'cat', 'glass', 'slowLight', 'photon', 'rollUp', 'empire', 'spaceport', 'ideas'];
     for (const key of [...always, ...given]) {
       const run = adapter[key];
       adapter[key] = (...args) => {

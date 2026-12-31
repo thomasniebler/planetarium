@@ -33,6 +33,10 @@ import { research } from './solar/research-client.js';
 //                                    who comes along, or rules a world of one's own after act('use') there
 //   planetarium.empire()           → { rank, worlds: [{ key, star, name, since, tribute, statue, ruler }], demigods: [{ name, parent, gift, does, rules }], expecting } (also in where().empire);
 //                                    empire(true) opens its sheet, false closes it. Events: conquest (what: start, won, lost, revolt), decree, court (what: a disguise, yes, no), demigod (what: born, rule, follow)
+//   planetarium.spaceport()        → on a city world: { name, room, distM, bearingDeg, departures: [{ name, ly }], can } of the spaceport of this borough (also in where().spaceport), else null.
+//                                    room: 'hall', 'bar', 'passports', 'gallery' or null; walkTo('spaceport') goes to its door, act('use') does what "can" says. The stars are real, the port is invented
+//   planetarium.spaceport(true)    → to its door; from elsewhere in space the ship flies to the nearest city world and lands there
+//   planetarium.spaceport('Sirius') → inside it, or on its paved ground: the ship takes off for that star and lands there. Events: spaceport { what: room, drink, board, passport, depart, …, name, room, to }
 //   planetarium.gravity()          → { ms2, g, sources: [{ name, ms2, share }], tidalMs2 }: the gravity acting here
 //   planetarium.stop()             → engines off
 //   planetarium.fire()             → the laser, straight ahead
@@ -206,6 +210,7 @@ export function createApi(adapter) {
     steer: (how = {}) => adapter.steer({ ...(how?.auto && { auto: true }), ...Object.fromEntries(['x', 'y', 'thrust', 'turn', 'seconds'].filter((k) => Number.isFinite(how?.[k])).map((k) => [k, how[k]])) }),
     lowFlight: (on, how = {}) => adapter.lowFlight(on === undefined ? undefined : !!on, { holdM: how?.holdM > 0 ? Number(how.holdM) : null, day: !!how?.day, ...(how?.body && { body: String(how.body) }),
       ...Object.fromEntries(['lat', 'lon', 'headingDeg', 'heightM', 'throttle'].filter((k) => Number.isFinite(how?.[k])).map((k) => [k, how[k]])) }),
+    spaceport: (what) => adapter.spaceport(what === true || (typeof what === 'string' && what) ? what : undefined),
     empire: (show) => adapter.empire(typeof show === 'boolean' ? show : undefined),
     expedition: (what) => adapter.expedition(typeof what === 'boolean' ? what : what === undefined ? undefined : String(what)),
     gravity: () => adapter.gravity(),
