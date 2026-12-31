@@ -1691,7 +1691,11 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       const dx = S.goal.x - S.pos.x, dz = S.goal.z - S.pos.z, d = Math.hypot(dx, dz);
       S.goal.t -= dt;
       if (d <= S.goal.stop || S.goal.t <= 0) S.goal = null;
-      else { S.yaw = Math.atan2(-dx, -dz); S.ctrl = { forward: 1, right: 0, turn: 0, t: 0.15 }; }
+      else {
+        // something in the way (the ship, the rover, a wall): a few steps to one side, then to the other, further each time; after eight tries only the time left counts
+        const g = S.goal; g.from ??= d; g.turn ??= 0; g.wait = (g.wait ?? 0) + dt;
+        if (g.wait >= (g.turn ? 0.8 + 0.5 * g.tries : 1)) { const got = g.from - d; if (g.turn) g.turn = 0; else if (got < 0.25 * walkSpeed() && (g.tries ?? 0) < 8) { g.tries = (g.tries ?? 0) + 1; g.turn = g.tries % 2 ? 1.4 : -1.4; g.t += 2 * (1.8 + 0.5 * g.tries); } g.from = d; g.wait = 0; }
+        S.yaw = Math.atan2(-dx, -dz) + g.turn; S.ctrl = { forward: 1, right: 0, turn: 0, t: 0.15 }; }
     }
     if (S.ctrl) S.yaw -= S.ctrl.turn * Math.PI / 180 * Math.min(dt, S.ctrl.t);   // positive turn = to the right
 
@@ -2152,7 +2156,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     const t = all.find((x) => x.id === target) ?? all.find((x) => x.what === target);
     if (!t) return false;
     if (car.driving) return { id: t.id, ...car.driveTo(t.p.x, t.p.z, t.what === 'ship' ? 5.5 : 5) };
-    const stop = t.what === 'ship' ? 4.5 : t.what === 'rover' ? 2.6 : 1.6;
+    const stop = t.what === 'ship' ? 4.5 : t.what === 'rover' ? 3.2 : 1.6;
     S.goal = { x: t.p.x, z: t.p.z, stop, t: t.d / Math.max(0.5, walkSpeed()) * 2 + 2 };
     return { id: t.id, distM: Math.round(t.d * 10) / 10, seconds: Math.round(t.d / Math.max(0.5, walkSpeed()) * 10) / 10 };
   }
@@ -2252,6 +2256,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   const api = {
     enter, leave, forgotten, set raced(f) { raced = f; }, get others() { return others?.list() ?? []; }, alone() { others?.clear(); },
     // the place where one stands, as a direction on the globe
+    get globeR() { return S.active ? S.hf.frame.R : null; },       // m
     get spot() { return S.active ? placeUnder(S.hf.frame, S.pos.x, S.pos.z) : null; },
     // an eclipse: see setEclipse; clearSky: no clouds from the next landing on; glass: the Sun through a telescope
     setEclipse, get eclipse() { return S.ecl ?? null; }, set clearSky(v) { S.clear = !!v; }, get glass() { return !!S.glass; }, set glass(v) { S.glass = !!v; },

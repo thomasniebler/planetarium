@@ -743,7 +743,37 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Short grass is a height, not another plant.** The height map's mask holds 0.5 where grass is kept short, and the same blades come out 3 to 9 cm tall. Where the picture from above is green, grass grows also inside the town.
 - *Not covered:* a real graphics card, a real phone, a headset, frame rates. In software one picture took 3.55 s instead of 3.43 s (one run each).
 
-## 2026-12-31 · LL-90: Lamps that lit nothing (Claude)
+## 2026-12-31 · LL-90: Say where one is only to those who can see it (Claude)
+
+- **What:** places and gestures on a world go only to visitors in view (#105), no longer to the whole room.
+- **Measure from the receiver, with the receiver's radius.** A shared radius per room would let whoever comes first make everybody else blind. This way a wrong value spoils only one's own view.
+- **Whoever arrives must hear of those who stand still.** Sending only those who move is not enough: a pair is looked at when either of the two has moved.
+- **Out of view is not gone.** The name stays in the room, the place goes. The page has to forget the old place too, or a figure freezes where it was last seen, and glides across the planet when it comes back.
+- **Benchmark the case that does not gain, too.** Distributed visitors went from 0.43 MB/s to none, a crowd in one place stayed at 3.2 MB/s. The second number decides the limits.
+- *Not covered:* two real devices, WAN and proxy.
+
+## 2026-12-31 · LL-91: Following a ship that nobody may see (Claude)
+
+- **What:** *Follow* for visitors between the stars (#91).
+- **Ask instead of broadcast.** The service still tells nobody where such a ship is. Only whoever follows it asks, every 2.5 s, and the page fills the gaps by letting it fly on as before, never further than to the next answer. In the test the guess was at most 0.25 pc off for a ship that covers 2.5 pc between two answers.
+- **A target that moves has no arrival.** The ordinary trip ends in front of its target. Here the course stays, the drive's own rule (speed by distance) keeps the ship 500 AU behind, and the trip ends only when the other arrives somewhere, goes, or one steers.
+- **A new use of old data is a new question.** The consent said one may be asked for a place once. Asking again and again is more, so the text says it and an earlier yes no longer counts.
+- *Checked* with two pages and the real service on one machine: from the Sun after a ship to Vega and up to its side; a stop between the stars; a turn back to the Sun.
+- *Not covered:* two real devices, the real proxy, several followers at once.
+
+## 2026-12-31 · LL-91: Playing 1.0 to the end (Claude)
+
+- **What:** all 23 ideas were started on the live version's code as a visitor would, on a computer (1280 × 720) and as an emulated iPhone held upright; twelve of them also held sideways. Nine were played on past their first hint. No error in the console, but a dozen things in the way.
+- **A hint may only name what is in the picture.** "Tap the name Mars" was the first step of the first expedition, and the ship looked at the Earth, with Mars behind it. The hint now has a button that turns the ship (`turnTo` in `src/guide.js`).
+- **What one is told to watch must be visible for as long as it takes.** "Watch the seas fill" had the panel in front of Mars. And at five days a second Mars goes a fifth of its way round the Sun in that half minute, while the camera stays: it ended on the night side. The clock now runs at an hour and a half a second there.
+- **Panels are tried alone, hints come later.** The hint card lay under the panels of the old Sun and the other histories, at 720 pixels of height. A phone held sideways had "Tap No!" with the button below the edge.
+- **Light travel time is not distance.** At the edge of the universe the page said the Earth was seen "36.53 billion years ago", older than the universe. `travelYears()` in `src/galaxy/timetravel.js` turns the distance of today into the time the light took, and says so where none has arrived yet.
+- **Whoever leaves a mode says so.** Going from the ground straight to the planets left "On foot" lit and the line of keys empty, since only the ways back into the ship called `showMode()`.
+- **A retry must not buy its own time.** The first way round an obstacle for `walkTo()` added more seconds per try than a try took, so a walk that cannot arrive never ended. The Codex review found it, a test now holds the walker in place and waits for the end.
+- **Trick: play faster than real time.** Replace `renderer.render` by an empty function, call `__dbg.frame()` in steps of 50 ms, put it back for the picture. Ten seconds of play took about three on four cores without a graphics card. Beware: what the page paints once with the renderer (maps, surroundings) stays empty if it falls into that time.
+- *Not covered:* a real phone, a real graphics card, a headset, sound, frame rates, several visitors.
+
+## 2026-12-31 · LL-92: Lamps that lit nothing (Claude)
 
 - **What:** Würzburg after dark. Every lamp had a bright patch painted on the ground (a flat quad, added to the picture) and lit nothing else: walls, trees and people beside it stayed black. The patch ignored the colour of the paving, and where the ground was lower it hung over the river.
 - **Now:** the 12 nearest lamps (7 at standard quality) are lights in the shader of every surface that goes through `patchMaterial` (`src/surface/lamps.js`). Further away the patch remains, at a third of its strength.

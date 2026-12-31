@@ -51,7 +51,7 @@ export function createAntisolar({ scene, camera, glow, root, host }) {
   function choose(s) {
     on.star = s; const box = $('.as-star'); box.classList.toggle('edge', s?.class === 'edge');
     box.innerHTML = s ? `<b>${esc(s.name ?? 'Unnamed star')}</b>, ${s.ly.toFixed(1)} light-years<small>${CLASSES[s.class]} · ${Math.abs(s.margin).toFixed(3)}° ${s.margin >= 0 ? 'within' : 'beyond'} the nominal edge</small><small>Closest passage of the antisolar point: ${shortDay(closestPassage(s.lon, on.year))}</small><small>Position: ${EPOCH[s.source]}</small>`
-      : `<small>${portrait() ? 'Tap' : 'Click'} a star, or go through them by date.</small>`;
+      : `<small>${document.body.classList.contains('touch') ? 'Tap' : 'Click'} a star, or go through them by date.</small>`;
     const l = on.chosen; l.el.className = s?.class === 'edge' ? 'edge' : 'live'; l.at = s ? on.view3d.place(s.xyz, l.at) : l.at; l.off = !s; l.el.innerHTML = s ? `${esc(s.name ?? 'Unnamed star')}<small>${s.ly.toFixed(1)} ly</small>` : '';
   }
   function aim(force) {

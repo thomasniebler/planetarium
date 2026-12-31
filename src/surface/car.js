@@ -14,6 +14,7 @@ import { createGauge } from './car-gauge.js';
 
 const num = (x) => (Math.abs(x) >= 10 ? String(Math.round(x)) : x.toFixed(1));
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const KEEP = 1.9;       // m from its middle line to somebody on foot
 const VIEWS = ['chase', 'cockpit', 'wheel'];
 // how readily the ground gives dust, and how deep a track gets
 const LOOSE = { rock: [0.9, 0.75], desert: [1, 0.85], ice: [0.55, 0.45], lava: [0.55, 0.4], terran: [0.3, 0.55], ocean: [0.45, 0.7], city: [0.02, 0] };
@@ -409,10 +410,10 @@ export function createCar({ scene, low, camera, hooks }) {
     stick(c) { if (c.throttle || c.steer) this.keyDown(); S.stick = c; },   // { throttle, steer } from a thumb
     keyDown() { if (S.goal && S.driving) S.goal = null; S.script = null; },
     // someone on foot walks round it
-    block(p) {
+    block(p) {                       // (KEEP: closer, and one's head is between the bars)
       if (!W || S.driving) return;
       const s = W.phys.state, a = W.phys.axes(); if (Math.abs(p.y - s.p[1]) > 2) return;
-      for (const f of [-1.1, 0, 1.1]) { const dx = p.x - s.p[0] - a.fwd[0] * f, dz = p.z - s.p[2] - a.fwd[2] * f, d = Math.hypot(dx, dz) || 1; if (d < 1.4) { p.x += dx / d * (1.4 - d); p.z += dz / d * (1.4 - d); } }
+      for (const f of [-1.2, 0, 1.2]) { const dx = p.x - s.p[0] - a.fwd[0] * f, dz = p.z - s.p[2] - a.fwd[2] * f, d = Math.hypot(dx, dz) || 1; if (d < KEEP) { p.x += dx / d * (KEEP - d); p.z += dz / d * (KEEP - d); } }
     },
     info() {
       if (!W) return null;

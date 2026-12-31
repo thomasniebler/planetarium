@@ -52,7 +52,7 @@ import { pickPoint, projector } from './picking.js';
 import { createPickCard, originOf } from './pick-card.js';
 import { ageGyr, temperatureK, epoch, blackBodyRGB } from './cosmology.js';
 import { createBlackHole, SGR_A, hoverDilation, shadowAngle } from './blackhole.js';
-import { lookback, brightnessWords } from './timetravel.js';
+import { lookback, travelYears, brightnessWords } from './timetravel.js';
 import { createSound, PULSARS } from './sound.js';
 import { createMusic } from '../music/player.js';
 import { MUSIC, licenceUrl } from '../music/tracks.js';
@@ -110,7 +110,8 @@ import { peopleOf } from '../surface/peoples.js';
 import { createVisitors } from '../net/visitors.js';
 import { EMOTES } from '../net/emotes.js';
 import { readInvitation, beside, roomOf, liveKey } from '../net/place.js';
-import { describe, wayTo, canLocate, resolveWay } from '../net/whereabouts.js';
+import { describe, wayTo, canLocate, canPursue, findWay, resolveWay } from '../net/whereabouts.js';
+import { createAsking, createPursuit } from '../net/pursuit.js';
 import { createMap } from '../net/map.js';
 import { createMates, SEEN as MATE_SEEN } from './mates.js';
 import { createVoice, CONSENT } from '../surface/voice.js';
@@ -695,7 +696,7 @@ function cruiseKpc(pos, target, boost) {
 }
 // how far in front of a target outside any system to stop (kpc); stars are taken over by their own system before that
 function holdKpc() {
-  const it = course.it;
+  const it = course.it; if (course.hunt) return BEHIND;
   if (it === sgr) return trip ? 30 * RS : 0; // steering by hand, nothing stops you at the horizon
   if (it?.isSun || it?.system) return 0;
   if (it) return sky.flight(it).dist;
@@ -726,8 +727,9 @@ function galaxyPoint(name, v) {
 }
 // bound: where visit() leads to, from the first word to the ground; that is more than one trip (to the star, and down from there)
 let bound = null, bounds = 0;
+const asking = createAsking();      // a flight that waits for an answer from the meeting point: X or a hand on the stick calls it off
 function endTrip(arrived = false) {
-  const ended = trip, left = arrived ? null : bound; trip = null; if (left) bound = null;
+  const ended = trip, left = arrived ? null : bound; trip = null; if (!arrived) asking.drop(); if (left) bound = null;
   if (!arrived && (ended || left)) emitApi('interrupted', { name: (left ?? ended).name, ...(ended && { trip: ended.id }), ...(left && { visit: left.id }) });
   if (craft.local && LL()?.pilot) LL().pilot.state.hold = 0;
 }
@@ -923,6 +925,7 @@ function arrive() {
   emitApi('arrive', { name, trip: id });
 }
 function tripFrame() {
+  if (craft.on) asking.steered(craft.local ? LL().pilot.state : ship.ship);
   if (course && craft.on && !(craft.local ? LL().pilot.state.far : ship.aiming)) course = null; // steered away by hand
   if (!trip) {      // a visit goes on without one, down to the ground: until somebody steers, or leaves
     const st = bound?.body && !visiting && !surface?.descent.landing ? LL()?.pilot.state : null;
@@ -942,6 +945,7 @@ function tripFrame() {
       if (st.hold && Math.hypot(B.x - P[0], B.y - P[1], B.z - P[2]) < st.hold * 1.03) arrive();
     }
   } else if (!ship.aiming || ship.ship.throttle <= 0 || craft.drive !== 'cruise') endTrip();
+  else if (course.hunt) return;      // (nobody arrives at a ship that flies on: chase() looks after it)
   else if (!(course.it?.isSun || course.it?.system)) {
     const hold = holdKpc();
     if (course.at(tmpA).distanceTo(camera.position) < hold * 1.03) arrive();
@@ -1611,7 +1615,7 @@ const HELP_LOCAL = 'W / S: faster / slower · drag: steer · click a name: turn 
 let shipInfo = null;
 const fmtYears = (y) => (y < 60 / 3.15576e7 ? `${(y * 3.15576e7).toPrecision(2)} seconds` : y < 3600 / 3.15576e7 ? `${(y * 525960).toFixed(1)} minutes` : y < 1 / 365.25 ? `${(y * 8766).toFixed(1)} hours` : y < 1 ? `${(y * 365.25).toFixed(1)} days` : y < 1e4 ? `${y.toFixed(y < 100 ? 2 : 0)} years`
   : y < 1e6 ? `${(y / 1e3).toFixed(1)} thousand years` : y < 1e9 ? `${(y / 1e6).toFixed(2)} million years` : `${(y / 1e9).toFixed(2)} billion years`);
-const fmtLy = (l) => (l < 1e-9 ? `${Math.round(l * 9.4607e12).toLocaleString('en')} km` : l < 1.58e-6 ? `${(l * 9.4607e6).toPrecision(3)} million km` : l < 0.1 ? `${l * 63241 < 100 ? (l * 63241).toPrecision(3) : (l * 63241).toFixed(0)} AU` : l < 1e3 ? `${l.toFixed(l < 100 ? 2 : 0)} light-years` : l < 1e6 ? `${(l / 1e3).toFixed(1)} thousand light-years` : `${(l / 1e6).toFixed(2)} million light-years`);
+const fmtLy = (l) => (l < 1e-9 ? `${Math.round(l * 9.4607e12).toLocaleString('en')} km` : l < 1.58e-6 ? `${(l * 9.4607e6).toPrecision(3)} million km` : l < 0.1 ? `${l * 63241 < 100 ? (l * 63241).toPrecision(3) : (l * 63241).toFixed(0)} AU` : l < 1e3 ? `${l.toFixed(l < 100 ? 2 : 0)} light-years` : l < 1e6 ? `${(l / 1e3).toFixed(1)} thousand light-years` : l < 1e9 ? `${(l / 1e6).toFixed(2)} million light-years` : `${(l / 1e9).toFixed(2)} billion light-years`);
 const nines = (b) => { const n = Math.floor(-Math.log10(1 - b)); return n > 14 ? '1 − 10⁻¹⁵' : b.toFixed(Math.max(3, n + 2)); };
 const fmtSpeed = (i) => (i.warp ? `${i.c < 100 ? i.c.toFixed(1) : i.c < 1e6 ? Math.round(i.c).toLocaleString('en') : i.c.toExponential(1)} c` : `${i.beta < 0.99 ? i.beta.toFixed(3) : i.gamma > 1e5 ? `(1 − ${(0.5 / (i.gamma * i.gamma)).toExponential(1)})` : nines(i.beta)} c`);
 const meter = fpsMeter();
@@ -1739,7 +1743,7 @@ function lightFacts() {
       const d = sky.world(realFocus, tmpA).distanceTo(sight.on ? sunWorld : camera.position) / LY_KPC;
       if (d > 0.5) list.push([`Light from ${realFocus.name}`, `left ${fmtYears(d)} ago: you see it as it was ${d < 12000 ? 'in ' : ''}${lookback(d).when}`]);
     }
-    if (camLy > 0.5) { const l = lookback(camLy); list.push(['Earth, seen from here', `${l.when}: ${l.what}`]); }
+    if (camLy > 0.5) { const l = lookback(travelYears(camLy)); list.push(['Earth, seen from here', `${l.when}: ${l.what}`]); }
   }
   let html = list.length ? rows(list) : '';
   if (holeInfo && holeInfo.r < 3e4 && !sight.on) {
@@ -2304,7 +2308,7 @@ const visitors = meetKey ? createVisitors({
     if (!onSurface || !surface?.active) return null; const { layer, body: i } = onSurface, kind = onSurface.spec.kind, name = bodyName(i);
     if (kind === 'gas') return { why: `Other visitors cannot be met on ${name} yet: everyone has a platform of their own.` };
     if (!asEverybodySees(layer)) return { why: 'You are in a universe of your own making now. The others are in the one where that did not happen.' };
-    return { host: layer === 'exo' ? exoHost.name : 'Sun', name, u: surface.spot };
+    return { host: layer === 'exo' ? exoHost.name : 'Sun', name, u: surface.spot, R: surface.globeR };
   },
 }) : null;
 // nothing blown up and no other gravity: otherwise it is a parallel universe. The date does not count. The page's clock runs
@@ -2360,6 +2364,7 @@ const playerV = new THREE.Vector3();
 const playerMap = visitors && createMap({
   root: labelRoot, live: visitors.live, know: knowPlaces, distance: (au) => (au * AU_M < 1000 ? `${Math.round(au * AU_M)} m` : distanceText(au)), go: followPlayer,
   here: () => (craft.local === 'exo' ? exoHost.name : camera.position.distanceTo(sunWorld) / AU_KPC < TAKE ? 'Sun' : null),
+  extra() { const p = chasing?.hunt?.at && visitors.live.everyone.get(chasing.id); return p ? { id: p.id, name: p.name, mode: 'ship', get pc() { return chasing?.hunt?.at ?? [0, 0, 0]; } } : null; },
   toScreen(p) {
     const v = toPlayer(p, playerV); if (!v) return null; const au = v.length(); v.applyQuaternion(tmpQ.copy(camera.quaternion).invert());
     if (rel.uBeta.value > 0) aberrateView(v, rel.uBeta.value); if (v.z >= 0 || !(au > 0)) return null;
@@ -2387,14 +2392,41 @@ function drawMates(show) {
   for (const l of [solar, exoLayer]) if (l?.pilot) l.pilot.others = () => (l === LL() ? matesNear : []);
   mates.render(renderer, list, camera.quaternion, camera.fov, camera.aspect);
 }
-let chasing = null;      // { id, trip, name }: on the way to somebody's ship
+let chasing = null;      // { id, trip, name }: on the way to somebody's ship; hunt: between the stars (pursuit.js)
+const BEHIND = 500 / 206264.8 / 1000;      // kpc (500 AU): this far behind a ship between the stars. Its place is only heard of every few seconds
+// after somebody between the stars: the course leads to where they should be by now
+async function pursue(p) {
+  if (vr.state.presenting || !sky) return; const hunt = createPursuit({ live: visitors.live, id: p.id }), n = trips, was = onSurface, wanted = asking.ask(), at = await hunt.start(), there = () => visitors.live.everyone.get(p.id);
+  if (!wanted() || trips !== n || onSurface !== was || !visitors.on) return;      // (meanwhile there were other plans)
+  if (!at) { toast(`${p.name} could not be located. Try again.`, 5); return; }
+  if (!at.pc) { const to = wayTo(at, knowPlaces); if (to && there()) followPlayer(to, p); return; }      // they have just arrived somewhere
+  const w = leaveSurface(); if (w) resumeShipAt(w); landing = null; visiting = null;
+  if (!craft.on) { ensureToday(); setShip(true); if (!craft.on) return; }
+  endTrip(); if (craft.drive !== 'cruise') setDrive('cruise');
+  trip = { id: ++trips, name: p.name, body: null }; chasing = { id: p.id, trip: trip.id, name: p.name, hunt };
+  course = { name: p.name, it: null, hunt, at: (v) => v.fromArray(hunt.at).divideScalar(1000).add(sunWorld) }; realFocus = null; params.goto = '–'; if (craft.local) farCourse(); else ship.aimAt(course.at);
+  setThrottle(1); refreshGui(); toast(`After ${p.name}, who is somewhere between the stars. Steer or press X to give up.`, 7);
+}
+function hunting(p) {
+  const { hunt, name } = chasing, stop = (text) => { toast(text, 6); endTrip(); setThrottle(0); course = null; if (craft.local) LL().pilot.aimFar(null); chasing = null; };
+  if (!p) return stop(`${name} is gone.`); if (p.mode === 'away' || p.mode === 'look') return stop(`${name} is no longer flying.`);
+  if (!canPursue(p)) {      // arrived: the rest of the way is a flight like any other
+    chasing = null; endTrip(true); if (craft.local) LL().pilot.aimFar(null); course = null; const n = trips, wanted = asking.ask();      // (the pilot's far aim reads the course)
+    const who = () => visitors.live.everyone.get(p.id), still = () => wanted() && trips === n && !onSurface;
+    findWay(who, knowPlaces, visitors.live, { wanted: still }).then((way) => { if (!still()) return; if (way && who()) followPlayer(way, who()); else { setThrottle(0); toast(`${name} has arrived, but nobody here knows where.`, 6); } }); return;
+  }
+  hunt.tick(); if (hunt.lost) return stop(`${name} is out of sight, and the meeting point does not know either.`);
+  if (!chasing.told && !craft.local && course?.hunt && course.at(tmpA).distanceTo(camera.position) < 3 * BEHIND) { chasing.told = true; toast(`You are right behind ${name}, and that is where you stay. Steer or press X to leave.`, 7); }
+}
 function chase() {
   if (!chasing) return; const p = visitors.live.everyone.get(chasing.id);
+  if (chasing.hunt) { if (!trip || trip.id !== chasing.trip) chasing = null; else hunting(p); return; }
   if (!trip && chasing.there && !chasing.last && performance.now() - chasing.there < 5000) {      // already where they are said to be, but not yet told where exactly
     if (!inMySystem(p)) return; trip = { id: ++trips, name: chasing.name, body: null }; chasing.trip = trip.id;
   }
   if (!trip || trip.id !== chasing.trip) { chasing = null; return; }                 // next to them, or steered away by hand
-  if (chasing.last && !inMySystem(p)) { toast(p?.interstellar ? `${chasing.name} has left for the stars. You can follow once they have arrived somewhere.` : p ? `${chasing.name} is no longer flying here.` : `${chasing.name} is gone.`, 6); endTrip(); setThrottle(0); LL()?.pilot.aimFar(null); chasing = null; return; }
+  if (canPursue(p)) { const last = !!chasing.last; chasing = null; endTrip(true); if (last) LL()?.pilot.aimFar(null); toast(`${p.name} has left for the stars.`, 5); pursue(p); return; }
+  if (chasing.last && !inMySystem(p)) { toast(p ? `${chasing.name} is no longer flying here.` : `${chasing.name} is gone.`, 6); endTrip(); setThrottle(0); LL()?.pilot.aimFar(null); chasing = null; return; }
   if (!inMySystem(p) || chasing.last) return;
   // in the same system and heard of: from here on straight to the ship
   const id = p.id; chasing.last = layerAt(p, [0, 0, 0]); course = null; trip.body = null;
@@ -2404,6 +2436,7 @@ function chase() {
 }
 // next to somebody on the ground, or to what they are flying around or looking at
 async function followPlayer(way, p) {
+  if (way.pursue) return pursue(p);
   if (way.look) { landing = null; const w = leaveSurface(); if (w || craft.on) setMode('space'); setFocus(way.look); return; }
   if (way.fly) { const w = leaveSurface(); if (w) resumeShipAt(w); landing = null; const t = travel(way.fly); if (!t) { toast(`No way to ${way.fly} from here.`, 5); return; }
     trip.name = p.name; chasing = { id: p.id, trip: t, name: p.name }; toast(`On course for ${p.name}. Steer or press X to take over.`, 6); return; }
@@ -2754,6 +2787,7 @@ function leaveSurface() {
   onSurface = null; endDescent();
   labelRoot.style.display = params.labels ? '' : 'none';
   document.body.classList.remove('surface');
+  showMode();                                       // (also for whoever goes straight to the planets: the buttons and the line of keys below)
   return where;
 }
 function unpack() { carrying = [...surface.inventory]; if (surface.tally) Object.assign(tally, surface.tally); }
@@ -3602,7 +3636,7 @@ const { api, emit: emitApi } = createApi(leavingFirst({
 window.planetarium = api;
 // Hints for the first steps of whatever one has picked (src/guide.js)
 const guide = createGuide({ root: document.getElementById('guide'), host: {
-  touch: () => !!touch?.on, ideas: () => ideas.show(), go: (what) => { if (what === 'mars') marsOnFoot(sunnyMars); },
+  touch: () => !!touch?.on, ideas: () => ideas.show(), go: (what) => { if (what === 'mars') marsOnFoot(sunnyMars); else if (what.startsWith('aim:')) api.aim(what.slice(4)); },
   where: () => ({ ...api.where(), nearby: onSurface && surface?.active ? surface.nearby(3000) : null, sun: sunLife(), eclipse: moonChase.info(), wayTo: (p) => (onSurface && surface?.active ? surface.wayTo(onMap(p.lat, p.lon)) : null) }),
 } });
 for (const type of ['conquest', 'decree', 'talk', 'jump', 'summit', 'fling', 'impact', 'collision', 'expedition', 'slowlight-camera', 'slowflash', 'tube', 'backstage', 'spaceport']) api.on(type, (e) => guide.event(e));
@@ -3643,7 +3677,7 @@ const IDEA = {
   aliens: () => { const f = findLife(); if (!f) { toast('The neighbours are not in the catalogue yet. Try again in a moment.'); return; } visit(f.it.name, f.worlds[0].planet); },
   spaceport: () => { const c = nearestCity(); if (!c) { toast('The spaceport is not in the catalogue yet. Try again in a moment.'); return; } visit(c.star, c.world); },
   alps: () => toMountains(),
-  terraform: () => { toMars(); terraform(1000); },
+  terraform: () => { toMars(); solar.params.speedExp = -1.2; terraform(1000); },        // (at the usual five days a second Mars goes round the Sun meanwhile, and the camera is left with its night side)
   oops: () => oops(true),
   histories: () => { setShip(true); besideBody(solar.EARTH, 1.45, 0.5); histories.toggle(); },
   sun: () => sunLife(true),

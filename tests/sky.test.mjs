@@ -2,7 +2,7 @@ import { ageGyr, comovingMpc, temperatureK } from '../src/galaxy/cosmology.js';
 import { test } from 'node:test';
 import { bend, hoverDilation, shadowAngle, SGR_A } from '../src/galaxy/blackhole.js';
 import { planetClass, habitableZone, ellipsePoint } from '../src/galaxy/planetmath.js';
-import { lookback, supernovaMag, brightnessWords } from '../src/galaxy/timetravel.js';
+import { lookback, travelYears, supernovaMag, brightnessWords } from '../src/galaxy/timetravel.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { GALAXIES } from '../src/galaxy/lgmodel.js';
@@ -206,4 +206,13 @@ test('lookback: round millions keep their zeros', () => {
   assert.equal(lookback(200e6).when, '200 million years ago');
   assert.equal(lookback(2.5e6).when, '2.5 million years ago');
   assert.equal(lookback(65.04e6).when, '65 million years ago');
+});
+
+test('light from very far away is younger than the distance of today, and never older than the universe', () => {
+  assert.equal(travelYears(2.5e6), 2.5e6);                          // near by nothing changes
+  near(travelYears(1e8) / 1e8, 1, 0.005);                           // and there is no step where the correction begins
+  near(travelYears(2.62e10) / 1e9, 12.6, 0.1);                      // redshift 5: 26 billion light-years today, 12.6 billion years on the way
+  let before = 0; for (let d = 1e8; d < 4.6e10; d *= 1.1) { const t = travelYears(d); assert.ok(t > before && t < 13.8e9, `${d}`); before = t; }
+  assert.equal(travelYears(6e10), Infinity);                        // nothing from there has arrived yet
+  assert.doesNotMatch(lookback(travelYears(6e10)).when, /Infinity|NaN/);
 });

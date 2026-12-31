@@ -148,7 +148,7 @@ import { research } from './solar/research-client.js';
 //   planetarium.join()             → be seen by, and see, others on the same world (asks the visitor first; so far only with a private link, ?live=…)
 //   planetarium.leave()            → alone again
 //   planetarium.players()          → { on, me, room, online, players: [{ name, doing, distM }], everyone: [{ name, mode, where: 'flying near Mars' }] }; players: on the same world, everyone: in the universe; near ones are in where().nearby too, so walkTo('visitor') works
-//   planetarium.follow('Dusty Otter') → to somebody from that list: next to them on the ground, or to what they fly around or look at
+//   planetarium.follow('Dusty Otter') → to somebody from that list: next to them on the ground, or to what they fly around or look at; between the stars: after them, until one steers
 //   planetarium.invite()           → a link that leads to where you stand; null if others cannot come there
 //   planetarium.emote('wave')      → a gesture: wave, hello, follow, look, tea, thanks, sorry, oops, bye (keys 1 to 9)
 //   planetarium.say('hello')       → a line on the screen
