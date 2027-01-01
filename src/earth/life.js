@@ -179,7 +179,7 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
       dt = Math.min(dt, 0.1); t += dt; H = ground; wet = waterAt; homeNow = isHome && !!W; town.visible = homeNow; const fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw);
       q = { x: me.x + ox, z: me.z + oz, y: me.y, sx: me.x, sz: me.z, dx: fx, dz: fz, yaw: Math.atan2(fx, fz), driving: speed > 0 || me.driving, fast: Math.abs(speed) };
       if (homeNow) {
-        if (!traffic) build(); if (Math.hypot(q.x - bridgesAt.x, q.z - bridgesAt.z) > 2500) bridge(); if (!settled && Math.hypot(q.x - at.place.start.x, q.z + at.place.start.y) < 4000) { settled = true; settle(); }
+        if (!traffic) build(); if (Math.hypot(q.x - bridgesAt.x, q.z - bridgesAt.z) > (LEAN ? 1200 : 2500)) bridge(); if (!settled && Math.hypot(q.x - at.place.start.x, q.z + at.place.start.y) < 4000) { settled = true; settle(); }
         const look = { x: eye.x + ox, y: eye.y, z: eye.z + oz, dx: gaze?.x ?? fx, dz: gaze?.z ?? fz };
         const blocks = [{ x: q.x, z: q.z, y: q.y, r: me.driving ? 1.6 : 0.5, me: true }]; if (ship) blocks.push({ x: ship.x + ox, z: ship.z + oz, y: ship.y, r: 3 }); for (const o of wrecks.list) blocks.push({ x: o.x, z: o.z, y: o.y, r: BUILT[o.kind].L * 0.35, wreck: true });
         const quick = was ? Math.hypot(q.x - was.x, q.z - was.z) / Math.max(dt, 1e-3) : 0; stride = quick < 12 && !me.driving ? { x: (q.x - was?.x) / dt || 0, z: (q.z - was?.z) / dt || 0 } : { x: 0, z: 0 }; was = { x: q.x, z: q.z };

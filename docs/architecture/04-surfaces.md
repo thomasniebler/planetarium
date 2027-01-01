@@ -50,6 +50,8 @@ sequenceDiagram
 
 Every material that goes through `patchMaterial` (`noise.js`) can be lit by up to 12 lamps. `life.js` picks the nearest ones, `lamps.js` turns their places into camera space once per picture, and the simple version (`?quality=low`) has none. Two beams for the visitor's own lights (`ownLights` in `surface.js`: ship and helmet) use the same shader part.
 
+Telephones and tablets on Standard (`LEAN` in `src/common/gfx.js`) have neither: the shader part is left out there, as are the rooms behind windows (`facade.js`) and the widest belt of grass (`cover.js`). `bridges.js` builds 3 km instead of 5.5 km of bridges there, with fine railings only within 700 m. Computers and High keep everything.
+
 ## Buildings with rooms: the spaceport
 
 One floor plan feeds the model, the walls, the floors, the laser and the tests. A room is ordinary geometry in the same scene, so there is no second scene and no loading door.

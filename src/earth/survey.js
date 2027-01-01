@@ -2,6 +2,7 @@
 // the eaves and the ridge are and how the roof slopes, but no windows, doors, dormers, chimneys or colours: those are invented.
 // tools/earth/build-houses.py makes the files. Here they become walls and roofs to look at, and outlines to run into.
 import * as THREE from 'three';
+import { growing } from '../common/growing.js';
 
 export const USE = { other: 0, home: 1, trade: 2, garage: 3, public: 4, church: 5, canopy: 6, stone: 7, palace: 8 };
 const ROOF = 0, HOLE = 1, WALL = 2;
@@ -62,7 +63,7 @@ export function widen(ring, out, n) {
 const V2 = (x, y) => new THREE.Vector2(x, y);
 // What the shaders of facade.js want to know, corner by corner, for many houses in one mesh
 export class Shell {
-  constructor() { this.wall = { at: [], n: [], a: [], b: [], c: [], i: [] }; this.roof = { at: [], n: [], a: [], i: [] }; }
+  constructor() { const f = () => growing(Float32Array), n = () => growing(Int8Array), i = () => growing(Uint32Array); this.wall = { at: f(), n: n(), a: f(), b: f(), c: f(), i: i() }; this.roof = { at: f(), n: n(), a: f(), i: i() }; }
   // o: { x, y, z: where the house's middle and ground are, id, sort, low: how deep its walls reach down }; h: from houseOf; H: height of the ground
   add(o, h, H, bare = false) {
     const { p, rings } = h, W = this.wall, R = this.roof, key = (a, b) => (a < b ? a * 65536 + b : b * 65536 + a), eaves = new Map(), shared = new Map();
@@ -108,8 +109,8 @@ export class Shell {
   // → [walls, roofs] as geometry, null where there is none
   build() {
     const make = ({ at, n, a, b, c, i }, names) => {
-      if (!i.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(at), 3)); g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(n), 4, true));
-      for (const [name, v, size] of names) g.setAttribute(name, new THREE.BufferAttribute(Float32Array.from(v), size)); g.setIndex(new THREE.BufferAttribute(at.length / 3 > 65535 ? Uint32Array.from(i) : Uint16Array.from(i), 1)); g.computeBoundingSphere(); return g;
+      if (!i.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(at.done(), 3)); g.setAttribute('normal', new THREE.BufferAttribute(n.done(), 4, true));
+      for (const [name, v, size] of names) g.setAttribute(name, new THREE.BufferAttribute(v.done(), size)); g.setIndex(new THREE.BufferAttribute(at.length / 3 > 65535 ? i.done() : Uint16Array.from(i.done()), 1)); g.computeBoundingSphere(); return g;
     };
     return [make(this.wall, [['aAt', this.wall.a, 2], ['aWall', this.wall.b, 4], ['aGable', this.wall.c, 3]]), make(this.roof, [['aRoof', this.roof.a, 4]])];
   }
