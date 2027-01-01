@@ -33,6 +33,10 @@ import { research } from './solar/research-client.js';
 //                                    who comes along, or rules a world of one's own after act('use') there
 //   planetarium.empire()           → { rank, worlds: [{ key, star, name, since, tribute, statue, ruler }], demigods: [{ name, parent, gift, does, rules }], expecting } (also in where().empire);
 //                                    empire(true) opens its sheet, false closes it. Events: conquest (what: start, won, lost, revolt), decree, court (what: a disguise, yes, no), demigod (what: born, rule, follow)
+//   planetarium.spaceport()        → on a city world: { name, room, distM, bearingDeg, departures: [{ name, ly }], can } of the spaceport of this borough (also in where().spaceport), else null.
+//                                    room: 'hall', 'bar', 'passports', 'gallery' or null; walkTo('spaceport') goes to its door, act('use') does what "can" says. The stars are real, the port is invented
+//   planetarium.spaceport(true)    → to its door; from elsewhere in space the ship flies to the nearest city world whose people do not hunt strangers, and lands there
+//   planetarium.spaceport('Sirius') → inside it, or on its paved ground: the ship takes off for that star and lands there. Events: spaceport { what: room, drink, board, passport, depart, …, name, room, to }
 //   planetarium.gravity()          → { ms2, g, sources: [{ name, ms2, share }], tidalMs2 }: the gravity acting here
 //   planetarium.stop()             → engines off
 //   planetarium.fire()             → the laser, straight ahead
@@ -41,7 +45,7 @@ import { research } from './solar/research-client.js';
 //   planetarium.walkTo('ship')     → on a surface: walk to a thing from where().nearby (an id or a kind: ship, crate, sage, alien, person, animal)
 //   planetarium.act('shoot' | 'use' | 'takeoff') → on a surface: the same as the keys
 //   planetarium.act('board' | 'getout' | 'callrover' | 'view' | 'lights' | 'upright') → the rover: get in (stand next to it), get out, call it, …
-//   planetarium.act('ram')        → in the rover, in Würzburg and around: full throttle at the nearest car (where().nearby lists them as 'car'); it flies, nobody is hurt.
+//   planetarium.act('ram')        → in the rover, around Würzburg and in city worlds: full throttle at the nearest car (where().nearby lists them as 'car'); it flies, nobody is hurt.
 //                                    Every hit comes as an event { type: 'rammed', car, speedKmh }
 //   planetarium.act('object')     → object to the last speeding fine from Mars while its letter is open; fines so far: where().rover.fines
 //   planetarium.craft('halcyon')  → which ship one flies and lands with: 'kestrel', 'halcyon' (both invented) or 'rocket'; craft() tells { kind, all }
@@ -144,7 +148,7 @@ import { research } from './solar/research-client.js';
 //   planetarium.join()             → be seen by, and see, others on the same world (asks the visitor first)
 //   planetarium.leave()            → alone again
 //   planetarium.players()          → { on, me, room, online, players: [{ name, doing, distM }], everyone: [{ name, mode, where: 'flying near Mars' }] }; players: on the same world, everyone: in the universe; near ones are in where().nearby too, so walkTo('visitor') works
-//   planetarium.follow('Dusty Otter') → to somebody from that list: next to them on the ground, or to what they fly around or look at
+//   planetarium.follow('Dusty Otter') → to somebody from that list: next to them on the ground, or to what they fly around or look at; between the stars: after them, until one steers
 //   planetarium.invite()           → a link that leads to where you stand; null if others cannot come there
 //   planetarium.emote('wave')      → a gesture: wave, hello, follow, look, tea, thanks, sorry, oops, bye (keys 1 to 9)
 //   planetarium.say('hello')       → a line on the screen
@@ -210,6 +214,7 @@ export function createApi(adapter) {
     steer: (how = {}) => adapter.steer({ ...(how?.auto && { auto: true }), ...Object.fromEntries(['x', 'y', 'thrust', 'turn', 'seconds'].filter((k) => Number.isFinite(how?.[k])).map((k) => [k, how[k]])) }),
     lowFlight: (on, how = {}) => adapter.lowFlight(on === undefined ? undefined : !!on, { holdM: how?.holdM > 0 ? Number(how.holdM) : null, day: !!how?.day, ...(how?.body && { body: String(how.body) }),
       ...Object.fromEntries(['lat', 'lon', 'headingDeg', 'heightM', 'throttle'].filter((k) => Number.isFinite(how?.[k])).map((k) => [k, how[k]])) }),
+    spaceport: (what) => adapter.spaceport(what === true || (typeof what === 'string' && what) ? what : undefined),
     empire: (show) => adapter.empire(typeof show === 'boolean' ? show : undefined),
     expedition: (what) => adapter.expedition(typeof what === 'boolean' ? what : what === undefined ? undefined : String(what)),
     gravity: () => adapter.gravity(),

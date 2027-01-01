@@ -11,9 +11,9 @@ flowchart TB
     FRAME["Component · Local frame / travel<br/>frame · travel · descent"]
     TERRAIN["Component · Terrain/physics queries<br/>field · terrain · localground · clipmap"]
     GFX["Component · Surface render<br/>groundtex · walltex · KTX · atmosphere<br/>clouds · waves · post"]
-    CITY["Component · City/environment<br/>city · boroughs · city-parks<br/>bridges · traffic · Earth town/roads"]
+    CITY["Component · City/environment<br/>city · boroughs · city-parks<br/>bridges · air and street traffic · spaceport · Earth town/roads"]
     LIFE["Component · Life and memory<br/>creatures · peoples · pets · minds<br/>Earth fauna / traffic"]
-    PLAY["Component · Player, rover, water<br/>car · car-physics · dive · ship · fx"]
+    PLAY["Component · Player, rover, water<br/>car · car-physics · dive · ship · glove · fx"]
     OTHER["Component · Remote avatars<br/>others.js · proximity culling"]
     WORK["Worker contexts<br/>ground-worker · creature-worker · body-worker"]
     ROOT --> SITE & FRAME & TERRAIN & GFX & CITY & LIFE & PLAY & OTHER
@@ -45,6 +45,34 @@ sequenceDiagram
   U->>R: Render active local world
   U->>F: Leave world / cancel pending landing
 ```
+
+## Street lamps after dark
+
+Every material that goes through `patchMaterial` (`noise.js`) can be lit by up to 12 lamps. `life.js` picks the nearest ones, `lamps.js` turns their places into camera space once per picture, and the simple version (`?quality=low`) has none. Two beams for the visitor's own lights (`ownLights` in `surface.js`: ship and helmet) use the same shader part.
+
+## Buildings with rooms: the spaceport
+
+One floor plan feeds the model, the walls, the floors, the laser and the tests. A room is ordinary geometry in the same scene, so there is no second scene and no loading door.
+
+```mermaid
+flowchart LR
+  PLAN["port-plan.js<br/>site · walls · floors · spots<br/>plain data, no graphics"]
+  CITY["city.js<br/>deck · keep · headroom · free"]
+  MODEL["port.js<br/>one full model · shells afar"]
+  VISIT["port-visit.js<br/>what E does · which room"]
+  SURF["surface.js<br/>walking · hints · laser"]
+  CAR["car.js<br/>solids"]
+  UNI["universe.js<br/>departures · take-off · visit"]
+  PLAN --> CITY & MODEL & VISIT & CAR
+  CITY --> SURF
+  MODEL & VISIT --> SURF
+  SURF -->|"event: spaceport"| UNI
+  UNI -->|real stars, nearest first| MODEL
+```
+
+- **Where:** `portOf` finds the place from the borough alone, so everybody has the same port. Houses, lawns and landings keep off it (`city.blocked`, `city.free`).
+- **One model.** The borough one is in has the full building; it moves along with the visitor. Up to 32 others are instanced shells.
+- **Light:** the lamps are worked out per corner when the model is built. They cost nothing per frame and are the same on both graphics levels.
 
 The measured Würzburg–Karlstadt–Lohr–Marktheidenfeld–Wertheim region uses a shared map projection and streamed regional building/road data (#115); elsewhere finer details may be generated. Local planet-scale coordinates are not GPU world coordinates. Terrain, movement and rendering should agree after rebasing. This diagram groups collaborating modules and does not claim that every logical edge is a direct import.
 

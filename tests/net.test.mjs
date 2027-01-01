@@ -53,27 +53,27 @@ async function two(t) {
 const AT = { u: [0, 0, 1], h: 0, yaw: 0, doing: 'walk' };
 
 test('two pages see each other through the real service: places, ships, gestures, leaving', async (t) => {
-  const { page } = await two(t), a = page(), b = page(); a.join('Sun/Mars'); b.join('Sun/Mars'); a.move(AT); assert.equal(a.players.size, 0); assert.equal(a.me, null);
-  a.on = true; await until(() => a.me); a.move({ ...AT, ship: [0, 1, 0] }); b.on = true; await until(() => b.players.size === 1 && a.players.size === 1);
-  const p = [...b.players.values()][0]; await until(() => p.track.length); assert.equal(p.name, a.me.name); assert.deepEqual(p.ship, [0, 1, 0]); assert.deepEqual(b.at(p).u, [0, 0, 1]); assert.equal(a.at([...a.players.values()][0]), null);
+  const { page } = await two(t), a = page(), b = page(); a.join('Sun/Mars', 3.39e6); b.join('Sun/Mars', 3.39e6); a.move(AT); assert.equal(a.players.size, 0); assert.equal(a.me, null);
+  a.on = true; await until(() => a.me); a.move({ ...AT, ship: [0, 1, 0] }); b.on = true; await until(() => b.players.size === 1 && a.players.size === 1); assert.equal(a.at([...a.players.values()][0]), null); b.move(AT);
+  const p = [...b.players.values()][0]; await until(() => p.track.length); assert.equal(p.name, a.me.name); assert.deepEqual(p.ship, [0, 1, 0]); assert.deepEqual(b.at(p).u, [0, 0, 1]);
   await new Promise((r) => setTimeout(r, 120)); a.move({ ...AT, h: 2 }); await until(() => p.track.at(-1).h === 2); await until(() => b.at(p).h === 2); assert.equal(p.ship, null);
   assert.equal(a.emote('wave'), true); assert.equal(a.emote('wave'), false, 'not twice at once'); await until(() => p.emote?.what === 'wave');
   a.ask(); await until(() => a.who); assert.deepEqual(a.who, { online: 2, rooms: { 'Sun/Mars': 2 } });
-  a.join('Sun/Moon'); await until(() => b.players.size === 0); assert.equal(a.players.size, 0); a.join('Sun/Mars'); await until(() => b.players.size === 1); a.on = false; await until(() => b.players.size === 0); assert.equal(a.me, null);
+  a.join('Sun/Moon', 3.39e6); await until(() => b.players.size === 0); assert.equal(a.players.size, 0); a.join('Sun/Mars', 3.39e6); await until(() => b.players.size === 1); a.on = false; await until(() => b.players.size === 0); assert.equal(a.me, null);
 });
 
 test('turned away from a full world: gone from the old one, silent, and let in once there is room', async (t) => {
-  const { page, service } = await two(t), a = page(), b = page(), stay = []; for (let i = 0; i < ROOM_MAX; i++) { const p = service.rooms.enter(() => {}); service.rooms.hear(p, { t: 'join', room: 'Sun/Mars' }); stay.push(p); }
-  let full = 0; a.listen('full', () => full++); for (const l of [a, b]) { l.join('Sun/Moon'); l.on = true; } await until(() => a.players.size === 1 && b.players.size === 1); a.move(AT); await until(() => [...b.players.values()][0].track.length);
-  a.join('Sun/Mars'); await until(() => full); assert.equal(b.players.size, 0, 'gone from the Moon'); a.move({ ...AT, h: 5 }); assert.equal(a.emote('wave'), false); a.ask(); await until(() => a.who); await new Promise((r) => setTimeout(r, 60)); assert.equal(full, 1, 'told once'); assert.equal(a.players.size, 0);
+  const { page, service } = await two(t), a = page(), b = page(), stay = []; for (let i = 0; i < ROOM_MAX; i++) { const p = service.rooms.enter(() => {}); service.rooms.hear(p, { t: 'join', room: 'Sun/Mars', R: 3.39e6 }); stay.push(p); }
+  let full = 0; a.listen('full', () => full++); for (const l of [a, b]) { l.join('Sun/Moon', 3.39e6); l.on = true; } await until(() => a.players.size === 1 && b.players.size === 1); a.move(AT); b.move(AT); await until(() => [...b.players.values()][0].track.length);
+  a.join('Sun/Mars', 3.39e6); await until(() => full); assert.equal(b.players.size, 0, 'gone from the Moon'); a.move({ ...AT, h: 5 }); assert.equal(a.emote('wave'), false); a.ask(); await until(() => a.who); await new Promise((r) => setTimeout(r, 60)); assert.equal(full, 1, 'told once'); assert.equal(a.players.size, 0);
   service.rooms.exit(stay[0]); a.ask(); await until(() => a.players.size === ROOM_MAX - 1); assert.equal(a.emote('wave'), true);
 });
 
 test('no connection before a yes; afterwards it is remembered, tried again when lost, and forgotten on switching off', () => {
   const made = [], waits = [], box = new Map(); let clock = 0; class Socket { constructor() { this.readyState = 1; this.sent = []; made.push(this); } send(m) { this.sent.push(JSON.parse(m)); } close() { this.closed = true; } }
   const store = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v), removeItem: (k) => box.delete(k) }, make = (storage) => createLive({ url: 'x', Socket, now: () => clock, later: (f, ms) => waits.push({ f, ms }), storage });
-  const l = make(() => store); l.join('Sun/Mars'); l.move(AT); assert.equal(made.length, 0); l.on = true; assert.equal(made.length, 1); assert.equal(box.size, 1);
-  const hear = (s, m) => s.onmessage({ data: JSON.stringify(m) }); hear(made[0], { t: 'hi', v:LIVE_PROTOCOL, world:LIVE_WORLD, id: 1, name: 'Dusty Otter' }); assert.deepEqual(made[0].sent, [{ t: 'join', room: 'Sun/Mars' }]);
+  const l = make(() => store); l.join('Sun/Mars', 3.39e6); l.move(AT); assert.equal(made.length, 0); l.on = true; assert.equal(made.length, 1); assert.equal(box.size, 1);
+  const hear = (s, m) => s.onmessage({ data: JSON.stringify(m) }); hear(made[0], { t: 'hi', v:LIVE_PROTOCOL, world:LIVE_WORLD, id: 1, name: 'Dusty Otter' }); assert.deepEqual(made[0].sent, [{ t: 'join', room: 'Sun/Mars', R: 3.39e6 }]);
   for (const m of [{ t: 'constructor' }, { t: 'at', players: [{ id: 9, ...AT }] }, null, 7, { t: 'emote', id: 9, what: 'wave' }]) hear(made[0], m); made[0].onmessage({ data: '{' }); assert.equal(l.players.size, 0);
   hear(made[0], { t: 'here', room: 'Sun/Mars', players: [{ id: 2, name: 'B', ...AT }] }); const p = l.players.get(2); clock = 5000; hear(made[0], { t: 'at', players: [{ id: 2, ...AT, h: 4 }] }); assert.ok(l.at(p).h < 1, 'whoever stood still sets out now, and was not under way all the time'); clock = 5100; assert.ok(l.at(p).h > 1 && l.at(p).h < 4); clock = 5300; assert.equal(l.at(p).h, 4);
   clock = 6000; l.move(AT); clock = 6010; l.move({ ...AT, h: 1 }); assert.equal(made[0].sent.length, 2, 'ten times a second at most'); clock = 6200; l.move({ ...AT, h: 1 }); clock = 6400; l.move({ ...AT, h: 1 }); assert.equal(made[0].sent.length, 3, 'only what has changed');
@@ -83,7 +83,7 @@ test('no connection before a yes; afterwards it is remembered, tried again when 
 
 test('a place told before the service has let us in is passed on once it has', () => {
   const sent = [], l = createLive({ url: 'x', now: () => 0, Socket: class { constructor() { this.readyState = 1; l0 = this; } send(m) { sent.push(JSON.parse(m)); } close() {} } }); const hear = (m) => l0.onmessage({ data: JSON.stringify(m) });
-  l.join('Sun/Mars'); l.on = true; hear({ t: 'hi', v:LIVE_PROTOCOL, world:LIVE_WORLD, id: 1, name: 'A' }); l.move(AT); assert.deepEqual(sent.map((m) => m.t), ['join']); hear({ t: 'here', room: 'Sun/Mars', players: [] }); assert.deepEqual(sent.at(-1), { t: 'at', ...AT }); l.on = false;
+  l.join('Sun/Mars', 3.39e6); l.on = true; hear({ t: 'hi', v:LIVE_PROTOCOL, world:LIVE_WORLD, id: 1, name: 'A' }); l.move(AT); assert.deepEqual(sent.map((m) => m.t), ['join']); hear({ t: 'here', room: 'Sun/Mars', players: [] }); assert.deepEqual(sent.at(-1), { t: 'at', ...AT }); l.on = false;
 }); let l0;
 
 test('asking first, own universes, full worlds and invitations', async () => {
@@ -92,7 +92,7 @@ test('asking first, own universes, full worlds and invitations', async () => {
   const v = createVisitors({ toast: (s) => said.push(s), emit() {}, here: () => at, ask: (q) => { asked.push(q); return answer; }, base: () => 'https://x.test/', copy: async (s) => copied.push(s), live, every() {} });
   assert.equal(v.turn(true), false); assert.equal(live.on, false); assert.match(asked[0], /server/); assert.equal(v.emote('wave'), false); answer = true; assert.equal(v.turn(true), true); assert.deepEqual(log, ['Sun/Mars']);
   at = { why: 'own universe' }; v.look(); v.look(); assert.deepEqual(log, ['Sun/Mars', null]); assert.equal(said.filter((s) => s === 'own universe').length, 1); assert.equal(v.invite(), null); at = null; v.look(); at = { host: 'a/b', name: 'x', u: [0, 0, 1] }; v.look(); assert.equal(log.length, 2);
-  at = { host: 'Sun', name: 'Mars', u: [0, 0, 1] }; v.look(); assert.equal(await v.share(), copied[0]); assert.match(copied[0], /meet=Sun%2FMars&at=0,0,1$/); assert.equal(v.list().room, 'Sun/Mars'); ls.get('full')({ room: 'Sun/Mars' }); assert.equal(v.list().room, null);
+  at = { host: 'Sun', name: 'Mars', u: [0, 0, 1] }; v.look(); assert.equal(await v.share(), copied[0]); assert.match(copied[0], /meet=Sun%2FMars&at=0,0,1$/); assert.equal(v.list().room, 'Sun/Mars'); ls.get('full')({ room: 'Sun/Mars', R: 3.39e6 }); assert.equal(v.list().room, null);
   assert.equal(v.key('Digit1'), true); assert.equal(v.key('Digit0'), false); assert.equal(v.key('KeyW'), false); assert.equal(v.emote('constructor'), false); assert.equal(v.turn(false), false); assert.equal(asked.length, 2);
 });
 
@@ -127,9 +127,9 @@ test('a ship glides from the last place heard of to the next, and a place is sen
 });
 
 test('a yes from the private days does not count now that everybody can be there; a new one is remembered', () => {
-  const box = new Map([['planetarium.live.key', 'k'], ['planetarium.live.everywhere', 'yes']]), storage = () => ({ getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v), removeItem: (k) => box.delete(k) });
+  const box = new Map([['planetarium.live.key', 'k'], ['planetarium.live.everywhere', 'yes-2']]), storage = () => ({ getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v), removeItem: (k) => box.delete(k) });
   let opened = 0; class Socket { constructor() { opened++; } close() {} } const page = () => createLive({ url: 'x', Socket, storage });
-  const a = page(); assert.equal(a.on, false); assert.equal(opened, 0); assert.equal(box.size, 0);
+  const a = page(); assert.equal(a.on, false); assert.equal(opened, 0); assert.equal(box.has('planetarium.live.key'), false);
   a.on = true; assert.equal(opened, 1); const b = page(); assert.equal(b.on, true); assert.equal(opened, 2); b.on = false; assert.equal(page().on, false); a.on = false;
 });
 
@@ -190,4 +190,14 @@ test('the autopilot comes up to another ship and stops short of it, and one flie
     assert.ok(far() < 70, `${far()} m`); assert.ok(least > 55, `${least} m`);
     pilot.aimFar(null); pilot.others = () => [ship]; pilot.update(1 / 60); assert.ok(pilot.state.vmax < 200 * M); pilot.others = () => []; pilot.update(1 / 60); assert.ok(pilot.state.vmax > 1e5 * M);
   } finally { globalThis.addEventListener = was; }
+});
+
+test('two pages far apart on one world: the name stays, the place goes, and comes back without a long glide', async (t) => {
+  const { page } = await two(t), a = page(), b = page(), east = (m) => ({ ...AT, u: unit([m / 3.39e6, 0, 1]), ship: [0, 1, 0] }), step = () => new Promise((r) => setTimeout(r, 120));
+  for (const [l, p] of [[a, east(0)], [b, east(100)]]) { l.join('Sun/Mars', 3.39e6); l.on = true; await until(() => l.me); l.move(p); }
+  await until(() => [...a.players.values()][0]?.track.length && [...b.players.values()][0]?.track.length); const p = [...a.players.values()][0]; assert.equal(b.emote('wave'), true); await until(() => p.emote);
+  await step(); b.move(east(20000)); await until(() => !p.track.length); assert.equal(a.at(p), null); assert.equal(p.ship, null); assert.equal(p.emote, null); assert.equal(a.players.size, 1); assert.equal(p.name, b.me.name); assert.equal(a.emote('wave'), true);
+  await step(); b.move(east(200)); await until(() => p.track.length); assert.equal(p.track.length, 1); assert.ok(Math.abs(a.at(p).u[0] * 3.39e6 - 200) < 0.1);
+  // the line breaks: afterwards both hear of each other again without anybody moving
+  a.on = false; a.on = true; await until(() => [...a.players.values()][0]?.track.length); assert.equal(b.players.size, 1); await until(() => [...b.players.values()][0].track.length);
 });

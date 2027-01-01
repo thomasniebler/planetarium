@@ -1,13 +1,15 @@
 // What lives on the Earth's ground while one is there. In a mapped place (Würzburg): traffic, trains, ships and people on
 // the real streets, tracks and paths; anywhere else herds of the animals that really live in the region. Which individual
 // is where, and whatever anyone says, is made up.
+import { nearestLamps } from '../surface/lamps.js';
+import { HIGH } from '../common/gfx.js';
 import * as THREE from 'three';
 import { loadWays, along, nearest, heights, lift, forFeet, BRIDGE, TUNNEL } from './ways.js';
 import { createTraffic, Route, dice, PAINTS } from './traffic.js';
 import { createFleet } from './vehicles.js';
 import { SHAPES } from './shapes.js';
 import { createWrecks, BUILT } from './wrecks.js';
-import { createBridges } from './bridges.js';
+import { createBridges, deckHalf } from './bridges.js';
 import { createPaving } from './roadpaint.js';
 import { driveAt, drivesIn } from './gardens.js';
 import { createRoadside } from './roadside.js';
@@ -150,7 +152,7 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
   const paved = (x, z, more = 0.4) => !!W && !!W.at(x, z, more, (e) => e.cls !== 16);
 
   const ready = waysFor(spec)?.then((w) => { if (gone || !w) return; lift(w); W = w; W.sag = (x, z) => wet(x - ox, z - oz) - water; }) ?? null;
-  let props = [], propsAt = null, parked = [], wrecks = null, rammedAt = -1e9, was = null, q = null, homeNow = true, first = true, herdless = true; const moved = new Set(), crashed = [];
+  let props = [], propsAt = null, parked = [], wrecks = null, rammedAt = -1e9, was = null, q = null, homeNow = true, first = true, herdless = true; const moved = new Set(), crashed = [], lit = [];
   const site3 = (p) => ({ x: p.x - ox, y: p.y, z: p.z - oz });
   const live3 = () => (homeNow ? people.filter((p) => !p.stone) : []);
   function build() {
@@ -170,7 +172,7 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
   function bridge() { bridges?.mesh.removeFromParent(); bridges?.dispose(); bridges = createBridges({ ways: W, H: HW, water, low, cloudU, shadows, x: q.x, z: q.z }); bridgesAt = { x: q.x, z: q.z }; town.add(bridges.mesh); }
   let bridgesAt = null, settled = false;
   return {
-    group, town, ready, get paving() { return paving; }, get traffic() { return traffic; }, people, herds, get bridges() { return bridges; }, get ways() { return W; },
+    group, town, ready, get paving() { return paving; }, get traffic() { return traffic; }, get lamps() { return homeNow ? lit : []; }, people, herds, get bridges() { return bridges; }, get ways() { return W; },
     // me: { x, y, z, yaw } in the site's metres; ship: where it stands or null; speed: of the rover, m/s; home: is the mapped
     // place around; light: its speed, where it is slow (nothing goes faster, and a runner sees what is behind). Returns a message or null
     update(dt, me, { H: ground, waterAt, eye, gaze = null, ship = null, speed = 0, home: isHome = true, day: d = 1, light = 0 }) {
@@ -190,7 +192,7 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
         const car = (k, ...a) => { if (seen(a[0], a[2])) fleet.put(CARS.has(k) && Math.hypot(a[0] - look.x, a[2] - look.z) > 60 ? `${k}:far` : k, ...a); };
         fleet.begin(); for (const o of traffic.cars) if (!o.under) car(o.kind, o.x, o.y, o.z, o.yaw, o.pitch, 0, o.paint, o.second, o.rolled); for (const o of parked) car(o.kind, o.x, o.y, o.z, o.yaw, o.pitch, 0, o.paint, o.second, 0); for (const o of wrecks.list) car(o.kind, o.x, o.y, o.z, o.yaw, o.pitch, o.roll, o.paint, CARS.has(o.kind) ? DARK : o.second, o.rolled, o.dent); for (const T of traffic.trains) for (const c of T.cars) if (!c.under && seen(c.x, c.z, 15)) fleet.put(c.kind, c.x, c.y + (T.rail ? 0.02 : 0.15), c.z, c.yaw, c.pitch, 0, c.paint, c.second, c.rolled); for (const o of traffic.ships) if (seen(o.x, o.z, 60)) fleet.put(o.kind, o.x, o.y, o.z, o.yaw, 0, o.roll, o.paint, o.second);
         for (const p of people) if (p.bike) fleet.put('bike', p.x, p.y, p.z, p.yaw, p.pitch ?? 0, 0, p.top, p.low, p.rolled);
-        if (!low) { furnish(); for (const s of props) { car(...s); if (s[0] === 'lamp' && day < 0.5) fleet.put('pool', s[1], s[2] + 0.12, s[3], 0); } } if (day < 0.5) for (const o of traffic.cars) if (Math.hypot(o.x - look.x, o.z - look.z) < 350 && seen(o.x, o.z, 20)) fleet.put('beam', o.x + Math.sin(o.yaw) * o.L * 0.5, o.y + 0.14, o.z + Math.cos(o.yaw) * o.L * 0.5, o.yaw, o.pitch); for (const s of things) { s[2] ??= HW(s[1], s[3]); if (Math.hypot(s[1] - q.x, s[3] - q.z) < 400) { fleet.put(s[0], s[1], s[2], s[3], s[4], 0, 0, s[5]); if (s[0] === 'lamp' && day < 0.5) fleet.put('pool', s[1], s[2] + 0.12, s[3], 0); } } fleet.end();
+        if (!low) { furnish(); for (const s of props) { car(...s); } pools(); } if (day < 0.5) for (const o of traffic.cars) if (Math.hypot(o.x - look.x, o.z - look.z) < 350 && seen(o.x, o.z, 20)) fleet.put('beam', o.x + Math.sin(o.yaw) * o.L * 0.5, o.y + 0.14, o.z + Math.cos(o.yaw) * o.L * 0.5, o.yaw, o.pitch); for (const s of things) { s[2] ??= HW(s[1], s[3]); if (Math.hypot(s[1] - q.x, s[3] - q.z) < 400) fleet.put(s[0], s[1], s[2], s[3], s[4], 0, 0, s[5]); } fleet.end();
         for (const c of crowds.values()) if (c.home) c.draw(look, 420);
       }
       if (site() && herds.length < herdMax && (herdless || rnd() < dt * 0.5)) { herd(q, herdless); herdless = false; }
@@ -269,10 +271,25 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
 
   function allCars() { return traffic ? [...traffic.cars, ...parked, ...wrecks.list] : []; }
   function bang(o, how) { if (t - rammedAt < 5) return; rammedAt = t; notes.length = 0; notes.push(line(how ?? (o.was === 'parked' ? 'parked' : 'rammed'))); }
+  // the lamps that are on: the nearest light their surroundings (lamps.js), of the others one sees only the patch on the ground
+  function pools() {
+    lit.length = 0; if (day >= 0.5) return; const on = []; for (const s of [...props, ...things]) if (s[0] === 'lamp' && Math.hypot(s[1] - q.x, s[3] - q.z) < 400) { s[2] ??= HW(s[1], s[3]); on.push({ x: s[1], y: s[2] + 4.8, z: s[3] }); }
+    lit.push(...nearestLamps(on, { x: q.x + 12 * q.dx, z: q.z + 12 * q.dz }, low ? 0 : HIGH ? 12 : 7)); const by = new Map(lit.map((l) => [l.lamp, l.k]));
+    for (const l of on) { const k = 1 - (by.get(l) ?? 0); if (k > 0) fleet.put('pool', l.x, l.y - 4.68, l.z, 0, 0, 0, [k, k, k]); }
+  }
+  // a lamp of the map beside or on a bridge, with no street under it, stands on the bridge, just inside the parapet
+  function onBridge(l) {
+    if (W.at(l.x, l.z, 1.5)) return null; const g = floor(l.x, l.z), o = {};
+    for (const e of W.near(l.x, l.z, 16, (k) => k.flags & BRIDGE && k.y)) {
+      const n = nearest(e, l.x, l.z), half = deckHalf(e); if (n.d > half + 3) continue; along(e, n.s, o); if (o.y < g + 0.8) continue;
+      const k = (l.x - o.x) * -o.dz + (l.z - o.z) * o.dx < 0 ? -1 : 1, w = k * Math.max(0.3, half - 0.3); return [o.x - o.dz * w, o.y, o.z + o.dx * w];
+    }
+    return null;
+  }
   // lamps and benches of the map, close by
   function furnish() {
     if (propsAt && Math.hypot(propsAt.x - q.x, propsAt.z - q.z) < 60) return; propsAt = { x: q.x, z: q.z }; props = []; parked = []; const near = (s) => Math.hypot(s.x - q.x, s.z - q.z) < 320;
-    for (const s of W.lamps) if (near(s)) props.push(['lamp', s.x, floor(s.x, s.z), s.z, 0]);
+    for (const s of W.lamps) if (near(s)) props.push(['lamp', ...(onBridge(s) ?? [s.x, floor(s.x, s.z), s.z]), 0]);
     // a few parked cars, along streets where people live (made up, but always the same ones). One that has been knocked away does not come back
     const o = {}, spots = []; for (const e of W.near(q.x, q.z, 260, (k) => k.cls >= 3 && k.cls < 8 && !(k.flags & (BRIDGE | TUNNEL)) && k.len > 25)) for (const side of [-1, 1]) for (let s = 9, k = 0; s < e.len - 9; s += 6.3, k++) {
       const h = Math.abs(Math.sin(e.id * 12.9 + k * 78.2 + side * 3.7) * 43758.5) % 1; if (h > 0.012 || moved.has(`${e.id}:${side}:${k}`)) continue; along(e, s, o); const off = side * (e.width / 2 + 0.95), x = o.x - o.dz * off, z = o.z + o.dx * off; if (Math.hypot(x - q.x, z - q.z) > 280 || at.built(x - ox, z - oz) || W.at(x, z, 0.6, (g) => g !== e && g.cls < 11)) continue; spots.push({ h, spot: `${e.id}:${side}:${k}`, x, z, dx: o.dx, dz: o.dz, side });

@@ -701,10 +701,102 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Seeds pay off in the view, too.** A run can be shown at any round by computing it again, in well under a second, without keeping its states.
 - *Not covered:* language models, more than 8 seeds, other settings of the rules, a real graphics card, a real phone, a headset.
 
-## 2026-12-31 · LL-86: A yes is a yes to what was asked (Claude)
+## 2026-12-31 · LL-86: Green walls, black panes and a laser that nobody held (Claude)
 
-- **What:** meeting other visitors opens to everybody (#91). Until now it needed the key from a private link.
-- **When the circle of people grows, ask again.** Browsers had remembered a yes to being seen by invited friends. With the same storage key they would have connected by themselves to a service open to the whole internet. The new version uses a new key and deletes the old two; a test holds it to that.
-- **Read the consent text against what the code does.** The old text did not say that the browser connects again on the next visit, nor that others can ask for one's exact place at any time and from anywhere.
-- **The address of the health check is a cheap way to test the real proxy.** Two browser contexts opened on it have the right origin without loading the page. Through the live proxy they met, one heard the other move, and a quiet connection was still open after 65 s.
-- *Not covered:* two real devices, a phone, a full service in production. 60 connections is a careful limit, not a measured capacity.
+- **What:** pictures from nine places were laid side by side to find what looks least real. Three things showed in nearly all of them: walls in the shade of Würzburg were green, windows were flat and dark, and the cutting laser floated in the air.
+- **Cause of the green:** the light thrown back by the ground used the raw colour from the globe's picture (0.22, 0.42, 0.14 on the test page), while the ground itself is painted with a corrected, much paler one (`natural()` in `terrain.js`). It also lay on the setts of the old town. `soilHere()` in `surface.js` now takes the painted colour, and paving where there is paving, checked once a second.
+- **Rooms without geometry:** the wall's shader looks through the pane into a box (interior mapping): walls, floor, ceiling, shelves, a door, pictures, a table or sofa. It runs only where a window is near enough to look in. In the evening the same room is lit by its own lamp.
+- **Panes mirror the picture of the sky that is there anyway** (`scene.environment`), with an edge of guessed houses in front of it. That picture is dimmed when it serves as light, so the mirror has to undo it (`uMirror`), or every pane stays black.
+- **The hand** is one skin from the creatures' modeller, made in a worker (`glove-skin.js`), since it took 0.4 s on the page.
+- **Trap: a picture of the surroundings made while drawing is switched off is black.** Our check script skips drawing to save time. A rebuild of the environment in those moments turned all shade black, which looked like a fault of the change. Have it rebuilt once with drawing on before the shot.
+- **Try a wall alone.** A test page with four walls and a made-up sky takes 10 s per try, the real town 90 s.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates. In software a picture of the old town took as long as before (8.3 s and 8.6 s, one run each, both at once).
+
+## 2026-12-31 · LL-87: Street traffic without a server (Claude)
+
+- **What:** hovering cars on the streets of the city worlds (#68).
+- **A timetable instead of a simulation.** Every way is a closed loop, sampled once evenly in time; a car's place follows from the clock. Visitors see the same cars without a message being sent. Only what somebody disturbs (a car that waits, a wreck) is worked out, and it catches up with the timetable afterwards.
+- **Right turns only need no traffic lights.** Rings round a few blocks in their own lane never cross each other. A test compares all rings of a neighbourhood instead of trusting the drawing.
+- **Compare boroughs by `id`, not by object.** The planet's index hands out new objects; `!==` threw out good ways as soon as two indexes existed. The test "the same for everybody" found it.
+- **Trap: a hook behind an unrelated condition.** The rover drove through every car, although the collision boxes were right: `car.js` asked for such boxes only in measured country (`world.town`). The unit test had passed them in by hand. Only driving into a car in the page showed it.
+- **Found by Codex in review:** the city's bus overwrote the bus of the Earth in a shared table, so that one had the wrong length and mass there; and a car measured its braking distance from the last sample of its way, not from itself, and could drive past somebody without stopping. Tests now cover both.
+- *Measured* (headless Chromium, 4 cores, median not taken, mean of 200 steps): 0.35 ms a picture for 195 cars on low, 1.2 to 1.3 ms for 1,190 on high; drawing not included.
+- *Not covered:* a real graphics card, a real phone, a headset, two real visitors side by side.
+
+## 2026-12-31 · LL-88: A house one can walk into (Claude)
+
+- **What:** a spaceport with four rooms on every borough of the city worlds (#68). The first building here with an inside, two storeys and a ramp.
+- **One plan, many readers.** Walls, floors and furniture are boxes in one file without graphics. The model, the collision, the rover, the laser and the tests read the same boxes, so a test can walk through the house in Node. It did so before anything had been drawn.
+- **Test the walls with strides, not with steps.** At 10 pictures a second somebody who runs covers more than a wall's thickness between two pictures. The collision therefore goes along the way in pieces of 12 cm. The test throws 4,000 random strides of up to 6 m at the walls.
+- **A test that walks like a visitor finds the furniture.** The route from the front door to the bar was blocked by a bench. No single check of floors or walls would have said so.
+- **Bake lamps into corners.** 60 lamps as real lights would be out of reach on a phone. Summed up per corner, once, they cost a multiplication, and the rooms look the same on both graphics levels. Divide by the exposure, or the lamps glow at night like suns.
+- **Borrowed models need the light of the room.** The people in there are the ones from the plaza, whose skin only knows sun and sky. At night they were black in a bright bar until their material got a term for indoors.
+- **Cost,** software renderer, 480 × 300, with the port against without: low graphics in the hall 92 / 68 draw calls, 686,000 / 555,000 triangles, 140 / 111 ms per picture; normal graphics, shadows and reflections included, 254 / 200 calls, 6.2 / 5.3 million triangles, 1,420 / 1,089 ms. A real graphics card will differ.
+- *Not covered:* a real graphics card, a real phone (only an emulated iPhone 13), frame rates there, a headset, and visitors meeting inside the port.
+
+## 2026-12-31 · LL-89: Meadows that ended after forty paces (Claude)
+
+- **What:** second look at the same pictures as in LL-86. Grass stopped at about 40 m with a visible edge, thin clouds looked like curdled milk, and mown lawns in Würzburg were a flat photograph.
+- **A third belt, not more blades.** 140,000 wide, few-sided blades (70,000 at standard quality) reach out to 160 m and fade in from 26 to 48 m, where the dense belt thins out. They read a second, coarser height map (3 m per texel, 384 m across) that is made only when asked for and travels along with the fine one.
+- **Far blades need the ground's tone, not their own.** With the shades of the near belt the hills were spotty. The further away, the closer together the tones have to be.
+- **Threads need a weak warp along themselves.** Bending the pattern of the veil clouds equally in all directions rolled the threads up into curds. Bent mostly along their own direction, they stay threads.
+- **Short grass is a height, not another plant.** The height map's mask holds 0.5 where grass is kept short, and the same blades come out 3 to 9 cm tall. Where the picture from above is green, grass grows also inside the town.
+- *Not covered:* a real graphics card, a real phone, a headset, frame rates. In software one picture took 3.55 s instead of 3.43 s (one run each).
+
+## 2026-12-31 · LL-90: Say where one is only to those who can see it (Claude)
+
+- **What:** places and gestures on a world go only to visitors in view (#105), no longer to the whole room.
+- **Measure from the receiver, with the receiver's radius.** A shared radius per room would let whoever comes first make everybody else blind. This way a wrong value spoils only one's own view.
+- **Whoever arrives must hear of those who stand still.** Sending only those who move is not enough: a pair is looked at when either of the two has moved.
+- **Out of view is not gone.** The name stays in the room, the place goes. The page has to forget the old place too, or a figure freezes where it was last seen, and glides across the planet when it comes back.
+- **Benchmark the case that does not gain, too.** Distributed visitors went from 0.43 MB/s to none, a crowd in one place stayed at 3.2 MB/s. The second number decides the limits.
+- *Not covered:* two real devices, WAN and proxy.
+
+## 2026-12-31 · LL-91: Following a ship that nobody may see (Claude)
+
+- **What:** *Follow* for visitors between the stars (#91).
+- **Ask instead of broadcast.** The service still tells nobody where such a ship is. Only whoever follows it asks, every 2.5 s, and the page fills the gaps by letting it fly on as before, never further than to the next answer. In the test the guess was at most 0.25 pc off for a ship that covers 2.5 pc between two answers.
+- **A target that moves has no arrival.** The ordinary trip ends in front of its target. Here the course stays, the drive's own rule (speed by distance) keeps the ship 500 AU behind, and the trip ends only when the other arrives somewhere, goes, or one steers.
+- **A new use of old data is a new question.** The consent said one may be asked for a place once. Asking again and again is more, so the text says it and an earlier yes no longer counts.
+- *Checked* with two pages and the real service on one machine: from the Sun after a ship to Vega and up to its side; a stop between the stars; a turn back to the Sun.
+- *Not covered:* two real devices, the real proxy, several followers at once.
+
+## 2026-12-31 · LL-91: Playing 1.0 to the end (Claude)
+
+- **What:** all 23 ideas were started on the live version's code as a visitor would, on a computer (1280 × 720) and as an emulated iPhone held upright; twelve of them also held sideways. Nine were played on past their first hint. No error in the console, but a dozen things in the way.
+- **A hint may only name what is in the picture.** "Tap the name Mars" was the first step of the first expedition, and the ship looked at the Earth, with Mars behind it. The hint now has a button that turns the ship (`turnTo` in `src/guide.js`).
+- **What one is told to watch must be visible for as long as it takes.** "Watch the seas fill" had the panel in front of Mars. And at five days a second Mars goes a fifth of its way round the Sun in that half minute, while the camera stays: it ended on the night side. The clock now runs at an hour and a half a second there.
+- **Panels are tried alone, hints come later.** The hint card lay under the panels of the old Sun and the other histories, at 720 pixels of height. A phone held sideways had "Tap No!" with the button below the edge.
+- **Light travel time is not distance.** At the edge of the universe the page said the Earth was seen "36.53 billion years ago", older than the universe. `travelYears()` in `src/galaxy/timetravel.js` turns the distance of today into the time the light took, and says so where none has arrived yet.
+- **Whoever leaves a mode says so.** Going from the ground straight to the planets left "On foot" lit and the line of keys empty, since only the ways back into the ship called `showMode()`.
+- **A retry must not buy its own time.** The first way round an obstacle for `walkTo()` added more seconds per try than a try took, so a walk that cannot arrive never ended. The Codex review found it, a test now holds the walker in place and waits for the end.
+- **Take the way a visitor takes, with everybody awake.** The new spaceport was checked room by room, but on the nearest city world live the Ikkar, who hunt strangers. On the 80 m from the landing place to the front door one was caught twice in four tries and never got there. The idea now goes to the nearest city world whose people leave strangers alone.
+- **One list of names is not all of them.** Names behind a planet are hidden in `realsky.js`; the simulated galaxies write theirs in `universe.js`, and "Large Magellanic Cloud" stood on the ground one was landing on.
+- **Trick: play faster than real time.** Replace `renderer.render` by an empty function, call `__dbg.frame()` in steps of 50 ms, put it back for the picture. Ten seconds of play took about three on four cores without a graphics card. Beware: what the page paints once with the renderer (maps, surroundings) stays empty if it falls into that time.
+- *Not covered:* a real phone, a real graphics card, a headset, sound, frame rates, several visitors.
+
+## 2026-12-31 · LL-92: Lamps that lit nothing (Claude)
+
+- **What:** Würzburg after dark. Every lamp had a bright patch painted on the ground (a flat quad, added to the picture) and lit nothing else: walls, trees and people beside it stayed black. The patch ignored the colour of the paving, and where the ground was lower it hung over the river.
+- **Now:** the 12 nearest lamps (7 at standard quality) are lights in the shader of every surface that goes through `patchMaterial` (`src/surface/lamps.js`). Further away the patch remains, at a third of its strength.
+- **Camera space saves bookkeeping.** The positions are turned into camera space once per picture (`scene.onBeforeRender`), so a surface needs no place in the world of its own, and it stays right when the ground's frame changes or a second camera looks.
+- **Fade by rank, not by distance.** The strength of a lamp goes to zero as it nears the distance of the first lamp that is left out. Otherwise one would jump off whenever another takes its place. A test walks past 40 lamps and looks for jumps.
+- **Look at the map's points on bridges.** Lamps beside a bridge were put on the river bed, their heads level with the deck. They now stand on the bridge, inside the parapet.
+- **A red sun turned leaves black.** What shines through a leaf was multiplied by the sun's colour, and red times green is almost nothing. It now takes 60 % of the light without its colour.
+- *Not covered:* lamps cast no shadows, so a little light passes behind a corner. A real graphics card, a real phone, a headset, frame rates.
+
+## 2026-12-31 · LL-93: Lava is mostly dark (Claude)
+
+- **What:** on molten worlds the cracks in the ground were smooth yellow ribbons of one width, like noodles, and rivers a bright flat band.
+- **Draw the skin, not the glow.** Melt carries a dark skin in pieces. Only where it is torn does one see the heat, so the shader first decides where the skin lies and derives the temperature from it. Colour and brightness both follow the temperature (dark red to yellow), instead of one bright colour everywhere.
+- **Vary what a pattern repeats.** All seams between the slabs had about the same width. Now most are nearly shut and a few gape, the edges are broken by two finer noises, and the rock beside a wide one is lit red.
+- **Average before it flickers.** Where a pixel covers more than the pieces of the skin, their mean takes over, varied over tens of metres so that a river far away is not one flat colour.
+- *Not covered:* the glow lights only the ground, not the ship or the visitor. A real graphics card, a real phone, a headset, frame rates.
+
+## 2026-12-31 · LL-94: Landing in the dark (Claude)
+
+- **What:** whoever landed on the night side of the Moon saw nothing. The ship now has a landing light, a floodlight once it stands, and the suit a lamp on the helmet. They go on by themselves in the dark; the helmet's stays off beside street lamps, in cities and during an eclipse.
+- **One more light needs no new light.** The shader part for street lamps (LL-92) got two beams. They light everything that goes through `patchMaterial`, without a recompile and at no cost by day.
+- **Brightness follows the height.** A real lamp fades with the square of the distance, so one strength is either useless at 1,000 m or blinding at 20 m. The landing light grows with the height squared, up to 1,200 m, and with the slant at which it meets the ground. That is invented, not a lamp one could buy.
+- **Fly it, do not only stand there.** The test page shows a site that is ready. The way down has its own heights and no site yet: a condition that asked for one kept the light off exactly when it was needed.
+- *Not covered:* the beams throw no shadows and do not light the ship, the rover or water. A real graphics card, a real phone, a headset, frame rates.

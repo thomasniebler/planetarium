@@ -30,6 +30,14 @@ export function pose(m) {
   return { u, h, yaw, doing, ...(ship && { ship }) };
 }
 
+// Who hears of whom on a world: only visitors near enough to be drawn (src/surface/others.js draws figures up to 2.5 km and their ships up
+// to 7.5 km away). Straight distances on a globe of the receiver's own radius, so they hold at the poles and across the date line, and a page
+// that names a wrong radius only spoils its own view. One stays in view a little longer than it takes to come into it, or a step to and fro at the edge would flicker.
+export const NEAR = { figure: [3000, 3600], ship: [8000, 9000] };       // m: comes into view, goes out of it
+export const radius = (v) => (Number.isFinite(v) && v >= 100 && v <= 1e9 ? v : null);        // m; from the smallest rocks one can stand on to far beyond any planet
+const apart = (a, b, R) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * R;
+export const inView = (from, to, R, had) => apart(from.u, to.u, R) < NEAR.figure[+had] || !!to.ship && apart(from.u, to.ship, R) < NEAR.ship[+had];
+
 // where somebody is in the universe (src/net/whereabouts.js says what the fields mean). Null: nonsense
 const MODES = ['ground', 'ship', 'look', 'away'], NAME = /^[\p{L}\p{N} .+\-*'’()\[\]:]{1,40}$/u;
 const three = (v, most) => Array.isArray(v) && v.length === 3 && v.every((x) => Number.isFinite(x) && Math.abs(x) <= most);
@@ -68,16 +76,16 @@ export function createRooms() {
   const people = new Map(), rooms = new Map(), gone = new Set(); let next = 1;
   const skyRecord = (p, q) => ({ id:p.id, name:p.name, ...systemPlace(p.where, q.where) });
   const skySnapshot = q => [...people.values()].filter(p=>p!==q&&p.where).map(p=>skyRecord(p,q));
-  const seen = (p) => ({ id: p.id, name: p.name, ...(p.pose ?? {}) });
   const tell = (room, msg, but = null) => { for (const p of rooms.get(room) ?? []) if (p !== but) p.send(msg); };
   function leave(p) {
     const at = rooms.get(p.room); if (!at) return;
     at.delete(p); if (!at.size) rooms.delete(p.room); else tell(p.room, { t: 'left', id: p.id });
-    p.room = null; p.pose = null; p.moved = false;
+    for (const q of at) q.sees.delete(p);
+    p.sees.clear(); p.room = null; p.pose = null; p.moved = false;
   }
   return {
     enter(send) {
-      const p = { id: next++, name: rollName(new Set([...people.values()].map((q) => q.name))), send, room: null, pose: null, moved: false, where: null, news: false, coarseNews: false, scopeNews: false, locateAt: -Infinity };
+      const p = { id: next++, name: rollName(new Set([...people.values()].map((q) => q.name))), send, room: null, pose: null, R: 0, sees: new Set(), moved: false, where: null, news: false, coarseNews: false, scopeNews: false, locateAt: -Infinity };
       people.set(p.id, p); send({ t: 'hi', id: p.id, name: p.name, v: LIVE_PROTOCOL, world: LIVE_WORLD }); return p;
     },
     exit(p) { leave(p); people.delete(p.id); if (p.where) gone.add(p.id); },
@@ -85,16 +93,17 @@ export function createRooms() {
     hear(p, m) {
       switch (m?.t) {
         case 'join': {
-          const room = roomName(m.room), at = m.pose === undefined ? null : pose(m.pose); if (!room || m.pose !== undefined && !at) return false;
+          const room = roomName(m.room), at = m.pose === undefined ? null : pose(m.pose), R = radius(m.R); if (!room || R === null || m.pose !== undefined && !at) return false;
           if (p.room === room) return true;
           leave(p);        // (in any case: whoever is turned away is nowhere, not still in the old room)
           if ((rooms.get(room)?.size ?? 0) >= ROOM_MAX) { p.send({ t: 'full', room }); return true; }
-          p.room = room; p.pose = at; (rooms.get(room) ?? rooms.set(room, new Set()).get(room)).add(p);
-          p.send({ t: 'here', room, players: [...rooms.get(room)].filter((q) => q !== p).map(seen) }); tell(room, { t: 'came', ...seen(p) }, p); return true;
+          p.room = room; p.pose = at; p.R = R; p.moved = !!at; (rooms.get(room) ?? rooms.set(room, new Set()).get(room)).add(p);
+          // (names only: the places of those near by follow with the next beat)
+          p.send({ t: 'here', room, players: [...rooms.get(room)].filter((q) => q !== p).map(({ id, name }) => ({ id, name })) }); tell(room, { t: 'came', id: p.id, name: p.name }, p); return true;
         }
         case 'leave': leave(p); return true;
         case 'at': { const at = pose(m); if (!at) return false; if (p.room) { p.pose = at; p.moved = true; } return true; }      // (one may still be on its way after a leave)
-        case 'emote': if (!EMOTES.includes(m.what)) return false; if (p.room) tell(p.room, { t: 'emote', id: p.id, what: m.what }, p); return true;
+        case 'emote': if (!EMOTES.includes(m.what)) return false; for (const q of rooms.get(p.room) ?? []) if (q.sees.has(p)) q.send({ t: 'emote', id: p.id, what: m.what }); return true;
         // Low-rate discovery and scoped ship motion; position reports remain claims.
         case 'where': {
           const at = whereabouts(m); if (!at) return false;
@@ -117,12 +126,21 @@ export function createRooms() {
         default: return false;
       }
     },
-    // a few times a second: everyone who moved, in one message per room
+    // A few times a second, to everybody one message: who near by has moved, who has come into view (also because one has moved oneself),
+    // and who has gone out of it. With 24 people to a room every pair can be looked at
     tick() {
-      for (const [room, at] of rooms) {
-        const moved = [...at].filter((p) => p.moved); if (!moved.length) continue;
-        for (const p of moved) p.moved = false;
-        for (const q of at) { const others = moved.filter((p) => p !== q); if (others.length) q.send({ t: 'at', players: others.map((p) => ({ id: p.id, ...p.pose })) }); }
+      for (const at of rooms.values()) {
+        if (![...at].some((p) => p.moved)) continue;
+        for (const q of at) {
+          if (!q.pose) continue; const players = [], out = [];
+          for (const p of at) {
+            if (p === q || !p.pose || !p.moved && !q.moved) continue; const had = q.sees.has(p);
+            if (!inView(q.pose, p.pose, q.R, had)) { if (had) { q.sees.delete(p); out.push(p.id); } continue; }
+            if (!had) q.sees.add(p); if (!had || p.moved) players.push({ id: p.id, ...p.pose });
+          }
+          if (players.length || out.length) q.send({ t: 'at', players, ...(out.length && { out }) });
+        }
+        for (const p of at) p.moved = false;
       }
     },
     // No all-to-all precise ground movement. Only coarse changes, same-system

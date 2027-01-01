@@ -235,7 +235,12 @@ or dwarf planet – and on to other stars and land on their planets too.
 - **City worlds** (invented, `src/surface/boroughs.js`, `city*.js`): the whole planet is one city, cut by canals into boroughs about 2.5 km across. Each lies at a
   height of its own, 80 to 200 m above the water, has its own street grid and a plaza with a landmark 400 m and more high. Boulevards lead from the plazas over
   cable-stayed bridges, on foot or with the rover; canal walls are rows of houses down to the quay. Air traffic keeps to lanes above the canals and boulevards.
+  On the streets hover pods, delivery vans and buses (`city-streets.js`, invented): they circle a few blocks turning only right, or run from plaza to plaza over the bridge, follow the clock, so that
+  everybody sees the same cars at the same time, and stop for whoever stands in the road. The rover can ram them (`planetarium.act('ram')`), as around Würzburg.
   **E** at the glass tube beside a landmark takes the lift to a platform at 300 m (`planetarium.act('lift')`), and whoever falls into a canal can call the rescue there.
+  Every borough has a **spaceport** beside its plaza (`src/surface/port*.js`), a star on the map: walk in through the front door, no loading in between. A hall with a departure
+  board, passport control, a bar, and a gallery up the ramp with a view of the parked ships. **E** (or the button on a phone) orders, reads and talks. The stars on the board and their
+  distances are real, and picking one takes your ship there; the port and its flights are invented. `planetarium.spaceport()` tells what is there, `spaceport(true)` goes to one.
   Everything follows from the planet's seed, so all visitors see the same city; ships come down on the plaza of the borough they fly to, invited visitors too.
   The facts panel shows how far and in which direction the ship is, and where you are; **B** calls the ship and it lands close by (invented, like its opinion of its parking).
 - **On the ground**: real gravity (from mass and radius), temperature and air
@@ -250,7 +255,7 @@ or dwarf planet – and on to other stars and land on their planets too.
   rules of thumb of ours, not a climate map. `planetarium.where().site.zone` names it.
   At normal quality the ground has close-up textures (stones, sand, turf, bedrock) painted by the graphics card on the first landing
   (`src/surface/groundtex.js`), worlds with air have clouds that drift and cast shadows (`clouds.js`), and grass, stones and trees
-  are drawn by the ten thousand (`cover.js`, `trees.js`; twigs and bark are photographs, the trees themselves invented). The lander,
+  are drawn by the ten thousand (`cover.js`, `trees.js`; twigs and bark are photographs, the trees themselves invented). Grass reaches out to about 160 m and is short on the mown lawns of Würzburg. After dark the nearest street lamps there light the ground, walls, trees and people around them (`lamps.js`). On the dark side of any world the ship's landing light, its floodlight and a helmet lamp come on by themselves (invented). The lander,
   the laser and the cargo case are in `ship.js`. The weather, like the plants, is made up; which kinds of cloud there can be follows from the
   air. Below about 28 frames per second the page thins out grass and stones and lowers the resolution of the scene in three steps.
   `?quality=low` (automatic without a graphics card) keeps the simple version.
@@ -263,7 +268,7 @@ or dwarf planet – and on to other stars and land on their planets too.
   Wherever you land, continents, coasts and the height of the land are true down to about 20 km; everything smaller is invented, as on the other planets.
   A ship that comes down within 60 km of Würzburg steers to the vineyards above the town. There you land on measured ground: heights every 25 m (150 m further out, to 42 km), the Main, woods, fields and
   the houses as surveyed: outlines, eaves, ridges and roof shapes of 162,500 of them, from here to Lohr and Marktheidenfeld, come from Bavaria's official 3D buildings (`src/earth/survey.js`; far away, and on low quality, boxes
-  with the same heights stand for them). Around Wertheim, which is not in Bavaria, footprints are OpenStreetMap's, and most heights and roofs are estimated. Windows, doors, colours, chimneys and small dormers are invented everywhere. Vineyards, orchards, meadows, hedges, rows of trees and some 18,000 single trees stand where OpenStreetMap has them (`src/earth/land.js`, `vines.js`). In the fields stand wheat, barley and beet (`crops.js`): which strip has which is guessed from its colour in the satellite's picture of June; which way the
+  with the same heights stand for them). Around Wertheim, which is not in Bavaria, footprints are OpenStreetMap's, and most heights and roofs are estimated. Windows, doors, colours, chimneys and small dormers are invented everywhere. So are the rooms and shops one sees through the panes (drawn by the wall's shader alone), and the row of houses the panes mirror; the sky in them is the one above. Vineyards, orchards, meadows, hedges, rows of trees and some 18,000 single trees stand where OpenStreetMap has them (`src/earth/land.js`, `vines.js`). In the fields stand wheat, barley and beet (`crops.js`): which strip has which is guessed from its colour in the satellite's picture of June; which way the
   rows of vines run is worked out from the slope, and trees in woods and gardens are made up.
   Round the houses lie gardens (`src/earth/gardens.js`, `tools/earth/build-gardens.py`): some 4,700 walls, fences and hedges are OpenStreetMap's, but which ground belongs to which house, and its
   other hedges, fences, drives, paths, trees and shrubs, are made up from where the houses and streets are. On foot one climbs over them with a jump; the rover drives through hedges and fences. What sort of house stands there (`src/earth/facade.js`) follows from
@@ -370,7 +375,7 @@ the viewpoints and the settings wait behind *Menu*, and surfaces use smaller clo
 
 With *Other visitors → See other visitors* switched on, visitors on foot on the same world see each other: an astronaut or a rover, their ship, a rolled name, and gestures
 (keys 1 to 9). The page asks first; without a yes there is no connection. At most 60 can be connected at once. It then sends where one is in the universe, on a world also the heading, the
-ship's place and gestures, to a small service that keeps none of it ([server/README.md](server/README.md)). There is no free text.
+ship's place and gestures, to a small service that keeps none of it; places and gestures on a world reach only visitors within a few kilometres ([server/README.md](server/README.md)). There is no free text.
 
 - `src/net/place.js`: a place is a direction on the globe's map plus the height over the ground there, so it means the same in every visitor's own
   frame. `live.js` is the connection: ten places a second at most, others shown 0.2 s late so that they move evenly. `src/surface/others.js` draws them.
@@ -382,7 +387,9 @@ ship's place and gestures, to a small service that keeps none of it ([server/REA
 - **Their ships**: within 30 km another visitor's ship in flight is drawn at its true size, turned the way it flies, with its engines and in the right
   light (`src/galaxy/mates.js`). *Go there* flies up to it and stops 60 m away. Places in space count from the body a ship moves along with, so
   they fit on pages with different dates.
-- Not yet: following someone while they are between the stars (once they have arrived it works), bumping into each other, seeing each other's laser, gas giants (everyone has a platform). Whoever blows up a planet or changes gravity is in
+- **Following between the stars** (`src/net/pursuit.js`): *Follow* asks the service every 2.5 s where that ship is and flies after it, in between on as it was going, until it is
+  500 AU ahead. When it arrives at a star, the flight goes on to its side; if somebody leaves for the stars while one is still on the way to them, the flight turns after them. The service tells nobody else where a ship between the stars is.
+- Not yet: bumping into each other, seeing each other's laser, gas giants (everyone has a platform). Whoever blows up a planet or changes gravity is in
   a universe of their own. The date is each visitor's own, so the light can differ.
 
 ### Scripting API (for agents, and later multiplayer)

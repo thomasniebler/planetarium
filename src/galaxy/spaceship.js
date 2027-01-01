@@ -23,7 +23,7 @@ export function createShip({ camera, dom, state }) {
   // state: { on, drive: 'cruise' | 'sublight' | 'engine' | 'warp', lapseExp, relativity, fov, cruiseLimit(pos, target, boost) → kpc/s }
   // is owned by the page (its GUI edits it)
   const pos = new THREE.Vector3(), quat = new THREE.Quaternion(), fwd = new THREE.Vector3();
-  const ship = { phi: 0, warp: 0, coordinateYears: 0, shipYears: 0, earthYears: 0, travelled: 0, thrust: 0, wheelThrust: 0, throttle: 0, speed: 0 /* cruise: kpc/s */ };
+  const ship = { phi: 0, warp: 0, coordinateYears: 0, shipYears: 0, earthYears: 0, travelled: 0, thrust: 0, wheelThrust: 0, throttle: 0, speed: 0 /* cruise: kpc/s */, hands: 9 /* seconds since somebody steered */ };
   let aim = null; // () => Vector3: a place the nose is turning towards
   const keys = new Set(), q = new THREE.Quaternion(), m = new THREE.Matrix4(), v = new THREE.Vector3(), up = new THREE.Vector3();
   const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
@@ -43,7 +43,7 @@ export function createShip({ camera, dom, state }) {
     if (!state.on || drag?.[2] !== e.pointerId) return;
     const k = (camera.fov * Math.PI) / 180 / dom.clientHeight; // drag the sky: it follows the pointer
     turn((e.clientX - drag[0]) * k, (e.clientY - drag[1]) * k, 0);
-    drag = [e.clientX, e.clientY, e.pointerId]; aim = null;
+    drag = [e.clientX, e.clientY, e.pointerId]; aim = null; ship.hands = 0;
   });
   const release = (e) => { if (drag?.[2] === e.pointerId) drag = null; };   // a second finger may be on a button
   dom.addEventListener('pointerup', release); dom.addEventListener('pointercancel', release);
@@ -80,10 +80,10 @@ export function createShip({ camera, dom, state }) {
     keys, // see pilot.js
     forward: (out) => out.set(0, 0, -1).applyQuaternion(quat),
     update(dt) {
-      const rate = 0.9 * dt;
+      const rate = 0.9 * dt; ship.hands += dt;
       for (const code of keys) {
         const t = TURN_KEYS[code];
-        if (t) { turn(t[0] * rate, t[1] * rate, t[2] * rate * 1.3); if (t[0] || t[1]) aim = null; }
+        if (t) { turn(t[0] * rate, t[1] * rate, t[2] * rate * 1.3); if (t[0] || t[1]) { aim = null; ship.hands = 0; } }
       }
       const years = flightYears(dt, state);
       ship.coordinateYears += years; // Includes waiting and any time left after braking to rest.

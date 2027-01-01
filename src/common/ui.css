@@ -334,7 +334,7 @@ body.touch:is([data-touch=walk], [data-touch=drive], [data-touch=ship], [data-to
 body.touch:is([data-touch=walk], [data-touch=drive], [data-touch=ship], [data-touch=low], [data-touch=lander]):not(.menu) .lil-gui.root { display: none; }
 body.touch.menu .lil-gui.root { top: auto; bottom: 0; right: 0; left: auto; max-height: 55vh; z-index: 6; }
 body.touch.menu :is(#touch, #car-gauge) { visibility: hidden; }
-body.touch.menu nav.scenes button:not([aria-pressed=true]) { background: rgba(8,12,20,.66); color: #fff; }
+body.touch.menu nav.scenes button:not([aria-pressed=true], .ideas-button) { background: rgba(8,12,20,.66); color: #fff; }
 /* the speedometer makes room for the thumb */
 body.touch #car-gauge { right: max(8px, env(safe-area-inset-right)) !important; bottom: auto !important; top: 44px; transform: scale(.66); transform-origin: top right; }
 body.touch:is([data-touch=walk], [data-touch=drive], [data-touch=ship], [data-touch=low], [data-touch=lander]) #dock { bottom: 200px; max-height: calc(100vh - 350px); overflow: hidden; }
@@ -392,6 +392,7 @@ body.surface #beacon-status { display: none; }
 @media (max-width: 960px) { #eclipse-card { right: 12px; top: 112px; } }
 body.touch #eclipse-card { right: auto; left: max(12px, env(safe-area-inset-left)); top: calc(max(10px, env(safe-area-inset-top)) + 92px); width: min(232px, 58vw); }
 body.touch #eclipse-card button { padding: 8px 11px; }
+@media (max-width: 700px) { body.touch:has(#eclipse-card:not([hidden], .ground)) #event { display: none; } }      /* it would run behind the card, which says the same */
 body.touch.menu #eclipse-card { visibility: hidden; }
 /* on the ground of a phone the sky stays free: a flat bar above the stick and the buttons */
 body.touch #eclipse-card.ground { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 178px); width: auto; max-width: calc(100vw - 24px); padding: 6px 8px 8px; }
@@ -485,6 +486,7 @@ body.realities #dock :is(#gravity, .facts, #credits, #curve, #oops, #table-butto
 :is(#lateral, #histories) button:disabled { opacity: .45; cursor: default; }
 /* the tree of histories (src/galaxy/history-panel.js) */
 #histories { border-color: var(--c, #c79bff); }
+body:not(.touch).histories #event { display: none; }      /* (it would run behind the panel) */
 #histories .lat-text { min-height: 84px; }
 #histories .cause { color: var(--c); }
 #histories svg { display: block; width: 100%; margin-top: 4px; touch-action: manipulation; }
@@ -534,10 +536,13 @@ body.realities #dock :is(#gravity, .facts, #credits, #curve, #oops, #table-butto
 #terraform button:disabled { opacity: .45; cursor: default; }
 #terraform summary { cursor: pointer; margin-top: 8px; }
 #terraform p { margin: 4px 0; }
+/* the planet stands in the middle and is what one wants to see: beside it, or on a phone below it, where the other buttons are not needed meanwhile */
+body:not(.touch, .surface) #terraform { left: auto; right: calc(14px + var(--side)); top: 64px; bottom: auto; transform: none; }
+body.touch[data-touch=space]:has(#terraform:not([hidden])) :is(#touch, #oops, #table-buttons) { display: none; }
 body.surface #terraform { bottom: 72px; }
 body.touch.surface #terraform { top: calc(max(10px, env(safe-area-inset-top)) + 92px); bottom: auto; left: max(12px, env(safe-area-inset-left)); transform: none; }
-@media (max-width: 700px) { body.touch:not(.surface) #terraform { bottom: 168px; } body.touch.surface #terraform .tf-body { width: calc(100vw - 156px); } body.touch.surface #terraform details { display: none; } }
-@media (max-height: 500px) { #terraform details { display: none; } }
+@media (max-width: 700px) { body.touch:not(.surface) #terraform { bottom: 168px; } body.touch[data-touch=space]:not(.surface) #terraform { bottom: max(12px, env(safe-area-inset-bottom)); } body.touch.surface #terraform .tf-body { width: calc(100vw - 156px); } body.touch.surface #terraform details { display: none; } }
+@media (max-height: 500px) { #terraform details { display: none; } body.touch[data-touch=space] #terraform { left: auto; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); transform: none; } }
 /* white, while the ground is built anew */
 #steam { position: fixed; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(#fff, #dfeaf0); opacity: 0; transition: opacity .7s; }
 #steam.on { opacity: 1; }
@@ -719,22 +724,22 @@ body.low :is(#flight-controls, #gravity, #facts, #help, #terraform, #crosshair, 
 #trip-gauge s[data-is=mind] { background: #ffd166; } #trip-gauge s[data-is=bad] { background: #ff6a55; }
 #trip-gauge i { position: absolute; top: -3px; width: 2px; height: 14px; margin-left: -1px; background: #fff; }
 #trip-gauge p { margin: 3px 0 0; font-size: 12px; line-height: 1.3; color: #d3deec; } #trip-gauge p[data-is=bad] { color: #ff8674; }
-body:not(.touch):has(#trip-gauge:not([hidden])) :is(#speed, #event) { max-width: calc(100vw - 360px - var(--side)); }        /* (long sentences wrap beside the gauge) */
+body:not(.touch):is(:has(#trip-gauge:not([hidden])), :has(#eclipse-card:not([hidden])), :has(#terraform:not([hidden]))) :is(#speed, #event) { max-width: calc(100vw - 360px - var(--side)); }        /* (long sentences wrap beside the gauge) */
 #xp-dark { position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 18%, rgba(2,4,10,.96) 82%); transition: opacity .3s; }
 body.expedition :is(#terraform, #oops, #table-buttons) { display: none !important; }
-:is(#expedition, #empire) { position: fixed; z-index: 31; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(620px, calc(100vw - 24px)); max-height: min(88vh, 760px); max-height: min(88dvh, 760px); overflow-y: auto; overscroll-behavior: contain; background: #0d1422; border: 1px solid #3b5a7c; border-radius: 14px; color: var(--ink); }
-:is(#expedition, #empire)[hidden] { display: none; }
-:is(#expedition, #empire) header { position: sticky; top: 0; display: flex; justify-content: space-between; gap: 8px; padding: 14px 8px 8px 18px; background: #0d1422; }
-:is(#expedition, #empire) h2 { margin: 0; font-size: 19px; color: var(--ink-strong); } :is(#expedition, #empire) h3 { margin: 16px 0 6px; font-size: 14px; color: var(--ink-strong); } :is(#expedition, #empire) p { margin: 4px 0; } :is(#expedition, #empire) header p { color: var(--ink-2); }
-:is(#expedition, #empire) .xp-body { padding: 0 18px 16px; }
-:is(#expedition, #empire) button { font: inherit; min-height: 44px; padding: 0 18px; color: var(--ink); background: #1a2a42; border: 1px solid #4a6d96; border-radius: 8px; cursor: pointer; touch-action: manipulation; }
-:is(#expedition, #empire) button:disabled { opacity: .45; cursor: default; }
-:is(#expedition, #empire) .xp-close { flex: none; width: 44px; padding: 0; font-size: 26px; line-height: 1; background: none; border: 0; }
-:is(#expedition, #empire) .xp-go { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; } :is(#expedition, #empire) .xp-go button:first-child { min-width: 150px; font-weight: 600; color: #1b1204; background: #ffd46a; border-color: #ffe9b0; } :is(#expedition, #empire) .xp-go .quiet { background: none; }
-:is(#expedition, #empire) ul { list-style: none; margin: 0; padding: 0; } :is(#expedition, #empire) li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #22304a; } :is(#expedition, #empire) li b { color: #ffd46a; }
-:is(#expedition, #empire) .xp-gear { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; } :is(#expedition, #empire) .xp-gear > div { display: flex; flex-direction: column; gap: 2px; padding: 10px; background: #131d30; border-radius: 10px; } :is(#expedition, #empire) .xp-gear button { margin-top: 8px; padding: 0 6px; } :is(#expedition, #empire) .xp-gear small, :is(#expedition, #empire) .xp-foot { font-size: 12px; color: var(--ink-2); } :is(#expedition, #empire) .xp-foot { margin-top: 14px; }
-:is(#expedition, #empire) .xp-result { margin-bottom: 12px; padding: 12px 14px; background: #14283a; border-radius: 10px; } :is(#expedition, #empire) .xp-result > b:first-child { font-size: 20px; color: #ffd46a; }
-body:not(.touch) :is(#expedition, #empire) { left: calc((100vw - var(--side)) / 2); width: min(620px, 100vw - 24px - var(--side)); }   /* beside the control panel */
+:is(#expedition, #empire, #departures) { position: fixed; z-index: 31; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(620px, calc(100vw - 24px)); max-height: min(88vh, 760px); max-height: min(88dvh, 760px); overflow-y: auto; overscroll-behavior: contain; background: #0d1422; border: 1px solid #3b5a7c; border-radius: 14px; color: var(--ink); }
+:is(#expedition, #empire, #departures)[hidden] { display: none; }
+:is(#expedition, #empire, #departures) header { position: sticky; top: 0; display: flex; justify-content: space-between; gap: 8px; padding: 14px 8px 8px 18px; background: #0d1422; }
+:is(#expedition, #empire, #departures) h2 { margin: 0; font-size: 19px; color: var(--ink-strong); } :is(#expedition, #empire, #departures) h3 { margin: 16px 0 6px; font-size: 14px; color: var(--ink-strong); } :is(#expedition, #empire, #departures) p { margin: 4px 0; } :is(#expedition, #empire, #departures) header p { color: var(--ink-2); }
+:is(#expedition, #empire, #departures) .xp-body { padding: 0 18px 16px; }
+:is(#expedition, #empire, #departures) button { font: inherit; min-height: 44px; padding: 0 18px; color: var(--ink); background: #1a2a42; border: 1px solid #4a6d96; border-radius: 8px; cursor: pointer; touch-action: manipulation; }
+:is(#expedition, #empire, #departures) button:disabled { opacity: .45; cursor: default; }
+:is(#expedition, #empire, #departures) .xp-close { flex: none; width: 44px; padding: 0; font-size: 26px; line-height: 1; background: none; border: 0; }
+:is(#expedition, #empire, #departures) .xp-go { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; } :is(#expedition, #empire, #departures) .xp-go button:first-child { min-width: 150px; font-weight: 600; color: #1b1204; background: #ffd46a; border-color: #ffe9b0; } :is(#expedition, #empire, #departures) .xp-go .quiet { background: none; }
+:is(#expedition, #empire, #departures) ul { list-style: none; margin: 0; padding: 0; } :is(#expedition, #empire, #departures) li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #22304a; } :is(#expedition, #empire, #departures) li b { color: #ffd46a; }
+:is(#expedition, #empire, #departures) .xp-gear { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; } :is(#expedition, #empire, #departures) .xp-gear > div { display: flex; flex-direction: column; gap: 2px; padding: 10px; background: #131d30; border-radius: 10px; } :is(#expedition, #empire, #departures) .xp-gear button { margin-top: 8px; padding: 0 6px; } :is(#expedition, #empire, #departures) .xp-gear small, :is(#expedition, #empire, #departures) .xp-foot { font-size: 12px; color: var(--ink-2); } :is(#expedition, #empire, #departures) .xp-foot { margin-top: 14px; }
+:is(#expedition, #empire, #departures) .xp-result { margin-bottom: 12px; padding: 12px 14px; background: #14283a; border-radius: 10px; } :is(#expedition, #empire, #departures) .xp-result > b:first-child { font-size: 20px; color: #ffd46a; }
+body:not(.touch) :is(#expedition, #empire, #departures) { left: calc((100vw - var(--side)) / 2); width: min(620px, 100vw - 24px - var(--side)); }   /* beside the control panel */
 #ideas .idea.wide { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(130px, 36%) 1fr; grid-template-rows: auto auto 1fr; padding: 0; border-color: #ffd46a; } #ideas .idea.wide img { grid-row: 1 / -1; height: 100%; min-height: 130px; aspect-ratio: auto; margin: 0; } #ideas .idea.wide b { padding-top: 12px; font-size: 17px; } #ideas .idea.wide small { margin: 0; padding-bottom: 10px; }
 @media (min-width: 701px) { #ideas .idea.wide { grid-column: span 2; } }      /* side by side, where there is room */
 #ideas .idea[data-idea=collision] img { object-fit: contain; background: #000; }      /* two galaxies, not one and a half */
@@ -742,7 +747,7 @@ body.touch #trip-gauge { left: max(10px, env(safe-area-inset-left)); right: auto
 @media (max-height: 500px) { body.touch #trip-gauge { top: max(8px, env(safe-area-inset-top)); left: 34vw; width: 240px; } }
 
 /* conquering worlds (src/game/empire-panel.js): the gauge while a flag is up, the clouds, and the crown behind a name */
-#empire li { align-items: center; } #empire li small { color: var(--ink-2); font-size: 12px; } #empire li > span small { display: block; } #empire li > small { flex: none; }
+:is(#empire, #departures) li { align-items: center; } :is(#empire, #departures) li small { color: var(--ink-2); font-size: 12px; } :is(#empire, #departures) li > span small { display: block; } #empire li > small { flex: none; }
 #siege { position: fixed; z-index: 5; left: 50%; bottom: 128px; transform: translateX(-50%); width: min(340px, calc(100vw - 32px)); box-sizing: border-box; padding: 10px 14px 8px; border-radius: 12px; border: 1px solid #ffd46a88; background: rgba(24,8,34,.82); color: #fff3d6; text-align: center; pointer-events: none; }
 #siege[hidden], body:has(#siege:not([hidden])) #gravity { display: none; } #siege u { display: block; height: 10px; border-radius: 5px; background: #ff3b5c66; overflow: hidden; } #siege i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff9d3c, #ffd95a); } #siege p { margin: 6px 0 0; font-size: 14px; }
 body.touch #siege { bottom: calc(max(20px, env(safe-area-inset-bottom)) + 160px); width: min(300px, calc(100vw - 32px)); }
@@ -815,10 +820,11 @@ body.touch #guide .gd-close { width: 44px; height: 44px; } body.touch #guide { p
   #guide .gd-text { font-size: 13px; }
 }
 /* some ideas have a card of their own in that corner */
-body:not(.touch):has(#pizza:not([hidden])):not(.surface) #guide { position: fixed; top: 58px; right: calc(16px + var(--side)); margin: 0; }
+body:not(.touch, .surface):is(:has(#pizza:not([hidden])), .sun-life, .histories) #guide { position: fixed; z-index: 5; width: 340px; top: 72px; right: calc(16px + var(--side)); margin: 0; }
 @media (max-width: 700px) { body.touch:has(#pizza:not([hidden])):not(.surface) #guide { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 258px); left: 12px; margin: 0; }
   body.touch:has(#eclipse-card:not([hidden], .ground)) #guide { position: fixed; bottom: 180px; left: 12px; width: min(300px, 74vw); margin: 0; }
   body.histories #guide { position: fixed; z-index: 6; top: calc(max(10px, env(safe-area-inset-top)) + 222px); left: 12px; margin: 0; }
+  body.touch.surface:has(#trip-gauge:not([hidden])) #top { z-index: 6; } body.touch.surface:has(#trip-gauge:not([hidden])) #event { background: #0a0f19; }      /* a long message lies over the gauge for its few seconds, not under it */
   body.touch:has(#trip-gauge:not([hidden])) #guide { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 176px); left: max(10px, env(safe-area-inset-left)); width: min(300px, calc(100vw - 156px)); margin: 0; } }
 @media (max-height: 500px) { #guide { width: min(270px, 100%); } body.touch:has(#pizza:not([hidden])):not(.surface) #guide { margin-left: 84px; } }
 @media (max-width: 700px) { body.touch.cat:has(#guide:not([hidden])) #top :is(#speed, #event) { display: none; } body.touch.cat #guide { margin-top: 22px; } }      /* her face stays free */
@@ -841,4 +847,16 @@ body.glass:not(.glass-far) #labels { visibility: hidden; }
 @media (max-height: 500px) { .glass-card { left: max(12px, env(safe-area-inset-left)); transform: none; width: 330px; grid-template-columns: 1fr; } .glass-card .glass-help { display: none; } }
 @media (min-width: 1000px) { body.ship #facts { max-width: calc(50vw - 316px); } }      /* beside the ship's buttons */
 /* on board as well: the ship comes down through bright skies */
-body.ship nav.scenes button:not([aria-pressed=true], .ideas-button) { color: var(--ink); background: rgba(8,12,20,.62); } body.ship :is(#top .sub, .facts td:first-child, #help) { color: var(--ink); text-shadow: 0 1px 3px #000, 0 0 5px rgba(0,0,0,.8); }
+body:not(.surface) nav.scenes button:not([aria-pressed=true], .ideas-button) { color: var(--ink); background: rgba(8,12,20,.8); }      /* (names of stars pass behind them) */
+body.ship :is(#top .sub, .facts td:first-child, #help) { color: var(--ink); text-shadow: 0 1px 3px #000, 0 0 5px rgba(0,0,0,.8); }
+
+/* a phone held sideways: little height, so what is in the way goes, and what one is asked to press is there without scrolling */
+@media (max-height: 500px) {
+  #dock .nb-card { max-height: calc(100dvh - 172px); } #dock .nb-card header { float: right; } #dock .nb-card :is(h3, .nb-when + dl) { display: none; } #dock .nb-card details dl { display: grid; } #dock .nb-card .nb-row { margin: 4px 0; }
+  body.touch.collision #guide { width: min(380px, 52vw); }
+  body.touch #terraform .tf-body { width: min(256px, 36vw); padding: 8px 12px; }
+  body.touch.histories #guide { position: fixed; top: 58px; right: max(12px, env(safe-area-inset-right)); margin: 0; } body.touch.histories #event { display: none; }
+  body.touch #eclipse-card:not(.ground) { top: 56px; left: auto; right: max(12px, env(safe-area-inset-right)); width: min(214px, 30vw); }
+  body.touch[data-touch=space]:has(#eclipse-card:not([hidden], .ground)) :is(#touch, #table-buttons, #event) { display: none; }
+  body.touch:has(#slowlight:not([hidden])) #top .sub { max-width: max(284px, 34vw - 20px); }
+}

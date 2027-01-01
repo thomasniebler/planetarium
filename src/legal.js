@@ -24,7 +24,7 @@ export const STORED = [
   ['planetarium.ship', 'welches Schiff du gewählt hast', 'which ship you chose', 'bis du es löschst', 'until you delete it'],
   ['planetarium.game', 'dein Spielstand: Bestwerte beim Landen, Punkte, Ausrüstung, Aufträge und was du sonst erreicht hast', 'your progress in the game: best landings, points, gear, tasks and what else you have achieved', 'bis du ihn löschst', 'until you delete it'],
   ['planetarium-ideas-seen', 'dass du die Übersicht „What can I do here?“ schon gesehen hast, damit sie nicht jedes Mal aufgeht', 'that you have seen “What can I do here?”, so that it does not open every time', 'bis du es löschst', 'until you delete it'],
-  ['planetarium.live.public', 'dass du „Andere Besucher“ eingeschaltet hast', 'that you switched on “Other visitors”', 'bis du es ausschaltest', 'until you switch it off'],
+  ['planetarium.live.everywhere', 'dass du „Andere Besucher“ eingeschaltet hast', 'that you switched on “Other visitors”', 'bis du es ausschaltest', 'until you switch it off'],
   ['planetarium.folk-ai', 'dass du eine Testfunktion eingeschaltet hast (KI-Sätze der Bewohner, zurzeit nicht in Betrieb)', 'that you switched on a test feature (AI remarks, not in operation at present)', 'bis du sie ausschaltest', 'until you switch it off'],
 ];
 const stored = (what, long) => `<table>${STORED.map((s) => `<tr><td><code>${s[0]}</code></td><td>${s[what]}, ${s[long]}</td></tr>`).join('')}</table>`;
@@ -49,8 +49,9 @@ export const legalHtml = (who) => `
     ${stored(1, 3)}${WIPE}
     <h4>Andere Besucher</h4>
     <p>Nur wenn du „See other visitors“ einschaltest und zustimmst, verbindet sich die Seite mit einem Dienst auf demselben Server.
-      Solange die Verbindung besteht, gibt er an alle weiter, die das ebenfalls eingeschaltet haben: wo im Planetarium du bist, was du dort ansiehst, wohin du schaust, ob du gehst, fährst oder fliegst, wo dein Schiff ist und welche Geste du machst.
-      Das kann jeder sein, der diese Seite besucht, auch außerhalb der EU. Jeder von ihnen kann deinen genauen Ort im Planetarium abfragen und zu dir kommen.
+      Solange die Verbindung besteht, gibt er an alle weiter, die das ebenfalls eingeschaltet haben, auf welcher Welt du bist, in der Nähe wovon dein Schiff fliegt oder was du ansiehst. Im selben Sternsystem erfahren sie auch den genauen Ort deines Schiffs.
+      Deinen genauen Ort auf einer Welt, wohin du schaust, ob du gehst, fährst oder fliegst und deine Gesten erfahren nur Besucher in deiner Nähe. Wer zu dir will, kann deinen Ort aber abfragen, auch wiederholt, solange er deinem Schiff zwischen den Sternen folgt.
+      Diese anderen können alle sein, die diese Seite besuchen, auch außerhalb der EU.
       Es geht nie um deinen wirklichen Standort, und die anderen sehen nur einen ausgewürfelten Namen.</p>
     <p>Der Dienst speichert davon nichts über die Verbindung hinaus. Deine IP-Adresse zählt er nur im Arbeitsspeicher und nur, solange du verbunden bist, gegen Überlastung.</p>
     <p>Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Dein Browser merkt sie sich und verbindet sich beim nächsten Besuch wieder.
@@ -78,8 +79,9 @@ export const legalHtml = (who) => `
     ${stored(2, 4)}${WIPE}
     <h4>Other visitors</h4>
     <p>Only if you switch on “See other visitors” and agree, the page connects to a service on the same server. While it is connected, the service tells everybody else who has switched this on
-      where in the planetarium you are, what you look at there, which way you look, whether you walk, drive or fly, where your ship is and which gesture you make.
-      That can be anyone who visits this page, also outside the EU. Each of them can ask for your exact place in the planetarium and come to you. It is never your real location, and others only see a rolled name.</p>
+      which world you are on, what your ship is flying near or what you are looking at. In the same star system they also learn the exact place of your ship.
+      Your exact place on a world, which way you look, whether you walk, drive or fly, and your gestures reach only visitors near you. But whoever wants to join you can ask for your place, also repeatedly while they follow your ship between the stars.
+      These others can be anyone who visits this page, also outside the EU. It is never your real location, and they only see a rolled name.</p>
     <p>The service keeps none of it beyond the connection. It counts your IP address in memory while you are connected, to prevent overload.</p>
     <p>Legal basis: your consent (Art. 6(1)(a) GDPR). Your browser remembers it and connects again on your next visit. Switch the feature off to withdraw it; what happened before stays lawful. If you are under 16, your parents have to agree.</p>
     <h4>Links and e-mail</h4>

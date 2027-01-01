@@ -1,23 +1,23 @@
 import { LIVE_PROTOCOL, LIVE_WORLD, liveQuery } from '../../server/protocol.js';
 // The line to the meeting point (server/): who else is on the same body, and where. No graphics in here.
 // Nothing is sent, and nobody is connected, before the visitor has agreed.
-export const CONSENT = 'See other visitors, and let them see you?\n\nWhile this is on, our server tells everybody else who has switched it on where in the planetarium you are: the world you stand on, where your ship is, what you are looking at, '
-  + 'and on a world also which way you look, whether you walk or drive, and your gestures. That can be anyone on the internet, and each of them can ask for your exact place and come to you. It is never your real location, and they see a rolled name.\n\n'
+export const CONSENT = 'See other visitors, and let them see you?\n\nWhile this is on, our server tells everybody else who has switched it on which world you are on, what your ship is flying near or what you are looking at; in the same star system also the exact place of your ship. '
+  + 'Your exact place on a world, which way you look, whether you walk or drive, and your gestures reach only visitors within a few kilometres of you or your ship. But anyone can ask for your place to join you, again and again while they follow your ship between the stars. '
+  + 'The others can be anyone on the internet. It is never your real location, and they see a rolled name.\n\n'
   + 'The server stores none of it. Your browser remembers your yes and connects again on your next visit, until you switch this off. If you are under 16, your parents have to agree. More under “Privacy”.';
-const LATE = 200, BEAT = 100, SKY_LATE = 1300, SKY_BEAT = 1000, KEY = 'planetarium.live.public';     // ms: others are shown this much in the past, so that there is always a next place to go to
+const LATE = 200, BEAT = 100, SKY_LATE = 1300, SKY_BEAT = 1000, KEY = 'planetarium.live.everywhere', YES = 'yes-3';     // ms: others are shown this much in the past, so that there is always a next place to go to. YES: an answer to CONSENT as it reads now; another one when that changes in substance, and everybody is asked again
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
 const near = (v) => +v.toFixed(9);        // a few millimetres on the Earth
 export function between(a, b, k) { return { u: unit(a.u.map((v, i) => v + (b.u[i] - v) * k)), h: a.h + (b.h - a.h) * k, yaw: a.yaw + wrap(b.yaw - a.yaw) * k, doing: k < 0.5 ? a.doing : b.doing }; }
 
-// what the page kept while this was private: a yes to be seen by invited people is not a yes to be seen by everybody
-const FORMER = ['planetarium.live.key', 'planetarium.live.everywhere'];
+const FORMER = 'planetarium.live.key';        // kept by pages from before this was open to everybody; of no use any more
 
 export function createLive({ url, Socket = globalThis.WebSocket, now = () => performance.now(), later = setTimeout, storage = () => null }) {
   // players: in the same room; everyone: in the universe, with where they are (whereabouts.js); news: counts their changes
   const players = new Map(), everyone = new Map(), listeners = new Map(), emit = (type, d) => { for (const cb of listeners.get(type) ?? []) cb(d); };
-  let on = false, ws = null, me = null, room = null, pose = null, sent = '', sentAt = -Infinity, emoteAt = -Infinity, tries = 0, who = null, inside = false, full = false, placeSent = '', placeAt = -Infinity, news = 0;     // inside: the service has let us into the room
-  try { for (const k of FORMER) storage()?.removeItem(k); on = storage()?.getItem(KEY) === 'yes'; } catch { /* blocked: ask again next time */ }
+  let on = false, ws = null, me = null, room = null, R = 0, pose = null, sent = '', sentAt = -Infinity, emoteAt = -Infinity, tries = 0, who = null, inside = false, full = false, placeSent = '', placeAt = -Infinity, news = 0;     // inside: the service has let us into the room
+  try { storage()?.removeItem(FORMER); on = storage()?.getItem(KEY) === YES; } catch { /* blocked: ask again next time */ }
   let pending = null, request = 0;
   function finishLocate(at = null) { if (!pending) return; const p = pending; pending = null; clearTimeout(p.timer); p.resolve(at); }
   const say = (m) => { if (ws?.readyState !== 1) return false; ws.send(JSON.stringify(m)); return true; };
@@ -27,10 +27,14 @@ export function createLive({ url, Socket = globalThis.WebSocket, now = () => per
     return p;
   }
   const tell = () => { if (say({ t: 'at', ...pose })) { sent = JSON.stringify(pose); sentAt = now(); } };
+  const enter = () => say({ t: 'join', room, R, ...(pose && { pose }) });
   const hear = {
-    hi(m) { if(m.v!==LIVE_PROTOCOL || m.world!==LIVE_WORLD){ws?.close();return;} me = { id: m.id, name: m.name }; emit('status', { online: true, name: m.name }); if (room) say({ t: 'join', room, ...(pose && { pose }) }); },
+    hi(m) { if(m.v!==LIVE_PROTOCOL || m.world!==LIVE_WORLD){ws?.close();return;} me = { id: m.id, name: m.name }; emit('status', { online: true, name: m.name }); if (room) enter(); },
     here(m) { tries = 0; players.clear(); if (m.room !== room) return; inside = true; full = false; if (pose) tell(); for (const p of m.players) put(p); emit('here', { room: m.room, players: m.players.length }); },
-    full(m) { players.clear(); if (m.room !== room) return; inside = false; if (!full) emit('full', { room }); full = true; }, came(m) { if (inside) emit('came', put(m)); }, at(m) { for (const p of m.players) if (players.has(p.id)) put(p); },
+    full(m) { players.clear(); if (m.room !== room) return; inside = false; if (!full) emit('full', { room }); full = true; }, came(m) { if (inside) emit('came', put(m)); }, at(m) {
+      for (const p of m.players) if (players.has(p.id)) put(p);
+      for (const id of m.out ?? []) { const p = players.get(id); if (p) { p.track.length = 0; p.ship = p.emote = null; } }       // still on this world, but too far away to be told where
+    },
     left(m) { const p = players.get(m.id); players.delete(m.id); if (p) emit('left', p); }, emote(m) { const p = players.get(m.id); if (p) { p.emote = { what: m.what, t: now() }; emit('emote', { player: p, what: m.what }); } },
     sky(m) {
       news++; if (m.all) everyone.clear();
@@ -38,7 +42,7 @@ export function createLive({ url, Socket = globalThis.WebSocket, now = () => per
       for (const id of m.gone ?? []) everyone.delete(id); emit('sky', everyone);
     },
     located(m) { if(pending && m.id===pending.id && m.request===pending.request) finishLocate(m.at ?? null); },
-    who(m) { tries = 0; who = { online: m.online, rooms: m.rooms }; if (full && room) say({ t: 'join', room, ...(pose && { pose }) }); emit('who', who); },       // (perhaps someone has left)
+    who(m) { tries = 0; who = { online: m.online, rooms: m.rooms }; if (full && room) enter(); emit('who', who); },       // (perhaps someone has left)
   };
   function connect() {
     if (!on || ws) return; let s; try { s = new Socket(liveQuery(url)); } catch { return; } ws = s;
@@ -52,10 +56,11 @@ export function createLive({ url, Socket = globalThis.WebSocket, now = () => per
   const api = {
     players, everyone, get news() { return news; }, get on() { return on; }, get me() { return me; }, get room() { return room; }, get who() { return who; },
     set on(v) {
-      if (!!v === on) return; on = !!v; tries = 0; try { if (on) storage()?.setItem(KEY, 'yes'); else storage()?.removeItem(KEY); } catch { /* until the page closes */ }
+      if (!!v === on) return; on = !!v; tries = 0; try { if (on) storage()?.setItem(KEY, YES); else storage()?.removeItem(KEY); } catch { /* until the page closes */ }
       if (on) connect(); else { const s = ws; ws = null; finishLocate(); inside = full = false; me = null; players.clear(); everyone.clear(); news++; who = null; placeSent = ''; s?.close(); emit('status', { online: false }); }
     },
-    join(name) { if (room === name) return; room = name; pose = null; sent = ''; inside = full = false; players.clear(); say({ t: 'join', room }); },
+    // radius: of the world, m; the service passes on places only within a few kilometres
+    join(name, radius) { if (room === name) return; room = name; R = radius; pose = null; sent = ''; inside = full = false; players.clear(); enter(); },
     leave() { if (!room) return; room = null; pose = null; inside = full = false; players.clear(); say({ t: 'leave' }); },
     // where I am; as often as one likes, it is sent when it has changed, ten times a second at most
     move(p) {

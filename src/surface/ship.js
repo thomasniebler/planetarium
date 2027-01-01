@@ -1,5 +1,6 @@
 // The things people brought along: the lander, the cutting laser and the cargo cases. Built like hardware – painted
 // and bare metal, heat-shield tiles, struts with pistons – with textures painted on canvases (colour, relief, gloss).
+import { createGlove } from './glove.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { rng } from './noise.js';
@@ -234,6 +235,7 @@ export function createPistol(low) {
   add(grip, polymer, 0, -0.036, 0.06); add(slab(0.036, 0.016, 0.058, 0.004), metal, 0, -0.15, 0.081, 0.1);
   add(new THREE.TorusGeometry(0.024, 0.0032, 8, 20, Math.PI), polymer, 0, -0.04, 0.012).rotation.set(0, Math.PI / 2, Math.PI);
   add(slab(0.007, 0.024, 0.006, 0.002), metal, 0, -0.05, 0.016, 0.25);
+  g.add(createGlove(low));
   g.userData.tip = tip; g.userData.tipMat = tipMat;
   return g;
 }

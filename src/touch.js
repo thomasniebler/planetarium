@@ -120,7 +120,9 @@ export function createTouch({ canvas, state, move, look, forced = null }) {
     const all = main.map(button);
     if (extra.length) {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = more ? 'Less' : 'More'; b.className = 'more'; b.setAttribute('aria-expanded', String(more));
-      b.onclick = () => { more = !more; update(); };
+      // A finger that lets go of a button which then makes room for this one would open it: the click goes to what is there by then
+      let pressed = false; b.addEventListener('pointerdown', () => { pressed = true; });
+      b.onclick = (e) => { if (e.detail && !pressed) return; pressed = false; more = !more; update(); };
       all.push(b); if (more) all.push(...extra.map(button));
     }
     right.replaceChildren(...all);

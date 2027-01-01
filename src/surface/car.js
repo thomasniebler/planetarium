@@ -2,6 +2,7 @@
 // the camera and the gauge. surface.js calls enter/leave/update and asks it to board or get out.
 import { DECK } from './boroughs.js';
 import { rise } from './city-bridges.js';
+import { SOLID } from './port-plan.js';
 import * as THREE from 'three';
 import { smooth, hash } from './noise.js';
 import { ALBEDO } from './terrain.js';
@@ -13,6 +14,7 @@ import { createGauge } from './car-gauge.js';
 
 const num = (x) => (Math.abs(x) >= 10 ? String(Math.round(x)) : x.toFixed(1));
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const KEEP = 1.9;       // m from its middle line to somebody on foot
 const VIEWS = ['chase', 'cockpit', 'wheel'];
 // how readily the ground gives dust, and how deep a track gets
 const LOOSE = { rock: [0.9, 0.75], desert: [1, 0.85], ice: [0.55, 0.45], lava: [0.55, 0.4], terran: [0.3, 0.55], ocean: [0.45, 0.7], city: [0.02, 0] };
@@ -41,6 +43,9 @@ export function createCar({ scene, low, camera, hooks }) {
     for (const r of w.rocks?.list ?? []) if (r.s > 0.12) R(rockSolid(r));
     for (const b of w.towers?.list ?? []) if (Math.hypot(b.x - W.at[0], b.z - W.at[1]) < 1500) R({ x: b.x, z: b.z, hx: b.w / 2, hz: b.d / 2, c: b.c, s: b.s, top: b.y + b.h, ref: b, what: 'tower', alive: () => b.alive && b.anim < 0 });
     for (const m of w.towers?.marks.list ?? []) for (const o of [...m.feet, { x: m.lift.x, z: m.lift.z, r: 3 }]) if (Math.hypot(o.x - W.at[0], o.z - W.at[1]) < 1500) R({ ...o, top: m.y + (o.r > 3 ? m.h : 290), what: 'landmark', alive: () => true });
+    { // the spaceport: its walls, posts and parked ships
+      const q = w.towers?.port.at(w.towers.map.where(...W.at).b); if (q && Math.hypot(q.x - W.at[0], q.z - W.at[1]) < 1500) for (const o of SOLID) { if (o.y0 > 1.5) continue; const m = o.r ? [o.x, o.z] : [(o.x0 + o.x1) / 2, (o.z0 + o.z1) / 2], [x, z] = w.towers.port.out(q, ...m); R({ x, z, ...(o.r ? { r: o.r } : { hx: (o.x1 - o.x0) / 2, hz: (o.z1 - o.z0) / 2, c: q.c, s: q.s }), top: q.y + o.y1, what: 'port', alive: () => true }); }
+    }
     for (const b of w.towers?.bridges.list ?? []) if (Math.hypot(b.x + b.dx * b.len / 2 - W.at[0], b.z + b.dz * b.len / 2 - W.at[1]) < 1500) for (let k = 0, n = Math.ceil(b.len / 24); k < n; k++) for (const e of [-1, 1]) {     // parapets, piece by piece
       const t = (k + 0.5) / n, h0 = rise(b, b.len * k / n), h1 = rise(b, b.len * (k + 1) / n); R({ x: b.x + b.dx * b.len * t - b.dz * e * (DECK - 0.1), z: b.z + b.dz * b.len * t + b.dx * e * (DECK - 0.1), hx: b.len / n / 2, hz: 0.2, c: b.dx, s: b.dz, top: Math.max(h0, h1) + 1.6, low: Math.min(h0, h1) - 2, what: 'parapet', alive: () => true });
     }
@@ -73,7 +78,7 @@ export function createCar({ scene, low, camera, hooks }) {
   function gather(x, z, reach) {
     W.near = []; W.bumps = []; nearTrees(x, z); nearRocks(); W.at = [x, z]; if (W.city !== W.world.towers?.version) fillGrid();
     const trap = hooks.trap?.(); if (trap && Math.hypot(trap.x - x, trap.z - z) < reach) W.near.push({ x: trap.x, z: trap.z, r: 0.1, top: trap.y + 2.8, what: 'trap', breaks: 4, cost: 0.04, alive: () => true });
-    if (W.world.town) W.near.push(...hooks.houses(x, z, reach, W.phys?.state.p[1]));
+    if (W.world.town || W.world.streets) W.near.push(...hooks.houses(x, z, reach, W.phys?.state.p[1]));
     const seen = new Set();
     for (const g of [W.grid, W.trees, W.boulders]) if (g) for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((z - reach) / CELL); j <= Math.floor((z + reach) / CELL); j++) {
       for (const o of g.get(key(i, j)) ?? []) {
@@ -405,10 +410,10 @@ export function createCar({ scene, low, camera, hooks }) {
     stick(c) { if (c.throttle || c.steer) this.keyDown(); S.stick = c; },   // { throttle, steer } from a thumb
     keyDown() { if (S.goal && S.driving) S.goal = null; S.script = null; },
     // someone on foot walks round it
-    block(p) {
+    block(p) {                       // (KEEP: closer, and one's head is between the bars)
       if (!W || S.driving) return;
       const s = W.phys.state, a = W.phys.axes(); if (Math.abs(p.y - s.p[1]) > 2) return;
-      for (const f of [-1.1, 0, 1.1]) { const dx = p.x - s.p[0] - a.fwd[0] * f, dz = p.z - s.p[2] - a.fwd[2] * f, d = Math.hypot(dx, dz) || 1; if (d < 1.4) { p.x += dx / d * (1.4 - d); p.z += dz / d * (1.4 - d); } }
+      for (const f of [-1.2, 0, 1.2]) { const dx = p.x - s.p[0] - a.fwd[0] * f, dz = p.z - s.p[2] - a.fwd[2] * f, d = Math.hypot(dx, dz) || 1; if (d < KEEP) { p.x += dx / d * (KEEP - d); p.z += dz / d * (KEEP - d); } }
     },
     info() {
       if (!W) return null;

@@ -221,7 +221,7 @@ export function createTown({ at, H, low, cloudU = {}, seed = 1, walls = null, x 
       job = null; look = 0; for (const c of chunks.values()) for (const g of [c.up, c.extra]) if (g) { g.position.applyMatrix4(M); g.quaternion.premultiply(Q); g.updateMatrixWorld(true); }
       if (home) for (const c of chunks.values()) for (const o of [...(c.own ?? []), ...(c.real ?? [])]) { const d = home[1][0] * o.x + home[1][1] * o.y + home[1][2] * o.z + home[1][3] - o.y; o.y += d; o.eaves += d; o.top += d; if (o.low) o.low += d; if (o.posts) o.posts = null; }
     },
-    setDay(d) { for (const m of [wallM, realWall]) if (m) m.userData.u.uDay.value = d; },
+    setDay(d, mirror = 1) { for (const m of [wallM, realWall]) if (m) { const u = m.userData.u; u.uDay.value = d; if (u.uMirror) u.uMirror.value = mirror; } },
     // push a walker (radius r) out of the walls
     collide(v, r = 0.35) {
       for (const o of solid.get(key(Math.floor(v.x / CELL), Math.floor(v.z / CELL))) ?? []) if (v.y <= o.top && o.use !== USE.canopy) keepOut(v, o, r);

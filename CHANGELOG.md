@@ -2,7 +2,7 @@
 
 **From a Solar System simulator to a continuous, explorable cosmos.**
 
-> History through the merge of PR #235 (2026-12-31, 00:35 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 165 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
+> History through the merge of PR #241 (2026-12-31, 22:49 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 168 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
 
 ## Version 1.0.0 (2026-12-30)
 
@@ -21,8 +21,8 @@ The image uses one chronological row per merge (event spacing, not proportional 
 | --- | ---: | --- |
 | N — Space & navigation | 21 | Astronomy, catalogues, search, one-page navigation, flight |
 | S — Science & realities | 34 | Simulations, measurements, experiment tools, Genesis, multiverse |
-| R — Worlds & rendering | 37 | Surface materials, geometry, atmosphere, water and visual fidelity |
-| G — Gameplay & life | 34 | Rover, interaction, creatures, cities, Earth life |
+| R — Worlds & rendering | 39 | Surface materials, geometry, atmosphere, water and visual fidelity |
+| G — Gameplay & life | 35 | Rover, interaction, creatures, cities, Earth life |
 | E — Engineering & multiplayer | 40 | CI/CD, safety, reliability, multiplayer, retrospective and performance |
 
 ## Chronological history (oldest first)
@@ -279,11 +279,14 @@ For readability each entry has one **primary** track; many affect other tracks. 
 | --- | --- | --- | --- | --- |
 | 00:29 | [#238](https://github.com/thomasniebler/planetarium/pull/238) | S | Who can see the Earth cross the Sun | The stars in the band round the antisolar point, uncertain ones marked, and the part covered by the first radio search with its limits. |
 | 00:35 | [#235](https://github.com/thomasniebler/planetarium/pull/235) | E | Make releases by machine, and say what may be reused | release-please proposes versions from PR titles; the code is under the MIT licence. |
+| 22:40 | [#242](https://github.com/thomasniebler/planetarium/pull/242) | G | An aquarium for agents | A small invented world in which programmes trade, rob and leave signs; seven measures show whether order comes out of it (stage 1 of #180). |
+| 22:43 | [#243](https://github.com/thomasniebler/planetarium/pull/243) | R | Walls, windows and hands that look real | Rooms and reflections behind the panes, a glove round the cutting laser, and light from the ground in its true colour. |
+| 22:49 | [#241](https://github.com/thomasniebler/planetarium/pull/241) | R | Fill the streets of the city worlds | Hovering pods, vans and buses that keep to a timetable, so that everybody sees the same ones, stop for whoever stands in the road and can be rammed. |
 
 ## Continuing work
 
 - [F2 #110](https://github.com/thomasniebler/planetarium/issues/110) has a playable ring expedition. Continuous sector streaming remains open.
-- [#91](https://github.com/thomasniebler/planetarium/issues/91) / [#105](https://github.com/thomasniebler/planetarium/issues/105): ongoing multiplayer efficiency and trade-offs; the P1a measured network improvements are merged, not evidence that the whole effort is finished.
+- [#91](https://github.com/thomasniebler/planetarium/issues/91) / [#105](https://github.com/thomasniebler/planetarium/issues/105): ongoing multiplayer; what coarse discovery (P1a) and places only for visitors near by (P1b) save, and what they do not, is measured in [live performance](docs/live-performance.md). Access stays private and the caps stay.
 - [Lessons learned](docs/lessons-learned.md) and [Fifth Axis design](docs/fifth-axis.md) are living documents. [F0 contract](docs/reality-contract.md) is shipped headless.
 
 ## Keeping this history useful
