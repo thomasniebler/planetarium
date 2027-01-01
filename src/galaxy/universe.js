@@ -1347,9 +1347,9 @@ const clockUI = {
 const speedCtl = only('clock', fTime.add(clockUI, 'speed', 0, 3, 0.01));
 only('backwards', fTime.add(solar.params, 'reverse')).name('Backwards');
 only('clock', fTime.add(params, 'paused')).name('Paused').onChange((v) => { pause.manual(); if (!v) { setEarth(false); setShip(false); params.rewind = 0; rewinding = 0; } });
-only('beacon', fTime.add(params, 'beaconExp', -4, 3, 0.1)).name('Earth beacon: 10^x years/s');
+only('beaconClock', fTime.add(params, 'beaconExp', -4, 3, 0.1)).name('Earth beacon: 10^x years/s');
 only('beacon', fTime.add({ clear: () => clearBeacon() }, 'clear')).name('Clear the Earth beacon');
-only('nova', fTime.add(params, 'novaExp', -4, 4, 0.01)).name('Supernova: 10^x years/s');
+only('novaClock', fTime.add(params, 'novaExp', -4, 4, 0.01)).name('Supernova: 10^x years/s');
 only('nova', fTime.add({ undo: () => unexplode() }, 'undo')).name('Undo the supernova');
 let clockBand = null;
 function showClock() {

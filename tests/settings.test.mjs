@@ -20,9 +20,11 @@ test('only what does something where one is', () => {
 test('on board only the drives that have thrust or a time-lapse show one', () => {
   has({ ship: true, far: true, drive: 'cruise' }, ['ship', 'drive'], ['thrust', 'lapse', 'time']);
   has({ ship: true, far: true, drive: 'engine' }, ['ship', 'drive', 'thrust', 'lapse'], ['clock']);
-  has({ ship: true, far: true, drive: 'sublight', nova: true }, ['lapse'], ['thrust', 'nova', 'time']);
+  has({ ship: true, far: true, drive: 'sublight', nova: true, beacon: true }, ['lapse', 'nova', 'beacon', 'time'], ['thrust', 'novaClock', 'beaconClock', 'clock']);
+  has({ ship: true, far: true, drive: 'warp', nova: true, beacon: true }, ['lapse', 'beaconClock'], ['novaClock']);      // the warp does not drive the beacon's clock
+  has({ ship: true, far: true, drive: 'cruise', nova: true, beacon: true }, ['novaClock', 'beaconClock'], ['lapse']);
   has({ ship: true, planets: true, local: true, drive: 'engine' }, ['ship', 'solar'], ['size', 'drive', 'thrust', 'lapse', 'clock']);
-  has({ ship: true, planets: true, local: true, drive: 'cruise', nova: true }, ['time', 'nova'], ['clock']);
+  has({ ship: true, planets: true, local: true, drive: 'cruise', nova: true, beacon: true }, ['time', 'nova', 'beaconClock'], ['clock', 'novaClock']);
 });
 
 test('a control is only touched when that changes', () => {

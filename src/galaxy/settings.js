@@ -4,11 +4,12 @@
 //   earth: the sky as seen from the Earth (home: or from another star) · local: on board among planets
 const lapse = (s) => s.ship && !s.local && s.drive !== 'cruise';      // only these drives have a time-lapse
 const runs = (s) => !s.ground && !s.earth && !s.ship;                 // on board and on the ground time runs by itself
-const ownClock = (on, s) => on && !s.ground && !lapse(s);             // with a time-lapse on board, that one counts
+// whose clock counts: on board the ship's own (updateBeacon in universe.js: only with the physical drives; novaYears in clocks.js)
+const beacon = (s) => s.beacon && !s.ground, nova = (s) => s.nova && !s.ground;
 export const SHOWN = {
   labels: (s) => !s.ground, map: (s) => s.ground,
-  time: (s) => runs(s) || ownClock(s.beacon, s) || ownClock(s.nova, s), clock: runs, backwards: (s) => runs(s) && s.planets,
-  beacon: (s) => ownClock(s.beacon, s), nova: (s) => ownClock(s.nova, s),
+  time: (s) => runs(s) || beacon(s) || nova(s), clock: runs, backwards: (s) => runs(s) && s.planets,
+  beacon, beaconClock: (s) => beacon(s) && !(lapse(s) && s.drive !== 'warp'), nova, novaClock: (s) => nova(s) && !(s.ship && (s.local || s.drive !== 'cruise')),
   solar: (s) => s.planets && !s.ground && !s.earth, size: (s) => !s.ship, drift: (s) => s.diagnostics,
   sky: (s) => !s.ground, belts: (s) => s.planets || s.local,
   earth: (s) => s.earth, horizon: (s) => !s.home, place: (s) => !s.home && s.horizon,
