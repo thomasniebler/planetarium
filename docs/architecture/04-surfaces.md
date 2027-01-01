@@ -50,7 +50,20 @@ sequenceDiagram
 
 Every material that goes through `patchMaterial` (`noise.js`) can be lit by up to 12 lamps. `life.js` picks the nearest ones, `lamps.js` turns their places into camera space once per picture, and the simple version (`?quality=low`) has none. Two beams for the visitor's own lights (`ownLights` in `surface.js`: ship and helmet) use the same shader part.
 
-Telephones and tablets on Standard (`LEAN` in `src/common/gfx.js`) have neither: the shader part is left out there, as are the rooms behind windows (`facade.js`) and the widest belt of grass (`cover.js`). `bridges.js` builds 3 km instead of 5.5 km of bridges there, with fine railings only within 700 m. Computers and High keep everything.
+Telephones and tablets on Standard (`LEAN` in `src/common/gfx.js`) have neither: the shader part is left out there, as are the rooms behind windows (`facade.js`) and the widest belt of grass (`cover.js`). `bridges.js` builds 3 km instead of 5.5 km of bridges there, with fine railings only within 700 m. Computers and High keep everything. The same devices use smaller pictures (globes 2048 instead of 4096 wide, ground scans 1K instead of 2K), two samples per pixel instead of four, a detailed town up to 2.2 km instead of 4.5 km, and let go of their own copy of a picture once the graphics card has it (`handOver` in `gfx.js`); if the card then forgets everything, the page loads anew.
+
+A telephone closes a page that takes too much memory, and the page cannot catch that. `mishap.js` therefore keeps a mark in the browser's storage while the ground is loaded or stood on:
+
+```mermaid
+flowchart LR
+  G[Ground loads] --> M[Mark set]
+  M -->|hidden or closed| L[Mark lifted]
+  M -->|browser kills page| S[Next start: mark found]
+  S --> Q[Simple version for 7 days, with a notice]
+  Q -->|Full graphics again| G
+```
+
+Only touch devices do this, and an address with `?quality=` wins over it.
 
 ## Buildings with rooms: the spaceport
 

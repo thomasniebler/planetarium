@@ -11,6 +11,7 @@
 import { createCloudVolume } from './cloudvolume.js';
 import * as THREE from 'three';
 import { createGlow } from '../common/glow.js';
+import { LEAN } from '../common/gfx.js';
 import { createSteady } from './steady.js';
 import { AFTER, UNDER_GLSL } from './waves.js';
 import { ATMO_GLSL, SKY_E } from './atmosphere.js';
@@ -38,7 +39,7 @@ export function createPost(renderer, atmoU, cloudU = {}, field = null, sun = nul
   const depth = new THREE.DepthTexture(1, 1);
   depth.type = THREE.UnsignedIntType;
   const rt = new THREE.WebGLRenderTarget(1, 1, {
-    type: THREE.HalfFloatType, depthTexture: depth, samples: ctxAA ? 4 : 0,
+    type: THREE.HalfFloatType, depthTexture: depth, samples: ctxAA ? (LEAN ? 2 : 4) : 0,
     minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
   });
   const u = {

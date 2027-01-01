@@ -867,9 +867,9 @@ export function createBaker(renderer) {
   function use(def, size = 0) {
     const u = uniforms;
     if (def.tex === 'earth' || def.tex === 'mars') { clearTimeout(resting); resting = setTimeout(rest, 4000); }
-    if (globe && def.tex === 'earth') uniforms.uLod.value = size ? Math.max(0, Math.log2(globe.colour.width / size)) : 0;
+    if (globe && def.tex === 'earth') uniforms.uLod.value = size ? Math.max(0, Math.log2(globe.wide / size)) : 0;
     if (mars && def.tex === 'mars') {
-      const t = def.terra; u.uMarsLod.value = size ? Math.max(0, Math.log2(mars.colour.width / size)) : 0;
+      const t = def.terra; u.uMarsLod.value = size ? Math.max(0, Math.log2(mars.wide / size)) : 0;
       u.uTerra.value.set((t?.wet ? t.seaM : 0) / 1000, t?.warm ?? 0, t?.green ?? 0, t?.iceFrom ?? 0.9); u.uTerra2.value.set(t?.wet ? 1 : 0, (def.snowM ?? 12000) / 1000);
     }
     u.uSeed.value = def.seed || 0;
@@ -949,7 +949,7 @@ export function createBaker(renderer) {
 
   // The Earth is painted from maps instead of made up. g: from loadGlobe in src/earth/data.js
   bake.setGlobe = (g) => {
-    globe = g; bake.coverAt = g.coverAt;
+    globe = { ...g, wide: g.colour.width }; bake.coverAt = g.coverAt;
     const colour = new THREE.Texture(g.colour), n = g.width * g.height, px = new Uint16Array(2 * n), half = THREE.DataUtils.toHalfFloat;
     Object.assign(colour, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, colorSpace: THREE.NoColorSpace, flipY: false, needsUpdate: true });
     for (let y = 0; y < g.height; y++) for (let x = 0; x < g.width; x++) {
@@ -967,7 +967,7 @@ export function createBaker(renderer) {
   };
   // Mars as well. g: from loadMars in src/earth/data.js
   bake.setMars = (g) => {
-    mars = g;
+    mars = { ...g, wide: g.colour.width };
     const colour = new THREE.Texture(g.colour), px = new Uint16Array(g.width * g.height), half = THREE.DataUtils.toHalfFloat;
     Object.assign(colour, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, colorSpace: THREE.NoColorSpace, flipY: false, needsUpdate: true });
     for (let y = 0; y < g.height; y++) for (let x = 0; x < g.width; x++) px[(g.height - 1 - y) * g.width + x] = half(g.metres[y * g.width + x] / 1000);

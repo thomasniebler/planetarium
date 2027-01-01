@@ -33,7 +33,8 @@ import { evidence } from './evidence.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import GUI from 'three/addons/libs/lil-gui.module.min.js';
-import { query, LOW, createRenderer, WORKERS, fpsMeter, glName, HIGH, LEVEL, TOUCH, chooseLevel } from '../common/gfx.js';
+import { query, LOW, createRenderer, WORKERS, fpsMeter, glName, HIGH, LEAN, LEVEL, TOUCH, MISHAP, chooseLevel } from '../common/gfx.js';
+import { keepWatch, tellMishap } from '../common/mishap.js';
 import { createPerformance } from '../common/performance.js';
 import { createPicture, HDR } from '../common/picture.js';
 import { GALAXIES, Halos, initialHalos, buildStars, m31Velocity } from './lgmodel.js';
@@ -177,7 +178,7 @@ const FLY = { 'Local Group': 1100, 'Milky Way': 110, 'Andromeda (M31)': 160, 'Tr
 // --- renderer --------------------------------------------------------------------------------
 const renderer = createRenderer({ antialias: !LOW, logDepth: true });
 // the HDR picture of the space views (?picture=0: straight to the screen, for comparison)
-const picture = LOW || query.get('picture') === '0' || !renderer.extensions.has('EXT_color_buffer_float') ? null : createPicture(renderer, { samples: HIGH || TOUCH ? 4 : 2 });
+const picture = LOW || query.get('picture') === '0' || !renderer.extensions.has('EXT_color_buffer_float') ? null : createPicture(renderer, { samples: HIGH || (TOUCH && !LEAN) ? 4 : 2 });
 const glareV = new THREE.Vector3();
 // where a star stands on the screen and how large it is, for the glare (picture.js)
 function glareOf(g, cam) {
@@ -1156,6 +1157,7 @@ const refreshGui = () => gui.controllersRecursive().forEach((c) => c.updateDispl
 gui.onChange(() => { if (document.activeElement?.tagName === 'SELECT') document.activeElement.blur(); });
 // Only what can be set, and only where it does something (settings.js). What starts something belongs in the search.
 const settings = createSettings(), { only } = settings;
+if (MISHAP.fresh) tellMishap(MISHAP.note, { again: () => chooseLevel(null), details: (note) => `Planetarium, closed unexpectedly: ${note}. ${innerWidth} x ${innerHeight} at ${devicePixelRatio}. ${navigator.userAgent}` });
 if (!LOW) gui.add({ level: LEVEL }, 'level', { High: 'high', Standard: 'standard' }).name('Graphics').onChange((v) => chooseLevel(v));
 gui.add(params, 'sound').name('Sound (M)').onChange((v) => setSound(v));
 gui.add(params, 'music').name('Music').onChange(() => playMusic());
@@ -1568,6 +1570,7 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
     { label: 'Throw in a second Sun', aliases: ['Second Sun', 'Zweite Sonne'], run: () => atHome(() => solar.params.secondSun()) },
     { label: 'Sun gravity: over 9000!', aliases: ['Over 9000', '9000'], run: () => atHome(() => solar.params.over9000()) },
     { label: 'Pluto’s revenge (invented)', aliases: ['Pluto’s revenge', 'Revenge'], run: () => plutosRevenge() },
+    ...(MISHAP.spare ? [{ label: 'Full graphics again (loads the page anew)', aliases: ['Graphics', 'Quality', 'Grafik', 'Qualität'], run: () => chooseLevel(null) }] : []),
     ...(LOW ? [] : [['high', 'High'], ['standard', 'Standard']].filter(([k]) => k !== LEVEL).map(([k, n]) => ({ label: `Graphics: ${n}${k === 'high' ? ' · for a graphics card of its own' : ' · for phones and laptops'} (loads the page anew)`, aliases: ['Graphics', 'Quality', 'Grafik', 'Qualität'], run: () => chooseLevel(k) }))),
     { label: 'Frame rate · how smoothly this runs here', aliases: ['FPS', 'Frame rate', 'Performance', 'Bildrate', 'Ruckeln'], stay: true, run: () => smoothness.open() },
     { label: 'Forget me · the city peoples lose their memory of you', aliases: ['Forget me', 'Delete memory'], stay: true, run: () => forgetMe() },
@@ -2773,7 +2776,9 @@ function forgetMe() {
   toast(gone ? 'Forgotten. The peoples of the cities look at you with friendly, empty curiosity. Nothing about you is left in this browser\'s memory of them.' : 'They have forgotten you for now, but this browser did not let the stored memory be deleted.', 7);
   return gone;
 }
-const readySurface = () => (surfaceLoading ??= import('../surface/surface.js').then((m) => (surface = m.createSurface({ renderer, hud: surfaceHud, low: LOW, minds, voice, visitors, expedition, empire, ...(PHONE && { texSize: 512, cloudSize: { width: 1920, height: 576 } }) }))));   // a small screen, and less memory
+// (on a telephone: what the page was doing, in case the browser closes it, mishap.js)
+const doing = () => `${onSurface ? `on the ground of ${bodyName(onSurface.body)}` : landing ? 'loading the ground' : 'above the ground'}, ${LEVEL}, ${renderer.info.memory.textures} textures, ${renderer.info.memory.geometries} shapes`;
+const readySurface = () => (surfaceLoading ??= (TOUCH && keepWatch(doing), import('../surface/surface.js').then((m) => (surface = m.createSurface({ renderer, hud: surfaceHud, low: LOW, minds, voice, visitors, expedition, empire, ...(PHONE && { texSize: 512, cloudSize: { width: 1920, height: 576 } }) })))));   // a small screen, and less memory
 function pack() {
   surface.inventory.length = 0; surface.inventory.push(...carrying);
   if (surface.tally) Object.assign(surface.tally, tally);

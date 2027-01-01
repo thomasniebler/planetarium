@@ -1,5 +1,6 @@
 // Renderer set-up shared by the galaxy scenes (CPU-rendering detection like the solar system page).
 import * as THREE from 'three';
+import { lastTime, forgive } from './mishap.js';
 
 export const query = new URLSearchParams(globalThis.location?.search ?? '');      // (none in the unit tests)
 
@@ -11,9 +12,12 @@ export const glName = (() => {
   } catch { return ''; }
 })();
 
+export const TOUCH = !!globalThis.matchMedia?.('(pointer: coarse)').matches;
+// did a telephone close the page on the ground last time? Then the simple version, unless the address asks for one (mishap.js)
+export const MISHAP = TOUCH && !query.has('quality') ? lastTime() : { spare: false, fresh: false, note: '' };
 export const LOW = query.has('quality')
   ? query.get('quality') === 'low'
-  : /llvmpipe|swiftshader|softpipe|software|basic render/i.test(glName);
+  : MISHAP.spare || /llvmpipe|swiftshader|softpipe|software|basic render/i.test(glName);
 
 // Two levels of graphics for machines with a graphics chip. HIGH: a graphics card of its own. Otherwise standard: telephones,
 // tablets and laptops without one, where the picture has to run smoothly first and still look good. (LOW, above, is for
@@ -26,7 +30,6 @@ export function strongCard(name, touch = false) {
   if (/apple m\d+ (pro|max|ultra)/i.test(name)) return true;
   return /\barc\b.*\b[ab]\d{3}\b/i.test(name);           // (an Arc without a number is part of the processor)
 }
-export const TOUCH = !!globalThis.matchMedia?.('(pointer: coarse)').matches;
 const LEVEL_KEY = 'planetarium.graphics';
 const chosen = (() => {
   const q = query.get('graphics'); if (q === 'high' || q === 'standard') return q;
@@ -36,10 +39,21 @@ export const HIGH = !LOW && (chosen === 'high' || (chosen !== 'standard' && stro
 // Telephones and tablets: a browser there closes the whole page when it takes too much memory, so they leave out what costs
 // most for what one sees of it (rooms behind windows, lamps in every shader, the widest belt of grass)
 export const LEAN = TOUCH && !LOW && !HIGH;
+// A picture that only the graphics card needs from now on: on such a device the page lets go of its own copy, which is as large,
+// once it has been handed over. three.js keeps it otherwise, in case the card forgets everything
+export function handOver(t) {
+  if (!LEAN || !t) return t;
+  t.onUpdate = () => {
+    const i = t.image, size = { width: i?.width ?? 0, height: i?.height ?? 0, depth: i?.depth }; t.onUpdate = null;
+    if (t.isCompressedTexture) { for (const m of t.mipmaps) m.data = null; return; }
+    i?.close?.(); t.source.data = size;
+  };
+  return t;
+}
 export const LEVEL = LOW ? 'low' : HIGH ? 'high' : 'standard';
 // to: 'high', 'standard', or null for whatever fits the card
 export function chooseLevel(to) {
-  const u = new URL(location.href); u.searchParams.delete('graphics');
+  const u = new URL(location.href); u.searchParams.delete('graphics'); forgive();
   try { if (to) localStorage.setItem(LEVEL_KEY, to); else localStorage.removeItem(LEVEL_KEY); }
   catch { if (to) u.searchParams.set('graphics', to); }      // storage refused: for this address only
   if (u.href === location.href) location.reload(); else location.assign(u);
@@ -50,7 +64,7 @@ export function createRenderer({ antialias = false, logDepth = false } = {}) {
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ antialias, logarithmicDepthBuffer: logDepth, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(LOW ? 1 : Math.min(devicePixelRatio, HIGH || TOUCH ? 2 : 1.5));
+    renderer.setPixelRatio(MISHAP.spare ? Math.min(devicePixelRatio, 1.5) : LOW ? 1 : Math.min(devicePixelRatio, HIGH || TOUCH ? 2 : 1.5));
     renderer.setSize(innerWidth, innerHeight);
   } catch (cause) {
     const error = new Error('Could not initialize WebGL 2', { cause });
@@ -58,6 +72,7 @@ export function createRenderer({ antialias = false, logDepth = false } = {}) {
     throw error;
   }
   document.body.prepend(renderer.domElement);
+  if (LEAN) renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());      // the card forgot its pictures, and the page has let go of them too (handOver)
   return renderer;
 }
 

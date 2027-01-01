@@ -2,6 +2,7 @@
 // of ordinary ones, which matters on phones. This file and the decoder (0.5 MB) are loaded with the first such picture:
 //   const { loadKtx } = await import('./ktx.js')
 import { LoadingManager } from 'three';
+import { handOver } from '../common/gfx.js';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import code from 'three/examples/jsm/libs/basis/basis_transcoder.js?url';
 import wasm from 'three/examples/jsm/libs/basis/basis_transcoder.wasm?url';
@@ -15,4 +16,4 @@ export function ktxLoader(renderer) {
   }
   return l;
 }
-export const loadKtx = (renderer, url) => ktxLoader(renderer).loadAsync(url);
+export const loadKtx = (renderer, url) => ktxLoader(renderer).loadAsync(url).then(handOver);
