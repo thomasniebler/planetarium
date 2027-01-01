@@ -106,6 +106,8 @@ export function createMeteorLayer({ scene, gui, labelRoot, U, LOW, query, getDat
     return true;
   }
   let selK = 0, selFilled = -1;
+  const details = [], place = [];      // controls that only matter while a shower, or the sky chart, is shown
+  const showDetails = () => { const on = params.show !== 'none'; details.forEach((c) => c.show(on)); place.forEach((c) => c.show(on && params.sky)); };
   function apply() {
     selK = streams.findIndex((st) => st.s.id === params.shower);
     group.visible = params.show !== 'none';
@@ -119,6 +121,7 @@ export function createMeteorLayer({ scene, gui, labelRoot, U, LOW, query, getDat
     if (params.show === 'all') pGeo.setDrawRange(0, N); else pGeo.setDrawRange(selK * PER, PER);
     streams.forEach((st, k) => { st.label.classList.toggle('focus', k === selK); if (params.show === 'none') st.label.style.display = 'none'; });
     renderCard();
+    showDetails();
     refreshGui();
     const u = new URL(location.href);
     if (params.show === 'none') { u.searchParams.delete('meteors'); u.searchParams.delete('iau'); }
@@ -137,10 +140,10 @@ export function createMeteorLayer({ scene, gui, labelRoot, U, LOW, query, getDat
     if (select(id)) { params.iau = ''; } else { params.iau = `${v} – not in catalog`; }
     iauCtrl.updateDisplay();
   });
-  f.add(params, 'peak').name('Jump to the next peak');
-  f.add(params, 'sky').name('Sky chart from Earth').onChange(apply);
-  f.add(params, 'latitude', -90, 90, 0.01).name('Observer latitude');
-  f.add(params, 'longitude', -180, 180, 0.01).name('Observer longitude');
+  const peakCtl = f.add(params, 'peak').name('Jump to the next peak');
+  details.push(peakCtl, f.add(params, 'sky').name('Sky chart from Earth').onChange(apply));
+  place.push(f.add(params, 'latitude', -90, 90, 0.01).name('Observer latitude'), f.add(params, 'longitude', -180, 180, 0.01).name('Observer longitude'));
+  showDetails();
   if (params.show === 'none') f.close();
 
   // --- sky chart ------------------------------------------------------------------------------------------

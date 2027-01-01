@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { axis, buttonsFor, createGamepad, forPad, padHelp } from '../src/gamepad.js';
+import { keyOf } from '../src/touch.js';
 import { createHelm, SHIP_KEYS } from '../src/solar/helm.js';
 
 const A = 0, B = 1, MENU = 9, LT = 6, RT = 7;
@@ -78,4 +79,10 @@ test('helm: stick, triggers and a script', () => {
   const [yaw, pitch] = h.turn(none, 0.1); assert.ok(Math.abs(yaw + 0.045) < 1e-9 && Math.abs(pitch + 0.09) < 1e-9);
   assert.equal(h.throttle(none), 0.25); assert.equal(h.throttle(new Set(['KeyW'])), 1); h.stick();
   h.control({ x: 1, seconds: 0.15 }); const a = h.turn(none, 0.1)[0], b = h.turn(none, 0.1)[0]; assert.ok(Math.abs(a + b + 0.9 * 0.15) < 1e-9, 'exactly as long as asked'); assert.equal(h.turn(none, 0.1), null);
+});
+
+test('every key a button sends is named as a real keyboard names it', () => {
+  assert.equal(keyOf('Escape'), 'Escape'); assert.equal(keyOf('KeyE'), 'e'); assert.equal(keyOf('Space'), ' ');
+  const all = { local: true, near: true, sideways: true, byhand: false, use: 'x', takeoff: true, call: true, callship: true, carrying: true, conquer: 'x', court: 'x', scan: true, floating: true };
+  for (const mode of ['ship', 'low', 'lander', 'walk', 'drive', 'indoors', 'space', 'earth', 'scene', 'sheet']) for (const v of Object.values(buttonsFor({ ...all, mode }))) if (v) assert.match(keyOf(v[0]), /^([a-z ,.]|Escape|Shift)$/, v[0]);
 });

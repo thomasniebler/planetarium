@@ -55,7 +55,7 @@ const LOG_F = '#include <logdepthbuf_pars_fragment>\n';
 // shared: the page's settings this layer reads and writes (paused, labels)
 // hud: { dateEl, speedEl, eventEl, infoEl, fps() } – written while this layer owns the camera
 // owns: whether it starts with the camera
-export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared, hud, owns = true }) {
+export function createSolarSystem({ renderer, gui, only = (rule, c) => c, labelRoot, query, LOW, shared, hud, owns = true }) {
   const sim = new Sim(BODIES);
   const epochNow = () => (Date.now() - J2000_MS) / 86400000;
   sim.reset(epochNow(), { datedMoons: true });
@@ -79,9 +79,6 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     swarm: query.has('swarm'),
     over9000: () => { sim.massMult[0] = 9001; applySunMass(); },
     secondSun: () => secondSun(),
-    oops: () => oops(),
-    revenge: () => revenge(),
-    phobos: () => (api.askPhobos ?? phobos)(),
     resetSim: () => resetSim(),
     resetParams: () => resetParams(),
   };
@@ -806,34 +803,29 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   const clearTrails = () => bodies.forEach((b) => { b.trail.count = 0; b.trail.head = 0; b.trail.lastT = sim.t; });
 
   // --- GUI -------------------------------------------------------------------------------------
-  const fSolar = gui.addFolder('Solar system');
+  const fSolar = only('solar', gui.addFolder('Solar system'));
   const refreshGui = () => gui.controllersRecursive().forEach((c) => c.updateDisplay());
-  const fView = fSolar.addFolder('View');
-  fView.add(params, 'focus', [...BODIES.filter((d) => !d.guest), ...ODDITIES.filter((d) => d.listed)].map((d) => d.name)).name('Focus').onChange((v) => { if (owning) setFocus(v); else api.onPick?.(v); });
-  fView.add(params, 'magnification', 1, 1000, 1).name('Body size ×').onChange(() => {
+  only('size', fSolar.add(params, 'magnification', 1, 1000, 1)).name('Body size ×').onChange(() => {
     if (owning && target() !== 0) camera.position.setLength(Math.max(camera.position.length(), radiusOf(target()) * 1.5));
   });
-  fView.add(params, 'orbits').name('Orbit lines');
-  fView.add(params, 'trails').name('Trails');
+  fSolar.add(params, 'orbits').name('Orbit lines');
+  fSolar.add(params, 'trails').name('Trails');
+  fSolar.add(params, 'resetSim').name('Back to today (keep gravity and masses)');
+  fSolar.add(params, 'resetParams').name('Reset everything');
   const fPhys = fSolar.addFolder('Physics').close();
-  fPhys.add(params, 'diagnostics').name('Physics diagnostics').onChange(enabled => {
-    diagnostics = enabled ? new Diagnostics(sim) : null;
-  });
-  fPhys.add({ rebase: () => diagnostics?.reset(sim) }, 'rebase').name('Reset drift baseline');
   fPhys.add(params, 'sunGravity', 0, 10, 0.01).name('Sun gravity ×').onChange((v) => { sim.massMult[0] = v; applySunMass(); });
-  fPhys.add(params, 'over9000').name('Sun gravity: over 9000!');
-  fPhys.add(params, 'secondSun').name('Throw in a second Sun');
-  fPhys.add(params, 'oops').name('Oops (delete the Sun, or put it back)');
-  fPhys.add(params, 'revenge').name('Pluto’s revenge');
-  fPhys.add(params, 'phobos').name('Tear Phobos into a ring');
   const setG = (v) => { params.G = sim.gMult = v; sim.computeAcc(); diagnostics?.reset(sim); };
   fPhys.add(params, 'G', -1, 5, 0.01).name('Gravitational constant ×').onChange(setG);
-  fPhys.add(params, 'focusMassExp', -2, 4, 0.01).name('Focused body mass × 10^').onChange((v) => {
+  fPhys.add(params, 'focusMassExp', -2, 4, 0.01).name('Mass of the selected body × 10^').onChange((v) => {
     if (odd >= 0) { params.focusMassExp = 0; refreshGui(); say(`${odds[odd].def.name} weighs nothing in this simulation, and ten times nothing is nothing.`); return; }
     sim.massMult[focus] = Math.pow(10, v);
     if (focus === 0) applySunMass();
     else { sim.updateMasses(); diagnostics?.reset(sim); }
   });
+  fPhys.add(params, 'diagnostics').name('Physics diagnostics').onChange(enabled => {
+    diagnostics = enabled ? new Diagnostics(sim) : null;
+  });
+  only('drift', fPhys.add({ rebase: () => diagnostics?.reset(sim) }, 'rebase')).name('Reset drift baseline');
 
   // Jump to a date: the real solar system at that moment (collisions are undone, parameters are kept).
   function setDate(ms) {
@@ -917,7 +909,6 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
   const meteors = createMeteorLayer({ scene, gui: fSolar, labelRoot, U, LOW, query, getDateMs: dateMs, setDateMs: setDate, refreshGui });
   const meteorObjects = scene.children.filter((o) => !before.has(o));
   const belts = createBelts({ scene, U, LOW });
-  fView.add(params, 'belts').name('Asteroid & Kuiper belts');
   const fSwarm = fSolar.addFolder('Satellite swarm');
   let swarm = null; // loaded on first use
   let busyText = '';
@@ -948,13 +939,12 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
       }
     } finally { swarmSwitching = false; }
     hud.infoEl.hidden = params.swarm;
+    fSwarm.controllers.forEach((c) => { if (c.property !== 'swarm') c.show(params.swarm); });      // the rest is about the one that is shown
     refreshGui();
   }
   fSwarm.add(params, 'swarm').name('Show the swarm').onChange(() => { if (params.swarm && !owning) api.onPick?.('Earth'); toggleSwarm(); });
   if (!params.swarm) fSwarm.close();
 
-  fSolar.add(params, 'resetSim').name('Back to today (keep parameters)');
-  fSolar.add(params, 'resetParams').name('Reset everything');
 
   function resetSim() { setDate(Date.now()); }
   function resetParams() {
@@ -1375,7 +1365,6 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     // the year Mars is in, or null: as it is today. running: the year it is on the way to
     get terra() { return mars.def.terra ?? null; }, get terraTo() { return terra.run?.to ?? null; }, get canTerraform() { return bake.hasMars() && !!sim.alive[MARS]; },
     phobos, get phobosShow() { return tear; }, get tearing() { return tearing(); }, get tearBusy() { return tearBusy(); },
-    askPhobos: null,       // set by the page: what else has to end first
     onPhobos: null,        // set by the page: something has happened to it
     oops, revenge, alive, setAge, stopAging, whenText,
     get aging() { return aging; },
@@ -1449,7 +1438,6 @@ export function createSolarSystem({ renderer, gui, labelRoot, query, LOW, shared
     stopPilot() { pilot.leave(); setPilot(false); if (owning) { camera.position.set(0, 0, 3 * radiusOf(target()) || U); controls.target.set(0, 0, 0); } },
     // at a place next to body i (rel: AU from its centre, layer axes)
     placeShip(i, rel, quat, o) { owning = true; setPilot(true); computeDisplay(); pilot.place(i, rel, quat, o); },
-    eclipseFolder: fSolar,
     // the Moon's shadow: see eclipse.js. chaseShadow: the camera goes along with it
     eclipseSky, shadowNow, markEclipse, chaseShadow(on = true) { chase = on ? { up: null } : null; }, get chasing() { return !!chase; },
     // the clock alone goes on by so many seconds while someone stands on the ground (the globe is turned again on leaving)
