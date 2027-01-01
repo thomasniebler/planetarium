@@ -29,6 +29,24 @@ export function createGuard({ limitMs = 38, windowS = 2, rows = 3 } = {}) {
   };
 }
 
+// Which step of detail a world is drawn with (0: everything). A step down needs two windows of two seconds in a row that are too
+// slow, one alone is mostly the town still being built. limits[k]: ms per picture that are too slow for step k. Eight seconds
+// close to 60 pictures a second lead one step up again; a step that turned out too slow twice is not tried a third time
+export function createPace({ limits, quickMs = 18.5, windowS = 2 }) {
+  let t = 0, n = 0, bad = 0, good = 0; const failed = limits.map(() => 0);
+  return {
+    // → -1: one step less detail, 1: one step more, 0: stay
+    tick(ms, step) {
+      if (!(ms > 0) || ms > 250) return 0;             // something was being made, or the tab was asleep
+      t += ms; n++; if (t < windowS * 1000) return 0;
+      const mean = t / n; t = n = 0; bad = mean > (limits[step] ?? Infinity) ? bad + 1 : 0; good = mean < quickMs ? good + 1 : 0;
+      if (bad > 1) { bad = good = 0; failed[step]++; return -1; }
+      if (good > 3 && step > 0 && failed[step - 1] < 2) { bad = good = 0; return 1; }
+      return 0;
+    },
+  };
+}
+
 // renderer; name: of the graphics card; level: of graphics (gfx.js); place(): where one is, in words; more(): further lines for the report
 export function createPerformance({ renderer, name, level, place, more = () => ({}), resized = () => {} }) {
   const ms = new Float32Array(KEEP), guard = createGuard(), full = renderer.getPixelRatio(), size = new THREE.Vector2();
