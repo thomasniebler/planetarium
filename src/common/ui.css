@@ -806,6 +806,7 @@ body.surface:not(.touch) #dock { bottom: 14px; }
 body.surface nav.scenes button:not([aria-pressed=true], .ideas-button) { color: #fff; background: rgba(8,12,20,.7); }
 #event:empty, #speed:empty { display: none; }
 
+.lil-gui .more-settings { margin: 8px 10px 10px; font-size: 11px; line-height: 1.4; color: var(--ink-2); text-shadow: none; }
 /* what to do next (src/guide.js) */
 #guide { position: relative; box-sizing: border-box; width: min(340px, 100%); margin-top: 8px; padding: 8px 34px 10px 12px; border-radius: 10px; border: 1px solid rgba(255,212,106,.55); border-left: 4px solid #ffd46a; background: rgba(8,12,20,.86); color: #fff; text-shadow: none; }
 #guide[hidden], #guide [hidden], body:is(.landing, .encounter, .silence, .antisolar, .office) #guide, body.touch.menu #guide { display: none; }

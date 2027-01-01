@@ -1,4 +1,5 @@
 import { createModeExits } from './mode-exits.js';
+import { createSettings } from './settings.js';
 // The one page: from the moons of Jupiter out to the edge of the observable universe in one zoom.
 //  - the Solar system (real gravity, orbits, meteor streams, satellites) is a layer drawn in its own precise units:
 //    near the Sun it drives the camera, further out it follows (see "Solar system" below)
@@ -145,7 +146,7 @@ const params = {
   constellations: true, photos: true, milkyway: true, exo: true, web: true, south: true, surveyZ: 0.25,
   rewind: 0, // 0 = today … 1 = the Big Bang (log scale in redshift)
   lightTime: query.get('light') !== '0', novaExp: -1.6, disk: query.get('disk') !== '0',
-  restart: () => { params.thrown = null; start(); },
+  restart: () => { params.thrown = null; if (params.rewind > 0 || rewinding) setRewind(0); start(); },
 };
 // "View from Earth": shared with earthview.js
 const sight = {
@@ -1061,7 +1062,7 @@ function setRewind(v, play = 0) {
 
 // --- supernova on demand ---------------------------------------------------------------------------
 function explode() {
-  if (!boom || !realFocus || realFocus.kind !== 'star') { toast('Select a star first: click its name or pick one under “Go to”.'); return; }
+  if (!boom || !realFocus || realFocus.kind !== 'star') { toast('Select a star first: click its name or find one with Search.'); return; }
   if (realFocus.distPc > 1e5) { toast('Too far out: supernovae go off in the Milky Way only.'); return; }
   unexplode();
   boom.ignite(realFocus);
@@ -1151,6 +1152,15 @@ gui.close();      // a button until somebody wants it (the rest moves over: --si
 const refreshGui = () => gui.controllersRecursive().forEach((c) => c.updateDisplay());
 // a menu keeps the keyboard after a choice, which would swallow space, E and Esc
 gui.onChange(() => { if (document.activeElement?.tagName === 'SELECT') document.activeElement.blur(); });
+// Only what can be set, and only where it does something (settings.js). What starts something belongs in the search.
+const settings = createSettings(), { only } = settings;
+if (!LOW) gui.add({ level: LEVEL }, 'level', { High: 'high', Standard: 'standard' }).name('Graphics').onChange((v) => chooseLevel(v));
+gui.add(params, 'sound').name('Sound (M)').onChange((v) => setSound(v));
+gui.add(params, 'music').name('Music').onChange(() => playMusic());
+gui.add(params, 'musicVolume', 0, 1, 0.05).name('Music volume').onChange((v) => music.volume(v));
+only('labels', gui.add(params, 'labels')).name('Names').onChange((v) => { labelRoot.style.display = v ? '' : 'none'; });
+const mapCtl = only('map', gui.add(params, 'map')).name('Map');
+const fTime = only('time', gui.addFolder('Time'));
 
 // --- the Solar system ------------------------------------------------------------------------------
 // Drawn as a second pass with its own camera, in its own units, centred on whatever it looks at: a moon of Jupiter
@@ -1168,11 +1178,7 @@ const solarHud = {
   get dateEl() { return timeEl; }, get speedEl() { return speedEl; }, get infoEl() { return infoEl; },
   fps: () => meter.fps, say: (text, seconds) => toast(text, seconds),
 };
-const solar = createSolarSystem({ renderer, gui, labelRoot, query: FAR_START ? new URLSearchParams() : query, LOW, shared: params, hud: solarHud, owns: !FAR_START });
-// the Milky Way in detail (bar, spiral arms, star formation, dust), replacing the Local Group model's own
-const mw = createMilkyWayDetail({ scene, gui, rel, quality: QUALITY, workers: WORKERS, curveEl: document.getElementById('curve'),
-  onStatus: (text) => { mwStatus = text; } });
-let mwStatus = '', mwWanted = 0;
+const solar = createSolarSystem({ renderer, gui, only, labelRoot, query: FAR_START ? new URLSearchParams() : query, LOW, shared: params, hud: solarHud, owns: !FAR_START });
 const pause = cameraPause(params);
 // J: the autopilot, to whatever the nose or the camera is pointed at; pressed again it stops
 function flyThere() {
@@ -1180,7 +1186,7 @@ function flyThere() {
   if (trip) { endTrip(); setThrottle(0); toast('Autopilot off.'); return; }
   const aimed = craft.local && LL().pilot.state.aim >= 0 ? bodyName(LL().pilot.state.aim) : null;
   const name = aimed ?? (craft.on && course ? wish ?? course.name : null) ?? realFocus?.name ?? (solar.owns ? solar.focusName : params.focus);
-  if (!name || name === '–' || (name === 'Sun' && solar.owns)) { toast('Pick a target first: click its name, or choose one under Real sky → Go to. Then J flies there.'); return; }
+  if (!name || name === '–' || (name === 'Sun' && solar.owns)) { toast('Pick a target first: click its name, or find it with Search. Then J flies there.'); return; }
   if (!travel(name)) toast(`${name} is nothing to fly to.`);
 }
 let solarWasShown = false, pendingPlanet = null, sunHidden = false, fadeNow = 1;
@@ -1232,73 +1238,63 @@ function releaseSolar(out = false) {
   }
   showClock();
 }
-const push = () => pool?.broadcast({ cmd: 'params', friction: params.friction, massMult: GALAXIES.map((g, i) => params.gravity * (i === iMW ? params.mwMass : i === iM31 ? params.m31Mass : 1)) });
-if (!LOW) gui.add({ level: LEVEL }, 'level', { High: 'high', Standard: 'standard' }).name('Graphics').onChange((v) => chooseLevel(v));
-const fSky = gui.addFolder('Real sky (today)');
-fSky.add(params, 'evidence').name('Show data sources & assumptions');
-fSky.add(params, 'goto', GOTO).name('Go to').onChange(setFocus);
-fSky.add(sight, 'on').name('View from Earth').onChange((v) => { sight.on = !v; setEarth(v); });
-const conCtl = fSky.add(params, 'constellation', ['–']).name('Constellation').onChange(setFocus);
+const fSky = only('sky', gui.addFolder('Stars and sky').close());
+fSky.add(params, 'brightness', 0.2, 5, 0.01).name('Brightness');
+fSky.add(params, 'constellations').name('Constellation figures');
+fSky.add(params, 'exo').name('Stars with planets');
+fSky.add(params, 'photos').name('Photographs');
+fSky.add(params, 'milkyway').name('Milky Way band');
+only('belts', fSky.add(solar.params, 'belts')).name('Asteroid & comet belts');
+fSky.add(params, 'lightTime').name('Light travel time');
+fSky.add(params, 'evidence').name('Data sources & assumptions');
+// the sky from the Earth: here the two menus turn one's head, which the search does not
+const fHor = only('earth', gui.addFolder('View from Earth'));
+fHor.add(params, 'goto', GOTO).name('Look at').onChange(setFocus);
+const conCtl = fHor.add(params, 'constellation', ['–']).name('Constellation').onChange(setFocus);
 skyReady.then(() => { // the 88 names arrive with the catalogue; fill the menu in place
   if (!sky) return;
   conCtl._values = conCtl._names = ['–', ...sky.constellations];
   conCtl.$select.replaceChildren(...conCtl._names.map((n) => Object.assign(document.createElement('option'), { textContent: n })));
   conCtl.updateDisplay();
 });
-fSky.add({ go: () => standHere() }, 'go').name('Sky from the selected star (L)');
-fSky.add({ go: () => goToLife() }, 'go').name('Fly to the nearest life');
-fSky.add({ go: () => toMountains() }, 'go').name('To the high mountains');
-fSky.add(params, 'constellations').name('Constellation figures');
-fSky.add(params, 'exo').name('Stars with planets');
-fSky.add(params, 'photos').name('Photographs');
-fSky.add(params, 'milkyway').name('Milky Way band');
-const fHor = fSky.addFolder('Horizon: place and time').close();
 const fmtUTC = (ms) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ');
 const clock = { text: fmtUTC(sight.ms), now: () => { sight.ms = Date.now(); clock.text = fmtUTC(sight.ms); refreshGui(); } };
-fHor.add(sight, 'horizon').name('Horizon').onChange((v) => { if (v && !sight.on) setEarth(true); earth.setHorizon(); });
-fHor.add(sight, 'lat', -90, 90, 0.01).name('Latitude °N');
-fHor.add(sight, 'lon', -180, 180, 0.01).name('Longitude °E');
-const clockCtl = fHor.add(clock, 'text').name('Date, time (UTC)').onFinishChange((v) => {
+only('horizon', fHor.add(sight, 'horizon')).name('Horizon').onChange(() => earth.setHorizon());
+only('place', fHor.add(sight, 'lat', -90, 90, 0.01)).name('Latitude °N');
+only('place', fHor.add(sight, 'lon', -180, 180, 0.01)).name('Longitude °E');
+const clockCtl = only('place', fHor.add(clock, 'text')).name('Date, time (UTC)').onFinishChange((v) => {
   const ms = Date.parse(`${String(v).trim().replace(' ', 'T')}Z`);
   if (!Number.isNaN(ms)) sight.ms = ms;
   clock.text = fmtUTC(sight.ms); clockCtl.updateDisplay();
 });
-fHor.add(sight, 'rate', { 'stopped': 0, 'real time': 1, '1 minute per second': 60, '10 minutes per second': 600, '1 hour per second': 3600 }).name('Clock');
-fHor.add(clock, 'now').name('Now');
-const fShip = gui.addFolder('Spaceship');
-fShip.add(craft, 'on').name('Fly the spaceship').onChange((v) => { craft.on = !v; setShip(v); });
-fShip.add(craft, 'drive', { 'Cruise, orbit to stars (not physics)': 'cruise', 'Throttle, up to 0.9999 c': 'sublight', 'Engine with constant thrust': 'engine', 'Warp (not physics)': 'warp' }).name('Drive').onChange((v) => setDrive(v));
-fShip.add({ go: () => flyThere() }, 'go').name('Fly to the selected target (J)');
-fShip.add(craft, 'thrustG', 0.1, 100, 0.1).name('Engine thrust (g)');
-fShip.add(craft, 'lapseExp', LAPSE_MIN, 7, 0.01).name('Time-lapse: 10^x years/s');
-fShip.add(craft, 'relativity').name('Relativistic view');
-fShip.add({ stop: () => ship.stop() }, 'stop').name('Full stop');
-const fLight = gui.addFolder('Light and time');
-fLight.add({ go: () => launchBeacon() }, 'go').name('Launch Earth light beacon');
-fLight.add(params, 'beaconExp', -4, 3, 0.1).name('Beacon playback: 10^x years/s');
-fLight.add({ clear: () => clearBeacon() }, 'clear').name('Clear Earth beacon');
-fLight.add(params, 'lightTime').name('Light travel time');
-fLight.add({ go: () => explode() }, 'go').name('Blow up the selected star (B)');
-fLight.add(params, 'novaExp', -4, 4, 0.01).name('Supernova clock: 10^x years/s');
-fLight.add({ undo: () => unexplode() }, 'undo').name('Undo the supernova');
-const fHole = gui.addFolder('Black hole (Sagittarius A*)');
-fHole.add({ go: () => { if (!travel(SGR_NAME)) toast('The catalogue is still loading: try again in a moment.'); } }, 'go').name('Fly there from here');
-fHole.add(params, 'disk').name('Glowing disc of gas');
-const fUni = gui.addFolder('The universe');
-fUni.add(params, 'web').name('Galaxy surveys');
+only('place', fHor.add(sight, 'rate', { 'stopped': 0, 'real time': 1, '1 minute per second': 60, '10 minutes per second': 600, '1 hour per second': 3600 })).name('Clock');
+only('place', fHor.add(clock, 'now')).name('Now');
+const fShip = only('ship', gui.addFolder('Spaceship'));
+fShip.add(params, 'goto', GOTO).name('Steer towards').onChange(setFocus);
+only('drive', fShip.add(craft, 'drive', { 'Cruise, orbit to stars (not physics)': 'cruise', 'Throttle, up to 0.9999 c': 'sublight', 'Engine with constant thrust': 'engine', 'Warp (not physics)': 'warp' })).name('Drive').onChange((v) => setDrive(v));
+only('thrust', fShip.add(craft, 'thrustG', 0.1, 100, 0.1)).name('Engine thrust (g)');
+only('lapse', fShip.add(craft, 'lapseExp', LAPSE_MIN, 7, 0.01)).name('Time-lapse: 10^x years/s');
+only('drive', fShip.add(craft, 'relativity')).name('Relativistic view');
+const fFar = only('far', gui.addFolder('Galaxies'));
+fFar.add(params, 'web').name('Galaxy surveys');
 const chooseSurvey = () => cosmos?.choose({ south: params.south, maxZ: params.surveyZ });
-fUni.add(params, 'south').name('Southern galaxies (6dF survey)').onChange(chooseSurvey);
-fUni.add(params, 'surveyZ', 0.005, 0.25, 0.005).name('Galaxies up to redshift').onChange(chooseSurvey);
-fUni.add({ go: () => zoomOut(4e5) }, 'go').name('Zoom out: the cosmic web');
-fUni.add({ go: () => zoomOut(3.6e7) }, 'go').name('Zoom out: all we can see');
-fUni.add(params, 'rewind', 0, 1, 0.001).name('Turn back time').onChange((v) => setRewind(v));
-fUni.add({ go: () => setRewind(params.rewind, -1) }, 'go').name('Rewind to the Big Bang');
-fUni.add({ go: () => setRewind(0) }, 'go').name('Back to today');
-const fPhys = gui.addFolder('Physics').close();
-fPhys.add(params, 'friction').name('Dynamical friction').onChange(push);
+fFar.add(params, 'south').name('Southern galaxies (6dF survey)').onChange(chooseSurvey);
+fFar.add(params, 'surveyZ', 0.005, 0.25, 0.005).name('Galaxies up to redshift').onChange(chooseSurvey);
+fFar.add(params, 'paths').name('Galaxy paths');
+fFar.add(params, 'disk').name('Disc of the black hole');
+fFar.add(params, 'rewind', 0, 1, 0.001).name('Turn back time').onChange((v) => setRewind(v));
+fFar.add(params, 'restart').name('Back to today');
+const push = () => pool?.broadcast({ cmd: 'params', friction: params.friction, massMult: GALAXIES.map((g, i) => params.gravity * (i === iMW ? params.mwMass : i === iM31 ? params.m31Mass : 1)) });
+// the Milky Way in detail (bar, spiral arms, star formation, dust), replacing the Local Group model's own
+const mw = createMilkyWayDetail({ scene, gui: fFar, rel, quality: QUALITY, workers: WORKERS, curveEl: document.getElementById('curve'),
+  onStatus: (text) => { mwStatus = text; } });
+let mwStatus = '', mwWanted = 0;
+const fPhys = only('masses', fFar.addFolder('Gravity and masses').close());
+fPhys.add(params, 'gravity', -1, 5, 0.01).name('Gravity ×').onChange(push);
 fPhys.add(params, 'mwMass', 0.3, 3, 0.01).name('Milky Way mass ×').onChange(push);
 fPhys.add(params, 'm31Mass', 0.3, 3, 0.01).name('Andromeda mass ×').onChange(push);
-fPhys.add(params, 'gravity', -1, 5, 0.01).name('Gravity ×').onChange(push);
+fPhys.add(params, 'friction').name('Dynamical friction').onChange(push);
+fPhys.add(params, 'm31Tangential', 0, 200, 1).name('M31 sideways speed km/s (restarts)').onFinishChange(() => start());
 // Not how it will happen, but how it could look: Andromeda thrown straight at us at five times its real speed.
 async function throwAndromeda() {
   setEarth(false); setShip(false); params.rewind = 0; rewinding = 0;
@@ -1306,7 +1302,7 @@ async function throwAndromeda() {
   setFocus('Local Group');
   await start();
   params.paused = false; refreshGui();
-  toast('Andromeda is on its way: head-on at 500 km/s, five times its real speed. They meet in about 1.4 billion years. “Restart from today” puts it back.', 9);
+  toast('Andromeda is on its way: head-on at 500 km/s, five times its real speed. They meet in about 1.4 billion years. “Back to today” under Settings → Galaxies puts it back.', 9);
 }
 // --- Milky Way and Andromeda, with the gravity of every particle on every other (src/nbody) -------------------------------
 // It takes the place of the simple model above, from shortly before they meet; "back to today" ends it.
@@ -1343,43 +1339,32 @@ function cinemaFrame(dt) {
   off.applyAxisAngle(GAL_UP, 0.035 * dt).setLength(d * (want / d) ** (1 - Math.exp(-0.7 * dt)));
   camera.position.copy(controls.target).add(off);
 }
-fPhys.add({ go: () => collide() }, 'go').name('Milky Way × Andromeda, particle by particle');
-fPhys.add({ go: throwAndromeda }, 'go').name('Throw Andromeda at the Milky Way (simple model)');
-const fStart = gui.addFolder('Starting conditions (restart)').close();
-fStart.add(params, 'm31Tangential', 0, 200, 1).name('M31 sideways speed km/s').onFinishChange(() => start());
-fStart.add(params, 'restart').name('Restart from today');
 // One clock. Among the planets it counts days; out among the galaxies, millions of years.
-const fTime = gui.addFolder('Time');
 const clockUI = {
   get speed() { return solar.owns ? solar.params.speedExp : params.speedExp; },
   set speed(v) { if (solar.owns) solar.params.speedExp = v; else params.speedExp = v; },
 };
-const speedCtl = fTime.add(clockUI, 'speed', 0, 3, 0.01);
-const reverseCtl = fTime.add(solar.params, 'reverse').name('Backwards');
-fTime.add(params, 'paused').name('Paused').onChange((v) => { pause.manual(); if (!v) { setEarth(false); setShip(false); params.rewind = 0; rewinding = 0; } });
+const speedCtl = only('clock', fTime.add(clockUI, 'speed', 0, 3, 0.01));
+only('backwards', fTime.add(solar.params, 'reverse')).name('Backwards');
+only('clock', fTime.add(params, 'paused')).name('Paused').onChange((v) => { pause.manual(); if (!v) { setEarth(false); setShip(false); params.rewind = 0; rewinding = 0; } });
+only('beaconClock', fTime.add(params, 'beaconExp', -4, 3, 0.1)).name('Earth beacon: 10^x years/s');
+only('beacon', fTime.add({ clear: () => clearBeacon() }, 'clear')).name('Clear the Earth beacon');
+only('novaClock', fTime.add(params, 'novaExp', -4, 4, 0.01)).name('Supernova: 10^x years/s');
+only('nova', fTime.add({ undo: () => unexplode() }, 'undo')).name('Undo the supernova');
 let clockBand = null;
 function showClock() {
   const band = solar.owns ? 'planets' : 'galaxies';
   if (band === clockBand) return;
   clockBand = band;
   if (band === 'planets') speedCtl.min(-2).max(3.3).step(0.01).name('Speed: 10^x days/s'); else speedCtl.min(0).max(3).step(0.01).name('Speed: 10^x Myr/s');
-  reverseCtl.show(band === 'planets');
   speedCtl.updateDisplay();
 }
 showClock();
-const fView = gui.addFolder('View');
-fView.add(params, 'focus', FOCI).name('Focus').onChange(setFocus);
-fView.add(params, 'brightness', 0.2, 5, 0.01).name('Brightness');
-fView.add(params, 'paths').name('Galaxy paths');
-fView.add(params, 'labels').name('Labels').onChange((v) => { labelRoot.style.display = v ? '' : 'none'; });
-const mapCtl = fView.add(params, 'map').name('Map (on the ground)');
-
-gui.add(params, 'sound').name('Sound (M)').onChange((v) => setSound(v));
-fView.add(params, 'music').name('Music').onChange(playMusic);
-fView.add(params, 'musicVolume', 0, 1, 0.05).name('Music volume').onChange((v) => music.volume(v));
 gui.add({ forget: () => forgetMe() }, 'forget').name('Forget me (city peoples)');
+const tidySettings = () => settings.update({ ground: !!onSurface, earth: sight.on, home: !!sight.home, horizon: sight.horizon, planets: solar.owns || craft.local === 'sun', ship: craft.on, local: !!craft.local, drive: craft.drive,
+  far: !solar.owns && !craft.local && (camera.position.distanceTo(sunWorld) > 0.3 || params.rewind > 0 || (halo?.t ?? 0) > 0.02), collision: collision.on, diagnostics: solar.params.diagnostics, beacon: beacon.active, nova: !!boom?.nova.item });
 const vr = createVR({ renderer, scene, camera });
-vr.state.onSupport = (ok) => { if (ok) fView.add({ go: () => vr.enter().catch((e) => toast(`VR did not start: ${e.message}`)) }, 'go').name('Enter VR (experimental)'); };
+vr.state.onSupport = (ok) => { if (ok) gui.add({ go: () => vr.enter().catch((e) => toast(`VR did not start: ${e.message}`)) }, 'go').name('Enter VR (experimental)'); };
 const PHONE = Math.min(innerWidth, innerHeight) < 500;
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || onSurface) return; // on foot: src/surface has the keys
@@ -1532,6 +1517,10 @@ function searchDetail({ name, item, planet }) {
 const TOWNS = ['Lohr am Main', 'Marktheidenfeld', 'Wertheim'];      // one can start above them (toTown)
 // Whatever the search starts leads out of the workshop, the glass and the particle of light first, but for what changes nothing out there (stay)
 const { comeOut, outFirst, leavingFirst } = createModeExits(() => ({ backstage, photon, glass, realities, silence, antisolar }));
+// what used to be buttons among the settings
+const constellations = [];      // with the catalogue. From the Earth one turns to it, on board one steers there
+skyReady.then(() => constellations.push(...(sky?.constellations ?? []).map((name) => ({ label: `Constellation: ${name}`, name, aliases: [`Constellation ${name}`, `Sternbild ${name}`], run: outFirst(() => { if (onSurface) setMode('space'); setFocus(name); }) }))));
+const fromGround = (run) => () => { if (onSurface) setMode('space'); run(); };
 const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => b.name), ...GOTO.slice(1), ...FOCI.slice(1)], {
   extra: [
     { label: 'Beyond the Frontier · lost ring (fiction)', aliases: ['Frontier', 'Cosmic archaeology', 'Ruins', 'Archäologie'], run: startFrontier },
@@ -1564,6 +1553,18 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
     { label: 'Planet billiards · fling planets at each other', aliases: ['Billiards', 'Billard', 'Planeten-Billard', 'Fling'], run: () => billiards(true) },
     ...COURSES.map((c) => ({ label: `${c.name} · a race on ${c.body} (real ground, invented gates)`, aliases: [c.name, 'Race', 'Rennen', 'Course', c.id === 'main' ? 'Main' : 'Canyon'], run: () => startRace(c.id) })),
     ...Object.entries(SHIPS).map(([k, v]) => ({ label: `Fly the ${v.name} (${v.says})`, aliases: [v.name, 'Ship', 'Glider', 'Gleiter', 'Raumschiff'], run: () => changeShip(k) })),
+    { label: 'Fly to the nearest life (invented)', aliases: ['Nearest life', 'Life', 'Aliens', 'Leben'], run: fromGround(() => goToLife()) },
+    { label: 'Sky from the selected star', aliases: ['Sky from another star', 'Himmel'], run: fromGround(() => standHere()) },
+    { label: 'Blow up the selected star · supernova on demand', aliases: ['Supernova', 'Explode'], run: fromGround(() => explode()) },
+    { label: 'Undo the supernova', aliases: ['Undo'], run: () => unexplode() },
+    { label: 'Clear Earth light beacon', aliases: ['Clear beacon'], run: () => clearBeacon() },
+    { label: 'Fly the ship to the black hole · Sagittarius A*', aliases: ['Black hole', 'Sagittarius A*', 'Schwarzes Loch'], run: fromGround(() => { if (!travel(SGR_NAME)) toast('The catalogue is still loading: try again in a moment.'); }) },
+    { label: 'Zoom out · the cosmic web', aliases: ['Cosmic web', 'Kosmisches Netz'], run: fromGround(() => zoomOut(4e5)) },
+    { label: 'Zoom out · all we can see', aliases: ['Observable universe', 'All we can see', 'Universum'], run: fromGround(() => zoomOut(3.6e7)) },
+    { label: 'Rewind to the Big Bang', aliases: ['Big Bang', 'Urknall', 'Turn back time'], run: fromGround(() => setRewind(params.rewind, -1)) },
+    { label: 'Throw Andromeda at the Milky Way (simple model)', aliases: ['Throw Andromeda'], run: fromGround(() => throwAndromeda()) },
+    { label: 'Throw in a second Sun', aliases: ['Second Sun', 'Zweite Sonne'], run: () => atHome(() => solar.params.secondSun()) },
+    { label: 'Sun gravity: over 9000!', aliases: ['Over 9000', '9000'], run: () => atHome(() => solar.params.over9000()) },
     { label: 'Pluto’s revenge (invented)', aliases: ['Pluto’s revenge', 'Revenge'], run: () => plutosRevenge() },
     ...(LOW ? [] : [['high', 'High'], ['standard', 'Standard']].filter(([k]) => k !== LEVEL).map(([k, n]) => ({ label: `Graphics: ${n}${k === 'high' ? ' · for a graphics card of its own' : ' · for phones and laptops'} (loads the page anew)`, aliases: ['Graphics', 'Quality', 'Grafik', 'Qualität'], run: () => chooseLevel(k) }))),
     { label: 'Frame rate · how smoothly this runs here', aliases: ['FPS', 'Frame rate', 'Performance', 'Bildrate', 'Ruckeln'], stay: true, run: () => smoothness.open() },
@@ -1571,7 +1572,7 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
     ...(meetKey ? [{ label: 'Where everybody is · other visitors in the universe', aliases: ['Players', 'Visitors', 'Who is where'], run: () => playerMap.open() }] : []),
     ...ODDITIES.map(o => ({ label: 'Go to ' + o.title, name: o.name, aliases: [o.title, ...o.aliases], secret: !o.listed,
       detail: () => searchDetail({ name: o.name }), run: () => { setMode('space'); pendingPlanet = null; setFocus(o.name); } })),
-  ].map((c) => (c.stay ? c : { ...c, run: outFirst(c.run) })),
+  ].map((c) => (c.stay ? c : { ...c, run: outFirst(c.run) })), later: constellations,
   mode: outFirst(setMode), experiment: outFirst(openExperiment),
   sky: () => sky, distance: searchDetail, beacon: outFirst(launchBeacon),
   discover(filter, scope) {
@@ -1676,7 +1677,7 @@ function updateHud() {
   eventEl.textContent = sight.on
     ? (sight.home ? `Standing at ${sight.home.name}, ${fmtLy((sight.home.distPc ?? 0) * PC_LY)} from home. The constellation figures still join the same stars: see how they have shifted. The Sun is marked.`
       : sight.horizon && earthInfo?.sunAlt > -6 ? 'The Sun is up at this place and time: in reality the sky would be too bright for stars.' : '')
-    : today && params.paused ? 'The real sky as measured today: pick a destination under “Go to”, click a name, or look at the sky from Earth. Space lets the future run.'
+    : today && params.paused ? 'The real sky as measured today: pick a destination with Search, click a name, or look at the sky from Earth. Space lets the future run.'
       : !today && halo.t < 150 ? 'The real sky is only known for today; it fades as the simulation runs on. “Restart from today” brings it back.' : '';
   if (clockCtl.$input !== document.activeElement && sight.horizon) { clock.text = fmtUTC(sight.ms); clockCtl.updateDisplay(); }
 
@@ -1925,7 +1926,6 @@ solar.onCat = (e) => {
   if (e.what === 'shooed') toast(e.fallen ? `She leaves as if it had been her own idea. ${e.fallen === 1 ? 'One planet is' : `${e.fallen} planets are`} missing; R puts everything back.` : 'She leaves as if it had been her own idea.', 6);
   emitApi('cat', e);
 };
-solar.askPhobos = () => phobos();
 solar.onPhobos = (e) => {
   if (e.what === 'failed') toast(`Phobos could not be calculated here (${e.message}).`, 9);
   if (e.what === 'heap') toast('Look closer: Phobos is a heap of boulders, and little holds it together.', 6);
@@ -2325,6 +2325,7 @@ if (visitors) {
   f.add(v, 'invite').name('Invite someone here (copy link)'); f.add(v, 'who').name('Who is where');
   visitors.changed = () => { v.on = visitors.on; refreshGui(); };
 }
+gui.$children.append(Object.assign(document.createElement('p'), { className: 'more-settings', textContent: 'More appears where it does something: on board, among the galaxies, in the view from Earth. To start something, use Ideas or Search.' }));
 // ---- where in the universe everybody is (src/net/whereabouts.js), on the sky map and in a list
 const systemOf = (star) => { const it = sky?.find(star); ensureSystem(it); return it?.system; };
 const knowPlaces = {
@@ -2885,10 +2886,9 @@ const moonChase = createChase({
     await landOn(solar.EARTH, onMap(lat, lon), 'sun', { token }); return token === landing && onEarth();
   },
 });
-solar.eclipseFolder.add({ go: () => moonChase.start() }, 'go').name('Chase the Moon’s shadow');
 function surfaceFrame(dt, took = dt) {      // took: how long the last picture really was
   landerPanel.update(null); questFrame(dt); guide.update(dt);
-  showOops(); showBilliards(); marsTime(dt); marsPanel.update(); phobosPanel.update(null); catPanel.update(null); if (!onSurface || !surface.active) return;
+  tidySettings(); showOops(); showBilliards(); marsTime(dt); marsPanel.update(); phobosPanel.update(null); catPanel.update(null); if (!onSurface || !surface.active) return;
   if (onEarth()) moonChase.ground(dt); else { surface.setEclipse(null); moonChase.space(); }
   if (photon.grounded) photon.step(dt);
   const ev = surface.update(dt, took);
@@ -3133,7 +3133,7 @@ function frame(now, xrFrame) {
   HDR.used = !!picture && !vr.state.presenting;
   const raw = now - last; last = now;
   meter.tick(raw); smoothness.tick(raw, !LOW && !vr.state.presenting && !solar.painting && now > 15000);
-  showOops(); showBilliards(); catPanel.update(solar.owns && !craft.on && !sight.on && solar.cat.on ? solar.cat : null); phobosPanel.update(solar.owns && !craft.on && !sight.on ? solar.phobosShow : null, params.paused);
+  tidySettings(); showOops(); showBilliards(); catPanel.update(solar.owns && !craft.on && !sight.on && solar.cat.on ? solar.cat : null); phobosPanel.update(solar.owns && !craft.on && !sight.on ? solar.phobosShow : null, params.paused);
   const dtReal = Math.min(raw / 1000, 0.1);
   exo?.advance(dtReal, craft.on);
   bursts.update(dtReal, camera);
