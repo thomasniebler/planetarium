@@ -5,6 +5,7 @@ import { eroded } from '../src/surface/noise.js';
 import { weather } from '../src/surface/clouds.js';
 import { atmosphereParams } from '../src/surface/atmosphere.js';
 import * as THREE from 'three';
+import { growing } from '../src/common/growing.js';
 import { createNearMap } from '../src/surface/cover.js';
 import { nearestLamps, lightLamps, lightSpots, lampUniforms } from '../src/surface/lamps.js';
 
@@ -88,4 +89,9 @@ test('plant green is toned down, other ground colours are left alone', async () 
   assert.ok(n[1] > n[0] && n[0] > n[2], 'still green, leaning to yellow');
   assert.ok(n[1] < 0.7 * g[1] && n[0] / n[1] > g[0] / g[1]);
   assert.deepEqual(natural([0.62, 0.32, 0.17]), [0.62, 0.32, 0.17]);
+});
+
+test('a growing list of numbers holds what was pushed, also past its first size', () => {
+  const g = growing(Float32Array, 4); for (let i = 0; i < 50; i++) g.push(i, -i, 0.5);
+  const a = g.done(); assert.equal(g.length, 150); assert.equal(a.length, 150); assert.deepEqual([...a.slice(147)], [49, -49, 0.5]); assert.deepEqual([...a.slice(0, 3)], [0, -0, 0.5]);
 });

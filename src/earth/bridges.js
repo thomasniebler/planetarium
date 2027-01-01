@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { GLSL_NOISE, patchMaterial } from '../surface/noise.js';
 import { CLOUD_GLSL } from '../surface/clouds.js';
+import { LEAN } from '../common/gfx.js';
+import { growing } from '../common/growing.js';
 import { along, heights, nearest, BRIDGE, TUNNEL } from './ways.js';
 import { STREET_GLSL, strip, stripGeometry } from './roadpaint.js';
 
@@ -36,16 +38,17 @@ function blocked(ways, e, x, z, dx, dz, w) {
   for (const r of ways.river) if (r.room > 16 && Math.hypot(r.x - x, r.z - z) < 24) return true; return false;
 }
 
-// x, z: the middle of the region whose bridges are built
-export function createBridges({ ways, H, water, low, cloudU = {}, shadows, x: x0 = 0, z: z0 = 0 }) {
-  const p = [], n = [], c = [], index = [], statues = [], v = (x, y, z, N, col) => { p.push(x, y, z); n.push(...N); c.push(...col); return p.length / 3 - 1; };
+// x, z: the middle of the region whose bridges are built; small: fewer of them, with the fine railings only close by
+export const REACH = { small: 3000, full: 5500 };
+export function createBridges({ small = LEAN,  ways, H, water, low, cloudU = {}, shadows, x: x0 = 0, z: z0 = 0 }) {
+  const p = growing(Float32Array), n = growing(Float32Array), c = growing(Float32Array), index = growing(Uint32Array), statues = [], v = (x, y, z, N, col) => { p.push(x, y, z); n.push(N[0], N[1], N[2]); c.push(col[0], col[1], col[2]); return p.length / 3 - 1; };
   // (its front is where its normal points: the back of a face is lit as if it looked the other way)
   const quad = (a, b, d, e, N, col) => {
     const u = [0, 1, 2].map((k) => d[k] - a[k]), w = [0, 1, 2].map((k) => e[k] - b[k]), front = (u[1] * w[2] - u[2] * w[1]) * N[0] + (u[2] * w[0] - u[0] * w[2]) * N[1] + (u[0] * w[1] - u[1] * w[0]) * N[2] >= 0;
-    const i = (front ? [a, b, d, e] : [a, e, d, b]).map((q) => v(...q, N, col)); index.push(i[0], i[1], i[2], i[0], i[2], i[3]); };
+    const i = (front ? [a, b, d, e] : [a, e, d, b]).map((q) => v(...q, N, col)); index.push(i[0], i[1], i[2]); index.push(i[0], i[2], i[3]); };
   // l, w: half its length and width; top and bottom may differ in size (flare: the top is so many times wider)
   const box = (x, z, dx, dz, l, w, y0, y1, col, flare = 1) => { const q = (a, b, y) => { const k = y === y1 ? flare : 1; return [x + dx * a * k - dz * b * k, y, z + dz * a * k + dx * b * k]; }; for (const [a, b, A, B, N] of [[l, -w, l, w, [dx, 0, dz]], [-l, w, -l, -w, [-dx, 0, -dz]], [l, w, -l, w, [-dz, 0, dx]], [-l, -w, l, -w, [dz, 0, -dx]]]) quad(q(a, b, y0), q(a, b, y1), q(A, B, y1), q(A, B, y0), N, col); quad(q(-l, -w, y1), q(-l, w, y1), q(l, w, y1), q(l, -w, y1), [0, 1, 0], col); };
-  const own = ways.edges.filter((e) => e.flags & BRIDGE && Math.hypot(e.p[0] - x0, e.p[1] - z0) < (low ? 2500 : 5500)), street = { v: [], index: [] }, lit = (r) => { r.y += 0.03; return r; };
+  const own = ways.edges.filter((e) => e.flags & BRIDGE && Math.hypot(e.p[0] - x0, e.p[1] - z0) < (low ? 2500 : small ? REACH.small : REACH.full)), street = { v: [], index: [] }, lit = (r) => { r.y += 0.03; return r; };
   const firm = (k) => ways.nodes[k].out.some((f) => !(f.flags & BRIDGE));      // does a bridge end there on the ground
   // first all heights, then the sides: those depend on the bridges next to them. Always anew, as the ground's frame may be another one
   for (const e of own) { heights(ways, e, H, water); e.rows = null; }
@@ -56,7 +59,7 @@ export function createBridges({ ways, H, water, low, cloudU = {}, shadows, x: x0
   function laid(e) { return e.cls === 16 && [0.2, 0.5, 0.8].every((k) => { const o = along(e, e.len * k); return ways.near(o.x, o.z, 8, (f) => f.flags & BRIDGE && f.cls < 9 && f.y).some((f) => { const q = nearest(f, o.x, o.z); return q.d < f.width / 2 && Math.abs(along(f, q.s).y - o.y) < 0.6; }); }); }
   function modern(e) {
     if (laid(e)) { strip(ways, e, { ...street, y: Float32Array.from(e.y, (y, i) => { const x = e.p[2 * i], z = e.p[2 * i + 1]; let h = y; for (const f of ways.near(x, z, 8, (f) => f.flags & BRIDGE && f.cls < 9 && f.y)) { const q = nearest(f, x, z); if (q.d < f.width / 2) h = along(f, q.s).y; } return h + 0.05; }), caps: false }); return; }
-    const rail = e.cls >= 15, main = e.cls < 8, w = deckHalf(e), rows = rowsOf(ways, e).map((r) => lit({ ...r })), N = rows.length - 1, near = Math.hypot(e.p[0] - x0, e.p[1] - z0) < (low ? 700 : 3200), at = (r, a, h) => [r.x - r.dz * a, r.y + h, r.z + r.dx * a];
+    const rail = e.cls >= 15, main = e.cls < 8, w = deckHalf(e), rows = rowsOf(ways, e).map((r) => lit({ ...r })), N = rows.length - 1, near = Math.hypot(e.p[0] - x0, e.p[1] - z0) < (low || small ? 700 : 3200), at = (r, a, h) => [r.x - r.dz * a, r.y + h, r.z + r.dx * a];
     let clear = 0; for (const r of rows) clear = Math.max(clear, r.y - Math.max(H(r.x, r.z), water)); const span = clear > 25 ? 58 : clear > 11 ? 40 : 27, T = thick(e), col = rail && e.len < 80 ? CONCRETE : PALE;
     // high above a valley the girder is deeper; over a street it must not take away headroom
     const deep = rows.map((r) => T + Math.min(clear > 25 ? 3 : 1.2, Math.max(0, (r.y - Math.max(H(r.x, r.z), water) - 10) * 0.12))), kerb = main ? 0.13 : 0;
@@ -88,7 +91,7 @@ export function createBridges({ ways, H, water, low, cloudU = {}, shadows, x: x0
     const fast = e.cls < 2, H1 = e.cls >= 15 ? 1.0 : 1.08, tint = e.cls > 8 && e.cls < 15 ? PAINTED : STEEL, base = e.cls < 8 ? 0.13 : 0, L = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), dx = (b.x - a.x) / L, dz = (b.z - a.z) / L, S = Math.sign(off);
     const beam = (h, r, o, col) => { const q = (R, k, y) => [R.x - R.dz * (o + k), R.y + y, R.z + R.dx * (o + k)]; quad(q(a, -r, h), q(a, r, h), q(b, r, h), q(b, -r, h), [0, 1, 0], col); for (const k of [-r, r]) quad(q(a, k, h - 2 * r), q(a, k, h), q(b, k, h), q(b, k, h - 2 * r), [-a.dz * Math.sign(k), 0, a.dx * Math.sign(k)], col); };
     beam(H1, 0.035, off, tint); if (fast) { beam(0.78, 0.06, off - S * 0.32, [0.34, 0.35, 0.35]); beam(0.66, 0.06, off - S * 0.32, [0.3, 0.31, 0.31]); } if (!near) { beam(0.55, 0.03, off, tint); return; }
-    for (const h of [0.28, 0.48, 0.68, 0.88]) beam(h + base * 0.5, 0.012, off, tint); const m = Math.max(1, Math.round(L / (low ? 3 : 2)));
+    for (const h of [0.28, 0.48, 0.68, 0.88]) beam(h + base * 0.5, 0.012, off, tint); const m = Math.max(1, Math.round(L / (low || small ? 3 : 2)));
     for (let i = 0; i < m; i++) { const t = (i + 0.5) / m, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, y = a.y + (b.y - a.y) * t; box(x - dz * off, z + dx * off, dx, dz, 0.03, 0.03, y - 0.05, y + H1 - 0.03, tint); if (fast && !(i & 1)) box(x - dz * (off - S * 0.32), z + dx * (off - S * 0.32), dx, dz, 0.05, 0.04, y, y + 0.72, STEEL); }
   }
   function old(e) {
@@ -101,7 +104,7 @@ export function createBridges({ ways, H, water, low, cloudU = {}, shadows, x: x0
   }
   for (const s of statues) box(s.x, s.z, 1, 0, 0.55, 0.55, s.y, s.y + 1.5, STONE);
 
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); geo.setIndex(index);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(p.done(), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(n.done(), 3)); geo.setAttribute('color', new THREE.BufferAttribute(c.done(), 3)); geo.setIndex(new THREE.BufferAttribute(index.done(), 1));
   const plain = low || !Object.keys(cloudU).length, NOISE = GLSL_NOISE.replace(/vec3 sbump[\s\S]*$/, ''), more = { uniforms: plain ? {} : { ...cloudU }, ...(!plain && { sunVis: 'cloudSun(vWP)' }) };
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), top = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
   patchMaterial(mat, `bridge${plain ? '-low' : ''}`, { ...more, vertexPars: 'varying vec3 vWP;', vertexMain: 'vWP = sWorld.xyz;', fragPars: `${NOISE}${plain ? '' : CLOUD_GLSL} varying vec3 vWP;
