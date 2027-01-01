@@ -826,3 +826,12 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **A duplicate is not always one.** *Go to* looked like the search. But the search leaves the ship and the view from Earth, while the menu steers or turns one's head. It stayed in those two places.
 - **Do differently:** a new button goes to Ideas or Search. A new setting needs a rule, and a test fails if a rule is unused.
 - *Not covered:* a real telephone, a headset, and whether visitors miss anything.
+
+## 2027-01-01 · LL-98: A game controller is a keyboard with two numbers (Claude)
+
+- **What:** the ship steered with the arrows or by dragging only; A and D did nothing in free flight. Now A and D steer, and a controller works everywhere (`src/gamepad.js`).
+- **Buttons press keys.** As with the fingers, a button sends the key of the action. That gave the ship, low flight, landing, walking, the rover and the camera in one file, and no action had to be written twice. Only sticks and triggers needed numbers of their own.
+- **One helm for two pilots.** The pilot among the planets and the one between the stars each had a copy of the steering. `src/solar/helm.js` holds it once, so a stick held at the border of a star system keeps steering.
+- **Two cameras.** The first try turned the camera of the galaxy view while the planets were on screen; they have their own. The unit tests could not notice. Printing the camera's place before and after in the browser did.
+- **Traps:** a button held while the ship lands must not also act on the ground, so every change of mode lets go of everything and waits for a new press. Worn sticks never rest at zero. A browser hides a controller until one of its buttons is pressed, and a press does not count as the click that sound needs. The made-up Escape was called `escape`, so leaving the ship by button did nothing, on the touch screen as well; the review found it, our test had replaced the very function that was wrong.
+- *Not covered:* everything was checked with a simulated controller in headless Chromium. No real one, no Firefox or Safari, and nobody has judged how the sensitivity feels. `padMove` in `universe.js` has the numbers.

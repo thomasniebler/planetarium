@@ -39,6 +39,8 @@ export function createEarthView({ camera, dom, scene, state }) {
     view.az = (view.az - (dx * k) / Math.max(0.12, Math.cos(view.alt * RAD)) + 360) % 360;
     view.goal = null;
   };
+  // the same with a stick: degrees of the picture's height, and how much closer
+  const look = (right, up, closer = 1) => { if (right || up) turn(-right * dom.clientHeight, up * dom.clientHeight); view.fov = clamp(view.fov / closer, FOV_MIN, FOV_MAX); };
   dom.addEventListener('pointerdown', (e) => { if (!state.on) return; pointers.set(e.pointerId, [e.clientX, e.clientY]); try { dom.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ } pinch = 0; });
   dom.addEventListener('pointermove', (e) => {
     if (!state.on || !pointers.has(e.pointerId)) return;
@@ -70,7 +72,7 @@ export function createEarthView({ camera, dom, scene, state }) {
 
   const vUp = new THREE.Vector3(), vDir = new THREE.Vector3();
   return {
-    view,
+    view, look,
     get frame() { return frame; },
     direction: dirEq,
     // turn towards an equatorial direction; fov optional

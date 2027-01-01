@@ -2024,6 +2024,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       if (car.here && car.dist(S.pos) > 7) keys.push('V call the rover');
     }
     const to = shipWay(), away = to.m > 60 && !S.incoming; if (away) keys.push('B call the ship'); else if (!car.driving) keys.push('T take off'); if (tube.on || tube.possible) keys.push(tube.on ? 'U unroll Würzburg' : 'U roll up Würzburg'); if (s.kind !== 'gas' && s.kind !== 'city') keys.push('N high mountains'); keys.push('K map scale', '? every key');
+    const pad = hud?.pad?.(); if (pad) keys.splice(0, keys.length, ...(S.hint ? [`<b>${pad.words(S.hint)}</b>`] : []), S.hint.startsWith('E:') ? pad.help.replace(/ · X: [^·]+(?= ·)/, '') : pad.help);
     const at = here(), top = summitWay(), signs = towns(), arrow = (left) => '↑↖←↙↓↘→↗'[(Math.round(left / (Math.PI / 4)) + 8) % 8];
     const ms = (s.missions || []).map((m) => `${S.done.has(m.id) ? '&#10003;' : '&#9744;'} ${m.text}`).join('<br>');
     const html = `<b>${s.name}</b>${s.host ? ` · ${s.host}` : ''}<br>`
