@@ -6,7 +6,7 @@ const SECTIONS = [
     <p>Use <b>Search</b> (Ctrl or Cmd + K) to find a destination, view or experiment. Try Saturn, Proxima Centauri b, Kepler-22b or #12345 (internal star index). Distances are from your camera when you search. Exoplanets follow modelled orbits. If the orbit is unknown you will visit the host star. Tap a result or use ↑ and ↓ then Enter. Escape returns to the previous control. Choosing a destination leaves the current flight.</p>
     <p>Open <b>Worlds</b> to browse Earth-like candidates, planets in the habitable zone, or fictional inhabited and city worlds. Results are ordered by distance to their host, with pages and a name filter. Switch scope to include generated nearby planets or all HYG stars. Earth is the only confirmed inhabited world in the list.</p>
     <p>In the ship, <b>V</b> toggles the external ship view, <b>Y</b> switches between the laser and Galaxy pulse, and <b>Space</b> fires. You can also use the controls at the bottom of the view. Aim at a galaxy from outside it: it disperses and gradually reappears over 12 seconds. This is a fictional visual effect; the gravity model continues unchanged. Use <b>Beacon</b> (U, or More → Beacon on touch devices) while flying or search for Launch Earth light beacon. The cyan sphere expands at light speed in a local inertial model. With the relativistic drives the beacon uses coordinate time; cruise, warp and free camera use the separate playback speed. Clear the beacon with the same button.</p>
-    <p>Under <i>Real sky (today)</i>, toggle <i>Show data sources &amp; assumptions</i> for details about model choices. Try the Pleiades or TRAPPIST-1.</p>
+    <p>In the settings, under <i>Stars and sky</i>, <i>Data sources &amp; assumptions</i> can be switched on and off for details about model choices. Try the Pleiades or TRAPPIST-1.</p>
     <p>This is one page that goes from the ground under your feet to the edge of the observable universe, without a cut.
     There are four ways to look at it – the buttons at the top left:</p>
     <ul>
@@ -15,10 +15,10 @@ const SECTIONS = [
       <li><b>Spaceship</b> – take the controls where the camera is (F).</li>
       <li><b>On foot</b> – start in Würzburg, in the vineyards above the town, next to your ship, with a crate to deliver to Mars. A ship that comes down within 60 km lands there too. Hills, river, woods, buildings, streets, tracks and bridges there are real, the people, cars and trains on them and the rooms behind the windows are made up: walk up to someone and press E. There are only a few cars, and they are yours to knock out of the way: ram them with the rover, or run into them. They dent, tumble and push each other; the drivers get out unhurt (invented, like the weight the rover has in a crash). Elsewhere you meet animals that live in the region. The real roads go on to Karlstadt, Lohr, Marktheidenfeld and Wertheim, 25 to 43 km through measured country with its villages: take the rover, and follow the arrows in the corner (search for “Lohr” to begin at the other end). The mountains round the Grossglockner are real, too, with their road (N on foot, or search for “mountains”). The rest of the Earth has its real continents and mountains, with made-up detail.</li>
     </ul>
-    <p>Three quick things to try: press <b>On foot</b> and walk to the crate; open <i>Real sky → Fly to the nearest life</i>;
+    <p>Three quick things to try: press <b>On foot</b> and walk to the crate; search for <i>Nearest life</i>;
     or select a star and press <b>B</b>.</p>
     <p>Does it stutter? Search for <b>Frame rate</b>: it shows how smoothly the page runs on your device, and <b>Copy</b> makes a text of it to send. <b>Graphics</b>, in the panel or by search, has two levels: High for a graphics card of its own, Standard for phones and laptops. The page picks one by itself; changing it loads the page anew.</p>
-    <p><b>Settings</b> at the top right has every setting. The line at the bottom, or on the ground the panel at the bottom left, has the most useful keys; this manual has them all. After a picture under <b>Ideas</b>, and on your first expedition, a small card says what to do next. Its × closes it.</p>`],
+    <p><b>Settings</b> at the top right shows what can be set where you are: on foot little more than sound and map, on board the drive, far out the galaxies. What starts something is under <b>Ideas</b> and <b>Search</b>. The line at the bottom, or on the ground the panel at the bottom left, has the most useful keys; this manual has them all. After a picture under <b>Ideas</b>, and on your first expedition, a small card says what to do next. Its × closes it.</p>`],
   ['touch', 'On a phone or tablet', `
     <p>Buttons appear as soon as you touch the screen, and only those that do something where you are. <b>More</b> has the rest. On a small screen, <b>Menu</b> has the viewpoints, search, this manual and the settings. Tap the round map for another scale.</p>
     <table>
@@ -57,7 +57,7 @@ const SECTIONS = [
       <tr><td>drag</td><td>turn around the thing in focus</td></tr>
       <tr><td>right-drag</td><td>move sideways</td></tr>
       <tr><td>wheel</td><td>zoom – near the planets, out past the stars to the galaxies and the cosmic web</td></tr>
-      <tr><td>click a name</td><td>fly there (also: <i>Real sky → Go to</i>, or <i>Solar system → View → Focus</i>)</td></tr>
+      <tr><td>click a name</td><td>fly there (also: <b>Search</b>)</td></tr>
       <tr><td>click a dot</td><td>what it is, how far, and what about it is measured or invented. <b>Fly there</b>, or <b>Land there</b>: the ship goes all the way down to a planet</td></tr>
       <tr><td>Space</td><td>run / pause time</td></tr>
       <tr><td>, &nbsp;.</td><td>time slower / faster</td></tr>
@@ -172,7 +172,7 @@ const SECTIONS = [
     <p>Every world has one, in the corner. The way you look is up, N is north. It is read off the same ground you walk on, so hills, craters, lakes, lava and canals are where it says; round Würzburg it has the
     real streets, railways and houses, on city worlds the boulevards, parks and towers. Marked are the ship (orange, at the rim with its distance when it is further away), the rover (blue), summits, landmarks, towns, things to pick up,
     peaceful beings and other visitors (green). Not marked: whoever might want to eat you, and the speed camera on Mars, since devices that warn of those are not allowed at the wheel in Germany (§ 23 StVO).
-    Over a gas giant there is only your platform. That is accurate. <i>View → Map</i> in the settings hides it.</p>
+    Over a gas giant there is only your platform. That is accurate. <i>Map</i> in the settings hides it.</p>
     <h4>Light at 30 km/h</h4>
     <p><i>Ideas → Slow light down</i> puts you in front of Würzburg's cathedral, where light now keeps to the limit of 30 km/h. Hold Shift and W: the houses bend, colours slide towards blue ahead and red behind,
     and your watch falls behind the town hall clock. L sends out a flash and you watch it crawl over the walls. There is a speed camera too. It flashes behind you, and then its light has to catch you.</p>
@@ -197,7 +197,7 @@ const SECTIONS = [
       <li>Take a dump on Jupiter. Gas giants have no ground, so you land on a floating platform above the clouds – mind the gap.</li>
       <li>Have a drink on Pluto (and read what happens to water at that pressure).</li></ol>`],
   ['eclipse', 'Chasing the Moon’s shadow', `
-    <p>Search for <i>Solar eclipse</i> (or <i>Solar system → Chase the Moon’s shadow</i>). The camera goes along with the shadow
+    <p>Search for <i>Solar eclipse</i> . The camera goes along with the shadow
     over the Earth. <i>Stand in its way</i> puts you on the ground 75 seconds before it arrives: a dark wall comes over the horizon, the last
     sunlight sparkles at the Moon's edge, and then there is a black Sun with its corona, and sunset colours all the way round.
     <i>Telescope</i> looks closer, <i>20× faster</i> shortens the wait. Or take the rover and flee the way the shadow runs:
@@ -233,7 +233,7 @@ const SECTIONS = [
         and the Ikkar, hunters with spears (GJ 1061 d): say hello with E before they lose patience.
         They all remember you: tea and a slow rover make them come over, a laser makes them keep away, and they say so on your next visit. This is kept
         in your browser only and fades within 90 days; <i>Forget me</i> in the menu deletes it at once.</li>
-      <li><b>Finding them:</b> <i>Real sky → Fly to the nearest life</i> takes the camera to the nearest star with life; press F when
+      <li><b>Finding them:</b> <i>Search → Fly to the nearest life</i> takes the camera to the nearest star with life; press F when
         you arrive and fly down. From Earth the nearest is Toliman (α Centauri B), 4.3 light-years away.</li>
     </ul>`],
   ['god', 'The laser, and being God', `
@@ -262,9 +262,9 @@ const SECTIONS = [
     <h4>Terraforming Mars (invented)</h4>
     <p>Fly to Mars, look at it or stand on it, and press <i>Terraform Mars</i>. Within a thousand invented years the air gets thicker, the sky blue, the sea fills the lowlands and something starts to grow. Slide through the years, or run them while you stand there.
     The heights are measured (MOLA), so the water collects where it really would. The rest is a story: all the ice we know of would only give a sea at −4.6 km, and the carbon dioxide within reach about 20 millibars.</p>
-    <p>More ways to break things (all in the right-hand panel): <i>Solar system → Physics</i> – Sun gravity "over 9000",
-    a second Sun flying through, the gravitational constant, any body's mass; <i>The universe</i> – gravity for the galaxies,
-    throw Andromeda at the Milky Way, rewind to the Big Bang; <i>Black hole</i> – fly to Sagittarius A* from wherever you are.</p>
+    <p>More ways to break things. <i>Settings → Solar system → Physics</i>: the Sun’s gravity,
+    the gravitational constant, any body's mass. <i>Settings → Galaxies</i>, when you are far out: gravity and masses of the galaxies. <b>Search</b>: Sun gravity “over 9000”, a second Sun flying through,
+    throw Andromeda at the Milky Way, rewind to the Big Bang, fly the ship to the black hole from wherever you are.</p>
     <p><b>Oops</b> (below the Sun's facts) deletes the Sun. The planets fly on in straight lines and in the dark; press again to put it back, though the planets
     will not be where you left them. In reality light and gravity would both take 8 minutes to tell the Earth; here gravity acts at once.</p>
     <p><b>Planet billiards</b> (button below the facts): drag a planet and let go. The drag is its new speed, the line shows where it will go and what it hits. Slow planets
@@ -273,7 +273,7 @@ const SECTIONS = [
     Invented: the number of pieces and their directions, the look of the explosion, a little help with aiming, and that planets touch at the size they are drawn at. At true size you would never hit anything.</p>
     <p><b>Let the cat in</b> (button below the facts, or <i>Ideas</i>): a cat as large as the planet needs her to be looks at you and pushes it off the table. <i>No!</i> makes her think about it. <i>Stroke her</i> gives the planets a break. <i>Shoo</i> sends her away, R puts everything back.
     Computed: the fall. In space “down” is the Sun; the paw takes nine tenths of a planet's speed, and gravity does the rest. Invented: the cat, the table and the light on them.</p>
-    <p><b>Pluto’s revenge</b> (<i>Solar system → Physics</i>): Pluto returns with the mass of Jupiter and flies at the Earth. Its flight is invented; what its mass does to everyone on the way is real gravity.</p>
+    <p><b>Pluto’s revenge</b> (<i>Search</i>): Pluto returns with the mass of Jupiter and flies at the Earth. Its flight is invented; what its mass does to everyone on the way is real gravity.</p>
     <p><b>Starman:</b> Elon Musk's Tesla Roadster is out there on its real orbit (JPL Horizons), launched on 6 February 2018. Pick <i>Starman</i> as the focus, or fly there with the ship.
     It is true to size, so it takes some getting close.</p>
     <p><b>The universe in a glass</b> (<b>Ideas</b>, or search for <i>wine</i>): one zoom from the old bridge in Würzburg into a glass of Silvaner, past bubbles, yeast and molecules into an atom, out among the galaxies and back to the same glass. Wheel or pinch: faster, slower, backwards; drag: look around; space: hold; Esc: get out. Sizes are true, the glass and the shortcut from a quark to the cosmos are invented.</p>
@@ -283,11 +283,11 @@ const SECTIONS = [
     <p>There is also a china teapot in an elliptical orbit between the Earth and Mars. We were careful to make it too small to be seen, so you will not find it in any list. You can only believe in it, or search for it by name.</p>
     <p><b>R</b> (or <i>Back to today</i>) brings the Solar system back; <i>Undo the supernova</i> brings the star back.</p>`],
   ['phobos', 'Phobos becomes a ring', `
-    <p>Search for <b>Phobos</b> (<i>torn into a ring around Mars</i>), or <i>Solar system → Physics → Tear Phobos into a ring</i>. The tides bring this moon a little closer to Mars every year. Here you see where that ends.</p>
+    <p>Search for <b>Phobos</b> (<i>torn into a ring around Mars</i>). The tides bring this moon a little closer to Mars every year. Here you see where that ends.</p>
     <p><b>Computed:</b> Phobos as a heap of boulders that attract each other, touch, rub and stick together, and the pull of Mars, which is stronger on the near side than on the far side. When and how it breaks follows from that. Every piece then keeps its own orbit until they have closed a ring.</p>
     <p><b>A guess:</b> how firmly the boulders stick. <b>Made up:</b> how the ring flattens and spreads over the next fifty million years, its bands and its colour. <b>×</b> or <b>R</b> puts Phobos back.</p>`],
   ['collision', 'Two galaxies collide', `
-    <p>Search for <i>Collision</i> (or <i>Physics</i> in the panel, or the second picture under <b>Ideas</b>): Andromeda and the Milky Way fall towards each other, pass, tear out long arms, fall back and become one.
+    <p>Search for <i>Collision</i> (or the second picture under <b>Ideas</b>): Andromeda and the Milky Way fall towards each other, pass, tear out long arms, fall back and become one.
     Nothing of that is scripted. Tens of thousands of particles of dark matter, stars and gas pull on one another, and that brakes the galaxies by itself. Turn and zoom as you like: from then on the camera is yours.</p>
     <table>
       <tr><td>Who is who</td><td>orange came from the Milky Way, blue from Andromeda</td></tr>
@@ -299,14 +299,13 @@ const SECTIONS = [
     <p>The start is measured, the masses are estimates, and whether the two will meet at all is about a coin toss. Colours, new stars, gas and dust are painted by a rule of thumb. <i>What is behind this</i> in the panel has the details.</p>`],
   ['panels', 'The panels', `
     <table>
-      <tr><td>Solar system</td><td>focus, body size (magnified by default; 1 is true scale), orbits, trails, belts, physics, diagnostics, meteor showers, satellite swarm</td></tr>
-      <tr><td>Real sky</td><td>go to anything by name, constellations, view from Earth, the sky from another star, fly to the nearest life, place and time on Earth</td></tr>
-      <tr><td>Spaceship</td><td>drive, thrust, time-lapse, relativistic view</td></tr>
-      <tr><td>Light and time</td><td>light travel time, supernovae</td></tr>
-      <tr><td>Black hole</td><td>Sagittarius A* and its disc</td></tr>
-      <tr><td>The universe</td><td>galaxy surveys (the measured southern galaxies can be switched off, a slider shows them only up to a redshift), the cosmic web, all we can see, back to the Big Bang</td></tr>
-      <tr><td>Physics, Starting conditions, Time</td><td>the galaxy simulation of the Local Group</td></tr>
-      <tr><td>View</td><td>brightness, labels, music and its volume, VR</td></tr>
+      <tr><td>always</td><td>graphics, sound, music, and names or, on the ground, the map</td></tr>
+      <tr><td>Time</td><td>speed, backwards, pause; the clock of a supernova or of the Earth’s light beacon while there is one</td></tr>
+      <tr><td>Solar system</td><td>body size (magnified by default; 1 is true scale), orbits, trails, physics, diagnostics, meteor showers, satellite swarm</td></tr>
+      <tr><td>Stars and sky</td><td>brightness, constellation figures, photographs, belts, light travel time</td></tr>
+      <tr><td>View from Earth</td><td>in that view: what to look at, horizon, place and time on Earth</td></tr>
+      <tr><td>Spaceship</td><td>on board: what to steer towards, drive, thrust, time-lapse, relativistic view</td></tr>
+      <tr><td>Galaxies</td><td>far out: galaxy surveys (the measured southern galaxies can be switched off, a slider shows them only up to a redshift), back towards the Big Bang, the parts of the Milky Way, gravity and masses</td></tr>
     </table>
     <p>The bottom-left shows facts about whatever is selected: distance, size, temperature, its planets, how old its light is.</p>`],
   ['real', 'What is real, what is made up', `
@@ -324,7 +323,7 @@ const SECTIONS = [
       <tr><td><code>?tube</code></td><td>Würzburg, rolled up into a tube round you</td></tr>
       <tr><td><code>?alps</code></td><td>start below the Grossglockner</td></tr>
       <tr><td><code>?eclipse=Spain</code></td><td>along with the Moon's shadow; also <code>Luxor</code>, or a date like <code>2045-08-12</code></td></tr>
-      <tr><td><code>?focus=Saturn</code></td><td>start looking at something (any name in the Go to list)</td></tr>
+      <tr><td><code>?focus=Saturn</code></td><td>start looking at something (any name the search knows)</td></tr>
       <tr><td><code>?lg</code></td><td>start out among the galaxies</td></tr>
       <tr><td><code>?ship</code></td><td>start in the spaceship</td></tr>
       <tr><td><code>?earth&amp;look=Orion</code></td><td>the view from Earth, turned to Orion</td></tr>

@@ -32,7 +32,7 @@ Rebuild with `node tools/sky/build-south.mjs`. It stops if the checksum of the i
 
 *Same camera, headless Chromium, brightness raised to 5, labels hidden, taken before the map was made brighter (below). The bright clumps on the left are the invented clusters.*
 
-*Settings → The universe*: a switch for the southern galaxies and a slider for the redshift. `await planetarium.survey({ south, maxZ, cone })` does the same and lists the southern galaxies of a direction.
+*Settings → Galaxies* (far out): a switch for the southern galaxies and a slider for the redshift. `await planetarium.survey({ south, maxZ, cone })` does the same and lists the southern galaxies of a direction.
 
 - **The cutoff is exact in the south:** the file is sorted by redshift, and the front part is drawn. The Sloan file holds only places, rounded to 0.04 Mpc, so there the distance that belongs to the redshift decides. The quasars all lie beyond redshift 0.3 and go with any cutoff.
 - **Brightness is a choice, not a measurement.** 6dFGS took only bright galaxies, a tenth as many, so each dot is drawn 4 times as bright as a Sloan one. As in the Sloan sky, a share of the faintest dots is left out of the picture; pointing, lists and counts always use all.

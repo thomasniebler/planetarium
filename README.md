@@ -12,6 +12,8 @@ npm run dev
 **New here?** *Ideas*, the yellow button on the page (or `?ideas` in the address), shows things to try, one tap each, and a small card then leads through the first steps ([src/guide.js](src/guide.js)): billiards with planets,
 pizza to the black hole, a walk through Würzburg. It opens by itself on the first visit; its list is in [src/ideas.js](src/ideas.js).
 
+**Settings** show only what does something where you are (`src/galaxy/settings.js`); whatever starts something is under *Ideas* and *Search*.
+
 **Manual:** the *Manual* button on the page (or the ? key, or `?manual` in the address) explains every mode, key and panel,
 and what is measured, simulated or invented.
 
@@ -58,7 +60,7 @@ Scripts: `await planetarium.parallel(3)`, `planetarium.goHome()`.
 
 ## The Milky Way meets Andromeda, particle by particle
 
-**Search → Milky Way × Andromeda**, `?collision`, Physics → *Collide*, or the second picture under *Ideas*. `src/nbody/` calculates
+**Search → Milky Way × Andromeda**, `?collision`, or the second picture under *Ideas*. `src/nbody/` calculates
 the collision with a self-consistent N-body model, in place of the page's rigid haloes (see [The simulation](#the-simulation-the-future)).
 
 - **What pulls:** 36,000 particles (100,000 with a graphics card of its own, 8,000 without any graphics chip): dark halo, bulge and disc of both
@@ -77,7 +79,7 @@ the collision with a self-consistent N-body model, in place of the page's rigid 
 
 ### Phobos becomes a ring
 
-**Search → Phobos · torn into a ring around Mars**, `?phobos`, Physics → *Tear Phobos into a ring*, or `planetarium.phobos(true)`; `(false)` puts it back, without arguments it tells how things stand.
+**Search → Phobos · torn into a ring around Mars**, `?phobos`, or `planetarium.phobos(true)`; `(false)` puts it back, without arguments it tells how things stand.
 
 - *Real:* Phobos comes about 2 cm closer to Mars every year, and in 20 to 40 million years it falls apart or down ([Black & Mittal 2015](https://doi.org/10.1038/ngeo2583)).
 - *Computed* (`src/nbody/rubble.js`, in a worker): 900, 1,800 or 3,500 boulders, depending on the graphics, with gravity among them, soft contacts, friction and bonds that can break, in the field of Mars.
@@ -145,7 +147,7 @@ candidate, not a proof of numerical convergence or a real-world prediction.
 
 Open **Search** with Ctrl/Cmd + K or the toolbar. Try Saturn, View from Earth or Jupiter experiment.
 A destination switches to free flight. Opening an experiment preserves edits to its recipe.
-Under **Real sky (today)** toggle the provenance notes for model assumptions, cluster depths and survey limits.
+Under **Settings → Stars and sky** toggle the provenance notes for model assumptions, cluster depths and survey limits.
 
 - Free flight advances the Solar integrator near the Sun and the galaxy model farther out. Leaving the Solar
   camera automatically pauses a running model. Returning resumes only that automatic pause. A manual pause
@@ -180,7 +182,7 @@ The ship is drawn at a stable camera-relative scale and does not change the flig
 - **One clock.** Near the planets the slider runs in days per second, out among the galaxies in millions of years per
   second. Zooming out past the planets pauses the clock (so the planets don't run off by millions of years); zooming
   back in resumes it.
-- **Click any planet** from far away (or pick it under *Solar system → View → Focus*) and the camera flies home to it.
+- **Click any planet** from far away (or find it with *Search*) and the camera flies home to it.
 - **Galaxies up close**: the 84 brightest nearby galaxies carry survey photographs (DSS2, Pan-STARRS, Legacy Surveys,
   foreground stars removed). Discs are de-projected from their axis ratio into a tilted disc, so they look right from
   the Sun and plausible from the side; ellipticals are glowing billboards. Dwarf galaxies without a photograph are
@@ -288,7 +290,7 @@ or dwarf planet – and on to other stars and land on their planets too.
 - **High mountains** (`src/surface/mountains.js`): worlds with solid ground have ranges up to about 3,000 m above their valleys, with ridges, side valleys and, where it is cold enough, glaciers; none on city
   worlds and on bodies under 60 km radius. Each point is computed on its own (gullies are stripes along the slope, large ones first), so a mountain is the same for every visitor and from every side.
   They are invented; on the Earth they only stand where the real map is rugged, and on the real airless worlds they are worn round. The highest point of each range square has a name (invented, and not
-  serious), an iron cross and a summit book (`src/surface/summits.js`). The line on the screen shows your height and the way to the next summit. N, or *Real sky → To the high mountains*, takes you to the foot of the highest one near by.
+  serious), an iron cross and a summit book (`src/surface/summits.js`). The line on the screen shows your height and the way to the next summit. N, or *Search → High mountains*, takes you to the foot of the highest one near by.
 - **Life on Earth** (`src/earth/life.js` and its neighbours): in Würzburg cars, trams, trains, ships, walkers and cyclists move on the real network of
   39,000 pieces of street, path, track and river from the map; street lamps, benches and bridges stand where they really stand (heights and looks of bridges are
   estimated). Who drives or walks where, parked cars, timetables and everything anyone says are invented. Elsewhere there are herds of animals that live in
@@ -355,7 +357,7 @@ or dwarf planet – and on to other stars and land on their planets too.
   about 3 in 10 stars (published estimates: 1 to 5 in 10). Pick a star (*Go to* or a click) to see its system, or fly
   the ship within 2,000 AU of any star to fly among its planets and land. The facts panel and the arrival message say
   "invented" for these. About one star in five has a world with aliens (or, rarely, a city world):
-  *Real sky → Fly to the nearest life* (or `planetarium.findLife()`) takes you to the nearest one – from Earth that is
+  *Search → Fly to the nearest life* (or `planetarium.findLife()`) takes you to the nearest one – from Earth that is
   Toliman (α Centauri B), 4.3 light-years away.
 - **The laser hits everything.** Creatures, buildings, rocks; from orbit or from the ground, moons, planets and stars – the Sun
   included. A destroyed body is gone from the simulation: its moons fly on with their own speed and real gravity decides where
@@ -363,7 +365,7 @@ or dwarf planet – and on to other stars and land on their planets too.
   *Back to today* (R) brings everything back.
 - **Dwarf planets and belts**: Ceres, Pluto with Charon, Haumea, Makemake and Eris on their real orbits; the main asteroid belt
   with its Kirkwood gaps, Jupiter's Trojans, the plutinos in 3:2 resonance with Neptune, the cold and hot classical Kuiper belt,
-  the scattered disc and the inner Oort cloud (GPU particles on Kepler orbits; *Solar system → View → Asteroid & Kuiper belts*).
+  the scattered disc and the inner Oort cloud (GPU particles on Kepler orbits; *Settings → Stars and sky → Asteroid & comet belts*).
 
 ### Phones and tablets
 
@@ -442,14 +444,14 @@ planetarium.events()          // the last 200 events
 - Tweak the physics live: Sun gravity, gravitational constant, mass of any body, time speed and direction
 - Bodies that touch merge (momentum is conserved). Push the Sun's gravity "over 9000" and the inner planets fall in;
   when the Earth arrives, the Sun explodes. That last part is not physics.
-- **Throw in a second Sun** (*Solar system → Physics*): a star of one solar mass comes in from 40 AU at 30 km/s and passes
+- **Throw in a second Sun** (*Search*): a star of one solar mass comes in from 40 AU at 30 km/s and passes
   the Sun a few AU away. The planets are flung onto new orbits or out of the system. (A real star comes that close
   perhaps once in the Sun's lifetime.)
-- **Oops** (button below the Sun's facts, *Solar system → Physics*): deletes the Sun, or puts it back. Everything leaves in a
+- **Oops** (button below the Sun's facts, or *Search*): deletes the Sun, or puts it back. Everything leaves in a
   straight line and in the dark. (Gravity acts at once here; in reality the Earth would notice after 8 minutes.)
 - **Starman**: the Tesla Roadster on its real orbit (JPL Horizons elements, see `src/solar/oddities.js`), falling along with the
   planets as a massless particle. Focus on it, or fly there with the ship.
-- **Pluto's revenge** (*Solar system → Physics*): Pluto returns with Jupiter's mass and flies at the Earth. Pluto's steering is
+- **Pluto's revenge** (*Search*): Pluto returns with Jupiter's mass and flies at the Earth. Pluto's steering is
   invented, the damage on the way is not.
 - **Terraform Mars** (button at Mars, from space and on foot): a thousand invented years in half a minute, with thicker air, a
   sea and plants. The relief it happens on is measured (MOLA), so Hellas and the northern lowlands fill up. All known ice gives
@@ -498,7 +500,7 @@ URL options: `?walk` (start on foot in Würzburg; `?walk=28,86.9`: anywhere on t
 - The spiral arms are a density wave. Young blue stars, glowing hydrogen (HII) clouds and dust are born on the arms. They then
   drift off as they orbit, fade and are reborn on an arm. Old stars only respond weakly to the arms.
 - The Sun is integrated alongside, starting from its real position and velocity, so you can follow its ~240-million-year orbit.
-- Tweak dark matter, bar and spiral strength live (*Milky Way* panel). The rotation curve shows how much of the orbital
+- Tweak dark matter, bar and spiral strength live (*Settings → Galaxies → Milky Way*, far out). The rotation curve shows how much of the orbital
   speed comes from stars and how much from dark matter. Set dark matter to 0 and watch the outer disk fly apart.
 - **Compare the curve with measurements:** tick *Compare with Eilers et al., Table 1* below the rotation curve. White squares are
   16 of the 38 measured speeds ([Eilers et al. 2019](https://arxiv.org/abs/1810.09466): every second one from 5.3 to 20.3 kpc), orange is the visible matter
@@ -516,7 +518,7 @@ space to let the future run. Start out here directly with `?lg` (or any of the U
 
 ### The real sky (today)
 
-Zoom from the whole Local Group down to a single star without a cut, or pick a destination under *Real sky → Go to*
+Zoom from the whole Local Group down to a single star without a cut, or pick a destination with *Search*
 (Alpha Centauri, the Pillars of Creation, Orion Nebula, Sagittarius A*, Omega Centauri …). Every name in the scene can be
 clicked.
 
@@ -557,7 +559,7 @@ clicked.
 
 ### The black hole
 
-Zoom into the Galactic centre (*Go to → Sagittarius A\**), or *Black hole → Fly there from here* (the ship flies all the way; `?hole` starts there), to Sagittarius A*, 4.3 million solar masses. Every pixel is a
+Zoom into the Galactic centre (*Search → Sagittarius A\**), or *Search → Fly the ship to the black hole* (the ship flies all the way; `?hole` starts there), to Sagittarius A*, 4.3 million solar masses. Every pixel is a
 light ray traced through the Schwarzschild metric: the shadow is 2.6 Schwarzschild radii wide, the sky behind it is
 bent into an Einstein ring, and the gas disc shows its far side folded over the top. The side of the disc turning
 towards you is brighter and bluer (Doppler), the inner edge redder (gravity). The HUD shows how much slower your
@@ -595,7 +597,7 @@ are named (`public/music/LICENSE.txt`, a test keeps list, files and licences tog
 - **Sound** (M, off by default). Space is silent, so this is a translation: the ship's engine, rising with the
   rapidity, and five pulsars (Crab, Vela, Geminga, J0437−4715, B1919+21) ticking at their true rates, as a radio
   telescope plays them. Select one or fly within about 100 light-years. Flying towards one makes it tick faster.
-- **VR** (*View → Enter VR*, shown when a headset is found; experimental and untested on real hardware). The headset
+- **VR** (*Settings → Enter VR*, shown when a headset is found; experimental and untested on real hardware). The headset
   looks around from the page's camera; the thing in focus floats 1.5 m away, with the stars in depth around it.
   The right thumbstick turns and zooms. Names, menus and the black hole are not shown in the headset.
 
@@ -716,7 +718,7 @@ arrow keys steer, Q/E roll, clicking a name turns the nose towards it, Space or 
   other after ~4.7 Gyr and merge after ~5.8 Gyr (published estimates: first passage ~3.9–4.5 Gyr, merger ~6 Gyr).
 - Andromeda's sideways (tangential) velocity is poorly known (17 km/s in 2012, ~57 km/s with Gaia). Change it under "Starting
   conditions" to see whether the collision still happens.
-- **God mode** (control panel → Physics): *Gravity ×* turns gravity up or down for everything while it runs (at 0 the
+- **God mode** (*Settings → Galaxies → Gravity and masses*, far out): *Gravity ×* turns gravity up or down for everything while it runs (at 0 the
   galaxies fly apart), and *Throw Andromeda at the Milky Way* restarts with Andromeda coming head-on at 500 km/s,
   five times its real speed.
 - Caveats: the halos stay rigid (in reality they are deformed and stripped), the dynamical-friction rate is capped once two centres

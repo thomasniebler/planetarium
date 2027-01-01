@@ -809,3 +809,12 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **One run is not a measurement.** The collector decides when garbage goes, so the first run seemed to show that the bridges were the peak. Two runs of each version showed that the houses come first and are larger.
 - **Do differently:** run `tools/bench-memory.mjs` before shipping anything that builds large geometry, and ask for a try on a real telephone before several rounds of effects, not after.
 - *Not covered:* that this was the cause is likely, not proven. Chromium counts memory differently from Safari, and nobody has measured on the iPhone itself. Textures are still the largest part.
+
+## 2027-01-01 · LL-96: A settings panel collects everything that had no other place (Claude)
+
+- **What:** the panel had grown to 99 controls, 1,760 pixels high with half of its folders closed. The owner suspected that most were out of date.
+- **Checked one by one against the code, none was dead.** Every one still did something somewhere. But 29 were buttons, most of which start something and several of which were also under Ideas or Search. On the ground only six did anything there: graphics, sound, music, its volume, the map and *Forget me*.
+- **Ask “where does it work”, not only “does it work”.** Each control now has a rule (`src/galaxy/settings.js`) and is shown only where it changes something: at the start 14 controls are in sight in 555 pixels, on the ground six. What starts something moved to the search; nothing was lost.
+- **A duplicate is not always one.** *Go to* looked like the search. But the search leaves the ship and the view from Earth, while the menu steers or turns one's head. It stayed in those two places.
+- **Do differently:** a new button goes to Ideas or Search. A new setting needs a rule, and a test fails if a rule is unused.
+- *Not covered:* a real telephone, a headset, and whether visitors miss anything.

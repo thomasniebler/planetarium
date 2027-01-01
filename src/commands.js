@@ -1,6 +1,6 @@
 import { destinations, indexCommands, numberedStar } from './catalogue-search.js';
 
-export function registry(names, { go, mode, experiment, sky, distance, beacon, extra = [] }) {
+export function registry(names, { go, mode, experiment, sky, distance, beacon, extra = [], later = [] }) {
   const destination = entry => ({
     ...entry, label: 'Go to ' + entry.name,
     detail: () => distance?.(entry),
@@ -20,7 +20,7 @@ export function registry(names, { go, mode, experiment, sky, distance, beacon, e
       count = catalog?.items.length;
       const targets = new Map(Array.from(new Set(names), name => [name, { name }]));
       for (const entry of catalog ? destinations(catalog) : []) targets.set(entry.name, entry);
-      search = indexCommands([...commands, ...extra, ...Array.from(targets.values(), destination)]);
+      search = indexCommands([...commands, ...extra, ...later, ...Array.from(targets.values(), destination)]);
     }
     const star = numberedStar(catalog, query) ?? catalog?.lookFurther?.(query);      // (names that are addresses: stars in other galaxies)
     return star ? [destination({ name: star.name, item: star })] : search(query);
