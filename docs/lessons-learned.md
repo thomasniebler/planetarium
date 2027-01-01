@@ -800,3 +800,38 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Brightness follows the height.** A real lamp fades with the square of the distance, so one strength is either useless at 1,000 m or blinding at 20 m. The landing light grows with the height squared, up to 1,200 m, and with the slant at which it meets the ground. That is invented, not a lamp one could buy.
 - **Fly it, do not only stand there.** The test page shows a site that is ready. The way down has its own heights and no site yet: a condition that asked for one kept the light off exactly when it was needed.
 - *Not covered:* the beams throw no shadows and do not light the ship, the rover or water. A real graphics card, a real phone, a headset, frame rates.
+
+## 2027-01-01 · LL-95: A telephone closes the page when memory peaks (Claude)
+
+- **What:** in Würzburg the page vanished on an iPhone: the town showed for a moment, then the whole page was gone. That happened after a night of new effects, none of which had been tried on a telephone.
+- **Measure before blaming.** Counted in headless Chromium with a phone-sized page, a visit takes about the same memory before and after that night: some 740 MB of textures, 105 MB of picture buffers and 600 MB in JavaScript. The new effects were not what filled it. They were still taken off telephones first, because that was quick and safe.
+- **Look at the peak, not only at what stays.** The walls of the real houses and the railings of the bridges are millions of numbers. Collected in ordinary lists, they held the JavaScript heap at about 330 MB while the town was being built, and again later with the bridges. `src/common/growing.js`, a typed array that grows, brought that to about 130 MB and the most at once (objects and typed arrays together) from about 690 to 590 to 620 MB (two runs each, headless Chromium, software rendering). `Float32Array.from(list, function)` on the heights of the globe made another 50 MB of waste; a loop does not.
+- **One run is not a measurement.** The collector decides when garbage goes, so the first run seemed to show that the bridges were the peak. Two runs of each version showed that the houses come first and are larger.
+- **Do differently:** run `tools/bench-memory.mjs` before shipping anything that builds large geometry, and ask for a try on a real telephone before several rounds of effects, not after.
+- *Not covered:* that this was the cause is likely, not proven. Chromium counts memory differently from Safari, and nobody has measured on the iPhone itself. Textures are still the largest part.
+
+## 2027-01-01 · LL-96: The picture stayed coarse because the town was being built (Claude)
+
+- **What:** on a laptop without a graphics card Würzburg looked pixelated and ran well below 60 pictures a second. The page lowered detail after a single window of two seconds below 28, down to 62 % of the resolution, and never went back. The first seconds in a town are always slow: shaders are translated, houses and bridges built. So a few stutters at the start could leave the whole visit coarse.
+- **Do differently:** ask for two slow windows in a row, leave out pictures over 250 ms (something was being made), and come back up after eight quick seconds, at most twice per step so that it does not swing.
+- **Give up what one sees least first.** The far grass, half of the lamps and thinner cover go at 42 pictures a second, resolution only at 28, and then to 85 and 70 % instead of 80 and 62 %.
+- **Software rendering does not tell.** Leaving out the effects of the night changed a picture by 0 to 7 % there, hardly more than chance. What they cost a graphics chip inside a processor is not known.
+- *Not covered:* no measurement on a real laptop. That the loading stutter was what made this one coarse follows from the code, not from figures of that machine (`?fps`).
+
+## 2027-01-01 · LL-97: A settings panel collects everything that had no other place (Claude)
+
+- **What:** the panel had grown to 99 controls, 1,760 pixels high with half of its folders closed. The owner suspected that most were out of date.
+- **Checked one by one against the code, none was dead.** Every one still did something somewhere. But 29 were buttons, most of which start something and several of which were also under Ideas or Search. On the ground only six did anything there: graphics, sound, music, its volume, the map and *Forget me*.
+- **Ask “where does it work”, not only “does it work”.** Each control now has a rule (`src/galaxy/settings.js`) and is shown only where it changes something: at the start 14 controls are in sight in 555 pixels, on the ground six. What starts something moved to the search; nothing was lost.
+- **A duplicate is not always one.** *Go to* looked like the search. But the search leaves the ship and the view from Earth, while the menu steers or turns one's head. It stayed in those two places.
+- **Do differently:** a new button goes to Ideas or Search. A new setting needs a rule, and a test fails if a rule is unused.
+- *Not covered:* a real telephone, a headset, and whether visitors miss anything.
+
+## 2027-01-01 · LL-98: A game controller is a keyboard with two numbers (Claude)
+
+- **What:** the ship steered with the arrows or by dragging only; A and D did nothing in free flight. Now A and D steer, and a controller works everywhere (`src/gamepad.js`).
+- **Buttons press keys.** As with the fingers, a button sends the key of the action. That gave the ship, low flight, landing, walking, the rover and the camera in one file, and no action had to be written twice. Only sticks and triggers needed numbers of their own.
+- **One helm for two pilots.** The pilot among the planets and the one between the stars each had a copy of the steering. `src/solar/helm.js` holds it once, so a stick held at the border of a star system keeps steering.
+- **Two cameras.** The first try turned the camera of the galaxy view while the planets were on screen; they have their own. The unit tests could not notice. Printing the camera's place before and after in the browser did.
+- **Traps:** a button held while the ship lands must not also act on the ground, so every change of mode lets go of everything and waits for a new press. Worn sticks never rest at zero. A browser hides a controller until one of its buttons is pressed, and a press does not count as the click that sound needs. The made-up Escape was called `escape`, so leaving the ship by button did nothing, on the touch screen as well; the review found it, our test had replaced the very function that was wrong.
+- *Not covered:* everything was checked with a simulated controller in headless Chromium. No real one, no Firefox or Safari, and nobody has judged how the sensitivity feels. `padMove` in `universe.js` has the numbers.

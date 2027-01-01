@@ -2,7 +2,7 @@
 // the real streets, tracks and paths; anywhere else herds of the animals that really live in the region. Which individual
 // is where, and whatever anyone says, is made up.
 import { nearestLamps } from '../surface/lamps.js';
-import { HIGH } from '../common/gfx.js';
+import { HIGH, LEAN } from '../common/gfx.js';
 import * as THREE from 'three';
 import { loadWays, along, nearest, heights, lift, forFeet, BRIDGE, TUNNEL } from './ways.js';
 import { createTraffic, Route, dice, PAINTS } from './traffic.js';
@@ -179,7 +179,7 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
       dt = Math.min(dt, 0.1); t += dt; H = ground; wet = waterAt; homeNow = isHome && !!W; town.visible = homeNow; const fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw);
       q = { x: me.x + ox, z: me.z + oz, y: me.y, sx: me.x, sz: me.z, dx: fx, dz: fz, yaw: Math.atan2(fx, fz), driving: speed > 0 || me.driving, fast: Math.abs(speed) };
       if (homeNow) {
-        if (!traffic) build(); if (Math.hypot(q.x - bridgesAt.x, q.z - bridgesAt.z) > 2500) bridge(); if (!settled && Math.hypot(q.x - at.place.start.x, q.z + at.place.start.y) < 4000) { settled = true; settle(); }
+        if (!traffic) build(); if (Math.hypot(q.x - bridgesAt.x, q.z - bridgesAt.z) > (LEAN ? 1200 : 2500)) bridge(); if (!settled && Math.hypot(q.x - at.place.start.x, q.z + at.place.start.y) < 4000) { settled = true; settle(); }
         const look = { x: eye.x + ox, y: eye.y, z: eye.z + oz, dx: gaze?.x ?? fx, dz: gaze?.z ?? fz };
         const blocks = [{ x: q.x, z: q.z, y: q.y, r: me.driving ? 1.6 : 0.5, me: true }]; if (ship) blocks.push({ x: ship.x + ox, z: ship.z + oz, y: ship.y, r: 3 }); for (const o of wrecks.list) blocks.push({ x: o.x, z: o.z, y: o.y, r: BUILT[o.kind].L * 0.35, wreck: true });
         const quick = was ? Math.hypot(q.x - was.x, q.z - was.z) / Math.max(dt, 1e-3) : 0; stride = quick < 12 && !me.driving ? { x: (q.x - was?.x) / dt || 0, z: (q.z - was?.z) / dt || 0 } : { x: 0, z: 0 }; was = { x: q.x, z: q.z };
@@ -274,8 +274,8 @@ export function createLife({ spec, low = false, cloudU = {}, shadows = false, si
   // the lamps that are on: the nearest light their surroundings (lamps.js), of the others one sees only the patch on the ground
   function pools() {
     lit.length = 0; if (day >= 0.5) return; const on = []; for (const s of [...props, ...things]) if (s[0] === 'lamp' && Math.hypot(s[1] - q.x, s[3] - q.z) < 400) { s[2] ??= HW(s[1], s[3]); on.push({ x: s[1], y: s[2] + 4.8, z: s[3] }); }
-    lit.push(...nearestLamps(on, { x: q.x + 12 * q.dx, z: q.z + 12 * q.dz }, low ? 0 : HIGH ? 12 : 7)); const by = new Map(lit.map((l) => [l.lamp, l.k]));
-    for (const l of on) { const k = 1 - (by.get(l) ?? 0); if (k > 0) fleet.put('pool', l.x, l.y - 4.68, l.z, 0, 0, 0, [k, k, k]); }
+    lit.push(...nearestLamps(on, { x: q.x + 12 * q.dx, z: q.z + 12 * q.dz }, low || LEAN ? 0 : (HIGH ? 12 : 7) >> (density > 0.7 ? 0 : 1))); const by = new Map(lit.map((l) => [l.lamp, l.k]));
+    for (const l of on) { const k = LEAN ? 3 : 1 - (by.get(l) ?? 0); if (k > 0) fleet.put('pool', l.x, l.y - 4.68, l.z, 0, 0, 0, [k, k, k]); }
   }
   // a lamp of the map beside or on a bridge, with no street under it, stands on the bridge, just inside the parapet
   function onBridge(l) {

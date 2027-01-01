@@ -2,6 +2,7 @@
 // cloth, rubber and metal from here. In the pistol's space: metres, -z ahead, y up.
 import * as THREE from 'three';
 import { DIR, place } from './glove-skin.js';
+import { LEAN } from '../common/gfx.js';
 import { GLSL_NOISE, patchMaterial } from './noise.js';
 
 // weave: the cloth's grain, as relief and as a little unevenness of colour; rubber: fingertips and palm are coated
@@ -29,7 +30,7 @@ export function createGlove(low) {
   };
   if (typeof Worker !== 'undefined') {
     const w = new Worker(new URL('./glove-worker.js', import.meta.url), { type: 'module' });
-    w.onmessage = (e) => { dress(e.data); w.terminate(); }; w.onerror = (e) => { console.warn('No hand for the laser:', e.message); w.terminate(); }; w.postMessage({ low });
+    w.onmessage = (e) => { dress(e.data); w.terminate(); }; w.onerror = (e) => { console.warn('No hand for the laser:', e.message); w.terminate(); }; w.postMessage({ low: low || LEAN });
   }
   const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...DIR)), metal = new THREE.MeshStandardMaterial({ color: 0x8b8f93, roughness: 0.35, metalness: 0.9 }), band = new THREE.MeshStandardMaterial({ color: 0xb4551c, roughness: 0.6 });
   const ring = (t, profile, mat) => { const m = new THREE.Mesh(new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), low ? 24 : 56), mat); m.position.set(...place(t)); m.quaternion.copy(turn); g.add(m); };

@@ -40,16 +40,18 @@ export async function spaceImage(file, wide = 0) {
   const r = await fetch(BASE + file); if (!r.ok) throw new Error(`${file}: ${r.status}`);
   return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', imageOrientation: 'flipY', ...(wide && { resizeWidth: wide, resizeHeight: wide / 2, resizeQuality: 'high' }) });
 }
+// (a loop: Float32Array.from with a function makes millions of objects on the way)
+const lowered = (h, by) => { const m = new Float32Array(h.length); for (let i = 0; i < m.length; i++) m[i] = h[i] - by; return m; };
 // sharp: the picture twice as wide
 export async function loadGlobe({ sharp = false } = {}) {
   const [[h, land], colour, [cover], clouds] = await Promise.all([numbers('height.bin', GLOBE_W, 2), sharp ? spaceImage('colour-8k.avif').catch(() => picture('colour.jpg')) : picture('colour.jpg'), numbers('cover.bin', COVER_W).catch(() => [null]), spaceImage('clouds.avif').catch(() => null)]);
-  return { width: GLOBE_W, height: GLOBE_H, metres: Float32Array.from(h, (v) => v - 12000), land: Uint8Array.from(land), colour, clouds, coverAt: (lat, lon) => (cover ? COVER_KINDS[coverIndex(cover, lat, lon)] || null : null) };
+  return { width: GLOBE_W, height: GLOBE_H, metres: lowered(h, 12000), land: Uint8Array.from(land), colour, clouds, coverAt: (lat, lon) => (cover ? COVER_KINDS[coverIndex(cover, lat, lon)] || null : null) };
 }
 
 // Mars, the same way: Viking's colours and the heights of the laser altimeter MOLA, m above the areoid (tools/mars)
 export async function loadMars() {
   const base = BASE.replace(/earth\/$/, 'mars/'), [[h], colour] = await Promise.all([numbers('height.bin', GLOBE_W, 1, base), picture('colour.jpg', base)]);
-  return { width: GLOBE_W, height: GLOBE_H, metres: Float32Array.from(h, (v) => v - 10000), colour };
+  return { width: GLOBE_W, height: GLOBE_H, metres: lowered(h, 10000), colour };
 }
 
 // ---- places ------------------------------------------------------------------------------------------------------------

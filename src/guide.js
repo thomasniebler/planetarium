@@ -147,7 +147,7 @@ export function createGuide({ root, host }) {
     get state() { return now && { idea: steps.id, step: now.step, of: now.of, text: now.text, done: !!now.end, ...(now.way && { distM: Math.round(now.way.distM) }) }; },
     update(dt) {
       if (!steps.id || (wait += dt) < 0.3) return; const n = steps.step(steps.over ? {} : host.where(), wait); wait = 0; now = n; root.hidden = !n; if (!n) return;
-      root.classList.toggle('end', !!n.end); put(title, n.title); put(count, n.end ? 'done' : `${n.step} / ${n.of}`); put(text, n.text);
+      root.classList.toggle('end', !!n.end); put(title, n.title); put(count, n.end ? 'done' : `${n.step} / ${n.of}`); put(text, host.words?.(n.text) ?? n.text);
       const w = n.way; way.hidden = !w; if (w) put(way, `${Number.isFinite(w.bearingDeg) ? `${arrowAt(w.bearingDeg)} ` : ''}${farText(w.distM)}`);
       todo = n.end ? ['More ideas', 'ideas'] : n.go; go.hidden = !todo; if (todo) put(go, todo[0]);
     },

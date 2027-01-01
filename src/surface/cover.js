@@ -7,7 +7,7 @@ import { rng, GLSL_NOISE, patchMaterial } from './noise.js';
 import { nearOnly } from './sun-shadow.js';
 import { GRASS_GLSL, ALBEDO } from './terrain.js';
 import { CLOUD_GLSL } from './clouds.js';
-import { HIGH } from '../common/gfx.js';
+import { HIGH, LEAN } from '../common/gfx.js';
 import { boulderGeometry, ROCK_FRAG } from './props.js';
 
 const NT = 128, TEX_M = 0.75, WIDE_M = 3, SHORT = 0.5;       // texels per side, metres per texel: 96 m square; 384 m for the meadow further out
@@ -101,7 +101,7 @@ export function createGrass({ spec, near, ground, windK, cloudU, second = false 
   const group = new THREE.Group(), meshes = [];
   // three belts: thick and fine at one's feet, thinner and coarser further out, and last single broad tufts, so that a slope
   // 50 to 170 m away still has a nap and an uneven edge against the sky instead of looking like clay
-  for (const [n, side, blades, segs, wide, seed] of [[42000, 30, 13, 4, 2.6, 3], [42000, 92, 7, 2, 7, 7], [HIGH ? 140000 : 70000, 320, 5, 1, HIGH ? 22 : 30, 13]]) {
+  for (const [n, side, blades, segs, wide, seed] of [[42000, 30, 13, 4, 2.6, 3], [42000, 92, 7, 2, 7, 7], [HIGH ? 140000 : 70000, 320, 5, 1, HIGH ? 22 : 30, 13]].slice(0, LEAN ? 2 : 3)) {
     const far = side > 100;
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
     patchMaterial(mat, `grass-${side}${sea ? '-sea' : ''}${map ? '-map' : ''}${second ? '-2' : ''}`, {
@@ -157,13 +157,14 @@ export function createGrass({ spec, near, ground, windK, cloudU, second = false 
       sunVis: 'sunVis',
     });
     const mesh = new THREE.Mesh(scatter(tuft(blades, segs), n, side, spec.seed * 5 + seed), mat);
-    mesh.frustumCulled = false; mesh.userData.full = n;
+    mesh.frustumCulled = false; mesh.userData.full = n; mesh.userData.far = far;
     group.add(mesh); meshes.push(mesh);
   }
   return {
     mesh: group,
     update(x, y, z, t) { near.update(x, z); u.uEye.value.set(x, y, z); u.uFoot.value.set(Math.round(x), Math.round(z)); group.position.set(Math.round(x), 0, Math.round(z)); u.uTime.value = t; },
-    setDensity(k) { for (const m of meshes) m.geometry.instanceCount = Math.round(m.userData.full * k); },
+    // (the far belt is the first to go: a million corners for the finest part of the picture)
+    setDensity(k) { for (const m of meshes) { m.geometry.instanceCount = Math.round(m.userData.full * k); if (m.userData.far) m.visible = k > 0.7; } },
     dispose() { for (const m of meshes) { m.geometry.dispose(); m.material.dispose(); } },
   };
 }

@@ -10,10 +10,10 @@
 // Positions are kept in AU (doubles) in the layer's axes: physics (x, y, z) -> (x, z, -y).
 import * as THREE from 'three';
 import { AU_KM } from '../bodies.js';
+import { helm, SHIP_KEYS } from './helm.js';
 import { CRUISE_RATE, CRUISE_BOOST } from '../galaxy/journey.js';
 
 const KM = 1 / AU_KM;
-const TURN_KEYS = { ArrowLeft: [1, 0, 0], ArrowRight: [-1, 0, 0], ArrowUp: [0, 1, 0], ArrowDown: [0, -1, 0], KeyQ: [0, 0, 1], KeyE: [0, 0, -1] };
 const COMPANY = 2000 * KM;     // this close to one of the extras the ship moves along with it
 const SHIPS = 5 * KM;          // this close to another ship one flies carefully
 const MIN_SPEED = 0.03 * KM;   // AU/s: 30 m/s, the final touch-down
@@ -45,7 +45,7 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal, extras
 
   addEventListener('keydown', (e) => {
     if (!st.on || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.ctrlKey || e.metaKey) return;
-    if (e.code in TURN_KEYS || e.code === 'KeyW' || e.code === 'KeyS' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') { keys.add(e.code); e.preventDefault(); }
+    if (SHIP_KEYS.has(e.code)) { keys.add(e.code); e.preventDefault(); }
   }, { signal });
   addEventListener('keyup', (e) => keys.delete(e.code), { signal });
   addEventListener('blur', () => keys.clear(), { signal });
@@ -114,7 +114,7 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal, extras
     place(i, rel, orientation, { throttle = 0, speed = 0 } = {}) {
       st.on = true; st.ref = i; st.rel = [...rel]; quat.copy(orientation); st.throttle = throttle; st.speed = speed; st.aim = -1; st.far = null; st.hold = 0; keys.clear(); altitude(abs(P));
     },
-    leave() { st.on = false; keys.clear(); drag = null; },
+    leave() { st.on = false; helm.clear(); keys.clear(); drag = null; },
     // straight up from a surface: body i, unit vector `upv` (layer axes) from its centre, `km` above the ground
     takeoff(i, upv, km = 2) {
       st.on = true; st.ref = i;
@@ -126,7 +126,7 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal, extras
       quat.setFromRotationMatrix(m.lookAt(new THREE.Vector3(), up, tmp.copy(side).cross(up).cross(up).negate()));
       st.throttle = 0.25; st.speed = MIN_SPEED; st.aim = -1; st.far = null; st.hold = 0;
     },
-    stop() { st.throttle = 0; st.speed = 0; },
+    stop() { helm.clear(); st.throttle = 0; st.speed = 0; },
     aimAt(i, hold = 0) { st.aim = i; st.far = null; st.hold = hold; },
     aimFar(getter, gap = 0) { st.aim = -1; st.far = getter; st.hold = 0; st.gap = gap; },
     others: () => [],
@@ -157,13 +157,11 @@ export function createPilot({ sim, bodies, camera, dom, landable, signal, extras
     },
     update(dt) {
       if (!st.on) return null;
-      const swing = 0.9 * dt, low = surf?.low?.on && st.nearest === surf.body && st.ref === surf.body && alive(st.ref); st.hands += dt;
-      if (!low) for (const code of keys) {
-        const t = TURN_KEYS[code];
-        if (t) { st.hands = 0; turn(t[0] * swing, t[1] * swing, t[2] * swing * 1.3); if (t[0] || t[1]) { st.aim = -1; st.far = null; st.hold = 0; } }
-      }
-      if (keys.has('KeyW')) st.throttle = Math.min(1, st.throttle + 0.8 * dt);
-      if (keys.has('KeyS')) st.throttle = Math.max(-0.3, st.throttle - 0.8 * dt);
+      const low = surf?.low?.on && st.nearest === surf.body && st.ref === surf.body && alive(st.ref); st.hands += dt;
+      if (low) helm.clear();       // (down here src/game/lowflight.js has the stick)
+      const t = low ? null : helm.turn(keys, dt), push = helm.throttle(keys);
+      if (t) { st.hands = 0; turn(...t); if (t[0] || t[1]) { st.aim = -1; st.far = null; st.hold = 0; } }
+      if (push) st.throttle = Math.max(-0.3, Math.min(1, st.throttle + 0.8 * push * dt));
       st.boost = keys.has('ShiftLeft') || keys.has('ShiftRight');
       if (low) { const to = surf.low.fly(dt, Math.max(0, st.throttle), st.boost); for (let k = 0; k < 3; k++) st.rel[k] = to.rel[k]; quat.copy(to.quat); st.speed = to.speed; altitude(abs(P)); return null; }
       if (!alive(st.ref)) { abs(P); st.ref = -1; rebase(P); } // the body we moved with is gone (-1: rebase must not return early)

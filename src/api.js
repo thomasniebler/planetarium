@@ -19,6 +19,7 @@ import { research } from './solar/research-client.js';
 //   planetarium.byHand(true)       → land the ship yourself: possible once the ship heads for a landing site (some kilometres up); from about 130 m on it is yours. false: back to the autopilot
 //   planetarium.steer({ x, y, thrust, turn, seconds }) → then: lean right / forwards (-1..1), engine (0..1); { auto: true, seconds: 60 } lets a few lines of code do it.
 //                                    where().lander has { heightM, sinkMs, driftMs, fuel (0..1), offM, thrust, bumps } meanwhile, where().landings the best so far on every world
+//                                    In the free flight of the ship: x to the right, y nose up, turn 1 or -1 rolls (throttle(v) sets the speed).
 //   planetarium.lowFlight(true, { holdM: 60 }) → fly close above the ground like an aeroplane (below about 1400 m, or as soon as the ship gets there), here 60 m above every hill;
 //                                    lowFlight(true, { body: 'Mars', lat: -9, lon: -70, headingDeg: 90, heightM: 300 }) starts there at once (Earth, Mars and the other mapped worlds; day: true puts the clock forward to daylight);
 //                                    lowFlight(false) ends it, lowFlight() tells { heightM, speedMs, topMs, followM, climb, bank, pullUp, metres } (also in where().lowFlight), or null.

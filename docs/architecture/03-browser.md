@@ -6,7 +6,7 @@
 flowchart TB
   PERSON(["Visitor / script"])
   subgraph B["Container · Browser client"]
-    INPUT["Component · UI and command API<br/>commands.js · manual.js · touch.js · api.js"]
+    INPUT["Component · UI and command API<br/>commands.js · galaxy/settings.js · manual.js · touch.js · gamepad.js · api.js"]
     START["Component · Startup<br/>galaxy/startup.js"]
     ROOT["Component · Scene orchestrator<br/>galaxy/universe.js<br/>Mode, frame loop, camera and transition ownership"]
     SKY["Component · Astronomical layers<br/>realsky · cosmos · blackhole · galaxyviews"]
@@ -52,6 +52,34 @@ stateDiagram-v2
 The state chart is a conceptual view of mode/transition ownership, not a literal state-machine API. The Solar layer uses its own precise coordinates/camera; the orchestrator shares the renderer and reconciles ownership. Ground preparation is asynchronous and mode transitions cancel pending landings.
 
 Sources: [orchestrator](../../src/galaxy/universe.js), [Solar](../../src/solar/system.js), [clocks](../../src/galaxy/clocks.js), [startup](../../src/galaxy/startup.js), [API](../../src/api.js), [graphics](../../src/common/gfx.js).
+
+## Controls
+
+```mermaid
+flowchart LR
+  KEY["Keyboard"] --> H["Key handlers<br/>universe · surface · pilots"]
+  TOUCH["touch.js<br/>buttons"] -->|"key events"| H
+  PAD["gamepad.js<br/>buttons, polled per picture"] -->|"key events"| H
+  PAD -->|"sticks, triggers"| M["universe.js · padMove"]
+  M --> HELM["solar/helm.js"]
+  M --> G["Ground · low flight · lander · camera"]
+  H --> HELM
+  API["api.js · steer"] --> HELM
+  HELM --> P["solar/pilot.js<br/>among planets"] & S["galaxy/spaceship.js<br/>between stars"]
+```
+
+An action is written once, where its key is handled; fingers and controllers press that key. `whatNow()` in the orchestrator says what is possible at the moment, and both `buttonsFor()` tables turn that into buttons. The helm belongs to both pilots, so a stick keeps steering across the border of a star system.
+
+## Settings follow the place
+
+```mermaid
+flowchart LR
+  F["Frame loop<br/>universe.js"] -->|"state: ground, earth, ship, drive, far …"| S["settings.js<br/>one rule per control"]
+  S -->|"show / hide on change"| G["Panel (lil-gui)"]
+  A["Actions"] --> Q["Search · Ideas"]
+```
+
+A new control is added through `only(rule, control)`, with the rule in `SHOWN`. A button that starts something goes to the search (`extra` in `installCommands`), not to the panel. Meteor showers and the satellite swarm hide their own details while they are off.
 
 ## Frontier lifecycle
 

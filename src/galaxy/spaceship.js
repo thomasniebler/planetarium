@@ -13,11 +13,11 @@
 import { flightYears } from './clocks.js';
 import * as THREE from 'three';
 import { cruiseSpeed } from './journey.js';
+import { helm, SHIP_KEYS } from '../solar/helm.js';
 import { BETA_MAX, LY_KPC, G_LY, rocketStep } from './skymath.js';
 
 const PHI_MAX = Math.atanh(BETA_MAX), PHI_ENGINE = 17, WARP_MAX = 9;
 // // warp: up to a billion times the speed of light
-const TURN_KEYS = { ArrowLeft: [1, 0, 0], ArrowRight: [-1, 0, 0], ArrowUp: [0, 1, 0], ArrowDown: [0, -1, 0], KeyQ: [0, 0, 1], KeyE: [0, 0, -1] };
 
 export function createShip({ camera, dom, state }) {
   // state: { on, drive: 'cruise' | 'sublight' | 'engine' | 'warp', lapseExp, relativity, fov, cruiseLimit(pos, target, boost) → kpc/s }
@@ -33,7 +33,7 @@ export function createShip({ camera, dom, state }) {
 
   addEventListener('keydown', (e) => {
     if (!state.on || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.ctrlKey || e.metaKey) return;
-    if (e.code in TURN_KEYS || e.code === 'KeyW' || e.code === 'KeyS' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') { keys.add(e.code); e.preventDefault(); }
+    if (SHIP_KEYS.has(e.code)) { keys.add(e.code); e.preventDefault(); }
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
@@ -72,38 +72,32 @@ export function createShip({ camera, dom, state }) {
     pos, quat, ship,
     // carry: throttle and cruise speed, handed over from the planets' pilot
     enter(p, orientation, { throttle: th = 0, speed: sp = 0 } = {}) { pos.copy(p); quat.copy(orientation); Object.assign(ship, { phi: 0, warp: 0, coordinateYears: 0, shipYears: 0, earthYears: 0, travelled: 0, thrust: 0, wheelThrust: 0, throttle: th, speed: sp }); aim = null; if (!th) keys.clear(); },
-    leave() { keys.clear(); drag = null; aim = null; },
-    stop() { ship.phi = 0; ship.warp = 0; ship.thrust = 0; ship.wheelThrust = 0; ship.throttle = 0; ship.speed = 0; },
+    leave() { helm.clear(); keys.clear(); drag = null; aim = null; },
+    stop() { helm.clear(); ship.phi = 0; ship.warp = 0; ship.thrust = 0; ship.wheelThrust = 0; ship.throttle = 0; ship.speed = 0; },
     setDrive(d) { state.drive = d; this.stop(); },
     aimAt(getter) { aim = getter; },
     get aiming() { return aim; },
     keys, // see pilot.js
     forward: (out) => out.set(0, 0, -1).applyQuaternion(quat),
     update(dt) {
-      const rate = 0.9 * dt; ship.hands += dt;
-      for (const code of keys) {
-        const t = TURN_KEYS[code];
-        if (t) { turn(t[0] * rate, t[1] * rate, t[2] * rate * 1.3); if (t[0] || t[1]) { aim = null; ship.hands = 0; } }
-      }
+      ship.hands += dt;
+      const t = helm.turn(keys, dt), push = helm.throttle(keys);
+      if (t) { turn(...t); if (t[0] || t[1]) { aim = null; ship.hands = 0; } }
       const years = flightYears(dt, state);
       ship.coordinateYears += years; // Includes waiting and any time left after braking to rest.
       let step = null;   // under thrust: distance and clocks integrated over the changing speed
       if (state.drive === 'engine') {
         // constant proper acceleration: dφ = a dτ / c, with dτ = dt / γ. Integrated exactly over the step:
         // sinh φ grows linearly in Earth time (the textbook "relativistic rocket").
-        ship.thrust = keys.has('KeyW') ? 1 : keys.has('KeyS') ? -1 : ship.wheelThrust;
+        ship.thrust = Math.abs(push) > 0.2 ? Math.sign(push) : ship.wheelThrust;
         if (ship.thrust) {
           step = rocketStep(ship.phi, ship.thrust * (state.thrustG ?? 1) * G_LY, years, PHI_ENGINE);
           ship.phi = step.phi;
           if (ship.phi === 0 && ship.thrust < 0) ship.wheelThrust = 0;
         }
       } else if (state.drive === 'cruise') {
-        if (keys.has('KeyW')) cruiseThrottle(0.8 * dt);
-        if (keys.has('KeyS')) cruiseThrottle(-0.8 * dt);
-      } else {
-        if (keys.has('KeyW')) throttle(dt);
-        if (keys.has('KeyS')) throttle(-dt);
-      }
+        if (push) cruiseThrottle(0.8 * push * dt);
+      } else if (push) throttle(push * dt);
       if (aim) { // swing the nose round to the target, keeping the current "up" as far as possible
         const target = aim(v);
         if (target.distanceToSquared(pos) > 0) {

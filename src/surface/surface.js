@@ -13,7 +13,8 @@ import { createCraft, pushOut } from './gliders.js';
 import { rockGeometry, boulderGeometry, rockMaterial, rockMaterialHQ, rockUniforms, createPlatform, createClouds,
   createPlaza, PLATFORM_R, GATE } from './props.js';
 import { atmosphereParams, mixAtmosphere, atmosphereUniforms, applyAtmosphere, skyRadianceJS, sunAtGroundJS, gloom, acesToSRGB, CHEAP_ACES_OK } from './atmosphere.js';
-import { HIGH, query } from '../common/gfx.js';
+import { HIGH, LEAN, TOUCH, query } from '../common/gfx.js';
+import { createPace } from '../common/performance.js';
 import { createPost } from './post.js';
 import { createSun } from './sun-shadow.js';
 import { groundTextures } from './groundtex.js';
@@ -83,7 +84,11 @@ const JUMP_V = 2.5;         // m/s take-off speed, same legs on every world
 const MAX_APEX_T = 5;       // s: longer hops get the "courtesy thrusters" so Phobos/Ceres stay playable
 const STEADY = query.get('steady') !== '0';           // ?steady=0: every picture by itself, to compare (steady.js)
 // steps down on slow machines: share of the grass and stones, share of the resolution
-const DETAIL_STEPS = [{ cover: 1, scale: 1 }, { cover: 0.6, scale: 1 }, { cover: 0.4, scale: 0.8 }, { cover: 0.25, scale: 0.62 }];
+// cover: share of the grass, stones and trees; scale: share of the resolution, last of all, as a coarse picture is what one sees first
+const DETAIL_STEPS = [{ cover: 1, scale: 1 }, { cover: 0.6, scale: 1 }, { cover: 0.4, scale: 0.85 }, { cover: 0.25, scale: 0.7 }];
+// ms per picture that are too slow for a step. Thinner grass from about 42 pictures a second, a coarser picture only from 28. A
+// telephone that saves its battery is held at 30 by the system, so there nothing happens above 28
+const TOO_SLOW = [TOUCH ? 36 : 24, 36, 36];
 const THINK = { come: 'are glad to see you.', calm: 'have no fixed opinion of you.', away: 'turn their backs on you.', apart: 'keep their distance from you.' };
 const RUN = 4 / 1.4;        // running is this much faster than walking
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -187,7 +192,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     fireCD: 0, recoil: 0, inventory: [], items: [], done: new Set(), day: 1, sayCD: {}, panel: '', panelT: 0,
     fall: 0, flash: 0, dive: 0, spawn: new THREE.Vector3(), swimming: false, swimSaid: false, scorch: 0, shipZaps: 0,
     tally: { creatures: 0, sages: 0, buildings: 0, rocks: 0, trees: 0, celestial: 0, stars: 0 },
-    detail: 0, slow: 0, slowN: 0, talkN: 0, hint: '', ctrl: null,
+    detail: 0, talkN: 0, hint: '', ctrl: null,
   };
   tube = createTube({ renderer, scene, camera, sun, S, low: LOW, layer: AFTER, straight: [sky.group, beam.group, beam.impact] });      // Würzburg, rolled up
   const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), ray = new THREE.Ray();
@@ -1046,14 +1051,14 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   }
   // once a second: into a town or out of it. The picture of the surroundings is only made anew when one could see the difference
   function soilNow() {
-    if (LOW || !S.soil) return; const to = soilHere(); let off = 0; for (let c = 0; c < 3; c++) { S.soil[c] += (to[c] - S.soil[c]) * 0.35; off = Math.max(off, Math.abs(S.soil[c] - (S.soilLit?.[c] ?? S.soil[c]))); }
+    if (LOW || LEAN || !S.soil) return; const to = soilHere(); let off = 0; for (let c = 0; c < 3; c++) { S.soil[c] += (to[c] - S.soil[c]) * 0.35; off = Math.max(off, Math.abs(S.soil[c] - (S.soilLit?.[c] ?? S.soil[c]))); }
     if (!S.soilLit) S.soilLit = S.soil.slice(); else if (off > 0.02) { S.soilLit = S.soil.slice(); buildEnvironment(); }
   }
   // In the dark: the ship's landing light, bright enough for the height one is at, later its floodlight over the landing site;
   // and a small lamp on the helmet, where no other light is near. All of it goes on and off by itself
   const flood = { at: new THREE.Vector3(), dir: new THREE.Vector3(), rim: 0.45, power: 0 }, own = { at: new THREE.Vector3(), dir: new THREE.Vector3(), rim: 0.8, power: 0 };
   function ownLights() {
-    flood.power = own.power = lampHere.own = 0; const dark = 1 - smooth(0.05, 0.35, S.day ?? 1); if (LOW || !dark || !S.hf || S.spec.kind === 'gas' || S.ecl) return [];
+    flood.power = own.power = lampHere.own = 0; const dark = 1 - smooth(0.05, 0.35, S.day ?? 1); if (LOW || LEAN || !dark || !S.hf || S.spec.kind === 'gas' || S.ecl) return [];
     const c = camera.position, up = descent.flying ? descent.alt : c.y - Math.max(S.hf.H(c.x, c.z), S.hf.water === null ? -1e9 : waterAt(c.x, c.z)); own.at.copy(c); camera.getWorldDirection(own.dir);
     if (up > 4 && !car.driving) { own.dir.y -= 0.7; own.dir.normalize(); own.rim = 0.55; own.power = dark * 0.15 * (6 + 5 * own.dir.y) * (up * up + 90) * (1 - smooth(1200, 2500, up)); }
     else if (!car.driving && S.spec.kind !== 'city') { own.at.y += 0.15; own.dir.y -= 0.12; own.dir.normalize(); own.rim = 0.8; own.power = 3.2 * dark * (1 - Math.min(1, lampHere.v * 12)); lampHere.own = 0.04 * own.power; }
@@ -1668,24 +1673,21 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     return (run ? 1.4 * RUN : 1.4) * k * (S.swimming ? 0.5 : 1);
   }
 
-  // Too slow for this machine? After two seconds in a row below about 28 pictures a second, take the next step down.
-  // It stays there for the visit, also on other worlds: going back up would only start the stutter again.
+  // Too slow for this machine? Then less detail, and more again when there is time for it (createPace)
+  const pace = createPace({ limits: TOO_SLOW });
   function watchSpeed(dt) {
-    if (LOW || S.t < 2 || S.detail >= DETAIL_STEPS.length - 1) return;
-    S.slow += dt; S.slowN++;
-    if (S.slow < 2) return;
-    if (S.slow / S.slowN > 0.036) setDetail(S.detail + 1);
-    S.slow = S.slowN = 0;
+    if (LOW || S.t < 2) return; const way = pace.tick(dt * 1000, S.detail); if (way) setDetail(S.detail - way);
   }
   function setDetail(k) {
     S.detail = Math.max(0, Math.min(DETAIL_STEPS.length - 1, k)); if (env) env.relief.value = S.detail ? 0 : 1;
     for (const k of S.world?.skins ?? []) k.cover?.setDensity(DETAIL_STEPS[S.detail].cover); S.world?.trees?.setDensity?.(DETAIL_STEPS[S.detail].cover); S.world?.planted?.forEach((r) => r.setDensity(DETAIL_STEPS[S.detail].cover)); S.world?.life?.setDensity(DETAIL_STEPS[S.detail].cover);
   }
 
-  function update(dt) {
+  // took: seconds the last picture really took; dt may be cut short so that nothing jumps
+  function update(dt, took = dt) {
     if (!S.active) return null;
     travel();
-    watchSpeed(dt);
+    watchSpeed(took);
     dt = Math.min(0.1, Math.max(0, dt));
     S.t += dt;
     S.fireCD -= dt;
@@ -2022,6 +2024,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       if (car.here && car.dist(S.pos) > 7) keys.push('V call the rover');
     }
     const to = shipWay(), away = to.m > 60 && !S.incoming; if (away) keys.push('B call the ship'); else if (!car.driving) keys.push('T take off'); if (tube.on || tube.possible) keys.push(tube.on ? 'U unroll Würzburg' : 'U roll up Würzburg'); if (s.kind !== 'gas' && s.kind !== 'city') keys.push('N high mountains'); keys.push('K map scale', '? every key');
+    const pad = hud?.pad?.(); if (pad) keys.splice(0, keys.length, ...(S.hint ? [`<b>${pad.words(S.hint)}</b>`] : []), S.hint.startsWith('E:') ? pad.help.replace(/ · X: [^·]+(?= ·)/, '') : pad.help);
     const at = here(), top = summitWay(), signs = towns(), arrow = (left) => '↑↖←↙↓↘→↗'[(Math.round(left / (Math.PI / 4)) + 8) % 8];
     const ms = (s.missions || []).map((m) => `${S.done.has(m.id) ? '&#10003;' : '&#9744;'} ${m.text}`).join('<br>');
     const html = `<b>${s.name}</b>${s.host ? ` · ${s.host}` : ''}<br>`
