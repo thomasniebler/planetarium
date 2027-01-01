@@ -1683,10 +1683,11 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     for (const k of S.world?.skins ?? []) k.cover?.setDensity(DETAIL_STEPS[S.detail].cover); S.world?.trees?.setDensity?.(DETAIL_STEPS[S.detail].cover); S.world?.planted?.forEach((r) => r.setDensity(DETAIL_STEPS[S.detail].cover)); S.world?.life?.setDensity(DETAIL_STEPS[S.detail].cover);
   }
 
-  function update(dt) {
+  // took: seconds the last picture really took; dt may be cut short so that nothing jumps
+  function update(dt, took = dt) {
     if (!S.active) return null;
     travel();
-    watchSpeed(dt);
+    watchSpeed(took);
     dt = Math.min(0.1, Math.max(0, dt));
     S.t += dt;
     S.fireCD -= dt;
