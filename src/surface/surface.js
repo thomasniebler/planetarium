@@ -142,7 +142,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   const atmoU = atmosphereUniforms();
   // close-up textures of the ground and the clouds (normal quality only)
   const clouds = LOW ? null : createCloudSky(renderer, atmoU, cloudSize), cloudU = clouds?.uniforms ?? {};
-  const env = LOW ? null : { tex: groundTextures(renderer, texSize), relief: { value: 1 }, cloudU };
+  const env = LOW ? null : { tex: groundTextures(renderer, LEAN ? Math.min(256, texSize) : texSize), relief: { value: 1 }, cloudU };
   const sky = createSky(LOW, atmoU, cloudU);
   let post = null;
   scene.add(sky.group);

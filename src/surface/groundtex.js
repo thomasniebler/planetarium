@@ -10,6 +10,7 @@
 // against its own mean (0.5 = the same; the world's colour is multiplied in), b = height, a = roughness. Until it is there: no change, and quite rough.
 import * as THREE from 'three';
 import { GLSL_NOISE } from './noise.js';
+import { LEAN, handOver } from '../common/gfx.js';
 
 // Everything below repeats exactly after one tile: lattice coordinates are taken modulo the number of cells per tile.
 const TILE_NOISE = /* glsl */`
@@ -165,15 +166,16 @@ export function groundTextures(renderer, size = 1024) {
   const plain = new THREE.DataTexture(new Uint8Array([128, 128, 255, 217]), 1, 1); plain.needsUpdate = true;
   const u = Object.fromEntries(Object.entries({ ...set, regolith: set.stones, scree: set.stones, snow: set.sand, strata: set.rock, basalt: set.rock, granite: set.rock, leaves: set.turf, needles: set.turf, straw: set.turf, lichen: set.rock, clay: set.sand })
     .flatMap(([k, value]) => [[k, { value }], [`${k}-c`, { value: plain }]])), asked = new Set();
-  // First the scan at 1K, so that there is soon something to see, then the same at 2K. All devices get both; but a 2K scan
+  // First the scan at 1K, so that there is soon something to see, then the same at 2K. Telephones on Standard stay with the first (gfx.js, LEAN); but a 2K scan
   // takes 22 MB on the graphics card, so only the latest SHARP of them stay, and worlds left behind go back to 1K.
   const load = (file) => new Promise((done, fail) => new THREE.ImageLoader().load(`${import.meta.env.BASE_URL}surface/${file}.avif`, (img) => {
-    const t = new THREE.Texture(img);
+    const t = handOver(new THREE.Texture(img));
     Object.assign(t, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: aniso, needsUpdate: true });
     (img.decode?.() ?? Promise.resolve()).catch(() => {}).then(() => done(t));       // (unpacked beside the page, not in the middle of a frame)
   }, undefined, fail));
   const plan = sharpList(SHARP), small = {};
   const sharpen = (name) => {
+    if (LEAN) return;            // (nine of them are 200 MB)
     const { now, drop } = plan.want(name);
     for (const old of drop) if (u[old].value !== small[old] && small[old]) { const t = u[old].value; u[old].value = small[old]; t.dispose(); }
     if (now) load(`${name}-2k`).then((t) => { if (plan.has(name) && u[name].value === small[name]) u[name].value = t; else t.dispose(); }, () => plan.lost(name));      // (no longer wanted, or another request was quicker)

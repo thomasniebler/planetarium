@@ -8,6 +8,7 @@ import { CLOUD_GLSL } from './clouds.js';
 import { ZONES } from './zones.js';
 import { SPECIES, lowTrees } from './vegetation.js';
 import { createCells } from './travel.js';
+import { handOver } from '../common/gfx.js';
 
 const NEAR = 95;           // m up to which trees are drawn in full
 
@@ -20,7 +21,7 @@ function foliage() {
   atlas = new THREE.Texture(c);
   Object.assign(atlas, { colorSpace: THREE.SRGBColorSpace, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 4 });
   atlas.needsUpdate = true;
-  new THREE.ImageLoader().load(`${import.meta.env?.BASE_URL ?? '/'}surface/foliage.webp`, (img) => { atlas.dispose(); atlas.image = img; atlas.needsUpdate = true; });
+  new THREE.ImageLoader().load(`${import.meta.env?.BASE_URL ?? '/'}surface/foliage.webp`, (img) => { atlas.dispose(); atlas.image = img; handOver(atlas); atlas.needsUpdate = true; });
   return atlas;
 }
 const FIELD = { oak: [0, 0.5], ash: [0.25, 0.5], aspen: [0.5, 0.5], needle: [0.75, 0.5], barkOak: [0, 0], barkPine: [0.25, 0], barkBirch: [0.5, 0], frond: [0.75, 0] };

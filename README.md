@@ -261,6 +261,7 @@ or dwarf planet – and on to other stars and land on their planets too.
   the laser and the cargo case are in `ship.js`. The weather, like the plants, is made up; which kinds of cloud there can be follows from the
   air. When a computer falls below about 42 frames per second the page thins out grass and stones and leaves out the far grass; only below 28 does it lower the resolution of the scene, in two more steps. Once it runs close to 60 again, the detail comes back.
   `?quality=low` (automatic without a graphics card) keeps the simple version.
+  Phones and tablets on Standard use smaller pictures; `?graphics=high` has the full ones. If the browser closed the page on the ground, the next start uses the simple version for a week and offers *Full graphics again*.
 - **Water** (`src/surface/waves.js`, `terrain.js`): a shared crest-shaped wave spectrum drives geometry and reflections at the local
   gravity, with calm lakes, stronger open-ocean swell, shore foam, capillary ripples and depth-dependent light attenuation.
   The surface reflects the analytic sky and clouds, not the actual surrounding geometry. The approximation is local; it does not simulate

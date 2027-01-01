@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { EQ2SCENE, eqDir, temperatureFromBV, apparentMag, aberrateView, PC_LY, RAD } from './skymath.js';
 import { REL_GLSL, relUniforms } from './relativity.js';
 import { HDR } from '../common/picture.js';
+import { handOver } from '../common/gfx.js';
 
 const PC = 1e-3; // one parsec in scene units (kpc)
 const ASSETS = `${import.meta.env?.BASE_URL ?? '/'}sky/`;
@@ -292,7 +293,7 @@ export async function createRealSky({ scene, camera, labelRoot, low = false, onP
   scene.add(dome);
   loader.load(`${ASSETS}milkyway.jpg`, (t) => {
     // the longitude wraps inside one triangle row, so no mip-maps (they would draw a seam at RA 12h)
-    t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping;
+    t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping; handOver(t);
     dome.material.uniforms.map.value = t;
   });
 

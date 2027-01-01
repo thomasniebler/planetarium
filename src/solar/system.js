@@ -25,7 +25,7 @@ import { facing, towards, turnAt } from './spin.js';
 import { planetOf } from './globemap.js';
 import { loadGlobe, loadMars, spaceImage } from '../earth/data.js';
 import { marsIn } from './terraform.js';
-import { HIGH } from '../common/gfx.js';
+import { HIGH, LEAN, handOver } from '../common/gfx.js';
 import { airFrom, airShell, airUniforms, patchAir } from './air.js';
 import { CLOUD_SCALE, cloudUniforms, earthUniforms, patchClouds, patchEarth } from './earthlook.js';
 import { createGiants, GIANTS, giantUniforms, isGiant, MOONS, patchGiant } from './giants.js';
@@ -231,11 +231,11 @@ export function createSolarSystem({ renderer, gui, only = (rule, c) => c, labelR
   // the slopes and the lights of the Earth come when they come: it is there without them
   function spaceMaps(u) {
     const take = (t, on) => (map) => { u[t].value = map; u[on].value = 1; };
-    spacePicture(HIGH ? 'slopes-8k.avif' : 'slopes.avif', LOW ? 2048 : 0).then(take('tSlope', 'uHasSlope')).catch((e) => console.warn('No slopes for the Earth:', e));
-    spacePicture('lights.avif', LOW ? 2048 : 0).then(take('tLights', 'uHasLights')).catch((e) => console.warn('No lights for the Earth:', e));
+    spacePicture(HIGH ? 'slopes-8k.avif' : 'slopes.avif', LOW || LEAN ? 2048 : 0).then(take('tSlope', 'uHasSlope')).catch((e) => console.warn('No slopes for the Earth:', e));
+    spacePicture('lights.avif', LOW || LEAN ? 2048 : 0).then(take('tLights', 'uHasLights')).catch((e) => console.warn('No lights for the Earth:', e));
   }
   const spacePicture = async (file, fit) => {
-    const t = new THREE.Texture(await spaceImage(file, fit)); return Object.assign(t, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, flipY: false, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()), needsUpdate: true });
+    const t = handOver(new THREE.Texture(await spaceImage(file, fit))); return Object.assign(t, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, flipY: false, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()), needsUpdate: true });
   };
 
   // Paint one body's textures per frame so the page never freezes (matters a lot on CPU rendering).
@@ -246,7 +246,7 @@ export function createSolarSystem({ renderer, gui, only = (rule, c) => c, labelR
     const [b] = bakeQueue.splice(next, 1), def = b.def;
     if (hasMap(def) && worlds.small(def.name)) { mapWorld(b); return; }
     if (isGiant(def) && giants.small(def.name)) { mapGiant(b); return; }
-    const tex = bake(def.tex in TEX ? def : { ...def, tex: 'grayrock' }, (sim.isMoon[b.i] || def.dwarf ? 1024 : b.i === EARTH ? (HIGH ? 8192 : 4096) : b.i === MARS ? 4096 : 2048) * TEX_SCALE, b.i === EARTH ? { flat: true, clouds: 4096 * TEX_SCALE } : {});
+    const tex = bake(def.tex in TEX ? def : { ...def, tex: 'grayrock' }, (sim.isMoon[b.i] || def.dwarf ? 1024 : b.i === EARTH ? (HIGH ? 8192 : LEAN ? 2048 : 4096) : b.i === MARS ? (LEAN ? 2048 : 4096) : LEAN ? 1024 : 2048) * TEX_SCALE, b.i === EARTH ? { flat: true, clouds: (LEAN ? 2048 : 4096) * TEX_SCALE } : {});
     const mat = new THREE.MeshStandardMaterial({ map: tex.map, metalness: 0, roughness: 1 });
     if (tex.normalMap) mat.normalMap = tex.normalMap;
     // roughness lives in the albedo texture's alpha channel (shiny oceans, matte land)

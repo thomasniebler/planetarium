@@ -2,6 +2,7 @@
 // footprint, height, eaves and roof come from Bavaria's official 3D buildings; elsewhere from Overture Maps / OpenStreetMap, with
 // heights estimated from the size where they are missing and a roof pitch made up. Colours and windows are always made up.
 import * as THREE from 'three';
+import { LEAN } from '../common/gfx.js';
 import { GLSL_NOISE, patchMaterial, hash } from '../surface/noise.js';
 import { CLOUD_GLSL } from '../surface/clouds.js';
 import { fineMaterial, findCores, sortOf, hipped, OLD, HOME, FLATS, DORMER, STACK, PALACE } from './facade.js';
@@ -70,7 +71,7 @@ function shapes() {
 // near: up to which distance the surveyed shapes are drawn, m; far: how far (cx, cz) is from (x, z) (in the tube, surface/tube.js, there is a shorter way round)
 export function createTown({ at, H, low, cloudU = {}, seed = 1, walls = null, x = 0, z = 0, near = 1000, far = (cx, cz, x, z) => Math.hypot(cx - x, cz - z) }) {
   const group = new THREE.Group(), geo = shapes(), [wallM, roofM] = ['wall', 'roof'].map((k) => (walls ? fineMaterial(k, cloudU, walls) : material(k, low, null, cloudU)));
-  const reach = low ? 3500 : 9000, fine = low ? 1200 : 4500, trims = walls ? 700 : 0, true_ = walls ? near : 0, chunks = new Map(), grid = new Map(), taken = new Set(); let list = [], job = null, look = 0;
+  const reach = low ? 3500 : LEAN ? 6000 : 9000, fine = low ? 1200 : LEAN ? 2200 : 4500, trims = walls ? 700 : 0, true_ = walls ? near : 0, chunks = new Map(), grid = new Map(), taken = new Set(); let list = [], job = null, look = 0;
   const [realWall, realRoof] = walls ? ['wall', 'roof'].map((k) => fineMaterial(k, cloudU, walls, true)) : [], cores = [], solid = new Map();
   // the houses that are known by now, dealt out to the squares they stand in
   function take(id, houses) {

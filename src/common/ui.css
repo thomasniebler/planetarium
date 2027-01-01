@@ -861,3 +861,9 @@ body.ship :is(#top .sub, .facts td:first-child, #help) { color: var(--ink); text
   body.touch[data-touch=space]:has(#eclipse-card:not([hidden], .ground)) :is(#touch, #table-buttons, #event) { display: none; }
   body.touch:has(#slowlight:not([hidden])) #top .sub { max-width: max(284px, 34vw - 20px); }
 }
+
+/* after the browser closed the page on the ground (mishap.js) */
+#mishap { position: fixed; z-index: 40; left: 50%; top: calc(64px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); box-sizing: border-box; width: min(380px, calc(100vw - 24px)); padding: 12px 14px; color: var(--ink, #e8eefc); background: #0d1526f2; border: 1px solid #ffffff2e; border-radius: 12px; font-size: 14px; }
+#mishap p { margin: 0 0 10px; line-height: 1.4; }
+#mishap div { display: flex; flex-wrap: wrap; gap: 8px; }
+#mishap button { min-height: 40px; padding: 0 12px; color: inherit; background: #ffffff1a; border: 1px solid #ffffff33; border-radius: 8px; font: inherit; cursor: pointer; }
