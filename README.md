@@ -217,7 +217,7 @@ or dwarf planet – and on to other stars and land on their planets too.
 - **Belts and moons of other stars** are invented, seeded by the star, and labelled so. Measured (ALMA) are the outer belts of
   [Fomalhaut](https://arxiv.org/abs/1705.05867), [ε Eridani](https://arxiv.org/abs/2610.00462), [τ Ceti](https://arxiv.org/abs/1607.02513), [HR 8799](https://arxiv.org/abs/1603.04853),
   [Vega](https://arxiv.org/abs/2006.16257), [β Pictoris](https://arxiv.org/abs/1902.04081), [AU Microscopii](https://arxiv.org/abs/1904.00027), [61 Virginis](https://arxiv.org/abs/1705.01944), [HD 10647](https://arxiv.org/abs/2106.05975), [HD 206893](https://arxiv.org/abs/2101.08849) and [HD 95086](https://arxiv.org/abs/1709.10129); their tilt follows the planets here, not the measurement.
-- **Ship inside a star system** (F near the planets, or T next to the ship on a surface): W/S or the wheel is the throttle, drag or the arrows steer,
+- **Ship inside a star system** (F near the planets, or T next to the ship on a surface): W/S or the wheel is the throttle, A/D, the arrows or dragging steer, Q/E roll,
   clicking a name turns the nose towards it, L lands on the nearest body, X stops, Space fires the laser, Esc leaves the ship.
   The drive is a *cruise drive, not physics*: its top speed is your height above the nearest surface per second (×8 with Shift), so
   Earth to Mars takes about 20 seconds and every approach slows down by itself. Sizes are true (magnification 1) while you fly,
@@ -370,6 +370,10 @@ or dwarf planet – and on to other stars and land on their planets too.
 `src/touch.js`: a thumb stick, a free area to look around, and buttons that press the same keys as a keyboard, so each action is written once.
 Only buttons that do something at this place are shown. A mouse takes them away again; `?touch=1` or `?touch=0` settles it. On small screens
 the viewpoints and the settings wait behind *Menu*, and surfaces use smaller cloud and ground textures.
+
+**Game controller.** `src/gamepad.js`: an Xbox controller, or any other that the browser reports in its "standard" layout, for the ship, low flight, landing by hand, on foot, the rover
+and the camera in space. Press a button to wake it; Menu lists what every button does. Its buttons press the keyboard's keys, sticks and triggers are analogue.
+In scripts, `planetarium.steer({ x, y, turn, seconds })` turns the ship in free flight, too.
 
 ### Meeting others (private for now)
 
@@ -685,8 +689,8 @@ Data and image credits:
 
 ### Spaceship
 
-Press F (or the "Spaceship" button) to take the controls where the camera is. W/S or the mouse wheel is the throttle, drag or the
-arrow keys steer, Q/E roll, clicking a name turns the nose towards it, Space or X is a full stop, Esc leaves the ship.
+Press F (or the "Spaceship" button) to take the controls where the camera is. W/S or the mouse wheel is the throttle, A/D, the
+arrow keys or dragging steer, Q/E roll, clicking a name turns the nose towards it, Space or X is a full stop, Esc leaves the ship.
 
 - **Sublight drive (physics).** The throttle sets the rapidity, so the speed `tanh(φ)` creeps towards the speed of light and stops
   at 0.9999 c (Lorentz factor 70.7). The HUD shows speed, Lorentz factor and two journey clocks: Earth's, and the ship's, which

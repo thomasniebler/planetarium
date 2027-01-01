@@ -4,7 +4,7 @@
 // them back; ?touch=1 or ?touch=0 settles it.
 
 const KEYS = { Space: ' ', Comma: ',', Period: '.', ShiftLeft: 'Shift' };
-const keyOf = (code) => KEYS[code] ?? code.replace('Key', '').toLowerCase();
+export const keyOf = (code) => KEYS[code] ?? code.replace('Key', '').toLowerCase();
 
 // The stick as numbers from -1 to 1 (y: forwards), from the finger's way in pixels. A small dead zone in the middle.
 export function stickAt(dx, dy, radius, dead = 0.12) {
@@ -192,5 +192,6 @@ export function createTouch({ canvas, state, move, look, forced = null }) {
   }
   setOn(forced ?? matchMedia('(pointer: coarse)').matches);
   setInterval(update, 150);
-  return { get on() { return on; }, update };
+  return { get on() { return on; }, update,
+    hide() { if (forced === null) setOn(false); } };      // (a game controller has taken over)
 }

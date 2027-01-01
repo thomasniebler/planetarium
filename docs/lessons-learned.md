@@ -809,3 +809,12 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **One run is not a measurement.** The collector decides when garbage goes, so the first run seemed to show that the bridges were the peak. Two runs of each version showed that the houses come first and are larger.
 - **Do differently:** run `tools/bench-memory.mjs` before shipping anything that builds large geometry, and ask for a try on a real telephone before several rounds of effects, not after.
 - *Not covered:* that this was the cause is likely, not proven. Chromium counts memory differently from Safari, and nobody has measured on the iPhone itself. Textures are still the largest part.
+
+## 2027-01-01 · LL-96: A game controller is a keyboard with two numbers (Claude)
+
+- **What:** the ship steered with the arrows or by dragging only; A and D did nothing in free flight. Now A and D steer, and a controller works everywhere (`src/gamepad.js`).
+- **Buttons press keys.** As with the fingers, a button sends the key of the action. That gave the ship, low flight, landing, walking, the rover and the camera in one file, and no action had to be written twice. Only sticks and triggers needed numbers of their own.
+- **One helm for two pilots.** The pilot among the planets and the one between the stars each had a copy of the steering. `src/solar/helm.js` holds it once, so a stick held at the border of a star system keeps steering.
+- **Two cameras.** The first try turned the camera of the galaxy view while the planets were on screen; they have their own. The unit tests could not notice. Printing the camera's place before and after in the browser did.
+- **Traps:** a button held while the ship lands must not also act on the ground, so every change of mode lets go of everything and waits for a new press. Worn sticks never rest at zero. A browser hides a controller until one of its buttons is pressed, and a press does not count as the click that sound needs.
+- *Not covered:* everything was checked with a simulated controller in headless Chromium. No real one, no Firefox or Safari, and nobody has judged how the sensitivity feels. `padMove` in `universe.js` has the numbers.

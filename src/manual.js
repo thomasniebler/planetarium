@@ -29,6 +29,17 @@ const SECTIONS = [
       <tr><td>Laser</td><td>hold the button and drag to aim (on foot); it fires where the middle of the picture points</td></tr>
       <tr><td>View from Earth</td><td>drag to look around, two fingers to zoom</td></tr>
     </table>`],
+  ['pad', 'With a game controller', `
+    <p>Connect an Xbox controller, or another one with the same layout, by cable or Bluetooth, and press any of its buttons: a browser does not tell the page about it before that. The line at the bottom, or on the ground the panel at the bottom left, then names its buttons, and only those that do something where you are. Mouse and keyboard go on working beside it. <b>Menu</b> opens and closes this list, <b>B</b> closes windows.</p>
+    <table>
+      <tr><td>Spaceship</td><td>left stick: steer (up is up); <b>RT</b> / <b>LT</b>: faster / slower, as hard as you pull; <b>LB</b> / <b>RB</b>: roll; press the left stick and hold it: boost; <b>A</b> fire, <b>B</b> stop, <b>X</b> land, <b>Y</b> fly there; <b>View</b>: leave the ship. D-pad: ↑ ship view, ↓ next ship, ← other weapon, → race (between the stars: next drive)</td></tr>
+      <tr><td>Low flight</td><td>the same, and the right stick looks around. <b>Y</b> holds the height</td></tr>
+      <tr><td>Landing by hand</td><td><b>X</b> on the way down takes over. <b>A</b> or <b>RT</b>: engine; left stick: lean; right stick: turn the view; <b>Y</b>: back to the autopilot</td></tr>
+      <tr><td>On foot</td><td>left stick: walk, run at the rim; right stick: look; <b>A</b> jump, <b>X</b> use or talk, <b>B</b> drop, <b>Y</b> take off, <b>RT</b> laser, <b>LT</b> dive, <b>LB</b> scan, <b>RB</b> flirt or flash, <b>View</b> conquer or roll up the town. D-pad: ↑ rover, ↓ ship, ← drink, → mountains. Press the right stick: map scale</td></tr>
+      <tr><td>Rover</td><td><b>RT</b> / <b>LT</b>: throttle and reverse; left stick: steer, flips and rolls in the air with <b>A</b>; <b>RB</b> booster, <b>A</b> brake, <b>X</b> get out, <b>B</b> laser, <b>LB</b> scan, <b>View</b> view. D-pad: ↑ lights, ↓ ship, ← radio, → upright</td></tr>
+      <tr><td>In space</td><td>sticks: turn; <b>RT</b> / <b>LT</b>: closer, further away; <b>A</b> spaceship, <b>B</b> pause, <b>X</b> stand there, <b>Y</b> fly there, <b>View</b> view from Earth. D-pad ← / →: time</td></tr>
+    </table>
+    <p>Choosing a name, the search and the settings still need the mouse. Sound starts only after a click or a key: browsers do not count a controller.</p>`],
   ['expedition', 'Expedition into the unknown (a game)', `
     <p>Everything on this page can be explored freely, for as long as you like. If you want goals and some risk, open <b>Ideas → Expedition into the unknown</b> and press <b>Set out</b>. Then fly and land as always. What is different:</p>
     <table>
@@ -92,7 +103,8 @@ const SECTIONS = [
     <h4>Among the stars</h4>
     <table>
       <tr><td>W / S, wheel</td><td>faster / slower</td></tr>
-      <tr><td>drag, arrows</td><td>steer; Q / E roll</td></tr>
+      <tr><td>A / D, arrows, drag</td><td>steer: A / D or ← / → to the sides, ↑ / ↓ nose up and down</td></tr>
+      <tr><td>Q / E</td><td>roll</td></tr>
       <tr><td>click a name</td><td>turn the nose towards it</td></tr>
       <tr><td>click a dot</td><td>any star, nebula or galaxy, any asteroid or comet of the belts: fly there, or land there (also in galaxies of the Sloan and 6dF surveys, where stars and planets are invented)</td></tr>
       <tr><td>G</td><td>next drive: cruise → sublight (up to 0.9999 c, real relativity) → engine with constant thrust → warp (fiction, labelled so)</td></tr>
@@ -107,7 +119,8 @@ const SECTIONS = [
     another drive, the cruise drive slows you down.</p>
     <table>
       <tr><td>W / S, wheel</td><td>throttle (Shift: ×8 boost)</td></tr>
-      <tr><td>drag, arrows</td><td>steer; Q / E roll</td></tr>
+      <tr><td>A / D, arrows, drag</td><td>steer: A / D or ← / → to the sides, ↑ / ↓ nose up and down</td></tr>
+      <tr><td>Q / E</td><td>roll</td></tr>
       <tr><td>click a name</td><td>turn towards that planet or moon</td></tr>
       <tr><td>L</td><td>land on the nearest body</td></tr>
       <tr><td>close to the ground</td><td>see <a href="#m-low">Low flight</a></td></tr>
