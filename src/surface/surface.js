@@ -13,7 +13,8 @@ import { createCraft, pushOut } from './gliders.js';
 import { rockGeometry, boulderGeometry, rockMaterial, rockMaterialHQ, rockUniforms, createPlatform, createClouds,
   createPlaza, PLATFORM_R, GATE } from './props.js';
 import { atmosphereParams, mixAtmosphere, atmosphereUniforms, applyAtmosphere, skyRadianceJS, sunAtGroundJS, gloom, acesToSRGB, CHEAP_ACES_OK } from './atmosphere.js';
-import { HIGH, LEAN, query } from '../common/gfx.js';
+import { HIGH, LEAN, TOUCH, query } from '../common/gfx.js';
+import { createPace } from '../common/performance.js';
 import { createPost } from './post.js';
 import { createSun } from './sun-shadow.js';
 import { groundTextures } from './groundtex.js';
@@ -83,7 +84,11 @@ const JUMP_V = 2.5;         // m/s take-off speed, same legs on every world
 const MAX_APEX_T = 5;       // s: longer hops get the "courtesy thrusters" so Phobos/Ceres stay playable
 const STEADY = query.get('steady') !== '0';           // ?steady=0: every picture by itself, to compare (steady.js)
 // steps down on slow machines: share of the grass and stones, share of the resolution
-const DETAIL_STEPS = [{ cover: 1, scale: 1 }, { cover: 0.6, scale: 1 }, { cover: 0.4, scale: 0.8 }, { cover: 0.25, scale: 0.62 }];
+// cover: share of the grass, stones and trees; scale: share of the resolution, last of all, as a coarse picture is what one sees first
+const DETAIL_STEPS = [{ cover: 1, scale: 1 }, { cover: 0.6, scale: 1 }, { cover: 0.4, scale: 0.85 }, { cover: 0.25, scale: 0.7 }];
+// ms per picture that are too slow for a step. Thinner grass from about 42 pictures a second, a coarser picture only from 28. A
+// telephone that saves its battery is held at 30 by the system, so there nothing happens above 28
+const TOO_SLOW = [TOUCH ? 36 : 24, 36, 36];
 const THINK = { come: 'are glad to see you.', calm: 'have no fixed opinion of you.', away: 'turn their backs on you.', apart: 'keep their distance from you.' };
 const RUN = 4 / 1.4;        // running is this much faster than walking
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -187,7 +192,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     fireCD: 0, recoil: 0, inventory: [], items: [], done: new Set(), day: 1, sayCD: {}, panel: '', panelT: 0,
     fall: 0, flash: 0, dive: 0, spawn: new THREE.Vector3(), swimming: false, swimSaid: false, scorch: 0, shipZaps: 0,
     tally: { creatures: 0, sages: 0, buildings: 0, rocks: 0, trees: 0, celestial: 0, stars: 0 },
-    detail: 0, slow: 0, slowN: 0, talkN: 0, hint: '', ctrl: null,
+    detail: 0, talkN: 0, hint: '', ctrl: null,
   };
   tube = createTube({ renderer, scene, camera, sun, S, low: LOW, layer: AFTER, straight: [sky.group, beam.group, beam.impact] });      // Würzburg, rolled up
   const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), ray = new THREE.Ray();
@@ -1668,24 +1673,21 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     return (run ? 1.4 * RUN : 1.4) * k * (S.swimming ? 0.5 : 1);
   }
 
-  // Too slow for this machine? After two seconds in a row below about 28 pictures a second, take the next step down.
-  // It stays there for the visit, also on other worlds: going back up would only start the stutter again.
+  // Too slow for this machine? Then less detail, and more again when there is time for it (createPace)
+  const pace = createPace({ limits: TOO_SLOW });
   function watchSpeed(dt) {
-    if (LOW || S.t < 2 || S.detail >= DETAIL_STEPS.length - 1) return;
-    S.slow += dt; S.slowN++;
-    if (S.slow < 2) return;
-    if (S.slow / S.slowN > 0.036) setDetail(S.detail + 1);
-    S.slow = S.slowN = 0;
+    if (LOW || S.t < 2) return; const way = pace.tick(dt * 1000, S.detail); if (way) setDetail(S.detail - way);
   }
   function setDetail(k) {
     S.detail = Math.max(0, Math.min(DETAIL_STEPS.length - 1, k)); if (env) env.relief.value = S.detail ? 0 : 1;
     for (const k of S.world?.skins ?? []) k.cover?.setDensity(DETAIL_STEPS[S.detail].cover); S.world?.trees?.setDensity?.(DETAIL_STEPS[S.detail].cover); S.world?.planted?.forEach((r) => r.setDensity(DETAIL_STEPS[S.detail].cover)); S.world?.life?.setDensity(DETAIL_STEPS[S.detail].cover);
   }
 
-  function update(dt) {
+  // took: seconds the last picture really took; dt may be cut short so that nothing jumps
+  function update(dt, took = dt) {
     if (!S.active) return null;
     travel();
-    watchSpeed(dt);
+    watchSpeed(took);
     dt = Math.min(0.1, Math.max(0, dt));
     S.t += dt;
     S.fireCD -= dt;

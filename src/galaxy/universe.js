@@ -2888,12 +2888,12 @@ const moonChase = createChase({
   },
 });
 solar.eclipseFolder.add({ go: () => moonChase.start() }, 'go').name('Chase the Moon’s shadow');
-function surfaceFrame(dt) {
+function surfaceFrame(dt, took = dt) {      // took: how long the last picture really was
   landerPanel.update(null); questFrame(dt); guide.update(dt);
   showOops(); showBilliards(); marsTime(dt); marsPanel.update(); phobosPanel.update(null); catPanel.update(null); if (!onSurface || !surface.active) return;
   if (onEarth()) moonChase.ground(dt); else { surface.setEclipse(null); moonChase.space(); }
   if (photon.grounded) photon.step(dt);
-  const ev = surface.update(dt);
+  const ev = surface.update(dt, took);
   handleSurface(ev);
   if (!onSurface) return; // just took off
   surface.render(); photon.over(dt, camera.aspect); glass.draw();
@@ -3129,7 +3129,7 @@ function frame(now, xrFrame) {
   }
   glass.update(Math.min(0.1, Math.max(0, now - last) / 1000));
   if (glass.covers) { const r = now - last; last = now; meter.tick(r); smoothness.tick(r, false); glass.draw(); return; }
-  if (onSurface && surface?.active) { const r = now - last; last = now; meter.tick(r); smoothness.tick(r, false); surfaceFrame(Math.min(r / 1000, 0.1)); return; }
+  if (onSurface && surface?.active) { const r = now - last; last = now; meter.tick(r); smoothness.tick(r, false); surfaceFrame(Math.min(r / 1000, 0.1), r / 1000); return; }
   if (onSurface) { last = now; return; } // still loading the surface
   vr.begin();
   HDR.used = !!picture && !vr.state.presenting;
