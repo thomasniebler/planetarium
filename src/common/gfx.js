@@ -33,6 +33,9 @@ const chosen = (() => {
   try { return localStorage.getItem(LEVEL_KEY); } catch { return null; }
 })();
 export const HIGH = !LOW && (chosen === 'high' || (chosen !== 'standard' && strongCard(glName, TOUCH)));
+// Telephones and tablets: a browser there closes the whole page when it takes too much memory, so they leave out what costs
+// most for what one sees of it (rooms behind windows, lamps in every shader, the widest belt of grass)
+export const LEAN = TOUCH && !LOW && !HIGH;
 export const LEVEL = LOW ? 'low' : HIGH ? 'high' : 'standard';
 // to: 'high', 'standard', or null for whatever fits the card
 export function chooseLevel(to) {
