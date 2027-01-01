@@ -810,7 +810,15 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Do differently:** run `tools/bench-memory.mjs` before shipping anything that builds large geometry, and ask for a try on a real telephone before several rounds of effects, not after.
 - *Not covered:* that this was the cause is likely, not proven. Chromium counts memory differently from Safari, and nobody has measured on the iPhone itself. Textures are still the largest part.
 
-## 2027-01-01 · LL-96: A settings panel collects everything that had no other place (Claude)
+## 2027-01-01 · LL-96: The picture stayed coarse because the town was being built (Claude)
+
+- **What:** on a laptop without a graphics card Würzburg looked pixelated and ran well below 60 pictures a second. The page lowered detail after a single window of two seconds below 28, down to 62 % of the resolution, and never went back. The first seconds in a town are always slow: shaders are translated, houses and bridges built. So a few stutters at the start could leave the whole visit coarse.
+- **Do differently:** ask for two slow windows in a row, leave out pictures over 250 ms (something was being made), and come back up after eight quick seconds, at most twice per step so that it does not swing.
+- **Give up what one sees least first.** The far grass, half of the lamps and thinner cover go at 42 pictures a second, resolution only at 28, and then to 85 and 70 % instead of 80 and 62 %.
+- **Software rendering does not tell.** Leaving out the effects of the night changed a picture by 0 to 7 % there, hardly more than chance. What they cost a graphics chip inside a processor is not known.
+- *Not covered:* no measurement on a real laptop. That the loading stutter was what made this one coarse follows from the code, not from figures of that machine (`?fps`).
+
+## 2027-01-01 · LL-97: A settings panel collects everything that had no other place (Claude)
 
 - **What:** the panel had grown to 99 controls, 1,760 pixels high with half of its folders closed. The owner suspected that most were out of date.
 - **Checked one by one against the code, none was dead.** Every one still did something somewhere. But 29 were buttons, most of which start something and several of which were also under Ideas or Search. On the ground only six did anything there: graphics, sound, music, its volume, the map and *Forget me*.

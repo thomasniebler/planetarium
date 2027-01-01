@@ -259,7 +259,7 @@ or dwarf planet – and on to other stars and land on their planets too.
   (`src/surface/groundtex.js`), worlds with air have clouds that drift and cast shadows (`clouds.js`), and grass, stones and trees
   are drawn by the ten thousand (`cover.js`, `trees.js`; twigs and bark are photographs, the trees themselves invented). Grass reaches out to about 160 m and is short on the mown lawns of Würzburg. After dark the nearest street lamps there light the ground, walls, trees and people around them (`lamps.js`). On the dark side of any world the ship's landing light, its floodlight and a helmet lamp come on by themselves (invented). Telephones and tablets on Standard leave out the far grass, the light of lamps on their surroundings, the visitor's own lights and the rooms behind windows, and build fewer bridges at a time; High (`?graphics=high`) has them there too. The lander,
   the laser and the cargo case are in `ship.js`. The weather, like the plants, is made up; which kinds of cloud there can be follows from the
-  air. Below about 28 frames per second the page thins out grass and stones and lowers the resolution of the scene in three steps.
+  air. When a computer falls below about 42 frames per second the page thins out grass and stones and leaves out the far grass; only below 28 does it lower the resolution of the scene, in two more steps. Once it runs close to 60 again, the detail comes back.
   `?quality=low` (automatic without a graphics card) keeps the simple version.
 - **Water** (`src/surface/waves.js`, `terrain.js`): a shared crest-shaped wave spectrum drives geometry and reflections at the local
   gravity, with calm lakes, stronger open-ocean swell, shore foam, capillary ripples and depth-dependent light attenuation.

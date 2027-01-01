@@ -157,13 +157,14 @@ export function createGrass({ spec, near, ground, windK, cloudU, second = false 
       sunVis: 'sunVis',
     });
     const mesh = new THREE.Mesh(scatter(tuft(blades, segs), n, side, spec.seed * 5 + seed), mat);
-    mesh.frustumCulled = false; mesh.userData.full = n;
+    mesh.frustumCulled = false; mesh.userData.full = n; mesh.userData.far = far;
     group.add(mesh); meshes.push(mesh);
   }
   return {
     mesh: group,
     update(x, y, z, t) { near.update(x, z); u.uEye.value.set(x, y, z); u.uFoot.value.set(Math.round(x), Math.round(z)); group.position.set(Math.round(x), 0, Math.round(z)); u.uTime.value = t; },
-    setDensity(k) { for (const m of meshes) m.geometry.instanceCount = Math.round(m.userData.full * k); },
+    // (the far belt is the first to go: a million corners for the finest part of the picture)
+    setDensity(k) { for (const m of meshes) { m.geometry.instanceCount = Math.round(m.userData.full * k); if (m.userData.far) m.visible = k > 0.7; } },
     dispose() { for (const m of meshes) { m.geometry.dispose(); m.material.dispose(); } },
   };
 }
