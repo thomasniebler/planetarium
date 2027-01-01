@@ -5,6 +5,7 @@ import { GLSL_NOISE, patchMaterial, hash } from '../surface/noise.js';
 import { CLOUD_GLSL } from '../surface/clouds.js';
 import { wallGlsl } from '../surface/walltex.js';
 import { USE } from './survey.js';
+import { LEAN } from '../common/gfx.js';
 
 export const SHED = 0, OLD = 1, HOME = 2, FLATS = 3, HALL = 4, CHURCH = 5, DORMER = 6, STACK = 7, PALACE = 8, STONE = 9;
 // Where pitched roofs stand wall to wall there is an old centre, with narrow streets, shops and paving: at least a third of the
@@ -42,12 +43,12 @@ export function fineMaterial(kind, cloudU, walls, real = false) {
   mat.userData.u = u;
   const tail = {
     fragNormal: 'normal = normalize((viewMatrix * vec4(normalize(faceN - faceT * slopeT.x - faceB * slopeT.y), 0.0)).xyz);',
-    fragEmissive: `totalEmissiveRadiance += glowT;${roof ? '' : MIRROR}`, sunVis: 'cloudSun(vWP)',
+    fragEmissive: `totalEmissiveRadiance += glowT;${roof || LEAN ? '' : MIRROR}`, sunVis: 'cloudSun(vWP)',
   };
   const pars = (vary) => `${GLSL_NOISE}${CLOUD_GLSL}${wallGlsl('town')} uniform float uDay, uMirror; ${vary}
       vec3 glowT, faceN, faceT, faceB; vec2 slopeT; vec4 paneT;
       float pickT(float k) { return fract(HOUSE * 97.31 + k * 0.618034); }                       // another number of the same house
-      float inBox(vec2 p, vec2 lo, vec2 hi, vec2 w) { return wallBox(p, lo, hi, w); }${roof ? '' : ROOM}`;
+      float inBox(vec2 p, vec2 lo, vec2 hi, vec2 w) { return wallBox(p, lo, hi, w); }${roof || LEAN ? '' : ROOM}`;
   const start = 'glowT = vec3(0.0); paneT = vec4(0.0); slopeT = vec2(0.0); faceN = normalize(vNw); bool behind = dot(faceN, cameraPosition - vWP) < 0.0; if (behind) faceN = -faceN;';
   if (real) {
     const vary = `varying vec3 vWP, vNw; ${roof ? 'varying vec4 vR;' : 'varying vec2 vA; flat varying vec4 vH; flat varying vec3 vG;'}\n#define HOUSE ${roof ? 'houseR' : 'vH.x'}\n`;
@@ -204,13 +205,14 @@ const WALL = /* glsl */`
   float rise = 0.5 + 0.5 * reflect(-V, faceN).y, fres = pow(1.0 - clamp(dot(V, faceN), 0.0, 1.0), 4.0), lit = step(sort == 4.0 ? 0.9 : 0.72, dice); vec3 R = reflect(-V, faceN), sky = mix(vec3(0.05, 0.05, 0.045), vec3(0.34, 0.41, 0.5), smoothstep(0.42, 0.62, rise + 0.05 * svn(vWP.xz * 0.3 + vWP.y * 0.4)));
   // near by one looks into a room, further away only its mean darkness is left; what the pane mirrors comes on top (MIRROR)
   vec3 glass = vec3(0.05, 0.047, 0.042) * (0.6 + 0.8 * dice2); float dim = 1.0, room = open * (1.0 - smoothstep(0.05, 0.16, px)) * step(door + arch, 0.5); vec3 lamp = vec3(1.0);
-  if (room > 0.003) { float byDay, byLamp; vec3 in_ = roomAt(q, vec3(dot(-V, faceT), -V.y, max(dot(V, faceN), 0.06)), bw, sh, dice, dice2, shop, byDay, byLamp); glass = mix(glass, in_ * byDay, room); lamp = mix(lamp, in_ * byLamp * 1.3, room); }
+${LEAN ? 'room = 0.0; glass = mix(glass * 0.45, sky, 0.16 + 0.75 * fres);' : `if (room > 0.003) { float byDay, byLamp; vec3 in_ = roomAt(q, vec3(dot(-V, faceT), -V.y, max(dot(V, faceN), 0.06)), bw, sh, dice, dice2, shop, byDay, byLamp); glass = mix(glass, in_ * byDay, room); lamp = mix(lamp, in_ * byLamp * 1.3, room); }`}
   if (sort < 3.5 && shop + door < 0.5) {
     float cloth = step(0.4, dice2) * smoothstep(0.32, 0.4, abs(q.x) / hw + 0.05 * sin(q.x * 45.0)); glass = mix(glass, vec3(0.36, 0.35, 0.33) * (0.75 + 0.25 * sin(q.x * 60.0) * close), cloth * 0.8); lamp = mix(lamp, vec3(0.5), cloth * room);
     if (sort > 1.5 && dice2 < 0.34) { float down = hi - (hi - lo) * (0.12 + 2.4 * dice2), slat = smoothstep(down - fw.y, down + fw.y, q.y); glass = mix(glass, vec3(0.42) * mix(0.92, 0.75 + 0.4 * smoothstep(0.1, 0.35, fract(q.y * 19.0)), close), slat); dim = 1.0 - slat; }       // roller blinds, half down
   }
   if (shop > 0.5) { glass = mix(vec3(0.07, 0.063, 0.055) * (0.5 + svn(vec2(q.x * 2.3 + dice * 30.0, q.y * 1.6)) * 1.6), glass, room); lit = 1.0; }
   if (arch > 0.5) glass = vec3(0.03, 0.032, 0.036) * (0.7 + 0.9 * sh21(floor(q * 5.0)));
+  ${LEAN ? 'if (shop + arch > 0.5) glass = mix(glass, sky, shop > 0.5 ? 0.14 + 0.7 * fres : 0.1 + 0.4 * fres);' : ''}
   vec2 rimq = min(q - A, B - q); float e = min(rimq.x, rimq.y), wide = arch > 0.5 ? 0.0 : 0.065, bar = wide > 0.0 ? 1.0 - smoothstep(wide, wide + px, e) : 0.0, thin = min(1.0, 0.1 / px);
   if (door < 0.5 && arch < 0.5) { float mid = shop > 0.5 ? step(1.2, hw) : hw > 0.42 ? 1.0 : 0.0; bar = max(bar, mid * (1.0 - smoothstep(0.04, 0.04 + px, abs(q.x)))); if (sort == 1.0 && shop < 0.5) bar = max(bar, 1.0 - smoothstep(0.03, 0.03 + px, abs(q.y - mix(lo, hi, 0.68)))); }
   if (arch > 0.5) bar = close * 0.7 * max(1.0 - smoothstep(0.015, 0.015 + px, abs(fract(q.x * 2.5) - 0.5) / 2.5), 1.0 - smoothstep(0.015, 0.015 + px, abs(fract(q.y * 1.3) - 0.5) / 1.3));
