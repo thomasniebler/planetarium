@@ -2184,7 +2184,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     const t = all.find((x) => x.id === target) ?? all.find((x) => x.what === target);
     if (!t) return false;
     if (car.driving) return { id: t.id, ...car.driveTo(t.p.x, t.p.z, t.what === 'ship' ? 5.5 : 5) };
-    const stop = t.what === 'ship' ? 4.5 : t.what === 'rover' ? 3.2 : 1.6;
+    const stop = t.what === 'ship' ? 4.5 : t.what === 'rover' ? 3.2 : t.what === 'seller' ? 0.75 : 1.6;      // (a seller's place is where the customers stand)
     S.goal = { x: t.p.x, z: t.p.z, stop, t: t.d / Math.max(0.5, walkSpeed()) * 2 + 2 };
     return { id: t.id, distM: Math.round(t.d * 10) / 10, seconds: Math.round(t.d / Math.max(0.5, walkSpeed()) * 10) / 10 };
   }

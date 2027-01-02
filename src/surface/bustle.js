@@ -104,14 +104,14 @@ export function createBustle({ kin, local, city, hf, low, lean = false, shadows,
       }
       for (const o of stands) {
         const C = crowds[o.who]; if (!C) continue; const [x, z] = map.put(o.A, o.x, o.z), v = map.view(o.A); if (o.hold > 0) o.hold -= dt; const held = o.hold > 0, near = o.sells && Math.hypot(me.x - x, me.z - z) < 6, front = o.face - Math.atan2(v.s, v.c), chat = held || (o.talks && Math.floor(t / 4 + 2 * o.dice) % 2 === 0), yaw = held || near ? Math.atan2(me.x - x, me.z - z) : front, clip = chat ? 'talk' : 'stand';
-        if (o.sells) o.front = { x: x + 2.7 * Math.sin(front), y: o.y + hf.frame.sag(x, z), z: z + 2.7 * Math.cos(front) };      // where their customers stand
+        if (o.sells) o.front = { x: x + 2.45 * Math.sin(front), y: o.y + hf.frame.sag(x, z), z: z + 2.45 * Math.cos(front) };      // where their customers stand
         const hop = o.hops ? 0.3 + 0.9 * Math.abs(Math.sin(t * (1.9 + 0.5 * o.dice) + 6 * o.dice)) : 0; add(o, x, o.y + hop + hf.frame.sag(x, z), z, o.hops ? t * 0.8 + 6 * o.dice : yaw, clip, (t / C.clips[clip].seconds + o.dice) % 1);
       }
       for (const c of crowds) { if (c.list.length > MAX) c.list.sort((a, b) => a.d - b.d); c.draw(eye); } kit.show(seen);
     },
     get dodged() { return dodged > 0; },
-    // who or what one would speak to: a seller from a little further off, but not through the back of the stall
-    near(p) { let best = null, m = 1; for (const o of shown) if (o.far < 30 && Math.abs(o.at.y - p.y) < 2) { if (o.sells && (p.x - o.at.x) * (o.front.x - o.at.x) + (p.z - o.at.z) * (o.front.z - o.at.z) < 0) continue; const d = Math.hypot(o.at.x - p.x, o.at.z - p.z) / (o.sells ? 3.3 : 2.3); if (d < m) { m = d; best = o; } } return best; },
+    // who or what one would speak to: a seller from a little further off, but not through the back of the stall, and before whoever is being served
+    near(p) { let best = null, m = 1; for (const o of shown) if (o.far < 30 && Math.abs(o.at.y - p.y) < 2) { if (o.sells && (p.x - o.at.x) * (o.front.x - o.at.x) + (p.z - o.at.z) * (o.front.z - o.at.z) < 0) continue; const d = Math.hypot(o.at.x - p.x, o.at.z - p.z) / (o.sells ? 3.3 : 2.3), e = o.sells ? d - 1 : d; if (d < 1 && e < m) { m = e; best = o; } } return best; },
     hint(p) { const o = self.near(p); return o ? (o.sells ? 'E: look at the wares' : 'E: talk') : null; },
     talk(o) { o.hold = 5; o.said = (o.said ?? Math.floor(o.dice * 7)) + 1; const list = talker(o); return list[o.said % list.length]; },
     raycast(ray, max) { let best = null; for (const o of shown) { if (o.far > 120) continue; for (const k of [0.35, 0.75]) { const s = raySphere(ray, { x: o.at.x, y: o.at.y + o.h * k, z: o.at.z }, 0.36 * o.size + 0.05); if (s !== null && s < (best?.t ?? max)) best = { t: s, o }; } } return best; },
