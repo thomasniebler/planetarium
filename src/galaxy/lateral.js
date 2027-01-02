@@ -23,6 +23,8 @@ export function describe({ fell, left, moved }) {
   if (far.length) out.push(`${far.map((m) => `${m.name} is ${KM(m.km)}`).join(', ')} from where it is at home.`);
   return out;
 }
+// for the panel on the ground, where the one of the drive is hidden: which universe one stands in, or nothing at home
+export const standingIn = (away) => (away ? `Another universe (invented): ${away.name}. Take off to go home.` : '');
 // the body to arrive at: the ship's own, or, if that is gone, the one that swallowed it
 export function arrivalAt(body, diff) {
   const f = diff.fell.find((x) => x.name === body);
