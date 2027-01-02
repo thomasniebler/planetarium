@@ -31,7 +31,8 @@ export function originOf(it) {
   if (it.kind === 'rock' && it.host) return { kind: 'invented', text: 'Invented, like everything small round other stars' };
   if (it.kind === 'rock') return { kind: 'invented', text: 'The belt is real, this one in it is invented' };
   if (it.kind === 'sat') return { kind: 'mixed', text: 'Computed orbit. Nothing to land on, but the ship keeps it company' };
-  if (it.kind === 'star' && it.island) return { kind: 'invented', text: it.island.dot ? 'Invented star in a galaxy whose place is measured' : 'Invented star: no telescope tells single ones apart here' };
+  if (it.kind === 'star' && it.island) return { kind: 'invented', text: it.island.beyond ? 'Invented star in an invented galaxy' : it.island.dot ? 'Invented star in a galaxy whose place is measured' : 'Invented star: no telescope tells single ones apart here' };
+  if (it.island?.beyond) return { kind: 'invented', text: 'Invented, and so is its distance: the surveys have no galaxy here' };
   if (it.island) return it.invented ? { kind: 'invented', text: 'Invented galaxy in a real cluster' } : { kind: 'mixed', text: `Place measured (${it.entry ? '6dF Galaxy Survey' : 'Sloan survey'}). Stars and planets invented` };
   if (it.assumed) return { kind: 'mixed', text: 'Direction and brightness measured. Distance assumed, planets invented' };
   if (it.system && !it.system.invented) return { kind: 'measured', text: 'Star and planets measured. Their surfaces are invented' };

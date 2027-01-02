@@ -51,6 +51,8 @@ import { createExoplanets } from './exoplanets.js';
 import { createCosmos } from './cosmos.js';
 import { createBackstage, TEAR_NAME } from '../workshop/backstage.js';
 import { createDeepView } from './deepview.js';
+import { createBeyond } from './beyond-view.js';
+import { isUncharted } from './beyond.js';
 import { assumeDistance, bestWorld } from './deepfield.js';
 import { pickPoint, projector } from './picking.js';
 import { createPickCard, originOf } from './pick-card.js';
@@ -146,7 +148,7 @@ const params = {
   paused: query.has('paused') || (FAR_START && !(query.has('run') || query.has('t') || query.has('speed'))),
   focus: 'Local Group', goto: '–', constellation: '–',
   brightness: 0.7, paths: true, labels: true, map: true, sound: false, music: true, musicVolume: 1,
-  constellations: true, photos: true, milkyway: true, exo: true, web: true, south: true, surveyZ: 0.25,
+  constellations: true, photos: true, milkyway: true, exo: true, web: true, south: true, surveyZ: 0.25, uncharted: false,
   rewind: 0, // 0 = today … 1 = the Big Bang (log scale in redshift)
   lightTime: query.get('light') !== '0', novaExp: -1.6, disk: query.get('disk') !== '0',
   restart: () => { params.thrown = null; if (params.rewind > 0 || rewinding) setRewind(0); start(); },
@@ -345,7 +347,7 @@ function watchEvents() {
 // --- the real sky (catalogues, today) and the view from Earth -----------------------------------------
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const SUNV = new THREE.Vector3(...SUN_SCENE), sunWorld = new THREE.Vector3(...SUN_SCENE);
-let exo = null, planetLabels = [], cosmos = null, rewinding = 0;
+let exo = null, planetLabels = [], cosmos = null, beyond = null, rewinding = 0;
 const REWIND_MAX = 3.7; // log10(1 + z) at the end of the slider: z = 5,000, well behind the microwave background
 const redshift = () => Math.pow(10, REWIND_MAX * params.rewind) - 1;
 const pastFade = () => 1 - smooth(0.005, 0.06, redshift());       // what we know of stars and nearby galaxies holds for today only
@@ -370,14 +372,14 @@ const skyReady = createRealSky({ scene, camera, labelRoot, low: LOW, rel, onPick
   .then((s) => { sky = s; boom = createSupernova({ group: s.group, rel }); sgr = s.find(SGR_NAME); fillCredits();
     if (sgr) sStars = createSStars({ scene, sgr });
     starViews = createStarViews({ scene, sky: s, low: LOW });
-    cosmos = createCosmos({ scene, sky: s, rel, low: LOW }); cosmos.choose({ south: params.south, maxZ: params.surveyZ });
+    cosmos = createCosmos({ scene, sky: s, rel, low: LOW }); cosmos.choose({ south: params.south, maxZ: params.surveyZ }); beyond = createBeyond({ scene, rel, low: LOW });
     s.addItems([backstage.item(sceneToEq)], ' (invented)');
     s.lookFurther = deepItem; s.hideField = (name, on) => deep?.hide(name, on);
     pulsars = PULSARS.map(([name, ra, dec, pc, period, note], k) => ({ kind: 'dso', name, local: eqDir(ra, dec).map((x) => x * pc), distPc: pc, prio: 30 + k, type: 'Pulsar (a spinning neutron star)',
       note: `${note} Switch on the sound (M) to hear it turn.`, period, col: [0.7, 1.0, 0.9] }));
     s.addItems(pulsars, ' (pulsar)');
     createGalaxyViews({ sky: s, rel }).then((g) => { galViews = g; }).catch((e) => console.error('galaxy photos failed to load', e))
-      .then(() => { deep = createDeepView({ scene, sky: s, cosmos, rel, low: LOW, high: HIGH }); });      // (after the photos: it needs to know how each disc lies)
+      .then(() => { deep = createDeepView({ scene, sky: s, cosmos, beyond, rel, low: LOW, high: HIGH }); });      // (after the photos: it needs to know how each disc lies)
     // the planets belong to the catalogue: wait for them, so that their names can be found from the first moment
     return createExoplanets({ scene, sky: s, rel, sunPlanets: false }).then((x) => { exo = x; fillCredits(); }).catch((e) => console.error('exoplanets failed to load', e)); })
   .catch((e) => { console.error('real sky failed to load', e); });
@@ -741,6 +743,7 @@ function setThrottle(v) { if (craft.local) LL().pilot.state.throttle = v; else s
 // Fly to a star, a planet or moon, the black hole, a nebula, a galaxy – from anywhere to anywhere, without a cut.
 function travel(name) {
   if (onSurface || vr.state.presenting || !sky) return false;
+  if (isUncharted(name) && !params.uncharted) showUncharted(true);
   visiting = null; seat(name); let body = null, it = null;
   const gone = craft.local === 'exo' ? -1 : solar.indexOf(name) ?? -1;
   if (gone > 0 && !solar.alive(gone)) { toast(name === 'Satellite' ? 'Switch on the satellite swarm first.' : `${name} is not there just now.`); return false; }
@@ -859,7 +862,7 @@ function pickAt(x, y, reach = 9) {
   const items = sky.items.filter((it) => ['dso', 'glob', 'gal'].includes(it.kind) || (it.kind === 'exo' && params.exo));
   const sources = [...sky.starSources(limit), { n: items.length, at: (i, q) => { const l = items[i].local; q[0] = l[0]; q[1] = l[1]; q[2] = l[2]; }, cost: () => 1, item: (i) => items[i] }];
   if (inSpace) sources.push(...dotsOfSun(), ...dotsOfStar());
-  if (inSpace) sources.push(...deep.sources(limit), ...(cosmos?.sources() ?? []), ...dotsOfGalaxies());
+  if (inSpace) sources.push(...deep.sources(limit), ...(cosmos?.sources() ?? []), ...(beyond?.sources() ?? []), ...dotsOfGalaxies());
   const hit = pickPoint({ sources, project: screenOf(), cam, x, y, reach });
   if (!hit) return null;
   const { src, i } = hit;
@@ -1056,6 +1059,12 @@ function zoomOut(kpc) {
   setFocus('Milky Way'); // at these scales the Sun and the Milky Way are one point
   flyTo = kpc; flyDir = null;
 }
+// The galaxies that are invented where the surveys have none (beyond.js)
+const UNCHARTED_START = 'Uncharted 1A6.1.r.28';      // a large spiral where several threads meet, with a green world to land on
+function showUncharted(on) {
+  params.uncharted = !!on; refreshGui();
+  if (on) toast('Beyond the surveys, far in the south, there are now invented galaxies: the violet and turquoise dots. Nobody has measured them.', 8);
+}
 function setRewind(v, play = 0) {
   if (v > 0 || play) { setEarth(false); setShip(false); params.paused = true; if (halo && halo.t > 0.02 && ready) start(); cosmos?.ensure(); }
   params.rewind = Math.max(0, Math.min(1, v)); rewinding = play;
@@ -1094,6 +1103,7 @@ function focusPoint(v) {
   return k >= 0 ? v.copy(gal[k].pos) : v.addVectors(gal[iMW].pos, gal[iM31].pos).multiplyScalar(0.5);
 }
 function setFocus(name, destination = null) {
+  if (isUncharted(name) && !params.uncharted) showUncharted(true);
   visiting = null; seat(name);
   if (pickCard && pickCard.item?.name !== name) pickCard.hide();
   trackedPlanet = null;
@@ -1284,6 +1294,7 @@ fFar.add(params, 'web').name('Galaxy surveys');
 const chooseSurvey = () => cosmos?.choose({ south: params.south, maxZ: params.surveyZ });
 fFar.add(params, 'south').name('Southern galaxies (6dF survey)').onChange(chooseSurvey);
 fFar.add(params, 'surveyZ', 0.005, 0.25, 0.005).name('Galaxies up to redshift').onChange(chooseSurvey);
+fFar.add(params, 'uncharted').name('Uncharted galaxies (invented)').onChange((v) => showUncharted(v));
 fFar.add(params, 'paths').name('Galaxy paths');
 fFar.add(params, 'disk').name('Disc of the black hole');
 fFar.add(params, 'rewind', 0, 1, 0.001).name('Turn back time').onChange((v) => setRewind(v));
@@ -1528,6 +1539,7 @@ const fromGround = (run) => () => { if (onSurface) setMode('space'); run(); };
 const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => b.name), ...GOTO.slice(1), ...FOCI.slice(1)], {
   extra: [
     { label: 'Beyond the Frontier · lost ring (fiction)', aliases: ['Frontier', 'Cosmic archaeology', 'Ruins', 'Archäologie'], run: startFrontier },
+    { label: 'Off the map · galaxies beyond the surveys (invented)', aliases: ['Uncharted', 'Uncharted galaxies', 'Beyond the map', 'Terra incognita', 'Unbekannte Galaxien', 'Jenseits der Karte'], run: () => startIdea('uncharted') },
     { label: 'Expedition into the unknown · a game (invented finds)', aliases: ['Expedition', 'Game', 'Spiel', 'Equipment', 'Ausrüstung'], run: () => { court.hide(); office.show(); } },
     { label: 'Your empire · conquer planets, found a dynasty (invented)', aliases: ['Empire', 'Conquer', 'Demigods', 'Zeus', 'Imperium', 'Erobern', 'Unterwerfen', 'Halbgötter'], run: () => { office.hide(); court.show(); } },
     { label: 'Spaceport · departures, passport control and a bar on the nearest city world (invented)', aliases: ['Spaceport', 'Airport', 'Raumhafen', 'Departures', 'Bar', 'Abflug'], run: () => { if (onSurface && surface?.port) toSpaceport(); else startIdea('spaceport'); } },
@@ -1653,6 +1665,7 @@ function fillCredits() {
     <p class="note">The five large galaxies are a simulation. Everything else here is measured, and shown for today only.</p>`;
   creditsEl.querySelector('.all-sources').addEventListener('click', (e) => { e.preventDefault(); window.planetariumLegal?.open('sources'); });
 }
+const strangeNow = () => !sight.on && !!beyond?.state.galaxies;
 const southNow = () => params.south && cosmos?.state.southern === 'ready';
 function updateHud() {
   if (!halo) return;
@@ -1714,12 +1727,16 @@ function updateHud() {
   }
   const survey = !sight.on && cosmos?.state.loaded && camera.position.distanceTo(sunWorld) > 8000 && params.web;
   if (params.evidence) {
-    const facts = evidence(realFocus, survey && (southNow() ? 'Sloan and 6dF survey' : 'Sloan survey'));
+    const facts = evidence(realFocus, survey && (southNow() ? 'Sloan and 6dF survey' : 'Sloan survey'), strangeNow());
     if (facts.length) html += rows(facts);
   }
   if (survey) {
     const c = cosmos.state.counts, south = southNow() ? cosmos.tell().sixdf : null, d = camera.position.distanceTo(sunWorld);
     html += `<div class="note">${c.galaxies.toLocaleString('en')} galaxies (yellowish) and ${c.quasars.toLocaleString('en')} quasars (blue) of the ${(c.inSurvey.galaxies + c.inSurvey.quasars).toLocaleString('en')} with distances measured by the Sloan Digital Sky Survey${south ? `, and ${south.shown.toLocaleString('en')} of the 6dF Galaxy Survey in the far south` : ''}. The dark wedges are unsurveyed, not empty.${params.surveyZ < 0.25 ? ` Shown up to redshift ${params.surveyZ.toFixed(3)}, without the quasars, which are all further out.` : ''}${d > 2e6 ? ' The patterned shell is the microwave background, 46 billion light-years away: the edge of what can be seen.' : ''}</div>`;
+  }
+  if (strangeNow()) {
+    const s = beyond.state;
+    html += `<div class="note"><b>Invented:</b> the ${s.galaxies.toLocaleString('en')} violet and turquoise galaxies. They stand only where neither survey on this page has one: south of −25° and more than 3.4 billion light-years away.${s.failed ? ' They cannot be worked out on this device.' : ''}${s.bubble ? ` You are in the ${s.bubble}, which nobody else calls that.` : ''}</div>`;
   }
   if (!sight.on && sky && today) {
     const dl = camera.position.distanceTo(sunWorld) * 1000 * PC_LY;
@@ -3344,6 +3361,8 @@ function frame(now, xrFrame) {
     }
   }
   cosmos?.update({ sunWorld, camera, fade: 1 - smooth(20, 120, t), show: params.web && !sight.on, pxScale: scale, pixelRatio: pr, brightness: params.brightness, z });
+  // (with a cutoff by redshift they go as the quasars do: all of them are further out)
+  beyond?.update({ want: params.uncharted && !sight.on && !collision.on && params.surveyZ >= 0.25, cam: camPc(), sunWorld, fade: 1 - smooth(20, 120, t), pxScale: scale, pixelRatio: pr, brightness: params.brightness, z });
   // the afterglow of the Big Bang: invisible (microwaves) today, visible light once the universe is hotter than a stove
   const T = temperatureK(z), glow = 0.38 * smooth(650, 3000, T) * (0.25 + 0.75 * smooth(2000, 9000, T));   // held back, so the text stays readable
   document.body.classList.toggle('glow', glow > 0.05);
@@ -3526,6 +3545,7 @@ const { api, emit: emitApi } = createApi(leavingFirst({
       gravity: api.gravity(), course: trip ? trip.name : course?.name ?? null,
       nearby: onSurface && surface ? surface.nearby(60).slice(0, 12) : null,
       lowFlight: lowNow()?.state ?? null, lander: byHand.hand?.state ?? null, landings: progress.summary, expedition: expedition.open ? expedition.state : null, empire: empire.state,
+      uncharted: params.uncharted ? beyond?.state ?? null : null,
       architecture: (onSurface && surface?.architecture) || null,
       spaceport: (onSurface && surface?.port) || null,
       pets: (onSurface && surface?.pets) || null,
@@ -3604,6 +3624,10 @@ const { api, emit: emitApi } = createApi(leavingFirst({
   photon: (what) => (what === undefined ? photon.state : what === false ? photon.end() : what === true || typeof what === 'number' ? photon.start(what === true ? undefined : what) : photon.act(what)),
   sunLife: (age) => sunLife(age),
   rotationCurve: (how) => mw.rotationCurve(how),
+  uncharted(on) {
+    if (on !== undefined && on !== params.uncharted) showUncharted(on);
+    return { on: params.uncharted, invented: true, start: UNCHARTED_START, galaxies: 0, cells: 0, waiting: 0, failed: false, bubble: null, ...(beyond && (params.uncharted ? { ...beyond.state, on: true } : { most: beyond.state.most })) };
+  },
   async survey({ south, maxZ, cone } = {}) {
     await skyReady; if (!cosmos) return null;
     if (south !== undefined) params.south = south; if (maxZ !== undefined) params.surveyZ = Math.max(0, Math.min(0.25, maxZ)); chooseSurvey(); refreshGui();
@@ -3650,7 +3674,7 @@ const guide = createGuide({ root: document.getElementById('guide'), host: {
   touch: () => !!touch?.on, words: (text) => (pad?.on ? forPad(text) : text), ideas: () => ideas.show(), go: (what) => { if (what === 'mars') marsOnFoot(sunnyMars); else if (what.startsWith('aim:')) api.aim(what.slice(4)); },
   where: () => ({ ...api.where(), nearby: onSurface && surface?.active ? surface.nearby(3000) : null, sun: sunLife(), eclipse: moonChase.info(), wayTo: (p) => (onSurface && surface?.active ? surface.wayTo(onMap(p.lat, p.lon)) : null) }),
 } });
-for (const type of ['conquest', 'decree', 'talk', 'jump', 'summit', 'fling', 'impact', 'collision', 'expedition', 'slowlight-camera', 'slowflash', 'tube', 'backstage', 'spaceport']) api.on(type, (e) => guide.event(e));
+for (const type of ['conquest', 'decree', 'talk', 'jump', 'summit', 'fling', 'impact', 'collision', 'expedition', 'slowlight-camera', 'slowflash', 'tube', 'backstage', 'spaceport', 'arrive']) api.on(type, (e) => guide.event(e));
 
 // "What can I do here?" (src/ideas.js). Whoever picks something there gets it, whatever they are in the middle of: all of
 // it ends first, and the Solar system is as it stands today
@@ -3668,7 +3692,7 @@ function afresh() {
   camera.position.set(0, 2.6, 5.6).multiplyScalar(AU_KPC).applyQuaternion(SOLAR_Q).add(sunWorld); pendingPlanet = null; flyTo = null; takeSolar(); followSolar(); fadeNow = 1;
   if (sky) sceneToEq(camera.position.clone().sub(sunWorld).multiplyScalar(1000).toArray()).forEach((x, k) => { sky.state.camLocal[k] = x; }); // findLife() looks from here
   moonChase.end(); solar.stopAging(); solar.noSwarm(); solar.billiards.turn(false); solar.cat.stop('reset');
-  ensureToday(); solar.resetParams();       // the date, and gravity and masses as they are
+  params.uncharted = false; ensureToday(); solar.resetParams();       // the date, and gravity and masses as they are
   params.paused = false; pause.manual();    // whatever was held: what one picks shall move
 }
 const IDEA = {
@@ -3694,6 +3718,7 @@ const IDEA = {
   histories: () => { setShip(true); besideBody(solar.EARTH, 1.45, 0.5); histories.toggle(); },
   sun: () => sunLife(true),
   frontier: () => startFrontier(),
+  uncharted: () => { showUncharted(true); travel(UNCHARTED_START); },
   backstage: () => goBackstage(),
   bench: () => startBench(),
   aquarium: () => startTank(),
@@ -3797,6 +3822,7 @@ start().then(() => skyReady).then(() => {
   if (query.has('encounter')) startEncounter(query.get('encounter') || undefined).catch(() => {}); // ?encounter, ?encounter=newest
   if (query.has('silence')) silence.open().catch(() => {}); // ?silence
   if (query.has('antisolar')) antisolar.open().catch(() => {}); // ?antisolar
+  if (query.has('uncharted')) startIdea('uncharted'); // ?uncharted: off the map
   if (query.has('land')) { const go = () => (deep && exo ? visit(query.get('land')).then((ok) => { if (ok === false) toast(`${query.get('land')} is not known here.`); }) : setTimeout(go, 200)); go(); }      // ?land=Shapley Supercluster: all the way down
   if (query.has('trip')) travel(sky?.find(query.get('trip'))?.name ?? query.get('trip')); // ?trip=Proxima Centauri: all the way from the planets
   if (query.has('meet') && !visitors) toast('This invitation has no key, so nobody would see you there. Ask for a new one.', 7);

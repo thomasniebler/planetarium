@@ -35,6 +35,11 @@ export const GUIDES = {
     { say: () => 'Run on, past the speed camera. When it flashes, its light comes after you.', done: (s) => s.slowLight?.flashBehindM != null || s.slowLight?.caught > 0 || s.had('slowlight-camera') },
     { say: (t) => `Now stand still and ${t ? 'tap Flash' : 'press L'}. Watch your own light crawl over the houses.`, done: (s) => s.had('slowflash') }],
   end: 'You are now younger than Würzburg would like. Look back while running, it is worth it.' },
+  uncharted: { title: 'Off the map', here: (s) => !!s.uncharted && !s.onSurface, steps: [
+    { say: () => 'Sit back. The yellow dots are measured galaxies. Where they end, the violet ones begin, and those are made up.', done: (s) => !!s.uncharted?.bubble },
+    { say: () => 'Wait until the ship has stopped in front of the spiral galaxy. It is there for everybody who asks for it by its name.', done: (s) => s.had('arrive') },
+    { say: (t) => `${t ? 'Tap' : 'Click'} another violet or turquoise dot and fly there, or land in it.`, done: (s) => s.had('arrive') }],
+  end: 'It goes on like this for 40 billion light-years. Every galaxy has a name that leads back to it.' },
   empire: { title: 'Conquest', here: (s) => (s.onSurface ? s.onSurface !== 'Earth' : !!s.course || s.system !== 'Sun' || s.t < 25), steps: [
     { say: () => 'Sit back until you stand on the ground of your future empire.', done: away },
     { say: (t) => (t ? 'Tap Conquer to plant your flag, and stay inside the ring until it is gold. Persuade whoever objects.' : 'Press U to plant your flag, and stay inside the ring until it is gold. Persuade whoever objects with E.'), done: (s) => s.had('conquest', (e) => e.what === 'won') },

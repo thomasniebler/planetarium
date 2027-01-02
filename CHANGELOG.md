@@ -2,7 +2,7 @@
 
 **From a Solar System simulator to a continuous, explorable cosmos.**
 
-> History through the merge of PR #260 (2027-01-02, 06:37 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 183 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
+> History through the merge of PR #261 (2027-01-02, 06:50 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 184 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
 
 ## Version 1.0.0 (2026-12-30)
 
@@ -21,7 +21,7 @@ The image uses one chronological row per merge (event spacing, not proportional 
 | --- | ---: | --- |
 | N — Space & navigation | 24 | Astronomy, catalogues, search, one-page navigation, flight |
 | S — Science & realities | 34 | Simulations, measurements, experiment tools, Genesis, multiverse |
-| R — Worlds & rendering | 46 | Surface materials, geometry, atmosphere, water and visual fidelity |
+| R — Worlds & rendering | 47 | Surface materials, geometry, atmosphere, water and visual fidelity |
 | G — Gameplay & life | 38 | Rover, interaction, creatures, cities, Earth life |
 | E — Engineering & multiplayer | 42 | CI/CD, safety, reliability, multiplayer, retrospective and performance |
 
@@ -307,10 +307,11 @@ For readability each entry has one **primary** track; many affect other tracks. 
 | --- | --- | --- | --- | --- |
 | 00:34 | [#259](https://github.com/thomasniebler/planetarium/pull/259) | R | Telephones still closed the page | Smaller pictures and fewer copies on telephones, and a simpler start after the browser closed the page. |
 | 06:37 | [#260](https://github.com/thomasniebler/planetarium/pull/260) | G | Life on the streets of the city worlds | People, markets, fountains, playgrounds, freight yards and shops, the same for every visitor; talk to them or ask about the wares. |
+| 06:50 | [#261](https://github.com/thomasniebler/planetarium/pull/261) | R | Every city world builds in its own way | Gravity sets the height, heat and the planet’s seed the colours and roofs: six styles for the six city worlds, named in the panel and marked as invented. |
 
 ## Continuing work
 
-- [F2 #110](https://github.com/thomasniebler/planetarium/issues/110) has a playable ring expedition. Continuous sector streaming remains open.
+- [F2 #110](https://github.com/thomasniebler/planetarium/issues/110) has a playable ring expedition. Continuous sectors, as [invented galaxies outside both surveys](docs/uncharted.md), come with the pull request that adds this line; gaps inside the Sloan survey remain open.
 - [#91](https://github.com/thomasniebler/planetarium/issues/91) / [#105](https://github.com/thomasniebler/planetarium/issues/105): ongoing multiplayer; what coarse discovery (P1a) and places only for visitors near by (P1b) save, and what they do not, is measured in [live performance](docs/live-performance.md). Access stays private and the caps stay.
 - [Lessons learned](docs/lessons-learned.md) and [Fifth Axis design](docs/fifth-axis.md) are living documents. [F0 contract](docs/reality-contract.md) is shipped headless.
 

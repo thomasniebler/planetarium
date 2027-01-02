@@ -113,6 +113,9 @@ import { research } from './solar/research-client.js';
 //                                    survey({ south: false }): the Sloan survey alone, true: with the 6dF Galaxy Survey south of −25°; survey({ maxZ: 0.05 }): only up to that redshift (0.25: everything, with the quasars).
 //                                    survey({ cone: { ra: 202, dec: -31, deg: 2 } }) adds galaxies: the southern ones shown within deg of that direction, nearest first, each with name, targetId, ra, dec, czKmS,
 //                                    errKmS, redshift, quality, redshiftBy, image, template, frame, comovingMpc. Measured entries only. visit('6dFGS gJ033646.2-355957') or its number, '6dFGS 57653', goes there (its stars are invented)
+//   planetarium.uncharted(true)    → invented galaxies where the surveys on this page have none (south of −25° and beyond 1,050 Mpc), false: without them (the default). Always tells { on, invented: true, start: the name of one to fly to,
+//                                    galaxies, cells: how many are there now, most: cells at most, waiting: cells still to come, failed, bubble: the invented name of the void one is in }, while on also in where().uncharted.
+//                                    Cells come as one flies. visit('Uncharted 1A…') lands in that galaxy and switches them on: a name is an address and always leads to the same one
 //   planetarium.performance()      → how smoothly it runs here: { fps, medianMs, p95Ms, worstMs, pixels, graphics, … }; performance(true) shows it, (false) hides it
 //   await planetarium.realities(true) → two realities in one sky: the planets as they are and, as ghosts, where they would be if Jupiter had 3 times its mass (invented).
 //                                    Resolves when both years are worked out, on day 365: { day, days, date, magnify, body, separationKm, separationsKm, recipe, fell }. The running Solar system waits, untouched
@@ -260,6 +263,7 @@ export function createApi(adapter) {
     parallel: (w, how = {}) => adapter.parallel(Number(w), { elsewhere: !!how?.elsewhere }),
     survey: (how = {}) => adapter.survey({ ...(typeof how?.south === 'boolean' && { south: how.south }), ...(Number.isFinite(how?.maxZ) && { maxZ: how.maxZ }),
       ...(how?.cone && ['ra', 'dec', 'deg'].every((k) => Number.isFinite(how.cone[k])) && { cone: { ra: how.cone.ra, dec: how.cone.dec, deg: how.cone.deg } }) }),
+    uncharted: (on) => adapter.uncharted(on === undefined ? undefined : !!on),
     realities: (what) => adapter.realities(what === undefined || typeof what === 'boolean' ? what : Object.fromEntries(['factor', 'days', 'day', 'magnify'].filter((k) => what?.[k] !== undefined).map((k) => [k, Number(what[k])]))),
     silence: (what) => adapter.silence(what === undefined || typeof what === 'boolean' ? what : { ...(what?.year !== undefined && { year: Number(what.year) }), ...(what?.view !== undefined && { view: String(what.view) }), ...(what?.playing !== undefined && { playing: !!what.playing }) }),
     antisolar: (what) => adapter.antisolar(what === undefined || typeof what === 'boolean' ? what : { ...(what?.date !== undefined && { date: what.date instanceof Date ? what.date : String(what.date) }), ...(what?.star !== undefined && { star: what.star === null ? null : String(what.star) }), ...(what?.playing !== undefined && { playing: !!what.playing }) }),

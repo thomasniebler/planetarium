@@ -318,7 +318,7 @@ const SECTIONS = [
       <tr><td>Stars and sky</td><td>brightness, constellation figures, photographs, belts, light travel time</td></tr>
       <tr><td>View from Earth</td><td>in that view: what to look at, horizon, place and time on Earth</td></tr>
       <tr><td>Spaceship</td><td>on board: what to steer towards, drive, thrust, time-lapse, relativistic view</td></tr>
-      <tr><td>Galaxies</td><td>far out: galaxy surveys (the measured southern galaxies can be switched off, a slider shows them only up to a redshift), back towards the Big Bang, the parts of the Milky Way, gravity and masses</td></tr>
+      <tr><td>Galaxies</td><td>far out: galaxy surveys (the measured southern galaxies can be switched off, a slider shows them only up to a redshift; uncharted galaxies, invented where the surveys have none), back towards the Big Bang, the parts of the Milky Way, gravity and masses</td></tr>
     </table>
     <p>The bottom-left shows facts about whatever is selected: distance, size, temperature, its planets, how old its light is.</p>`],
   ['real', 'What is real, what is made up', `

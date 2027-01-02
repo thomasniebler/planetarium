@@ -96,7 +96,7 @@ Private first; preserve existing multiplayer review and ownership decisions. No 
 | --- | --- | --- |
 | F0 — contracts | #108 | Headless world addresses, branch identity, graph, limits and deterministic tests. |
 | F1 — playable lateral drive (built) | #109 | Same cockpit/ship; one canonical scenario branch, preview, commit, fly, cancel, return. |
-| F2 — Beyond the Frontier | #110 | Versioned streamed speculative sectors with seams, provenance and measured bounded performance. |
+| F2 — Beyond the Frontier (built, outside both surveys and off by default: [uncharted galaxies](uncharted.md)) | #110 | Versioned streamed speculative sectors with seams, provenance and measured bounded performance. |
 | F3 — time and Genesis (built, for the Earth) | #111 | Forked histories, time frontier via appropriate recipes, crosslinks and deterministic returns. |
 | F4 — optional shared expedition | Deferred | Separate owner decision and review before any protocol/persistence changes. |
 

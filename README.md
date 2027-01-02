@@ -594,6 +594,10 @@ are named (`public/music/LICENSE.txt`, a test keeps list, files and licences tog
   catalogue number, redshift and quality ([how they were chosen](docs/southern-galaxies.md)). The dark wedges are unsurveyed, not empty, and the spikes pointing at
   us are an artefact of measuring distance by speed. How bright the dots are drawn is a
   choice for the eye, most where the web fills the view.
+- **Off the map** (*Ideas → Fly off the map*, or *Uncharted galaxies* under *Settings → Galaxies*): where neither survey has a
+  galaxy, in the far south beyond 3.4 billion light-years, **invented** ones come up as one flies, violet and turquoise, without
+  end. Click one to fly there or to land. A name such as `Uncharted 1A6.1.r.28` is an address and always leads to the same
+  galaxy ([how](docs/uncharted.md)). `planetarium.uncharted(true)` for scripts.
 - **All we can see** (*Zoom out: all we can see*): the cosmic microwave background (WMAP) as the wall around the
   observable universe, 46 billion light-years away.
 - **Rewind to the Big Bang** (*Turn back time*): the galaxies crowd together, the first of them have not formed
@@ -737,7 +741,7 @@ arrow keys or dragging steer, Q/E roll, clicking a name turns the nose towards i
 URL options: `?focus=Pillars of Creation` (any name in the scene, or a galaxy), `?earth`, `?look=Orion` (Earth view turned to it),
 `?fov=20`, `?horizon`, `?lat=…&lon=…`, `?time=2026-12-24T20:00Z`, `?run` (start with time running), `?speed=2` (log10 Myr/s),
 `?lg` (start out among the galaxies), `?ship` (start in the spaceship), `?trip=Proxima Centauri` (the flight there from the planets), `?boom` (blow up the focused star), `?light=0`, `?hole` or `?hole=6` (at the black hole, distance in
-Schwarzschild radii), `?disk=0`, `?from=Sirius` (the sky from that star), `?web` (cosmic web), `?rewind=0.8`, `?throw`, `?t=4500` (jump ahead, Myr), `?vt=57` (Andromeda's sideways speed), `?dist=400`, `?n=0.5`, `?paused`.
+Schwarzschild radii), `?disk=0`, `?from=Sirius` (the sky from that star), `?web` (cosmic web), `?uncharted` (off the map, to invented galaxies), `?rewind=0.8`, `?throw`, `?t=4500` (jump ahead, Myr), `?vt=57` (Andromeda's sideways speed), `?dist=400`, `?n=0.5`, `?paused`.
 
 ## Satellite swarm
 

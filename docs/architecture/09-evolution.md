@@ -94,4 +94,4 @@ flowchart TD
   View --> Direct["Direct rendering fallback"]
 ```
 
-The [deep-field model](../../src/galaxy/deepfield.js) and [Frontier expedition](../frontier.md) have separate address spaces. Keep survey provenance when connecting them. See [#164](https://github.com/thomasniebler/planetarium/pull/164) and [#173](https://github.com/thomasniebler/planetarium/pull/173).
+The [deep-field model](../../src/galaxy/deepfield.js) and [Frontier expedition](../frontier.md) have separate address spaces. [Uncharted galaxies](../uncharted.md) are a third one, for places outside both catalogues; what is in such a galaxy comes from the deep-field model. Keep survey provenance when connecting them. See [#164](https://github.com/thomasniebler/planetarium/pull/164) and [#173](https://github.com/thomasniebler/planetarium/pull/173).

@@ -48,3 +48,9 @@ test('the expedition offers to turn to the world whose name it asks for, but onl
   assert.deepEqual(g.step({ ...on, mode: 'ship-local', onSurface: null, altKm: 25000 }, 0.3).go, ['Turn to Mars', 'aim:Mars']);
   assert.equal(g.step({ ...on, mode: 'ship-interstellar', onSurface: null, altKm: null }, 0.3).go, null);
 });
+
+test('the page passes on every event that a step waits for', async () => {
+  const { readFile } = await import('node:fs/promises'), read = (f) => readFile(new URL(`../src/${f}`, import.meta.url), 'utf8');
+  const passed = new Set((await read('galaxy/universe.js')).match(/for \(const type of \[([^\]]+)\]\) api\.on\(type, \(e\) => guide\.event\(e\)\)/)[1].match(/[\w-]+/g));
+  for (const [, type] of (await read('guide.js')).matchAll(/s\.had\('([\w-]+)'/g)) assert.ok(passed.has(type), `${type} never reaches the guide`);
+});
