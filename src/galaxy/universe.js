@@ -592,8 +592,8 @@ function hostOfStar(s) {
 const NO_CITIES = new Set();
 let knownCities = null;
 function livingWorlds(sys) {
-  knownCities ??= exo ? cityWorlds(exo.hosts.map((h) => h.system)) : NO_CITIES;
-  return sys.planets.filter((p) => p[1]).map((p) => worldOf(sys, p, knownCities)).filter((w) => w.kind === 'city' || w.life.aliens > 0)
+  const cities = visitCities();      // (none yet while the planets are still loading: that must not be kept)
+  return sys.planets.filter((p) => p[1]).map((p) => worldOf(sys, p, cities)).filter((w) => w.kind === 'city' || w.life.aliens > 0)
     .map((w) => ({ planet: w.name, kind: w.kind, aliens: w.life.aliens, sages: w.life.wise }));
 }
 // the nearest star (from the camera) with a living world – known planets first in line as well, as they come
@@ -1531,6 +1531,7 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
     { label: 'Expedition into the unknown · a game (invented finds)', aliases: ['Expedition', 'Game', 'Spiel', 'Equipment', 'Ausrüstung'], run: () => { court.hide(); office.show(); } },
     { label: 'Your empire · conquer planets, found a dynasty (invented)', aliases: ['Empire', 'Conquer', 'Demigods', 'Zeus', 'Imperium', 'Erobern', 'Unterwerfen', 'Halbgötter'], run: () => { office.hide(); court.show(); } },
     { label: 'Spaceport · departures, passport control and a bar on the nearest city world (invented)', aliases: ['Spaceport', 'Airport', 'Raumhafen', 'Departures', 'Bar', 'Abflug'], run: () => { if (onSurface && surface?.port) toSpaceport(); else startIdea('spaceport'); } },
+    { label: 'Market · stalls, soup and pocket planets on the nearest city world (invented)', aliases: ['Market', 'Markt', 'Shops', 'City', 'Stadt', 'Bazaar'], run: () => { if (onSurface && surface?.walkTo('market')) return; startIdea('market'); } },
     { label: 'Behind the scenery · the workshop at the edge of the universe (invented)', aliases: ['Backstage', 'Workshop', 'Werkstatt', 'Kulisse', 'Edge of the universe', 'Gravity lever', 'Schwerkraft'], stay: true, run: () => goBackstage() },
     { label: 'Würzburg in a tube · roll up the town, or flat again', aliases: ['Tube', 'Röhre', 'Roll up', 'Aufrollen', 'Cylinder', 'Inception'], run: () => rollUp() },
     { label: 'High mountains · here, or the Grossglockner on Earth', aliases: ['Mountains', 'Grossglockner', 'Großglockner', 'Alps', 'Alpen', 'Berge'], run: () => toMountains() },
@@ -3684,6 +3685,7 @@ const IDEA = {
   mars: () => marsOnFoot(sunnyMars),
   eclipse: () => moonChase.start('Luxor 2027'),
   aliens: () => { const f = findLife(); if (!f) { toast('The neighbours are not in the catalogue yet. Try again in a moment.'); return; } visit(f.it.name, f.worlds[0].planet); },
+  market: () => { const c = nearestCity(true); if (!c) { toast('The market is not in the catalogue yet. Try again in a moment.'); return; } visit(c.star, c.world); },
   spaceport: () => { const c = nearestCity(true); if (!c) { toast('The spaceport is not in the catalogue yet. Try again in a moment.'); return; } visit(c.star, c.world); },
   alps: () => toMountains(),
   terraform: () => { toMars(); solar.params.speedExp = -1.2; terraform(1000); },        // (at the usual five days a second Mars goes round the Sun meanwhile, and the camera is left with its night side)

@@ -844,3 +844,13 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Letting go has a trap.** A picture that is uploaded a second time is then gone. The measured maps of the baker leave the card on purpose and come back, so they keep their copy. Anything that calls `dispose()` and is used again must not go through `handOver`.
 - **Do differently:** where a failure cannot be caught, leave a mark before and look for it at the next start (`src/common/mishap.js`). That also yields a note of how far it came, which a visitor can copy.
 - *Not covered:* no iPhone. The figures include the software graphics stack, so the real ones are lower, and the limit at which iOS closes a page is not known. This WebKit could not decode AVIF, so the slopes and lights of the Earth are missing from its figures. Whether the crash is gone only the telephone can tell.
+
+## 2027-01-02 · LL-100: Five hundred people for the price of a place and a moment (Claude)
+
+- **What:** the city worlds (#68) had houses, cars and a spaceport, but empty pavements and bare blocks. Now people walk there, and markets, fountains, playgrounds, freight yards and shops fill the gaps.
+- **Bake what repeats.** A single creature works out its bones every picture. For a crowd the same code runs once per people, and walking, standing and talking become a small picture of bone positions. A person then costs a place, a direction and a moment. Where somebody is follows from the clock, so nothing has to be sent to other visitors.
+- **Copies are not culled.** The first version added 5 to 7 million triangles to the 8 million of a view, because three.js draws every copy, also those behind one's back, once more for each shadow. Leaving out what is not in view, plainer shapes beyond 75 m, and no shadow for fruit and lamps brought it to 0.5 to 2 million, about 3 million in the middle of a market (High, one run per place).
+- **Look from behind.** The stalls were pretty from the front. But whoever arrives sees their backs first, and those were bare brown walls.
+- **A corner is where a path goes wrong.** Walking round a block left out the end of each side and cut through the corner of a house. The eye had not seen it in any picture; a test that walks every way did.
+- **Do not keep an empty answer.** `livingWorlds` remembered “no city worlds” if somebody asked before the planets had loaded, and then no city was found until the page was loaded anew. Only keep an answer once there is something to answer from.
+- *Not covered:* headless Chromium with software rendering only. No picture rate on a real graphics card, telephone or headset.

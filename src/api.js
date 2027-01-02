@@ -43,7 +43,8 @@ import { research } from './solar/research-client.js';
 //   planetarium.fire()             → the laser, straight ahead
 //                                    where().guide: the hint on the page for the idea or first expedition under way { idea, step, of, text, distM }, or null
 //   planetarium.walk({ forward, right, turn, dive, jump, seconds }) → on a surface: walk for a while (dive: 1 down in water, -1 up)
-//   planetarium.walkTo('ship')     → on a surface: walk to a thing from where().nearby (an id or a kind: ship, crate, sage, alien, person, animal)
+//   planetarium.walkTo('ship')     → on a surface: walk to a thing from where().nearby (an id or a kind: ship, crate, sage, alien, person, animal; in a city world also market, seller, passer-by).
+//                                    act('use') next to a seller or a passer-by talks to them: event talk { who: 'seller' | 'passer-by', name: what they sell }
 //   planetarium.act('shoot' | 'use' | 'takeoff') → on a surface: the same as the keys
 //   planetarium.act('board' | 'getout' | 'callrover' | 'view' | 'lights' | 'upright') → the rover: get in (stand next to it), get out, call it, …
 //   planetarium.act('ram')        → in the rover, around Würzburg and in city worlds: full throttle at the nearest car (where().nearby lists them as 'car'); it flies, nobody is hurt.

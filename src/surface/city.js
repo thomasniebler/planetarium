@@ -134,7 +134,7 @@ export function createCity({ spec, hf, low, atmoU, shadows, walls = null }) {
   // what stands on block (i, j) of a borough, or null. raw: height of its foot above the bare globe
   function get(A, i, j) {
     let P = plots.get(A.id); if (!P) plots.set(A.id, P = { A, got: new Map() }); const id = `${A.id}/${i},${j}`, key = i * 4096 + j; let b = P.got.get(key); if (b !== undefined) return b;
-    b = gone.has(id) ? null : building(i, j, A.seed, dens); if (b && !fits(A, b, i, j)) b = null;
+    b = gone.has(id) || isMarket(A, i, j) ? null : building(i, j, A.seed, dens); if (b && !fits(A, b, i, j)) b = null;
     if (b) {
       const r = rng(A.seed + i * 7919 + j * 104729); b.parts = null; b.dice = r; b.lx = b.x; b.lz = b.z; b.seed = r(); b.style = b.use === 'commercial' ? [0, 0.5, 1][Math.floor(r() * 3)] : b.use === 'industrial' ? 1 : 0.5;
       Object.assign(b, { id, A, alive: true, anim: -1, at: -1, partCount: 0, mesh: null, name: `${NAMES[(i % 7 + 7) % 7]} ${TYPES[b.use]}` }); lay(b);
@@ -158,6 +158,14 @@ export function createCity({ spec, hf, low, atmoU, shadows, walls = null }) {
     else if (b.edge < 110 && b.use !== 'industrial') b.h *= 1.35;
     b.raw = lo - 1; b.h += hi - lo; b.street = b.wall ? 1 : Math.min(hi - lo + 1, 6); return true;
   }
+  // the block every borough keeps free for its market: on the level ground round the plaza, clear of everything else
+  function marketOf(A) {
+    if (A.market !== undefined) return A.market; const all = []; for (let i = -4; i < 4; i++) for (let j = -4; j < 4; j++) { const use = landUse(i, j, A.seed, dens); if (use !== 'plaza' && use !== 'superblock') all.push([Math.hypot(i + 0.5, j + 0.5) + 1.2 * hash(i, j, A.seed + 4401) + (use === 'park' ? 2 : 0), i, j]); }
+    for (const [, i, j] of all.sort((a, b) => a[0] - b[0])) if (room(A, (i + 0.5) * BLOCK, (j + 0.5) * BLOCK, 40, 40)) return (A.market = [i, j]); return (A.market = null);
+  }
+  const isMarket = (A, i, j) => { const m = marketOf(A); return !!m && m[0] === i && m[1] === j; };
+  // is a piece of ground of w x d metres round (x, z), along a borough's own axes, free of port, landmark, boulevards and rim?
+  function room(A, x, z, w, d) { if (Math.hypot(x, z) < 62 || !fits(A, { x, z, w, d, h: 0, use: 'lot' }, 0, 0)) return false; B.where(B.spot(A, x, z), look); return look.b === A && look.edge > WALL + 12 + Math.hypot(w, d) / 2; }
   function lay(b) { const v = map.view(b.A); b.x = v.x + v.c * b.lx - v.s * b.lz; b.z = v.z + v.s * b.lx + v.c * b.lz; b.c = v.c; b.s = v.s; b.y = b.raw + hf.frame.sag(b.x, b.z); }
   const partsFor = (b) => (b.parts ??= partsOf(b.w, b.d, b.h, low, b.dice, b.use));
 
@@ -204,6 +212,9 @@ export function createCity({ spec, hf, low, atmoU, shadows, walls = null }) {
     },
     // the first time, in steps
     *build(x, z) { bx = x; bz = z; yield* pack(x, z); },
+    // what is on a block for those who furnish it (bustle.js): 'market', 'built', 'giant', 'park', 'plaza', or the use of a block without a building
+    lot(A, i, j) { if (isMarket(A, i, j)) return 'market'; const use = landUse(i, j, A.seed, dens); return use === 'plaza' || use === 'park' ? use : use === 'superblock' ? 'giant' : gone.has(`${A.id}/${i},${j}`) ? 'rubble' : get(A, i, j) ? 'built' : use; },
+    get, room, marketOf,
     // falling down: how far (0..1)
     fell(b, e) {
       if (b.mesh && b.at >= 0) {
@@ -295,7 +306,7 @@ export function createCity({ spec, hf, low, atmoU, shadows, walls = null }) {
     const lawns = []; for (const [A, d] of all) {
       if (d > 430 + 0.8 * SIZE) continue; const [cx, cz] = map.into(A, x, z), i0 = Math.floor(cx / BLOCK), j0 = Math.floor(cz / BLOCK), r = Math.ceil(430 / BLOCK), v = map.view(A);
       for (let i = i0 - r; i <= i0 + r; i++) for (let j = j0 - r; j <= j0 + r; j++) {
-        const p = parkAt(i, j, A.seed, dens); if (!p || !fits(A, { x: p.x, z: p.z, w: 40, d: 40, h: 0 }, i, j) || map.boroughs.where(B.spot(A, p.x, p.z), look).edge < WALL + 34) continue;
+        const p = parkAt(i, j, A.seed, dens); if (!p || isMarket(A, i, j) || !fits(A, { x: p.x, z: p.z, w: 40, d: 40, h: 0 }, i, j) || map.boroughs.where(B.spot(A, p.x, p.z), look).edge < WALL + 34) continue;
         const [X, Z] = map.put(A, p.x, p.z); Object.assign(p, { id: `${A.id}/${p.id}`, x: X, z: Z, c: v.c, s: v.s, seed: A.seed, distance: Math.hypot(X - x, Z - z) }); if (p.distance < 430) lawns.push(p);
       }
     }

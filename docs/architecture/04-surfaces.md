@@ -11,7 +11,7 @@ flowchart TB
     FRAME["Component · Local frame / travel<br/>frame · travel · descent"]
     TERRAIN["Component · Terrain/physics queries<br/>field · terrain · localground · clipmap"]
     GFX["Component · Surface render<br/>groundtex · walltex · KTX · atmosphere<br/>clouds · waves · post"]
-    CITY["Component · City/environment<br/>city · boroughs · city-parks<br/>bridges · air and street traffic · spaceport · Earth town/roads"]
+    CITY["Component · City/environment<br/>city · boroughs · city-parks<br/>bridges · air and street traffic · street life · spaceport · Earth town/roads"]
     LIFE["Component · Life and memory<br/>creatures · peoples · pets · minds<br/>Earth fauna / traffic"]
     PLAY["Component · Player, rover, water<br/>car · car-physics · dive · ship · glove · fx"]
     OTHER["Component · Remote avatars<br/>others.js · proximity culling"]
@@ -88,6 +88,32 @@ flowchart LR
 - **Where:** `portOf` finds the place from the borough alone, so everybody has the same port. Houses, lawns and landings keep off it (`city.blocked`, `city.free`).
 - **One model.** The borough one is in has the full building; it moves along with the visitor. Up to 32 others are instanced shells.
 - **Light:** the lamps are worked out per corner when the model is built. They cost nothing per frame and are the same on both graphics levels.
+
+## Street life of the city worlds
+
+What stands on the empty blocks and where everybody walks is plain data that follows from the borough's seed. Where somebody is follows from the clock, as with the cars.
+
+```mermaid
+flowchart LR
+  CITY["city.js<br/>lot · room · marketOf"]
+  PLAN["bustle-plan.js<br/>lots · shops · ways<br/>plain data, no graphics"]
+  KIT["bustle-kit.js<br/>stalls, fountains, shops<br/>one shape, many copies"]
+  CROWD["folk-crowd.js<br/>movements baked once<br/>three levels of detail"]
+  BODY["creature-motion.js<br/>the same Body as single creatures"]
+  LIFE["bustle.js<br/>who is where · talk · solids"]
+  SURF["surface.js<br/>E · laser · rover · walking"]
+  LAMPS["lamps.js<br/>nearest 12 at night"]
+  CITY --> PLAN --> LIFE
+  BODY --> CROWD --> LIFE
+  KIT --> LIFE
+  LIFE --> SURF & LAMPS
+```
+
+- **A place for the market:** `marketOf` keeps one block of every borough free, near the plaza. No house and no lawn is put there.
+- **Surveyed in small steps:** the lots within 260 m (150 m on the simple version and telephones) are worked out 1.2 ms per picture, again after 45 m or a change of frame.
+- **Drawn only if seen:** copies outside the view are left out each picture, and things further than 75 m have a plainer shape without a shadow.
+- **Crowds:** up to 110 of each of three peoples on computers, 40 of two on telephones, 28 of two on the simple version.
+- **Shared and not shared:** everybody sees the same people at the same time. Stepping aside, stopping to talk and being shot happen only on one's own screen.
 
 The measured Würzburg–Karlstadt–Lohr–Marktheidenfeld–Wertheim region uses a shared map projection and streamed regional building/road data (#115); elsewhere finer details may be generated. Local planet-scale coordinates are not GPU world coordinates. Terrain, movement and rendering should agree after rebasing. This diagram groups collaborating modules and does not claim that every logical edge is a direct import.
 

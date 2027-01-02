@@ -113,7 +113,7 @@ function* inkCity(ctx, sheet, { city, where, x, z, dens }) {
     for (const A of all) {
       const v = map.view(A), [cx, cz] = map.into(A, x, z), n = Math.ceil(1.5 * half / BLOCK), i0 = Math.floor(cx / BLOCK), j0 = Math.floor(cz / BLOCK); yield;
       for (let i = i0 - n; i <= i0 + n; i++) for (let j = j0 - n; j <= j0 + n; j++) {
-        if (Math.hypot(i * BLOCK, j * BLOCK) > 2600) continue; const p = parkAt(i, j, A.seed, dens); if (!p) continue;
+        if (Math.hypot(i * BLOCK, j * BLOCK) > 2600) continue; const p = parkAt(i, j, A.seed, dens); if (!p || city.lot?.(A, i, j) === 'market') continue;
         const w = map.boroughs.where(map.boroughs.spot(A, p.x, p.z), {}); if (w.b !== A || w.edge < WALL + 34) continue; const q = map.put(A, p.x, p.z); box(ctx, q[0], q[1], 40, 40, v.c, v.s);
       }
     }

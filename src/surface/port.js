@@ -20,7 +20,7 @@ const PLAIN = 0, CHIPS = 1, PAVED = 2, PLANKS = 3, STARS = 4, PANELS = 5, CHECKS
 export const roofAt = (x, z) => TOP + 0.35 + 2.3 * Math.max(0, Math.sin(PI * (x + 13) / 42)) + 1.1 * Math.max(0, z / 17) ** 2;
 
 // ---- building with little pieces ---------------------------------------------------------------------------------------
-function builder() {
+export function builder() {
   const P = [], N = [], K = [], M = [];      // position, normal, colour, (share of uA, share of uB, kind)
   const self = {
     P, N, K, M,
@@ -43,7 +43,7 @@ function builder() {
       for (let i = 0; i < p.length; i += 3) { P.push(p[i], p[i + 1], p[i + 2]); N.push(n[i], n[i + 1], n[i + 2]); K.push(...col); M.push(acc > 0 ? acc : 0, acc < 0 ? -acc : 0, kind); } if (q !== g) q.dispose(); g.dispose();
     },
     lathe(pts, at, col, o = {}) { self.geo(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), o.seg ?? 32), col, { ...o, at }); },
-    rod(a, b, r, col, o = {}) { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), g = new THREE.CylinderGeometry(o.r1 ?? r, r, d.length(), o.seg ?? 10); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); A.add(B).multiplyScalar(0.5); self.geo(g, col, { ...o, at: A.toArray() }); },
+    rod(a, b, r, col, o = {}) { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), g = new THREE.CylinderGeometry(o.r1 ?? r, r, d.length(), o.seg ?? 10, 1, o.open ?? false); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); A.add(B).multiplyScalar(0.5); self.geo(g, col, { ...o, at: A.toArray() }); },
     // light: f(position, normal) → [r, g, b, how much of the sky reaches it]
     make(light = null) {
       const g = new THREE.BufferGeometry(); for (const [name, a] of [['position', P], ['normal', N], ['color', K], ['aMix', M]]) g.setAttribute(name, new THREE.Float32BufferAttribute(a, 3));
