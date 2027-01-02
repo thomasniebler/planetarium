@@ -854,3 +854,10 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **A corner is where a path goes wrong.** Walking round a block left out the end of each side and cut through the corner of a house. The eye had not seen it in any picture; a test that walks every way did.
 - **Do not keep an empty answer.** `livingWorlds` remembered “no city worlds” if somebody asked before the planets had loaded, and then no city was found until the page was loaded anew. Only keep an answer once there is something to answer from.
 - *Not covered:* headless Chromium with software rendering only. No picture rate on a real graphics card, telephone or headset.
+
+## 2027-01-02 · LL-101: One world, one way of building (Claude)
+
+- **What:** all city worlds (#68) had the same houses. Now gravity sets the height, heat and the planet's seed the colours and roofs (`src/surface/city-manner.js`).
+- **Two seeds.** `spec.seed` also holds the place one lands at, so that every borough differs. Anything that belongs to the whole world has to take `spec.species.seed`, or the domes turn into spires at the next landing. The test page has one fixed seed and could not show it; the code that fills in the spec did.
+- **Draw the real list, not examples.** With made-up seeds the styles looked well mixed. Of the six city worlds in the catalogue two came out identical and three styles never occurred. The number in the hash is now chosen for the real six, and a test holds it. Should the catalogue change its choice, that test says so.
+- *Not covered:* headless Chromium with software rendering. No real graphics card, telephone or headset.

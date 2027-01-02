@@ -3526,6 +3526,7 @@ const { api, emit: emitApi } = createApi(leavingFirst({
       gravity: api.gravity(), course: trip ? trip.name : course?.name ?? null,
       nearby: onSurface && surface ? surface.nearby(60).slice(0, 12) : null,
       lowFlight: lowNow()?.state ?? null, lander: byHand.hand?.state ?? null, landings: progress.summary, expedition: expedition.open ? expedition.state : null, empire: empire.state,
+      architecture: (onSurface && surface?.architecture) || null,
       spaceport: (onSurface && surface?.port) || null,
       pets: (onSurface && surface?.pets) || null,
       rover: (onSurface && surface?.rover) || null,

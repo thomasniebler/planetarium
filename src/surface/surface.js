@@ -31,6 +31,7 @@ import { createPortVisit } from './port-visit.js';
 import { PARKED, rayIn, intoPort } from './port-plan.js';
 import { createStreets } from './city-streets.js';
 import { createBustle } from './bustle.js';
+import { mannerWords } from './city-manner.js';
 import { DODGE, CUSTOMS } from './bustle-words.js';
 import { peopleOf } from './peoples.js';
 import { HOLD_UP, DENTED } from './street-words.js';
@@ -2047,6 +2048,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       + (top && top.distM < 12000 ? `Height ${(10 * Math.round(heightHere() / 10)).toLocaleString('en')} m · ${top.name}${top.invented ? ' (invented)' : ''} ${top.heightM.toLocaleString('en')} m${top.distM > 7 ? `, ${farAs(top.distM)} ${arrow(top.left)}` : ''}<br>` : '')
       + (signs?.ways.length ? `${signs.town ? `In ${signs.town} · ` : ''}straight to ${signs.ways.map((w) => `${w.name} ${farAs(w.distM)} ${arrow(turn(w.x, w.z))}`).join(', ')}<br>` : '')
       + (ms ? `${ms}<br>` : '')
+      + (S.world.towers?.manner ? `<small>${mannerWords(S.world.towers.manner)} (invented)</small><br>` : '')
       + (S.mind && people() ? `<small>${people().folk} (invented) ${THINK[S.mind.stance]}</small><br>` : '')
       + (document.body.classList.contains('touch') ? '' : `<small>${keys.join(' · ')}</small><br>`)
       + (T.creatures + T.sages + T.buildings + T.rocks + T.trees + T.celestial + T.stars ? `<small>Colonial report: ${T.creatures} creatures, ${T.sages} sages, ${T.buildings} buildings, ${T.rocks + T.trees} rocks/trees, `
@@ -2318,6 +2320,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       return { use, ...mine, conquer: roll ? null : mine.conquer, flash: slow.on, scan: !!outing?.on, takeoff: nearShip(), callrover: !!car.here && !car.driving && car.dist(S.pos) > 7, roll, callship: S.active && S.spec.kind !== 'gas' && !S.incoming && shipWay().m > 60, drop: !car.driving && S.inventory.length > 0 };
     },
     // the spaceport (api.js): what there is, or go there
+    get architecture() { const m = S.active && S.world.towers?.manner; return m ? { style: m.taste, roof: m.roof, tall: +m.tall.toFixed(2), words: mannerWords(m) } : null; },
     get port() { return S.active ? visit.state : null; }, toPort: () => S.active && !car.driving && visit.go(), depart: () => !!visit.state?.onSite && !car.driving && takeoff('port'),
     // for the radio in it: who hears it, from how far, through how much air
     get radio() { return S.active && car.here ? { driving: car.driving, dist: car.dist(S.pos), air: car.air } : null; },

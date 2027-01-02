@@ -6,6 +6,7 @@ import { research } from './solar/research-client.js';
 // another player's commands).
 //
 //   planetarium.where()            → { mode, system, near, altKm, speedKmS, onSurface, nearby, carrying, tally, missions, can }
+//                                    on a city world also architecture: { style, roof, tall (height against a world of Earth's gravity), words }, invented
 //   planetarium.goTo('Vega')       → the camera flies to a star, galaxy or body (as the "Go to" list)
 //   planetarium.ship(true)         → board the ship (in a star system: its local drive)
 //   planetarium.aim('Mars')        → in a star system: turn the nose towards a body

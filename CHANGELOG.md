@@ -2,7 +2,7 @@
 
 **From a Solar System simulator to a continuous, explorable cosmos.**
 
-> History through the merge of PR #259 (2027-01-02, 00:34 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 182 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
+> History through the merge of PR #260 (2027-01-02, 06:37 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 183 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
 
 ## Version 1.0.0 (2026-12-30)
 
@@ -22,7 +22,7 @@ The image uses one chronological row per merge (event spacing, not proportional 
 | N — Space & navigation | 24 | Astronomy, catalogues, search, one-page navigation, flight |
 | S — Science & realities | 34 | Simulations, measurements, experiment tools, Genesis, multiverse |
 | R — Worlds & rendering | 46 | Surface materials, geometry, atmosphere, water and visual fidelity |
-| G — Gameplay & life | 37 | Rover, interaction, creatures, cities, Earth life |
+| G — Gameplay & life | 38 | Rover, interaction, creatures, cities, Earth life |
 | E — Engineering & multiplayer | 42 | CI/CD, safety, reliability, multiplayer, retrospective and performance |
 
 ## Chronological history (oldest first)
@@ -306,6 +306,7 @@ For readability each entry has one **primary** track; many affect other tracks. 
 | Time | Change | Track | Goal | Result |
 | --- | --- | --- | --- | --- |
 | 00:34 | [#259](https://github.com/thomasniebler/planetarium/pull/259) | R | Telephones still closed the page | Smaller pictures and fewer copies on telephones, and a simpler start after the browser closed the page. |
+| 06:37 | [#260](https://github.com/thomasniebler/planetarium/pull/260) | G | Life on the streets of the city worlds | People, markets, fountains, playgrounds, freight yards and shops, the same for every visitor; talk to them or ask about the wares. |
 
 ## Continuing work
 
