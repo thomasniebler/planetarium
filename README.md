@@ -391,6 +391,8 @@ ship's place and gestures, to a small service that keeps none of it; places and 
 
 - `src/net/place.js`: a place is a direction on the globe's map plus the height over the ground there, so it means the same in every visitor's own
   frame. `live.js` is the connection: ten places a second at most, others shown 0.2 s late so that they move evenly. `src/surface/others.js` draws them.
+  In each picture at most five people within 70 m are whole figures (or whole rovers), six ships within 400 m whole ships, and twelve have their name over their head;
+  everybody else is a simple shape of few triangles, all of one kind in one draw call (`src/surface/others-far.js`).
 - **Where the others are**: everyone who has it switched on is marked in space with their rolled name, on worlds, in ships and between the stars;
   several on one world or at one distant star share a mark. A click flies there. *Who is where* (also in the search, `planetarium.players().everyone`
   and `planetarium.follow(name)`) lists everybody. `src/net/whereabouts.js`: places in a form that does not depend on the page's own date (AU from

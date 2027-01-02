@@ -8,7 +8,7 @@ flowchart LR
     UI["Visitors and consent<br/>net/visitors.js"]
     CLIENT["WebSocket client<br/>net/live.js"]
     MAP["Discovery and place mapping<br/>whereabouts · map · place"]
-    AV["Nearby avatars<br/>surface/others.js"]
+    AV["Nearby avatars<br/>surface/others.js<br/>Budget and simple shapes: others-far.js"]
     VOICE["Optional voice client<br/>surface/voice.js"]
     UI --> CLIENT
     CLIENT --> MAP & AV
