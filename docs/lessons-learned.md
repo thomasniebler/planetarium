@@ -861,3 +861,12 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Two seeds.** `spec.seed` also holds the place one lands at, so that every borough differs. Anything that belongs to the whole world has to take `spec.species.seed`, or the domes turn into spires at the next landing. The test page has one fixed seed and could not show it; the code that fills in the spec did.
 - **Draw the real list, not examples.** With made-up seeds the styles looked well mixed. Of the six city worlds in the catalogue two came out identical and three styles never occurred. The number in the hash is now chosen for the real six, and a test holds it. Should the catalogue change its choice, that test says so.
 - *Not covered:* headless Chromium with software rendering. No real graphics card, telephone or headset.
+
+## 2027-01-02 · LL-103: A crowd for the price of five (Claude)
+
+- **What:** P2, second part, of #91: other visitors in full only near by and within a budget for each picture, everybody else as a simple shape.
+- **Count draw calls before polygons.** One figure is 27 draw calls, a rover 37, a ship 8. With 22 visitors on Mars, same place, view and date: 310 draw calls before, 121 after, for the whole picture.
+- **The first version drew more triangles, not fewer** (446,000 instead of 247,000): an instanced mesh is not culled one by one, so everybody behind one's back was drawn too. Each shape is now tested against the view first, and the far models lose their corners on a coarse grid (ship 14,740 to about 2,500 triangles). Result: 166,000 instead of 276,000.
+- **Bake the paint into the corners.** A far ship in the average colour of its texture lost its black nose and was easy to tell apart. One colour per face, read from the painted canvas, looks the same from 75 m on.
+- **A pair of pictures needs the same date.** The page's clock runs ahead while it loads, so two runs gave noon and midnight. The comparison sets the date at the landing.
+- *Not covered:* frame rate. All of this ran in software rendering, where the time for a picture says nothing about a telephone. No real phone, no headset.
