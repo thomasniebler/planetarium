@@ -870,3 +870,12 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Structure needs its own scale.** With bubbles of one size the galaxies of the larger cells filled the view evenly and no thread was to be seen. Each class of galaxies now has bubbles that fit its cells.
 - **Look where the visitor looks.** The first pictures were nearly black, and two of them showed the wrong direction because the page turned the camera back. Flying there through the page's own controls settled both.
 - *Not covered:* headless Chromium with software rendering only. No picture rate or memory on a real graphics card, telephone or headset.
+
+## 2027-01-02 · LL-103: A crowd for the price of five (Claude)
+
+- **What:** P2, second part, of #91: other visitors in full only near by and within a budget for each picture, everybody else as a simple shape.
+- **Count draw calls before polygons.** One figure is 27 draw calls, a rover 37, a ship 8. With 22 visitors on Mars, same place, view and date: 310 draw calls before, 121 after, for the whole picture.
+- **The first version drew more triangles, not fewer** (446,000 instead of 247,000): an instanced mesh is not culled one by one, so everybody behind one's back was drawn too. Each shape is now tested against the view first, and the far models lose their corners on a coarse grid (ship 14,740 to about 2,500 triangles). Result: 166,000 instead of 276,000.
+- **Bake the paint into the corners.** A far ship in the average colour of its texture lost its black nose and was easy to tell apart. One colour per face, read from the painted canvas, looks the same from 75 m on.
+- **A pair of pictures needs the same date.** The page's clock runs ahead while it loads, so two runs gave noon and midnight. The comparison sets the date at the landing.
+- *Not covered:* frame rate. All of this ran in software rendering, where the time for a picture says nothing about a telephone. No real phone, no headset.

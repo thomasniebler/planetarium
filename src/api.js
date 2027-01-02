@@ -193,6 +193,7 @@ export function createApi(adapter) {
     aim: (name) => adapter.aim(String(name)),
     flyTo(name) { const ok = adapter.aim(String(name)); if (ok) adapter.throttle(1); return ok; },
     async land(name, timeoutMs = 180000) {
+      const no = adapter.noGround?.(String(name)); if (no) throw new Error(no);
       if (!api.flyTo(name)) throw new Error(`${name}: not a body in this star system (or not on board)`);
       return once('land', (ev) => ev.body === adapter.resolve(String(name)), timeoutMs);
     },

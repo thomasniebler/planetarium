@@ -45,6 +45,7 @@ nav.back();
 - **Preconditions:** nothing blown up, merged, summoned or made heavier. Merged bodies cannot be separated by integrating backwards.
 - **Order:** prepare, check the token's station, install simulation and ship, commit. A missing anchor is named, and the button then names the body one arrives at instead.
 - **Home** is the checkpoint taken at the jump: simulation, car and teapot, ship, course and throttle. No time passes there. Setting a date ("Back to today") also ends the branch.
+- **On the ground** the drive's panel is hidden, so the heading says “another universe” there (also on a phone) and the ground panel says which. Going home needs the ship.
 - **Bounds:** one worker, one neighbour at a time, four at most, closed with the panel. The preview is up to 17 lines and names, no second scene.
 
 ## The F3 adapter (#111)
@@ -55,7 +56,7 @@ nav.back();
 - **Epoch is the age of the planet**, 0 to 5000 Myr in steps of 10, and is neither the date of the simulation nor the wall clock. The simulation is not touched: planets and Moon stay where they are today. Home ends at 4540 Myr. An age a history does not know is refused, not rounded.
 - **Addresses:** `HistoryRegistry` offers `address`, `resolve` and `preview` like `RealityRegistry`, so `RealityNavigation` works with it unchanged. Lineage has depth one, because Genesis knows one intervention. Links join every pair of histories in both directions at the same age and are separate from the lineage. From an age one side does not know, one crosses at the last shared age.
 - **What is what:** the dice are the toy's. The seed was picked, from some hundred million, because its undisturbed history resembles ours (life at 500, animals at 4010, technology at 4510 Myr); it is no evidence for anything. Names, colours, cities, rings and causes are invented.
-- **Limits:** the continents are today's at every age. There is no ground: the ship stops at 12 % of the radius, and landing on the Earth, leaving the ship or setting a date ends the history. From other bodies the Earth in the sky looks as at home. Not together with the lateral drive or the satellite swarm; not in a headset. Other visitors do not see each other across histories.
+- **Limits:** the continents are today's at every age. There is no ground: the ship stops at 12 % of the radius, `land('Earth')` refuses at once, and landing on the Earth, leaving the ship or setting a date ends the history. From other bodies the Earth in the sky looks as at home. Not together with the lateral drive or the satellite swarm; not in a headset. Other visitors do not see each other across histories.
 - **Bounds:** seven recipes of 501 samples, made when first asked for, no worker. One shader globe takes the place of the Earth's own; while comparing, both histories are cut from the same globe instead of drawing two.
 
 ## Places behind every dot

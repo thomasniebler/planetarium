@@ -1,6 +1,6 @@
 # The Fifth Axis — Beyond the Frontier
 
-Status: proposed design, 2026-12-23. Epic: [#107](https://github.com/thomasniebler/planetarium/issues/107).
+Status: the design of 2026-12-23. What is built of it stands in section 6 and in the [reality contract](reality-contract.md), F4 is deferred. Epic: [#107](https://github.com/thomasniebler/planetarium/issues/107).
 This is a fictional exploration capability, not a cosmological prediction or evidence for a fifth physical dimension.
 
 ## 1. Experience

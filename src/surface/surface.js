@@ -1948,7 +1948,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (!others) return; const net = visitors.live; if (!net.on || !net.room) { if (others.size) others.clear(); return; }
     const f = S.hf.frame, driving = car.driving, p = driving ? car.position(tmpV) : S.pos, at = toGlobe(f, p.x, p.z, driving ? car.yaw() : S.yaw), s = f.place(ship.position.x, ship.position.y, ship.position.z), l = Math.hypot(...s), mine = s.map((v) => v / l);
     if (!S.glide && !S.lift) net.move({ ...at, h: Math.max(0, p.y - bareAt(p.x, p.z) - (driving ? HULL : 0)), doing: driving ? 'drive' : 'walk', ...(!S.incoming && { ship: mine }) });
-    others.update(dt, { frame: f, g: S.spec.g, camera, mine: { u: at.u, ship: mine } });
+    others.update(dt, { frame: f, g: S.spec.g, camera, mine: { u: at.u, ship: mine }, headset: renderer.xr.isPresenting });
   }
   // the site as a whole, seen or not
   // own: with what one brought along (not in a landscape one only flies over)
@@ -2039,7 +2039,9 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     const pad = hud?.pad?.(); if (pad) keys.splice(0, keys.length, ...(S.hint ? [`<b>${pad.words(S.hint)}</b>`] : []), S.hint.startsWith('E:') ? pad.help.replace(/ · X: [^·]+(?= ·)/, '') : pad.help);
     const at = here(), top = summitWay(), signs = towns(), arrow = (left) => '↑↖←↙↓↘→↗'[(Math.round(left / (Math.PI / 4)) + 8) % 8];
     const ms = (s.missions || []).map((m) => `${S.done.has(m.id) ? '&#10003;' : '&#9744;'} ${m.text}`).join('<br>');
+    const other = hud?.elsewhere?.();
     const html = `<b>${s.name}</b>${s.host ? ` · ${s.host}` : ''}<br>`
+      + (other ? `<b style="color:#c79bff">${other}</b><br>` : '')
       + `g ${TX.num(s.g)} m/s² (${TX.num(s.g / 9.81)}×) · ${TX.C(s.tempK)} °C · ${TX.fmtP(s.pressureBar)}<br>`
       + `Carrying: ${S.inventory.length ? S.inventory.join(', ') : 'nothing'}<br>`
       + (reign.panel ? `<b>${reign.panel}</b><br>` : '')

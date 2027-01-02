@@ -101,7 +101,7 @@ import { luminosity, starMass } from './starsystems.js';
 import * as gravity from './gravity.js';
 import { createMilkyWayDetail } from './mwdetail.js';
 import { createApi } from '../api.js';
-import { createLateral } from './lateral.js';
+import { createLateral, standingIn } from './lateral.js';
 import { createRealities } from '../solar/realities-panel.js';
 import { createHistoryPanel } from './history-panel.js';
 import { createTerraformPanel } from './terraform-panel.js';
@@ -1813,7 +1813,7 @@ const tally = { galaxies: 0, creatures: 0, sages: 0, buildings: 0, rocks: 0, tre
 const gravityPanel = createGravityPanel(document.getElementById('gravity'));
 let carrying = [];                 // what the astronaut has with them, from world to world
 let surface = null, surfaceLoading = null, onSurface = null, surfacePanel = '';
-const surfaceHud = { departures, board: () => (gates.on ? gates.hide() ?? true : gates.show()), say: (text, seconds = 5) => toast(text, seconds), setPanel: (html) => { surfacePanel = html; }, pad: () => (pad?.on ? { help: padHelp(whatNow()), words: forPad } : null), soundOn: () => params.sound, toggleSound: () => setSound(!params.sound), nextStation, mapOn: () => params.map, siege: (g) => court.siege(g), curtain: (on, text) => court.curtain(on, text) };
+const surfaceHud = { departures, board: () => (gates.on ? gates.hide() ?? true : gates.show()), say: (text, seconds = 5) => toast(text, seconds), setPanel: (html) => { surfacePanel = html; }, elsewhere: () => standingIn(lateral.away), pad: () => (pad?.on ? { help: padHelp(whatNow()), words: forPad } : null), soundOn: () => params.sound, toggleSound: () => setSound(!params.sound), nextStation, mapOn: () => params.map, siege: (g) => court.siege(g), curtain: (on, text) => court.curtain(on, text) };
 
 // on board, close over a planet: it fills the view, and the stars' names would float on top of it
 const planetBelow = () => { if (!craft.local) return false; const L = LL(), st = L.pilot.state; return st.nearest > 0 && st.alt < 0.6 * L.radiusAU(st.nearest); };
@@ -2923,7 +2923,7 @@ function surfaceFrame(dt, took = dt) {      // took: how long the last picture r
   surface.render(); photon.over(dt, camera.aspect); glass.draw();
   if (hudTick-- <= 0) {
     const s = onSurface.spec;
-    timeEl.textContent = `On ${s.name ?? 'the surface'}`;
+    timeEl.textContent = `On ${s.name ?? 'the surface'}${lateral.away ? ' · another universe' : ''}`;
     speedEl.textContent = '';
     eventEl.textContent = performance.now() < toastUntil ? toastText : '';
     infoEl.innerHTML = surfacePanel;
@@ -3294,7 +3294,6 @@ function frame(now, xrFrame) {
   handFrame(); questFrame(dtReal); guide.update(dtReal);
   chase(); tripFrame();
   lateral.update(); minding(dtReal); realities.update();
-  lateral.update();
   encounter.update(dtReal); silence.update(dtReal); antisolar.update(dtReal);
   updateBeacon(dtReal);
 
@@ -3650,6 +3649,7 @@ const { api, emit: emitApi } = createApi(leavingFirst({
   antisolar: (what) => antisolar.ask(what),
   goHome: () => histories.home() || lateral.home(),
   history: (id, myr) => histories.to(id, myr),
+  noGround: (name) => (histories.away && craft.local === 'sun' && solar.sim.index.get(name) === solar.EARTH ? 'The Earth of another history has no ground yet: goHome() first' : null),
   encounter: async (rule, seconds) => { if (rule === false) return encounter.close(); await startEncounter(rule); if (Number.isFinite(seconds)) encounter.seek(seconds); return encounter.state; },
   minds: () => minds.list(),
   forgetMe: () => forgetMe(),
