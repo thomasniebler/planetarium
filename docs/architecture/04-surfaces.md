@@ -89,6 +89,22 @@ flowchart LR
 - **One model.** The borough one is in has the full building; it moves along with the visitor. Up to 32 others are instanced shells.
 - **Light:** the lamps are worked out per corner when the model is built. They cost nothing per frame and are the same on both graphics levels.
 
+## How a city world builds
+
+```mermaid
+flowchart LR
+  W["world<br/>gravity · temperature"] --> M["city-manner.js<br/>mannerOf"]
+  SEED["seed of the planet,<br/>not of the landing place"] --> M
+  M -->|"height"| CITY["city.js<br/>lots · parts"]
+  M -->|"four paints, tint"| MAT["props.js<br/>towerMaterial"]
+  M -->|"roof, colours"| ROOF["createRoofs<br/>one shape, many copies"]
+  CITY -->|"roofOn"| ROOF
+```
+
+- **Measured and invented:** gravity and temperature are those of the catalogue; what people make of them is invented.
+- **Six ways:** a test checks that the six city worlds of the catalogue get six styles and that all four roofs occur.
+- **Near houses only:** roofs stand on the houses drawn in detail, at most 3,600 (900 on the simple version), in one draw call. Distant blocks have the height and the colours, but no roof.
+
 ## Street life of the city worlds
 
 What stands on the empty blocks and where everybody walks is plain data that follows from the borough's seed. Where somebody is follows from the clock, as with the cars.

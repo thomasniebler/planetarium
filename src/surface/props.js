@@ -152,11 +152,13 @@ export function rockMaterial(c1, c2, low, sharp) {
 // above the building's), so that the windows go by the building and not by the place. mat.userData.loft is the same for
 // bodies that are not boxes: they bring along how far round (`along`) a point is.
 // walls: wallTextures(renderer, 'city')
-export function towerMaterial(c1, c2, low, atmoU, walls = null) {
+// manner: mannerOf(spec) (city-manner.js), the paints of this world
+export function towerMaterial(c1, c2, low, atmoU, walls = null, manner = null) {
   walls = low ? null : walls ?? wallTextures(null, 'city');
   const u = {
     uDay: { value: 1 }, uC1: { value: new THREE.Color().fromArray(c1) }, uC2: { value: new THREE.Color().fromArray(c2) },
     uSkyZen: atmoU.uSkyZen, uSkyHor: atmoU.uSkyHor, uSkyAmb: atmoU.uSkyAmb, uSunG: atmoU.uSunG, uSunDir: atmoU.uSunDir, ...walls,
+    uPaint: { value: (manner?.walls ?? [[0.66, 0.56, 0.44], [0.78, 0.78, 0.76], [0.2, 0.23, 0.28], [0.34, 0.2, 0.16]]).map((c) => new THREE.Vector3(...c)) }, uCast: { value: new THREE.Vector3(...(manner?.cast ?? [1, 1, 1])) },
   };
   const mat = facade(false); mat.userData.loft = facade(true); return mat;
   function facade(loft) {
@@ -172,7 +174,7 @@ export function towerMaterial(c1, c2, low, atmoU, walls = null) {
       #ifdef USE_INSTANCING_COLOR
         vData = instanceColor;
       #endif`,
-    fragPars: `${GLSL_NOISE} ${low ? '' : wallGlsl('city')} uniform float uDay; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uSkyZen; uniform vec3 uSkyHor; uniform vec3 uSkyAmb;
+    fragPars: `${GLSL_NOISE} ${low ? '' : wallGlsl('city')} uniform float uDay; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uPaint[4], uCast; uniform vec3 uSkyZen; uniform vec3 uSkyHor; uniform vec3 uSkyAmb;
       uniform vec3 uSunG; uniform vec3 uSunDir;
       flat varying vec3 vData; varying vec3 vWP, vON, vNw, vTw; varying vec2 vFac; vec2 wslope;`,
     fragColor: `
@@ -181,16 +183,16 @@ export function towerMaterial(c1, c2, low, atmoU, walls = null) {
       ${low ? `
       // LOW: the world colour, sandstone, pale concrete and dark steel from two mixes (no branch chain)
       float pk = fract(seed * 7.13);
-      vec3 base = mix(mix(uC1, vec3(0.66, 0.56, 0.44), step(0.3, pk)), mix(vec3(0.78, 0.78, 0.76), vec3(0.2, 0.23, 0.28), step(0.78, pk)), step(0.5, pk))
+      vec3 base = mix(mix(uC1, uPaint[0], step(0.3, pk)), mix(uPaint[1], uPaint[2], step(0.78, pk)), step(0.5, pk))
         * (0.8 + 0.35 * fract(seed * 13.7));` : `
       float pk = fract(seed * 7.13);
-      vec3 base = pk < 0.3 ? mix(uC1, uC2, fract(seed * 3.1)) : pk < 0.5 ? vec3(0.66, 0.56, 0.44) : pk < 0.7 ? vec3(0.78, 0.78, 0.76)
-        : pk < 0.88 ? vec3(0.2, 0.23, 0.28) : vec3(0.34, 0.2, 0.16);
+      vec3 base = pk < 0.3 ? mix(uC1, uC2, fract(seed * 3.1)) : pk < 0.5 ? uPaint[0] : pk < 0.7 ? uPaint[1]
+        : pk < 0.88 ? uPaint[2] : uPaint[3];
       base = mix(vec3(dot(base, vec3(0.33))), base, 0.7) * 0.8;
       base *= 0.8 + 0.35 * fract(seed * 13.7);
       // what the wall is made of: a scan (walltex.js), in the building's own shade. Plaster and concrete are painted, stone and brick are not
       float kind = fract(seed * 7.13), mk = style > 1.5 ? 3.0 : style < 0.25 ? 5.0 : style < 0.75 ? (kind < 0.24 ? 0.0 : kind < 0.4 ? 1.0 : kind < 0.62 ? 2.0 : kind < 0.8 ? 4.0 : 3.0) : kind < 0.4 ? 3.0 : kind < 0.7 ? 5.0 : 2.0;
-      vec3 shade = mk > 2.5 && mk < 4.5 ? base / 0.36 : vec3((mk < 0.5 ? 0.5 : mk < 1.5 ? 0.75 : 1.0) * (0.8 + 0.4 * fract(seed * 13.7)));
+      vec3 shade = mk > 2.5 && mk < 4.5 ? base / 0.36 : uCast * (mk < 0.5 ? 0.5 : mk < 1.5 ? 0.75 : 1.0) * (0.8 + 0.4 * fract(seed * 13.7));
       if (style < 0.25) shade = base * 1.5;`}
       float side = step(abs(vON.y), ${loft ? '0.86' : '0.5'}) * step(style, 1.5), hu = vFac.x, up = vFac.y;
       float bay = style < 0.25 ? 1.6 : 2.8;

@@ -239,6 +239,8 @@ or dwarf planet – and on to other stars and land on their planets too.
   cable-stayed bridges, on foot or with the rover; canal walls are rows of houses down to the quay. Air traffic keeps to lanes above the canals and boulevards.
   On the streets hover pods, delivery vans and buses (`city-streets.js`, invented): they circle a few blocks turning only right, or run from plaza to plaza over the bridge, follow the clock, so that
   everybody sees the same cars at the same time, and stop for whoever stands in the road. The rover can ram them (`planetarium.act('ram')`), as around Würzburg.
+  Every city world **builds in its own way** (`city-manner.js`, invented): its real gravity sets the height, slender towers where things are light, broad and low houses where they are heavy. Heat makes
+  walls pale and roofs domes, and the planet's seed picks one of five styles with colours of its own, with pitched roofs, domes, pointed roofs or gardens on top. The panel says which, and so does `where().architecture`.
   **People** of several kinds are out on the pavements, the boulevards and the plaza, and step aside for you and the rover (`bustle*.js`, `folk-crowd.js`, invented). The blocks without a house hold markets, fountains, playgrounds
   and freight yards, and many walls have shops at street level. Every borough has one market close to its plaza, a star on the map. **E** (Talk on a phone) at a stall looks at the wares, and stops a passer-by for a word.
   After dark strings of lights and shop windows light the street. In the API: `where().nearby` lists `market`, `seller` and `passer-by`, `walkTo('market')` goes there, `act('use')` talks, and the event `talk` says to whom.

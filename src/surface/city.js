@@ -10,6 +10,7 @@ import { DECK, QUAY, WALL, SIZE, KERB } from './boroughs.js';
 import { placeUnder } from './travel.js';
 import { towerMaterial } from './props.js';
 import { createParkBatch } from './city-parks.js';
+import { mannerOf, createRoofs, roofOn } from './city-manner.js';
 import { portOf, awayFrom, intoPort, outOfPort, floorOf, ceilingOf, stepIn, FLOOR, HALF, DEEP, UP, TOP } from './port-plan.js';
 
 export const BLOCK = 52;
@@ -111,12 +112,12 @@ const BAY = 25.2;                                   // m: a piece of the canals'
 const CLEAR = 80;                                   // m round a landmark without other buildings
 export function createCity({ spec, hf, low, atmoU, shadows, walls = null }) {
   const dens = spec.life?.cityDensity ?? 0.8, NEAR = low ? 700 : 1150, MID = low ? 1700 : 4200, FAR = low ? 5000 : 7000, SIGHT = low ? 9000 : 16000, cap = low ? 3500 : 13000, capMid = low ? 3500 : 17000;
-  const map = createCityMap(hf), B = map.boroughs, mat = towerMaterial(spec.colors.ground2 || [0.6, 0.6, 0.65], [0.75, 0.78, 0.82], low, atmoU, walls), lofty = mat.userData.loft;
+  const map = createCityMap(hf), B = map.boroughs, manner = mannerOf(spec), mat = towerMaterial(spec.colors.ground2 || [0.6, 0.6, 0.65], [0.75, 0.78, 0.82], low, atmoU, walls, manner), lofty = mat.userData.loft;
   function boxes(n, shadow) {
     const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, 0.5, 0); g.setAttribute('aPart', new THREE.InstancedBufferAttribute(new Float32Array(4 * n), 4));
     const m = new THREE.InstancedMesh(g, mat, n); m.castShadow = shadow; m.receiveShadow = shadows; m.frustumCulled = false; m.count = 0; m.setColorAt(0, new THREE.Color()); return m;
   }
-  const mesh = boxes(cap, shadows), far = boxes(capMid, false), fronts = boxes(low ? 2000 : 7000, shadows), group = new THREE.Group(); group.add(mesh, far, fronts);
+  const mesh = boxes(cap, shadows), far = boxes(capMid, false), fronts = boxes(low ? 2000 : 7000, shadows), roofs = createRoofs({ manner, low, shadows, day: mat.userData.u.uDay }), group = new THREE.Group(); group.add(mesh, far, fronts, roofs.mesh);
   const parks = createParkBatch({ H: hf.H, seed: 0, low, shadows }), bridges = createBridges({ map, hf, low, shadows, day: mat.userData.u.uDay }), marks = createLandmarks({ map, hf, mat: lofty, low, shadows }); group.add(parks.group, bridges.group, marks.group);
   const m4 = new THREE.Matrix4(), col = new THREE.Color(), pm = new THREE.Matrix4(), q = new THREE.Quaternion(), lean = new THREE.Vector3(1, 0, 0.4).normalize(), look = { b: null, edge: 0 };
   const plots = new Map(), gone = new Set(); let bx = 1e9, bz = 1e9, work = null, home = null;
@@ -134,7 +135,7 @@ export function createCity({ spec, hf, low, atmoU, shadows, walls = null }) {
   // what stands on block (i, j) of a borough, or null. raw: height of its foot above the bare globe
   function get(A, i, j) {
     let P = plots.get(A.id); if (!P) plots.set(A.id, P = { A, got: new Map() }); const id = `${A.id}/${i},${j}`, key = i * 4096 + j; let b = P.got.get(key); if (b !== undefined) return b;
-    b = gone.has(id) || isMarket(A, i, j) ? null : building(i, j, A.seed, dens); if (b && !fits(A, b, i, j)) b = null;
+    b = gone.has(id) || isMarket(A, i, j) ? null : building(i, j, A.seed, dens); if (b && b.use !== 'industrial') b.h = Math.max(6.8, 3.4 * Math.round(b.h * manner.tall / 3.4)); if (b && !fits(A, b, i, j)) b = null;
     if (b) {
       const r = rng(A.seed + i * 7919 + j * 104729); b.parts = null; b.dice = r; b.lx = b.x; b.lz = b.z; b.seed = r(); b.style = b.use === 'commercial' ? [0, 0.5, 1][Math.floor(r() * 3)] : b.use === 'industrial' ? 1 : 0.5;
       Object.assign(b, { id, A, alive: true, anim: -1, at: -1, partCount: 0, mesh: null, name: `${NAMES[(i % 7 + 7) % 7]} ${TYPES[b.use]}` }); lay(b);
@@ -167,7 +168,9 @@ export function createCity({ spec, hf, low, atmoU, shadows, walls = null }) {
   // is a piece of ground of w x d metres round (x, z), along a borough's own axes, free of port, landmark, boulevards and rim?
   function room(A, x, z, w, d) { if (Math.hypot(x, z) < 62 || !fits(A, { x, z, w, d, h: 0, use: 'lot' }, 0, 0)) return false; B.where(B.spot(A, x, z), look); return look.b === A && look.edge > WALL + 12 + Math.hypot(w, d) / 2; }
   function lay(b) { const v = map.view(b.A); b.x = v.x + v.c * b.lx - v.s * b.lz; b.z = v.z + v.s * b.lx + v.c * b.lz; b.c = v.c; b.s = v.s; b.y = b.raw + hf.frame.sag(b.x, b.z); }
-  const partsFor = (b) => (b.parts ??= partsOf(b.w, b.d, b.h, low, b.dice, b.use));
+  function partsFor(b) { if (!b.parts) { b.parts = partsOf(b.w, b.d, b.h, low, b.dice, b.use); b.roof = roofOn(b, b.parts, manner.roof); } return b.parts; }
+  // where the roof of a building goes, as part() says it for a box
+  const roofPart = (r) => [r.at[0], r.at[1], r.y, r.y + r.h, r.w, r.d];
 
   // The canals' walls: a row of house fronts from the quay up to the rim, whose roofs are the promenade. Straight, for every
   // canal is
@@ -214,7 +217,7 @@ export function createCity({ spec, hf, low, atmoU, shadows, walls = null }) {
     *build(x, z) { bx = x; bz = z; yield* pack(x, z); },
     // what is on a block for those who furnish it (bustle.js): 'market', 'built', 'giant', 'park', 'plaza', or the use of a block without a building
     lot(A, i, j) { if (isMarket(A, i, j)) return 'market'; const use = landUse(i, j, A.seed, dens); return use === 'plaza' || use === 'park' ? use : use === 'superblock' ? 'giant' : gone.has(`${A.id}/${i},${j}`) ? 'rubble' : get(A, i, j) ? 'built' : use; },
-    get, room, marketOf,
+    get, room, marketOf, manner,
     // falling down: how far (0..1)
     fell(b, e) {
       if (b.mesh && b.at >= 0) {
@@ -222,6 +225,7 @@ export function createCity({ spec, hf, low, atmoU, shadows, walls = null }) {
         const whole = b.mesh === far ? [[0, 0, 0, b.h, b.w, b.d]] : b.parts;
         whole.slice(0, b.partCount).forEach((p, k) => b.mesh.setMatrixAt(b.at + k, e >= 1 ? pm.makeScale(0, 0, 0) : part(pm, 0, 0, 0, b.c, b.s, p).premultiply(m4)));
         b.mesh.instanceMatrix.needsUpdate = true;
+        if (b.roofAt >= 0) { roofs.mesh.setMatrixAt(b.roofAt, e >= 1 ? pm.makeScale(0, 0, 0) : part(pm, 0, 0, 0, b.c, b.s, roofPart(b.roof)).premultiply(m4)); roofs.mesh.instanceMatrix.needsUpdate = true; }
       }
       if (e >= 1) { b.alive = false; gone.add(b.id); }
     },
@@ -269,7 +273,7 @@ export function createCity({ spec, hf, low, atmoU, shadows, walls = null }) {
       for (let s = 0; s < l; s += 4) { const X = x + dx / l * s, Z = z + dz / l * s; if (map.where(X, Z).edge > WALL + 6 && city.free(X, Z, 1.5)) return [X, Z]; }
       return P;
     },
-    dispose() { parks.dispose(); bridges.dispose(); marks.dispose(); for (const m of [mesh, far, fronts]) { m.geometry.dispose(); m.dispose(); } mat.dispose(); lofty.dispose(); },
+    dispose() { parks.dispose(); bridges.dispose(); marks.dispose(); roofs.dispose(); for (const m of [mesh, far, fronts]) { m.geometry.dispose(); m.dispose(); } mat.dispose(); lofty.dispose(); },
   };
   // the matrix of one box of a building that stands at (x, y, z), its own x along (c, s)
   function part(m, x, y, z, c, s, [ox, oz, y0, y1, sx, sz]) { return m.set(sx * c, 0, -sz * s, x + c * ox - s * oz, 0, y1 - y0, 0, y + y0, sx * s, 0, sz * c, z + s * ox + c * oz, 0, 0, 0, 1); }
@@ -293,7 +297,7 @@ export function createCity({ spec, hf, low, atmoU, shadows, walls = null }) {
       yield;
     }
     near.sort((a, b) => a[0] - b[0]); mid.sort((a, b) => a[0] - b[0]); yield;
-    for (const P of plots.values()) for (const b of P.got.values()) if (b) { b.at = -1; b.partCount = 0; }
+    for (const P of plots.values()) for (const b of P.got.values()) if (b) { b.at = b.roofAt = -1; b.partCount = 0; }
     const draw = (m, list, parts) => {
       let k = 0; const n = m.instanceMatrix.count, drawn = [], pa = m.geometry.attributes.aPart;
       for (const [, b] of list) {
@@ -302,7 +306,7 @@ export function createCity({ spec, hf, low, atmoU, shadows, walls = null }) {
       }
       m.count = k; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = pa.needsUpdate = true; return drawn;
     };
-    city.list = draw(mesh, near, true); const rest = draw(far, mid, false); city.all = [...city.list, ...rest]; yield;
+    city.list = draw(mesh, near, true); roofs.begin(); for (const b of city.list) if (b.roof) b.roofAt = roofs.put(part(m4, b.x, b.y, b.z, b.c, b.s, roofPart(b.roof)), b.roof.k); roofs.done(); const rest = draw(far, mid, false); city.all = [...city.list, ...rest]; yield;
     const lawns = []; for (const [A, d] of all) {
       if (d > 430 + 0.8 * SIZE) continue; const [cx, cz] = map.into(A, x, z), i0 = Math.floor(cx / BLOCK), j0 = Math.floor(cz / BLOCK), r = Math.ceil(430 / BLOCK), v = map.view(A);
       for (let i = i0 - r; i <= i0 + r; i++) for (let j = j0 - r; j <= j0 + r; j++) {
