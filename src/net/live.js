@@ -1,20 +1,23 @@
 import { LIVE_PROTOCOL, LIVE_WORLD, liveQuery } from '../../server/protocol.js';
 // The line to the meeting point (server/): who else is on the same body, and where. No graphics in here.
 // Nothing is sent, and nobody is connected, before the visitor has agreed.
-export const CONSENT = 'See other visitors, and let them see you?\n\nWhile this is on, the page tells our server where you are in the universe: which world you stand on and where, where your ship flies, or what you are looking at, '
-  + 'and which way you look and which gesture you make on a world. Other visitors see your rolled name and general destination; precise ground positions and gestures go to visitors within a few kilometres of you or your ship, visitors in the same star system receive ship offsets, and a visitor can ask for your current place to go there, again and again while they follow your ship between the stars. The server keeps none of it. You can switch this off at any time.';
-const LATE = 200, BEAT = 100, SKY_LATE = 1300, SKY_BEAT = 1000, KEY = 'planetarium.live.everywhere', YES = 'yes-2';     // ms: others are shown this much in the past, so that there is always a next place to go to. YES: an answer to CONSENT as it reads now; another one when that changes in substance, and everybody is asked again
+export const CONSENT = 'See other visitors, and let them see you?\n\nWhile this is on, our server tells everybody else who has switched it on which world you are on, what your ship is flying near or what you are looking at; in the same star system also the exact place of your ship. '
+  + 'Your exact place on a world, which way you look, whether you walk or drive, and your gestures reach only visitors within a few kilometres of you or your ship. But anyone can ask for your place to join you, again and again while they follow your ship between the stars. '
+  + 'The others can be anyone on the internet. It is never your real location, and they see a rolled name.\n\n'
+  + 'The server stores none of it. Your browser remembers your yes and connects again on your next visit, until you switch this off. If you are under 16, your parents have to agree. More under “Privacy”.';
+const LATE = 200, BEAT = 100, SKY_LATE = 1300, SKY_BEAT = 1000, KEY = 'planetarium.live.everywhere', YES = 'yes-3';     // ms: others are shown this much in the past, so that there is always a next place to go to. YES: an answer to CONSENT as it reads now; another one when that changes in substance, and everybody is asked again
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
 const near = (v) => +v.toFixed(9);        // a few millimetres on the Earth
 export function between(a, b, k) { return { u: unit(a.u.map((v, i) => v + (b.u[i] - v) * k)), h: a.h + (b.h - a.h) * k, yaw: a.yaw + wrap(b.yaw - a.yaw) * k, doing: k < 0.5 ? a.doing : b.doing }; }
 
-// key: from the private link; the service lets nobody in without it
-export function createLive({ url, key = null, Socket = globalThis.WebSocket, now = () => performance.now(), later = setTimeout, storage = () => null }) {
+const FORMER = 'planetarium.live.key';        // kept by pages from before this was open to everybody; of no use any more
+
+export function createLive({ url, Socket = globalThis.WebSocket, now = () => performance.now(), later = setTimeout, storage = () => null }) {
   // players: in the same room; everyone: in the universe, with where they are (whereabouts.js); news: counts their changes
   const players = new Map(), everyone = new Map(), listeners = new Map(), emit = (type, d) => { for (const cb of listeners.get(type) ?? []) cb(d); };
   let on = false, ws = null, me = null, room = null, R = 0, pose = null, sent = '', sentAt = -Infinity, emoteAt = -Infinity, tries = 0, who = null, inside = false, full = false, placeSent = '', placeAt = -Infinity, news = 0;     // inside: the service has let us into the room
-  try { on = storage()?.getItem(KEY) === YES; } catch { /* blocked: ask again next time */ }
+  try { storage()?.removeItem(FORMER); on = storage()?.getItem(KEY) === YES; } catch { /* blocked: ask again next time */ }
   let pending = null, request = 0;
   function finishLocate(at = null) { if (!pending) return; const p = pending; pending = null; clearTimeout(p.timer); p.resolve(at); }
   const say = (m) => { if (ws?.readyState !== 1) return false; ws.send(JSON.stringify(m)); return true; };
@@ -42,7 +45,7 @@ export function createLive({ url, key = null, Socket = globalThis.WebSocket, now
     who(m) { tries = 0; who = { online: m.online, rooms: m.rooms }; if (full && room) enter(); emit('who', who); },       // (perhaps someone has left)
   };
   function connect() {
-    if (!on || ws) return; let s; try { s = key ? new Socket(liveQuery(url), `key.${key}`) : new Socket(liveQuery(url)); } catch { return; } ws = s;
+    if (!on || ws) return; let s; try { s = new Socket(liveQuery(url)); } catch { return; } ws = s;
     s.onmessage = (e) => { if (ws !== s) return; let m = null; try { m = JSON.parse(e.data); } catch { return; } if (m && typeof m.t === 'string' && Object.hasOwn(hear, m.t)) hear[m.t](m); };
     s.onerror = () => {};
     s.onclose = () => {

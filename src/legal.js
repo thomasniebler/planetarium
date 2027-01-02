@@ -25,7 +25,6 @@ export const STORED = [
   ['planetarium.ship', 'welches Schiff du gewählt hast', 'which ship you chose', 'bis du es löschst', 'until you delete it'],
   ['planetarium.game', 'dein Spielstand: Bestwerte beim Landen, Punkte, Ausrüstung, Aufträge und was du sonst erreicht hast', 'your progress in the game: best landings, points, gear, tasks and what else you have achieved', 'bis du ihn löschst', 'until you delete it'],
   ['planetarium-ideas-seen', 'dass du die Übersicht „What can I do here?“ schon gesehen hast, damit sie nicht jedes Mal aufgeht', 'that you have seen “What can I do here?”, so that it does not open every time', 'bis du es löschst', 'until you delete it'],
-  ['planetarium.live.key', 'Zugang aus einem privaten Einladungslink', 'the access from a private invitation link', 'bis du ihn löschst', 'until you delete it'],
   ['planetarium.live.everywhere', 'dass du „Andere Besucher“ eingeschaltet hast', 'that you switched on “Other visitors”', 'bis du es ausschaltest', 'until you switch it off'],
   ['planetarium.folk-ai', 'dass du eine Testfunktion eingeschaltet hast (KI-Sätze der Bewohner, zurzeit nicht in Betrieb)', 'that you switched on a test feature (AI remarks, not in operation at present)', 'bis du sie ausschaltest', 'until you switch it off'],
 ];
@@ -46,16 +45,18 @@ export const legalHtml = (who) => `
     <p>Der Server steht bei Uberspace (Jonas Pasche, Kaiserstr. 15, 55116 Mainz), das die Daten im Auftrag verarbeitet.</p>
     <h4>Was in deinem Browser bleibt</h4>
     <p>Manches merkt sich die Seite im Speicher deines Browsers, aber erst, wenn du die jeweilige Funktion benutzt. Das ist für diese Funktion nötig (§ 25 Abs. 2 Nr. 2 TDDDG).
-      Diese Einträge bleiben auf deinem Gerät, außer wo unten unter „Andere Besucher“ etwas anderes steht.</p>
+      Diese Einträge bleiben auf deinem Gerät.</p>
     <p>Um eine passende Grafikstufe zu wählen, liest die Seite außerdem den Namen deiner Grafikkarte. Auch der wird nicht übertragen.</p>
     ${stored(1, 3)}${WIPE}
-    <h4>Andere Besucher (nur mit privatem Einladungslink)</h4>
-    <p>Nur wenn du das einschaltest und zustimmst, verbindet sich die Seite mit einem Dienst auf demselben Server. Der Schlüssel aus dem Einladungslink geht dabei mit.
-      Der Dienst gibt an andere, die ebenfalls zugestimmt haben, weiter, wo im Planetarium du bist, wohin du schaust, ob du gehst, fährst oder fliegst und welche Geste du machst.
-      Deinen genauen Ort und deine Gesten auf einer Welt erfahren nur Besucher in deiner Nähe. Wer zu dir will, kann deinen Ort abfragen, auch wiederholt, solange er deinem Schiff zwischen den Sternen folgt.
-      Es geht um deinen Ort im Planetarium, nie um deinen wirklichen Standort. Die anderen sehen einen ausgewürfelten Namen.
-      Der Dienst speichert davon nichts über die Verbindung hinaus. Deine IP-Adresse zählt er nur im Arbeitsspeicher und nur, solange du verbunden bist, gegen Überlastung.
-      Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Du widerrufst sie, indem du die Funktion ausschaltest; was vorher geschah, bleibt rechtmäßig.</p>
+    <h4>Andere Besucher</h4>
+    <p>Nur wenn du „See other visitors“ einschaltest und zustimmst, verbindet sich die Seite mit einem Dienst auf demselben Server.
+      Solange die Verbindung besteht, gibt er an alle weiter, die das ebenfalls eingeschaltet haben, auf welcher Welt du bist, in der Nähe wovon dein Schiff fliegt oder was du ansiehst. Im selben Sternsystem erfahren sie auch den genauen Ort deines Schiffs.
+      Deinen genauen Ort auf einer Welt, wohin du schaust, ob du gehst, fährst oder fliegst und deine Gesten erfahren nur Besucher in deiner Nähe. Wer zu dir will, kann deinen Ort aber abfragen, auch wiederholt, solange er deinem Schiff zwischen den Sternen folgt.
+      Diese anderen können alle sein, die diese Seite besuchen, auch außerhalb der EU.
+      Es geht nie um deinen wirklichen Standort, und die anderen sehen nur einen ausgewürfelten Namen.</p>
+    <p>Der Dienst speichert davon nichts über die Verbindung hinaus. Deine IP-Adresse zählt er nur im Arbeitsspeicher und nur, solange du verbunden bist, gegen Überlastung.</p>
+    <p>Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Dein Browser merkt sie sich und verbindet sich beim nächsten Besuch wieder.
+      Du widerrufst sie, indem du die Funktion ausschaltest; was vorher geschah, bleibt rechtmäßig. Bist du unter 16, müssen deine Eltern zustimmen.</p>
     <h4>Links und E-Mail</h4>
     <p>Links zu Quellen führen auf fremde Seiten. Dorthin gehen Daten erst, wenn du sie anklickst. Schreibst du eine E-Mail, werden deine Angaben nur für die Antwort verwendet (Art. 6 Abs. 1 lit. f DSGVO)
       und gelöscht, sobald sie dafür nicht mehr gebraucht werden.</p>
@@ -74,14 +75,16 @@ export const legalHtml = (who) => `
       Legal basis: Art. 6(1)(f) GDPR, the legitimate interest in delivering the page and running it safely.
       The server is hosted by Uberspace (Jonas Pasche, Kaiserstr. 15, 55116 Mainz, Germany), which processes the data on our behalf.</p>
     <h4>What stays in your browser</h4>
-    <p>The page keeps some things in your browser's storage, only once you use the feature that needs them (§ 25(2) no. 2 TDDDG). They stay on your device, except as described under “Other visitors”.</p>
+    <p>The page keeps some things in your browser's storage, only once you use the feature that needs them (§ 25(2) no. 2 TDDDG). They stay on your device.</p>
     <p>To choose a fitting graphics level, the page also reads the name of your graphics card. That is not sent anywhere either.</p>
     ${stored(2, 4)}${WIPE}
-    <h4>Other visitors (only with a private invitation link)</h4>
-    <p>Only if you switch this on and agree, the page connects to a service on the same server, using the key from the invitation link. It tells others who have agreed too where in the planetarium you are, which way you look,
-      whether you walk, drive or fly, and which gesture you make. On a world, only visitors near you learn your exact place and your gestures. Whoever wants to join you can ask for your place, also repeatedly while they follow your ship between the stars. This is your place in the planetarium, never your real location. Others see a rolled name.
-      The service keeps none of it beyond the connection. It counts your IP address in memory while you are connected, to prevent overload.
-      Legal basis: your consent (Art. 6(1)(a) GDPR). Switch it off to withdraw it; what happened before stays lawful.</p>
+    <h4>Other visitors</h4>
+    <p>Only if you switch on “See other visitors” and agree, the page connects to a service on the same server. While it is connected, the service tells everybody else who has switched this on
+      which world you are on, what your ship is flying near or what you are looking at. In the same star system they also learn the exact place of your ship.
+      Your exact place on a world, which way you look, whether you walk, drive or fly, and your gestures reach only visitors near you. But whoever wants to join you can ask for your place, also repeatedly while they follow your ship between the stars.
+      These others can be anyone who visits this page, also outside the EU. It is never your real location, and they only see a rolled name.</p>
+    <p>The service keeps none of it beyond the connection. It counts your IP address in memory while you are connected, to prevent overload.</p>
+    <p>Legal basis: your consent (Art. 6(1)(a) GDPR). Your browser remembers it and connects again on your next visit. Switch the feature off to withdraw it; what happened before stays lawful. If you are under 16, your parents have to agree.</p>
     <h4>Links and e-mail</h4>
     <p>Links to sources lead to other sites, which receive data only when you click. If you write an e-mail, what you send is used to answer you (Art. 6(1)(f) GDPR) and deleted when no longer needed for that.</p>
     <h4>Your rights</h4>

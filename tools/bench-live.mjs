@@ -25,7 +25,7 @@ if (process.argv[2] === '--worker') {
     else if(key==='backlog') c.maxQueued=Math.max(c.maxQueued,n);
     else c[key]=(c[key]??0)+n;
   };
-  const server = createLive({origins:[ORIGIN],door:null,most:MAX,metric});
+  const server = createLive({origins:[ORIGIN],most:MAX,metric});
   const port = await server.listen(0,'127.0.0.1');
   process.send({type:'ready',port});
   process.on('message', async m => {

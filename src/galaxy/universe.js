@@ -113,7 +113,7 @@ import { createMinds } from '../surface/minds.js';
 import { peopleOf } from '../surface/peoples.js';
 import { createVisitors } from '../net/visitors.js';
 import { EMOTES } from '../net/emotes.js';
-import { readInvitation, beside, roomOf, liveKey } from '../net/place.js';
+import { readInvitation, beside, roomOf } from '../net/place.js';
 import { describe, wayTo, canLocate, canPursue, findWay, resolveWay } from '../net/whereabouts.js';
 import { createAsking, createPursuit } from '../net/pursuit.js';
 import { createMap } from '../net/map.js';
@@ -126,9 +126,6 @@ import { rockAt, rockIndex, starRock } from '../solar/belts.js';
 const QUALITY = Number(query.get('n') ?? (LOW ? 0.35 : 1));
 // The page opens at the planets, unless the link asks for something out in the galaxy (old Local Group links carry ?lg).
 const SOLAR_NAMES = { has: (name) => BODIES.some((b) => b.name === name) || oddityIndex(name ?? '') >= 0 || rockIndex(name ?? '') >= 0 }; // also the car and the teapot, and the dots of the belts
-// Other visitors: private for now, only with the key from an invitation. It is taken out of the address, so that a link to anything else does not pass it on
-const meetKey = liveKey(query, () => window.localStorage);
-if (query.get('live')) { const l = new URL(location.href); l.searchParams.set('live', ''); history.replaceState(history.state, '', l); }
 const FAR_START = query.has('lg') || ['from', 'earth', 'look', 'ship', 'web', 'rewind', 'hole', 'pizza', 'boom', 'throw', 't', 'horizon', 'vt', 'collision'].some((k) => query.has(k))
   || (query.has('focus') && !SOLAR_NAMES.has(query.get('focus')));
 const NG = GALAXIES.length;
@@ -1575,7 +1572,7 @@ const refreshSearch = installCommands([...BODIES.filter(b => !b.guest).map(b => 
     ...(LOW ? [] : [['high', 'High'], ['standard', 'Standard']].filter(([k]) => k !== LEVEL).map(([k, n]) => ({ label: `Graphics: ${n}${k === 'high' ? ' · for a graphics card of its own' : ' · for phones and laptops'} (loads the page anew)`, aliases: ['Graphics', 'Quality', 'Grafik', 'Qualität'], run: () => chooseLevel(k) }))),
     { label: 'Frame rate · how smoothly this runs here', aliases: ['FPS', 'Frame rate', 'Performance', 'Bildrate', 'Ruckeln'], stay: true, run: () => smoothness.open() },
     { label: 'Forget me · the city peoples lose their memory of you', aliases: ['Forget me', 'Delete memory'], stay: true, run: () => forgetMe() },
-    ...(meetKey ? [{ label: 'Where everybody is · other visitors in the universe', aliases: ['Players', 'Visitors', 'Who is where'], run: () => playerMap.open() }] : []),
+    { label: 'Where everybody is · other visitors in the universe', aliases: ['Players', 'Visitors', 'Who is where'], run: () => playerMap.open() },
     ...ODDITIES.map(o => ({ label: 'Go to ' + o.title, name: o.name, aliases: [o.title, ...o.aliases], secret: !o.listed,
       detail: () => searchDetail({ name: o.name }), run: () => { setMode('space'); pendingPlanet = null; setFocus(o.name); } })),
   ].map((c) => (c.stay ? c : { ...c, run: outFirst(c.run) })), later: constellations,
@@ -2306,9 +2303,8 @@ if (voice) {
   const folkAI = { on: voice.on };
   gui.add(folkAI, 'on').name('Lanternfolk speak (AI)').onChange((v) => { voice.on = v && window.confirm(CONSENT); if (folkAI.on !== voice.on) { folkAI.on = voice.on; gui.controllersRecursive().forEach((c) => c.object === folkAI && c.updateDisplay()); } });
 }
-// Other visitors (src/net): only with the key, and only after a yes
-const visitors = meetKey ? createVisitors({
-  key: meetKey,
+// Other visitors (src/net): only after a yes
+const visitors = createVisitors({
   url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/live`, toast, emit: (type, d) => emitApi(type, d), near: () => (onSurface && surface?.others) || [], where: whereIAm, tellOf: (p) => describe(p, knowPlaces),
   here() {
     if (!onSurface || !surface?.active) return null; const { layer, body: i } = onSurface, kind = onSurface.spec.kind, name = bodyName(i);
@@ -2316,7 +2312,7 @@ const visitors = meetKey ? createVisitors({
     if (!asEverybodySees(layer)) return { why: 'You are in a universe of your own making now. The others are in the one where that did not happen.' };
     return { host: layer === 'exo' ? exoHost.name : 'Sun', name, u: surface.spot, R: surface.globeR };
   },
-}) : null;
+});
 // nothing blown up and no other gravity: otherwise it is a parallel universe. The date does not count. The page's clock runs
 // ahead while one looks at the planets, the ground does not change with it, and only the light may differ between visitors
 function asEverybodySees(layer) {
@@ -2324,8 +2320,8 @@ function asEverybodySees(layer) {
   if (!untouched(s)) return false;
   return layer === 'exo' || (!solar.sunGone && !solar.angry && !solar.aging && !solar.billiards.thrown && !solar.cat.on && !solar.terra && solar.terraTo === null && !solar.tearing && !histories.away);
 }
-if (visitors) {
-  const f = gui.addFolder('Other visitors (private)'), v = { on: visitors.on, gesture: '–', invite: () => visitors.share(), who: () => playerMap.open() };
+{
+  const f = gui.addFolder('Other visitors'), v = { on: visitors.on, gesture: '–', invite: () => visitors.share(), who: () => playerMap.open() };
   f.add(v, 'on').name('See other visitors').onChange((on) => { visitors.turn(on); v.on = visitors.on; refreshGui(); });
   f.add(v, 'gesture', ['–', ...EMOTES.map((e) => e.id)]).name('Gesture (keys 1 to 9)').onChange((g) => { if (g === '–') return; if (!visitors.emote(g)) toast('A gesture needs a world to stand on, a connection, and a moment since the last one.', 4); v.gesture = '–'; refreshGui(); });
   f.add(v, 'invite').name('Invite someone here (copy link)'); f.add(v, 'who').name('Who is where');
@@ -2368,7 +2364,7 @@ function toPlayer(p, out) {
   const it = sky?.find(p.star); return it ? sky.world(it, out).sub(camera.position).divideScalar(AU_KPC) : null;
 }
 const playerV = new THREE.Vector3();
-const playerMap = visitors && createMap({
+const playerMap = createMap({
   root: labelRoot, live: visitors.live, know: knowPlaces, distance: (au) => (au * AU_M < 1000 ? `${Math.round(au * AU_M)} m` : distanceText(au)), go: followPlayer,
   here: () => (craft.local === 'exo' ? exoHost.name : camera.position.distanceTo(sunWorld) / AU_KPC < TAKE ? 'Sun' : null),
   extra() { const p = chasing?.hunt?.at && visitors.live.everyone.get(chasing.id); return p ? { id: p.id, name: p.name, mode: 'ship', get pc() { return chasing?.hunt?.at ?? [0, 0, 0]; } } : null; },
@@ -2379,13 +2375,13 @@ const playerMap = visitors && createMap({
   },
 });
 // ---- their ships, when they are near enough to be seen (mates.js), and flying up to one of them
-const mates = visitors && createMates(), GAP = 60 / AU_M;      // m: this close, and no closer
+const mates = createMates(), GAP = 60 / AU_M;      // m: this close, and no closer
 const besideOf = (p) => (craft.local === 'exo' && p.near === exoHost.name ? 0 : localIndex(p.near));       // the body its place is counted from
 const inMySystem = (p) => p?.mode === 'ship' && !!p.rel && !!craft.local && p.star === (craft.local === 'exo' ? exoHost.name : 'Sun') && besideOf(p) !== undefined;
 const mateV = new THREE.Vector3(), layerAt = (p, out) => { const L = LL(), i = besideOf(p), at = visitors.live.relOf(p), b = L.bodyAU(i, mateV); out[0] = b.x + at[0]; out[1] = b.y + at[1]; out[2] = b.z + at[2]; return out; };       // AU, the axes of the system
 let matesNear = [];
 function drawMates(show) {
-  matesNear = []; if (!mates) return; if (!show || !craft.local || vr.state.presenting || !visitors.on || !asEverybodySees(craft.local)) { mates.clear(); return; }
+  matesNear = []; if (!show || !craft.local || vr.state.presenting || !visitors.on || !asEverybodySees(craft.local)) { mates.clear(); return; }
   const L = LL(), P = L.pilot.position([0, 0, 0]), Q = craft.local === 'exo' ? tmpQ.identity() : tmpQ.copy(SOLAR_Q), at = (x, y, z) => new THREE.Vector3(x - P[0], y - P[1], z - P[2]).applyQuaternion(Q).multiplyScalar(AU_M);
   const list = []; let body = null, star = null;
   for (const p of visitors.live.everyone.values()) {
@@ -2466,7 +2462,7 @@ async function goThere(to, text) {
   if (i === undefined || i < 1) { nowhere(); return; }
   landOn(i, beside(to.u, exoLayer.sim.defs[i].radiusKm * 1000), 'exo');
 }
-// ?live&meet=Sun/Mars&at=x,y,z: someone has sent a link to where they stand. Ask, go there, and land a few steps away
+// ?meet=Sun/Mars&at=x,y,z: someone has sent a link to where they stand. Ask, go there, and land a few steps away
 function followInvitation() {
   const to = readInvitation(query); if (!to) { toast('That invitation leads nowhere. Ask for a new one.', 6); return; }
   if (!visitors.on) visitors.turn(true);
@@ -3412,7 +3408,7 @@ function frame(now, xrFrame) {
   if (!solarShown && solarWasShown) solar.hideLabels();
   solarWasShown = solarShown;
   solar.labels(solarShown && params.labels && dAU < 300 && !nearHole && ground.fade < 0.5);
-  playerMap?.update(fadeNear > 0.5 && z < 0.005 && !sight.on && !nearHole && ground.fade < 0.5);
+  playerMap.update(fadeNear > 0.5 && z < 0.005 && !sight.on && !nearHole && ground.fade < 0.5);
   // close to the Sun the layer's own Sun replaces the catalogue's point
   const hideSun = solarShown && dAU < 300;
   if (sky && hideSun !== sunHidden) { sunHidden = hideSun; sky.setStarMag(sky.find('Sun'), hideSun ? 99 : null); }
@@ -3628,12 +3624,12 @@ const { api, emit: emitApi } = createApi(leavingFirst({
   encounter: async (rule, seconds) => { if (rule === false) return encounter.close(); await startEncounter(rule); if (Number.isFinite(seconds)) encounter.seek(seconds); return encounter.state; },
   minds: () => minds.list(),
   forgetMe: () => forgetMe(),
-  join: () => !!visitors?.turn(true),
-  leave: () => { visitors?.turn(false); return !!visitors; },
-  players: () => visitors?.list() ?? null,
-  invite: () => visitors?.invite() ?? null,
-  emote: (what) => !!visitors?.emote(what),
-  follow(name) { const p = [...(visitors?.live.everyone.values() ?? [])].find((q) => q.name === name), way = p && wayTo(p, knowPlaces); if (way) { followPlayer(way,p);return true; } if(p&&canLocate(p,knowPlaces)){ resolveWay(p,knowPlaces,visitors.live).then(to=>{if(to)followPlayer(to,p);else toast('That visitor could not be located.',5);});return true;} return false; },
+  join: () => visitors.turn(true),
+  leave: () => { visitors.turn(false); return true; },
+  players: () => visitors.list(),
+  invite: () => visitors.invite(),
+  emote: (what) => visitors.emote(what),
+  follow(name) { const p = [...(visitors.live.everyone.values())].find((q) => q.name === name), way = p && wayTo(p, knowPlaces); if (way) { followPlayer(way,p);return true; } if(p&&canLocate(p,knowPlaces)){ resolveWay(p,knowPlaces,visitors.live).then(to=>{if(to)followPlayer(to,p);else toast('That visitor could not be located.',5);});return true;} return false; },
   say: (text) => toast(text, 6),
   standAt(lat, lon, body = 'Earth') { if (body !== 'Earth') { const i = solar.indexOf(body), to = i > 0 && BODIES[i]?.name in WORLDS && solar.sim.alive[i] ? earthPoint({ lat, lon }) : null; if (to) worldOnFoot(i, to); return !!to; } const town = typeof lat === 'string' && TOWNS.find((n) => n.toLowerCase().startsWith(lat.trim().toLowerCase() || '?')); if (town) { toTown(town); return true; } const to = earthPoint({ lat, lon }); if (!to) return false; leaveSurface(); startOnEarth(to); return true; },
   eclipse: (what) => (what === undefined ? moonChase.info() : what === false ? (moonChase.end(), true) : ['stand', 'space', 'glass', 'fast'].includes(what) ? moonChase.act(what) : moonChase.start(what)),
@@ -3799,8 +3795,7 @@ start().then(() => skyReady).then(() => {
   if (query.has('antisolar')) antisolar.open().catch(() => {}); // ?antisolar
   if (query.has('land')) { const go = () => (deep && exo ? visit(query.get('land')).then((ok) => { if (ok === false) toast(`${query.get('land')} is not known here.`); }) : setTimeout(go, 200)); go(); }      // ?land=Shapley Supercluster: all the way down
   if (query.has('trip')) travel(sky?.find(query.get('trip'))?.name ?? query.get('trip')); // ?trip=Proxima Centauri: all the way from the planets
-  if (query.has('meet') && !visitors) toast('This invitation has no key, so nobody would see you there. Ask for a new one.', 7);
-  if (visitors && query.has('meet')) followInvitation();
+  if (query.has('meet')) followInvitation();
   else if (location.hash === '#sun') sunLife(true);
   else if (query.has('tube')) rollUp(true);        // ?tube: Würzburg, rolled up
   else if (query.has('glass')) startIdea('glass'); // ?glass: into the glass of wine on the old bridge

@@ -383,10 +383,10 @@ the viewpoints and the settings wait behind *Menu*, and surfaces use smaller clo
 and the camera in space. Press a button to wake it; Menu lists what every button does. Its buttons press the keyboard's keys, sticks and triggers are analogue.
 In scripts, `planetarium.steer({ x, y, turn, seconds })` turns the ship in free flight, too.
 
-### Meeting others (private for now)
+### Meeting others
 
-Only with a private link (`?live=` and a key, which the page then remembers), visitors on foot on the same world see each other: an astronaut or a rover, their ship, a rolled name, and gestures
-(keys 1 to 9). The page asks first; without a yes there is no connection. It then sends where one is in the universe, on a world also the heading, the
+With *Other visitors → See other visitors* switched on, visitors on foot on the same world see each other: an astronaut or a rover, their ship, a rolled name, and gestures
+(keys 1 to 9). The page asks first; without a yes there is no connection. At most 60 can be connected at once. It then sends where one is in the universe, on a world also the heading, the
 ship's place and gestures, to a small service that keeps none of it; places and gestures on a world reach only visitors within a few kilometres ([server/README.md](server/README.md)). There is no free text.
 
 - `src/net/place.js`: a place is a direction on the globe's map plus the height over the ground there, so it means the same in every visitor's own
