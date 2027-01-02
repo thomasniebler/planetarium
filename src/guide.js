@@ -55,6 +55,12 @@ export const GUIDES = {
     { say: (t) => `The bar is through the door on the left. Order something at the counter: ${t ? 'tap Order' : 'press E'}.`, done: (s) => s.had('spaceport', (e) => e.what === 'drink') },
     { say: (t) => `Back in the hall, stand under the departure board. ${t ? 'Tap Read' : 'Press E'} and pick a star. Or stay for another one.`, done: (s) => s.had('spaceport', (e) => e.what === 'depart') }],
   end: 'You have caught your flight. Your luggage has caught another one.' },
+  market: { title: 'The market', here: (s) => s.course || s.system !== 'Sun' || s.t < 5, steps: [
+    { say: () => 'Sit back. The ship flies to a city world and lands by itself, which takes a minute or two.', done: (s) => !!s.onSurface },
+    { say: () => 'Follow the arrow to the coloured lights. The locals step aside, the cars wait.', way: (s) => nearest(s, 'market'), done: (s) => nearest(s, 'market')?.distM < 24 },
+    { say: (t) => `Step up to a stall. ${t ? 'Tap Talk' : 'Press E'} to look at the wares.`, way: (s) => nearest(s, 'seller'), done: (s) => s.had('talk', (e) => e.who === 'seller') },
+    { say: () => 'Now a second opinion: ask somebody in the crowd, or at the next stall.', done: (s) => s.had('talk') }],
+  end: 'You have bought nothing and carry everything in your heart. The sellers would have preferred it the other way round.' },
   alps: { title: 'Grossglockner', here: (s) => s.onSurface === 'Earth', steps: [
     intoRover,
     { say: () => 'Up to the cross on the summit. The rover climbs further than you would think.', way: (s) => s.at?.summit ?? null, done: (s) => s.had('summit') || s.at?.summit?.distM < 25 }],

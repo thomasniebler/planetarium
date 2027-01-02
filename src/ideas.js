@@ -20,6 +20,7 @@ export const IDEAS = [
   { id: 'eclipse', title: 'Chase a solar eclipse', text: 'Luxor, 2 August 2027. You are early, so you get a good seat.', kind: 'real date and path' },
   { id: 'aliens', title: 'Visit the neighbours', text: 'The ship flies to the nearest aliens. They have not been told.', kind: 'real star, invented life' },
   { id: 'spaceport', title: 'Catch a flight', text: 'A spaceport with a bar. Departures to real stars, delayed by 4 to 100 years.', kind: 'real stars, invented port' },
+  { id: 'market', title: 'Go to the market', text: 'Pocket planets, two for one. Hats for three heads. The soup of the day, though nobody will say which day.', kind: 'real star, invented city' },
   { id: 'alps', title: 'Climb the Grossglockner', text: '3,798 m, no hiking boots required.', kind: 'measured ground' },
   { id: 'terraform', title: 'Turn Mars green', text: 'A thousand years of gardening in half a minute.', kind: 'invented, measured heights' },
   { id: 'oops', title: 'Delete the Sun', text: 'There is a button. Of course there is a button.', kind: 'invented, real gravity' },

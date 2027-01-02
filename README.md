@@ -239,6 +239,9 @@ or dwarf planet – and on to other stars and land on their planets too.
   cable-stayed bridges, on foot or with the rover; canal walls are rows of houses down to the quay. Air traffic keeps to lanes above the canals and boulevards.
   On the streets hover pods, delivery vans and buses (`city-streets.js`, invented): they circle a few blocks turning only right, or run from plaza to plaza over the bridge, follow the clock, so that
   everybody sees the same cars at the same time, and stop for whoever stands in the road. The rover can ram them (`planetarium.act('ram')`), as around Würzburg.
+  **People** of several kinds are out on the pavements, the boulevards and the plaza, and step aside for you and the rover (`bustle*.js`, `folk-crowd.js`, invented). The blocks without a house hold markets, fountains, playgrounds
+  and freight yards, and many walls have shops at street level. Every borough has one market close to its plaza, a star on the map. **E** (Talk on a phone) at a stall looks at the wares, and stops a passer-by for a word.
+  After dark strings of lights and shop windows light the street. In the API: `where().nearby` lists `market`, `seller` and `passer-by`, `walkTo('market')` goes there, `act('use')` talks, and the event `talk` says to whom.
   **E** at the glass tube beside a landmark takes the lift to a platform at 300 m (`planetarium.act('lift')`), and whoever falls into a canal can call the rescue there.
   Every borough has a **spaceport** beside its plaza (`src/surface/port*.js`), a star on the map: walk in through the front door, no loading in between. A hall with a departure
   board, passport control, a bar, and a gallery up the ramp with a view of the parked ships. **E** (or the button on a phone) orders, reads and talks. The stars on the board and their
@@ -411,7 +414,7 @@ planetarium.ship(true)        // board the ship
 await planetarium.land('Mars')// aim, full throttle, resolves on touchdown
 planetarium.aim('Io'); planetarium.throttle(0.5); planetarium.stop(); planetarium.fire()
 planetarium.walk({ forward: 1, turn: 20, seconds: 3 })   // on a surface ({ dive: 1 } goes down in water, -1 up)
-planetarium.walkTo('ship')    // walk to something listed in where().nearby (an id or a kind: ship, crate, sage, alien, person, animal)
+planetarium.walkTo('ship')    // walk to something listed in where().nearby (an id or a kind: ship, crate, sage, alien, person, animal; in a city world also market, seller, passer-by)
 planetarium.act('shoot' | 'use' | 'takeoff')
 planetarium.act('callship')             // on the ground: the ship comes to you; where().at: your place, and the way to the ship
 planetarium.act('board' | 'getout' | 'callrover' | 'view' | 'lights' | 'upright')   // the rover; its state: where().rover

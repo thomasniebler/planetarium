@@ -2,7 +2,7 @@
 
 **From a Solar System simulator to a continuous, explorable cosmos.**
 
-> History through the merge of PR #241 (2026-12-31, 22:49 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 168 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
+> History through the merge of PR #259 (2027-01-02, 00:34 Europe/Berlin). This is a history of merged changes, not a claim that every change was deployed or visually verified. Based on main's initial commit and the repository's 182 merged PRs; closed unmerged PRs are excluded (e.g. #3 was superseded by #4). For details and evidence, use the linked PR descriptions, reviews, commits and tests.
 
 ## Version 1.0.0 (2026-12-30)
 
@@ -19,11 +19,11 @@ The image uses one chronological row per merge (event spacing, not proportional 
 
 | Track | Entries | Scope |
 | --- | ---: | --- |
-| N — Space & navigation | 21 | Astronomy, catalogues, search, one-page navigation, flight |
+| N — Space & navigation | 24 | Astronomy, catalogues, search, one-page navigation, flight |
 | S — Science & realities | 34 | Simulations, measurements, experiment tools, Genesis, multiverse |
-| R — Worlds & rendering | 39 | Surface materials, geometry, atmosphere, water and visual fidelity |
-| G — Gameplay & life | 35 | Rover, interaction, creatures, cities, Earth life |
-| E — Engineering & multiplayer | 40 | CI/CD, safety, reliability, multiplayer, retrospective and performance |
+| R — Worlds & rendering | 46 | Surface materials, geometry, atmosphere, water and visual fidelity |
+| G — Gameplay & life | 37 | Rover, interaction, creatures, cities, Earth life |
+| E — Engineering & multiplayer | 42 | CI/CD, safety, reliability, multiplayer, retrospective and performance |
 
 ## Chronological history (oldest first)
 
@@ -282,6 +282,30 @@ For readability each entry has one **primary** track; many affect other tracks. 
 | 22:40 | [#242](https://github.com/thomasniebler/planetarium/pull/242) | G | An aquarium for agents | A small invented world in which programmes trade, rob and leave signs; seven measures show whether order comes out of it (stage 1 of #180). |
 | 22:43 | [#243](https://github.com/thomasniebler/planetarium/pull/243) | R | Walls, windows and hands that look real | Rooms and reflections behind the panes, a glove round the cutting laser, and light from the ground in its true colour. |
 | 22:49 | [#241](https://github.com/thomasniebler/planetarium/pull/241) | R | Fill the streets of the city worlds | Hovering pods, vans and buses that keep to a timetable, so that everybody sees the same ones, stop for whoever stands in the road and can be rammed. |
+| 23:01 | [#246](https://github.com/thomasniebler/planetarium/pull/246) | G | Walk into a building on a city world | A spaceport in every borough: hall, bar, passport control, gallery, and flights to real stars. |
+| 23:06 | [#248](https://github.com/thomasniebler/planetarium/pull/248) | R | Ground and sky that do not end close by | A third belt of grass out to 160 m, short lawns and thread-like high clouds. |
+| 23:08 | [#245](https://github.com/thomasniebler/planetarium/pull/245) | E | Spend less on finding other visitors | Ships between the stars are followed coarsely, and exact places go only to visitors near by (P1a, P1b of #91; access stays private). |
+| 23:15 | [#247](https://github.com/thomasniebler/planetarium/pull/247) | N | Play 1.0 through as a visitor and mend what is in the way | Hints and panels no longer cover the view, and Mars is where one is told to look. |
+| 23:26 | [#249](https://github.com/thomasniebler/planetarium/pull/249) | R | Street lamps that light something | The nearest lamps of Würzburg light ground, walls and trees; leaves stay green at dusk. |
+| 23:32 | [#250](https://github.com/thomasniebler/planetarium/pull/250) | N | Play what came after 1.0 as a visitor | The spaceport idea flies to a city whose people welcome strangers; planets no longer carry names of galaxies. |
+| 23:39 | [#251](https://github.com/thomasniebler/planetarium/pull/251) | R | Lava that looks hot | A dark skin with glowing cracks, and a shine on the rock beside it. |
+| 23:57 | [#252](https://github.com/thomasniebler/planetarium/pull/252) | R | See something on the night side | Landing light, floodlight at the ship and a helmet lamp, which come on by themselves in the dark. |
+
+### 2027-01-01
+
+| Time | Change | Track | Goal | Result |
+| --- | --- | --- | --- | --- |
+| 06:07 | [#253](https://github.com/thomasniebler/planetarium/pull/253) | R | Würzburg closed the page on a telephone | Telephones leave out the third belt of grass, lamp light and rooms behind windows. |
+| 06:26 | [#254](https://github.com/thomasniebler/planetarium/pull/254) | E | Less memory while a town is built | Houses and bridges grow in typed arrays; the peak while building is far lower. |
+| 07:56 | [#255](https://github.com/thomasniebler/planetarium/pull/255) | R | A sharp picture on slower computers | Detail is given up before resolution, and both come back when there is time again. |
+| 07:59 | [#256](https://github.com/thomasniebler/planetarium/pull/256) | N | A settings panel one can take in | Each setting is shown only where it changes something; what starts something moved to the search. |
+| 08:12 | [#258](https://github.com/thomasniebler/planetarium/pull/258) | G | Steer with more than the arrow keys | A and D steer, and a game controller works in the ship, on foot and in the rover (tried with a simulated one only). |
+
+### 2027-01-02
+
+| Time | Change | Track | Goal | Result |
+| --- | --- | --- | --- | --- |
+| 00:34 | [#259](https://github.com/thomasniebler/planetarium/pull/259) | R | Telephones still closed the page | Smaller pictures and fewer copies on telephones, and a simpler start after the browser closed the page. |
 
 ## Continuing work
 

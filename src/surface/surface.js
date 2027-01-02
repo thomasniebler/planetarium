@@ -30,6 +30,9 @@ import { createPort } from './port.js';
 import { createPortVisit } from './port-visit.js';
 import { PARKED, rayIn, intoPort } from './port-plan.js';
 import { createStreets } from './city-streets.js';
+import { createBustle } from './bustle.js';
+import { DODGE, CUSTOMS } from './bustle-words.js';
+import { peopleOf } from './peoples.js';
 import { HOLD_UP, DENTED } from './street-words.js';
 import { frameStep, nextFrame, placeUnder, carry, way } from './travel.js';
 import { createFrame } from './frame.js';
@@ -125,7 +128,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   camera.rotation.order = 'YXZ'; camera.layers.enable(AFTER);
   const hemi = new THREE.HemisphereLight(0x8899aa, 0x332211, 0.5);
   scene.add(hemi);
-  scene.onBeforeRender = (r, s, cam) => { const L = S.back ? null : S.world?.life; lightLamps(L?.lamps ?? [], L?.town, cam, 8 * (1 - smooth(0.1, 0.5, S.day ?? 1))); lightSpots(ownLights(), cam); };
+  scene.onBeforeRender = (r, s, cam) => { const L = S.back ? null : S.world?.life ?? S.world?.bustle; lightLamps(L?.lamps ?? [], L?.town ?? L?.group, cam, 8 * (1 - smooth(0.1, 0.5, S.day ?? 1))); lightSpots(ownLights(), cam); };
   // Normal quality: HDR target + composite (aerial perspective, bloom, glare) and a sun shadow map around the player.
   // LOW: straight to the screen with exponential fog and no shadows.
   const ext = renderer.extensions;
@@ -169,7 +172,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   overlay.add(fader);
   const car = createCar({ scene, low: LOW, camera, hooks: {
     say, sayOnce: (...a) => sayOnce(...a), puff: (...a) => puff(...a), soundOn: () => !!hud?.soundOn?.(), event: (e) => S.events.push(e), pushed: (c) => pushed(c),
-    fell(t) { t.alive = false; S.world.trees.kill(t); }, crush: (r) => crush(r), houses: (x, z, r, y) => [...town.solids(x, z, r), ...fences(x, z, r), ...(S.world.life?.solids(x, z, r, y) ?? []), ...(S.world.streets?.solids(x, z, r) ?? []), ...(outing?.solids(x, z, r) ?? []), ...reign.solids(x, z, r)], flat: (o) => flatten(o), rammed(e) { S.world.life?.rammed(e.solid.ref); if (S.world.streets) sayOnce('streetram', pick(DENTED), 6, 20); S.events.push({ type: 'rammed', car: e.solid.ref.kind, speedKmh: Math.round(e.speed * 3.6) }); }, trap: () => trap.at, ranOver() { trap.destroy(); say(TRAP_DOWN, 6); },
+    fell(t) { t.alive = false; S.world.trees.kill(t); }, crush: (r) => crush(r), houses: (x, z, r, y) => [...town.solids(x, z, r), ...fences(x, z, r), ...(S.world.life?.solids(x, z, r, y) ?? []), ...(S.world.streets?.solids(x, z, r) ?? []), ...(S.world.bustle?.solids(x, z, r) ?? []), ...(outing?.solids(x, z, r) ?? []), ...reign.solids(x, z, r)], flat: (o) => flatten(o), rammed(e) { S.world.life?.rammed(e.solid.ref); if (S.world.streets) sayOnce('streetram', pick(DENTED), 6, 20); S.events.push({ type: 'rammed', car: e.solid.ref.kind, speedKmh: Math.round(e.speed * 3.6) }); }, trap: () => trap.at, ranOver() { trap.destroy(); say(TRAP_DOWN, 6); },
     deck: (x, z, y) => (S.back ? null : S.world.life?.deck(x, z, y) ?? null),
   } });
   const trap = createSpeedTrap({ scene, low: LOW, hooks: { say, puff: (...a) => puff(...a), H: (x, z) => S.world.terrain.meshAt(x, z), photo, event: (e) => S.events.push(e) } });
@@ -234,6 +237,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     for (const t of world.trees?.list ?? []) if (near(t)) out.push({ x: t.x, z: t.z, r: 0.5 });
     for (const t of world.towers?.parks?.list ?? []) if (near(t)) out.push({ x:t.x,z:t.z,r:t.r+0.2 });
     const port = world.port?.at; if (port) for (const [x, z, r] of [[-12, 1, 19], [12, 1, 19], [-14, -32, 8], [3, -34, 8], [17, -31, 8]]) { const p = world.towers.port.out(port, x, z), o = { x: p[0], z: p[1], r }; if (near(o)) out.push(o); }
+    for (const o of world.bustle?.solidsHere ?? []) if (near(o)) out.push({ x: o.x, z: o.z, r: o.r ?? Math.min(2.5, Math.hypot(o.hx, o.hz)) });
     for (const b of world.towers?.list ?? []) if (b.alive && near(b)) out.push({ x: b.x, z: b.z, r: Math.hypot(b.w, b.d) / 2 });
     return out;
   }
@@ -438,6 +442,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       marked = things().filter((t) => kind[t.what] && !t.dangerous && t.what !== 'ship').map((t) => ({ what: kind[t.what], name: t.what === 'visitor' || t.what === 'flag' ? t.name : null, p: t.p }));
       if (S.spec.kind !== 'gas') marked.unshift(...tops.list.map((t) => ({ what: 'summit', name: t.name, p: t.cross?.position ?? t })));
       marked.unshift(...(S.world.towers?.marks.list ?? []).map((m) => ({ what: 'sight', name: m.name, p: m })));
+      if (S.world.bustle?.market) marked.unshift({ what: 'sight', name: S.world.bustle.market.name, p: S.world.bustle.market });
       if (S.world.port?.at) marked.unshift({ what: 'sight', name: S.world.port.name, p: S.world.port.at });
       marked.unshift(...(towns()?.ways ?? []).map((w) => ({ what: 'town', name: w.name, p: { x: S.pos.x + w.x, z: S.pos.z + w.z } })));
     }
@@ -665,6 +670,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     world.air = createAirTraffic({ ...more, seed: spec.seed }); world.signs = createSigns({ ...more, city }); world.group.add(world.air.group, world.signs.group); yield;
     world.port = createPort({ spec, hf: S.hf, low: LOW, shadows: SHADOWS, atmoU, cloudU, flights: () => hud?.departures?.() ?? [] }); world.group.add(world.port.group); yield;
     world.streets = createStreets({ ...more, dens: spec.life?.cityDensity ?? 0.8, blocked: (b, x, z) => city.blocked(b, x, z, 3), deck: city.deck, walls: (p, r) => { for (const b of city.list) if (b.alive && Math.abs(b.x - p.x) + Math.abs(b.z - p.z) < 130) outOf(b, p, r); } }); world.streets.lay(S.pos.x, S.pos.z); world.group.add(world.streets.group); yield;
+    { const kin = spec.species ? { ...spec, seed: spec.species.seed ?? spec.seed, colors: spec.species.colors ?? spec.colors } : spec; world.bustle = createBustle({ kin, local: peopleOf(spec).id, city, hf: S.hf, low: LOW, lean: LEAN, shadows: SHADOWS, atmoU, cloudU }); world.group.add(world.bustle.group); } yield;
     furnish(world); yield;
   }
   // What goes with the borough one is in: the plaza's lamps, planters and benches (the paving is in the terrain shader),
@@ -722,7 +728,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     });
     if (car.here) car.leave();
     tube.forget(); clearTops(); outing?.leave(); trophies?.clear(); others?.clear(); trap.stop(); slow.stop(null); slowView?.free(); ship.visible = false; S.items = [];
-    w.terrain?.dispose(); w.water?.dispose(); w.creatures?.dispose(); w.trees?.dispose(); w.planted?.forEach((r) => r.dispose()); w.near?.dispose(); w.town?.dispose(); w.life?.dispose(); w.towers?.dispose(); w.air?.dispose(); w.streets?.dispose(); w.signs?.dispose(); w.port?.dispose(); w.planting?.dispose(); S.ride = null;
+    w.terrain?.dispose(); w.water?.dispose(); w.creatures?.dispose(); w.trees?.dispose(); w.planted?.forEach((r) => r.dispose()); w.near?.dispose(); w.town?.dispose(); w.life?.dispose(); w.towers?.dispose(); w.air?.dispose(); w.streets?.dispose(); w.bustle?.dispose(); w.signs?.dispose(); w.port?.dispose(); w.planting?.dispose(); S.ride = null;
     S.world = S.mind = S.folk = null;
   }
 
@@ -1377,6 +1383,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     const a = nearestAnimal();
     if (a) { talked('animal', a.sp.name); outing?.note(a.sp.name); say(`${fieldNote(a, S.spec.g)} ${greeting(a, pick)}`, 11); return true; }
     const local = S.world.life?.near(S.pos); if (local) { S.met = (S.met ?? 0) + 1; talked(local.kind); say(`${S.world.life.talk(local)}${S.met === 1 && local.kind === 'person' ? ' (The streets, rails, benches and bridges here are real. The people and what they say are made up.)' : ''}`, local.kind === 'animal' ? 11 : 8); return true; }
+    const soul = S.world.bustle?.near(S.pos); if (soul) { talked(soul.sells ? 'seller' : 'passer-by', soul.sells); say(S.world.bustle.talk(soul), 7); return true; }
     if (takeLift()) return true;
     if (visit.use()) return true;
     if (quiet) return false;
@@ -1475,6 +1482,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (slow.at) consider(raySphere(ray, tmpV.copy(slow.at).setY(slow.at.y + 2.3), 0.5), 'slowtrap');
     if (w.town) consider(town.raycast(ray.origin, dir, best.t), 'house');
     const soul = w.life?.raycast(ray, best.t); if (soul) consider(soul.t, 'local', soul);
+    if (w.bustle) { const o = w.bustle.raycast(ray, best.t), h = w.bustle.hit(ray, best.t); if (o) consider(o.t, 'passer', o.o); if (h) consider(h.t, 'stall', h.o); }
     for (const it of S.items) if (it.alive) consider(raySphere(ray, it.mesh.position, 0.45), 'item', it);
     if (ship.userData.spec.turn) for (let k = 0; k < 4; k++) consider(raySphere(ray, tmpV.set(ship.position.x, ship.position.y + 1.6 + k * 2.4, ship.position.z), 1.5), 'ship');
     else for (const [x, z, r] of ship.userData.spec.solid) { const p = shipAt(x, z); consider(raySphere(ray, tmpV.set(p[0], ship.position.y + ship.userData.spec.middle[1], p[1]), Math.min(1.2, r)), 'ship'); }
@@ -1534,7 +1542,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   }
 
   function scare(p, r) {
-    S.world.creatures.startle(p, r, 6); S.world.life?.scare(p, r);
+    S.world.creatures.startle(p, r, 6); S.world.life?.scare(p, r); S.world.bustle?.startle(p, r);
   }
 
   function hit(best, p, dir) {
@@ -1578,6 +1586,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
         break;
       }
       case 'local': puff(p, [0xffffff, 0xffee88, 0x99ddff], 30, 2, 1.2, 0.3); say(w.life.shot(best.ref, p), 6); break;
+      case 'passer': puff(p, [0xffffff, 0xffee88, 0xff99dd, 0x99ddff], 60, 2.5, 1.4, 0.4); say(w.bustle.shot(best.ref, pick), 6); break;
+      case 'stall': puff(p, [0xffcc66, 0xffffff, 0xff8844], 25, 3, 1.2, 0.3); sayOnce('stall', CUSTOMS, 5, 20); break;
       case 'trap': trap.destroy(); say(TRAP_DOWN, 6); break;
       case 'slowtrap': puff(p, [0x7d8580, 0x3a3f42, 0xffcc66], 90, 4); slow.hit(); say(TRAP_DOWN, 6); break;
       case 'house':
@@ -1651,6 +1661,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (w.streets) {
       const p = S.pos, close = [ship.visible && ship.position, ...w.creatures.list.map((c) => c.alive && c.obj.position), ...(others?.list() ?? []).map((o) => o.p)].filter((q) => q && Math.abs(q.x - p.x) + Math.abs(q.z - p.z) < 250);
       w.streets.update(dt, { x: p.x, y: p.y, z: p.z, driving: car.driving }, close.map((q) => ({ x: q.x, y: q.y, z: q.z, r: q === ship.position ? 4 : 0.5 })), camera.position, S.day, renderer.domElement.height / 2);
+      if (w.bustle) { const v = car.driving ? car.velocity(new THREE.Vector3()) : null; w.bustle.update(dt, { x: p.x, y: p.y, z: p.z, driving: car.driving, speed: v ? Math.hypot(v.x, v.z) : 0 }, camera.position, S.day, S.exposure, (others?.list() ?? []).map((o) => o.p), renderer.xr.isPresenting ? null : camera); if (w.bustle.dodged) sayOnce('dodge', pick(DODGE), 5, 25); }
       if (w.streets.patient) sayOnce('streets', pick(HOLD_UP), 6, 90);
     }
     for (const b of tw.all) {
@@ -1839,7 +1850,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
       else if (wd.creatures.wild && nearest(wd.creatures.list, 20, (c) => c.kind === 'wise')) hint = 'E: say hello, politely';
       else if (nearest(wd.creatures.list, 4.5, (c) => c.kind === 'wise')) hint = 'E: talk';
       else if (nearestAnimal()) hint = 'E: field notes';
-      else { const local = wd.life?.near(S.pos); hint = local ? (local.kind === 'animal' ? 'E: field notes' : 'E: talk') : ride()?.hint ?? visit.hint() ?? hint; }
+      else { const local = wd.life?.near(S.pos); hint = local ? (local.kind === 'animal' ? 'E: field notes' : 'E: talk') : wd.bustle?.hint(S.pos) ?? ride()?.hint ?? visit.hint() ?? hint; }
     }
     if (hint !== S.hint) { S.hint = hint; S.hintDue = !!hint; updatePanel(true); }
     if (S.hintDue && S.t >= sayEnd) { S.hintDue = false; hud?.say?.(hint, 2.5); }
@@ -1994,7 +2005,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
           p.x=t.x+(d>1e-6?dx/d:1)*r; p.z=t.z+(d>1e-6?dz/d:0)*r;
         }
       }
-      w.streets?.push(p); w.towers.keep(p, ox, oz); { const top = w.towers.headroom(p.x, p.z, p.y); if (p.y > top) { p.y = top; if (S.vel.y > 0) S.vel.y = 0; } }
+      w.streets?.push(p); w.bustle?.keep(p); w.towers.keep(p, ox, oz); { const top = w.towers.headroom(p.x, p.z, p.y); if (p.y > top) { p.y = top; if (S.vel.y > 0) S.vel.y = 0; } }
       // nobody walks up the walls of the canals
       const step = Math.hypot(p.x - ox, p.z - oz); if (step > 1e-5 && S.hf.H(p.x, p.z) - Math.max(p.y, S.hf.H(ox, oz)) > 1.3 * step + 0.02 && w.towers.deck(p.x, p.z, p.y) < -1e8) { p.x = ox; p.z = oz; }
     }
@@ -2147,6 +2158,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     const out = [{ what: 'ship', id: 'ship', p: ship.position }];
     if (car.here && !car.driving) out.push({ what: 'rover', id: 'rover', p: car.position(new THREE.Vector3()) });
     for (const it of S.items) if (it.alive && it.resting) out.push({ what: 'item', id: it.id, p: it.mesh.position });
+    if (S.world.bustle?.market) { const m = S.world.bustle.market; out.push({ what: 'market', id: 'market', name: m.name, p: m }); }
+    for (const o of S.world.bustle?.shown ?? []) if (o.far < 40) out.push({ what: o.sells ? 'seller' : 'passer-by', id: `folk-${o.id}`, ...(o.sells && { name: o.sells }), p: o.front ?? o.at });
     if (S.world.port?.at) out.push({ what: 'spaceport', id: 'spaceport', name: S.world.port.name, p: visit.door });
     if (outing?.on) out.push(...outing.marks()); if (trophies) out.push(...trophies.marks());
     if (trap.at) out.push({ what: 'speed camera', id: 'speedcamera', p: trap.at });
@@ -2171,7 +2184,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     const t = all.find((x) => x.id === target) ?? all.find((x) => x.what === target);
     if (!t) return false;
     if (car.driving) return { id: t.id, ...car.driveTo(t.p.x, t.p.z, t.what === 'ship' ? 5.5 : 5) };
-    const stop = t.what === 'ship' ? 4.5 : t.what === 'rover' ? 3.2 : 1.6;
+    const stop = t.what === 'ship' ? 4.5 : t.what === 'rover' ? 3.2 : t.what === 'seller' ? 0.75 : 1.6;      // (a seller's place is where the customers stand)
     S.goal = { x: t.p.x, z: t.p.z, stop, t: t.d / Math.max(0.5, walkSpeed()) * 2 + 2 };
     return { id: t.id, distM: Math.round(t.d * 10) / 10, seconds: Math.round(t.d / Math.max(0.5, walkSpeed()) * 10) / 10 };
   }
@@ -2300,7 +2313,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     // what can be done right here: use = what E would do, in a word or two (null: nothing)
     get detail() { return S.detail; }, get placeName() { return S.spec?.name; },
     get can() {
-      const h = S.hint ?? '', use = car.driving ? 'Get out' : /drive/.test(h) ? 'Drive' : /pick up/.test(h) ? 'Pick up' : /talk/.test(h) ? 'Talk' : /notes/.test(h) ? 'Look' : /lift/.test(h) ? 'Lift' : /rescue/.test(h) ? 'Rescue' : /win them/.test(h) ? 'Persuade' : / rule$/.test(h) ? 'Appoint' : /^E: take .* along/.test(h) ? 'Recall' : /read the/.test(h) ? 'Read' : /order/.test(h) ? 'Order' : /bag is full/.test(h) ? 'Bag full' : null;
+      const h = S.hint ?? '', use = car.driving ? 'Get out' : /drive/.test(h) ? 'Drive' : /pick up/.test(h) ? 'Pick up' : /talk|wares/.test(h) ? 'Talk' : /notes/.test(h) ? 'Look' : /lift/.test(h) ? 'Lift' : /rescue/.test(h) ? 'Rescue' : /win them/.test(h) ? 'Persuade' : / rule$/.test(h) ? 'Appoint' : /^E: take .* along/.test(h) ? 'Recall' : /read the/.test(h) ? 'Read' : /order/.test(h) ? 'Order' : /bag is full/.test(h) ? 'Bag full' : null;
       const roll = tube.on ? 'Unroll' : tube.possible ? 'Roll up' : null, mine = reign.can;
       return { use, ...mine, conquer: roll ? null : mine.conquer, flash: slow.on, scan: !!outing?.on, takeoff: nearShip(), callrover: !!car.here && !car.driving && car.dist(S.pos) > 7, roll, callship: S.active && S.spec.kind !== 'gas' && !S.incoming && shipWay().m > 60, drop: !car.driving && S.inventory.length > 0 };
     },

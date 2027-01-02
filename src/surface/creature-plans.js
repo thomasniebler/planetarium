@@ -463,13 +463,15 @@ export function volume({ position: p, index }) {
 
 // The expensive half, plain arrays only, so that a worker can do it: { near, far, clothNear, clothFar, massKg }.
 // close: instead of these the body for an arm's length away, { close, clothClose }, which takes several times as long.
+// crowd: instead of these one for a street full of them (crowd.js), { crowd, clothCrowd }, with about a tenth of the corners.
 const CLOSE = 0.58, shapeOf = (rig, cell) => (rig.life && cell <= rig.cell ? (x, y, z) => (rig.shape?.(x, y, z) ?? 0) + rig.life(x, y, z) : rig.shape);
-export function sculpt(g, { low = false, seed = 1, close = false } = {}) {
+export function sculpt(g, { low = false, seed = 1, close = false, crowd = 0 } = {}) {
   Rig.finer = close ? 1.8 : 1; let rig; try { rig = buildRig(g, seed); } finally { Rig.finer = 1; }
   rig.colours = g.colours;
   const nBones = rig.bones.length, fold = (f) => (rig.cloth?.drape ? (x, y, z) => (rig.cloth.shape?.(x, y, z) ?? 0) + rig.cloth.drape(x, y, z) : rig.cloth?.shape), make = (cell, fine) => buildSkin({ muscles: rig.muscles, nBones, weigh: rig.weigh, cell, fine: fine && rig.headBox, fineCell: rig.fineCell ? rig.fineCell * cell / rig.cell : cell / 2, shape: shapeOf(rig, cell), ref: rig.cell * Math.max(1, cell / rig.cell) });
   const robe = (f) => rig.cloth && assemble(rig, buildSkin({ muscles: rig.cloth.muscles, nBones, cell: rig.cell * f, ref: rig.cell * Math.max(1, f), shape: f > 1 ? rig.cloth.shape : fold(f), weigh: rig.cloth.weigh, soft: 2 }), false, KIND.cloth);
   if (close) return { close: assemble(rig, make(rig.cell * (g.sprawl ? 0.72 : CLOSE), true), true), clothClose: robe(CLOSE) ?? null };
+  if (crowd) return { crowd: assemble(rig, make(rig.cell * crowd, false), false), clothCrowd: robe(crowd) ?? null };
   const coarse = make(rig.cell * 1.8, !low || Boolean(rig.folk));
   return { far: assemble(rig, coarse, false), near: low ? null : assemble(rig, make(rig.cell, true), true), clothFar: robe(1.7) ?? null, clothNear: low ? null : robe(1) ?? null, massKg: volume(coarse) * 1000 };
 }
