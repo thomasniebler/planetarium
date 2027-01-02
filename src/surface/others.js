@@ -72,8 +72,9 @@ function roverCopy(kind) {
 }
 
 // H: the bare ground, from which everybody's height counts; deck(x, z, y): a bridge or platform under height y.
+// within(x, z): is that a place one can see from here? (On the next platform over a gas giant somebody would stand on nothing.)
 // Near ones are drawn in full, within a budget for each picture; everybody else is a simple shape (others-far.js)
-export function createOthers({ scene, low, net, H, deck = () => -Infinity }) {
+export function createOthers({ scene, low, net, H, deck = () => -Infinity, within = () => true }) {
   const people = new Map(), spare = { man: [], car: [], ship: [], label: [] }; let kinds = {};
   const kindOfRover = () => { if (!kinds.rover) { const m = createCarModel(low); m.pose({ steer: 0, speed: 0, wheels: [0, 1, 2, 3].map(() => ({ comp: 0.18, turn: 0, steer: 0 })) }, { dt: 0, t: 0, air: 0 }); m.root.removeFromParent(); kinds.rover = m.root; } return kinds.rover; };
   const kindOfShip = () => { if (!kinds.ship) { const m = kinds.ship = createShip(low); m.userData.flame?.material.color.setRGB(0.02, 0.008, 0.004); m.userData = {}; m.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = !low; }); } return kinds.ship; };
@@ -95,10 +96,12 @@ export function createOthers({ scene, low, net, H, deck = () => -Infinity }) {
         if (!q) { q = { man: null, label: null, car: null, ship: null, x: null, v: 0, walk: { phase: p.id, gait: 0 } }; people.set(p.id, q); }
         // (a frame reaches only so far: past that x and z mean nothing)
         q.here = mine.u; const away = (u) => Math.hypot(u[0] - q.here[0], u[1] - q.here[1], u[2] - q.here[2]) * frame.R;
-        q.dist = away(at.u); q.age = p.emote ? (now - p.emote.t) / 1000 : 99; q.says = q.age < SAYS ? emoteOf(p.emote.what)?.says ?? '' : '';
+        const sees = (u) => { const a = frame.at(u); return within(a[0], a[2]); };
+        q.dist = away(at.u); if (q.dist < SEEN && !sees(at.u)) q.dist = Infinity;
+        q.age = p.emote ? (now - p.emote.t) / 1000 : 99; q.says = q.age < SAYS ? emoteOf(p.emote.what)?.says ?? '' : '';
         if (q.dist < SEEN) shown.push({ id: p.id, p, q, at, dist: q.dist * zoom, had: !!(q.man || q.car), first: false });
         // their ship, unless it stands where mine does (everyone who starts on foot in Würzburg starts at the same place)
-        const d = p.ship ? away(p.ship) : Infinity;
+        let d = p.ship ? away(p.ship) : Infinity; if (d < 3 * SEEN && !sees(p.ship)) d = Infinity;
         if (d < 3 * SEEN && (!mine.ship || Math.hypot(...p.ship.map((v, k) => v - mine.ship[k])) * frame.R > 8)) ships.push({ id: p.id, p, q, dist: d * zoom, had: !!q.ship }); else take(q, 'ship');
       }
       const full = choose(shown, BUDGET.figure), fine = choose(ships, BUDGET.ship), named = choose(shown.map((o) => ({ ...o, had: !!o.q.label, first: !!o.q.says })), BUDGET.name);

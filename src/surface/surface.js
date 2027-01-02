@@ -64,6 +64,7 @@ import { createTrophies } from '../game/trophies.js';
 import { NO_ROOM } from '../game/words.js';
 import { airDensity } from './car-physics.js';
 import { createOthers, HULL } from './others.js';
+import { berth } from './raft.js';
 import { toGlobe } from '../net/place.js';
 import { AFTER } from './waves.js';
 import { swimFloor, diveStep } from './dive.js';
@@ -188,7 +189,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     if (tube.on || tube.busy) tube.roll(false, true); return slow.start();       // (one thing at a time: the town is bent already)
   }
 
-  const others = visitors && createOthers({ scene, low: LOW, net: visitors.live, H: (x, z) => bareAt(x, z), deck: (x, z, y) => S.world?.towers?.deck(x, z, y) ?? (S.back ? null : S.world?.life?.deck(x, z, y)) ?? -Infinity });      // the other visitors, if one has agreed to that
+  const others = visitors && createOthers({ scene, low: LOW, net: visitors.live, H: (x, z) => bareAt(x, z), within: (x, z) => S.spec.kind !== 'gas' || Math.hypot(x, z) < 300, deck: (x, z, y) => S.world?.towers?.deck(x, z, y) ?? (S.back ? null : S.world?.life?.deck(x, z, y)) ?? -Infinity });      // the other visitors, if one has agreed to that
 
   const S = {
     active: false, spec: null, hf: null, world: null, t: 0, yaw: 0, pitch: 0,
@@ -211,7 +212,8 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     const h = S.hf.H(x, z), city = S.world?.towers; return city ? Math.max(h, city.deck(x, z, S.pos.y)) : h;
   }
   // the ground itself, without what is built over it. Heights of other visitors count from there
-  const bareAt = (x, z) => (S.spec.kind === 'gas' ? groundAt(x, z) : S.hf.H(x, z));
+  // (over a gas giant: from the deck, also for whoever has just stepped off it)
+  const bareAt = (x, z) => (S.spec.kind === 'gas' ? 0 : S.hf.H(x, z));
   const waterAt = (x, z) => (S.spec.kind === 'gas' || S.hf.water === null ? -1e9 : S.hf.waterAt(x, z));
   function floorAt(x, z) {
     const h = groundAt(x, z), w = waterAt(x, z), deck = S.back ? null : S.world?.life?.deck(x, z, S.pos.y); if (typeof deck === 'number' && deck > Math.max(h, w)) return deck;       // on a bridge
@@ -819,8 +821,9 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     const D = F.clone().multiplyScalar(Math.cos(aside)).addScaledVector(Rt, Math.sin(aside));
     // On a gas giant the player starts in the middle of the platform (so the cloud sea is visible past the rail)
     const gas = spec.kind === 'gas';
-    const shipXZ = gas ? D.clone().multiplyScalar(15) : new THREE.Vector3();
-    if (gas) { S.pos.set(0, 0, 0); S.pitch = Math.min(S.pitch, -0.2); } else S.pos.copy(D).multiplyScalar(ship.userData.spec.turn ? -15 : -18);
+    const slot = berth(Math.atan2(D.z, D.x)), shipXZ = gas ? new THREE.Vector3(15 * Math.cos(slot), 0, 15 * Math.sin(slot)) : new THREE.Vector3();
+    if (gas) { S.pos.set(0, 0, 0); if (visitors?.live.on) { const a = Math.random() * 6.28; S.pos.set(4 * Math.cos(a), 0, 4 * Math.sin(a)); }      // (others begin in the middle, too)
+      S.pitch = Math.min(S.pitch, -0.2); } else S.pos.copy(D).multiplyScalar(ship.userData.spec.turn ? -15 : -18);
     const at = (f, r) => [S.pos.x + F.x * f + Rt.x * r, S.pos.z + F.z * f + Rt.z * r];
     const carAt = aside > 1 ? at(8, -8) : at(8.5, -4), anchors = [[shipXZ.x, shipXZ.z], [S.pos.x, S.pos.z], at(3.5, 1.2), carAt];
 
@@ -1947,7 +1950,7 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
   function meet(dt) {
     if (!others) return; const net = visitors.live; if (!net.on || !net.room) { if (others.size) others.clear(); return; }
     const f = S.hf.frame, driving = car.driving, p = driving ? car.position(tmpV) : S.pos, at = toGlobe(f, p.x, p.z, driving ? car.yaw() : S.yaw), s = f.place(ship.position.x, ship.position.y, ship.position.z), l = Math.hypot(...s), mine = s.map((v) => v / l);
-    if (!S.glide && !S.lift) net.move({ ...at, h: Math.max(0, p.y - bareAt(p.x, p.z) - (driving ? HULL : 0)), doing: driving ? 'drive' : 'walk', ...(!S.incoming && { ship: mine }) });
+    if (!S.glide && !S.lift) net.move({ ...at, h: Math.max(S.spec.kind === 'gas' ? -70 : 0, p.y - bareAt(p.x, p.z) - (driving ? HULL : 0)), doing: driving ? 'drive' : 'walk', ...(!S.incoming && { ship: mine }) });
     others.update(dt, { frame: f, g: S.spec.g, camera, mine: { u: at.u, ship: mine }, headset: renderer.xr.isPresenting });
   }
   // the site as a whole, seen or not

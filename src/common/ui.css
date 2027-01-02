@@ -867,3 +867,6 @@ body.ship :is(#top .sub, .facts td:first-child, #help) { color: var(--ink); text
 #mishap p { margin: 0 0 10px; line-height: 1.4; }
 #mishap div { display: flex; flex-wrap: wrap; gap: 8px; }
 #mishap button { min-height: 40px; padding: 0 12px; color: inherit; background: #ffffff1a; border: 1px solid #ffffff33; border-radius: 8px; font: inherit; cursor: pointer; }
+/* a question from or about another visitor (src/net/visitors.js) */
+#offer { position: fixed; z-index: 21; top: 184px; left: 16px; width: min(320px, calc(100vw - 32px)); box-sizing: border-box; padding: 10px 14px 12px; color: var(--ink); background: #10182aee; border: 1px solid #6f8fd8; border-radius: 10px; }
+#offer[hidden] { display: none; } #offer p { margin: 0 0 8px; } #offer button { min-height: 36px; margin-right: 8px; } body.touch #offer button { min-height: 44px; }

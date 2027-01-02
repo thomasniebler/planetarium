@@ -843,6 +843,20 @@ export function createSolarSystem({ renderer, gui, only = (rule, c) => c, labelR
     clearTrails();
     bodies.forEach((b) => { b.label.style.display = ''; });
   }
+  // The system at a date (days since J2000) with what a recipe of ../net/fork.js says is different. From there it runs on by itself
+  function remake(days, { g = 1, mass = {}, gone = [], mars: year = 0 } = {}) {
+    billiards.turn(false); stopAging(false); branch = null; terraform(0, 0); setDate(J2000_MS + days * 86400000);
+    sim.massMult.fill(1); for (const [name, f] of Object.entries(mass)) { const i = sim.index.get(name); if (i !== undefined) sim.massMult[i] = f; } sim.gMult = g;
+    for (const name of gone) { const i = sim.index.get(name); if (i > 0 && !BODIES[i].guest) { sim.destroy(i); bodies[i].label.style.display = 'none'; } }
+    sim.updateMasses(); sim.computeAcc(); if (year) terraform(year, 0); readMasses(); computeDisplay(); if (diagnostics) diagnostics = new Diagnostics(sim);
+    if (!sim.alive[focus]) setFocus(0);
+  }
+  // what such a recipe would have to say about the system as it is now; null: more has happened than it can say
+  function changes() {
+    if (sunGone || aging || grudge.on || effects.exploded || billiards.thrown || cat.on || tearing() || branch || terra.run || !(sim.massMult[0] > 0)) return null;
+    const out = { g: sim.gMult, mass: {}, gone: [], mars: terra.year };
+    BODIES.forEach((d, i) => { if (d.guest) return; if (!sim.alive[i]) out.gone.push(d.name); else if (sim.massMult[i] !== 1) out.mass[d.name] = sim.massMult[i]; }); return out;
+  }
   // undo what pranks and explosions have left behind
   function tidy() {
     grudge.stop(); bodies[PLUTO].label.lastChild.textContent = 'Pluto';
@@ -1384,7 +1398,7 @@ export function createSolarSystem({ renderer, gui, only = (rule, c) => c, labelR
     get swarmActive() { return !!swarm?.active; },
     noSwarm() { if (!params.swarm) return; params.swarm = false; toggleSwarm(); refreshGui(); },   // (also one that is still loading)
     get painting() { return toPaint(); },
-    setG, dateMs, setDate, setFocus, resetSim, resetParams, updateHud,
+    remake, changes, setG, dateMs, setDate, setFocus, resetSim, resetParams, updateHud,
     get histories() { return (past ??= createHistoryView({ earth: bodies[EARTH], camera, LOW })); },
     twins, view, setView, get twin() { return !!twin; },      // see realities.js
     pristine, checkpoint, install, ghost, onDate: null,   // onDate: set by the page: another date has been set, which also ends a parallel universe

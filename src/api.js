@@ -153,6 +153,8 @@ import { research } from './solar/research-client.js';
 //   planetarium.players()          → { on, me, room, online, players: [{ name, doing, distM }], everyone: [{ name, mode, where: 'flying near Mars' }] }; players: on the same world, everyone: in the universe; near ones are in where().nearby too, so walkTo('visitor') works
 //   planetarium.follow('Dusty Otter') → to somebody from that list: next to them on the ground, or to what they fly around or look at; between the stars: after them, until one steers
 //   planetarium.invite()           → a link that leads to where you stand; null if others cannot come there
+//   planetarium.offerTime()        → offer the date in your universe to whoever is in view; takeTime(): take the one you have been offered (a promise; players().offer says whose)
+//   planetarium.toEverybody()      → out of a universe of your own, into the one that everybody shares, today
 //   planetarium.emote('wave')      → a gesture: wave, hello, follow, look, tea, thanks, sorry, oops, bye (keys 1 to 9)
 //   planetarium.say('hello')       → a line on the screen
 //   planetarium.ideas()            → what the sheet "What can I do here?" offers: [{ id, title, text, kind }]
@@ -164,7 +166,7 @@ import { research } from './solar/research-client.js';
 //   planetarium.phobos(true)       → Phobos comes too close to Mars, is torn apart by its pull and becomes a ring; false puts it back. phobos() tells { act: in, heap or ring,
 //                                    seconds, distanceKm, loose, bondsLeft, boulders }, or null (also in where().phobos). Events: phobos (what: start, heap, breaks with km, ring, done, failed)
 //   planetarium.on('land', cb)     → events: phobos (as above), talk (body, who, name), tube (what: rolling, closed, flat, round: over the seam, shot with distM), collision (what: start, pass, merged, dark-matter-deleted, dark-matter-back, end), land (body, system; by hand also byHand: { grade: feather, good, rough or crash, points, sinkMs, driftMs, offM, fuel, bumps, record, first }), takeoff, jump, arrive, destroyed, supernova, mission, system, say, encounter (step, rule; step null: closed), oops, revenge, fling (as above), impact (body, into, kmS, left: share of the mass in the largest piece, pieces), photon (what: born, out, air, ground, eye, absorbed with years and pushes, closed), pizza (what: 'pickup' or 'delivered'; then customer, free, thrown, kilotons, pizzaC, minutes, complaint), universe (w, name; w 0: home), history (id, name, myr; id home: back), sunlife (age, or on: false), engulfed (body: a planet ends in the old Sun), fine, objection, summit (name, heightM, invented), lift (to: platform, plaza or rim), caught (by), expedition (what: start, site, find, stowed, air, faint, leak, tow, home, over; home has points, pay, finds, tasks, rank), kidnap (name, species), remark (a Lanterner said something: name, text, about, stance, ai: true if a language model wrote it),
-//                                    visitors (online, name), room, came, left, emote (name, what)
+//                                    visitors (online, name), room, came, left, emote (name, what), time (name, days: somebody offers the date where they are)
 export function createApi(adapter) {
   const listeners = new Map();
   const log = [];
@@ -275,6 +277,9 @@ export function createApi(adapter) {
     follow: (name) => adapter.follow(String(name)),
     invite: () => adapter.invite(),
     emote: (what) => adapter.emote(String(what)),
+    toEverybody: () => adapter.toEverybody(),
+    offerTime: () => adapter.offerTime(),
+    takeTime: () => adapter.takeTime(),
     ideas: (id) => adapter.ideas(id === undefined ? undefined : String(id)),
     say(text) { adapter.say(String(text)); emit('say', { text: String(text) }); },
     on(type, cb) { (listeners.get(type) ?? listeners.set(type, new Set()).get(type)).add(cb); return () => listeners.get(type)?.delete(cb); },

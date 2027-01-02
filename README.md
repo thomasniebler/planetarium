@@ -397,14 +397,20 @@ ship's place and gestures, to a small service that keeps none of it; places and 
   several on one world or at one distant star share a mark. A click flies there. *Who is where* (also in the search, `planetarium.players().everyone`
   and `planetarium.follow(name)`) lists everybody. `src/net/whereabouts.js`: places in a form that does not depend on the page's own date (AU from
   the body near by, parsecs from the Sun between the stars), and only names that this page knows itself. `src/net/map.js`: marks and list.
-- *Invite someone here* copies a link that leads a few steps away from you, on other stars after the flight there.
+- *Invite someone here* copies a link that leads a few steps away from you and to your date, on other stars after the flight there.
+- **The same time**: every page has a clock of its own, so two people can stand side by side at noon and at midnight. Whoever meets somebody can offer them their date
+  (a card, key Y); it is sent only then, and nothing changes for the other before they say yes. They are then set down again at the same place. On the ground the clock stands still, in flight it runs on for each by themselves.
+- **A universe of one's own** (`src/net/fork.js`): with other gravity or masses, without some of the planets, or with a habitable Mars, one is out of sight of the others, and the heading says so.
+  An invitation from there leads into that universe: the link holds what is different and a random number. The service learns the number only, so guests meet each other and nobody else. Their planets start from
+  where they really are at that date, not from where the changed gravity has taken them since. Whoever changes something again is in a new one; *Back to everybody's universe* leads out. Ships in flight do not see each other there.
+  A universe without its Sun, or one in the middle of billiards, cannot be shared.
+- **Gas giants**: the platforms float one to each square kilometre, always in its middle (`src/surface/raft.js`), so an invitation leads to the same deck. It has six berths for ships.
 - **Their ships**: within 30 km another visitor's ship in flight is drawn at its true size, turned the way it flies, with its engines and in the right
   light (`src/galaxy/mates.js`). *Go there* flies up to it and stops 60 m away. Places in space count from the body a ship moves along with, so
   they fit on pages with different dates.
 - **Following between the stars** (`src/net/pursuit.js`): *Follow* asks the service every 2.5 s where that ship is and flies after it, in between on as it was going, until it is
   500 AU ahead. When it arrives at a star, the flight goes on to its side; if somebody leaves for the stars while one is still on the way to them, the flight turns after them. The service tells nobody else where a ship between the stars is.
-- Not yet: bumping into each other, seeing each other's laser, gas giants (everyone has a platform). Whoever blows up a planet or changes gravity is in
-  a universe of their own. The date is each visitor's own, so the light can differ.
+- Not yet: bumping into each other, seeing each other's laser.
 
 ### Scripting API (for agents, and later multiplayer)
 

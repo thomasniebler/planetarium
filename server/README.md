@@ -9,13 +9,14 @@ keeps nothing about visitors: no database, no log. Addresses are only counted in
 
 JSON both ways, one room per body. Names are rolled by the service, and there is no free text.
 
-**Protocol 2 / world 1:** connect to `/live?v=2&world=1`; the existing private-link WebSocket subprotocol is unchanged. The service rejects missing or incompatible versions (HTTP 426). The `hi` message echoes both versions; the browser declines an incompatible server. Reload old tabs after deployment; solo play remains available. Bump `LIVE_WORLD` in `protocol.js` when stable body IDs, city placement or globe-coordinate semantics become incompatible.
+**Protocol 3 / world 1:** connect to `/live?v=3&world=1`; the existing private-link WebSocket subprotocol is unchanged. The service rejects missing or incompatible versions (HTTP 426). The `hi` message echoes both versions; the browser declines an incompatible server. Reload old tabs after deployment; solo play remains available. Bump `LIVE_WORLD` in `protocol.js` when stable body IDs, city placement or globe-coordinate semantics become incompatible.
 
 | From the page | |
 |---|---|
-| `{ t: 'join', room: 'Sun/Mars', R, pose? }` | enter a room (and leave the last one); `R`: the world's radius in metres (100 to 1e9), by which the service measures who is near this visitor |
+| `{ t: 'join', room: 'Sun/Mars', R, pose?, fork? }` | enter a room (and leave the last one); `R`: the world's radius in metres (100 to 1e9), by which the service measures who is near this visitor; `fork`: the number (20 letters and digits, made by the page) of a universe of somebody's own. Same room, other number: they do not meet. `here` and `full` repeat it, `who` leaves such rooms out |
 | `{ t: 'at', u: [x, y, z], h, yaw, doing, ship? }` | the direction on the globe's map, metres above the ground there, heading (radians from the map's north), `walk`, `drive` or `fly`, the place of the ship |
 | `{ t: 'emote', what }` | one of a fixed list (`EMOTES`) |
+| `{ t: 'time', days }` | offers the date in one's universe (days since J2000) to those in view, only when the visitor presses a button |
 | `{ t: 'leave' }`, `{ t: 'who' }` | leave the room; how many are where |
 | `{ t: 'where', mode, star?, near?, u?, rel?, pc?, q?, burn? }` | where in the universe (`src/net/whereabouts.js` says what the fields mean); report to the service on change, at most 1 Hz |
 | `{ t: 'locate', id, request }` | explicitly request one visitor's current place (one request per second; positive integer request ID) |
@@ -26,6 +27,7 @@ JSON both ways, one room per body. Names are rolled by the service, and there is
 | `{ t: 'here', room, players }`, `{ t: 'full', room }` | the answer to `join` |
 | `{ t: 'came', id, name }`, `{ t: 'left', id }` | others in the room, wherever they are on that world: names only, as in `here` |
 | `{ t: 'emote', id, what }` | a gesture of somebody in view |
+| `{ t: 'time', id, days }` | somebody in view offers their date |
 | `{ t: 'at', players, out? }` | who in view has moved or has come into view, at most ten times a second; `out`: ids that have gone out of view (still in the room, but no longer told where) |
 | `{ t: 'who', online, rooms }` | |
 | `{ t: 'sky', all?, at, gone? }` | coarse mode/star/body/name changes, and precise ship offsets (with `q`, how the ship is turned, and `burn`) only within the same system; `all`: replace discovery snapshot on initial report or scope change; `gone`: who has left |
