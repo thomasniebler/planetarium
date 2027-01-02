@@ -368,6 +368,7 @@ function setSound(on) { params.sound = on; sound.set(on); playMusic(); refreshGu
 const SGR_NAME = 'Sagittarius A* (Galactic centre)', RS = SGR_A.rsKpc;
 const earth = createEarthView({ camera, dom: renderer.domElement, scene, state: sight });
 const ship = createShip({ camera, dom: renderer.domElement, state: craft });
+let deepIsReady; const deepReady = new Promise((r) => { deepIsReady = r; });      // only then can a galaxy beyond the catalogues be found by its name
 const skyReady = createRealSky({ scene, camera, labelRoot, low: LOW, rel, onPick: (it) => { setFocus(it.name); if (it.kind !== 'mark' && it.kind !== 'planet') showPick(realFocus?.name === it.name ? realFocus : it); } })
   .then((s) => { sky = s; boom = createSupernova({ group: s.group, rel }); sgr = s.find(SGR_NAME); fillCredits();
     if (sgr) sStars = createSStars({ scene, sgr });
@@ -379,7 +380,7 @@ const skyReady = createRealSky({ scene, camera, labelRoot, low: LOW, rel, onPick
       note: `${note} Switch on the sound (M) to hear it turn.`, period, col: [0.7, 1.0, 0.9] }));
     s.addItems(pulsars, ' (pulsar)');
     createGalaxyViews({ sky: s, rel }).then((g) => { galViews = g; }).catch((e) => console.error('galaxy photos failed to load', e))
-      .then(() => { deep = createDeepView({ scene, sky: s, cosmos, beyond, rel, low: LOW, high: HIGH }); });      // (after the photos: it needs to know how each disc lies)
+      .then(() => { deep = createDeepView({ scene, sky: s, cosmos, beyond, rel, low: LOW, high: HIGH }); deepIsReady(); });      // (after the photos: it needs to know how each disc lies)
     // the planets belong to the catalogue: wait for them, so that their names can be found from the first moment
     return createExoplanets({ scene, sky: s, rel, sunPlanets: false }).then((x) => { exo = x; fillCredits(); }).catch((e) => console.error('exoplanets failed to load', e)); })
   .catch((e) => { console.error('real sky failed to load', e); });
@@ -3718,7 +3719,7 @@ const IDEA = {
   histories: () => { setShip(true); besideBody(solar.EARTH, 1.45, 0.5); histories.toggle(); },
   sun: () => sunLife(true),
   frontier: () => startFrontier(),
-  uncharted: () => { showUncharted(true); travel(UNCHARTED_START); },
+  uncharted: () => { showUncharted(true); if (deep) travel(UNCHARTED_START); else deepReady.then(() => { if (params.uncharted && !craft.on && !sight.on) travel(UNCHARTED_START); }); },      // (not if one has set out for something else meanwhile)
   backstage: () => goBackstage(),
   bench: () => startBench(),
   aquarium: () => startTank(),
@@ -3799,7 +3800,7 @@ window.__dbg = { get pad() { return pad; }, lowNow, backstage, goBackstage, rend
 window.__stats = () => ({ fps: meter.fps, stars: starViews?.state.shown, near: camera.near, orbit: camera.position.distanceTo(controls.target), solar: { owns: solar.owns, focus: solar.focusName, camSunAU: camera.position.distanceTo(sunWorld) / AU_KPC, date: new Date(solar.dateMs()).toISOString(), painting: solar.painting, band: clockBand, paused: params.paused }, n: S?.n, workers: pool?.workers.length, t: halo?.t, effSpeed, events,
   sky: sky && { ...sky.state, sunWorld: undefined, counts: sky.counts }, focus: realFocus?.name ?? params.focus, flying: flyTo !== null,
   earth: sight.on ? { ...earthInfo, extra: earthInfo?.extra.map((e) => e.name) } : null, ship: craft.on ? { ...shipInfo, ...ship.ship, lapseExp: craft.lapseExp } : null, camSunPc: camera.position.distanceTo(sunWorld) * 1000 });
-start().then(() => skyReady).then(() => {
+start().then(() => skyReady).then(() => (['focus', 'look', 'trip'].some((k) => isUncharted(query.get(k) ?? '')) ? deepReady : null)).then(() => {
   setTimeout(() => solar.marsMaps, 6000); // Mars as measured: when everything else is there, or at once for whoever turns to it
   setTimeout(() => mw.ensure(), 1500); // the detailed Milky Way: a moment later, so the first view comes quickly
   const f = query.get('focus'), look = query.get('look');
