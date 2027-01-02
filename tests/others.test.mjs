@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { Scene, PerspectiveCamera } from 'three';
 import { choose, lens, BUDGET, KEEP } from '../src/surface/others-far.js';
 import { createFrame } from '../src/surface/frame.js';
-import { toGlobe } from '../src/net/place.js';
+import { toGlobe, beside } from '../src/net/place.js';
+import { raftAt, berth } from '../src/surface/raft.js';
 
 const MARS = [[3.39e6, 0, 0], [0, 3.39e6, 0], [0, 0, 3.39e6]], frame = createFrame(MARS, [1, 0, 0]);
 
@@ -39,4 +40,14 @@ test('a full world of visitors: few whole figures, a handful of draw calls for t
   for (let i = 1; i <= 23; i++) put(i, 3000, 0); step(); assert.equal(others.cost.far.body, 0); assert.equal(draws(scene), 0); assert.equal(others.list().length, 0);
   for (let i = 1; i <= 23; i++) put(i, 10 * i, 0); step(); assert.equal(others.cost.man, BUDGET.figure.most);
   places.delete(1); step(); assert.equal(others.size, 22, 'out of view: no longer drawn'); players.clear(); step(); assert.equal(draws(scene), 0); others.dispose(); assert.equal(scene.children.length, 0);
+});
+
+test('over a gas giant whoever comes down near by stands on the same platform, and berths are the same or well apart', () => {
+  const R = 7e7, unit = (a) => { const l = Math.hypot(...a); return a.map((v) => v / l); }, m = (a, b, r = R) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * r;
+  for (const r of [R, 2.4e7]) for (const u of [[1, 0, 0], [-1, 1e-9, 0], [-1, -1e-9, -1e-9], [0, 1, 0], [0, -1, 0], [0.3, -0.7, 0.2], [0.001, 0.999, 0.002]].map(unit)) {
+    const c = raftAt(u, r); assert.ok(Math.abs(Math.hypot(...c) - 1) < 1e-12); assert.ok(m(c, u, r) < 900, `${u}: ${m(c, u, r)} m`);
+    for (let k = 0; k < 20; k++) assert.ok(m(raftAt(beside(c, r, 34), r), c, r) < 1e-3, 'an invitation leads to the same one');
+  }
+  const at = [0, 1, 2, 3, 4, 5].map((k) => berth(k * Math.PI / 3 + 0.2)); assert.equal(new Set(at.map((a) => (Math.cos(a)).toFixed(3) + Math.sin(a).toFixed(3))).size, 6);
+  for (let a = -4; a < 4; a += 0.1) { const b = berth(a); assert.ok(Math.cos(a - b) > 0.86); assert.ok(Math.hypot(Math.cos(b), Math.sin(b) + 1) * 15 > 7, 'not in the gate'); }
 });

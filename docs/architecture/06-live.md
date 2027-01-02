@@ -51,8 +51,20 @@ sequenceDiagram
     B->>L: locate(A, request)
     L-->>B: located: pc
   end
+  A->>L: time: days, only when A offers it
+  L-->>B: time, within view; B's clock changes only after a yes
   Note over L: No cached global exact ground/interstellar positions sent to clients
 ```
+
+## A universe of one's own
+
+```mermaid
+flowchart LR
+  A["Page A<br/>changed universe"] -->|"link: place, date,<br/>recipe, random number"| B["Page B<br/>makes the same changes"]
+  A & B -->|"join: room + number"| L["Live service<br/>keeps number and room only"]
+```
+
+The recipe (`net/fork.js`) holds gravity, masses, missing bodies and the year of Mars; it goes by the link and never to the service. Changing anything again leaves the shared universe. The number is made by the page instead of the service, so that nothing has to be kept for universes nobody is in.
 
 Current server bounds: 200 connections, 24 per room, 512-byte WS messages, 15 messages/s per connection, room batches at up to 10 Hz. Ground poses and gestures are scoped to view (P1b, #105): every pair in a room is compared by distance on the receiver's globe, with a wider limit for leaving than for entering. Each visitor's set of people in view lives in memory and is dropped on leaving the room; no spatial index, because a room holds 24. The service validates message shapes, not physical truth of client claims. Optional remarks endpoint uses separate configuration and consent; it is not the multiplayer WebSocket key gate.
 

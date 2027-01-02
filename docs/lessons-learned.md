@@ -870,3 +870,14 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Bake the paint into the corners.** A far ship in the average colour of its texture lost its black nose and was easy to tell apart. One colour per face, read from the painted canvas, looks the same from 75 m on.
 - **A pair of pictures needs the same date.** The page's clock runs ahead while it loads, so two runs gave noon and midnight. The comparison sets the date at the landing.
 - *Not covered:* frame rate. All of this ran in software rendering, where the time for a picture says nothing about a telephone. No real phone, no headset.
+
+## 2027-01-02 · LL-104: The same light for two (Claude)
+
+- **What:** the rest of the small steps in #91: shared platforms over gas giants, a date one can offer, and invitations into a universe of one's own.
+- **Snap to the globe, not to the visitor.** Everybody had a platform because each was built where its owner came down. Rounding that place to a square of the planet makes it the same for all, with no message and no list of platforms.
+- **Two offers at once must not swap.** If both offer their time and both accept, each ends up with the other's. The page with the lower number ignores the other's offer, so both pages agree without asking the service.
+- **The link can carry what the service need not know.** What is different in a changed universe is in the invitation; the service sees a random number. That also keeps such rooms out of its counts.
+- **A landing that loads for ten seconds lands at another time.** The date is therefore set in the last step, when the ground is ready, not before loading.
+- **An old service looks like no service.** After the protocol number went up, the local service that was still running turned every page away in silence. Restart it before looking for the fault in the page.
+- *Checked* with two pages and the real service on one machine: Jupiter, Mars by night and by day, doubled gravity without Venus.
+- *Not covered:* two real devices, exoplanets with two pages, a headset.

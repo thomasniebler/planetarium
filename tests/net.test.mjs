@@ -12,6 +12,7 @@ import { describe, wayTo, groups, canLocate, resolveWay } from '../src/net/where
 import { hidden } from '../src/galaxy/mates.js';
 import { createPilot } from '../src/solar/pilot.js';
 import { Vector3, Quaternion } from 'three';
+import { write, read, tell, newId, isPlain, PLAIN } from '../src/net/fork.js';
 import { createFrame } from '../src/surface/frame.js';
 import { nextFrame } from '../src/surface/travel.js';
 
@@ -201,4 +202,42 @@ test('two pages far apart on one world: the name stays, the place goes, and come
   await step(); b.move(east(200)); await until(() => p.track.length); assert.equal(p.track.length, 1); assert.ok(Math.abs(a.at(p).u[0] * 3.39e6 - 200) < 0.1);
   // the line breaks: afterwards both hear of each other again without anybody moving
   a.on = false; a.on = true; await until(() => [...a.players.values()][0]?.track.length); assert.equal(b.players.size, 1); await until(() => [...b.players.values()][0].track.length);
+});
+
+const OWN = { g: 2, mass: { Jupiter: 3 }, gone: ['Venus', 'Moon'], mars: 500 };
+test('an invitation carries the date and a universe of one’s own, and nonsense in it leads nowhere', () => {
+  const id = newId(), u = [0, 0, 1], open = (o) => readInvitation(new URL(invitation('https://x.test/', 'Sun/Mars', u, null, o)).searchParams); assert.match(id, /^[a-z0-9]{20}$/); assert.notEqual(newId(), id);
+  assert.deepEqual(open({ days: 9863.25, fork: { id, recipe: OWN } }), { host: 'Sun', name: 'Mars', u, days: 9863.25, fork: { id, recipe: OWN } }); assert.equal(open({}).days, null); assert.equal(open({}).fork, null);
+  const q = (s) => readInvitation(new URLSearchParams(`meet=Sun/Mars&at=0,0,1&${s}`)); for (const bad of ['days=', 'days=x', 'days=1e9', 'fork=abc', `fork=${id}`, `fork=${id}&g=-1`, `fork=${id}&g=x`, `fork=${id}&mass=Jupiter`, `fork=${id}&mass=Jupiter:0`, `fork=${id}&gone=<b>`, `fork=${id}&mars=5000`, `fork=${id}&gone=${Array(70).fill('x').join(',')}`]) assert.equal(q(bad), null, bad);
+  assert.equal(tell(OWN), 'without Venus and Moon, with 2 times the gravity, with Jupiter at 3 times its mass, with a Mars made habitable for 500 years'); assert.ok(isPlain(PLAIN));
+});
+
+test('who is in a universe of their own meets only those who were invited there, and nobody else hears of it', async (t) => {
+  const { page } = await two(t), a = page(), b = page(), c = page(), id = newId(), times = []; for (const l of [a, b, c]) { l.on = true; l.listen('time', (m) => times.push([l, m.player.name, m.days])); } await until(() => a.me && b.me && c.me);
+  a.join('Sun/Mars', 3.39e6, id); b.join('Sun/Mars', 3.39e6, id); c.join('Sun/Mars', 3.39e6); for (const l of [a, b, c]) l.move(AT); await until(() => a.players.size === 1 && b.players.size === 1); await until(() => [...b.players.values()][0].track.length && [...a.players.values()][0].track.length);
+  assert.equal(c.players.size, 0); c.ask(); await until(() => c.who); assert.deepEqual(c.who.rooms, { 'Sun/Mars': 1 }, 'no trace of the other one');
+  assert.equal(a.offerTime(1234.5), true); await until(() => times.length); assert.deepEqual(times, [[b, a.me.name, 1234.5]]);
+  b.join('Sun/Mars', 3.39e6); await until(() => a.players.size === 0 && c.players.size === 1, 'back among everybody'); assert.equal(b.fork, null);
+});
+
+test('a date is only sent when offered, only taken with a yes, and of two offers at once one counts', async () => {
+  const make = (id) => {
+    const ls = new Map(), other = { id: 3 - id, name: 'Other', track: [1] }, page = { cards: [], sent: [], set: [], at: { host: 'Sun', name: 'Mars', u: [0, 0, 1], days: 100 * id }, said: [] };
+    page.live = { players: new Map([[other.id, other]]), on: true, me: { id, name: 'Me' }, room: null, fork: null, listen: (k, f) => ls.set(k, [...(ls.get(k) ?? []), f]), join(r, R, own) { this.room = r; this.fork = own; }, leave() { this.room = this.fork = null; }, emote: () => true, ask() {}, offerTime: (d) => { page.sent.push(d); return true; } };
+    page.v = createVisitors({ toast: (s) => page.said.push(s), emit() {}, here: () => page.at, base: () => 'https://x.test/', live: page.live, every() {}, offer: (c) => page.cards.push(c), setDays: async (d) => { page.set.push(d); page.at.days = d; return true; } });
+    page.hear = (days) => ls.get('time').forEach((f) => f({ player: other, days })); return page;
+  };
+  const a = make(1), b = make(2); a.v.look(); b.v.look(); a.v.look(); assert.equal(a.cards.length, 1, 'asked once'); assert.match(a.cards[0].yes, /Offer/); assert.equal(a.sent.length, 0);
+  a.cards[0].act(); b.cards[0].act(); assert.deepEqual([a.sent, b.sent], [[100], [200]]); a.hear(200); b.hear(100);
+  assert.equal(a.cards.at(-1), null, 'the one with the lower number keeps their time'); assert.match(b.cards.at(-1).yes, /Use/); assert.equal(b.set.length, 0); assert.equal(await b.v.takeTime(), true); assert.deepEqual(b.set, [100]); assert.equal(await b.v.takeTime(), false);
+  b.hear(100); assert.match(b.said.at(-1), /same time/); b.hear(NaN); b.hear(1e12); assert.equal(b.cards.at(-1), null);
+});
+
+test('one’s own universe: alone until somebody is invited, left behind when it changes again', () => {
+  let at = { host: 'Sun', name: 'Mars', u: [0, 0, 1], days: 5, changes: OWN }; const said = [], live = { players: new Map(), on: true, me: { id: 1 }, room: null, fork: null, listen() {}, join(r, R, own) { this.room = r; this.fork = own; }, leave() { this.room = this.fork = null; }, emote: () => true, ask() {} };
+  const v = createVisitors({ toast: (s) => said.push(s), emit() {}, here: () => at && { ...at }, base: () => 'https://x.test/', live, every() {} });
+  v.look(); assert.equal(live.room, null); assert.match(said[0], /your own making/); const to = readInvitation(new URL(v.invite()).searchParams); assert.deepEqual(to.fork.recipe, OWN); v.look(); assert.equal(live.fork, to.fork.id); assert.equal(live.room, 'Sun/Mars');
+  assert.equal(readInvitation(new URL(v.invite()).searchParams).fork.id, to.fork.id, 'the same for everybody one invites'); at = null; v.look(); at = { host: 'Sun', name: 'Mars', u: [0, 0, 1], changes: OWN }; v.look(); assert.equal(live.fork, to.fork.id, 'a flight does not lead out of it');
+  at = { ...at, changes: { ...OWN, g: 3 } }; v.look(); assert.equal(live.room, null); assert.match(said.at(-2) + said.at(-1), /new universe/); v.enter(to.fork.id); v.look(); assert.equal(live.fork, to.fork.id);
+  at = { host: 'Sun', name: 'Mars', u: [0, 0, 1] }; v.look(); assert.equal(live.fork, null); assert.equal(live.room, 'Sun/Mars'); assert.match(said.at(-1), /everybody shares/);
 });

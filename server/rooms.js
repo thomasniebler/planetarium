@@ -18,6 +18,9 @@ export const rollName = (taken = new Set(), dice = randomInt) => {
 // "star/planet", as in the catalogues: letters, digits and the few signs that occur in names of stars
 export const roomName = (v) => (typeof v === 'string' && v.length <= 80 && /^[\p{L}\p{N} .+\-*'’()\[\]:]+\/[\p{L}\p{N} .+\-*'’()\[\]:]+$/u.test(v) ? v : null);
 
+// a universe of somebody's own (src/net/fork.js): a number that only those know who were invited there. What is different in it the service never learns
+export const forkName = (v) => (typeof v === 'string' && /^[a-z0-9]{20}$/.test(v) ? v : null);
+
 // where someone is: u the direction on the globe, h the height above the ground there (m), yaw the heading
 // (radians, 0 is the map's north), ship where their ship stands, if they have one. Null: nonsense
 const direction = (u) => {
@@ -78,14 +81,14 @@ export function createRooms() {
   const skySnapshot = q => [...people.values()].filter(p=>p!==q&&p.where).map(p=>skyRecord(p,q));
   const tell = (room, msg, but = null) => { for (const p of rooms.get(room) ?? []) if (p !== but) p.send(msg); };
   function leave(p) {
-    const at = rooms.get(p.room); if (!at) return;
-    at.delete(p); if (!at.size) rooms.delete(p.room); else tell(p.room, { t: 'left', id: p.id });
+    const at = rooms.get(p.key); if (!at) return;
+    at.delete(p); if (!at.size) rooms.delete(p.key); else tell(p.key, { t: 'left', id: p.id });
     for (const q of at) q.sees.delete(p);
-    p.sees.clear(); p.room = null; p.pose = null; p.moved = false;
+    p.sees.clear(); p.room = p.key = p.fork = null; p.pose = null; p.moved = false;
   }
   return {
     enter(send) {
-      const p = { id: next++, name: rollName(new Set([...people.values()].map((q) => q.name))), send, room: null, pose: null, R: 0, sees: new Set(), moved: false, where: null, news: false, coarseNews: false, scopeNews: false, locateAt: -Infinity };
+      const p = { id: next++, name: rollName(new Set([...people.values()].map((q) => q.name))), send, room: null, fork: null, key: null, pose: null, R: 0, sees: new Set(), moved: false, where: null, news: false, coarseNews: false, scopeNews: false, locateAt: -Infinity };
       people.set(p.id, p); send({ t: 'hi', id: p.id, name: p.name, v: LIVE_PROTOCOL, world: LIVE_WORLD }); return p;
     },
     exit(p) { leave(p); people.delete(p.id); if (p.where) gone.add(p.id); },
@@ -93,17 +96,19 @@ export function createRooms() {
     hear(p, m) {
       switch (m?.t) {
         case 'join': {
-          const room = roomName(m.room), at = m.pose === undefined ? null : pose(m.pose), R = radius(m.R); if (!room || R === null || m.pose !== undefined && !at) return false;
-          if (p.room === room) return true;
+          const room = roomName(m.room), at = m.pose === undefined ? null : pose(m.pose), R = radius(m.R), fork = m.fork === undefined ? null : forkName(m.fork), key = fork ? `${fork}|${room}` : room, of = { room, ...(fork && { fork }) }; if (!room || R === null || m.fork !== undefined && !fork || m.pose !== undefined && !at) return false;
+          if (p.key === key) return true;
           leave(p);        // (in any case: whoever is turned away is nowhere, not still in the old room)
-          if ((rooms.get(room)?.size ?? 0) >= ROOM_MAX) { p.send({ t: 'full', room }); return true; }
-          p.room = room; p.pose = at; p.R = R; p.moved = !!at; (rooms.get(room) ?? rooms.set(room, new Set()).get(room)).add(p);
+          if ((rooms.get(key)?.size ?? 0) >= ROOM_MAX) { p.send({ t: 'full', ...of }); return true; }
+          p.room = room; p.fork = fork; p.key = key; p.pose = at; p.R = R; p.moved = !!at; (rooms.get(key) ?? rooms.set(key, new Set()).get(key)).add(p);
           // (names only: the places of those near by follow with the next beat)
-          p.send({ t: 'here', room, players: [...rooms.get(room)].filter((q) => q !== p).map(({ id, name }) => ({ id, name })) }); tell(room, { t: 'came', id: p.id, name: p.name }, p); return true;
+          p.send({ t: 'here', ...of, players: [...rooms.get(key)].filter((q) => q !== p).map(({ id, name }) => ({ id, name })) }); tell(key, { t: 'came', id: p.id, name: p.name }, p); return true;
         }
         case 'leave': leave(p); return true;
         case 'at': { const at = pose(m); if (!at) return false; if (p.room) { p.pose = at; p.moved = true; } return true; }      // (one may still be on its way after a leave)
-        case 'emote': if (!EMOTES.includes(m.what)) return false; for (const q of rooms.get(p.room) ?? []) if (q.sees.has(p)) q.send({ t: 'emote', id: p.id, what: m.what }); return true;
+        case 'emote': if (!EMOTES.includes(m.what)) return false; for (const q of rooms.get(p.key) ?? []) if (q.sees.has(p)) q.send({ t: 'emote', id: p.id, what: m.what }); return true;
+        // somebody offers the date in their universe to those in view
+        case 'time': if (!Number.isFinite(m.days) || Math.abs(m.days) > 4e6) return false; for (const q of rooms.get(p.key) ?? []) if (q.sees.has(p)) q.send({ t: 'time', id: p.id, days: m.days }); return true;
         // Low-rate discovery and scoped ship motion; position reports remain claims.
         case 'where': {
           const at = whereabouts(m); if (!at) return false;
@@ -122,7 +127,8 @@ export function createRooms() {
           const at = !limited && p.where && p.where.mode !== 'away' && target?.where && target.where.mode !== 'away' && target !== p ? precisePlace(target.where) : null;
           p.send({ t: 'located', id:m.id, request:m.request, at }); return true;
         }
-        case 'who': p.send({ t: 'who', online: people.size, rooms: Object.fromEntries([...rooms].map(([k, v]) => [k, v.size])) }); return true;
+        case 'who': p.send({ t: 'who', online: people.size, rooms: Object.fromEntries([...rooms].filter(([k]) => !k.includes('|')).map(([k, v]) => [k, v.size])) });       // (nobody is told of universes of their own)
+          return true;
         default: return false;
       }
     },

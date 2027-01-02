@@ -101,7 +101,7 @@ test('optional capacity observer reports aggregate messages/bytes and tick times
 });
 
 test('protocol/world versions are required even with the open local door', async t => {
-  const {port,visit}=await house(t);const good=await visit();assert.equal((await good.next('hi')).v,2);
+  const {port,visit}=await house(t);const good=await visit();assert.equal((await good.next('hi')).v, 3);
   const knock=path=>new Promise((resolve,reject)=>{
     const ws=new WebSocket('ws://127.0.0.1:'+port+path,{origin:ORIGIN});
     ws.on('unexpected-response',(_,res)=>{res.resume();resolve(res.statusCode);});ws.on('error',reject);ws.on('open',()=>{ws.terminate();resolve(101);});

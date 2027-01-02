@@ -54,6 +54,7 @@ export const legalHtml = (who) => `
       Der Dienst gibt an andere, die ebenfalls zugestimmt haben, weiter, wo im Planetarium du bist, wohin du schaust, ob du gehst, fährst oder fliegst und welche Geste du machst.
       Deinen genauen Ort und deine Gesten auf einer Welt erfahren nur Besucher in deiner Nähe. Wer zu dir will, kann deinen Ort abfragen, auch wiederholt, solange er deinem Schiff zwischen den Sternen folgt.
       Es geht um deinen Ort im Planetarium, nie um deinen wirklichen Standort. Die anderen sehen einen ausgewürfelten Namen.
+      Das Datum in deinem Universum erfahren Besucher in deiner Nähe nur, wenn du es ihnen anbietest. Ein Einladungslink, den du kopierst, enthält deinen Ort, dieses Datum und, in einem eigenen Universum, was du dort verändert hast.
       Der Dienst speichert davon nichts über die Verbindung hinaus. Deine IP-Adresse zählt er nur im Arbeitsspeicher und nur, solange du verbunden bist, gegen Überlastung.
       Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Du widerrufst sie, indem du die Funktion ausschaltest; was vorher geschah, bleibt rechtmäßig.</p>
     <h4>Links und E-Mail</h4>
@@ -80,6 +81,7 @@ export const legalHtml = (who) => `
     <h4>Other visitors (only with a private invitation link)</h4>
     <p>Only if you switch this on and agree, the page connects to a service on the same server, using the key from the invitation link. It tells others who have agreed too where in the planetarium you are, which way you look,
       whether you walk, drive or fly, and which gesture you make. On a world, only visitors near you learn your exact place and your gestures. Whoever wants to join you can ask for your place, also repeatedly while they follow your ship between the stars. This is your place in the planetarium, never your real location. Others see a rolled name.
+      Visitors near you learn the date in your universe only if you offer it to them. An invitation link that you copy contains your place, that date and, in a universe of your own, what you have changed there.
       The service keeps none of it beyond the connection. It counts your IP address in memory while you are connected, to prevent overload.
       Legal basis: your consent (Art. 6(1)(a) GDPR). Switch it off to withdraw it; what happened before stays lawful.</p>
     <h4>Links and e-mail</h4>

@@ -10,6 +10,7 @@
 //
 // and, every picture, where the ship is (fly). In return it gets the share of the picture that is ours and the height
 // above the real ground. For the last leg, and for lifting off, guide() moves the ship.
+import { raftAt } from './raft.js';
 import * as THREE from 'three';
 import { airDensity } from './car-physics.js';
 import { createField } from './field.js';
@@ -164,7 +165,7 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
   // the place to come down, where the nose meets the ground: at a measured place's own spot, or on ground made level
   function land(down) {
     const reach = Math.min(alt / down, 3.5 * alt), x = pos[0] + v3.x * reach, z = pos[2] + v3.z * reach, f = cur.frame;
-    const u = unit(f.place(x, f.sag(x, z), z)), s = planet.start?.(u), at = plaza(u) ?? s?.u ?? u; if (s === undefined && planet.start) return null;     // (not known yet)
+    const u = unit(f.place(x, f.sag(x, z), z)), s = planet.start?.(u), at = plaza(u) ?? s?.u ?? (planet.gas ? raftAt(u, planet.R) : u); if (s === undefined && planet.start) return null;     // (not known yet)
     want(at, 20000); loadAll();
     if (!planet.gas) ground.setPads([landingPad(field, at, !!s)]);
     const w = settle(at, { landing: true, east: s && field.local ? mul(planet.globe, field.local.axes.e) : null });
@@ -322,7 +323,7 @@ export function createDescent({ SUN_I, renderer, scene, camera, low, atmoU, clou
     mountain(p, u) { close(); open(p); loadAll(); const m = findMountain(field, u, (v) => { want(v, 20000); loadAll(); }); close(); return m; },
     // straight to the ground at u, without a flight: everything at once. Returns what enter() wants
     direct(p, u, { place = null, east = false } = {}) {
-      close(); open(p); if (place) setPlace(place); u = plaza(u, 13) ?? u; want(u, 20000); loadAll();
+      close(); open(p); if (place) setPlace(place); u = plaza(u, 13) ?? (p.gas ? raftAt(u, p.R) : u); want(u, 20000); loadAll();
       if (!p.gas) ground.setPads([landingPad(field, u, !!place)]);
       cur = settle(u, { landing: true, east: east && field.local ? mul(p.globe, field.local.axes.e) : null }); cur.compiled = true;
       return cur.spec;

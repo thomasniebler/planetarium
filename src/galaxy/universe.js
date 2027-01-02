@@ -112,6 +112,7 @@ import { loadSites } from './local-signals.js';
 import { createMinds } from '../surface/minds.js';
 import { peopleOf } from '../surface/peoples.js';
 import { createVisitors } from '../net/visitors.js';
+import { PLAIN, isPlain, tell as tellChanges } from '../net/fork.js';
 import { EMOTES } from '../net/emotes.js';
 import { readInvitation, beside, roomOf, liveKey } from '../net/place.js';
 import { describe, wayTo, canLocate, canPursue, findWay, resolveWay } from '../net/whereabouts.js';
@@ -2311,12 +2312,41 @@ const visitors = meetKey ? createVisitors({
   key: meetKey,
   url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/live`, toast, emit: (type, d) => emitApi(type, d), near: () => (onSurface && surface?.others) || [], where: whereIAm, tellOf: (p) => describe(p, knowPlaces),
   here() {
-    if (!onSurface || !surface?.active) return null; const { layer, body: i } = onSurface, kind = onSurface.spec.kind, name = bodyName(i);
-    if (kind === 'gas') return { why: `Other visitors cannot be met on ${name} yet: everyone has a platform of their own.` };
-    if (!asEverybodySees(layer)) return { why: 'You are in a universe of your own making now. The others are in the one where that did not happen.' };
-    return { host: layer === 'exo' ? exoHost.name : 'Sun', name, u: surface.spot, R: surface.globeR };
+    if (!onSurface || !surface?.active) return null; const { layer, body: i } = onSurface, name = bodyName(i);
+    const at = { host: layer === 'exo' ? exoHost.name : 'Sun', name, u: surface.spot, R: surface.globeR, days: daysOf(layer) }; if (asEverybodySees(layer)) return at;
+    const changes = changesOf(layer); return changes ? { ...at, changes } : { why: 'You are in a universe of your own making now, and too much has happened in it to invite anybody. The others are in the one where it did not.' };
   },
+  offer: askOnCard, setDays: setDaysHere,
 }) : null;
+// Whoever is with others on a world can have their date (days since J2000) there, and a universe of one's own can be made again on another
+// page from a short recipe (src/net/fork.js)
+function daysOf(layer) { return layer === 'exo' ? exoLayer.t : daysAt(solar.dateMs()); }
+function changesOf(layer) { if (histories.away || lateral.away) return null; const c = (layer === 'exo' ? exoLayer : solar).changes(); return c && !isPlain(c) ? c : null; }
+const remake = (layer, days, recipe = PLAIN) => (layer === 'exo' ? exoLayer : solar).remake(days, recipe);
+// another date around one's boots: the same place is landed on again, behind a cloud
+async function setDaysHere(days, plain = false) {
+  const was = onSurface; if (!was || !surface?.active || growing || steamEl.classList.contains('on')) return false; const { layer, body } = was, own = !plain && !asEverybodySees(layer); if (own && !changesOf(layer)) return false;
+  steamEl.classList.add('on');
+  try {
+    await new Promise((done) => setTimeout(done, 750)); if (onSurface !== was || !surface.active) return false;
+    const u = surface.spot, view = { ...surface.gaze }, recipe = own ? changesOf(layer) : PLAIN; if (!recipe) return false;
+    leaveSurface(); await landOn(body, u, layer, { view, clock: () => remake(layer, days, recipe) }); return !!onSurface;
+  } finally { setTimeout(() => steamEl.classList.remove('on'), 250); }
+}
+// out of a universe of one's own, into the one that everybody shares, today
+async function toEverybody() {
+  if (lateral.away || histories.away) { toast('You have come here sideways. The same drive leads back.', 5); return false; }
+  if (onSurface) return setDaysHere(daysAt(), true); if (craft.local || solar.owns) remake(craft.local === 'exo' ? 'exo' : 'sun', daysAt()); toast('Everything is as it is for everybody, today.', 5); return true;
+}
+// a question to one side, which goes away by itself. The mouse may be caught by the view: then Y is the answer
+const offerEl = document.getElementById('offer'); let offerNow = null;
+function askOnCard(o) {
+  clearTimeout(offerNow?.timer); offerNow = o; offerEl.hidden = !o; if (!o) return;
+  const text = document.createElement('p'), yes = document.createElement('button'), no = document.createElement('button'); text.textContent = o.text; yes.type = no.type = 'button'; yes.textContent = touch?.on ? o.yes : `${o.yes} (Y)`; no.textContent = 'No, thanks';
+  yes.onclick = () => answerCard(true); no.onclick = () => answerCard(false); offerEl.replaceChildren(text, yes, no); o.timer = setTimeout(() => { if (offerNow === o) askOnCard(null); }, 30000);
+}
+addEventListener('keydown', (e) => { if (offerNow && e.key?.toLowerCase() === 'y' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName)) { e.stopImmediatePropagation(); answerCard(true); } }, true);
+function answerCard(yes) { const o = offerNow; if (!o) return false; askOnCard(null); if (yes) o.act(); return true; }
 // nothing blown up and no other gravity: otherwise it is a parallel universe. The date does not count. The page's clock runs
 // ahead while one looks at the planets, the ground does not change with it, and only the light may differ between visitors
 function asEverybodySees(layer) {
@@ -2325,10 +2355,10 @@ function asEverybodySees(layer) {
   return layer === 'exo' || (!solar.sunGone && !solar.angry && !solar.aging && !solar.billiards.thrown && !solar.cat.on && !solar.terra && solar.terraTo === null && !solar.tearing && !histories.away);
 }
 if (visitors) {
-  const f = gui.addFolder('Other visitors (private)'), v = { on: visitors.on, gesture: '–', invite: () => visitors.share(), who: () => playerMap.open() };
+  const f = gui.addFolder('Other visitors (private)'), v = { on: visitors.on, gesture: '–', invite: () => visitors.share(), who: () => playerMap.open(), time: () => visitors.offerTime(), home: () => toEverybody() };
   f.add(v, 'on').name('See other visitors').onChange((on) => { visitors.turn(on); v.on = visitors.on; refreshGui(); });
   f.add(v, 'gesture', ['–', ...EMOTES.map((e) => e.id)]).name('Gesture (keys 1 to 9)').onChange((g) => { if (g === '–') return; if (!visitors.emote(g)) toast('A gesture needs a world to stand on, a connection, and a moment since the last one.', 4); v.gesture = '–'; refreshGui(); });
-  f.add(v, 'invite').name('Invite someone here (copy link)'); f.add(v, 'who').name('Who is where');
+  f.add(v, 'invite').name('Invite someone here (copy link)'); f.add(v, 'time').name('Offer my time to those near by'); f.add(v, 'home').name('Back to everybody’s universe'); f.add(v, 'who').name('Who is where');
   visitors.changed = () => { v.on = visitors.on; refreshGui(); };
 }
 gui.$children.append(Object.assign(document.createElement('p'), { className: 'more-settings', textContent: 'More appears where it does something: on board, among the galaxies, in the view from Earth. To start something, use Ideas or Search.' }));
@@ -2450,6 +2480,9 @@ async function followPlayer(way, p) {
   const mate = onSurface && surface?.others.find((o) => o.id === p.id); if (mate && surface.walkTo(`visitor-${p.id}`)) { toast(`${p.name} is just over there.`, 4); return; }
   goThere(way.land, `Off to ${p.name}, on ${way.land.name}.`);
 }
+// the date and the universe an invitation speaks of; without one: today, and the universe that everybody shares
+function asInvited(layer, to) { remake(layer, to.days ?? daysAt(), to.fork?.recipe); if (to.fork) visitors?.enter(to.fork.id); if (typeof to.days === 'number') visitors?.arrived(); }
+function welcome(to) { if (to.fork && onSurface) toast(`This is a universe of somebody’s own, ${tellChanges(to.fork.recipe)}. Invented, all of it. The settings lead back to everybody’s.`, 9); }
 // to: { host, name, u }, as in an invitation. In the Solar system at once, to other stars after the flight there
 async function goThere(to, text) {
   const nowhere = () => toast(`There is no ${to.name} here.`, 6), w = leaveSurface();
@@ -2457,20 +2490,21 @@ async function goThere(to, text) {
     const i = BODIES.findIndex((b) => b.name === to.name); if (i < 1) { nowhere(); return; }
     if (craft.on) setShip(false); if (sight.on) setEarth(false);
     toast(text, 6); const token = landing = {}; await readySurface(); if (token !== landing) return;
-    ensureToday(); solar.resetSim(); landOn(i, beside(to.u, BODIES[i].radiusKm * 1000), 'sun', { token }); return;
+    if (to.fork?.recipe.gone.includes(to.name)) { nowhere(); return; } if (to.fork?.recipe.mars) { await solar.marsMaps; if (token !== landing) return; }
+    ensureToday(); await landOn(i, beside(to.u, BODIES[i].radiusKm * 1000), 'sun', { token, clock: () => asInvited('sun', to) }); welcome(to); return;
   }
   const star = sky?.find(to.host); if (!star) { toast(`${text} But nobody here has heard of that star.`, 6); return; }
   if (w) resumeShipAt(w);
   if (craft.local !== 'exo' || exoHost?.name !== star.name) { toast(`${text} That is not next door, so here comes the scenic route.`, 8); try { await api.travel(star.name); } catch { return; } }       // (whoever steers away has other plans)
   const i = craft.local === 'exo' && exoHost?.name === to.host ? exoLayer.sim.index.get(to.name) : undefined;
-  if (i === undefined || i < 1) { nowhere(); return; }
-  landOn(i, beside(to.u, exoLayer.sim.defs[i].radiusKm * 1000), 'exo');
+  if (i === undefined || i < 1 || to.fork?.recipe.gone.includes(to.name)) { nowhere(); return; }
+  await landOn(i, beside(to.u, exoLayer.sim.defs[i].radiusKm * 1000), 'exo', { clock: () => asInvited('exo', to) }); welcome(to);
 }
 // ?live&meet=Sun/Mars&at=x,y,z: someone has sent a link to where they stand. Ask, go there, and land a few steps away
 function followInvitation() {
   const to = readInvitation(query); if (!to) { toast('That invitation leads nowhere. Ask for a new one.', 6); return; }
   if (!visitors.on) visitors.turn(true);
-  goThere(to, `You are invited to ${to.name}.`);
+  goThere(to, `You are invited to ${to.name}${to.fork ? ' in a universe of somebody’s own' : ''}.`);
 }
 // ---- Mars, made habitable (terraform.js, invented): the years go by over the globe, or around one's boots
 const steamEl = document.getElementById('steam'), onMars = () => onSurface?.layer === 'sun' && onSurface.body === solar.MARS;
@@ -2905,7 +2939,7 @@ function surfaceFrame(dt, took = dt) {      // took: how long the last picture r
   surface.render(); photon.over(dt, camera.aspect); glass.draw();
   if (hudTick-- <= 0) {
     const s = onSurface.spec;
-    timeEl.textContent = `On ${s.name ?? 'the surface'}${lateral.away ? ' · another universe' : ''}`;
+    timeEl.textContent = `On ${s.name ?? 'the surface'}${lateral.away ? ' · another universe' : visitors?.on && onSurface && !asEverybodySees(onSurface.layer) ? ` · a universe of its own${visitors.world ? ', by invitation' : ''}` : ''}`;
     speedEl.textContent = '';
     eventEl.textContent = performance.now() < toastUntil ? toastText : '';
     infoEl.innerHTML = surfacePanel;
@@ -3633,6 +3667,7 @@ const { api, emit: emitApi } = createApi(leavingFirst({
   players: () => visitors?.list() ?? null,
   invite: () => visitors?.invite() ?? null,
   emote: (what) => !!visitors?.emote(what),
+  toEverybody, offerTime: () => !!visitors?.offerTime(), takeTime: async () => !!(await visitors?.takeTime()),
   follow(name) { const p = [...(visitors?.live.everyone.values() ?? [])].find((q) => q.name === name), way = p && wayTo(p, knowPlaces); if (way) { followPlayer(way,p);return true; } if(p&&canLocate(p,knowPlaces)){ resolveWay(p,knowPlaces,visitors.live).then(to=>{if(to)followPlayer(to,p);else toast('That visitor could not be located.',5);});return true;} return false; },
   say: (text) => toast(text, 6),
   standAt(lat, lon, body = 'Earth') { if (body !== 'Earth') { const i = solar.indexOf(body), to = i > 0 && BODIES[i]?.name in WORLDS && solar.sim.alive[i] ? earthPoint({ lat, lon }) : null; if (to) worldOnFoot(i, to); return !!to; } const town = typeof lat === 'string' && TOWNS.find((n) => n.toLowerCase().startsWith(lat.trim().toLowerCase() || '?')); if (town) { toTown(town); return true; } const to = earthPoint({ lat, lon }); if (!to) return false; leaveSurface(); startOnEarth(to); return true; },
