@@ -6,7 +6,7 @@ import { Sim } from '../src/physics.js';
 import { placeOddities } from '../src/solar/oddities.js';
 import { STATIONS, SPAN, capture, changeDay, createNeighbours, differences, openAddresses, put, stationAt } from '../src/solar/parallel.js';
 import { orbitPoints } from '../src/solar/ghost.js';
-import { arrivalAt, describe } from '../src/galaxy/lateral.js';
+import { arrivalAt, describe, standingIn } from '../src/galaxy/lateral.js';
 
 const T = 9853.37;            // 23 December 2026, in the evening
 function running() { const s = new Sim(BODIES); s.reset(T, { datedMoons: true }); placeOddities(s); return s; }
@@ -89,4 +89,9 @@ test('in words, and where the ship arrives if its moon is gone', () => {
   assert.match(text, /have fallen into Jupiter\. .*Earth is .* million km/);
   assert.deepEqual(arrivalAt('Io', d), { body: 'Jupiter', missing: 'Io' });
   assert.deepEqual(arrivalAt('Earth', d), { body: 'Earth', missing: null });
+});
+
+test('on the ground it says which universe one stands in, and nothing at home', () => {
+  assert.equal(standingIn(null), '');
+  assert.match(standingIn({ name: 'Heavy Jupiter' }), /Another universe \(invented\): Heavy Jupiter\./);
 });

@@ -45,6 +45,8 @@ test('scripting API: events are plain JSON and reach listeners; once() resolves 
   assert.equal((await landed).body, 'Mars');
   await assert.rejects(api.once('takeoff', undefined, 20));
   await assert.rejects(api.land('Pluto'));
+  const nowhere = createApi({ aim: () => assert.fail('must not set off'), noGround: () => 'no ground yet' }).api;
+  await assert.rejects(nowhere.land('Earth'), /no ground yet/); // at once, not after three minutes
   off(); emit('say', { text: 'x' });
   assert.equal(seen.length, 3);
 });

@@ -2039,7 +2039,9 @@ export function createSurface({ renderer, hud, low, texSize = 1024, cloudSize, m
     const pad = hud?.pad?.(); if (pad) keys.splice(0, keys.length, ...(S.hint ? [`<b>${pad.words(S.hint)}</b>`] : []), S.hint.startsWith('E:') ? pad.help.replace(/ · X: [^·]+(?= ·)/, '') : pad.help);
     const at = here(), top = summitWay(), signs = towns(), arrow = (left) => '↑↖←↙↓↘→↗'[(Math.round(left / (Math.PI / 4)) + 8) % 8];
     const ms = (s.missions || []).map((m) => `${S.done.has(m.id) ? '&#10003;' : '&#9744;'} ${m.text}`).join('<br>');
+    const other = hud?.elsewhere?.();
     const html = `<b>${s.name}</b>${s.host ? ` · ${s.host}` : ''}<br>`
+      + (other ? `<b style="color:#c79bff">${other}</b><br>` : '')
       + `g ${TX.num(s.g)} m/s² (${TX.num(s.g / 9.81)}×) · ${TX.C(s.tempK)} °C · ${TX.fmtP(s.pressureBar)}<br>`
       + `Carrying: ${S.inventory.length ? S.inventory.join(', ') : 'nothing'}<br>`
       + (reign.panel ? `<b>${reign.panel}</b><br>` : '')
