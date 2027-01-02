@@ -97,6 +97,20 @@ stateDiagram-v2
 
 [Universe](../../src/galaxy/universe.js) keeps the renderer and ship. The [loader](../../src/galaxy/frontier-loader.js) detaches handlers and terminates the worker before delivering its result. Only the active job may commit. [Frontier](../../src/galaxy/frontier.js) replaces and disposes the previous star geometry on success. Exit cancels pending work, releases local scene resources and controls, then restores focus and frame timing.
 
+## Uncharted galaxies: cells while flying
+
+```mermaid
+stateDiagram-v2
+  [*] --> Off
+  Off --> Streaming: setting, idea, API or a name
+  Streaming --> Streaming: camera enters a new cell
+  Streaming --> Failed: worker fails
+  Streaming --> Off: switched off, worker ends
+  Failed --> Off: switched off
+```
+
+[beyond-stream.js](../../src/galaxy/beyond-stream.js) keeps the cells round the camera and one worker with one job. [beyond-view.js](../../src/galaxy/beyond-view.js) draws them; [deepview.js](../../src/galaxy/deepview.js) takes the nearest one for the close view and keeps the last 120 met. All of it is invented and lies outside both catalogues: [uncharted galaxies](../uncharted.md).
+
 ## Catalogue data: from the archive to the page
 
 ```mermaid

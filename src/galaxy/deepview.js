@@ -10,6 +10,7 @@ import { LANDMARKS } from './cosmos.js';
 import { factsOf } from './south.js';
 import { starCost } from './picking.js';
 import { aheadDistance } from './pace.js';
+import { isUncharted } from './beyond.js';
 import { LEVELS, cellStars, createIsland, densityAt, findStar, galaxyCloud, gateStar, inventCluster, inventGalaxy, spacingAt, starAt } from './deepfield.js';
 
 const PC = 1e-3, RAD = Math.PI / 180, E = EQ2SCENE;
@@ -27,7 +28,7 @@ const STYLE = /* glsl */ `
     if (val < 0.0) { size = -val * (type < 0.5 || type > 1.5 ? 3.6 : 4.6); inten = 0.0105; cap = 170.0; }      // (its size goes with the galaxy's)
   }`;
 
-export function createDeepView({ scene, sky, cosmos, rel, low = false, high = true }) {
+export function createDeepView({ scene, sky, cosmos, beyond, rel, low = false, high = true }) {
   const REACH = low ? 3 : 4.3;                       // how many cells far the stars of a class are drawn
   // --- the places -----------------------------------------------------------------------------------------------
   const places = new Map(), byItem = new Map(), fixed = [];
@@ -56,7 +57,18 @@ export function createDeepView({ scene, sky, cosmos, rel, low = false, high = tr
   const madeUp = () => !(cosmos.state.south && cosmos.state.southern === 'ready');      // (where measured galaxies stand, no invented ones among them)
   dotPts.renderOrder = 1; dotPts.visible = false; sky.group.add(dotPts);
 
+  // the galaxies beyond the surveys are invented with their places. There is no end of them, so only the last ones met are
+  // kept, and those somebody has looked at
+  const wild = [], WILD = 120;
+  function wildIsland(key) {
+    const g = beyond.find(key); if (!g) return null;
+    const known = places.get(g.name.toLowerCase()); if (known) return known;
+    wild.push(g.name.toLowerCase());
+    for (let i = 0; wild.length > WILD && i < wild.length - 1;) { const o = places.get(wild[i]); if (o === active || o === cloud?.o) { i++; continue; } wild.splice(i, 1); if (!o.item) places.delete(o.key.toLowerCase()); }
+    return put(Object.assign(inventGalaxy({ key: g.name, name: g.name, centre: g.centre }), { beyond: true }));
+  }
   function surveyIsland(key) {
+    if (isUncharted(key)) return wildIsland(key);
     if (/^6dFGS/i.test(key)) { // by its name or number in the catalogue; the island goes by the name
       const i = cosmos.southIndex(key), entry = cosmos.southEntry(i); if (!entry) return null;
       return places.get(entry.name.toLowerCase()) ?? put(Object.assign(inventGalaxy({ key: entry.name, name: entry.name, centre: cosmos.place('S', i) }), { dot: ['S', i], entry }));
@@ -79,8 +91,8 @@ export function createDeepView({ scene, sky, cosmos, rel, low = false, high = tr
     const d = Math.hypot(...o.centre), survey = !!o.dot;
     return (o.item = { kind: 'gal', name: o.key, local: o.centre, distPc: d, host: 'beyond', island: o, mv: null, sizePc: 9 * o.scale, flightPc: 11 * o.scale, prio: 600, col: o.quasar ? [0.62, 0.7, 1] : [1, 0.9, 0.78],
       ...(o.entry && { entry: o.entry, facts: factsOf(o.entry) }),
-      type: o.entry ? 'Galaxy of the 6dF Galaxy Survey' : survey ? (o.quasar ? 'Quasar of the Sloan survey' : 'Galaxy of the Sloan survey') : 'Invented galaxy', invented: !survey,
-      note: survey ? `Its place is measured. Its shape (here ${o.kind === 'elliptical' ? 'an elliptical' : o.kind === 'irregular' ? 'an irregular' : 'a spiral'} galaxy), its stars and its planets are invented.` : 'This cluster of galaxies is real, but the survey did not look there. Its single galaxies, their stars and planets are invented.' });
+      type: o.beyond ? 'Invented galaxy beyond the surveys' : o.entry ? 'Galaxy of the 6dF Galaxy Survey' : survey ? (o.quasar ? 'Quasar of the Sloan survey' : 'Galaxy of the Sloan survey') : 'Invented galaxy', invented: !survey,
+      note: o.beyond ? 'Neither of the surveys on this page has a galaxy out here. This one is invented: its place, its shape, its stars and its planets. The name is its address, so it is there again next time.' : survey ? `Its place is measured. Its shape (here ${o.kind === 'elliptical' ? 'an elliptical' : o.kind === 'irregular' ? 'an irregular' : 'a spiral'} galaxy), its stars and its planets are invented.` : 'This cluster of galaxies is real, but the survey did not look there. Its single galaxies, their stars and planets are invented.' });
   }
 
   // --- the stars round the camera ---------------------------------------------------------------------------------
@@ -133,7 +145,8 @@ export function createDeepView({ scene, sky, cosmos, rel, low = false, high = tr
   }
 
   // --- every picture ------------------------------------------------------------------------------------------------
-  let active = null, hidden = null, tick = 0, near = null, names = [], survey = null;
+  let active = null, hidden = null, tick = 0, near = null, names = [], survey = null, strange = null;
+  const nextGalaxy = () => (strange && (!survey || strange.d < survey.d) ? strange : survey);      // measured or invented, whichever is nearer
   const last = [0, 0, 0], cam = [0, 0, 0], p = [0, 0, 0];
   const forget = () => { for (const s of sets) { s.cells.clear(); s.stars = []; s.at = null; s.ramp = 0; s.points.visible = false; } near = null; names = []; };
   function choose(goal) {
@@ -143,7 +156,7 @@ export function createDeepView({ scene, sky, cosmos, rel, low = false, high = tr
     if (goal && apart(goal.centre, cam) < 3e6) return goal;
     let best = null, bd = 0;
     if (madeUp()) for (const o of dots) { const d = apart(o.centre, cam); if (d < 40 * o.reach && (!best || d < bd)) { best = o; bd = d; } }
-    if (survey && survey.d < 1.5e6 && (!best || survey.d < bd)) best = islandOf(survey.key);
+    const next = nextGalaxy(); if (next && next.d < 1.5e6 && (!best || next.d < bd)) best = islandOf(next.key);
     return best;
   }
   const api = {
@@ -152,7 +165,7 @@ export function createDeepView({ scene, sky, cosmos, rel, low = false, high = tr
     get cloud() { return cloud?.o ?? null; },
     state: { shown: 0, fade: 0, limit: 6.5 },
     // a dot or a star by its name: the star's record, or the galaxy's item; null: no such name
-    find(name) { const s = findStar(name, islandOf); if (s) return { star: s }; const o = /^((SDSS|Fornax|Shapley) [GQ]\d+|6dFGS\s*\S+)$/i.test(String(name).trim()) ? islandOf(String(name).trim()) : null; return o ? { item: itemOf(o) } : null; },
+    find(name) { const s = findStar(name, islandOf); if (s) return { star: s }; const o = /^((SDSS|Fornax|Shapley) [GQ]\d+|6dFGS\s*\S+|Uncharted\s+\S+)$/i.test(String(name).trim()) ? islandOf(String(name).trim()) : null; return o ? { item: itemOf(o) } : null; },
     // the galaxy, cluster or part of the sky an item of the catalogue stands for
     home: (it) => it?.island ?? byItem.get(it?.name) ?? null,
     // (also 'Andromeda' for 'Andromeda (M31)', and 'M31')
@@ -172,7 +185,7 @@ export function createDeepView({ scene, sky, cosmos, rel, low = false, high = tr
     // how far one may fly in a second without a target (pc): by how close together the stars stand, towards a star
     // carefully, outside by the next galaxy. dir: where the nose points (as in cam)
     pace(dir, boost) {
-      let far = survey ? Math.max(survey.d - 3e4, 0) : Infinity;
+      const next = nextGalaxy(); let far = next ? Math.max(next.d - 3e4, 0) : Infinity;
       for (const o of fixed) { const d = apart(o.centre, cam) - o.reach; if (d > 0 && d < far) far = d; }
       if (active) for (let k = 0; k < 3; k++) p[k] = cam[k] - active.centre[k];
       const s = active ? spacingAt(active, p) : Infinity;
@@ -198,7 +211,7 @@ export function createDeepView({ scene, sky, cosmos, rel, low = false, high = tr
       const shown = fade * smooth(150, 500, home); api.state.fade = shown; api.state.limit = limit;
       if (home > 1.5e6) survey = cosmos.scan(cam) ?? survey; else survey = null;
       if (tick-- <= 0) {
-        tick = 9;
+        tick = 9; strange = beyond.nearest();
         const now = fade > 0.01 ? choose(api.home(goal)) : null;
         if (now !== active) { forget(); active = now; }
         if (active?.invented) { if (cloud?.o !== active) build(active); } else drop();
@@ -238,7 +251,7 @@ export function createDeepView({ scene, sky, cosmos, rel, low = false, high = tr
         const d = apart(cloud.o.centre, cam), f = fade * smooth(4, 14, (cloud.o.scale * PC * pxScale) / (d * PC) / pixelRatio);     // from a dot to a galaxy
         cloud.f = f; for (const part of cloud.parts) { hang(part, sunWorld, cloud.o.centre, 1); part.visible = f > 0.002; }
         for (const m of [light, dust]) { m.uniforms.uScale.value = pxScale; m.uniforms.uMinPx.value = minPx; m.uniforms.uBright.value = (m === light ? brightness * cloud.gain * (cloud.o.quasar ? 1.4 : 1) : 1) * f; }
-        if (f > 0.5 && !unDot && cloud.o.dot) unDot = cosmos.hide(...cloud.o.dot); else if (f < 0.3 && unDot) { unDot(); unDot = null; }
+        if (f > 0.5 && !unDot && (cloud.o.dot || cloud.o.beyond)) unDot = cloud.o.dot ? cosmos.hide(...cloud.o.dot) : beyond.hide(cloud.o.key); else if (f < 0.3 && unDot) { unDot(); unDot = null; }
       }
     },
     density: () => (active ? densityAt(active, cam.map((x, k) => x - active.centre[k])) : 0),

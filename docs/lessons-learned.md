@@ -862,6 +862,15 @@ Frontier caught constructor failures but sent the request outside the try block.
 - **Draw the real list, not examples.** With made-up seeds the styles looked well mixed. Of the six city worlds in the catalogue two came out identical and three styles never occurred. The number in the hash is now chosen for the real six, and a test holds it. Should the catalogue change its choice, that test says so.
 - *Not covered:* headless Chromium with software rendering. No real graphics card, telephone or headset.
 
+## 2027-01-02 · LL-102: Invent only where nobody has looked, and look across the border (Claude)
+
+- **What:** invented galaxies that come up as one flies on beyond the surveys (#110, [uncharted galaxies](uncharted.md)).
+- **Move the border, do not argue about it.** The plan was stuck, because the chosen part of the sky had been measured by another survey after all. Asking for a second condition, a distance beyond which neither file has anything, took the conflict away. A test now counts all 743,709 measured objects of the page against the rule.
+- **A halo of one cell is not enough by itself.** The density needs the four nearest bubbles. Looking at the 27 cubes round a place misses the fourth now and then; density jumped by up to 0.28 at the borders of the grid. Choosing the cubes from the nearest corner, 64 of them, removed it. In pictures it could not be seen, a test on both sides of each border showed it.
+- **Structure needs its own scale.** With bubbles of one size the galaxies of the larger cells filled the view evenly and no thread was to be seen. Each class of galaxies now has bubbles that fit its cells.
+- **Look where the visitor looks.** The first pictures were nearly black, and two of them showed the wrong direction because the page turned the camera back. Flying there through the page's own controls settled both.
+- *Not covered:* headless Chromium with software rendering only. No picture rate or memory on a real graphics card, telephone or headset.
+
 ## 2027-01-02 · LL-103: A crowd for the price of five (Claude)
 
 - **What:** P2, second part, of #91: other visitors in full only near by and within a budget for each picture, everybody else as a simple shape.

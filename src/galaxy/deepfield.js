@@ -9,6 +9,7 @@
 // Everything in parsecs, equatorial axes, relative to the Sun (as in realsky.js), in 64 bits. No three.js in here.
 import { inventSystem } from './starsystems.js';
 import { worldOf } from './exoworlds.js';
+import { code, decode, hashStr, mixIn, randomFrom } from './seeded.js';
 
 // cell: its edge in parsecs; mean: stars per cell where a galaxy is as dense as round the Sun (far fewer than there
 // really are: these are the ones that get drawn); mags: absolute magnitudes, from the faint to the bright end
@@ -21,12 +22,6 @@ export const LEVELS = [
 const LETTERS = 'ABCD';     // of the four classes; X: a star that is there because somebody pointed at the place
 const X_CELL = 128, MOST = 6;     // MOST: no place is drawn more than this many times as dense as round the Sun
 
-const hashStr = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
-const mixIn = (h, x) => { h = Math.imul(h ^ (x | 0), 0x9E3779B1); return h ^ (h >>> 15); };
-function randomFrom(seed) { // mulberry32
-  let a = seed | 0;
-  return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
@@ -64,8 +59,6 @@ function temperature(mag, rnd, old) {
   const t = mag > 5 ? 5600 - 420 * (mag - 5) : mag > 0 ? 5600 + 900 * (5 - mag) : 10500 + 3500 * -mag;
   return Math.max(2700, Math.min(28000, t * (0.94 + 0.12 * rnd())));
 }
-const code = (n) => (n >= 0 ? 2 * n : -2 * n - 1).toString(36);
-const decode = (s) => { const n = parseInt(s, 36); return n % 2 ? -(n + 1) / 2 : n / 2; };
 
 function make(o, letter, c, k, at, absMag, T) {
   const name = `${o.key} ${letter}${code(c[0])}.${code(c[1])}.${code(c[2])}.${k}`;

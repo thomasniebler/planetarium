@@ -14,7 +14,7 @@ C4 views of the **as-built** system, originally checked at `7bb1aaf1e4d3`. Front
 | Runtime | [08 · Deployment](08-deployment.md) | How do main, browser and host run together? |
 | Evolution | [09 · Boundaries and target](09-evolution.md) | What exists versus what is still proposed? |
 
-[Release checks and device runs](../release-checks.md) · [Frontier lifecycle](03-browser.md#frontier-lifecycle) · [Rotation comparison](05-research.md#rotation-comparison)
+[Release checks and device runs](../release-checks.md) · [Frontier lifecycle](03-browser.md#frontier-lifecycle) · [Uncharted galaxies](03-browser.md#uncharted-galaxies-cells-while-flying) · [Rotation comparison](05-research.md#rotation-comparison)
 
 Related: [Changelog](../../CHANGELOG.md) · [Lessons learned](../lessons-learned.md) · [Fifth Axis](../fifth-axis.md) · [Performance](../live-performance.md).
 

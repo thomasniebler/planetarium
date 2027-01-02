@@ -29,6 +29,7 @@ export const IDEAS = [
   { id: 'bench', title: 'See the last star go out', text: 'There is a bench at the end of time. And a light switch.', kind: 'real stars, invented bench' },
   { id: 'antisolar', title: 'Find out who is watching', text: 'From these stars, the Earth crosses the Sun. Somebody listened for a hello. So far: nothing.', kind: 'measured stars, a real search' },
   { id: 'aquarium', title: 'Watch an aquarium of agents', text: 'Too little of everything, no goal, and nobody in charge. They gossip about each other. Do not knock on the glass.', kind: 'invented, every run is written down' },
+  { id: 'uncharted', title: 'Fly off the map', text: 'Nobody has measured what is out there, so we made something up. There is always more of it.', kind: 'real map, invented beyond its edge' },
   { id: 'frontier', title: 'Explore a lost ring', text: 'Three wrecks to scan. The warranty has expired.', kind: 'invented' },
 ];
 
