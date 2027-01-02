@@ -46,7 +46,7 @@ function glowTexture() {
 export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 1e-3, 1e10);
-  const light = new THREE.PointLight(0xffffff, 3.3, 0, 0);
+  const light = new THREE.PointLight(0xffffff, 3.3, 0, 0), LIGHT = light.intensity;
   scene.add(light, new THREE.AmbientLight(0xffffff, 0.03));
   const sphere = LOW ? new THREE.SphereGeometry(1, 64, 32) : new THREE.SphereGeometry(1, 128, 64);
   const clock = { value: 0 }, axis = new THREE.Vector3();
@@ -255,7 +255,7 @@ export function createExoLayer({ renderer, labelRoot, LOW, cities }) {
     },
     // the system at a date (days since J2000) without some of its bodies; changes(): which are missing. As in system.js
     remake(days, { gone = [] } = {}) {
-      t = days; for (let i = 1; i < sim.n; i++) { const d = sim.defs[i]; if (d.rock) continue; sim.alive[i] = gone.includes(d.name) ? 0 : 1; bodies[i].label.style.display = sim.alive[i] ? '' : 'none'; } place(); api.settle();
+      t = days; starGone = false; light.intensity = LIGHT; for (let i = 1; i < sim.n; i++) { const d = sim.defs[i]; if (d.rock) continue; sim.alive[i] = gone.includes(d.name) ? 0 : 1; bodies[i].label.style.display = sim.alive[i] ? '' : 'none'; } place(); api.settle();
     },
     changes: () => (starGone ? null : { g: 1, mass: {}, gone: sim.defs.filter((d, i) => i && !d.rock && !sim.alive[i]).map((d) => d.name), mars: 0 }),
     blowUp(i) {

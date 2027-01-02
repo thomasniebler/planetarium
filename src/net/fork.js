@@ -14,7 +14,7 @@ export function write(query, { id, recipe }) {
 }
 export function read(query) {
   const id = query.get('fork'); if (!ID.test(id ?? '')) return null; const number = (v, low, high) => (v.trim() && Number(v) >= low && Number(v) <= high ? Number(v) : null);
-  const g = number(query.get('g') ?? '1', 0, 1000), mars = number(query.get('mars') ?? '0', 0, 1000), gone = (query.get('gone') ?? '').split(',').filter(Boolean), pairs = (query.get('mass') ?? '').split(',').filter(Boolean).map((s) => s.split(':'));
+  const g = number(query.get('g') ?? '1', -1, 1000), mars = number(query.get('mars') ?? '0', 0, 1000), gone = (query.get('gone') ?? '').split(',').filter(Boolean), pairs = (query.get('mass') ?? '').split(',').filter(Boolean).map((s) => s.split(':'));
   if (g === null || mars === null || gone.length > MOST || pairs.length > MOST || !gone.every((n) => NAME.test(n))) return null; const mass = {};
   for (const p of pairs) { const f = p.length === 2 && NAME.test(p[0]) ? number(p[1], 1e-6, 1e6) : null; if (f === null) return null; mass[p[0]] = f; }
   const recipe = { g, mass, gone, mars: Math.round(mars) }; return isPlain(recipe) ? null : { id, recipe };

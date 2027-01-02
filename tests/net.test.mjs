@@ -208,7 +208,8 @@ const OWN = { g: 2, mass: { Jupiter: 3 }, gone: ['Venus', 'Moon'], mars: 500 };
 test('an invitation carries the date and a universe of one’s own, and nonsense in it leads nowhere', () => {
   const id = newId(), u = [0, 0, 1], open = (o) => readInvitation(new URL(invitation('https://x.test/', 'Sun/Mars', u, null, o)).searchParams); assert.match(id, /^[a-z0-9]{20}$/); assert.notEqual(newId(), id);
   assert.deepEqual(open({ days: 9863.25, fork: { id, recipe: OWN } }), { host: 'Sun', name: 'Mars', u, days: 9863.25, fork: { id, recipe: OWN } }); assert.equal(open({}).days, null); assert.equal(open({}).fork, null);
-  const q = (s) => readInvitation(new URLSearchParams(`meet=Sun/Mars&at=0,0,1&${s}`)); for (const bad of ['days=', 'days=x', 'days=1e9', 'fork=abc', `fork=${id}`, `fork=${id}&g=-1`, `fork=${id}&g=x`, `fork=${id}&mass=Jupiter`, `fork=${id}&mass=Jupiter:0`, `fork=${id}&gone=<b>`, `fork=${id}&mars=5000`, `fork=${id}&gone=${Array(70).fill('x').join(',')}`]) assert.equal(q(bad), null, bad);
+  assert.equal(open({ fork: { id, recipe: { ...OWN, g: -0.5 } } }).fork.recipe.g, -0.5, 'gravity that pushes, as the control allows');
+  const q = (s) => readInvitation(new URLSearchParams(`meet=Sun/Mars&at=0,0,1&${s}`)); for (const bad of ['days=', 'days=x', 'days=1e9', 'fork=abc', `fork=${id}`, `fork=${id}&g=-2`, `fork=${id}&g=x`, `fork=${id}&mass=Jupiter`, `fork=${id}&mass=Jupiter:0`, `fork=${id}&gone=<b>`, `fork=${id}&mars=5000`, `fork=${id}&gone=${Array(70).fill('x').join(',')}`]) assert.equal(q(bad), null, bad);
   assert.equal(tell(OWN), 'without Venus and Moon, with 2 times the gravity, with Jupiter at 3 times its mass, with a Mars made habitable for 500 years'); assert.ok(isPlain(PLAIN));
 });
 

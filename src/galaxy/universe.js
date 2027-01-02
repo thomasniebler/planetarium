@@ -2322,7 +2322,10 @@ const visitors = meetKey ? createVisitors({
 // page from a short recipe (src/net/fork.js)
 function daysOf(layer) { return layer === 'exo' ? exoLayer.t : daysAt(solar.dateMs()); }
 function changesOf(layer) { if (histories.away || lateral.away) return null; const c = (layer === 'exo' ? exoLayer : solar).changes(); return c && !isPlain(c) ? c : null; }
-const remake = (layer, days, recipe = PLAIN) => (layer === 'exo' ? exoLayer : solar).remake(days, recipe);
+function remake(layer, days, recipe = PLAIN) {
+  if (layer === 'exo' && boom?.nova.item && boom.nova.item === exoLayer.it) unexplode();      // (or its blast wave would take the planets again)
+  (layer === 'exo' ? exoLayer : solar).remake(days, recipe);
+}
 // another date around one's boots: the same place is landed on again, behind a cloud
 async function setDaysHere(days, plain = false) {
   const was = onSurface; if (!was || !surface?.active || growing || steamEl.classList.contains('on')) return false; const { layer, body } = was, own = !plain && !asEverybodySees(layer); if (own && !changesOf(layer)) return false;
